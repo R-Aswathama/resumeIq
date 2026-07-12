@@ -1,8 +1,7 @@
 """Create or rotate the limited PostgreSQL role used by the ResumeIQ app.
 
-This runs only in a one-off Container Apps Job. It receives short-lived
-write-only job secrets and deliberately never logs connection strings or
-passwords.
+This runs from a trusted one-time deployment environment. It deliberately
+never logs connection strings or passwords.
 """
 from __future__ import annotations
 
@@ -35,10 +34,19 @@ def main() -> None:
         connection.autocommit = True
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (app_role,))
+            role_attributes = sql.SQL(
+                "NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS LOGIN PASSWORD %s"
+            )
             if cursor.fetchone():
-                cursor.execute(sql.SQL("ALTER ROLE {} WITH LOGIN PASSWORD %s").format(sql.Identifier(app_role)), (app_password,))
+                cursor.execute(
+                    sql.SQL("ALTER ROLE {} WITH {}").format(sql.Identifier(app_role), role_attributes),
+                    (app_password,),
+                )
             else:
-                cursor.execute(sql.SQL("CREATE ROLE {} WITH LOGIN PASSWORD %s").format(sql.Identifier(app_role)), (app_password,))
+                cursor.execute(
+                    sql.SQL("CREATE ROLE {} WITH {}").format(sql.Identifier(app_role), role_attributes),
+                    (app_password,),
+                )
 
             cursor.execute(sql.SQL("ALTER DATABASE {} OWNER TO {}").format(sql.Identifier(database_name), sql.Identifier(app_role)))
 

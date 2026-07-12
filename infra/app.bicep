@@ -154,9 +154,9 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           ]
         }
       ]
-      // Single always-on replica: local SQLite persists while the app runs.
-      // (SQLite can't run on Azure Files — SMB lacks the file locks it needs; use
-      // Postgres if you need reports to survive redeploys / horizontal scaling.)
+      // Keep one replica while API rate limiting is intentionally in-memory.
+      // PostgreSQL is durable across revisions; revisit this limit when the
+      // rate limiter moves to shared infrastructure.
       scale: {
         minReplicas: 1
         maxReplicas: 1

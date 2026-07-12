@@ -53,6 +53,49 @@ generate_password() {
   python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
 }
 
+verify_health_endpoint() {
+  local endpoint="$1"
+  local health
+
+  # Retry only while the endpoint is unavailable; this waits for actual app
+  # readiness rather than relying on an arbitrary delay.
+  health="$(curl --fail --silent --show-error \
+    --connect-timeout 5 --max-time 15 \
+    --retry 24 --retry-all-errors --retry-delay 5 \
+    "$endpoint")"
+  HEALTH_RESPONSE="$health" python3 -c '
+import json
+import os
+
+health = json.loads(os.environ["HEALTH_RESPONSE"])
+assert health.get("status") == "ok", health
+assert health.get("llm_provider") == "azure_openai", health
+assert health.get("azure_openai", {}).get("auth_mode") == "entra_id", health
+'
+  echo "Verified healthy keyless Azure OpenAI app at $endpoint"
+}
+
+verify_latest_revision() {
+  local latest_revision
+  local ready_revision
+  local app_fqdn
+
+  latest_revision="$(az containerapp show -g "$RG" -n "$APP_NAME" --query properties.latestRevisionName -o tsv)"
+  ready_revision="$(az containerapp show -g "$RG" -n "$APP_NAME" --query properties.latestReadyRevisionName -o tsv)"
+  app_fqdn="$(az containerapp show -g "$RG" -n "$APP_NAME" --query properties.configuration.ingress.fqdn -o tsv)"
+
+  if [ -z "$latest_revision" ] || [ "$latest_revision" != "$ready_revision" ]; then
+    echo "The newest Container App revision is not ready: latest=${latest_revision:-missing}, ready=${ready_revision:-missing}." >&2
+    return 1
+  fi
+  if [ -z "$app_fqdn" ]; then
+    echo "Container App ingress FQDN is unavailable." >&2
+    return 1
+  fi
+
+  verify_health_endpoint "https://${app_fqdn}/api/health"
+}
+
 if az postgres flexible-server show -g "$RG" -n "$POSTGRES_SERVER_NAME" >/dev/null 2>&1; then
   POSTGRES_ADMIN_PASSWORD="${POSTGRES_ADMIN_PASSWORD:-$(az keyvault secret show --vault-name "$KEY_VAULT_NAME" --name postgres-admin-password --query value -o tsv)}"
   POSTGRES_APP_PASSWORD="${POSTGRES_APP_PASSWORD:-$(az keyvault secret show --vault-name "$KEY_VAULT_NAME" --name postgres-app-password --query value -o tsv)}"
@@ -110,8 +153,11 @@ az deployment group create \
      databaseSecretKeyVaultUrl="$DATABASE_SECRET_KEYVAULT_URL" location="$APP_LOCATION" \
   -o none
 
+verify_latest_revision
+
 cleanup_firewall
 trap - EXIT
 ./infra/rebind-domains.sh
+verify_health_endpoint "https://tryresumeiq.com/api/health"
 
-echo "PostgreSQL cutover submitted. Verify https://tryresumeiq.com/api/health and a fresh report before sharing new links."
+echo "PostgreSQL cutover is healthy. Create a fresh report, roll a new revision, and confirm the same link still resolves before sharing it."
