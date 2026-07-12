@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { AnalysisResponse, InterviewQuestion } from '../types'
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
 import { CompanyRadar, MatchClimb, ReadinessGauge, ScoreRadar, SkillsCoverage } from './charts'
+import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
 
 const RISK_TONE: Record<string, 'emerald' | 'amber' | 'rose'> = {
   low: 'emerald',
@@ -59,6 +60,20 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
     99,
     result.overall_match + result.roadmap.reduce((sum, r) => sum + r.match_gain, 0),
   )
+  const hasResumeImprovements =
+    (result.resume_additions?.length ?? 0) > 0 ||
+    result.bullet_improvements.length > 0 ||
+    result.missing_projects.length > 0
+  const navigationItems: ReportNavItem[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'snapshot', label: 'Readiness snapshot' },
+    { id: 'skills', label: 'Skills & gaps' },
+    ...(result.company_scoring ? [{ id: 'company-fit', label: `${result.company_scoring.company} fit` }] : []),
+    ...(result.interview_prep ? [{ id: 'interview-prep', label: 'Interview preparation' }] : []),
+    ...(result.roadmap.length > 0 ? [{ id: 'learning-roadmap', label: 'Learning roadmap' }] : []),
+    ...(hasResumeImprovements ? [{ id: 'resume-improvements', label: 'Resume improvements' }] : []),
+    ...(result.interview_questions.length > 0 ? [{ id: 'interview-questions', label: 'Interview questions' }] : []),
+  ]
 
   async function copyLink() {
     try {
@@ -71,7 +86,7 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -93,62 +108,67 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
         </div>
       </div>
 
-      {/* Level fit */}
-      {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
-        <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
-          <span className="mt-0.5 text-lg">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
-          <div>
-            <div className={`text-sm font-semibold ${LEVEL_FIT_META[result.level_fit.toLowerCase()].label}`}>
-              {LEVEL_FIT_META[result.level_fit.toLowerCase()].title} · {result.level_fit}
+      <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
+        <ReportNavigator items={navigationItems} />
+        <div className="grid min-w-0 gap-6">
+          <div id="overview" className="scroll-mt-24 grid gap-6">
+            {/* Level fit */}
+            {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
+              <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
+                <span className="mt-0.5 text-lg">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
+                <div>
+                  <div className={`text-sm font-semibold ${LEVEL_FIT_META[result.level_fit.toLowerCase()].label}`}>
+                    {LEVEL_FIT_META[result.level_fit.toLowerCase()].title} · {result.level_fit}
+                  </div>
+                  {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600">{result.level_fit_note}</p>}
+                </div>
+              </div>
+            )}
+
+            {/* Hero: overall match + referral + summary */}
+            <div className="card grid items-center gap-6 p-6 md:grid-cols-[auto_1fr]">
+              <div className="flex flex-col items-center">
+                <ScoreRing value={result.overall_match} size={148} />
+                <div className="mt-2 text-sm font-medium text-slate-600">Overall match</div>
+              </div>
+              <div className="grid gap-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Pill tone={referralTone}>{result.referral_ready ? '✓ Referral ready' : 'Not referral-ready yet'}</Pill>
+                  <Pill tone={referralTone}>{result.referral_recommendation}</Pill>
+                  <Pill tone={riskTone}>Interview risk: {result.interview_risk}</Pill>
+                  <Pill tone={scoreTone(result.interview_probability)}>{result.interview_probability}% interview chance</Pill>
+                </div>
+                <p className="text-slate-700">{result.summary}</p>
+                <p className="text-sm text-slate-500">
+                  <span className="font-medium text-slate-700">Referral rationale:</span> {result.referral_reason}
+                </p>
+              </div>
             </div>
-            {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600">{result.level_fit_note}</p>}
+
+            {/* Score grid */}
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <Stat label="Resume score" value={result.resume_score} />
+              <Stat label="ATS score" value={result.ats_score} />
+              <Stat label="Experience match" value={result.experience_match} />
+              <Stat label="Interview probability" value={result.interview_probability} />
+            </div>
           </div>
-        </div>
-      )}
 
-      {/* Hero: overall match + referral + summary */}
-      <div className="card grid items-center gap-6 p-6 md:grid-cols-[auto_1fr]">
-        <div className="flex flex-col items-center">
-          <ScoreRing value={result.overall_match} size={148} />
-          <div className="mt-2 text-sm font-medium text-slate-600">Overall match</div>
-        </div>
-        <div className="grid gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={referralTone}>{result.referral_ready ? '✓ Referral ready' : 'Not referral-ready yet'}</Pill>
-            <Pill tone={referralTone}>{result.referral_recommendation}</Pill>
-            <Pill tone={riskTone}>Interview risk: {result.interview_risk}</Pill>
-            <Pill tone={scoreTone(result.interview_probability)}>{result.interview_probability}% interview chance</Pill>
+          {/* Visual snapshot */}
+          <div id="snapshot" className="scroll-mt-24 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <Section title="Profile at a glance" subtitle="Your shape across five signals">
+              <ScoreRadar result={result} />
+            </Section>
+            <Section title="Interview readiness" subtitle="Estimated chance of an interview">
+              <ReadinessGauge value={result.interview_probability} label={`${result.interview_risk} risk`} />
+            </Section>
+            <Section title="Skills coverage" subtitle="Matched vs missing">
+              <SkillsCoverage matched={result.strengths.length} missing={result.missing_skills.length} />
+            </Section>
           </div>
-          <p className="text-slate-700">{result.summary}</p>
-          <p className="text-sm text-slate-500">
-            <span className="font-medium text-slate-700">Referral rationale:</span> {result.referral_reason}
-          </p>
-        </div>
-      </div>
 
-      {/* Score grid */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Resume score" value={result.resume_score} />
-        <Stat label="ATS score" value={result.ats_score} />
-        <Stat label="Experience match" value={result.experience_match} />
-        <Stat label="Interview probability" value={result.interview_probability} />
-      </div>
-
-      {/* Visual snapshot */}
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <Section title="Profile at a glance" subtitle="Your shape across five signals">
-          <ScoreRadar result={result} />
-        </Section>
-        <Section title="Interview readiness" subtitle="Estimated chance of an interview">
-          <ReadinessGauge value={result.interview_probability} label={`${result.interview_risk} risk`} />
-        </Section>
-        <Section title="Skills coverage" subtitle="Matched vs missing">
-          <SkillsCoverage matched={result.strengths.length} missing={result.missing_skills.length} />
-        </Section>
-      </div>
-
-      {/* Strengths + missing */}
-      <div className="grid gap-6 md:grid-cols-2">
+          {/* Strengths + missing */}
+          <div id="skills" className="scroll-mt-24 grid gap-6 md:grid-cols-2">
         <Section title="Strengths" subtitle="Skills that match the job description">
           <div className="flex flex-wrap gap-2">
             {result.strengths.length ? (
@@ -177,9 +197,10 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
         </Section>
       </div>
 
-      {/* Company scoring */}
-      {result.company_scoring && (
-        <Section
+          {/* Company scoring */}
+          {result.company_scoring && (
+            <div id="company-fit" className="scroll-mt-24">
+              <Section
           title={`${result.company_scoring.company} fit`}
           subtitle="Company-specific evaluation"
           right={<Pill tone={scoreTone(result.company_scoring.fit_score)}>{result.company_scoring.fit_score}% fit</Pill>}
@@ -203,12 +224,14 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
               ))}
             </ul>
           )}
-        </Section>
-      )}
+              </Section>
+            </div>
+          )}
 
-      {/* Interview prep briefing */}
-      {result.interview_prep && (
-        <Section
+          {/* Interview prep briefing */}
+          {result.interview_prep && (
+            <div id="interview-prep" className="scroll-mt-24">
+              <Section
           title="Prepare for this interview"
           subtitle="Research the role & company, then focus your practice where it counts"
         >
@@ -281,12 +304,14 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
               )}
             </div>
           </div>
-        </Section>
-      )}
+              </Section>
+            </div>
+          )}
 
-      {/* Roadmap */}
-      {result.roadmap.length > 0 && (
-        <Section
+          {/* Roadmap */}
+          {result.roadmap.length > 0 && (
+            <div id="learning-roadmap" className="scroll-mt-24">
+              <Section
           title="Learning roadmap"
           subtitle="Close these gaps to raise your match"
           right={
@@ -322,12 +347,15 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
               </div>
             ))}
           </div>
-        </Section>
-      )}
+              </Section>
+            </div>
+          )}
 
-      {/* Resume additions */}
-      {result.resume_additions && result.resume_additions.length > 0 && (
-        <Section title="What to add to your resume" subtitle="Concrete, job-specific additions to raise your fit">
+          {/* Resume additions, bullet rewrites, and project ideas */}
+          {hasResumeImprovements && (
+            <div id="resume-improvements" className="scroll-mt-24 grid gap-6">
+              {result.resume_additions && result.resume_additions.length > 0 && (
+                <Section title="What to add to your resume" subtitle="Concrete, job-specific additions to raise your fit">
           <div className="grid gap-3">
             {result.resume_additions.map((a, i) => (
               <div key={i} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -344,12 +372,12 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
               </div>
             ))}
           </div>
-        </Section>
-      )}
+                </Section>
+              )}
 
-      {/* Bullet improvements */}
-      {result.bullet_improvements.length > 0 && (
-        <Section title="Bullet rewrites" subtitle="Stronger, quantified phrasing">
+              {/* Bullet improvements */}
+              {result.bullet_improvements.length > 0 && (
+                <Section title="Bullet rewrites" subtitle="Stronger, quantified phrasing">
           <div className="grid gap-4">
             {result.bullet_improvements.map((b, i) => (
               <div key={i} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -362,12 +390,12 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
               </div>
             ))}
           </div>
-        </Section>
-      )}
+                </Section>
+              )}
 
-      {/* Missing projects */}
-      {result.missing_projects.length > 0 && (
-        <Section title="Projects that would strengthen your profile">
+              {/* Missing projects */}
+              {result.missing_projects.length > 0 && (
+                <Section title="Projects that would strengthen your profile">
           <ul className="grid gap-2">
             {result.missing_projects.map((p, i) => (
               <li key={i} className="flex gap-2 text-slate-700">
@@ -376,12 +404,15 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
               </li>
             ))}
           </ul>
-        </Section>
-      )}
+                </Section>
+              )}
+            </div>
+          )}
 
-      {/* Interview questions */}
-      {result.interview_questions.length > 0 && (
-        <Section
+          {/* Interview questions */}
+          {result.interview_questions.length > 0 && (
+            <div id="interview-questions" className="scroll-mt-24">
+              <Section
           title="Interview questions from your resume"
           subtitle={`${result.interview_questions.length} tailored questions · click to expand`}
           collapsible
@@ -407,8 +438,11 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
               </div>
             ))}
           </div>
-        </Section>
-      )}
+              </Section>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
