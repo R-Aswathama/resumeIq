@@ -1,12 +1,14 @@
 import { Suspense, lazy } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, useMatch } from 'react-router-dom'
 import Nav from './components/Nav'
 import Footer from './components/Footer'
 import HomePage from './pages/HomePage'
 
 const ReportPage = lazy(() => import('./pages/ReportPage'))
 
-export default function App() {
+function AppLayout() {
+  const isReportPage = useMatch('/report/:id') !== null
+
   return (
     <div className="flex min-h-screen flex-col">
       <Nav />
@@ -25,7 +27,11 @@ export default function App() {
           </Routes>
         </Suspense>
       </main>
-      <Footer />
+      <Footer compact={isReportPage} />
     </div>
   )
+}
+
+export default function App() {
+  return <AppLayout />
 }
