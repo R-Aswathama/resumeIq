@@ -1,0 +1,76 @@
+name: Deploy to production
+
+# App-code pushes to main -> build a fresh image in ACR and roll the Container App.
+# Infra/config changes (infra/**) are NOT auto-applied here on purpose; run
+# ./infra/deploy-app.sh for those (it needs role-assignment rights this pipeline
+# deliberately does not have).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+# Never let two production deploys run at once; let an in-flight one finish.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # request the GitHub OIDC token for passwordless Azure login
+  contents: read
+
+env:
+  AZURE_RESOURCE_GROUP: resumeiq-rg
+  ACR_NAME: resumeiqacr25455c42aab9
+  CONTAINERAPP_NAME: resumeiq-app-cglvcn
+  IMAGE_NAME: resumeiq
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to Azure (OIDC — no stored credentials)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build & push image (ACR Tasks builds it in the cloud)
+        run: |
+          az acr build \
+            --registry "$ACR_NAME" \
+            --image "$IMAGE_NAME:${{ github.sha }}" \
+            --image "$IMAGE_NAME:latest" \
+            --file Dockerfile .
+
+      - name: Roll the Container App to the new image
+        run: |
+          az extension add --name containerapp --upgrade --only-show-errors
+          az containerapp update \
+            --name "$CONTAINERAPP_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "$ACR_NAME.azurecr.io/$IMAGE_NAME:${{ github.sha }}" \
+            --only-show-errors
+
+      - name: Summary
+        if: always()
+        run: |
+          FQDN=$(az containerapp show -n "$CONTAINERAPP_NAME" -g "$AZURE_RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv 2>/dev/null || true)
+          if [ -n "$FQDN" ]; then
+            {
+              echo "### ✅ Deployed to production"
+              echo ""
+              echo "- URL: https://$FQDN"
+              echo "- Image tag: \`${{ github.sha }}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
