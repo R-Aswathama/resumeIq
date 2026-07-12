@@ -64,15 +64,17 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
     (result.resume_additions?.length ?? 0) > 0 ||
     result.bullet_improvements.length > 0 ||
     result.missing_projects.length > 0
+  const hasImprovementPlan = result.roadmap.length > 0 || hasResumeImprovements
+  const hasInterviewPrep = Boolean(result.interview_prep) || result.interview_questions.length > 0
   const navigationItems: ReportNavItem[] = [
     { id: 'overview', label: 'Overview' },
-    { id: 'snapshot', label: 'Readiness snapshot' },
-    { id: 'skills', label: 'Skills & gaps' },
-    ...(result.company_scoring ? [{ id: 'company-fit', label: `${result.company_scoring.company} fit` }] : []),
-    ...(result.interview_prep ? [{ id: 'interview-prep', label: 'Interview preparation' }] : []),
-    ...(result.roadmap.length > 0 ? [{ id: 'learning-roadmap', label: 'Learning roadmap' }] : []),
-    ...(hasResumeImprovements ? [{ id: 'resume-improvements', label: 'Resume improvements' }] : []),
-    ...(result.interview_questions.length > 0 ? [{ id: 'interview-questions', label: 'Interview questions' }] : []),
+    { id: 'skills', label: 'Fit & gaps' },
+    ...(hasImprovementPlan
+      ? [{ id: result.roadmap.length > 0 ? 'learning-roadmap' : 'resume-improvements', label: 'Improve resume' }]
+      : []),
+    ...(hasInterviewPrep
+      ? [{ id: result.interview_prep ? 'interview-prep' : 'interview-questions', label: 'Interview prep' }]
+      : []),
   ]
 
   async function copyLink() {
