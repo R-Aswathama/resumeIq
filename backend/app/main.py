@@ -5,9 +5,9 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import models  # noqa: F401 - ensure models are registered for create_all
@@ -44,6 +44,8 @@ async def lifespan(app: FastAPI):
 
 # Hide the interactive API docs in production.
 _is_prod = settings.environment.lower() in {"production", "prod"}
+_CANONICAL_HOST = "tryresumeiq.com"
+_WWW_HOST = f"www.{_CANONICAL_HOST}"
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
@@ -63,6 +65,16 @@ app.add_middleware(
 
 # Request-id + structured request logging, and optional Azure Application Insights.
 configure_monitoring(app)
+
+
+@app.middleware("http")
+async def redirect_www_to_canonical_host(request: Request, call_next):
+    """Keep a single public URL without changing local development behavior."""
+    if _is_prod and request.url.hostname == _WWW_HOST:
+        query = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(f"https://{_CANONICAL_HOST}{request.url.path}{query}", status_code=308)
+    return await call_next(request)
+
 
 app.include_router(api_router, prefix="/api")
 
