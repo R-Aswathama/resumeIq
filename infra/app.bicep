@@ -66,32 +66,6 @@ resource openAiUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-// Storage for the SQLite database (persists across revisions/restarts).
-resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
-  name: take(toLower(replace('${namePrefix}st${suffix}', '-', '')), 24)
-  location: location
-  tags: tags
-  sku: { name: 'Standard_LRS' }
-  kind: 'StorageV2'
-  properties: {
-    minimumTlsVersion: 'TLS1_2'
-    allowBlobPublicAccess: false
-  }
-}
-
-resource fileService 'Microsoft.Storage/storageAccounts/fileServices@2023-05-01' = {
-  parent: storage
-  name: 'default'
-}
-
-resource fileShare 'Microsoft.Storage/storageAccounts/fileServices/shares@2023-05-01' = {
-  parent: fileService
-  name: 'sqlite'
-  properties: {
-    shareQuota: 5
-  }
-}
-
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   name: '${namePrefix}-logs-${suffix}'
   location: location
@@ -113,20 +87,6 @@ resource managedEnv 'Microsoft.App/managedEnvironments@2024-03-01' = {
         customerId: logs.properties.customerId
         sharedKey: logs.listKeys().primarySharedKey
       }
-    }
-  }
-}
-
-// Link the Azure Files share into the environment so the app can mount it.
-resource envStorage 'Microsoft.App/managedEnvironments/storages@2024-03-01' = {
-  parent: managedEnv
-  name: 'sqlitevol'
-  properties: {
-    azureFile: {
-      accountName: storage.name
-      accountKey: storage.listKeys().keys[0].value
-      shareName: fileShare.name
-      accessMode: 'ReadWrite'
     }
   }
 }
@@ -170,25 +130,18 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'LLM_PROVIDER', value: 'auto' }
             { name: 'AZURE_OPENAI_ENDPOINT', value: openAi.properties.endpoint }
             { name: 'AZURE_OPENAI_DEPLOYMENT', value: openAiDeploymentName }
-            { name: 'DATABASE_URL', value: 'sqlite:////app/data/resumeiq.db' }
+            { name: 'DATABASE_URL', value: 'sqlite:////app/resumeiq.db' }
             // Tells DefaultAzureCredential which user-assigned identity to use.
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
           ]
-          volumeMounts: [
-            { volumeName: 'sqlite', mountPath: '/app/data' }
-          ]
         }
       ]
-      volumes: [
-        {
-          name: 'sqlite'
-          storageType: 'AzureFile'
-          storageName: envStorage.name
-        }
-      ]
+      // Single always-on replica: local SQLite persists while the app runs.
+      // (SQLite can't run on Azure Files — SMB lacks the file locks it needs; use
+      // Postgres if you need reports to survive redeploys / horizontal scaling.)
       scale: {
-        minReplicas: 0
-        maxReplicas: 2
+        minReplicas: 1
+        maxReplicas: 1
       }
     }
   }
