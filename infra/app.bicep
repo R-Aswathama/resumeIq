@@ -1,6 +1,7 @@
 // ResumeIQ app hosting: Azure Container Apps running the combined image
 // (FastAPI + built SPA), with a user-assigned identity that pulls from ACR and
-// calls the EXISTING Azure OpenAI account keyless. SQLite persists on Azure Files.
+// calls the EXISTING Azure OpenAI account keyless. Production may receive its
+// database URL from a Key Vault-backed Container Apps secret.
 //
 // Deployed at resource-group scope by infra/deploy-app.sh (same RG as the OpenAI
 // resource, e.g. resumeiq-rg). The OpenAI account is referenced, never recreated.
@@ -23,12 +24,28 @@ param openAiAccountName string
 @description('Azure OpenAI deployment (model) name, e.g. gpt-5.4-mini.')
 param openAiDeploymentName string
 
+@secure()
+@description('Key Vault secret URL containing the PostgreSQL database connection string. Empty keeps local SQLite.')
+param databaseSecretKeyVaultUrl string = ''
+
 var suffix = take(uniqueString(resourceGroup().id, namePrefix), 6)
 var tags = { app: 'resumeiq' }
 
 // Built-in role definition IDs (public Azure constants).
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 var openAiUserRoleId = '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
+var databaseSecrets = empty(databaseSecretKeyVaultUrl) ? [] : [
+  {
+    name: 'database-url'
+    keyVaultUrl: databaseSecretKeyVaultUrl
+    identity: identity.id
+  }
+]
+var databaseEnvironment = empty(databaseSecretKeyVaultUrl) ? [
+  { name: 'DATABASE_URL', value: 'sqlite:////app/resumeiq.db' }
+] : [
+  { name: 'DATABASE_URL', secretRef: 'database-url' }
+]
 
 resource acr 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
   name: acrName
@@ -104,6 +121,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
   properties: {
     managedEnvironmentId: managedEnv.id
     configuration: {
+      secrets: databaseSecrets
       ingress: {
         external: true
         targetPort: 8000
@@ -130,7 +148,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'LLM_PROVIDER', value: 'auto' }
             { name: 'AZURE_OPENAI_ENDPOINT', value: openAi.properties.endpoint }
             { name: 'AZURE_OPENAI_DEPLOYMENT', value: openAiDeploymentName }
-            { name: 'DATABASE_URL', value: 'sqlite:////app/resumeiq.db' }
+            ...databaseEnvironment
             // Tells DefaultAzureCredential which user-assigned identity to use.
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
           ]

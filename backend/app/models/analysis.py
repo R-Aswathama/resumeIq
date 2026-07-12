@@ -17,7 +17,7 @@ class Analysis(Base):
     __tablename__ = "analyses"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False, index=True)
 
     candidate_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     target_company: Mapped[str | None] = mapped_column(String(200), nullable=True)
