@@ -84,8 +84,8 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
           </p>
         </div>
         <div className="flex gap-2">
-          <button onClick={copyLink} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-            {copied ? '✓ Link copied' : 'Copy share link'}
+          <button onClick={copyLink} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" title="Shareable link works for 24 hours after the analysis">
+            {copied ? '✓ Copied — expires in 24h' : 'Copy share link'}
           </button>
           <Link to="/" className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
             New analysis

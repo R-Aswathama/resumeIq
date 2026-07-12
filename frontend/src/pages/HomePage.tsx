@@ -6,7 +6,7 @@ const FEATURES = [
   { icon: '🏢', title: 'Company-specific fit', body: 'Fit scored for the company in your job post — with deep profiles for Microsoft, Google, Amazon, Meta & Netflix.' },
   { icon: '🗺️', title: 'Learning roadmap', body: 'Each gap mapped to a resource, time estimate, and the match points you gain.' },
   { icon: '🧭', title: 'Interview prep briefing', body: 'Company & role research, the topics to focus on, a practice plan, and questions from your resume.' },
-  { icon: '🔗', title: 'Shareable report', body: 'Every analysis gets a link you can send to a referrer or mentor.' },
+  { icon: '🔗', title: 'Shareable report', body: 'Every analysis gets a link you can send to a referrer or mentor — valid for 24 hours.' },
 ]
 
 export default function HomePage() {

@@ -24,6 +24,16 @@ async def lifespan(app: FastAPI):
     # MVP schema management; replace with Alembic migrations before production.
     Base.metadata.create_all(bind=engine)
 
+    # Drop any shareable reports that are past their TTL (best-effort).
+    try:
+        from app.database import SessionLocal
+        from app.services.report_ttl import purge_expired
+
+        with SessionLocal() as db:
+            purge_expired(db)
+    except Exception:  # pragma: no cover - non-fatal
+        logging.getLogger("resumeiq").warning("Startup report purge failed", exc_info=True)
+
     provider = settings.llm_provider.lower()
     if provider == "auto":
         provider = "azure_openai" if settings.azure_openai_configured else "mock"

@@ -15,6 +15,7 @@ from app.schemas import AnalysisResponse
 from app.services.analysis_service import run_analysis
 from app.services.jd_parser import JobDescriptionError, get_jd_text
 from app.services.ratelimit import rate_limit_analyze
+from app.services.report_ttl import purge_expired
 from app.services.resume_parser import UnsupportedResumeError, extract_text
 
 logger = logging.getLogger("resumeiq.api")
@@ -77,6 +78,12 @@ async def analyze_resume(
     db.add(record)
     db.commit()
     db.refresh(record)
+
+    # Housekeeping: drop any reports past their TTL (best-effort).
+    try:
+        purge_expired(db)
+    except Exception:  # pragma: no cover - non-fatal
+        db.rollback()
 
     return AnalysisResponse(
         id=record.id,

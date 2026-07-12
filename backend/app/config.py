@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     max_upload_mb: int = 10
     rate_limit_max: int = 20  # max /analyze requests per window per client IP
     rate_limit_window_seconds: int = 60
+    # A shareable report link stays valid for this many hours, then expires.
+    report_ttl_hours: int = 24
 
     # Monitoring (optional) — set to enable Azure Application Insights telemetry export.
     applicationinsights_connection_string: str | None = None
