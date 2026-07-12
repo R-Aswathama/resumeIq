@@ -88,7 +88,6 @@ export default function Footer() {
                     <LinkedInIcon />
                   </span>
                   <span className="font-medium">LinkedIn</span>
-                  <span className="text-slate-400 group-hover:text-slate-500">/in/rasharma5076</span>
                 </a>
               </li>
               <li>
@@ -102,7 +101,6 @@ export default function Footer() {
                     <GitHubIcon />
                   </span>
                   <span className="font-medium">GitHub</span>
-                  <span className="text-slate-400 group-hover:text-slate-500">R-Aswathama</span>
                 </a>
               </li>
               <li>
@@ -114,7 +112,6 @@ export default function Footer() {
                     <MailIcon />
                   </span>
                   <span className="font-medium">Email</span>
-                  <span className="text-slate-400 group-hover:text-slate-500">rahulsharma22459@gmail.com</span>
                 </a>
               </li>
             </ul>
