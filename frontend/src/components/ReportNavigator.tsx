@@ -10,7 +10,7 @@ export default function ReportNavigator({ items }: { items: ReportNavItem[] }) {
   const itemIds = items.map((item) => item.id).join('|')
 
   useEffect(() => {
-    if (!items.length || !('IntersectionObserver' in window)) return
+    if (!items.length) return
 
     const sections = items
       .map((item) => document.getElementById(item.id))
@@ -18,18 +18,24 @@ export default function ReportNavigator({ items }: { items: ReportNavItem[] }) {
 
     if (!sections.length) return
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
-        if (visible?.target.id) setActiveId(visible.target.id)
-      },
-      { rootMargin: '-80px 0px -65% 0px', threshold: [0, 0.25, 0.6] },
-    )
+    let frameId = 0
+    const updateActiveId = () => {
+      frameId = 0
+      const passedSections = sections.filter((section) => section.getBoundingClientRect().top <= 144)
+      setActiveId((passedSections[passedSections.length - 1] ?? sections[0]).id)
+    }
+    const handleScroll = () => {
+      if (!frameId) frameId = window.requestAnimationFrame(updateActiveId)
+    }
 
-    sections.forEach((section) => observer.observe(section))
-    return () => observer.disconnect()
+    updateActiveId()
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    window.addEventListener('resize', handleScroll)
+    return () => {
+      window.cancelAnimationFrame(frameId)
+      window.removeEventListener('scroll', handleScroll)
+      window.removeEventListener('resize', handleScroll)
+    }
   }, [itemIds])
 
   const linkClass = (id: string) =>
