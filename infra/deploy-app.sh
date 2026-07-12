@@ -17,6 +17,14 @@ if ! az account show >/dev/null 2>&1; then
   exit 1
 fi
 
+# Ensure the resource providers a Bicep deploy needs are registered (ARM does not auto-register).
+for p in Microsoft.App Microsoft.OperationalInsights Microsoft.ContainerRegistry; do
+  if [ "$(az provider show -n "$p" --query registrationState -o tsv 2>/dev/null)" != "Registered" ]; then
+    echo "Registering provider $p (one-time)..."
+    az provider register -n "$p" --wait -o none
+  fi
+done
+
 SUB="$(az account show --query id -o tsv)"
 ACR_NAME="${ACR_NAME:-resumeiqacr$(printf '%s' "$SUB" | tr -d '-' | cut -c1-12)}"
 
