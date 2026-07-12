@@ -33,37 +33,22 @@ export default function ReportNavigator({ items }: { items: ReportNavItem[] }) {
   }, [itemIds])
 
   const linkClass = (id: string) =>
-    `whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition ${
+    `whitespace-nowrap rounded-md px-1.5 py-2 text-sm font-medium transition ${
       activeId === id
         ? 'bg-brand-50 text-brand-700'
         : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
     }`
 
   return (
-    <>
-      <nav className="-mx-1 w-full min-w-0 overflow-x-auto pb-1 lg:hidden" aria-label="Report sections">
-        <div className="flex min-w-max items-center gap-1 px-1">
-          <span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Jump to</span>
-          {items.map((item) => (
-            <a key={item.id} href={`#${item.id}`} className={linkClass(item.id)} aria-current={activeId === item.id ? 'location' : undefined} onClick={() => setActiveId(item.id)}>
-              {item.label}
-            </a>
-          ))}
-        </div>
-      </nav>
-
-      <aside className="hidden lg:block">
-        <nav className="sticky top-20 rounded-lg border border-slate-200 bg-white p-3 shadow-sm" aria-label="Report sections">
-          <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">On this report</p>
-          <div className="grid gap-1">
-            {items.map((item) => (
-              <a key={item.id} href={`#${item.id}`} className={linkClass(item.id)} aria-current={activeId === item.id ? 'location' : undefined} onClick={() => setActiveId(item.id)}>
-                {item.label}
-              </a>
-            ))}
-          </div>
-        </nav>
-      </aside>
-    </>
+    <nav className="sticky top-16 z-10 -mx-1 w-auto min-w-0 overflow-x-auto border-y border-slate-200 bg-slate-50/95 px-1 py-2 backdrop-blur" aria-label="Report sections">
+      <div className="flex min-w-max items-center px-1">
+        <span className="mr-1 shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-400">On this report</span>
+        {items.map((item) => (
+          <a key={item.id} href={`#${item.id}`} className={linkClass(item.id)} aria-current={activeId === item.id ? 'location' : undefined} onClick={() => setActiveId(item.id)}>
+            {item.label}
+          </a>
+        ))}
+      </div>
+    </nav>
   )
 }

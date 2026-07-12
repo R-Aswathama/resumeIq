@@ -108,10 +108,9 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
         </div>
       </div>
 
-      <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
-        <ReportNavigator items={navigationItems} />
-        <div className="grid min-w-0 gap-6">
-          <div id="overview" className="scroll-mt-24 grid gap-6">
+      <ReportNavigator items={navigationItems} />
+      <div className="grid min-w-0 gap-6">
+          <div id="overview" className="scroll-mt-32 grid gap-6">
             {/* Level fit */}
             {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
               <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
@@ -155,7 +154,7 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
           </div>
 
           {/* Visual snapshot */}
-          <div id="snapshot" className="scroll-mt-24 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div id="snapshot" className="scroll-mt-32 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             <Section title="Profile at a glance" subtitle="Your shape across five signals">
               <ScoreRadar result={result} />
             </Section>
@@ -168,7 +167,7 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
           </div>
 
           {/* Strengths + missing */}
-          <div id="skills" className="scroll-mt-24 grid gap-6 md:grid-cols-2">
+          <div id="skills" className="scroll-mt-32 grid gap-6 md:grid-cols-2">
         <Section title="Strengths" subtitle="Skills that match the job description">
           <div className="flex flex-wrap gap-2">
             {result.strengths.length ? (
@@ -199,7 +198,7 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
 
           {/* Company scoring */}
           {result.company_scoring && (
-            <div id="company-fit" className="scroll-mt-24">
+            <div id="company-fit" className="scroll-mt-32">
               <Section
           title={`${result.company_scoring.company} fit`}
           subtitle="Company-specific evaluation"
@@ -230,7 +229,7 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
 
           {/* Interview prep briefing */}
           {result.interview_prep && (
-            <div id="interview-prep" className="scroll-mt-24">
+            <div id="interview-prep" className="scroll-mt-32">
               <Section
           title="Prepare for this interview"
           subtitle="Research the role & company, then focus your practice where it counts"
@@ -310,7 +309,7 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
 
           {/* Roadmap */}
           {result.roadmap.length > 0 && (
-            <div id="learning-roadmap" className="scroll-mt-24">
+            <div id="learning-roadmap" className="scroll-mt-32">
               <Section
           title="Learning roadmap"
           subtitle="Close these gaps to raise your match"
@@ -353,7 +352,7 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
 
           {/* Resume additions, bullet rewrites, and project ideas */}
           {hasResumeImprovements && (
-            <div id="resume-improvements" className="scroll-mt-24 grid gap-6">
+            <div id="resume-improvements" className="scroll-mt-32 grid gap-6">
               {result.resume_additions && result.resume_additions.length > 0 && (
                 <Section title="What to add to your resume" subtitle="Concrete, job-specific additions to raise your fit">
           <div className="grid gap-3">
@@ -411,7 +410,7 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
 
           {/* Interview questions */}
           {result.interview_questions.length > 0 && (
-            <div id="interview-questions" className="scroll-mt-24">
+            <div id="interview-questions" className="scroll-mt-32">
               <Section
           title="Interview questions from your resume"
           subtitle={`${result.interview_questions.length} tailored questions · click to expand`}
@@ -441,7 +440,6 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
               </Section>
             </div>
           )}
-        </div>
       </div>
     </div>
   )
