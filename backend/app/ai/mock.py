@@ -1,0 +1,619 @@
+"""Heuristic (mock) analyzer.
+
+Produces a deterministic, plausible readiness report without calling any external
+model. This makes ResumeIQ fully runnable out of the box and doubles as a fallback
+when Azure OpenAI is not configured.
+"""
+from __future__ import annotations
+
+import re
+
+from app.ai.provider import AnalysisInput, LLMProvider
+from app.services import knowledge
+
+ACTION_VERBS = {
+    "led", "built", "designed", "developed", "implemented", "architected", "migrated",
+    "optimized", "reduced", "improved", "launched", "shipped", "created", "automated",
+    "scaled", "delivered", "drove", "owned", "spearheaded", "engineered", "refactored",
+    "integrated", "deployed", "built,", "managed", "mentored",
+}
+
+HIGH_VALUE_SKILLS = {
+    "Kubernetes", "Distributed Systems", "System Design", "Kafka", "Azure Service Bus",
+    "Microservices", "LLM/GenAI", "Scalability",
+}
+
+PROJECT_SUGGESTIONS = {
+    "Kubernetes": "Deploy a multi-service app to Kubernetes with Helm, HPA autoscaling, and health probes.",
+    "Kafka": "Build an event-driven pipeline with Kafka (partitions, consumer groups, exactly-once).",
+    "Redis": "Add a Redis caching layer with an explicit invalidation strategy and measure latency gains.",
+    "Azure Service Bus": "Implement an async workflow with Azure Service Bus topics and dead-lettering.",
+    "Distributed Systems": "Design and build a small distributed system with replication and failover.",
+    "System Design": "Publish a system-design write-up (e.g. a URL shortener) with capacity estimates.",
+    "CI/CD": "Set up a full CI/CD pipeline with automated tests, staging, and blue/green deploys.",
+    "LLM/GenAI": "Ship a RAG app (embeddings + vector store) with evaluation of answer quality.",
+    "Observability": "Instrument a service with OpenTelemetry traces/metrics and a Grafana dashboard.",
+    "Terraform": "Provision cloud infrastructure with reusable Terraform modules and remote state.",
+    "GraphQL": "Expose an existing REST service through a GraphQL gateway with schema stitching.",
+    "Machine Learning": "Train and deploy a small ML model behind an API with monitoring.",
+}
+
+QUESTION_TEMPLATES: dict[str, tuple[str, str]] = {
+    "Azure Service Bus": ("Why did you choose Azure Service Bus, and how did you handle message ordering, duplicates, and dead-lettering?", "System Design"),
+    "Docker": ("Walk me through your Docker setup — image layering, build caching, and how you kept images small and secure.", "Project Deep-Dive"),
+    "Kubernetes": ("Explain how you would run this service on Kubernetes: deployments, probes, autoscaling, and rollout strategy.", "System Design"),
+    "Kafka": ("Kafka vs RabbitMQ — when would you pick each? How did you decide partition count and consumer groups?", "System Design"),
+    "RabbitMQ": ("How does RabbitMQ guarantee delivery? Walk through exchanges, queues, and acknowledgements.", "System Design"),
+    "Distributed Systems": ("Describe a distributed system you built. How did you handle consistency, partitioning, and failure?", "System Design"),
+    "Redis": ("How did you use Redis — caching strategy, eviction policy, and cache invalidation?", "Project Deep-Dive"),
+    "REST APIs": ("How do you design a versioned REST API? Talk through idempotency, pagination, and error contracts.", "System Design"),
+    "GraphQL": ("What problems does GraphQL solve over REST, and how do you guard against expensive queries?", "System Design"),
+    "SQL": ("Given a slow SQL query, how do you diagnose and optimize it? Walk through your indexing strategy.", "Coding"),
+    "System Design": ("Design a rate limiter (or URL shortener) relevant to this role. State your assumptions and trade-offs.", "System Design"),
+    "CI/CD": ("Describe your CI/CD pipeline. How do you do safe rollouts, canaries, and rollbacks?", "Project Deep-Dive"),
+    "LLM/GenAI": ("How did you build your GenAI feature? Talk through retrieval, prompt design, and evaluation.", "Project Deep-Dive"),
+    "Machine Learning": ("Explain the ML model you shipped — features, evaluation metrics, and how you monitored drift.", "Project Deep-Dive"),
+    "Microservices": ("How did you decompose the system into microservices, and how do they communicate reliably?", "System Design"),
+    "Observability": ("What does 'good observability' mean to you? How did you instrument tracing, metrics, and logs?", "Project Deep-Dive"),
+}
+
+_STOPWORDS = {
+    "the", "and", "for", "with", "you", "your", "our", "are", "will", "have", "this",
+    "that", "from", "they", "their", "who", "what", "when", "role", "team", "work",
+    "years", "experience", "including", "such", "into", "across", "using", "able",
+}
+
+
+def _clamp(value: float, low: int, high: int) -> int:
+    return int(max(low, min(high, round(value))))
+
+
+def _token_overlap(a: str, b: str) -> float:
+    def toks(text: str) -> set[str]:
+        return {w for w in re.findall(r"[a-zA-Z][a-zA-Z0-9+#.]{3,}", text.lower()) if w not in _STOPWORDS}
+
+    ta, tb = toks(a), toks(b)
+    if not ta or not tb:
+        return 0.0
+    return len(ta & tb) / len(ta | tb)
+
+
+def _detect_years(text: str) -> int:
+    matches = re.findall(r"(\d{1,2})\s*\+?\s*years", text.lower())
+    return max((int(m) for m in matches), default=0)
+
+
+def _guess_name(text: str) -> str | None:
+    for line in text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        words = s.split()
+        if 1 < len(words) <= 4 and all(w[:1].isalpha() for w in words) and "@" not in s:
+            if sum(c.isdigit() for c in s) == 0:
+                return s
+        break
+    return None
+
+
+def _extract_bullets(text: str) -> list[str]:
+    bullets: list[str] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if len(line) < 30:
+            continue
+        first = line.lstrip("-•*▪‣◦ ").split(" ", 1)[0].lower().strip(",.")
+        if line[:1] in "-•*▪‣◦" or first in ACTION_VERBS:
+            bullets.append(line)
+    return bullets
+
+
+def _improve_bullet(bullet: str) -> dict:
+    text = bullet.lstrip("-•*▪‣◦ ").strip()
+    has_metric = bool(re.search(r"\d", text))
+    first = text.split(" ", 1)[0].lower().strip(",.")
+    improved = text
+    reasons: list[str] = []
+    if first not in ACTION_VERBS:
+        improved = "Led " + improved[0].lower() + improved[1:]
+        reasons.append("lead with a strong action verb")
+    if not has_metric:
+        improved = improved.rstrip(".") + " — quantify the impact (e.g. reduced latency 30%, served 1M req/day)."
+        reasons.append("add a measurable outcome")
+    if not reasons:
+        reasons.append("tighten wording and front-load the result")
+    return {
+        "original": text,
+        "improved": improved,
+        "reason": "Rewrite to " + " and ".join(reasons) + ".",
+    }
+
+
+def _company_scoring(profile: dict, company: str, resume_skills: set[str], resume_low: str) -> dict:
+    dimensions = []
+    for dim in profile.get("dimensions", []):
+        if dim in knowledge.DIMENSION_SKILLS:
+            rel = knowledge.DIMENSION_SKILLS[dim]
+            present = rel & resume_skills
+            ratio = len(present) / len(rel) if rel else 0.0
+            score = "Excellent" if ratio >= 0.6 else "Strong" if ratio >= 0.34 else "Medium" if present else "Weak"
+            note = "Signals: " + (", ".join(sorted(present)) if present else "none found")
+        elif dim in knowledge.SOFT_SIGNALS:
+            hits = [w for w in knowledge.SOFT_SIGNALS[dim] if w in resume_low]
+            score = "Strong" if len(hits) >= 2 else "Medium" if hits else "Weak"
+            note = "Signals: " + (", ".join(hits) if hits else "none found")
+        else:
+            present = dim in resume_skills
+            score = "Strong" if present else "Medium"
+            note = "Detected" if present else "Not clearly evidenced"
+        dimensions.append({"name": dim, "score": score, "note": note})
+
+    keywords = set(profile.get("keywords", []))
+    kw_present = keywords & resume_skills
+    fit_score = _clamp(len(kw_present) / len(keywords) * 100 if keywords else 60, 30, 98)
+
+    values = profile.get("values", [])
+    notes = []
+    if values:
+        notes.append(f"{company} values: " + ", ".join(values[:4]) + ".")
+    gaps = sorted(keywords - resume_skills)
+    if gaps:
+        notes.append("Prioritise for this company: " + ", ".join(gaps[:4]) + ".")
+    return {"company": company, "fit_score": fit_score, "dimensions": dimensions, "notes": notes}
+
+
+def _focus_practice(skill: str) -> str:
+    if skill in PROJECT_SUGGESTIONS:
+        return "Build a project: " + PROJECT_SUGGESTIONS[skill]
+    if skill in QUESTION_TEMPLATES:
+        return "Rehearse this: " + QUESTION_TEMPLATES[skill][0]
+    res = knowledge.resource_for(skill)
+    return f"Take a free crash course — {res['resource']} ({res['provider']})."
+
+
+def _interview_prep(
+    company: str | None,
+    role: str | None,
+    strengths: list[str],
+    missing_skills: list[str],
+    jd_skills: set[str],
+    profile: dict | None,
+) -> dict:
+    """Build a role- and company-specific prep briefing (heuristic fallback)."""
+
+    def rank(skill: str) -> tuple[int, str]:
+        return (0 if skill in HIGH_VALUE_SKILLS else 1, skill)
+
+    top_jd = sorted(jd_skills, key=rank)[:4]
+    role_label = role or "this role"
+    company_title = company or "This company"
+    company_inline = company or "this company"
+
+    if profile and profile.get("about"):
+        company_overview = profile["about"]
+    else:
+        focus = ", ".join(top_jd[:3]) if top_jd else "the skills in the job description"
+        company_overview = (
+            f"{company_title} is hiring for a role focused on {focus}. Research their product, "
+            "customers, and engineering culture before the interview so you can clearly explain "
+            "why you want to join."
+        )
+
+    if top_jd:
+        role_overview = (
+            f"This {role_label} centers on {', '.join(top_jd)}. Expect questions that test these "
+            "areas and how you've applied them to real systems."
+        )
+    else:
+        role_overview = (
+            f"Align your examples to the core responsibilities and tools called out in the "
+            f"{role_label} job post."
+        )
+
+    # Focus topics: gaps first (High priority), then strengths to defend (Medium).
+    topics: list[dict] = []
+    seen: set[str] = set()
+    for skill in missing_skills[:5]:
+        topics.append({
+            "topic": skill,
+            "priority": "High",
+            "why": (
+                f"The job description calls for {skill}, but it isn't clearly shown on your "
+                "resume — closing this gap moves the needle most."
+            ),
+            "practice": _focus_practice(skill),
+        })
+        seen.add(skill)
+    for skill in strengths:
+        if len(topics) >= 7:
+            break
+        if skill in seen or (skill not in QUESTION_TEMPLATES and skill not in HIGH_VALUE_SKILLS):
+            continue
+        topics.append({
+            "topic": skill,
+            "priority": "Medium",
+            "why": f"You already list {skill}, so interviewers will probe it — be ready to go deep.",
+            "practice": _focus_practice(skill),
+        })
+        seen.add(skill)
+
+    coding_heavy = bool(profile) and any(d in {"DSA", "Coding"} for d in profile.get("dimensions", []))
+    if coding_heavy and "Algorithms" not in seen and len(topics) < 8:
+        res = knowledge.resource_for("Algorithms")
+        topics.append({
+            "topic": "Data Structures & Algorithms",
+            "priority": "High",
+            "why": f"{company_title} interviews are coding-heavy; DSA is the single biggest filter.",
+            "practice": f"Grind patterns on {res['resource']} ({res['provider']}).",
+        })
+
+    # Talking points to show genuine interest.
+    talking: list[str] = []
+    if profile:
+        first_sentence = profile.get("about", "").split(". ")[0].strip()
+        if first_sentence:
+            talking.append(first_sentence.rstrip(".") + ".")
+        if profile.get("values"):
+            talking.append("They value: " + ", ".join(profile["values"][:4]) + " — map your stories to these.")
+    else:
+        talking.append(
+            f"Learn what {company_inline} builds and who its customers are, then weave that into "
+            "your 'why this company' answer."
+        )
+        talking.append("Skim their engineering blog or recent launches for a concrete detail to mention.")
+    if top_jd:
+        talking.append("This role leans on " + ", ".join(top_jd[:3]) + " — connect each to something you've built.")
+
+    # Ordered practice plan.
+    plan: list[str] = []
+    if missing_skills:
+        plan.append("Close your top gaps first: " + ", ".join(missing_skills[:3]) + ".")
+    plan.append("Warm up patterns with 8-10 medium problems on NeetCode/LeetCode (free).")
+    if profile and profile.get("values"):
+        plan.append(
+            f"Prepare 3-4 STAR stories mapped to {company_inline}'s values "
+            f"({', '.join(profile['values'][:3])})."
+        )
+    else:
+        plan.append("Prepare 3-4 STAR stories (impact, conflict, failure, leadership) with quantified outcomes.")
+    if top_jd:
+        plan.append(f"Run one mock system-design session on a problem that uses {top_jd[0]}.")
+    plan.append("Polish one portfolio project that mirrors the core responsibility in the job post.")
+    plan.append(f"Rehearse crisp answers to 'Why {company_inline}?' and 'Why this role?'")
+
+    return {
+        "company_overview": company_overview,
+        "role_overview": role_overview,
+        "focus_topics": topics[:8],
+        "company_talking_points": talking[:5],
+        "practice_plan": plan[:6],
+    }
+
+
+_INTERN_MARKERS = ("intern", "internship")
+_NEWGRAD_MARKERS = (
+    "new grad", "new graduate", "recent graduate", "university graduate",
+    "entry level", "entry-level", "graduate program", "campus hire",
+)
+_SENIOR_TITLE_MARKERS = ("senior", "sr.", "staff", "principal", "lead ", "architect")
+_FULLTIME_TITLE = re.compile(
+    r"software engineer(?!ing intern)|sde\s*i{1,3}\b|sde\s*[123]\b|ic[2-6]|senior engineer",
+    re.I,
+)
+
+
+def _role_level(role: str | None, jd_text: str) -> str:
+    hay = f"{role or ''} {jd_text}".lower()
+    if any(m in hay for m in _INTERN_MARKERS):
+        return "intern"
+    if any(m in hay for m in _NEWGRAD_MARKERS):
+        return "newgrad"
+    if any(m in (role or "").lower() for m in _SENIOR_TITLE_MARKERS):
+        return "senior"
+    return "mid"
+
+
+def _level_fit(role: str | None, jd_text: str, resume_text: str, years: int) -> tuple[str, str | None, bool]:
+    """Return (level_fit, note, is_overqualified) comparing candidate level vs the role level."""
+    level = _role_level(role, jd_text)
+    experienced = years >= 1 or bool(_FULLTIME_TITLE.search(resume_text))
+    if level in ("intern", "newgrad"):
+        role_word = "an internship" if level == "intern" else "a new-grad"
+        if experienced:
+            yrs = f"~{years}+ years of" if years else "full-time"
+            note = (
+                f"You have {yrs} professional experience, which is beyond the typical bar for "
+                f"{role_word} role. You'll be judged more on interview execution and team fit than "
+                "on qualifications — and you may be better matched to full-time roles."
+            )
+            return "Overqualified", note, True
+        return "Right-leveled", "Your experience lines up well with this early-career role.", False
+    if level == "senior":
+        if years and years < 4:
+            return (
+                "Underqualified",
+                f"This is a senior-level role; with ~{years} years it's a stretch — lead with scope, "
+                "ownership, and system-design depth.",
+                False,
+            )
+        return "Right-leveled", "Your experience is in range for this level.", False
+    return "Unclear", None, False
+
+
+def _resume_additions(
+    role: str | None,
+    company: str | None,
+    strengths: list[str],
+    missing_skills: list[str],
+    jd_skills: set[str],
+    quantified: int,
+    resume_low: str,
+) -> list[dict]:
+    """Concrete, JD-tailored things to ADD to the resume (not rewrites of existing bullets)."""
+    adds: list[dict] = []
+    role_label = role or "this role"
+    top = ", ".join(strengths[:3]) if strengths else "your most relevant skills"
+    adds.append({
+        "section": "Summary",
+        "add": (
+            f"A 1-2 line summary at the top targeting {role_label}"
+            + (f" at {company}" if company else "")
+            + f", leading with {top}."
+        ),
+        "reason": "A role-specific summary makes your fit obvious to a recruiter (and ATS) in the first five seconds.",
+    })
+    # Deployed / demoable projects: surface the live link, or suggest deploying one.
+    has_link = bool(re.search(r"https?://|\bwww\.|\blive at\b|\bdeployed\b|\bdemo\b|\.(?:in|dev|app|io)\b", resume_low))
+    if has_link:
+        adds.append({
+            "section": "Projects",
+            "add": "Put your live demo URL (and GitHub link) prominently next to the project and make it clickable.",
+            "reason": "A working, deployed link is strong proof you can ship real software — not just build it.",
+        })
+    else:
+        adds.append({
+            "section": "Projects",
+            "add": "Deploy one project for free (Vercel, Netlify, GitHub Pages, or Azure Static Web Apps) and add the live URL.",
+            "reason": "A running demo a recruiter can click stands out far more than a description alone.",
+        })
+    kw = sorted(jd_skills)
+    if kw:
+        adds.append({
+            "section": "Skills",
+            "add": "Mirror the job's exact keywords in your Skills line (only ones you truly have): "
+            + ", ".join(kw[:6]) + ".",
+            "reason": "ATS ranks resumes on exact keyword overlap with the job description.",
+        })
+    if quantified < 3:
+        adds.append({
+            "section": "Experience",
+            "add": "Quantify your top 3 bullets with concrete numbers (scale, %, latency, users, or $).",
+            "reason": "Measurable impact is the strongest signal of ownership and outcomes.",
+        })
+    for skill in missing_skills:
+        if skill in PROJECT_SUGGESTIONS:
+            adds.append({
+                "section": "Projects",
+                "add": PROJECT_SUGGESTIONS[skill],
+                "reason": f"The job emphasises {skill}; a visible project is the fastest way to show it.",
+            })
+            break
+    return adds[:5]
+
+
+def analyze(data: AnalysisInput) -> dict:
+    resume_text = data.resume_text or ""
+    jd_text = data.jd_text or ""
+    resume_low = resume_text.lower()
+
+    resume_skills = knowledge.extract_skills(resume_text)
+    jd_skills = knowledge.extract_skills(jd_text)
+
+    profile = data.company_profile
+    if profile:
+        jd_skills |= set(profile.get("keywords", []))
+
+    if jd_skills:
+        matched = resume_skills & jd_skills
+        missing = jd_skills - resume_skills
+        coverage = len(matched) / len(jd_skills)
+    else:
+        # JD too sparse to extract structured skills — fall back to token overlap.
+        coverage = _token_overlap(resume_text, jd_text) + 0.3
+        matched = set(resume_skills)
+        missing = set()
+
+    overall_match = _clamp(coverage * 100, 35, 98)
+
+    # Resume quality signals.
+    word_count = len(resume_low.split())
+    has_email = bool(re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", resume_low))
+    has_phone = bool(re.search(r"(\+?\d[\d\s().-]{7,}\d)", resume_text))
+    quantified = len(re.findall(r"\d+\s*%|\$\d|\b\d{2,}\b", resume_text))
+    section_hits = sum(1 for s in ("experience", "education", "project", "skill") if s in resume_low)
+    bullets = _extract_bullets(resume_text)
+
+    resume_score = _clamp(
+        55
+        + (10 if word_count > 250 else 0)
+        + (8 if quantified >= 3 else 0)
+        + (7 if len(resume_skills) >= 6 else 0)
+        + (5 if section_hits >= 3 else 0)
+        + (5 if len(bullets) >= 4 else 0),
+        40, 98,
+    )
+    ats_score = _clamp(
+        60
+        + (10 if has_email and has_phone else 0)
+        + (8 if section_hits >= 3 else 0)
+        + (7 if len(bullets) >= 5 else 0)
+        - (12 if word_count < 150 else 0),
+        40, 97,
+    )
+
+    years = _detect_years(resume_text)
+    level_fit, level_fit_note, overqualified = _level_fit(data.role, jd_text, resume_text, years)
+    exp_base = 60 + min(years, 10) * 3
+    experience_match = _clamp(0.5 * exp_base + 0.5 * overall_match, 35, 98)
+
+    interview_probability = _clamp(
+        0.45 * overall_match + 0.25 * resume_score + 0.15 * ats_score + 0.15 * experience_match,
+        20, 95,
+    )
+
+    interview_risk = "Low" if overall_match >= 80 else "Medium" if overall_match >= 60 else "High"
+    referral_ready = overall_match >= 70 and resume_score >= 60
+    if overall_match >= 85:
+        referral_recommendation = "Highly Recommended"
+    elif overall_match >= 70:
+        referral_recommendation = "Recommended"
+    elif overall_match >= 55:
+        referral_recommendation = "Recommend with reservations"
+    else:
+        referral_recommendation = "Not Yet"
+
+    # Order strengths/missing with high-value skills first.
+    def _rank(skill: str) -> tuple[int, str]:
+        return (0 if skill in HIGH_VALUE_SKILLS else 1, skill)
+
+    strengths = sorted(matched, key=_rank)[:8]
+    if len(strengths) < 3:
+        extra = [s for s in sorted(resume_skills, key=_rank) if s not in strengths]
+        strengths = (strengths + extra)[:8]
+    missing_skills = sorted(missing, key=_rank)[:8]
+
+    referral_reason = (
+        f"Resume matches {overall_match}% of the target role. "
+        + (f"{len(missing_skills)} important skill(s) still missing." if missing_skills else "Strong coverage of required skills.")
+    )
+
+    # Missing projects.
+    missing_projects = [PROJECT_SUGGESTIONS[s] for s in missing_skills if s in PROJECT_SUGGESTIONS][:4]
+    if len(missing_projects) < 2:
+        for generic in (
+            "Add a portfolio project that mirrors the core responsibility in the JD.",
+            "Include an end-to-end project with metrics (scale, latency, users) to prove impact.",
+        ):
+            if generic not in missing_projects:
+                missing_projects.append(generic)
+            if len(missing_projects) >= 2:
+                break
+
+    # Bullet improvements.
+    bullet_improvements = [_improve_bullet(b) for b in bullets[:3]]
+    if not bullet_improvements:
+        bullet_improvements = [{
+            "original": "Worked on backend services.",
+            "improved": "Built and scaled backend services handling <X> req/s, cutting p99 latency by <Y>%.",
+            "reason": "Rewrite to lead with a strong action verb and add a measurable outcome.",
+        }]
+
+    # Roadmap from missing skills.
+    roadmap = []
+    for skill in missing_skills[:6]:
+        res = knowledge.resource_for(skill)
+        gain = 6 if skill in HIGH_VALUE_SKILLS else 4
+        roadmap.append({
+            "skill": skill,
+            "match_gain": gain,
+            "resource": res["resource"],
+            "resource_url": res["url"],
+            "hours": res["hours"],
+            "provider": res["provider"],
+        })
+
+    # Interview questions grounded in matched skills.
+    questions: list[dict] = []
+    for skill in strengths:
+        if skill in QUESTION_TEMPLATES and len(questions) < 8:
+            q, cat = QUESTION_TEMPLATES[skill]
+            questions.append({"question": q, "category": cat, "based_on": skill, "hint": None})
+    questions.append({
+        "question": "Walk me through your most impactful project end to end — your specific contribution and the outcome.",
+        "category": "Project Deep-Dive", "based_on": "resume", "hint": "Use STAR; quantify impact.",
+    })
+    questions.append({
+        "question": "Tell me about a time you disagreed with a teammate or made a tough trade-off. How did you resolve it?",
+        "category": "Behavioral", "based_on": "resume", "hint": None,
+    })
+    if profile and profile.get("values"):
+        value = profile["values"][0]
+        questions.append({
+            "question": f"Give an example that shows how you embody '{value}'.",
+            "category": "Behavioral", "based_on": f"{data.company} values", "hint": None,
+        })
+    questions = questions[:10]
+
+    company_scoring = None
+    if profile and data.company:
+        company_name = data.company_profile.get("_display_name", data.company) if isinstance(data.company_profile, dict) else data.company
+        company_scoring = _company_scoring(profile, company_name, resume_skills, resume_low)
+
+    interview_prep = _interview_prep(
+        company=data.company,
+        role=data.role,
+        strengths=strengths,
+        missing_skills=missing_skills,
+        jd_skills=jd_skills,
+        profile=profile,
+    )
+
+    resume_additions = _resume_additions(
+        data.role, data.company, strengths, missing_skills, jd_skills, quantified, resume_low
+    )
+
+    summary = (
+        f"This resume is a {overall_match}% match for "
+        f"{(data.role + ' at ') if data.role else ''}{data.company or 'the target role'}. "
+        f"Interview risk is {interview_risk.lower()} with an estimated {interview_probability}% interview probability. "
+        + (f"Focus on: {', '.join(missing_skills[:3])}." if missing_skills else "Coverage of the required skills is strong.")
+    )
+
+    if overqualified:
+        # The candidate already exceeds this role's level — don't hand them a beginner plan.
+        missing_skills, missing_projects, roadmap = [], [], []
+        interview_risk = "Low"
+        referral_ready = True
+        referral_recommendation = "Highly Recommended"
+        referral_reason = level_fit_note or referral_reason
+        summary = (
+            f"You exceed the typical bar for {(data.role + ' at ') if data.role else ''}"
+            f"{data.company or 'this role'}. " + (level_fit_note or "")
+            + " Focus your prep on interview execution — coding speed and crisp communication — not on filling skill gaps."
+        )
+
+    candidate_name = data.candidate_name or _guess_name(resume_text)
+
+    return {
+        "candidate_name": candidate_name,
+        "target_company": data.company,
+        "target_role": data.role,
+        "level_fit": level_fit,
+        "level_fit_note": level_fit_note,
+        "resume_score": resume_score,
+        "ats_score": ats_score,
+        "experience_match": experience_match,
+        "overall_match": overall_match,
+        "interview_probability": interview_probability,
+        "interview_risk": interview_risk,
+        "referral_ready": referral_ready,
+        "referral_recommendation": referral_recommendation,
+        "referral_reason": referral_reason,
+        "strengths": strengths,
+        "missing_skills": missing_skills,
+        "missing_projects": missing_projects,
+        "bullet_improvements": bullet_improvements,
+        "resume_additions": resume_additions,
+        "roadmap": roadmap,
+        "interview_questions": questions,
+        "company_scoring": company_scoring,
+        "interview_prep": interview_prep,
+        "summary": summary,
+    }
+
+
+class MockProvider(LLMProvider):
+    name = "mock"
+
+    async def analyze(self, data: AnalysisInput) -> dict:
+        return analyze(data)

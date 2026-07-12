@@ -1,0 +1,60 @@
+"""Lightweight in-memory per-client rate limiting for expensive endpoints.
+
+A sliding-window counter keyed by client IP. This is process-local — fine for a single
+instance / MVP. For multi-instance production, swap the store for Redis.
+"""
+from __future__ import annotations
+
+import time
+from collections import defaultdict, deque
+from threading import Lock
+
+from fastapi import HTTPException, Request
+
+from app.config import settings
+
+
+class SlidingWindowRateLimiter:
+    def __init__(self, max_requests: int, window_seconds: int) -> None:
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = Lock()
+
+    def check(self, key: str) -> tuple[bool, int]:
+        """Record a hit for ``key``. Returns (allowed, retry_after_seconds)."""
+        now = time.monotonic()
+        cutoff = now - self.window_seconds
+        with self._lock:
+            hits = self._hits[key]
+            while hits and hits[0] < cutoff:
+                hits.popleft()
+            if len(hits) >= self.max_requests:
+                retry_after = int(self.window_seconds - (now - hits[0])) + 1
+                return False, max(retry_after, 1)
+            hits.append(now)
+            return True, 0
+
+
+_analyze_limiter = SlidingWindowRateLimiter(
+    settings.rate_limit_max, settings.rate_limit_window_seconds
+)
+
+
+def _client_key(request: Request) -> str:
+    # Behind a proxy/CDN the real client is the first hop of X-Forwarded-For.
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def rate_limit_analyze(request: Request) -> None:
+    """FastAPI dependency: throttle the analyze endpoint per client IP."""
+    allowed, retry_after = _analyze_limiter.check(_client_key(request))
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many analysis requests. Please slow down and try again shortly.",
+            headers={"Retry-After": str(retry_after)},
+        )

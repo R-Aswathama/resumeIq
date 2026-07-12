@@ -1,0 +1,42 @@
+"""LLM provider abstraction.
+
+A provider takes an :class:`AnalysisInput` and returns a plain ``dict`` that
+validates against :class:`app.schemas.AnalysisResult`. This keeps the rest of the
+app decoupled from any specific model vendor.
+"""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+
+
+@dataclass
+class AnalysisInput:
+    resume_text: str
+    jd_text: str
+    company: str | None = None
+    role: str | None = None
+    candidate_name: str | None = None
+    company_profile: dict | None = None
+
+
+class ProviderRateLimitError(RuntimeError):
+    """Raised when the model provider returns a rate-limit response (HTTP 429)."""
+
+    def __init__(self, message: str, retry_after: str | int | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+class ProviderContentFilterError(RuntimeError):
+    """Raised when the model's safety/content filter blocks the request (e.g. jailbreak)."""
+
+
+class LLMProvider(ABC):
+    #: short identifier stored alongside each analysis
+    name: str = "base"
+
+    @abstractmethod
+    async def analyze(self, data: AnalysisInput) -> dict:
+        """Produce an analysis dict matching the AnalysisResult schema."""
+        raise NotImplementedError

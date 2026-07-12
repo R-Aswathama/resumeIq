@@ -1,0 +1,116 @@
+"""Pydantic schemas describing the readiness report (API contract + LLM output shape)."""
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+class BulletImprovement(BaseModel):
+    original: str
+    improved: str
+    reason: str | None = None
+
+
+class ResumeAddition(BaseModel):
+    section: str = Field(..., description="Where it goes: Summary | Skills | Experience | Projects | Education")
+    add: str = Field(..., description="Concrete thing to add — a bullet, keyword line, metric, or section")
+    reason: str = Field(..., description="Why it makes the resume a better fit for THIS job")
+
+
+class RoadmapItem(BaseModel):
+    skill: str
+    match_gain: int = Field(..., description="Estimated overall-match percentage points gained")
+    resource: str
+    resource_url: str | None = None
+    hours: float
+    provider: str | None = None
+
+
+class InterviewQuestion(BaseModel):
+    question: str
+    category: str = Field(..., description="Coding | System Design | Behavioral | Project Deep-Dive")
+    based_on: str | None = Field(None, description="Resume/JD element this question probes")
+    hint: str | None = None
+
+
+class CompanyDimension(BaseModel):
+    name: str
+    score: str = Field(..., description="Excellent | Strong | Medium | Weak")
+    note: str | None = None
+
+
+class CompanyScoring(BaseModel):
+    company: str
+    fit_score: int
+    dimensions: list[CompanyDimension] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+
+
+class FocusTopic(BaseModel):
+    topic: str
+    priority: str = Field(..., description="High | Medium | Low")
+    why: str = Field(..., description="Why this matters for this role/company")
+    practice: str = Field(..., description="A concrete way to practice it")
+
+
+class InterviewPrep(BaseModel):
+    """Research briefing to help a candidate prepare for this specific role + company."""
+
+    company_overview: str | None = Field(None, description="What the company does + culture")
+    role_overview: str | None = Field(None, description="What this specific post is really about")
+    focus_topics: list[FocusTopic] = Field(default_factory=list)
+    company_talking_points: list[str] = Field(default_factory=list)
+    practice_plan: list[str] = Field(default_factory=list)
+
+
+class AnalysisResult(BaseModel):
+    candidate_name: str | None = None
+    target_company: str | None = None
+    target_role: str | None = None
+
+    # Seniority / level fit between the candidate and the role's level.
+    level_fit: str | None = Field(None, description="Underqualified | Right-leveled | Overqualified | Unclear")
+    level_fit_note: str | None = None
+
+    # Scores (0-100)
+    resume_score: int
+    ats_score: int
+    experience_match: int
+    overall_match: int
+    interview_probability: int
+
+    interview_risk: str = Field(..., description="Low | Medium | High")
+    referral_ready: bool
+    referral_recommendation: str = Field(..., description="e.g. Highly Recommended | Recommended | Not Yet")
+    referral_reason: str
+
+    strengths: list[str] = Field(default_factory=list)
+    missing_skills: list[str] = Field(default_factory=list)
+    missing_projects: list[str] = Field(default_factory=list)
+    bullet_improvements: list[BulletImprovement] = Field(default_factory=list)
+    resume_additions: list[ResumeAddition] = Field(default_factory=list)
+    roadmap: list[RoadmapItem] = Field(default_factory=list)
+    interview_questions: list[InterviewQuestion] = Field(default_factory=list)
+    company_scoring: CompanyScoring | None = None
+    interview_prep: InterviewPrep | None = None
+
+    summary: str
+
+
+class ReportSummary(BaseModel):
+    """Lightweight record used for listings."""
+
+    id: str
+    created_at: datetime
+    candidate_name: str | None = None
+    target_company: str | None = None
+    target_role: str | None = None
+    overall_match: int | None = None
+
+
+class AnalysisResponse(BaseModel):
+    id: str
+    created_at: datetime
+    provider: str | None = None
+    result: AnalysisResult

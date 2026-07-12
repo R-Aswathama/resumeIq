@@ -1,0 +1,232 @@
+"""Curated domain knowledge: skill vocabulary, learning resources, company profiles.
+
+Used by the heuristic (mock) analyzer and exposed via the meta API so the frontend
+can render the supported company list. Kept intentionally simple and deterministic.
+"""
+from __future__ import annotations
+
+import re
+
+# Canonical skill -> list of lowercase aliases/synonyms searched in text.
+SKILL_VOCAB: dict[str, list[str]] = {
+    "Python": ["python"],
+    "C#": ["c#", ".net", "dotnet", "asp.net"],
+    "Java": ["java"],
+    "JavaScript": ["javascript", "node.js", "nodejs", "node"],
+    "TypeScript": ["typescript"],
+    "Go": ["golang", "go"],
+    "C++": ["c++", "cpp"],
+    "Rust": ["rust"],
+    "React": ["react"],
+    "Angular": ["angular"],
+    "Vue": ["vue"],
+    "Azure": ["azure"],
+    "AWS": ["aws", "amazon web services"],
+    "GCP": ["gcp", "google cloud"],
+    "Docker": ["docker", "containerize", "containerization"],
+    "Kubernetes": ["kubernetes", "k8s", "aks", "eks", "gke"],
+    "CI/CD": ["ci/cd", "cicd", "continuous integration", "github actions", "jenkins", "azure devops", "build pipeline"],
+    "REST APIs": ["rest", "restful", "web api", "web apis"],
+    "GraphQL": ["graphql"],
+    "gRPC": ["grpc"],
+    "SQL": ["sql", "t-sql", "postgres", "postgresql", "mysql", "sql server"],
+    "NoSQL": ["nosql", "cosmos db", "cosmosdb", "mongodb", "dynamodb", "cassandra"],
+    "Redis": ["redis"],
+    "Kafka": ["kafka"],
+    "RabbitMQ": ["rabbitmq"],
+    "Azure Service Bus": ["service bus", "servicebus"],
+    "Event Hubs": ["event hub", "event hubs", "eventhub"],
+    "Distributed Systems": ["distributed systems", "distributed system", "high availability", "fault tolerance"],
+    "System Design": ["system design", "software architecture"],
+    "Microservices": ["microservice", "microservices"],
+    "Scalability": ["scalability", "scalable", "high scale"],
+    "Machine Learning": ["machine learning", "tensorflow", "pytorch", "scikit-learn"],
+    "LLM/GenAI": ["llm", "genai", "openai", "generative ai", "rag", "prompt engineering"],
+    "Terraform": ["terraform"],
+    "Bicep": ["bicep", "arm template"],
+    "Observability": ["observability", "monitoring", "prometheus", "grafana", "application insights", "opentelemetry"],
+    "Testing": ["unit test", "integration test", "test automation", "pytest", "xunit", "jest"],
+    "Algorithms": ["algorithms", "data structures", "dynamic programming", "leetcode"],
+    "Git": ["git", "github", "gitlab"],
+    "Linux": ["linux", "unix"],
+}
+
+# Roadmap course recommendations come from the curated credible catalog in
+# app/services/courses.py (Striver/takeUforward, NeetCode, CS50, Chai aur Code,
+# freeCodeCamp, Gaurav Sen, MIT, ...). See knowledge.resource_for().
+
+# Dimensions used for company-specific scoring, mapped to relevant canonical skills.
+DIMENSION_SKILLS: dict[str, set[str]] = {
+    "Azure": {"Azure", "Bicep", "Azure Service Bus", "Event Hubs"},
+    "Cloud": {"Azure", "AWS", "GCP", "Docker", "Kubernetes", "Terraform"},
+    "System Design": {"System Design", "Distributed Systems", "Microservices", "Scalability"},
+    "AI": {"Machine Learning", "LLM/GenAI"},
+    "Coding": {"Python", "Java", "C#", "C++", "Go", "JavaScript", "TypeScript"},
+    "DSA": {"Algorithms"},
+}
+
+# Soft/behavioral dimensions detected via keyword signals in the resume text.
+SOFT_SIGNALS: dict[str, list[str]] = {
+    "Leadership": ["led", "mentored", "managed", "spearheaded", "drove", "owned"],
+    "Ownership": ["owned", "end-to-end", "delivered", "shipped", "responsible for"],
+    "Customer Obsession": ["customer", "user", "stakeholder", "client"],
+    "Bias for Action": ["shipped", "launched", "prototyped", "delivered", "fast"],
+}
+
+COMPANY_PROFILES: dict[str, dict] = {
+    "Microsoft": {
+        "about": "Microsoft builds cloud (Azure), productivity (Microsoft 365), developer tools, "
+        "and AI products (Copilot) at global scale. Engineering culture prizes a growth mindset, "
+        "customer obsession, and collaboration across a very large org.",
+        "keywords": ["Azure", "C#", "System Design", "Distributed Systems", "CI/CD", "LLM/GenAI"],
+        "dimensions": ["Azure", "Cloud", "System Design", "AI", "Leadership"],
+        "values": ["Growth mindset", "Customer obsession", "One Microsoft", "Diversity & inclusion"],
+    },
+    "Google": {
+        "about": "Google runs planet-scale products (Search, YouTube, Cloud, Android) on "
+        "cutting-edge distributed infrastructure. Interviews lean heavily on data structures, "
+        "algorithms, and large-scale system design.",
+        "keywords": ["Distributed Systems", "System Design", "Algorithms", "C++", "Go"],
+        "dimensions": ["DSA", "System Design", "Coding", "Leadership"],
+        "values": ["Googleyness", "Data-driven decisions", "Design for scale"],
+    },
+    "Amazon": {
+        "about": "Amazon spans e-commerce, AWS cloud, devices, and logistics. The bar-raiser "
+        "interview is built around the 16 Leadership Principles, so expect deep behavioral "
+        "(STAR) questions alongside coding and system design.",
+        "keywords": ["System Design", "Distributed Systems", "Java", "AWS", "Microservices"],
+        "dimensions": ["Ownership", "Customer Obsession", "Bias for Action", "System Design", "Coding"],
+        "values": ["Ownership", "Customer Obsession", "Bias for Action", "Dive Deep", "Deliver Results"],
+    },
+    "Meta": {
+        "about": "Meta builds social platforms (Facebook, Instagram, WhatsApp) and "
+        "AR/VR at massive scale. Culture is fast-moving and impact-driven; interviews stress "
+        "coding speed, product-scale system design, and behavioral signal.",
+        "keywords": ["System Design", "Distributed Systems", "React", "Algorithms", "Scalability"],
+        "dimensions": ["DSA", "System Design", "Coding", "Bias for Action"],
+        "values": ["Move fast", "Build awesome things", "Focus on impact"],
+    },
+    "Netflix": {
+        "about": "Netflix streams video to hundreds of millions of users on a resilient, "
+        "microservices-based cloud platform. The culture is 'freedom & responsibility' with a "
+        "very high performance bar and senior-level ownership expected from day one.",
+        "keywords": ["Distributed Systems", "Microservices", "Java", "AWS", "Observability"],
+        "dimensions": ["System Design", "Cloud", "Coding", "Ownership"],
+        "values": ["Freedom & Responsibility", "High performance", "Context not control"],
+    },
+}
+
+
+def find_company_profile(name: str | None) -> tuple[str, dict] | None:
+    """Case-insensitive lookup of a company profile by (partial) name."""
+    if not name:
+        return None
+    n = name.strip().lower()
+    for company, profile in COMPANY_PROFILES.items():
+        if company.lower() in n or n in company.lower():
+            return company, profile
+    return None
+
+
+_ALIAS_PATTERNS: dict[str, list[re.Pattern]] = {
+    canonical: [
+        re.compile(r"(?<![a-z0-9+#.])" + re.escape(alias) + r"(?![a-z0-9+#])")
+        for alias in aliases
+    ]
+    for canonical, aliases in SKILL_VOCAB.items()
+}
+
+
+def extract_skills(text: str) -> set[str]:
+    """Return the set of canonical skills mentioned in the given text."""
+    if not text:
+        return set()
+    low = text.lower()
+    found: set[str] = set()
+    for canonical, patterns in _ALIAS_PATTERNS.items():
+        if any(p.search(low) for p in patterns):
+            found.add(canonical)
+    return found
+
+
+def resource_for(skill: str) -> dict:
+    """Return a credible FREE course for a skill from the local catalog (app/services/courses.py)."""
+    from app.services import courses
+
+    return courses.best_course_for(skill)
+
+
+# --- Job-description field extraction (so we don't have to ask the user) -------------
+
+# Words that signal a line is a job title.
+_ROLE_KEYWORDS = (
+    "engineer", "developer", "manager", "designer", "analyst", "scientist",
+    "architect", "administrator", "consultant", "specialist", "programmer",
+    "lead", "intern", "director", "researcher", "sre", "devops", "sdet",
+)
+
+# Filler words that are never a company/role on their own.
+_FIELD_STOPWORDS = {
+    "the", "a", "an", "we", "our", "you", "your", "is", "are", "team", "role",
+    "position", "job", "company", "about", "who", "what", "this", "here", "us",
+    "join", "at", "and", "for", "with",
+}
+
+
+def _clean_field(value: str, *, limit: int) -> str | None:
+    v = value.strip()
+    # Cut at the first separator (pipe, paren, dash-with-spaces, comma, double space).
+    v = re.split(r"\s*[|(]\s*|\s[-–—]\s|\s{2,}|,\s", v)[0].strip(" -–—:•*.,\t")
+    words = [w for w in v.split() if w]
+    while words and words[-1].lower() in _FIELD_STOPWORDS:
+        words.pop()
+    while words and words[0].lower() in _FIELD_STOPWORDS:
+        words.pop(0)
+    v = " ".join(words)
+    if len(v) < 2 or v.lower() in _FIELD_STOPWORDS:
+        return None
+    return v[:limit]
+
+
+def extract_role_from_jd(text: str | None) -> str | None:
+    """Best-effort extraction of the job title from a job description."""
+    if not text:
+        return None
+    m = re.search(r"(?im)^\s*(?:job\s*title|position|role|title)\s*[:\-]\s*(.+)$", text)
+    if m:
+        return _clean_field(m.group(1), limit=80)
+    for line in text.splitlines()[:15]:
+        s = line.strip(" \t-•*|")
+        low = s.lower()
+        if 3 <= len(s) <= 80 and s.count(" ") <= 8 and any(k in low for k in _ROLE_KEYWORDS):
+            if not s.rstrip().endswith((".", "!", "?")):
+                return _clean_field(s, limit=80)
+    return None
+
+
+def extract_company_from_jd(text: str | None) -> str | None:
+    """Best-effort extraction of the hiring company from a job description."""
+    if not text:
+        return None
+    low = text.lower()
+    # Known curated companies are the most reliable signal.
+    for company in COMPANY_PROFILES:
+        if company.lower() in low:
+            return company
+    m = re.search(r"(?im)^\s*(?:company|employer|organi[sz]ation)\s*[:\-]\s*(.+)$", text)
+    if m:
+        return _clean_field(m.group(1), limit=60)
+    # Keep matches within a single line ([ \t], not \s) so we don't stitch words across lines.
+    patterns = (
+        r"(?m)^[ \t]*[Aa]bout[ \t]+([A-Z][\w&.\-]*(?:[ \t]+[A-Z][\w&.\-]*){0,3})[ \t]*$",
+        r"\b[Jj]oin[ \t]+([A-Z][\w&.\-]*(?:[ \t]+[A-Z][\w&.\-]*){0,3})",
+        r"\b([A-Z][\w&.\-]*(?:[ \t]+[A-Z][\w&.\-]*){0,3})[ \t]+is[ \t]+(?:a|an|the|hiring|looking|seeking|building)\b",
+        r"\b[Aa]t[ \t]+([A-Z][\w&.\-]*(?:[ \t]+[A-Z][\w&.\-]*){0,2})\b",
+    )
+    for pat in patterns:
+        m = re.search(pat, text)
+        if m:
+            cand = _clean_field(m.group(1), limit=60)
+            if cand:
+                return cand
+    return None

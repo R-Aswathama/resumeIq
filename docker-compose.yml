@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: resumeiq
+      # Local dev only — override with a real secret (POSTGRES_PASSWORD) in any non-local environment.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-resumeiq}
+      POSTGRES_DB: resumeiq
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resumeiq"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg2://resumeiq:${POSTGRES_PASSWORD:-resumeiq}@db:5432/resumeiq
+      CORS_ORIGINS: http://localhost:8080,http://localhost:5173
+      LLM_PROVIDER: auto
+      # Provide these to enable Azure OpenAI (otherwise the heuristic fallback is used):
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-gpt-5.4-mini}
+      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-2024-10-21}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

@@ -1,0 +1,82 @@
+"""FastAPI application entrypoint."""
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app import models  # noqa: F401 - ensure models are registered for create_all
+from app.api import api_router
+from app.config import settings
+from app.database import Base, engine
+from app.observability import configure_monitoring
+
+logging.basicConfig(level=logging.INFO)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # MVP schema management; replace with Alembic migrations before production.
+    Base.metadata.create_all(bind=engine)
+
+    provider = settings.llm_provider.lower()
+    if provider == "auto":
+        provider = "azure_openai" if settings.azure_openai_configured else "mock"
+    detail = f" ({settings.azure_openai_auth_mode})" if provider == "azure_openai" else ""
+    logging.getLogger("resumeiq").info("AI provider active: %s%s", provider, detail)
+    yield
+
+
+# Hide the interactive API docs in production.
+_is_prod = settings.environment.lower() in {"production", "prod"}
+app = FastAPI(
+    title=settings.app_name,
+    version="0.1.0",
+    lifespan=lifespan,
+    docs_url=None if _is_prod else "/docs",
+    redoc_url=None if _is_prod else "/redoc",
+    openapi_url=None if _is_prod else "/openapi.json",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Request-id + structured request logging, and optional Azure Application Insights.
+configure_monitoring(app)
+
+app.include_router(api_router, prefix="/api")
+
+
+# Serve the built React SPA when it is bundled into the image (backend/static).
+# Guarded by the file check so local dev and tests (no build present) are unaffected.
+_STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+if (_STATIC_DIR / "index.html").is_file():
+    _assets = _STATIC_DIR / "assets"
+    if _assets.is_dir():
+        app.mount("/assets", StaticFiles(directory=_assets), name="assets")
+
+    @app.get("/{full_path:path}")
+    async def spa(full_path: str) -> FileResponse:
+        # /api/* is handled above; everything else falls back to the SPA shell so
+        # client-side routes (e.g. /report/:id) work on a hard refresh.
+        if full_path.startswith("api"):
+            raise HTTPException(status_code=404, detail="Not found")
+        candidate = (_STATIC_DIR / full_path).resolve()
+        if full_path and _STATIC_DIR in candidate.parents and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(_STATIC_DIR / "index.html")
+else:
+    @app.get("/")
+    def root() -> dict:
+        return {"name": settings.app_name, "health": "/api/health"}
