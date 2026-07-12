@@ -1,15 +1,16 @@
 import { Suspense, lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import Nav from './components/Nav'
+import Footer from './components/Footer'
 import HomePage from './pages/HomePage'
 
 const ReportPage = lazy(() => import('./pages/ReportPage'))
 
 export default function App() {
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <Nav />
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <Suspense
           fallback={
             <div className="grid place-items-center py-24">
@@ -24,9 +25,7 @@ export default function App() {
           </Routes>
         </Suspense>
       </main>
-      <footer className="mx-auto max-w-6xl px-4 py-10 text-center text-sm text-slate-500">
-        ResumeIQ · Increase your interview chances.
-      </footer>
+      <Footer />
     </div>
   )
 }
