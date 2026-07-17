@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "workloadName": {
+      "value": "resumeiq"
+    },
+    "environmentName": {
+      "value": "production"
+    },
+    "dataResourceGroupName": {
+      "value": "resumeiq-prod-data-rg"
+    },
+    "dataLocation": {
+      "value": "eastus2"
+    },
+    "keyVaultLocation": {
+      "value": "eastus2"
+    },
+    "postgresLocation": {
+      "value": "centralus"
+    },
+    "keyVaultName": {
+      "value": "resumeiq-prod-kv-rs"
+    },
+    "postgresServerName": {
+      "value": "resumeiq-prod-postgres-central-rs"
+    },
+    "databaseName": {
+      "value": "resumeiq_app"
+    },
+    "appDatabaseRole": {
+      "value": "resumeiq_app"
+    }
+  }
+}

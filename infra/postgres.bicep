@@ -2,11 +2,25 @@
 // limited app-role connection string through Key Vault; the server administrator
 // credential is retained for idempotent infrastructure bootstrap only.
 
-@description('Database region. East US is currently restricted for new PostgreSQL provisioning, so use East US 2.')
-param location string = 'eastus2'
+@description('Region for the Key Vault. Keep this stable when reusing an existing vault.')
+param keyVaultLocation string = 'eastus2'
 
-@description('Existing user-assigned identity used by the Container App.')
-param appIdentityName string
+@description('Region for PostgreSQL Flexible Server. Central US is available to the current subscription.')
+param postgresLocation string = 'centralus'
+
+@description('Logical workload name used for tags, for example resumeiq.')
+param workloadName string = 'resumeiq'
+
+@allowed([
+  'development'
+  'staging'
+  'production'
+])
+@description('Deployment environment used for resource tags.')
+param environmentName string = 'production'
+
+@description('Principal ID of the Container App managed identity that may read the database connection secret.')
+param appManagedIdentityPrincipalId string
 
 @description('Globally unique Key Vault name.')
 param keyVaultName string
@@ -29,20 +43,18 @@ param databaseName string = 'resumeiq'
 param appDatabaseRole string = 'resumeiq_app'
 
 var tags = {
-  app: 'resumeiq'
-  component: 'database'
+  workload: workloadName
+  environment: environmentName
+  component: 'data-platform'
+  managedBy: 'bicep'
 }
 var databaseUrl = 'postgresql+psycopg2://${appDatabaseRole}:${postgresAppPassword}@${postgresServerName}.postgres.database.azure.com:5432/${databaseName}?sslmode=require'
-
-resource appIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
-  name: appIdentityName
-}
 
 module keyVault 'br/public:avm/res/key-vault/vault:0.13.3' = {
   name: 'keyVaultDeployment'
   params: {
     name: keyVaultName
-    location: location
+    location: keyVaultLocation
     sku: 'standard'
     enableRbacAuthorization: true
     enableSoftDelete: true
@@ -65,7 +77,7 @@ module keyVault 'br/public:avm/res/key-vault/vault:0.13.3' = {
         contentType: 'application/x-postgresql-connection-string'
         roleAssignments: [
           {
-            principalId: appIdentity.properties.principalId
+            principalId: appManagedIdentityPrincipalId
             principalType: 'ServicePrincipal'
             roleDefinitionIdOrName: 'Key Vault Secrets User'
           }
@@ -89,7 +101,7 @@ module postgres 'br/public:avm/res/db-for-postgre-sql/flexible-server:0.15.4' = 
   name: 'postgresDeployment'
   params: {
     name: postgresServerName
-    location: location
+    location: postgresLocation
     availabilityZone: -1
     skuName: 'Standard_B1ms'
     tier: 'Burstable'

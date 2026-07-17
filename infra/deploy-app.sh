@@ -12,6 +12,7 @@ RG="${RG:-resumeiq-rg}"
 LOCATION="${LOCATION:-eastus}"
 IMAGE="${IMAGE:-resumeiq:latest}"
 NAME_PREFIX="${NAME_PREFIX:-resumeiq}"
+DATA_PARAMETERS_FILE="${PARAMETERS_FILE:-infra/parameters/resumeiq-production-data.parameters.json}"
 
 if ! az account show >/dev/null 2>&1; then
   echo "You are not logged in. Run 'az login' first." >&2
@@ -28,7 +29,6 @@ done
 
 SUB="$(az account show --query id -o tsv)"
 ACR_NAME="${ACR_NAME:-resumeiqacr$(printf '%s' "$SUB" | tr -d '-' | cut -c1-12)}"
-KEY_VAULT_NAME="${KEY_VAULT_NAME:-resumeiqkv$(printf '%s' "$SUB" | tr -d '-' | cut -c1-12)}"
 
 echo "Subscription:    $SUB"
 echo "Resource group:  $RG ($LOCATION)"
@@ -56,12 +56,24 @@ OPENAI_DEPLOYMENT="${OPENAI_DEPLOYMENT:-$(az cognitiveservices account deploymen
 echo "OpenAI:          $OPENAI_NAME (deployment: $OPENAI_DEPLOYMENT)"
 
 # 4) Keep the current database mode. After deploy-postgres.sh succeeds, the
-# app's existing DATABASE_URL secret reference selects the Key Vault URL here.
-DATABASE_SECRET_KEYVAULT_URL=""
+# app's existing DATABASE_URL secret reference selects the named Key Vault URL.
+DATABASE_SECRET_KEYVAULT_URL="${DATABASE_SECRET_KEYVAULT_URL:-}"
 APP_NAME="$(az containerapp list -g "$RG" --query "[?starts_with(name, '${NAME_PREFIX}-app-')].name | [0]" -o tsv 2>/dev/null || true)"
-if [ -n "$APP_NAME" ]; then
+if [ -z "$DATABASE_SECRET_KEYVAULT_URL" ] && [ -n "$APP_NAME" ]; then
   CURRENT_DATABASE_SECRET="$(az containerapp show -g "$RG" -n "$APP_NAME" --query "properties.template.containers[0].env[?name=='DATABASE_URL'].secretRef | [0]" -o tsv 2>/dev/null || true)"
   if [ "$CURRENT_DATABASE_SECRET" = "database-url" ]; then
+    if [ ! -f "$DATA_PARAMETERS_FILE" ]; then
+      echo "Database parameters file not found: $DATA_PARAMETERS_FILE. Set DATABASE_SECRET_KEYVAULT_URL explicitly." >&2
+      exit 1
+    fi
+    KEY_VAULT_NAME="$(python3 - "$DATA_PARAMETERS_FILE" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as file:
+    print(json.load(file)["parameters"]["keyVaultName"]["value"])
+PY
+)"
     DATABASE_SECRET_KEYVAULT_URL="https://${KEY_VAULT_NAME}.vault.azure.net/secrets/database-url"
   fi
 fi

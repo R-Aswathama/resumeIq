@@ -1,8 +1,8 @@
 # ResumeIQ — Azure Deployment Plan
 
-Status: **PostgreSQL cutover prepared; not yet validated or deployed**
+Status: **PostgreSQL cutover deployed and verified**
 
-Current live app: https://tryresumeiq.com. It continues to use the interim local SQLite store until the gated cutover runs.
+Current live app: https://tryresumeiq.com. It uses durable PostgreSQL for report records.
 
 ## Decision summary (chosen autonomously; optimize for simple + cheap + secure)
 
@@ -12,14 +12,17 @@ Current live app: https://tryresumeiq.com. It continues to use the interim local
 | Frontend | Served by the backend (FastAPI `StaticFiles` + SPA fallback) | Client already defaults to relative `/api`; nothing to rewire. |
 | AI | **Reuse the existing** Azure OpenAI (`resumeiq-openai-…`) | Already provisioned + working. |
 | Auth to OpenAI | **Managed identity** (system-assigned) + `Cognitive Services OpenAI User` role | Keyless in the cloud — no keys anywhere. |
-| Database | **Target: Azure Database for PostgreSQL Flexible Server** | PostgreSQL 16 on `Standard_B1ms` with 32 GiB Premium LRS storage holds report records durably across revisions. Current production remains on interim local SQLite until cutover. |
-| Database region | **East US 2** | Azure currently restricts new PostgreSQL provisioning in East US; East US 2 supports PostgreSQL 16 and `Standard_B1ms`. |
+| Database | **Azure Database for PostgreSQL Flexible Server** | PostgreSQL 16 on `Standard_B1ms` with 32 GiB Premium LRS storage holds report records durably across revisions. |
+| Database region | **Central US** | East US and East US 2 are offer-restricted for new PostgreSQL provisioning in this subscription. Central US supports PostgreSQL 16 and `Standard_B1ms`. |
+| Key Vault region | **East US 2** | The Key Vault was successfully created during the initial attempt and is retained; Key Vault can securely serve the cross-region Container App database secret. |
 | Secret delivery | **Azure Key Vault + app managed identity** | The app reads only the `database-url` secret through `Key Vault Secrets User`; administrator and app passwords are never placed in source control or the container image. |
+| Data resource group | **`resumeiq-prod-data-rg`** | Isolates durable production data resources from the existing app/OpenAI resource group, `resumeiq-rg`. |
+| Data resource names | **`resumeiq-prod-postgres-central-rs`, `resumeiq-prod-kv-rs`, `resumeiq_app`** | Descriptive, reusable names. The database server includes its deployment region; `rs` is a stable owner qualifier for globally unique names. |
 | Image registry | **Azure Container Registry (Basic)** | Holds the app image the Container App pulls. |
 | Region | `eastus` | Same region as the OpenAI resource. |
 | IaC | Bicep (`infra/app.bicep`) + a `deploy-app.sh` runner | Matches the existing `infra/deploy.sh` style; no azd restructuring of the working OpenAI bicep. |
 
-**Cost posture:** Container Apps remains a single 0.5 vCPU / 1 GiB replica, ACR remains Basic, and the cutover adds the East US 2 PostgreSQL `Standard_B1ms` server with 32 GiB storage plus Key Vault operations. Confirm current regional pricing before approving the billable cutover.
+**Cost posture:** Container Apps remains a single 0.5 vCPU / 1 GiB replica, ACR remains Basic, and the deployed Central US PostgreSQL `Standard_B1ms` server has 32 GiB storage. Key Vault operations are additional consumption. Confirm current regional pricing before any tier change.
 
 ## Security (pre-push audit — DONE)
 
@@ -36,17 +39,25 @@ Current live app: https://tryresumeiq.com. It continues to use the interim local
 1. `backend/app/main.py` — serves the SPA from `backend/static` when present, disables API docs in production, uses zero-setup SQLite locally, and runs Alembic on PostgreSQL startup.
 2. `backend/alembic/` + `backend/app/migrations.py` — versioned schema migrations protected by a PostgreSQL advisory lock.
 3. `backend/app/bootstrap_postgres.py` — creates or rotates a least-privilege app role which owns only the ResumeIQ database/schema so it can run migrations.
-4. `infra/postgres.bicep` — AVM-based Key Vault and PostgreSQL Flexible Server foundation; `infra/app.bicep` receives the database secret reference without embedding credentials.
-5. `infra/deploy-postgres.sh` — controlled one-time cutover with a temporary deployer-IP firewall rule, revision readiness checks, health checks, and custom-domain rebinding.
+4. `infra/postgres.platform.bicep` — subscription-scoped reusable entry point that creates the named data resource group; `infra/postgres.bicep` remains the resource-group-scoped Key Vault/PostgreSQL module.
+5. `infra/arm/resumeiq-data-platform.json` — generated ARM artifact used for deployment; Bicep remains the source of truth and `infra/build-arm-template.sh` regenerates this file.
+6. `infra/parameters/resumeiq-production-data.parameters.json` — non-secret production naming and sizing contract. Other environments copy this file and change descriptive names only.
+7. `infra/deploy-postgres.sh` — controlled one-time cutover using the ARM artifact, with a temporary deployer-IP firewall rule, revision readiness checks, health checks, and custom-domain rebinding.
 
-## Controlled cutover (after Azure validation)
+## Repeatable deployment and recovery
 
 ```bash
-# This creates billable resources and starts a clean report store.
+# Rebuild the checked-in ARM artifact after changing its Bicep source.
+./infra/build-arm-template.sh
+
+# Safe: shows the exact subscription/resource-group changes without creating them.
+DEPLOYMENT_MODE=what-if ./infra/deploy-postgres.sh
+
+# Applies configuration changes or recovers an interrupted deployment.
 ./infra/deploy-postgres.sh
 ```
 
-Do not run this until the Azure validation workflow has set this plan to `Validated`. Existing SQLite report links are intentionally not migrated and will no longer resolve after cutover.
+Always run the preflight before a new environment deployment. Existing SQLite reports were intentionally not migrated; new reports are durable in PostgreSQL.
 
 ## Verification done during prep
 - Backend: `27 passed` against SQLite and against PostgreSQL 16 with the limited application role.
@@ -54,6 +65,9 @@ Do not run this until the Azure validation workflow has set this plan to `Valida
 - Role bootstrap: the application role is verified as no-superuser/no-create/no-replication/no-bypass-RLS and can still migrate.
 - Frontend: `npm run build` passes. The GitHub Actions workflow now runs the PostgreSQL migration and backend tests before a production image rollout.
 - Bicep: both templates compile; ARM `what-if` shows the expected PostgreSQL, Key Vault, secrets, and Container App secret-reference changes. The only diagnostic is ARM `what-if`'s known inability to predict the nested secret-scope role assignment.
+- Reusable ARM data platform: `postgres.platform.bicep` compiled into `arm/resumeiq-data-platform.json`, and the named production parameter file parses cleanly.
+- Subscription-level ARM `what-if`: passed with 11 expected creates in `resumeiq-prod-data-rg` — PostgreSQL, `resumeiq_app`, the Azure-services firewall rule, Key Vault, three secrets, and two Key Vault role assignments. No resource was created.
+- Recovery validation: the split-region ARM template validated successfully, and a compact ARM `what-if` confirmed the Central US PostgreSQL server plus reuse of the existing East US 2 Key Vault.
 
 ## Done — deployed & verified
 - `./infra/deploy-app.sh` provisioned ACR, Log Analytics, Container Apps env + app, user-assigned identity, and role assignments; built & pushed the image.
@@ -61,8 +75,12 @@ Do not run this until the Azure validation workflow has set this plan to `Valida
 - Smoke-tested in production: `/api/health` OK (`llm_provider: azure_openai`, keyless Entra ID), a real resume-vs-JD analysis returned `overall: 89` from `gpt-5.4-mini`, the shareable report link fetches, and unknown/expired IDs 404.
 - Code pushed to https://github.com/R-Aswathama/resumeIq.git.
 
-### Current interim state (SQLite on Azure Files → local disk)
-The first revision crashed at startup with `sqlite3.OperationalError: database is locked` while creating tables. Root cause: SQLite needs POSIX byte-range file locks that Azure Files (SMB) does not support. The app currently runs SQLite on the container's own disk with `minReplicas: 1 / maxReplicas: 1`; reports are therefore ephemeral across redeploys.
+### Prior interim state (SQLite on Azure Files → local disk)
+The first revision crashed at startup with `sqlite3.OperationalError: database is locked` while creating tables. Root cause: SQLite needs POSIX byte-range file locks that Azure Files (SMB) does not support. The app previously ran SQLite on the container's own disk with `minReplicas: 1 / maxReplicas: 1`, so reports were ephemeral across redeploys.
 
-### Prepared PostgreSQL cutover
-The prepared cutover replaces that interim database with durable PostgreSQL, preserves the existing one-replica limit because rate limiting is still in-memory, and validates that the newly deployed revision is ready, uses keyless Azure OpenAI, and serves `/api/health` before verifying custom-domain bindings. It has not provisioned any PostgreSQL or Key Vault resources yet.
+### PostgreSQL cutover result
+The initial East US 2 PostgreSQL attempt was rejected by Azure with `LocationIsOfferRestricted`; its failed server resource was automatically rolled back. The data resource group and purge-protected Key Vault remained. The recovery deployment retained that Key Vault in East US 2 and provisioned `resumeiq-prod-postgres-central-rs` in Central US.
+
+The Container App now uses the Key Vault `database-url` secret, Alembic applied revision `20260713_0001`, and the temporary deployer firewall rule was removed. The full ARM app deployment reset custom domains, so the idempotent domain-binding script restored both `tryresumeiq.com` and `www.tryresumeiq.com` with `SniEnabled` TLS bindings.
+
+Production health is verified through `https://tryresumeiq.com/api/health` with keyless Azure OpenAI. A synthetic report was created, the active revision was restarted, and the same report remained retrievable afterward. A further same-image rollout created revision `resumeiq-app-cglvcn--pgpersist0718`; that revision became the latest ready revision and directly served the same report. This proves PostgreSQL persistence across both a container restart and an application revision rollout.
