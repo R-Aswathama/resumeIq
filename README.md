@@ -28,10 +28,10 @@ FastAPI backend
  ├─ AI engine (provider-agnostic)
  │    ├─ Azure OpenAI   (production)
  │    └─ Heuristic mock (runs with zero keys)
- └─ storage (local disk / Azure Blob)
-        │
-        ▼
-PostgreSQL (analysis records)  +  Blob Storage (resume files)
+ └─ transient resume/JD processing + report TTL
+   │
+   ▼
+SQLite (local development)  |  PostgreSQL (production analysis records)
 ```
 
 The AI engine is abstracted behind `LLMProvider`. With `LLM_PROVIDER=auto` (default) it uses Azure OpenAI when credentials are present, otherwise a deterministic heuristic analyzer — so the app is fully runnable before you wire up any model.
@@ -86,9 +86,8 @@ See [backend/.env.example](backend/.env.example). Key settings:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | `sqlite:///./resumeiq.db` | Postgres in prod, SQLite for quick local runs |
+| `DATABASE_URL` | `sqlite:///./resumeiq.db` | SQLite for quick local runs; production receives a Key Vault-backed PostgreSQL URL with TLS required |
 | `LLM_PROVIDER` | `auto` | `auto` \| `azure_openai` \| `mock` |
-| `STORAGE_BACKEND` | `local` | `local` \| `azure_blob` |
 | `CORS_ORIGINS` | `http://localhost:5173` | comma-separated allowed origins |
 
 ## Connect Azure OpenAI
@@ -133,4 +132,4 @@ Without a connection string it's a no-op — local structured logs still work.
 
 Resume version control (diffs), cover-letter generation, mock interviews, coding/system-design readiness, application tracker, salary estimator. See the vision in the project brief.
 
-> Note: the MVP uses `Base.metadata.create_all` on startup for schema. Introduce Alembic migrations before production.
+> Schema management: SQLite uses `Base.metadata.create_all` for zero-setup local development. PostgreSQL deployments use Alembic migrations, guarded by a PostgreSQL advisory lock so concurrent revisions cannot race schema changes.

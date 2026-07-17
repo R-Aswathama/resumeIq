@@ -16,6 +16,10 @@ class Settings(BaseSettings):
 
     # Database
     database_url: str = "sqlite:///./resumeiq.db"
+    database_pool_size: int = 5
+    database_max_overflow: int = 2
+    database_pool_timeout_seconds: int = 30
+    database_pool_recycle_seconds: int = 1800
 
     # AI provider
     llm_provider: str = "auto"  # auto | azure_openai | mock

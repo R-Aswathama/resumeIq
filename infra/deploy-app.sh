@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy the ResumeIQ app (React SPA + FastAPI, one image) to Azure Container Apps,
-# reusing the EXISTING Azure OpenAI resource. Run from the repo root after `az login`.
+# reusing the existing Azure OpenAI resource. Run from the repo root after `az login`.
 #
 #   ./infra/deploy-app.sh
 #
@@ -11,6 +11,8 @@ set -euo pipefail
 RG="${RG:-resumeiq-rg}"
 LOCATION="${LOCATION:-eastus}"
 IMAGE="${IMAGE:-resumeiq:latest}"
+NAME_PREFIX="${NAME_PREFIX:-resumeiq}"
+DATA_PARAMETERS_FILE="${PARAMETERS_FILE:-infra/parameters/resumeiq-production-data.parameters.json}"
 
 if ! az account show >/dev/null 2>&1; then
   echo "You are not logged in. Run 'az login' first." >&2
@@ -18,7 +20,7 @@ if ! az account show >/dev/null 2>&1; then
 fi
 
 # Ensure the resource providers a Bicep deploy needs are registered (ARM does not auto-register).
-for p in Microsoft.App Microsoft.OperationalInsights Microsoft.ContainerRegistry; do
+for p in Microsoft.App Microsoft.OperationalInsights Microsoft.ContainerRegistry Microsoft.KeyVault; do
   if [ "$(az provider show -n "$p" --query registrationState -o tsv 2>/dev/null)" != "Registered" ]; then
     echo "Registering provider $p (one-time)..."
     az provider register -n "$p" --wait -o none
@@ -53,13 +55,37 @@ fi
 OPENAI_DEPLOYMENT="${OPENAI_DEPLOYMENT:-$(az cognitiveservices account deployment list -g "$RG" -n "$OPENAI_NAME" --query "[0].name" -o tsv)}"
 echo "OpenAI:          $OPENAI_NAME (deployment: $OPENAI_DEPLOYMENT)"
 
-# 4) Deploy the Container App (identity + Azure Files + role assignments).
+# 4) Keep the current database mode. After deploy-postgres.sh succeeds, the
+# app's existing DATABASE_URL secret reference selects the named Key Vault URL.
+DATABASE_SECRET_KEYVAULT_URL="${DATABASE_SECRET_KEYVAULT_URL:-}"
+APP_NAME="$(az containerapp list -g "$RG" --query "[?starts_with(name, '${NAME_PREFIX}-app-')].name | [0]" -o tsv 2>/dev/null || true)"
+if [ -z "$DATABASE_SECRET_KEYVAULT_URL" ] && [ -n "$APP_NAME" ]; then
+  CURRENT_DATABASE_SECRET="$(az containerapp show -g "$RG" -n "$APP_NAME" --query "properties.template.containers[0].env[?name=='DATABASE_URL'].secretRef | [0]" -o tsv 2>/dev/null || true)"
+  if [ "$CURRENT_DATABASE_SECRET" = "database-url" ]; then
+    if [ ! -f "$DATA_PARAMETERS_FILE" ]; then
+      echo "Database parameters file not found: $DATA_PARAMETERS_FILE. Set DATABASE_SECRET_KEYVAULT_URL explicitly." >&2
+      exit 1
+    fi
+    KEY_VAULT_NAME="$(python3 - "$DATA_PARAMETERS_FILE" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as file:
+    print(json.load(file)["parameters"]["keyVaultName"]["value"])
+PY
+)"
+    DATABASE_SECRET_KEYVAULT_URL="https://${KEY_VAULT_NAME}.vault.azure.net/secrets/database-url"
+  fi
+fi
+
+# 5) Deploy the Container App, identity, and role assignments.
 echo "Deploying Container App..."
 OUTPUTS="$(az deployment group create \
   -g "$RG" \
   -f infra/app.bicep \
   -p acrName="$ACR_NAME" imageName="$IMAGE" \
      openAiAccountName="$OPENAI_NAME" openAiDeploymentName="$OPENAI_DEPLOYMENT" \
+    databaseSecretKeyVaultUrl="$DATABASE_SECRET_KEYVAULT_URL" \
      location="$LOCATION" \
   --query properties.outputs -o json)"
 
@@ -69,4 +95,5 @@ echo ""
 echo "✅ Deployed. ResumeIQ is live at:"
 echo "   $APP_URL"
 echo ""
+./infra/rebind-domains.sh
 echo "Re-run this script anytime to ship new changes (it rebuilds + updates the app)."

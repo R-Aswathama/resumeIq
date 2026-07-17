@@ -311,12 +311,11 @@ list the custom domains. Two consequences:
 - ✅ **Normal deploys are safe.** Your CI/CD pipeline only swaps the app image
   (`az containerapp update --image ...`) — it does **not** touch domains or certs. Pushing code
   will **not** break `tryresumeiq.com`.
-- ⚠️ **A *full* infrastructure redeploy would remove the binding.** If we ever re-run the whole
-  Bicep template (for example, when adding the PostgreSQL database), Azure would reset the app's
-  ingress to match the file — which doesn't mention the domains — and the binding would drop.
-  **Fix:** just re-run the `hostname add` + `hostname bind` commands afterward (they're saved in
-  the project's notes), or bake the domains into the Bicep file so they're permanent. This is
-  already flagged so it won't be forgotten.
+- ⚠️ **A *full* infrastructure redeploy would remove the binding.** Azure resets ingress to match
+  the Bicep template, which does not mention the domains. The project now handles this
+  automatically: `infra/deploy-app.sh` and `infra/deploy-postgres.sh` run
+  `infra/rebind-domains.sh` after a full deployment. That script reapplies both hostnames only
+  when needed and verifies they end with `BindingType: SniEnabled`.
 
 ---
 
