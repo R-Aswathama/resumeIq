@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { AnalysisResponse, InterviewPrep, InterviewQuestion } from '../types'
+import { useAuth } from '../auth/AuthContext'
+import { createReportShareLink, getReportShareLinks, revokeReportShareLink } from '../api/client'
+import type { AnalysisResponse, InterviewPrep, InterviewQuestion, ReportShareLink } from '../types'
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
 import { CompanyRadar, MatchClimb, ReadinessGauge, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
@@ -129,9 +131,16 @@ function InterviewPrepDetails({ interviewPrep }: { interviewPrep: InterviewPrep 
   )
 }
 
-export default function ReportView({ report }: { report: AnalysisResponse }) {
+export default function ReportView({ report, readOnly = false }: { report: AnalysisResponse; readOnly?: boolean }) {
   const { result } = report
+  const { status, user } = useAuth()
   const [copied, setCopied] = useState(false)
+  const [shareLinks, setShareLinks] = useState<ReportShareLink[]>([])
+  const [latestShareUrl, setLatestShareUrl] = useState<string | null>(null)
+  const [shareLoading, setShareLoading] = useState(false)
+  const [shareError, setShareError] = useState<string | null>(null)
+
+  const canManageSharing = !readOnly && Boolean(report.id && user && report.is_owner && status?.enforcement_mode !== 'disabled')
 
   const riskTone = RISK_TONE[result.interview_risk.toLowerCase()] ?? 'amber'
   const referralTone = result.referral_ready ? 'emerald' : 'amber'
@@ -152,13 +161,54 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
     ...(hasInterviewPrep ? [{ id: 'interview-prep', label: 'Interview prep' }] : []),
   ]
 
-  async function copyLink() {
+  async function copyText(value: string) {
     try {
-      await navigator.clipboard.writeText(window.location.href)
+      await navigator.clipboard.writeText(value)
       setCopied(true)
       setTimeout(() => setCopied(false), 1800)
     } catch {
       /* clipboard unavailable */
+    }
+  }
+
+  useEffect(() => {
+    const reportId = report.id
+    if (!canManageSharing || !reportId) return
+    getReportShareLinks(reportId)
+      .then(setShareLinks)
+      .catch((err: Error) => setShareError(err.message))
+  }, [canManageSharing, report.id])
+
+  async function createShareLink() {
+    if (!report.id) return
+    setShareLoading(true)
+    setShareError(null)
+    try {
+      const created = await createReportShareLink(report.id)
+      setShareLinks((current) => [created, ...current])
+      const shareUrl = `${window.location.origin}/share/${created.token}`
+      setLatestShareUrl(shareUrl)
+      await copyText(shareUrl)
+    } catch (err) {
+      setShareError(err instanceof Error ? err.message : 'Could not create a share link.')
+    } finally {
+      setShareLoading(false)
+    }
+  }
+
+  async function revokeShareLink(shareLinkId: string) {
+    if (!report.id) return
+    setShareLoading(true)
+    setShareError(null)
+    try {
+      await revokeReportShareLink(report.id, shareLinkId)
+      setShareLinks((current) => current.map((link) => (
+        link.id === shareLinkId ? { ...link, revoked_at: new Date().toISOString() } : link
+      )))
+    } catch (err) {
+      setShareError(err instanceof Error ? err.message : 'Could not revoke the share link.')
+    } finally {
+      setShareLoading(false)
     }
   }
 
@@ -175,14 +225,64 @@ export default function ReportView({ report }: { report: AnalysisResponse }) {
           </p>
         </div>
         <div className="flex gap-2">
-          <button onClick={copyLink} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" title="Shareable link works for 24 hours after the analysis">
-            {copied ? '✓ Copied — expires in 24h' : 'Copy share link'}
-          </button>
+          {canManageSharing && (
+            <button
+              type="button"
+              onClick={() => void createShareLink()}
+              disabled={shareLoading}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Create a separate, expiring link that you can revoke"
+            >
+              {shareLoading ? 'Preparing link…' : copied ? '✓ Link copied' : 'Create share link'}
+            </button>
+          )}
+          {!readOnly && !canManageSharing && status?.enforcement_mode === 'disabled' && (
+            <button type="button" onClick={() => void copyText(window.location.href)} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" title="Legacy shareable link works for 24 hours after the analysis">
+              {copied ? '✓ Copied — expires in 24h' : 'Copy share link'}
+            </button>
+          )}
           <Link to="/" className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
             New analysis
           </Link>
         </div>
       </div>
+
+      {canManageSharing && (
+        <div className="border-y border-slate-200 py-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">Private sharing</h2>
+              <p className="mt-1 text-sm text-slate-600">Share links are separate from this report ID and can be revoked at any time.</p>
+            </div>
+            {latestShareUrl && (
+              <button type="button" onClick={() => void copyText(latestShareUrl)} className="text-sm font-medium text-brand-700 hover:text-brand-800">
+                Copy newest link
+              </button>
+            )}
+          </div>
+          {shareError && <p className="mt-3 text-sm text-rose-700">{shareError}</p>}
+          {shareLinks.length > 0 && (
+            <div className="mt-4 grid gap-2">
+              {shareLinks.map((link) => {
+                const revoked = Boolean(link.revoked_at)
+                const expired = new Date(link.expires_at).getTime() <= Date.now()
+                return (
+                  <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                    <span className="text-slate-600">
+                      {revoked ? 'Revoked' : expired ? 'Expired' : `Active until ${new Date(link.expires_at).toLocaleString()}`}
+                    </span>
+                    {!revoked && !expired && (
+                      <button type="button" onClick={() => void revokeShareLink(link.id)} disabled={shareLoading} className="font-medium text-rose-700 hover:text-rose-800 disabled:opacity-50">
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       <ReportNavigator items={navigationItems} />
 

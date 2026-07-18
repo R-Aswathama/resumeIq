@@ -1,10 +1,16 @@
 import { Suspense, lazy } from 'react'
 import { Route, Routes, useMatch } from 'react-router-dom'
+import { AuthProvider } from './auth/AuthContext'
 import Nav from './components/Nav'
 import Footer from './components/Footer'
 import HomePage from './pages/HomePage'
+import LoginPage from './pages/LoginPage'
+import ReportsPage from './pages/ReportsPage'
+import AccountPage from './pages/AccountPage'
 
 const ReportPage = lazy(() => import('./pages/ReportPage'))
+const SharedReportPage = lazy(() => import('./pages/SharedReportPage'))
+const TransientReviewPage = lazy(() => import('./pages/TransientReviewPage'))
 
 function AppLayout() {
   const isReportPage = useMatch('/report/:id') !== null
@@ -22,7 +28,12 @@ function AppLayout() {
         >
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/account" element={<AccountPage />} />
+            <Route path="/review" element={<TransientReviewPage />} />
             <Route path="/report/:id" element={<ReportPage />} />
+            <Route path="/share/:token" element={<SharedReportPage />} />
             <Route path="*" element={<HomePage />} />
           </Routes>
         </Suspense>
@@ -33,5 +44,9 @@ function AppLayout() {
 }
 
 export default function App() {
-  return <AppLayout />
+  return (
+    <AuthProvider>
+      <AppLayout />
+    </AuthProvider>
+  )
 }

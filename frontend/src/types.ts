@@ -82,10 +82,32 @@ export interface AnalysisResult {
 }
 
 export interface AnalysisResponse {
-  id: string
+  id?: string | null
   created_at: string
   provider?: string | null
   result: AnalysisResult
+  persisted: boolean
+  is_owner?: boolean
+}
+
+export interface ReportSummary {
+  id: string
+  created_at: string
+  candidate_name?: string | null
+  target_company?: string | null
+  target_role?: string | null
+  overall_match?: number | null
+}
+
+export interface ReportShareLink {
+  id: string
+  created_at: string
+  expires_at: string
+  revoked_at?: string | null
+}
+
+export interface CreatedReportShareLink extends ReportShareLink {
+  token: string
 }
 
 export interface CompanyProfile {

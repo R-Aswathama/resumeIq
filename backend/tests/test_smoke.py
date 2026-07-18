@@ -1,11 +1,7 @@
 """Smoke tests for the ResumeIQ backend using the heuristic (mock) analyzer."""
 from fastapi.testclient import TestClient
 
-from app.database import Base, engine
 from app.main import app
-
-# Ensure tables exist (lifespan startup does this too, but be explicit for tests).
-Base.metadata.create_all(bind=engine)
 
 client = TestClient(app)
 
@@ -57,11 +53,8 @@ def test_analyze_and_fetch_report():
     assert result["company_scoring"]["company"] == "Microsoft"
     assert len(result["interview_questions"]) > 0
     assert len(result["roadmap"]) > 0
-
-    report_id = body["id"]
-    fetched = client.get(f"/api/reports/{report_id}")
-    assert fetched.status_code == 200
-    assert fetched.json()["id"] == report_id
+    assert body["id"] is None
+    assert body["persisted"] is False
 
 
 def test_analyze_requires_job_description():

@@ -28,12 +28,48 @@ param openAiDeploymentName string
 @description('Key Vault secret URL containing the PostgreSQL database connection string. Empty keeps local SQLite.')
 param databaseSecretKeyVaultUrl string = ''
 
+@allowed([
+  'disabled'
+  'observe'
+  'required'
+])
+@description('Authentication rollout mode. Keep disabled until Entra External ID is configured and verified.')
+param authEnforcementMode string = 'disabled'
+
+@description('Entra External ID authority, for example https://tenant.ciamlogin.com/tenant.onmicrosoft.com.')
+param authAuthority string = ''
+
+@description('Exact issuer expected in hosted identity tokens.')
+param authExpectedIssuer string = ''
+
+@description('Public client ID for the ResumeIQ hosted identity application.')
+param authClientId string = ''
+
+@description('Exact hosted identity callback URI, for example https://tryresumeiq.com/api/auth/callback.')
+param authRedirectUri string = ''
+
+@description('Resource group containing the Key Vault auth secrets.')
+param authKeyVaultResourceGroup string = ''
+
+@description('Key Vault name containing the auth client secret and flow encryption key.')
+param authKeyVaultName string = ''
+
+@secure()
+@description('Versionless Key Vault URL for the Entra confidential-client secret.')
+param authClientSecretKeyVaultUrl string = ''
+
+@secure()
+@description('Versionless Key Vault URL for the Fernet key used to encrypt transient OIDC code-flow state.')
+param authTransactionEncryptionKeyKeyVaultUrl string = ''
+
 var suffix = take(uniqueString(resourceGroup().id, namePrefix), 6)
 var tags = { app: 'resumeiq' }
 
 // Built-in role definition IDs (public Azure constants).
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 var openAiUserRoleId = '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
+var authSecretsConfigured = !empty(authClientSecretKeyVaultUrl) && !empty(authTransactionEncryptionKeyKeyVaultUrl)
+var authKeyVaultConfigured = authSecretsConfigured && !empty(authKeyVaultResourceGroup) && !empty(authKeyVaultName)
 var databaseSecrets = empty(databaseSecretKeyVaultUrl) ? [] : [
   {
     name: 'database-url'
@@ -46,6 +82,29 @@ var databaseEnvironment = empty(databaseSecretKeyVaultUrl) ? [
 ] : [
   { name: 'DATABASE_URL', secretRef: 'database-url' }
 ]
+var authSecrets = authKeyVaultConfigured ? [
+  {
+    name: 'auth-client-secret'
+    keyVaultUrl: authClientSecretKeyVaultUrl
+    identity: identity.id
+  }
+  {
+    name: 'auth-transaction-encryption-key'
+    keyVaultUrl: authTransactionEncryptionKeyKeyVaultUrl
+    identity: identity.id
+  }
+] : []
+var authEnvironment = [
+  { name: 'AUTH_ENFORCEMENT_MODE', value: authEnforcementMode }
+  { name: 'AUTH_AUTHORITY', value: authAuthority }
+  { name: 'AUTH_EXPECTED_ISSUER', value: authExpectedIssuer }
+  { name: 'AUTH_CLIENT_ID', value: authClientId }
+  { name: 'AUTH_REDIRECT_URI', value: authRedirectUri }
+]
+var authSecretEnvironment = authKeyVaultConfigured ? [
+  { name: 'AUTH_CLIENT_SECRET', secretRef: 'auth-client-secret' }
+  { name: 'AUTH_TRANSACTION_ENCRYPTION_KEY', secretRef: 'auth-transaction-encryption-key' }
+] : []
 
 resource acr 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
   name: acrName
@@ -80,6 +139,17 @@ resource openAiUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
     principalId: identity.properties.principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', openAiUserRoleId)
+  }
+}
+
+// This module runs in the Key Vault resource group, allowing secret-level RBAC
+// without expanding access to the entire vault.
+module authKeyVaultAccess './auth-keyvault-access.bicep' = if (authKeyVaultConfigured) {
+  name: 'authKeyVaultAccess'
+  scope: resourceGroup(authKeyVaultResourceGroup)
+  params: {
+    keyVaultName: authKeyVaultName
+    appManagedIdentityPrincipalId: identity.properties.principalId
   }
 }
 
@@ -121,7 +191,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
   properties: {
     managedEnvironmentId: managedEnv.id
     configuration: {
-      secrets: databaseSecrets
+      secrets: concat(databaseSecrets, authSecrets)
       ingress: {
         external: true
         targetPort: 8000
@@ -149,6 +219,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'AZURE_OPENAI_ENDPOINT', value: openAi.properties.endpoint }
             { name: 'AZURE_OPENAI_DEPLOYMENT', value: openAiDeploymentName }
             ...databaseEnvironment
+            ...authEnvironment
+            ...authSecretEnvironment
             // Tells DefaultAzureCredential which user-assigned identity to use.
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
           ]

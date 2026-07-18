@@ -2,11 +2,41 @@ import axios from 'axios'
 import type {
   AnalysisResponse,
   CompanyProfile,
+  CreatedReportShareLink,
+  ReportSummary,
+  ReportShareLink,
 } from '../types'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
 
-export const api = axios.create({ baseURL })
+export interface AuthenticatedUser {
+  id: string
+  email: string | null
+  display_name: string | null
+}
+
+export interface AuthStatus {
+  sign_in_available: boolean
+  enforcement_mode: 'disabled' | 'observe' | 'required'
+}
+
+function csrfToken(): string | undefined {
+  if (typeof document === 'undefined') return undefined
+  const name = 'resumeiq_csrf='
+  const entry = document.cookie.split('; ').find((cookie) => cookie.startsWith(name))
+  return entry ? decodeURIComponent(entry.slice(name.length)) : undefined
+}
+
+export const api = axios.create({ baseURL, withCredentials: true })
+
+api.interceptors.request.use((config) => {
+  const method = config.method?.toUpperCase()
+  const token = csrfToken()
+  if (token && method && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    config.headers['X-CSRF-Token'] = token
+  }
+  return config
+})
 
 export interface AnalyzeParams {
   resume: File
@@ -49,6 +79,90 @@ export async function getReport(id: string): Promise<AnalysisResponse> {
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Report not found.'))
+  }
+}
+
+export async function getSharedReport(token: string): Promise<AnalysisResponse> {
+  try {
+    const { data } = await api.get<AnalysisResponse>(`/share/${encodeURIComponent(token)}`)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'This shared report is unavailable.'))
+  }
+}
+
+export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
+  try {
+    const { data } = await api.get<AuthenticatedUser>('/auth/me')
+    return data
+  } catch (err) {
+    if (axios.isAxiosError(err) && err.response?.status === 401) return null
+    throw new Error(extractError(err, 'Could not check your account.'))
+  }
+}
+
+export async function getAuthStatus(): Promise<AuthStatus> {
+  try {
+    const { data } = await api.get<AuthStatus>('/auth/status')
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not check sign-in availability.'))
+  }
+}
+
+export function beginSignIn(nextPath: string): void {
+  const loginPath = `${baseURL.replace(/\/$/, '')}/auth/login?next=${encodeURIComponent(nextPath)}`
+  window.location.assign(loginPath)
+}
+
+export async function signOut(): Promise<void> {
+  try {
+    await api.post('/auth/logout')
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not sign out.'))
+  }
+}
+
+export async function deleteAccount(): Promise<void> {
+  try {
+    await api.delete('/auth/account')
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not delete your account.'))
+  }
+}
+
+export async function getOwnedReports(): Promise<ReportSummary[]> {
+  try {
+    const { data } = await api.get<ReportSummary[]>('/reports')
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not load your reports.'))
+  }
+}
+
+export async function getReportShareLinks(reportId: string): Promise<ReportShareLink[]> {
+  try {
+    const { data } = await api.get<ReportShareLink[]>(`/reports/${reportId}/share-links`)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not load share links.'))
+  }
+}
+
+export async function createReportShareLink(reportId: string): Promise<CreatedReportShareLink> {
+  try {
+    const { data } = await api.post<CreatedReportShareLink>(`/reports/${reportId}/share-links`)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not create a share link.'))
+  }
+}
+
+export async function revokeReportShareLink(reportId: string, shareLinkId: string): Promise<void> {
+  try {
+    await api.delete(`/reports/${reportId}/share-links/${shareLinkId}`)
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not revoke the share link.'))
   }
 }
 

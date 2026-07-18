@@ -7,6 +7,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine
+
+from app.migrations import run_migrations
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,13 +34,51 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
 
     with sqlite3.connect(database_path) as database:
         revision = database.execute("SELECT version_num FROM alembic_version").fetchone()
-        table = database.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'analyses'"
-        ).fetchone()
-        expiry_index = database.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'ix_analyses_created_at'"
-        ).fetchone()
+        tables = {
+            row[0]
+            for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        }
+        analysis_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(analyses)")
+        }
+        login_transaction_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(auth_login_transactions)")
+        }
+        indexes = {
+            row[0]
+            for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'index'")
+        }
+        analysis_foreign_keys = {
+            (row[3], row[2], row[4])
+            for row in database.execute("PRAGMA foreign_key_list(analyses)")
+        }
 
-    assert revision == ("20260713_0001",)
-    assert table == ("analyses",)
-    assert expiry_index == ("ix_analyses_created_at",)
+    assert revision == ("20260718_0003",)
+    assert {"analyses", "users", "auth_sessions", "auth_login_transactions", "report_share_links"} <= tables
+    assert "user_id" in analysis_columns
+    assert "flow_ciphertext" in login_transaction_columns
+    assert {"ix_analyses_created_at", "ix_analyses_user_id_created_at", "ix_users_email"} <= indexes
+    assert ("user_id", "users", "id") in analysis_foreign_keys
+
+
+def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
+    database_path = tmp_path / "legacy.db"
+    engine = create_engine(f"sqlite:///{database_path}")
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+
+    with engine.connect() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "20260713_0001")
+        connection.exec_driver_sql("DROP TABLE alembic_version")
+        connection.commit()
+
+    run_migrations(engine)
+
+    with sqlite3.connect(database_path) as database:
+        revision = database.execute("SELECT version_num FROM alembic_version").fetchone()
+        analysis_columns = {row[1] for row in database.execute("PRAGMA table_info(analyses)")}
+
+    assert revision == ("20260718_0003",)
+    assert "user_id" in analysis_columns

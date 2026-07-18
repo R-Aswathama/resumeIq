@@ -1,0 +1,141 @@
+"""Owner-scoped report behavior when private authentication enforcement is active."""
+from __future__ import annotations
+
+from collections.abc import Generator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app import models  # noqa: F401 - register all model metadata
+from app.config import settings
+from app.database import Base, get_db
+from app.main import app
+from app.models import Analysis
+from app.services.auth_sessions import HostedIdentity, get_or_create_user, issue_session
+
+
+_RESUME = "Alex Candidate\nBackend Engineer\nSkills: Python, PostgreSQL, Docker, Azure."
+_JD = "Backend Engineer. Requirements: Python, PostgreSQL, Docker, Azure, REST APIs."
+
+
+@pytest.fixture
+def session_factory(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'report-authorization.db'}")
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+    try:
+        yield factory
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture
+def client(session_factory) -> Generator[TestClient, None, None]:
+    def override_get_db() -> Generator[Session, None, None]:
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.pop(get_db, None)
+
+
+def _session_for(session_factory, subject: str) -> tuple[str, str]:
+    with session_factory() as db:
+        user = get_or_create_user(
+            db,
+            HostedIdentity(
+                issuer="https://issuer.example.test",
+                subject=subject,
+                email=f"{subject}@example.test",
+            ),
+        )
+        issued = issue_session(db, user.id)
+        db.commit()
+        return issued.session_token, issued.csrf_token
+
+
+def _analyze(client: TestClient, csrf_token: str | None = None):
+    headers = {"Origin": "http://localhost:5173", "X-CSRF-Token": csrf_token} if csrf_token else {}
+    return client.post(
+        "/api/analyze",
+        files={"resume": ("resume.txt", _RESUME.encode(), "text/plain")},
+        data={"jd_text": _JD},
+        headers=headers,
+    )
+
+
+def test_guest_analysis_is_transient_even_in_required_mode(monkeypatch, client, session_factory):
+    monkeypatch.setattr(settings, "auth_enforcement_mode", "required")
+
+    response = _analyze(client)
+
+    assert response.status_code == 200
+    assert response.json()["id"] is None
+    assert response.json()["persisted"] is False
+    with session_factory() as db:
+        assert db.query(Analysis).count() == 0
+
+
+def test_signed_in_user_can_list_only_their_reports_during_observe_mode(monkeypatch, client, session_factory):
+    monkeypatch.setattr(settings, "auth_enforcement_mode", "observe")
+    session_token, csrf_token = _session_for(session_factory, "observe-subject")
+
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+    created = _analyze(client, csrf_token)
+    assert created.status_code == 200, created.text
+
+    history = client.get("/api/reports")
+    assert history.status_code == 200
+    assert [item["id"] for item in history.json()] == [created.json()["id"]]
+
+
+def test_owned_report_stays_private_and_durable_during_observe_mode(monkeypatch, client, session_factory):
+    monkeypatch.setattr(settings, "auth_enforcement_mode", "observe")
+    owner_token, owner_csrf_token = _session_for(session_factory, "observe-owner")
+    other_token, _ = _session_for(session_factory, "observe-other")
+
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    created = _analyze(client, owner_csrf_token)
+    assert created.status_code == 200, created.text
+    report_id = created.json()["id"]
+
+    assert client.get(f"/api/reports/{report_id}").status_code == 200
+
+    client.cookies.set(settings.auth_session_cookie_name, other_token)
+    assert client.get(f"/api/reports/{report_id}").status_code == 404
+
+    client.cookies.clear()
+    assert client.get(f"/api/reports/{report_id}").status_code == 404
+
+    monkeypatch.setattr(settings, "report_ttl_hours", -1)
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    assert client.get(f"/api/reports/{report_id}").status_code == 200
+
+
+def test_owner_can_access_and_list_but_other_user_cannot(monkeypatch, client, session_factory):
+    monkeypatch.setattr(settings, "auth_enforcement_mode", "required")
+    owner_token, owner_csrf_token = _session_for(session_factory, "owner-subject")
+    other_token, _ = _session_for(session_factory, "other-subject")
+
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    created = _analyze(client, owner_csrf_token)
+    assert created.status_code == 200, created.text
+    report_id = created.json()["id"]
+
+    owner_report = client.get(f"/api/reports/{report_id}")
+    owner_history = client.get("/api/reports")
+    assert owner_report.status_code == 200
+    assert owner_report.json()["is_owner"] is True
+    assert owner_history.status_code == 200
+    assert [item["id"] for item in owner_history.json()] == [report_id]
+
+    client.cookies.set(settings.auth_session_cookie_name, other_token)
+    assert client.get(f"/api/reports/{report_id}").status_code == 404
+    assert client.get("/api/reports").json() == []

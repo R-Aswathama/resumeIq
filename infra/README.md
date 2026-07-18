@@ -6,6 +6,9 @@
 PostgreSQL and Key Vault deployment. It creates a dedicated data resource group
 and then deploys the resource-group-scoped `postgres.bicep` module into it.
 
+For the decisions, recovery steps, and verification lessons behind the deployed
+production design, see [PostgreSQL cutover learnings](../docs/postgresql-cutover-learnings.md).
+
 `arm/resumeiq-data-platform.json` is the generated ARM JSON artifact used by
 the deployment runner. Generate it after changing either Bicep file:
 
@@ -52,3 +55,47 @@ Applying creates billable resources and begins a clean PostgreSQL report store:
 The deployed production topology has been verified: the Container App reads the
 `database-url` Key Vault secret, PostgreSQL migrations run at revision startup,
 and a report survived a controlled restart of the active Container App revision.
+
+## Hosted Authentication Activation
+
+The Container App template supports hosted Microsoft Entra External ID sign-in,
+but defaults to `authEnforcementMode=disabled`. It does not create an Entra
+tenant or application registration.
+
+After the customer tenant exists, create these secrets in `resumeiq-prod-kv-rs`:
+
+| Secret | Value |
+| --- | --- |
+| `auth-client-secret` | Confidential-client secret from the Entra External ID application registration. |
+| `auth-transaction-encryption-key` | A generated Fernet key used only to encrypt short-lived OIDC code-flow transactions in PostgreSQL. |
+
+Then pass the authority, expected issuer, client ID, canonical callback URI,
+Key Vault resource group/name, and versionless URLs for both secrets to
+`infra/deploy-app.sh`. The template deploys a resource-group-scoped module that
+grants the Container App identity `Key Vault Secrets User` only on these two
+secrets. Run a safe `what-if` first, then deploy in `observe` mode before
+switching to `required` after the announced private-report cutover.
+
+For the customer tenant, Google/email provider, Key Vault, ARM preview, and
+observe-mode verification steps, see [Entra External ID activation guide](../docs/entra-external-id-activation.md).
+
+## Temporary Test Container
+
+The test environment creates only a second Container App stack in `resumeiq-rg`.
+It reuses ACR, Azure OpenAI, and the existing hosted-authentication credentials,
+but uses local SQLite and the generated HTTPS Container Apps hostname. It never
+binds `tryresumeiq.com` or reads the production database secret.
+
+```bash
+DEPLOYMENT_MODE=what-if ./infra/deploy-test-app.sh bootstrap
+./infra/deploy-test-app.sh bootstrap
+./infra/configure-test-auth-callback.sh
+DEPLOYMENT_MODE=what-if ./infra/deploy-test-app.sh observe
+./infra/deploy-test-app.sh observe
+```
+
+Use `BUILD_IMAGE=false` to reuse a test image that a prior bootstrap already
+pushed to ACR.
+
+The test Container App identity receives access to the two existing auth secrets
+only. Remove the test app and its callback URI when testing is complete.

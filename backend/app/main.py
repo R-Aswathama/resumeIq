@@ -10,10 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import models  # noqa: F401 - ensure models are registered for create_all
+from app import models  # noqa: F401 - ensure models are registered for migrations
 from app.api import api_router
 from app.config import settings
-from app.database import Base, engine
 from app.migrations import run_migrations
 from app.observability import configure_monitoring
 
@@ -22,12 +21,9 @@ logging.basicConfig(level=logging.INFO)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Keep zero-setup SQLite for local development/tests. PostgreSQL deployments
-    # use versioned Alembic migrations and fail closed if the schema is invalid.
-    if engine.dialect.name == "sqlite":
-        Base.metadata.create_all(bind=engine)
-    else:
-        run_migrations()
+    # All supported databases use versioned migrations. Local SQLite keeps its
+    # zero-setup workflow and safely upgrades the legacy create_all schema.
+    run_migrations()
 
     # Drop any shareable reports that are past their TTL (best-effort).
     try:

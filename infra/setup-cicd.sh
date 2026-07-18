@@ -17,8 +17,10 @@ set -euo pipefail
 RG="${RG:-resumeiq-rg}"
 LOCATION="${LOCATION:-eastus}"
 IDENTITY_NAME="${IDENTITY_NAME:-resumeiq-cicd}"
+PR_IDENTITY_NAME="${PR_IDENTITY_NAME:-resumeiq-pr-cicd}"
 ACR_NAME="${ACR_NAME:-resumeiqacr25455c42aab9}"
 CONTAINERAPP_NAME="${CONTAINERAPP_NAME:-resumeiq-app-cglvcn}"
+TEST_CONTAINERAPP_NAME="${TEST_CONTAINERAPP_NAME:-resumeiqtest-app-bz2i7l}"
 BRANCH="${BRANCH:-main}"
 
 command -v az >/dev/null || { echo "Azure CLI (az) not found."; exit 1; }
@@ -41,7 +43,8 @@ az identity create -g "$RG" -n "$IDENTITY_NAME" -l "$LOCATION" -o none
 CLIENT_ID="$(az identity show -g "$RG" -n "$IDENTITY_NAME" --query clientId -o tsv)"
 PRINCIPAL_ID="$(az identity show -g "$RG" -n "$IDENTITY_NAME" --query principalId -o tsv)"
 
-# 2) Federated credential: trust GitHub's OIDC token for pushes to $BRANCH.
+# 2) Federated credential: trust GitHub's OIDC token for production branch
+# pushes only. Pull requests use a separate least-privilege identity below.
 SUBJECT="repo:${REPO}:ref:refs/heads/${BRANCH}"
 if az identity federated-credential show --identity-name "$IDENTITY_NAME" -g "$RG" -n "github-$BRANCH" >/dev/null 2>&1; then
   echo "▸ Federated credential 'github-$BRANCH' already exists."
@@ -55,9 +58,31 @@ else
     --audiences "api://AzureADTokenExchange" -o none
 fi
 
-# 3) Least-privilege RBAC: Contributor on ONLY the ACR + the Container App.
+# 3) Dedicated identity for internal pull requests. It must never inherit the
+# production Container App scope assigned to $IDENTITY_NAME.
+echo "▸ Creating pull-request identity '$PR_IDENTITY_NAME'..."
+az identity create -g "$RG" -n "$PR_IDENTITY_NAME" -l "$LOCATION" -o none
+PR_CLIENT_ID="$(az identity show -g "$RG" -n "$PR_IDENTITY_NAME" --query clientId -o tsv)"
+PR_PRINCIPAL_ID="$(az identity show -g "$RG" -n "$PR_IDENTITY_NAME" --query principalId -o tsv)"
+
+PR_SUBJECT="repo:${REPO}:pull_request"
+if az identity federated-credential show --identity-name "$PR_IDENTITY_NAME" -g "$RG" -n "github-pull-request" >/dev/null 2>&1; then
+  echo "▸ Federated credential 'github-pull-request' already exists."
+else
+  echo "▸ Adding pull-request federated credential for $PR_SUBJECT..."
+  az identity federated-credential create \
+    --identity-name "$PR_IDENTITY_NAME" -g "$RG" \
+    --name "github-pull-request" \
+    --issuer "https://token.actions.githubusercontent.com" \
+    --subject "$PR_SUBJECT" \
+    --audiences "api://AzureADTokenExchange" -o none
+fi
+
+# 4) Least-privilege RBAC. Production CI retains its existing ACR + production
+# app access. PR CI can build/push images and update only the test app.
 ACR_ID="$(az acr show -n "$ACR_NAME" -g "$RG" --query id -o tsv)"
 APP_ID="$(az containerapp show -n "$CONTAINERAPP_NAME" -g "$RG" --query id -o tsv)"
+TEST_APP_ID="$(az containerapp show -n "$TEST_CONTAINERAPP_NAME" -g "$RG" --query id -o tsv)"
 for SCOPE in "$ACR_ID" "$APP_ID"; do
   if az role assignment list --assignee "$PRINCIPAL_ID" --scope "$SCOPE" --role Contributor --query "[0].id" -o tsv 2>/dev/null | grep -q .; then
     echo "▸ Contributor already assigned on ${SCOPE##*/}."
@@ -68,13 +93,33 @@ for SCOPE in "$ACR_ID" "$APP_ID"; do
   fi
 done
 
-# 4) Publish the (non-secret) IDs the workflow reads. Storing them as secrets
-#    keeps them out of build logs even though they are not credentials.
+for ROLE in AcrPush "Container Registry Tasks Contributor"; do
+  if az role assignment list --assignee "$PR_PRINCIPAL_ID" --scope "$ACR_ID" --role "$ROLE" --query "[0].id" -o tsv 2>/dev/null | grep -q .; then
+    echo "▸ $ROLE already assigned on ${ACR_ID##*/}."
+  else
+    echo "▸ Granting $ROLE on ${ACR_ID##*/}..."
+    az role assignment create --assignee-object-id "$PR_PRINCIPAL_ID" --assignee-principal-type ServicePrincipal \
+      --role "$ROLE" --scope "$ACR_ID" -o none
+  fi
+done
+
+if az role assignment list --assignee "$PR_PRINCIPAL_ID" --scope "$TEST_APP_ID" --role Contributor --query "[0].id" -o tsv 2>/dev/null | grep -q .; then
+  echo "▸ Contributor already assigned on ${TEST_APP_ID##*/}."
+else
+  echo "▸ Granting Contributor on ${TEST_APP_ID##*/}..."
+  az role assignment create --assignee-object-id "$PR_PRINCIPAL_ID" --assignee-principal-type ServicePrincipal \
+    --role Contributor --scope "$TEST_APP_ID" -o none
+fi
+
+# 5) Publish the IDs the workflows read. Client IDs are not secret material, but
+# keeping all Azure login inputs in GitHub Actions secrets gives both workflows a
+# consistent interface and avoids exposing configuration in arbitrary PR output.
 echo "▸ Setting GitHub Actions secrets on $REPO..."
 gh secret set AZURE_CLIENT_ID       --repo "$REPO" --body "$CLIENT_ID"
 gh secret set AZURE_TENANT_ID       --repo "$REPO" --body "$TENANT"
 gh secret set AZURE_SUBSCRIPTION_ID --repo "$REPO" --body "$SUB"
+gh secret set AZURE_TEST_CLIENT_ID  --repo "$REPO" --body "$PR_CLIENT_ID"
 
 echo
-echo "✅ CI/CD wired up. Push app code to '$BRANCH' (or run the 'Deploy to production'"
-echo "   workflow) and GitHub Actions will build the image and roll the Container App."
+echo "✅ CI/CD wired up. Push app code to '$BRANCH' for production, or open an"
+echo "   internal pull request to deploy the isolated test Container App."

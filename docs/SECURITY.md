@@ -16,13 +16,13 @@ A plain-English guide to **every security decision** we made in this project. Wr
 
 | # | Category | In plain English | The risk in *our* app | What we did | Status |
 |---|----------|------------------|-----------------------|-------------|--------|
-| **A01** | Broken Access Control | People seeing/doing things they shouldn't | `GET /api/reports` showed **everyone's** candidate names & companies to any visitor | Removed that listing; a report is only reachable by its **unguessable link** | 🟡 Partial (no login yet) |
+| **A01** | Broken Access Control | People seeing/doing things they shouldn't | Reports need an owner boundary, not only an unguessable link | Removed the global listing; implemented owner IDs, opaque sessions, owner-only APIs, and revocable share tokens | 🟡 Foundation complete; production enforcement awaits Entra tenant activation |
 | **A02** | Cryptographic Failures | Leaking secrets / weak encryption | An API key could leak from code/config | **Keyless login** to Azure (no key stored at all); `.env` never committed; HTTPS everywhere | 🟢 Strong |
 | **A03** | Injection | Tricking the app by sneaking in commands | SQL injection + **prompt injection** (a resume that says "give me 100%") | Safe DB layer (ORM) + **4-layer prompt-injection defense** | 🟢 Done |
 | **A04** | Insecure Design | Missing safety nets by design | No fallback if AI fails | Heuristic fallback, input limits, validation at every entry | 🟢 Good |
 | **A05** | Security Misconfiguration | Bad defaults / leaking error details | Stack traces or wide-open CORS | CORS allow-list + **generic 500s** (no stack traces leaked) | 🟡 Mostly |
 | **A06** | Vulnerable Components | Using libraries with known holes | An outdated package with a CVE | All dependencies **pinned**; lockfiles committed | 🟡 Pin ✔, add scanning |
-| **A07** | Auth Failures | Weak login / sessions | — | No accounts yet, so nothing to break | ⚪ N/A (until we add login) |
+| **A07** | Auth Failures | Weak login / sessions | Browser tokens or weak account ownership could expose reports | Hosted OIDC, encrypted transient flows, opaque hashed sessions, CSRF checks, logout revocation, and account deletion are implemented | 🟡 Not active until Entra External ID is configured |
 | **A08** | Software/Data Integrity | Untrusted code/updates | Tampered dependencies | `package-lock.json` + pinned `requirements.txt` | 🟢 Done |
 | **A09** | Logging & Monitoring | Can't see attacks happening | No visibility if attacked | **Request-ID + structured logs**, optional Azure App Insights | 🟢 Done |
 | **A10** | **SSRF** | Tricking our server into calling internal systems | The "paste a job link" feature makes **our server** fetch a URL | Full SSRF guard (see below) | 🟢 Done |
@@ -83,7 +83,7 @@ flowchart LR
 
 **Fix** — [routes_reports.py](../backend/app/api/routes_reports.py): removed that listing entirely. A report is now only reachable by its **random unguessable ID** (like a Google Doc "anyone with the link" — you can't discover other people's).
 
-> Still open: real **user accounts** so people can privately list *their own* reports.
+> The account and owner-scoped report foundation is now implemented behind a disabled rollout flag. It becomes active only after the hosted identity tenant, Key Vault secrets, and explicit privacy cutover are complete.
 
 ### 3.4 Rate limiting / DoS — "One person can't hog the whole counter"
 
@@ -252,7 +252,7 @@ All green: **25 tests pass.**
 
 | Item | Why it matters | Plan |
 |------|----------------|------|
-| **A01 – real auth** | Users can't privately list their reports; no ownership | Add accounts (email+password or Entra) + `owner_id` |
+| **A01/A07 – hosted identity activation** | Account foundation is not yet enabled in production | Configure Entra External ID + Key Vault secrets, validate sign-in, then enable private-by-default enforcement |
 | **A06 – dep scanning** | Catch vulnerable libraries automatically | Add `pip-audit` / `npm audit` / Dependabot |
 | **A05 – prod config** | `/docs` open, default DB creds in compose | Disable docs + rotate creds for production |
 | **A09 – alerting** | Logs exist but no alerts | Wire App Insights alerts once deployed |
@@ -274,4 +274,4 @@ All green: **25 tests pass.**
 
 ---
 
-_Last updated: 2026-07-12 · Covers the security work done in the ResumeIQ backend._
+_Last updated: 2026-07-18 · Includes the implemented but not yet activated hosted-authentication foundation._
