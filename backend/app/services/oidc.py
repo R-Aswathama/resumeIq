@@ -129,10 +129,10 @@ def begin_login(
         settings.auth_scope_list,
         redirect_uri=settings.auth_redirect_uri,
         state=state,
-        # The short-lived code stays in the POST body rather than the callback
-        # URL. The transaction cookie is SameSite=None; Secure so Entra can
-        # return it on this cross-site callback.
-        response_mode="form_post",
+        # Entra redirects with a top-level GET, which carries the short-lived
+        # SameSite=Lax transaction cookie back to ResumeIQ. The callback
+        # exchanges the code immediately and redirects to a clean local URL.
+        response_mode="query",
     )
     authorization_url = flow.get("auth_uri")
     if not isinstance(authorization_url, str) or not authorization_url:

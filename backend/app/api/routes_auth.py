@@ -58,7 +58,7 @@ def login(
         path="/",
         secure=login_transaction_cookie_secure(),
         httponly=True,
-        samesite="none",
+        samesite="lax",
     )
     return response
 
@@ -94,7 +94,7 @@ async def callback(request: Request, db: Session = Depends(get_db)) -> Response:
         path="/",
         secure=login_transaction_cookie_secure(),
         httponly=True,
-        samesite="none",
+        samesite="lax",
     )
     return response
 

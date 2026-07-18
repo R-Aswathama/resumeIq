@@ -17,7 +17,7 @@ from app.services.oidc import OidcAuthenticationError, begin_login, complete_log
 
 class FakeOidcClient:
     def initiate_auth_code_flow(self, scopes, **kwargs):
-        assert kwargs["response_mode"] == "form_post"
+        assert kwargs["response_mode"] == "query"
         return {
             "auth_uri": f"https://identity.example.test/authorize?state={kwargs['state']}",
             "state": kwargs["state"],

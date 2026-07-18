@@ -112,7 +112,24 @@ def test_login_sets_a_short_lived_http_only_transaction_cookie(monkeypatch):
     assert "resumeiq_login=login-transaction-id" in cookie
     assert "HttpOnly" in cookie
     assert "Max-Age=600" in cookie
-    assert "SameSite=none" in cookie
+    assert "SameSite=lax" in cookie
+    assert "Secure" not in cookie
+
+
+def test_login_transaction_cookie_is_secure_in_production(monkeypatch):
+    started = OidcLoginStart(
+        transaction_id="production-login-transaction-id",
+        authorization_url="https://identity.example.test/authorize",
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+    )
+    monkeypatch.setattr(routes_auth, "begin_login", lambda db, return_path: started)
+    monkeypatch.setattr(settings, "environment", "production")
+
+    with TestClient(app) as client:
+        response = client.get("/api/auth/login", follow_redirects=False)
+
+    cookie = response.headers["set-cookie"]
+    assert "SameSite=lax" in cookie
     assert "Secure" in cookie
 
 

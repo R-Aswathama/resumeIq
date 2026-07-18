@@ -25,13 +25,8 @@ def _cookie_secure() -> bool:
 
 
 def login_transaction_cookie_secure() -> bool:
-    """Use a secure cross-site cookie for the OAuth/OIDC front-channel callback.
-
-    `SameSite=None` requires `Secure`; browsers treat localhost as a secure
-    development context, so the same setting supports the registered local
-    callback and production HTTPS callback.
-    """
-    return True
+    """Use the production HTTPS requirement for the OIDC transaction cookie."""
+    return _cookie_secure()
 
 
 def clear_auth_cookies(response: Response) -> None:
@@ -55,7 +50,7 @@ def clear_auth_cookies(response: Response) -> None:
         path="/",
         secure=login_transaction_cookie_secure(),
         httponly=True,
-        samesite="none",
+        samesite="lax",
     )
 
 
