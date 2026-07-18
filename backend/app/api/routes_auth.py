@@ -82,7 +82,7 @@ async def callback(request: Request, db: Session = Depends(get_db)) -> Response:
         # category/message; never log auth_response because it contains a code.
         logger.warning("Hosted sign-in callback rejected: %s", exc)
         db.rollback()
-        response = RedirectResponse("/?auth_error=sign-in-failed", status_code=status.HTTP_303_SEE_OTHER)
+        response = RedirectResponse("/login?auth_error=sign-in-failed", status_code=status.HTTP_303_SEE_OTHER)
         clear_auth_cookies(response)
         return response
 

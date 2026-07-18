@@ -10,7 +10,9 @@ export default function LoginPage() {
   const { user, status, loading, signIn } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const nextPath = safeNextPath(new URLSearchParams(location.search).get('next'))
+  const search = new URLSearchParams(location.search)
+  const nextPath = safeNextPath(search.get('next'))
+  const signInFailed = search.get('auth_error') === 'sign-in-failed'
 
   useEffect(() => {
     if (user) navigate(nextPath, { replace: true })
@@ -34,6 +36,11 @@ export default function LoginPage() {
     <section className="mx-auto max-w-lg py-12 text-center">
       <h1 className="text-2xl font-semibold text-slate-900">Sign in to ResumeIQ</h1>
       <p className="mt-3 text-slate-600">Keep your reports private and available from your account.</p>
+      {signInFailed && (
+        <p className="mx-auto mt-4 max-w-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          We could not complete that sign-in. Please try again.
+        </p>
+      )}
       <button type="button" className="btn-primary mt-7" onClick={() => signIn(nextPath)}>
         Continue securely
       </button>
