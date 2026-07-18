@@ -13,6 +13,13 @@ export default function LoginPage() {
   const search = new URLSearchParams(location.search)
   const nextPath = safeNextPath(search.get('next'))
   const signInFailed = search.get('auth_error') === 'sign-in-failed'
+  const failureReason = search.get('auth_reason')
+
+  const failureMessage = failureReason === 'browser_binding_missing'
+    ? 'This browser could not preserve the secure sign-in session. Start sign-in again in a regular browser tab.'
+    : failureReason === 'state' || failureReason === 'transaction'
+      ? 'That sign-in attempt expired or was interrupted. Please start again.'
+      : 'We could not complete that sign-in. Please try again.'
 
   useEffect(() => {
     if (user) navigate(nextPath, { replace: true })
@@ -38,7 +45,7 @@ export default function LoginPage() {
       <p className="mt-3 text-slate-600">Keep your reports private and available from your account.</p>
       {signInFailed && (
         <p className="mx-auto mt-4 max-w-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-          We could not complete that sign-in. Please try again.
+          {failureMessage}
         </p>
       )}
       <button type="button" className="btn-primary mt-7" onClick={() => signIn(nextPath)}>

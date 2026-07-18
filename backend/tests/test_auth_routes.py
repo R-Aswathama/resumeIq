@@ -164,6 +164,32 @@ def test_browser_binding_completion_sets_an_opaque_session(monkeypatch):
     assert "resumeiq_session=browser-fallback-session" in response.headers["set-cookie"]
 
 
+def test_cookie_bound_callback_sets_an_opaque_session(monkeypatch):
+    issued = IssuedSession(
+        session_token="cookie-bound-session",
+        csrf_token="cookie-bound-csrf",
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+    )
+
+    def complete_with_cookie(db, *, transaction_id, auth_response, **kwargs):
+        assert transaction_id == "cookie-bound-transaction"
+        assert auth_response == {"state": "cookie-bound-state", "code": "cookie-bound-code"}
+        return OidcLoginCompletion(user=None, session=issued, return_path="/reports")
+
+    monkeypatch.setattr(routes_auth, "complete_login", complete_with_cookie)
+
+    with TestClient(app) as client:
+        client.cookies.set(settings.auth_login_transaction_cookie_name, "cookie-bound-transaction")
+        response = client.get(
+            "/api/auth/callback?state=cookie-bound-state&code=cookie-bound-code",
+            follow_redirects=False,
+        )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/reports"
+    assert "resumeiq_session=cookie-bound-session" in response.headers["set-cookie"]
+
+
 def test_login_transaction_cookie_is_secure_in_production(monkeypatch):
     started = OidcLoginStart(
         transaction_id="production-login-transaction-id",

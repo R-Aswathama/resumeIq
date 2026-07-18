@@ -33,7 +33,7 @@ from app.services.auth_sessions import revoke_session
 from app.services.oidc import OidcAuthenticationError, OidcConfigurationError, begin_login, complete_login
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-logger = logging.getLogger("resumeiq.auth")
+logger = logging.getLogger("uvicorn.error")
 
 
 @router.get("/status", response_model=AuthStatusResponse)
@@ -79,7 +79,7 @@ def _browser_binding_completion_page(auth_response: dict[str, str]) -> HTMLRespo
     const payload = {payload};
     const browserBinding = sessionStorage.getItem(storageKey);
     if (!browserBinding) {{
-        window.location.replace("/login?auth_error=sign-in-failed");
+        window.location.replace("/login?auth_error=sign-in-failed&auth_reason=browser_binding_missing");
         return;
     }}
     fetch("/api/auth/complete", {{
@@ -88,13 +88,18 @@ def _browser_binding_completion_page(auth_response: dict[str, str]) -> HTMLRespo
         headers: {{ "Content-Type": "application/json" }},
         body: JSON.stringify({{ ...payload, browser_binding: browserBinding }}),
     }}).then(async (response) => {{
-        if (!response.ok) throw new Error("Sign-in completion failed");
+        if (!response.ok) {{
+            const failure = await response.json().catch(() => ({{}}));
+            const reason = typeof failure.reason === "string" ? failure.reason : "completion";
+            throw new Error(reason);
+        }}
         const result = await response.json();
         sessionStorage.removeItem(storageKey);
         window.location.replace(result.return_path);
-    }}).catch(() => {{
+    }}).catch((error) => {{
         sessionStorage.removeItem(storageKey);
-        window.location.replace("/login?auth_error=sign-in-failed");
+        const reason = encodeURIComponent(error instanceof Error ? error.message : "completion");
+        window.location.replace(`/login?auth_error=sign-in-failed&auth_reason=${{reason}}`);
     }});
 }})();
 </script></body></html>"""
@@ -151,6 +156,19 @@ async def callback(request: Request, db: Session = Depends(get_db)) -> Response:
     return response
 
 
+def _auth_failure_reason(exc: Exception) -> str:
+    message = str(exc).lower()
+    if "browser binding" in message:
+        return "browser_binding"
+    if "state" in message:
+        return "state"
+    if "transaction" in message:
+        return "transaction"
+    if "identity" in message or "token" in message:
+        return "identity_token"
+    return "completion"
+
+
 @router.post("/complete")
 def complete_browser_login(
     payload: BrowserLoginCompletionRequest,
@@ -166,7 +184,10 @@ def complete_browser_login(
     except (OidcConfigurationError, OidcAuthenticationError) as exc:
         logger.warning("Browser-bound hosted sign-in completion rejected: %s", exc)
         db.rollback()
-        response = JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": "Sign-in could not be completed."})
+        response = JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={"detail": "Sign-in could not be completed.", "reason": _auth_failure_reason(exc)},
+        )
         clear_auth_cookies(response)
         return response
 
