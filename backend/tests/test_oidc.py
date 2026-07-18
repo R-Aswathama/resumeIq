@@ -89,6 +89,48 @@ def test_login_transaction_encrypts_flow_and_creates_session(db: Session):
     assert db.query(AuthLoginTransaction).one().consumed_at.replace(tzinfo=timezone.utc) == now
 
 
+def test_browser_binding_completes_login_when_transaction_cookie_is_missing(db: Session):
+    now = datetime(2026, 7, 18, tzinfo=timezone.utc)
+    browser_binding = "b" * 64
+    client = FakeOidcClient()
+    started = begin_login(db, return_path="/reports", browser_binding=browser_binding, now=now, client=client)
+    db.commit()
+
+    stored = db.query(AuthLoginTransaction).one()
+    assert stored.browser_binding_digest != browser_binding
+
+    state = started.authorization_url.split("state=", 1)[1]
+    completed = complete_login(
+        db,
+        transaction_id=None,
+        auth_response={"state": state, "code": "good-code"},
+        browser_binding=browser_binding,
+        now=now,
+        client=client,
+    )
+
+    assert completed.return_path == "/reports"
+    assert completed.session.session_token
+
+
+def test_browser_binding_rejects_a_different_browser(db: Session):
+    now = datetime(2026, 7, 18, tzinfo=timezone.utc)
+    client = FakeOidcClient()
+    started = begin_login(db, return_path="/", browser_binding="b" * 64, now=now, client=client)
+    db.commit()
+
+    state = started.authorization_url.split("state=", 1)[1]
+    with pytest.raises(OidcAuthenticationError):
+        complete_login(
+            db,
+            transaction_id=None,
+            auth_response={"state": state, "code": "good-code"},
+            browser_binding="c" * 64,
+            now=now,
+            client=client,
+        )
+
+
 def test_scope_list_excludes_msal_reserved_scopes(monkeypatch):
     monkeypatch.setattr(settings, "auth_scopes", "openid profile email offline_access custom.scope")
 

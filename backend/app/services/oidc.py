@@ -117,6 +117,7 @@ def begin_login(
     db: Session,
     *,
     return_path: str | None,
+    browser_binding: str | None = None,
     now: datetime | None = None,
     client: OidcClient | None = None,
 ) -> OidcLoginStart:
@@ -142,6 +143,7 @@ def begin_login(
     transaction = AuthLoginTransaction(
         id=_new_id(),
         state_digest=digest_secret(state),
+        browser_binding_digest=digest_secret(browser_binding) if browser_binding else None,
         flow_ciphertext=_cipher().encrypt(json.dumps(flow).encode("utf-8")).decode("utf-8"),
         return_path=_safe_return_path(return_path),
         created_at=current_time,
@@ -161,20 +163,28 @@ def complete_login(
     *,
     transaction_id: str | None,
     auth_response: dict[str, str],
+    browser_binding: str | None = None,
     now: datetime | None = None,
     client: OidcClient | None = None,
 ) -> OidcLoginCompletion:
     """Consume a valid callback and create a ResumeIQ user session."""
     _require_config()
-    if not transaction_id:
+    current_time = now or _utcnow()
+    state = auth_response.get("state")
+    if not state:
+        raise OidcAuthenticationError("Sign-in state validation failed.")
+
+    if transaction_id:
+        transaction = db.query(AuthLoginTransaction).filter(AuthLoginTransaction.id == transaction_id).one_or_none()
+    elif browser_binding:
+        transaction = (
+            db.query(AuthLoginTransaction)
+            .filter(AuthLoginTransaction.state_digest == digest_secret(state))
+            .one_or_none()
+        )
+    else:
         raise OidcAuthenticationError("Sign-in transaction is missing.")
 
-    current_time = now or _utcnow()
-    transaction = (
-        db.query(AuthLoginTransaction)
-        .filter(AuthLoginTransaction.id == transaction_id)
-        .one_or_none()
-    )
     if (
         transaction is None
         or transaction.consumed_at is not None
@@ -182,9 +192,13 @@ def complete_login(
     ):
         raise OidcAuthenticationError("Sign-in transaction is invalid or expired.")
 
-    state = auth_response.get("state")
-    if not state or not hmac.compare_digest(transaction.state_digest, digest_secret(state)):
+    if not hmac.compare_digest(transaction.state_digest, digest_secret(state)):
         raise OidcAuthenticationError("Sign-in state validation failed.")
+    if browser_binding and (
+        transaction.browser_binding_digest is None
+        or not hmac.compare_digest(transaction.browser_binding_digest, digest_secret(browser_binding))
+    ):
+        raise OidcAuthenticationError("Sign-in browser binding validation failed.")
 
     try:
         flow = json.loads(_cipher().decrypt(transaction.flow_ciphertext.encode("utf-8")))

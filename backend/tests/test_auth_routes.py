@@ -6,8 +6,8 @@ from fastapi.testclient import TestClient
 from app.database import SessionLocal
 from app.main import app
 from app.config import settings
-from app.services.auth_sessions import HostedIdentity, get_active_session, get_or_create_user, issue_session
-from app.services.oidc import OidcAuthenticationError, OidcConfigurationError, OidcLoginStart
+from app.services.auth_sessions import HostedIdentity, IssuedSession, get_active_session, get_or_create_user, issue_session
+from app.services.oidc import OidcAuthenticationError, OidcConfigurationError, OidcLoginCompletion, OidcLoginStart
 from app.api import routes_auth
 
 
@@ -100,7 +100,7 @@ def test_login_sets_a_short_lived_http_only_transaction_cookie(monkeypatch):
         authorization_url="https://identity.example.test/authorize",
         expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
     )
-    monkeypatch.setattr(routes_auth, "begin_login", lambda db, return_path: started)
+    monkeypatch.setattr(routes_auth, "begin_login", lambda db, return_path, browser_binding=None: started)
     monkeypatch.setattr(settings, "auth_login_transaction_ttl_minutes", 10)
 
     with TestClient(app) as client:
@@ -116,13 +116,61 @@ def test_login_sets_a_short_lived_http_only_transaction_cookie(monkeypatch):
     assert "Secure" not in cookie
 
 
+def test_callback_without_transaction_cookie_uses_browser_binding_page():
+    with TestClient(app) as client:
+        response = client.get("/api/auth/callback?state=test-state&code=test-code", follow_redirects=False)
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert "/api/auth/complete" in response.text
+    assert "resumeiq_oidc_browser_binding" in response.text
+
+
+def test_browser_binding_completion_sets_an_opaque_session(monkeypatch):
+    captured: dict[str, object] = {}
+    issued = IssuedSession(
+        session_token="browser-fallback-session",
+        csrf_token="browser-fallback-csrf",
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+    )
+
+    def complete_with_binding(db, *, transaction_id, auth_response, browser_binding, **kwargs):
+        captured.update(
+            transaction_id=transaction_id,
+            auth_response=auth_response,
+            browser_binding=browser_binding,
+        )
+        return OidcLoginCompletion(user=None, session=issued, return_path="/reports")
+
+    monkeypatch.setattr(routes_auth, "complete_login", complete_with_binding)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/auth/complete",
+            json={
+                "state": "browser-bound-state",
+                "code": "browser-bound-code",
+                "browser_binding": "b" * 64,
+            },
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {"return_path": "/reports"}
+    assert captured == {
+        "transaction_id": None,
+        "auth_response": {"state": "browser-bound-state", "code": "browser-bound-code"},
+        "browser_binding": "b" * 64,
+    }
+    assert "resumeiq_session=browser-fallback-session" in response.headers["set-cookie"]
+
+
 def test_login_transaction_cookie_is_secure_in_production(monkeypatch):
     started = OidcLoginStart(
         transaction_id="production-login-transaction-id",
         authorization_url="https://identity.example.test/authorize",
         expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
     )
-    monkeypatch.setattr(routes_auth, "begin_login", lambda db, return_path: started)
+    monkeypatch.setattr(routes_auth, "begin_login", lambda db, return_path, browser_binding=None: started)
     monkeypatch.setattr(settings, "environment", "production")
 
     with TestClient(app) as client:
@@ -146,6 +194,7 @@ def test_callback_logs_safe_failure_without_authorization_code(monkeypatch):
     monkeypatch.setattr(routes_auth.logger, "warning", capture_warning)
 
     with TestClient(app) as client:
+        client.cookies.set(settings.auth_login_transaction_cookie_name, "test-transaction")
         response = client.get("/api/auth/callback?code=do-not-log-this&state=test", follow_redirects=False)
 
     assert response.status_code == 303

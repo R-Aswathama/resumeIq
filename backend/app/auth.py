@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
@@ -18,6 +19,10 @@ class CurrentAuthContext:
 
     user: User
     session: AuthSession
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def _cookie_secure() -> bool:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class AuthenticatedUserResponse(BaseModel):
@@ -15,6 +15,16 @@ class AuthenticatedUserResponse(BaseModel):
 class AuthStatusResponse(BaseModel):
     sign_in_available: bool
     enforcement_mode: str
+
+
+class BrowserLoginCompletionRequest(BaseModel):
+    state: str = Field(min_length=1, max_length=512)
+    code: str = Field(min_length=1, max_length=8192)
+    browser_binding: str = Field(min_length=32, max_length=512)
+
+
+class BrowserLoginCompletionResponse(BaseModel):
+    return_path: str
 
 
 class ReportShareLinkResponse(BaseModel):

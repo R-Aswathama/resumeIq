@@ -55,10 +55,11 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             for row in database.execute("PRAGMA foreign_key_list(analyses)")
         }
 
-    assert revision == ("20260718_0003",)
+    assert revision == ("20260719_0004",)
     assert {"analyses", "users", "auth_sessions", "auth_login_transactions", "report_share_links"} <= tables
     assert "user_id" in analysis_columns
     assert "flow_ciphertext" in login_transaction_columns
+    assert "browser_binding_digest" in login_transaction_columns
     assert {"ix_analyses_created_at", "ix_analyses_user_id_created_at", "ix_users_email"} <= indexes
     assert ("user_id", "users", "id") in analysis_foreign_keys
 
@@ -80,5 +81,5 @@ def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
         revision = database.execute("SELECT version_num FROM alembic_version").fetchone()
         analysis_columns = {row[1] for row in database.execute("PRAGMA table_info(analyses)")}
 
-    assert revision == ("20260718_0003",)
+    assert revision == ("20260719_0004",)
     assert "user_id" in analysis_columns

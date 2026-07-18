@@ -21,6 +21,9 @@ class AuthLoginTransaction(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     state_digest: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    # Browser-held random binding used only when a privacy setting suppresses
+    # the short-lived transaction cookie on the hosted identity callback.
+    browser_binding_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # MSAL includes state, nonce, and PKCE verifier in its code-flow dictionary.
     # The entire transient flow is encrypted before it reaches PostgreSQL.
     flow_ciphertext: Mapped[str] = mapped_column(String(8192), nullable=False)

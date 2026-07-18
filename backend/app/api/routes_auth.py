@@ -6,9 +6,10 @@ tenant and Key Vault-backed client configuration are available.
 from __future__ import annotations
 
 import logging
+import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.auth import (
@@ -22,7 +23,11 @@ from app.auth import (
 )
 from app.config import settings
 from app.database import get_db
-from app.schemas.auth import AuthStatusResponse, AuthenticatedUserResponse
+from app.schemas.auth import (
+    AuthStatusResponse,
+    AuthenticatedUserResponse,
+    BrowserLoginCompletionRequest,
+)
 from app.services.account_deletion import delete_user_account
 from app.services.auth_sessions import revoke_session
 from app.services.oidc import OidcAuthenticationError, OidcConfigurationError, begin_login, complete_login
@@ -42,10 +47,11 @@ def auth_status() -> AuthStatusResponse:
 @router.get("/login")
 def login(
     next: str | None = None,
+    browser_binding: str | None = None,
     db: Session = Depends(get_db),
 ) -> Response:
     try:
-        started = begin_login(db, return_path=next)
+        started = begin_login(db, return_path=next, browser_binding=browser_binding)
     except OidcConfigurationError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Sign-in is not configured.") from exc
 
@@ -63,6 +69,45 @@ def login(
     return response
 
 
+def _browser_binding_completion_page(auth_response: dict[str, str]) -> HTMLResponse:
+        payload = json.dumps({"state": auth_response["state"], "code": auth_response["code"]}).replace("<", "\\u003c")
+        page = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Completing sign-in</title></head>
+<body><script>
+(() => {{
+    const storageKey = "resumeiq_oidc_browser_binding";
+    const payload = {payload};
+    const browserBinding = sessionStorage.getItem(storageKey);
+    if (!browserBinding) {{
+        window.location.replace("/login?auth_error=sign-in-failed");
+        return;
+    }}
+    fetch("/api/auth/complete", {{
+        method: "POST",
+        credentials: "same-origin",
+        headers: {{ "Content-Type": "application/json" }},
+        body: JSON.stringify({{ ...payload, browser_binding: browserBinding }}),
+    }}).then(async (response) => {{
+        if (!response.ok) throw new Error("Sign-in completion failed");
+        const result = await response.json();
+        sessionStorage.removeItem(storageKey);
+        window.location.replace(result.return_path);
+    }}).catch(() => {{
+        sessionStorage.removeItem(storageKey);
+        window.location.replace("/login?auth_error=sign-in-failed");
+    }});
+}})();
+</script></body></html>"""
+        return HTMLResponse(
+                page,
+                headers={
+                        "Cache-Control": "no-store",
+                        "Content-Security-Policy": "default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; base-uri 'none'",
+                        "Referrer-Policy": "no-referrer",
+                },
+        )
+
+
 @router.api_route("/callback", methods=["GET", "POST"])
 async def callback(request: Request, db: Session = Depends(get_db)) -> Response:
     if request.method == "POST":
@@ -70,6 +115,13 @@ async def callback(request: Request, db: Session = Depends(get_db)) -> Response:
         auth_response = {str(key): str(value) for key, value in form.items()}
     else:
         auth_response = {str(key): str(value) for key, value in request.query_params.items()}
+
+    if (
+        request.cookies.get(settings.auth_login_transaction_cookie_name) is None
+        and auth_response.get("state")
+        and auth_response.get("code")
+    ):
+        return _browser_binding_completion_page(auth_response)
 
     try:
         completed = complete_login(
@@ -88,6 +140,38 @@ async def callback(request: Request, db: Session = Depends(get_db)) -> Response:
 
     db.commit()
     response = RedirectResponse(completed.return_path, status_code=status.HTTP_303_SEE_OTHER)
+    set_auth_session_cookies(response, completed.session)
+    response.delete_cookie(
+        settings.auth_login_transaction_cookie_name,
+        path="/",
+        secure=login_transaction_cookie_secure(),
+        httponly=True,
+        samesite="lax",
+    )
+    return response
+
+
+@router.post("/complete")
+def complete_browser_login(
+    payload: BrowserLoginCompletionRequest,
+    db: Session = Depends(get_db),
+) -> Response:
+    try:
+        completed = complete_login(
+            db,
+            transaction_id=None,
+            auth_response={"state": payload.state, "code": payload.code},
+            browser_binding=payload.browser_binding,
+        )
+    except (OidcConfigurationError, OidcAuthenticationError) as exc:
+        logger.warning("Browser-bound hosted sign-in completion rejected: %s", exc)
+        db.rollback()
+        response = JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": "Sign-in could not be completed."})
+        clear_auth_cookies(response)
+        return response
+
+    db.commit()
+    response = JSONResponse({"return_path": completed.return_path})
     set_auth_session_cookies(response, completed.session)
     response.delete_cookie(
         settings.auth_login_transaction_cookie_name,
