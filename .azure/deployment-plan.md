@@ -103,40 +103,38 @@ durable reports, history, explicit revocable share tokens, resume editing, and
 approved PDF/DOCX downloads. `required` mode must protect those persisted
 account capabilities, not block the transient guest review.
 
-## Test Container Environment (Preparation In Progress)
+## Test Container Environment Consolidation (Approved: Shared Production Services)
 
 ### Goal
 
-Create an HTTPS-only test Container App for end-to-end ResumeIQ authentication
-validation before any production auth rollout. It must not alter the production
-Container App, production custom domains, or production report database.
+Replace the initially over-provisioned test stack with one named test Container
+App in the existing production Container Apps environment. Reuse shared Azure
+services while keeping test data isolated from production reports.
 
 ### Proposed Design
 
-| Area | Test decision | Production impact |
+| Area | Consolidated test decision | Production impact |
 | --- | --- | --- |
-| App resources | Create `resumeiqtest-*` Container App, managed environment, identity, and logs in `resumeiq-rg`. | No modification to `resumeiq-app-cglvcn`. |
-| Image and model | Reuse existing ACR and Azure OpenAI deployment with a test-only image tag. | No new registry or model resource. |
-| Database | Use the Container App's local SQLite test database at one replica. | No production PostgreSQL access or report data. |
+| Container Apps environment | Reuse `resumeiq-env-cglvcn` and its `resumeiq-logs-cglvcn` workspace. | No new environment or workspace. |
+| Test app | Replace `resumeiqtest-app-bz2i7l` with `resumeiq-test-app`. | Production app remains unchanged. |
+| Image and model | Reuse existing ACR and Azure OpenAI deployment with test-only image tags. | No new registry or model resource. |
+| Database | Reuse the production `resumeiq_app` database through the existing `database-url` secret. | Test app writes use production report data, as explicitly approved. |
 | Identity | Add the generated test HTTPS callback URI to the existing External ID app registration. | Production registration gains one test callback URI. |
-| Secrets | Reuse the existing hosted-authentication secret references from Key Vault. | The test identity receives secret-level access to the same two auth secrets; it receives no database-secret access. |
+| Identity and secrets | Reuse `resumeiq-id-cglvcn`; grant it the two existing auth-secret scopes in addition to its existing database-secret access. | Test app receives the same backend service access as production, as explicitly approved. |
 | Domains | Use only the generated `https://*.azurecontainerapps.io` URL. | Do not run `rebind-domains.sh`; production domains remain unchanged. |
 | Rollout mode | `AUTH_ENFORCEMENT_MODE=observe`. | No production auth configuration change. |
 
 ### Execution Plan
 
-1. Add test-specific Bicep parameters and a repeatable test deployment runner
-	that never calls the production domain rebinding script.
-2. Build the current feature-branch image with a test-only tag and deploy the
-	test app with authentication disabled to obtain its generated HTTPS FQDN.
-3. Add the test app's exact HTTPS callback URI to the existing External ID app
-	registration.
-4. Redeploy only the test app in `observe` mode with the existing auth secret
-	references and test identity's secret-level access.
-5. Verify guest review, email/Google sign-in, session persistence, private
+1. Deploy `resumeiq-test-app` into `resumeiq-env-cglvcn` using the production
+	identity and shared ACR/OpenAI/Key Vault/PostgreSQL database, with no custom
+	domain.
+2. Update the existing External ID registration and PR workflow to the new test
+	app FQDN.
+3. Verify guest review, email/Google sign-in, session persistence, private
 	report history, tokenized sharing, logout, account deletion, and health.
-6. Run a final Azure `what-if`/resource comparison and remove the test app only
-	after the user confirms the results are no longer needed.
+4. Delete the redundant `resumeiqtest-app-bz2i7l`, managed environment,
+	workspace, and random identity after the replacement succeeds.
 
 ### Pull Request Test Deployment
 
@@ -153,7 +151,7 @@ remains restricted to `main` branch production deployment.
 
 ### Acceptance Gate
 
-Before test resources are created, the Azure `what-if` output must contain only
-new `resumeiqtest-*` resources and two secret-scoped test-identity assignments.
-It must not modify `resumeiq-app-cglvcn`, `tryresumeiq.com`,
-`www.tryresumeiq.com`, or `resumeiq-prod-postgres-central-rs`.
+Before replacement resources are created, the Azure `what-if` output must show
+only `resumeiq-test-app` and the shared production environment/identity
+references. It must not modify `resumeiq-app-cglvcn`, `tryresumeiq.com`, or
+`www.tryresumeiq.com`.

@@ -19,9 +19,8 @@ permissions:
 env:
   AZURE_RESOURCE_GROUP: resumeiq-rg
   ACR_NAME: resumeiqacr25455c42aab9
-  CONTAINERAPP_NAME: resumeiqtest-app-bz2i7l
+  CONTAINERAPP_NAME: resumeiq-test-app
   IMAGE_NAME: resumeiq
-  TEST_URL: https://resumeiqtest-app-bz2i7l.mangowater-37d24961.eastus.azurecontainerapps.io
 
 jobs:
   test:
@@ -111,7 +110,9 @@ jobs:
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --image "$ACR_NAME.azurecr.io/$IMAGE_NAME:$IMAGE_TAG" \
             --only-show-errors
+          TEST_URL="https://$(az containerapp show --name "$CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv)"
           curl --fail --show-error --silent "$TEST_URL/api/health"
+          echo "TEST_URL=$TEST_URL" >> "$GITHUB_ENV"
 
       - name: Publish test URL
         uses: actions/github-script@v7

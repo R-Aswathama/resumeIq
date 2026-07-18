@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Deploy an isolated ResumeIQ test Container App without touching production
-# custom domains or production PostgreSQL data.
+# Deploy a named ResumeIQ test Container App in the existing production
+# Container Apps environment. It reuses the selected production backend services
+# and never touches production custom-domain bindings.
 #
 #   DEPLOYMENT_MODE=what-if ./infra/deploy-test-app.sh bootstrap
 #   ./infra/deploy-test-app.sh bootstrap
@@ -53,23 +54,28 @@ with open(sys.argv[1], encoding="utf-8") as source:
 PY
 }
 
-NAME_PREFIX="$(read_parameter "$PARAMETERS_FILE" namePrefix)"
+CONTAINER_APP_NAME="$(read_parameter "$PARAMETERS_FILE" containerAppName)"
 ACR_NAME="$(read_parameter "$PARAMETERS_FILE" acrName)"
 IMAGE_NAME="$(read_parameter "$PARAMETERS_FILE" imageName)"
 
-if [[ "$NAME_PREFIX" == "resumeiq" ]]; then
-  echo "Test deployment refuses the production name prefix." >&2
+if [[ "$CONTAINER_APP_NAME" == "resumeiq-app-cglvcn" ]]; then
+  echo "Test deployment refuses the production Container App name." >&2
   exit 1
 fi
 
-if [[ "$(read_parameter "$PARAMETERS_FILE" databaseSecretKeyVaultUrl)" != "" ]]; then
-  echo "Test deployment must keep databaseSecretKeyVaultUrl empty." >&2
+if [[ "$(read_parameter "$PARAMETERS_FILE" databaseSecretKeyVaultUrl)" == "" ]]; then
+  echo "Test deployment requires the approved shared database secret URL." >&2
   exit 1
 fi
 
 if [[ "$DEPLOYMENT_MODE" == "apply" && "$BUILD_IMAGE" == "true" ]]; then
   echo "Building test image $IMAGE_NAME in $ACR_NAME..."
   az acr build --registry "$ACR_NAME" -t "$IMAGE_NAME" -f Dockerfile . -o none
+fi
+
+AZURE_DEPLOYMENT_ACTION="create"
+if [[ "$DEPLOYMENT_MODE" == "what-if" ]]; then
+  AZURE_DEPLOYMENT_ACTION="what-if"
 fi
 
 AUTH_PARAMETERS=()
@@ -79,17 +85,38 @@ if [[ "$MODE" == "observe" ]]; then
     exit 1
   fi
 
-  APP_NAME="$(az containerapp list -g "$RG" --query "[?starts_with(name, '${NAME_PREFIX}-app-')].name | [0]" -o tsv)"
-  if [[ -z "$APP_NAME" ]]; then
+  if ! az containerapp show -g "$RG" -n "$CONTAINER_APP_NAME" >/dev/null 2>&1; then
     echo "Run '$0 bootstrap' before enabling test authentication." >&2
     exit 1
   fi
 
-  TEST_FQDN="$(az containerapp show -g "$RG" -n "$APP_NAME" --query properties.configuration.ingress.fqdn -o tsv)"
+  TEST_FQDN="$(az containerapp show -g "$RG" -n "$CONTAINER_APP_NAME" --query properties.configuration.ingress.fqdn -o tsv)"
   if [[ -z "$TEST_FQDN" ]]; then
     echo "Could not resolve the test Container App FQDN." >&2
     exit 1
   fi
+
+  AUTH_KEYVAULT_RESOURCE_GROUP="$(read_parameter "$PRODUCTION_AUTH_PARAMETERS_FILE" authKeyVaultResourceGroup)"
+  AUTH_KEYVAULT_NAME="$(read_parameter "$PRODUCTION_AUTH_PARAMETERS_FILE" authKeyVaultName)"
+  MANAGED_IDENTITY_NAME="$(read_parameter "$PARAMETERS_FILE" managedIdentityName)"
+  MANAGED_IDENTITY_PRINCIPAL_ID="$(az identity show -g "$RG" -n "$MANAGED_IDENTITY_NAME" --query principalId -o tsv)"
+  if [[ -z "$MANAGED_IDENTITY_PRINCIPAL_ID" ]]; then
+    echo "Could not resolve shared managed identity principal ID." >&2
+    exit 1
+  fi
+
+  AUTH_ACCESS_COMMAND=(
+    az deployment group
+    "$AZURE_DEPLOYMENT_ACTION"
+    --name 'resumeiq-test-shared-auth-access'
+    --resource-group "$AUTH_KEYVAULT_RESOURCE_GROUP"
+    --template-file infra/auth-keyvault-access.bicep
+    --parameters "keyVaultName=$AUTH_KEYVAULT_NAME" "appManagedIdentityPrincipalId=$MANAGED_IDENTITY_PRINCIPAL_ID"
+  )
+  if [[ "$DEPLOYMENT_MODE" == "what-if" ]]; then
+    AUTH_ACCESS_COMMAND+=(--result-format ResourceIdOnly)
+  fi
+  "${AUTH_ACCESS_COMMAND[@]}"
 
   AUTH_PARAMETERS=(
     "authEnforcementMode=observe"
@@ -97,24 +124,17 @@ if [[ "$MODE" == "observe" ]]; then
     "authExpectedIssuer=$(read_parameter "$PRODUCTION_AUTH_PARAMETERS_FILE" authExpectedIssuer)"
     "authClientId=$(read_parameter "$PRODUCTION_AUTH_PARAMETERS_FILE" authClientId)"
     "authRedirectUri=https://${TEST_FQDN}/api/auth/callback"
-    "authKeyVaultResourceGroup=$(read_parameter "$PRODUCTION_AUTH_PARAMETERS_FILE" authKeyVaultResourceGroup)"
-    "authKeyVaultName=$(read_parameter "$PRODUCTION_AUTH_PARAMETERS_FILE" authKeyVaultName)"
     "authClientSecretKeyVaultUrl=$(read_parameter "$PRODUCTION_AUTH_PARAMETERS_FILE" authClientSecretKeyVaultUrl)"
     "authTransactionEncryptionKeyKeyVaultUrl=$(read_parameter "$PRODUCTION_AUTH_PARAMETERS_FILE" authTransactionEncryptionKeyKeyVaultUrl)"
   )
 fi
 
-AZURE_DEPLOYMENT_ACTION="create"
-if [[ "$DEPLOYMENT_MODE" == "what-if" ]]; then
-  AZURE_DEPLOYMENT_ACTION="what-if"
-fi
-
 DEPLOY_COMMAND=(
   az deployment group
   "$AZURE_DEPLOYMENT_ACTION"
-  --name "${NAME_PREFIX}-${MODE}"
+  --name "resumeiq-test-${MODE}"
   --resource-group "$RG"
-  --template-file infra/app.bicep
+  --template-file infra/test-app.bicep
   --parameters "@${PARAMETERS_FILE}"
 )
 
@@ -131,8 +151,7 @@ done
 "${DEPLOY_COMMAND[@]}"
 
 if [[ "$DEPLOYMENT_MODE" == "apply" ]]; then
-  APP_NAME="$(az containerapp list -g "$RG" --query "[?starts_with(name, '${NAME_PREFIX}-app-')].name | [0]" -o tsv)"
-  TEST_FQDN="$(az containerapp show -g "$RG" -n "$APP_NAME" --query properties.configuration.ingress.fqdn -o tsv)"
+  TEST_FQDN="$(az containerapp show -g "$RG" -n "$CONTAINER_APP_NAME" --query properties.configuration.ingress.fqdn -o tsv)"
   echo "Test URL: https://${TEST_FQDN}"
   echo "Production custom domains were not changed."
 fi

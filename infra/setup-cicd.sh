@@ -20,7 +20,7 @@ IDENTITY_NAME="${IDENTITY_NAME:-resumeiq-cicd}"
 PR_IDENTITY_NAME="${PR_IDENTITY_NAME:-resumeiq-pr-cicd}"
 ACR_NAME="${ACR_NAME:-resumeiqacr25455c42aab9}"
 CONTAINERAPP_NAME="${CONTAINERAPP_NAME:-resumeiq-app-cglvcn}"
-TEST_CONTAINERAPP_NAME="${TEST_CONTAINERAPP_NAME:-resumeiqtest-app-bz2i7l}"
+TEST_CONTAINERAPP_NAME="${TEST_CONTAINERAPP_NAME:-resumeiq-test-app}"
 BRANCH="${BRANCH:-main}"
 
 command -v az >/dev/null || { echo "Azure CLI (az) not found."; exit 1; }

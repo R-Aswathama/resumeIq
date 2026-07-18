@@ -30,9 +30,8 @@ with open(sys.argv[1], encoding="utf-8") as source:
 PY
 }
 
-NAME_PREFIX="$(read_parameter "$PARAMETERS_FILE" namePrefix)"
-APP_NAME="$(az containerapp list -g "$RG" --query "[?starts_with(name, '${NAME_PREFIX}-app-')].name | [0]" -o tsv)"
-if [[ -z "$APP_NAME" ]]; then
+APP_NAME="$(read_parameter "$PARAMETERS_FILE" containerAppName)"
+if ! az containerapp show -g "$RG" -n "$APP_NAME" >/dev/null 2>&1; then
   echo "Run ./infra/deploy-test-app.sh bootstrap first." >&2
   exit 1
 fi

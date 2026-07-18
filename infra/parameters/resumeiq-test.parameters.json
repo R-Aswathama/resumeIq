@@ -5,8 +5,14 @@
     "location": {
       "value": "eastus"
     },
-    "namePrefix": {
-      "value": "resumeiqtest"
+    "containerAppName": {
+      "value": "resumeiq-test-app"
+    },
+    "managedEnvironmentName": {
+      "value": "resumeiq-env-cglvcn"
+    },
+    "managedIdentityName": {
+      "value": "resumeiq-id-cglvcn"
     },
     "acrName": {
       "value": "resumeiqacr25455c42aab9"
@@ -21,7 +27,7 @@
       "value": "gpt-5.4-mini"
     },
     "databaseSecretKeyVaultUrl": {
-      "value": ""
+      "value": "https://resumeiq-prod-kv-rs.vault.azure.net/secrets/database-url"
     },
     "authEnforcementMode": {
       "value": "disabled"
@@ -36,12 +42,6 @@
       "value": ""
     },
     "authRedirectUri": {
-      "value": ""
-    },
-    "authKeyVaultResourceGroup": {
-      "value": ""
-    },
-    "authKeyVaultName": {
       "value": ""
     },
     "authClientSecretKeyVaultUrl": {

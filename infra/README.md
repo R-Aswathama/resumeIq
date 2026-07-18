@@ -81,10 +81,10 @@ observe-mode verification steps, see [Entra External ID activation guide](../doc
 
 ## Temporary Test Container
 
-The test environment creates only a second Container App stack in `resumeiq-rg`.
-It reuses ACR, Azure OpenAI, and the existing hosted-authentication credentials,
-but uses local SQLite and the generated HTTPS Container Apps hostname. It never
-binds `tryresumeiq.com` or reads the production database secret.
+The test environment creates only `resumeiq-test-app` in the existing
+`resumeiq-env-cglvcn` Container Apps environment. It reuses the existing ACR,
+Azure OpenAI, Key Vault, log workspace, managed identity, and database secret,
+as explicitly selected by the operator. It never binds `tryresumeiq.com`.
 
 ```bash
 DEPLOYMENT_MODE=what-if ./infra/deploy-test-app.sh bootstrap
@@ -97,5 +97,13 @@ DEPLOYMENT_MODE=what-if ./infra/deploy-test-app.sh observe
 Use `BUILD_IMAGE=false` to reuse a test image that a prior bootstrap already
 pushed to ACR.
 
-The test Container App identity receives access to the two existing auth secrets
-only. Remove the test app and its callback URI when testing is complete.
+The test app therefore uses the same database and credentials as production.
+Do not use it for destructive or untrusted PR testing. Remove the test app and
+its callback URI when testing is complete.
+
+After `resumeiq-test-app` is healthy, remove the obsolete random-named test
+stack without touching production resources:
+
+```bash
+./infra/cleanup-legacy-test-stack.sh
+```
