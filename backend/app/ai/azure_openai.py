@@ -1,9 +1,11 @@
 """Azure OpenAI provider — chat completions with JSON output."""
 from __future__ import annotations
 
+from dataclasses import replace
 import json
+import logging
 
-from app.ai.prompts import build_system_prompt, build_user_prompt
+from app.ai.prompts import EDITOR_SYSTEM_PROMPT, SYSTEM_PROMPT, build_editor_user_prompt, build_user_prompt
 from app.ai.provider import (
     AnalysisInput,
     LLMProvider,
@@ -11,6 +13,8 @@ from app.ai.provider import (
     ProviderRateLimitError,
 )
 from app.config import settings
+
+logger = logging.getLogger("resumeiq.azure-openai")
 
 
 class AzureOpenAIProvider(LLMProvider):
@@ -49,9 +53,10 @@ class AzureOpenAIProvider(LLMProvider):
     async def analyze(self, data: AnalysisInput) -> dict:
         from openai import BadRequestError, RateLimitError
 
+        public_data = replace(data, include_resume_editor=False)
         messages = [
-            {"role": "system", "content": build_system_prompt(data)},
-            {"role": "user", "content": build_user_prompt(data)},
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": build_user_prompt(public_data)},
         ]
         params: dict = {
             "model": self._deployment,
@@ -86,6 +91,30 @@ class AzureOpenAIProvider(LLMProvider):
         result.setdefault("candidate_name", data.candidate_name)
         result.setdefault("target_company", data.company)
         result.setdefault("target_role", data.role)
+
+        if data.include_resume_editor:
+            editor_params: dict = {
+                "model": self._deployment,
+                "messages": [
+                    {"role": "system", "content": EDITOR_SYSTEM_PROMPT},
+                    {"role": "user", "content": build_editor_user_prompt(data)},
+                ],
+                "response_format": {"type": "json_object"},
+                "temperature": 0.1,
+                "max_completion_tokens": settings.azure_openai_max_output_tokens,
+            }
+            try:
+                editor_response = await self._create(editor_params)
+                editor_content = editor_response.choices[0].message.content or "{}"
+                editor_result = json.loads(editor_content)
+                if "resume_editor" in editor_result and "resume" not in editor_result:
+                    editor_result = editor_result["resume_editor"]
+                if isinstance(editor_result, dict):
+                    result["resume_editor"] = editor_result
+            except (BadRequestError, RateLimitError, json.JSONDecodeError, TypeError, KeyError, IndexError) as exc:
+                # The public readiness report remains useful. Private extraction
+                # failure degrades to source re-upload and never logs resume data.
+                logger.warning("Private resume provider call failed category=%s", type(exc).__name__)
         return result
 
     async def _create(self, params: dict):
