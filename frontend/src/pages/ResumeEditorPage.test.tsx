@@ -144,4 +144,23 @@ describe('ResumeEditorPage', () => {
     await waitFor(() => expect(mocks.uploadResumeSource).toHaveBeenCalledWith('report-1', file))
     expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
   })
+
+  it('keeps a failed source upload on the retry form', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor({
+      status: 'source_required',
+      source_data: null,
+      document: null,
+    }))
+    mocks.uploadResumeSource.mockRejectedValue(new Error('The resume could not be converted into editable sections.'))
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: 'Upload the source resume again' })).toBeInTheDocument()
+    const file = new File(['Synthetic resume content long enough to parse.'], 'resume.txt', { type: 'text/plain' })
+    fireEvent.change(screen.getByLabelText('Original resume'), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare resume editor' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be converted')
+    expect(screen.getByRole('heading', { name: 'Upload the source resume again' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Could not open the resume editor' })).not.toBeInTheDocument()
+  })
 })

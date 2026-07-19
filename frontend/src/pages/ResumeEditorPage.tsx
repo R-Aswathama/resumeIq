@@ -53,6 +53,7 @@ export default function ResumeEditorPage() {
   const [previewNonce, setPreviewNonce] = useState(0)
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [sourceLoading, setSourceLoading] = useState(false)
+  const [sourceError, setSourceError] = useState<string | null>(null)
 
   useEffect(() => {
     if (authLoading || !id || !user || !status?.resume_editor_available) {
@@ -141,7 +142,7 @@ export default function ResumeEditorPage() {
           event.preventDefault()
           if (!id || !sourceFile || sourceLoading) return
           setSourceLoading(true)
-          setError(null)
+          setSourceError(null)
           uploadResumeSource(id, sourceFile)
             .then((loaded) => {
               setEditor(loaded)
@@ -151,7 +152,7 @@ export default function ResumeEditorPage() {
                 setSavedSignature(signature(loaded.document, loaded.decisions))
               }
             })
-            .catch((caught: Error) => setError(caught.message))
+            .catch((caught: Error) => setSourceError(caught.message))
             .finally(() => setSourceLoading(false))
         }}>
           <label>
@@ -160,10 +161,13 @@ export default function ResumeEditorPage() {
               type="file"
               accept=".pdf,.docx,.txt,.md"
               className="input"
-              onChange={(event) => setSourceFile(event.target.files?.[0] ?? null)}
+              onChange={(event) => {
+                setSourceFile(event.target.files?.[0] ?? null)
+                setSourceError(null)
+              }}
             />
           </label>
-          {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
+          {sourceError && <p className="text-sm text-rose-700" role="alert">{sourceError}</p>}
           <button type="submit" disabled={!sourceFile || sourceLoading} className="btn-primary">
             {sourceLoading ? 'Preparing editable sections...' : 'Prepare resume editor'}
           </button>
