@@ -4,20 +4,21 @@ from __future__ import annotations
 import asyncio
 import json
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock
 
 from app.ai.azure_openai import AzureOpenAIProvider
 from app.ai.provider import AnalysisInput
 
 
-def _response(payload: dict | str):
+def _response(payload: object | str):
     content = payload if isinstance(payload, str) else json.dumps(payload)
     return SimpleNamespace(
         choices=[SimpleNamespace(message=SimpleNamespace(content=content))]
     )
 
 
-def _provider(*responses) -> AzureOpenAIProvider:
+def _provider(*responses) -> Any:
     provider = AzureOpenAIProvider.__new__(AzureOpenAIProvider)
     provider._deployment = "test-model"
     provider._create = AsyncMock(side_effect=responses)
@@ -126,3 +127,56 @@ def test_invalid_source_recovery_retries_then_returns_none():
 
     assert result is None
     assert provider._create.await_count == 2
+
+
+def test_non_object_source_recovery_uses_safe_retry():
+    source = {
+        "contact": {"full_name": "Synthetic Candidate", "links": []},
+        "skills": [{"label": "Skills", "skills": ["Python"]}],
+    }
+    provider = _provider(_response([]), _response(source))
+
+    result = asyncio.run(provider.extract_resume_source(_input(include_resume_editor=False)))
+
+    assert result is not None
+    assert result["skills"][0]["skills"] == ["Python"]
+    feedback = provider._create.await_args_list[1].args[0]["messages"][-1]["content"]
+    assert "not valid JSON in the required schema" in feedback
+
+
+def test_source_recovery_uses_validation_feedback_on_retry():
+    corrected = {
+        "schema_version": "1",
+        "contact": {
+            "full_name": "Synthetic Candidate",
+            "email": None,
+            "phone": None,
+            "location": None,
+            "links": [],
+        },
+        "summary": None,
+        "education": [],
+        "experience": [],
+        "projects": [],
+        "achievements": [],
+        "skills": [{"label": "Skills", "skills": ["Python"]}],
+        "section_order": ["skills"],
+    }
+    provider = _provider(
+        _response(
+            {
+                "contact": {"full_name": "Synthetic Candidate"},
+                "experience": [{"organization": "Example Corp"}],
+            }
+        ),
+        _response(corrected),
+    )
+
+    result = asyncio.run(provider.extract_resume_source(_input(include_resume_editor=False)))
+
+    assert result == corrected
+    assert provider._create.await_count == 2
+    retry_params = provider._create.await_args_list[1].args[0]
+    feedback = retry_params["messages"][-1]["content"]
+    assert "experience.0.title:missing" in feedback
+    assert "Synthetic Candidate" not in feedback

@@ -22,8 +22,17 @@ from app.ai.provider import (
 )
 from app.config import settings
 from app.schemas.resume import ExtractedStructuredResume, PrivateResumeExtraction
+from app.services.resume_extraction import prepare_extracted_resume_payload
 
 logger = logging.getLogger("resumeiq.azure-openai")
+
+
+def _validation_issue_summary(error: ValidationError) -> list[str]:
+    issues = []
+    for item in error.errors(include_url=False, include_context=False, include_input=False)[:12]:
+        location = ".".join(str(part) for part in item["loc"]) or "root"
+        issues.append(f"{location}:{item['type']}")
+    return issues or ["root:validation_error"]
 
 
 class AzureOpenAIProvider(LLMProvider):
@@ -140,28 +149,55 @@ class AzureOpenAIProvider(LLMProvider):
         """Transcribe only source sections; proposals and JD scoring are out of scope."""
         from openai import BadRequestError, RateLimitError
 
-        params: dict = {
+        base_messages = [
+            {"role": "system", "content": SOURCE_EXTRACTION_SYSTEM_PROMPT},
+            {"role": "user", "content": build_source_extraction_user_prompt(data)},
+        ]
+        base_params: dict = {
             "model": self._deployment,
-            "messages": [
-                {"role": "system", "content": SOURCE_EXTRACTION_SYSTEM_PROMPT},
-                {"role": "user", "content": build_source_extraction_user_prompt(data)},
-            ],
             "response_format": {"type": "json_object"},
             "temperature": 0.1,
             "max_completion_tokens": settings.azure_openai_max_output_tokens,
         }
         failure: Exception | None = None
-        for _ in range(2):
+        repair_message: str | None = None
+        for attempt in range(2):
             try:
-                response = await self._create(params)
+                messages = [*base_messages]
+                if repair_message:
+                    messages.append({"role": "user", "content": repair_message})
+                response = await self._create({**base_params, "messages": messages})
                 content = response.choices[0].message.content or "{}"
                 raw = json.loads(content)
                 if "resume" in raw and "contact" not in raw:
                     raw = raw["resume"]
-                validated = ExtractedStructuredResume.model_validate(raw)
+                prepared = prepare_extracted_resume_payload(
+                    raw,
+                    candidate_name=data.candidate_name,
+                )
+                validated = ExtractedStructuredResume.model_validate(prepared)
                 return validated.model_dump(mode="json")
-            except (ValidationError, json.JSONDecodeError, TypeError, KeyError, IndexError) as exc:
+            except ValidationError as exc:
+                issues = _validation_issue_summary(exc)
+                logger.warning(
+                    "Private source validation failed attempt=%s issues=%s",
+                    attempt + 1,
+                    issues,
+                )
                 failure = exc
+                repair_message = (
+                    "Your previous response did not match the required schema at these fields: "
+                    + ", ".join(issues)
+                    + ". Regenerate the JSON from the original source. Use null for absent optional "
+                    "values, [] for absent lists, unique section_order values, and HTTP(S) links only."
+                )
+                continue
+            except (json.JSONDecodeError, TypeError, KeyError, IndexError) as exc:
+                failure = exc
+                repair_message = (
+                    "Your previous response was not valid JSON in the required schema. Regenerate "
+                    "one JSON object from the original source with no markdown or commentary."
+                )
                 continue
             except (BadRequestError, RateLimitError) as exc:
                 failure = exc

@@ -363,6 +363,21 @@ class ExtractedStructuredResume(StrictResumeModel):
     def reject_duplicate_sections(cls, value: list[ResumeSection]) -> list[ResumeSection]:
         return StructuredResume.reject_duplicate_sections(value)
 
+    @model_validator(mode="after")
+    def require_substantive_source_content(self) -> "ExtractedStructuredResume":
+        if not any(
+            (
+                self.summary,
+                self.education,
+                self.experience,
+                self.projects,
+                self.achievements,
+                self.skills,
+            )
+        ):
+            raise ValueError("source resume must contain at least one substantive section")
+        return self
+
 
 class ExtractedProposalTarget(StrictResumeModel):
     section: ResumeSection

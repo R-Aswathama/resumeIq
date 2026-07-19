@@ -179,6 +179,7 @@ describe('ResumeEditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Prepare resume editor' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be converted')
+    expect(screen.getByRole('link', { name: 'Start a blank resume instead' })).toHaveAttribute('href', '/resume-editor')
     expect(screen.getByRole('heading', { name: 'Upload the source resume again' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Could not open the resume editor' })).not.toBeInTheDocument()
   })

@@ -184,7 +184,14 @@ export default function ResumeEditorPage() {
               }}
             />
           </label>
-          {sourceError && <p className="text-sm text-rose-700" role="alert">{sourceError}</p>}
+          {sourceError && (
+            <div className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm" role="alert">
+              <p className="text-rose-800">{sourceError}</p>
+              <Link to="/resume-editor" className="mt-2 inline-flex font-semibold text-brand-700 hover:text-brand-800">
+                Start a blank resume instead
+              </Link>
+            </div>
+          )}
           <button type="submit" disabled={!sourceFile || sourceLoading} className="btn-primary">
             {sourceLoading ? 'Preparing editable sections...' : 'Prepare resume editor'}
           </button>

@@ -1,7 +1,9 @@
 """Validate private model output and assign all persisted resume identifiers."""
 from __future__ import annotations
 
+from copy import deepcopy
 import re
+from urllib.parse import urlsplit
 
 from app.schemas.resume import (
     ExtractedResumeProposal,
@@ -29,6 +31,143 @@ def _identifier(prefix: str, index: int) -> str:
 def _link_identifier(prefix: str, label: str, index: int) -> str:
     normalized = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-") or "link"
     return f"{prefix}-{normalized}-{index + 1}"[:64]
+
+
+_EMPTY_OPTIONAL_VALUES = {"", "-", "n/a", "none", "not provided", "null", "unknown"}
+
+
+def prepare_extracted_resume_payload(
+    payload: dict,
+    *,
+    candidate_name: str | None = None,
+) -> dict:
+    """Normalize harmless model-output deviations before strict validation."""
+    if not isinstance(payload, dict):
+        raise TypeError("source resume payload must be an object")
+    prepared = deepcopy(payload)
+    if prepared.get("schema_version") == 1:
+        prepared["schema_version"] = "1"
+
+    contact = prepared.get("contact")
+    if not isinstance(contact, dict):
+        contact = {}
+        prepared["contact"] = contact
+    fallback_name = _required_text(candidate_name)
+    if not _required_text(contact.get("full_name")) and fallback_name:
+        contact["full_name"] = fallback_name
+    _normalize_optional_fields(contact, ("email", "phone", "location"))
+    contact["links"] = _normalize_model_links(contact.get("links"))
+
+    prepared["summary"] = _optional_text(prepared.get("summary"))
+    section_fields = {
+        "education": ("location", "start_date", "end_date"),
+        "experience": ("location", "start_date", "end_date"),
+        "projects": ("summary",),
+    }
+    for section, optional_fields in section_fields.items():
+        entries = prepared.get(section)
+        if entries is None:
+            prepared[section] = []
+            continue
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            _normalize_optional_fields(entry, optional_fields)
+            if section == "education":
+                entry["details"] = _normalize_model_text_list(entry.get("details"))
+            elif section == "experience":
+                entry["bullets"] = _normalize_model_text_list(entry.get("bullets"))
+            else:
+                entry["links"] = _normalize_model_links(entry.get("links"))
+                entry["technologies"] = _normalize_model_text_list(entry.get("technologies"))
+                entry["bullets"] = _normalize_model_text_list(entry.get("bullets"))
+
+    achievements = prepared.get("achievements")
+    if achievements is None:
+        prepared["achievements"] = []
+    elif isinstance(achievements, list):
+        for achievement in achievements:
+            if isinstance(achievement, dict):
+                achievement["url"] = _optional_http_url(achievement.get("url"))
+
+    skills = prepared.get("skills")
+    if skills is None:
+        prepared["skills"] = []
+    elif isinstance(skills, list):
+        for group in skills:
+            if isinstance(group, dict):
+                group["skills"] = _normalize_model_text_list(group.get("skills"))
+
+    valid_sections = {section.value for section in ResumeSection}
+    section_order = prepared.get("section_order")
+    if isinstance(section_order, list):
+        normalized_order: list[str] = []
+        for section in section_order:
+            value = str(section).strip().lower()
+            if value in valid_sections and value not in normalized_order:
+                normalized_order.append(value)
+        if normalized_order:
+            prepared["section_order"] = normalized_order
+        else:
+            prepared.pop("section_order", None)
+    return prepared
+
+
+def _required_text(value) -> str | None:
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def _optional_text(value):
+    if not isinstance(value, str):
+        return value
+    cleaned = value.strip()
+    return None if cleaned.lower() in _EMPTY_OPTIONAL_VALUES else cleaned
+
+
+def _normalize_optional_fields(payload: dict, fields: tuple[str, ...]) -> None:
+    for field in fields:
+        payload[field] = _optional_text(payload.get(field))
+
+
+def _normalize_model_text_list(value):
+    if value is None:
+        return []
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return value
+    return [item.strip() for item in value if isinstance(item, str) and item.strip()]
+
+
+def _optional_http_url(value):
+    normalized = _normalize_model_url(value)
+    return normalized if normalized is not None else None
+
+
+def _normalize_model_links(value) -> list[dict]:
+    if not isinstance(value, list):
+        return []
+    links: list[dict] = []
+    for link in value:
+        if not isinstance(link, dict):
+            continue
+        label = _required_text(link.get("label"))
+        url = _normalize_model_url(link.get("url"))
+        if label and url:
+            links.append({"label": label, "url": url})
+    return links
+
+
+def _normalize_model_url(value) -> str | None:
+    cleaned = _required_text(value)
+    if cleaned is None or cleaned.lower() in _EMPTY_OPTIONAL_VALUES:
+        return None
+    if "://" not in cleaned and "." in cleaned and " " not in cleaned:
+        cleaned = "https://" + cleaned.lstrip("/")
+    parsed = urlsplit(cleaned)
+    return cleaned if parsed.scheme in {"http", "https"} and parsed.netloc else None
 
 
 def _normalize_links(prefix: str, links) -> list[ResumeLink]:
