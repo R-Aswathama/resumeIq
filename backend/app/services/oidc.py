@@ -212,7 +212,7 @@ def complete_login(
     )
     claims = result.get("id_token_claims")
     if not isinstance(claims, dict):
-        raise OidcAuthenticationError("Hosted sign-in did not return a verified identity.")
+        raise OidcAuthenticationError(_token_exchange_error_message(result))
 
     _validate_claims(claims, current_time)
     transaction.consumed_at = current_time
@@ -254,3 +254,17 @@ def _validate_claims(claims: dict[str, Any], now: datetime) -> None:
     expires_at = claims.get("exp")
     if not isinstance(expires_at, int) or expires_at <= int(now.timestamp()):
         raise OidcAuthenticationError("Hosted identity token is expired.")
+
+
+def _token_exchange_error_message(result: dict[str, Any]) -> str:
+    error = result.get("error")
+    if isinstance(error, str) and error:
+        details: list[str] = [f"error={error}"]
+        suberror = result.get("suberror")
+        if isinstance(suberror, str) and suberror:
+            details.append(f"suberror={suberror}")
+        correlation_id = result.get("correlation_id")
+        if isinstance(correlation_id, str) and correlation_id:
+            details.append(f"correlation_id={correlation_id}")
+        return f"Hosted sign-in token exchange failed ({', '.join(details)})."
+    return "Hosted sign-in did not return a verified identity."

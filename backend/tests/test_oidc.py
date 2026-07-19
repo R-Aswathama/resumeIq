@@ -171,3 +171,23 @@ def test_login_callback_rejects_wrong_state_and_replay(db: Session):
             now=now + timedelta(seconds=1),
             client=client,
         )
+
+
+def test_token_exchange_error_message_includes_safe_msal_fields(db: Session):
+    now = datetime(2026, 7, 18, tzinfo=timezone.utc)
+    client = FakeOidcClient()
+    started = begin_login(db, return_path="/", now=now, client=client)
+    db.commit()
+
+    state = started.authorization_url.split("state=", 1)[1]
+    with pytest.raises(OidcAuthenticationError) as error:
+        complete_login(
+            db,
+            transaction_id=started.transaction_id,
+            auth_response={"state": state, "code": "bad-code"},
+            now=now,
+            client=client,
+        )
+
+    assert "token exchange failed" in str(error.value)
+    assert "error=invalid_grant" in str(error.value)
