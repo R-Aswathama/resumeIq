@@ -1,0 +1,371 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.43.1.21952",
+      "templateHash": "10423510844026017746"
+    }
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Azure region for the app resources."
+      }
+    },
+    "namePrefix": {
+      "type": "string",
+      "defaultValue": "resumeiq",
+      "metadata": {
+        "description": "Short name prefix for created resources."
+      }
+    },
+    "acrName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the EXISTING Azure Container Registry to pull the image from."
+      }
+    },
+    "imageName": {
+      "type": "string",
+      "metadata": {
+        "description": "Image (repository:tag) already pushed to the ACR, e.g. resumeiq:latest."
+      }
+    },
+    "openAiAccountName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the EXISTING Azure OpenAI account to grant access to."
+      }
+    },
+    "openAiDeploymentName": {
+      "type": "string",
+      "metadata": {
+        "description": "Azure OpenAI deployment (model) name, e.g. gpt-5.4-mini."
+      }
+    },
+    "databaseSecretKeyVaultUrl": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Key Vault secret URL containing the PostgreSQL database connection string. Empty keeps local SQLite."
+      }
+    },
+    "authEnforcementMode": {
+      "type": "string",
+      "defaultValue": "disabled",
+      "allowedValues": [
+        "disabled",
+        "observe",
+        "required"
+      ],
+      "metadata": {
+        "description": "Authentication rollout mode. Keep disabled until Entra External ID is configured and verified."
+      }
+    },
+    "authAuthority": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Entra External ID authority, for example https://tenant.ciamlogin.com/tenant.onmicrosoft.com."
+      }
+    },
+    "authExpectedIssuer": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Exact issuer expected in hosted identity tokens."
+      }
+    },
+    "authClientId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Public client ID for the ResumeIQ hosted identity application."
+      }
+    },
+    "authRedirectUri": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Exact hosted identity callback URI, for example https://tryresumeiq.com/api/auth/callback."
+      }
+    },
+    "authKeyVaultResourceGroup": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Resource group containing the Key Vault auth secrets."
+      }
+    },
+    "authKeyVaultName": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Key Vault name containing the auth client secret and flow encryption key."
+      }
+    },
+    "authClientSecretKeyVaultUrl": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Versionless Key Vault URL for the Entra confidential-client secret."
+      }
+    },
+    "authTransactionEncryptionKeyKeyVaultUrl": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Versionless Key Vault URL for the Fernet key used to encrypt transient OIDC code-flow state."
+      }
+    }
+  },
+  "variables": {
+    "suffix": "[take(uniqueString(resourceGroup().id, parameters('namePrefix')), 6)]",
+    "tags": {
+      "app": "resumeiq"
+    },
+    "acrPullRoleId": "7f951dda-4ed3-4680-a7ca-43fe172d538d",
+    "openAiUserRoleId": "5e0bd9bd-7b93-4f28-af87-19fc36ad61bd",
+    "authSecretsConfigured": "[and(not(empty(parameters('authClientSecretKeyVaultUrl'))), not(empty(parameters('authTransactionEncryptionKeyKeyVaultUrl'))))]",
+    "authKeyVaultConfigured": "[and(and(variables('authSecretsConfigured'), not(empty(parameters('authKeyVaultResourceGroup')))), not(empty(parameters('authKeyVaultName'))))]",
+    "databaseSecrets": "[if(empty(parameters('databaseSecretKeyVaultUrl')), createArray(), createArray(createObject('name', 'database-url', 'keyVaultUrl', parameters('databaseSecretKeyVaultUrl'), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))))))]",
+    "databaseEnvironment": "[if(empty(parameters('databaseSecretKeyVaultUrl')), createArray(createObject('name', 'DATABASE_URL', 'value', 'sqlite:////app/resumeiq.db')), createArray(createObject('name', 'DATABASE_URL', 'secretRef', 'database-url')))]",
+    "authSecrets": "[if(variables('authKeyVaultConfigured'), createArray(createObject('name', 'auth-client-secret', 'keyVaultUrl', parameters('authClientSecretKeyVaultUrl'), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix')))), createObject('name', 'auth-transaction-encryption-key', 'keyVaultUrl', parameters('authTransactionEncryptionKeyKeyVaultUrl'), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))))), createArray())]",
+    "authEnvironment": [
+      {
+        "name": "AUTH_ENFORCEMENT_MODE",
+        "value": "[parameters('authEnforcementMode')]"
+      },
+      {
+        "name": "AUTH_AUTHORITY",
+        "value": "[parameters('authAuthority')]"
+      },
+      {
+        "name": "AUTH_EXPECTED_ISSUER",
+        "value": "[parameters('authExpectedIssuer')]"
+      },
+      {
+        "name": "AUTH_CLIENT_ID",
+        "value": "[parameters('authClientId')]"
+      },
+      {
+        "name": "AUTH_REDIRECT_URI",
+        "value": "[parameters('authRedirectUri')]"
+      }
+    ],
+    "authSecretEnvironment": "[if(variables('authKeyVaultConfigured'), createArray(createObject('name', 'AUTH_CLIENT_SECRET', 'secretRef', 'auth-client-secret'), createObject('name', 'AUTH_TRANSACTION_ENCRYPTION_KEY', 'secretRef', 'auth-transaction-encryption-key')), createArray())]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "name": "[format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]"
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName'))]",
+      "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), variables('acrPullRoleId'))]",
+      "properties": {
+        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('acrPullRoleId'))]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiAccountName'))]",
+      "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiAccountName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), variables('openAiUserRoleId'))]",
+      "properties": {
+        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('openAiUserRoleId'))]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces",
+      "apiVersion": "2023-09-01",
+      "name": "[format('{0}-logs-{1}', parameters('namePrefix'), variables('suffix'))]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "properties": {
+        "sku": {
+          "name": "PerGB2018"
+        },
+        "retentionInDays": 30
+      }
+    },
+    {
+      "type": "Microsoft.App/managedEnvironments",
+      "apiVersion": "2024-03-01",
+      "name": "[format('{0}-env-{1}', parameters('namePrefix'), variables('suffix'))]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "properties": {
+        "appLogsConfiguration": {
+          "destination": "log-analytics",
+          "logAnalyticsConfiguration": {
+            "customerId": "[reference(resourceId('Microsoft.OperationalInsights/workspaces', format('{0}-logs-{1}', parameters('namePrefix'), variables('suffix'))), '2023-09-01').customerId]",
+            "sharedKey": "[listKeys(resourceId('Microsoft.OperationalInsights/workspaces', format('{0}-logs-{1}', parameters('namePrefix'), variables('suffix'))), '2023-09-01').primarySharedKey]"
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces', format('{0}-logs-{1}', parameters('namePrefix'), variables('suffix')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.App/containerApps",
+      "apiVersion": "2024-03-01",
+      "name": "[format('{0}-app-{1}', parameters('namePrefix'), variables('suffix'))]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "identity": {
+        "type": "UserAssigned",
+        "userAssignedIdentities": {
+          "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))))]": {}
+        }
+      },
+      "properties": {
+        "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', format('{0}-env-{1}', parameters('namePrefix'), variables('suffix')))]",
+        "configuration": {
+          "secrets": "[concat(variables('databaseSecrets'), variables('authSecrets'))]",
+          "ingress": {
+            "external": true,
+            "targetPort": 8000,
+            "transport": "auto"
+          },
+          "registries": [
+            {
+              "server": "[reference(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), '2023-07-01').loginServer]",
+              "identity": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix')))]"
+            }
+          ]
+        },
+        "template": {
+          "containers": [
+            {
+              "name": "resumeiq",
+              "image": "[format('{0}/{1}', reference(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), '2023-07-01').loginServer, parameters('imageName'))]",
+              "resources": {
+                "cpu": "[json('0.5')]",
+                "memory": "1Gi"
+              },
+              "env": "[flatten(createArray(createArray(createObject('name', 'ENVIRONMENT', 'value', 'production'), createObject('name', 'LLM_PROVIDER', 'value', 'auto'), createObject('name', 'AZURE_OPENAI_ENDPOINT', 'value', reference(resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiAccountName')), '2023-05-01').endpoint), createObject('name', 'AZURE_OPENAI_DEPLOYMENT', 'value', parameters('openAiDeploymentName'))), variables('databaseEnvironment'), variables('authEnvironment'), variables('authSecretEnvironment'), createArray(createObject('name', 'AZURE_CLIENT_ID', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), '2023-01-31').clientId))))]"
+            }
+          ],
+          "scale": {
+            "minReplicas": 1,
+            "maxReplicas": 1
+          }
+        }
+      },
+      "dependsOn": [
+        "[extensionResourceId(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), variables('acrPullRoleId')))]",
+        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('authKeyVaultResourceGroup')), 'Microsoft.Resources/deployments', 'authKeyVaultAccess')]",
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix')))]",
+        "[resourceId('Microsoft.App/managedEnvironments', format('{0}-env-{1}', parameters('namePrefix'), variables('suffix')))]",
+        "[extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiAccountName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiAccountName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), variables('openAiUserRoleId')))]"
+      ]
+    },
+    {
+      "condition": "[variables('authKeyVaultConfigured')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "authKeyVaultAccess",
+      "resourceGroup": "[parameters('authKeyVaultResourceGroup')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "keyVaultName": {
+            "value": "[parameters('authKeyVaultName')]"
+          },
+          "appManagedIdentityPrincipalId": {
+            "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), '2023-01-31').principalId]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.43.1.21952",
+              "templateHash": "1112325855509600329"
+            }
+          },
+          "parameters": {
+            "keyVaultName": {
+              "type": "string",
+              "metadata": {
+                "description": "Existing Key Vault that stores the ResumeIQ hosted identity secrets."
+              }
+            },
+            "appManagedIdentityPrincipalId": {
+              "type": "string",
+              "metadata": {
+                "description": "Principal ID of the ResumeIQ Container App user-assigned managed identity."
+              }
+            }
+          },
+          "variables": {
+            "keyVaultSecretsUserRoleId": "4633458b-17de-408a-b874-0445c86b69e6"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults/secrets', parameters('keyVaultName'), 'auth-client-secret')]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults/secrets', parameters('keyVaultName'), 'auth-client-secret'), parameters('appManagedIdentityPrincipalId'), variables('keyVaultSecretsUserRoleId'))]",
+              "properties": {
+                "principalId": "[parameters('appManagedIdentityPrincipalId')]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsUserRoleId'))]"
+              }
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults/secrets', parameters('keyVaultName'), 'auth-transaction-encryption-key')]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults/secrets', parameters('keyVaultName'), 'auth-transaction-encryption-key'), parameters('appManagedIdentityPrincipalId'), variables('keyVaultSecretsUserRoleId'))]",
+              "properties": {
+                "principalId": "[parameters('appManagedIdentityPrincipalId')]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsUserRoleId'))]"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix')))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "appUrl": {
+      "type": "string",
+      "value": "[format('https://{0}', reference(resourceId('Microsoft.App/containerApps', format('{0}-app-{1}', parameters('namePrefix'), variables('suffix'))), '2024-03-01').configuration.ingress.fqdn)]"
+    },
+    "appName": {
+      "type": "string",
+      "value": "[format('{0}-app-{1}', parameters('namePrefix'), variables('suffix'))]"
+    }
+  }
+}

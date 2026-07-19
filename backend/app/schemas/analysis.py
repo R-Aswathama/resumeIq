@@ -110,7 +110,9 @@ class ReportSummary(BaseModel):
 
 
 class AnalysisResponse(BaseModel):
-    id: str
+    id: str | None = None
     created_at: datetime
     provider: str | None = None
     result: AnalysisResult
+    persisted: bool = True
+    is_owner: bool = False

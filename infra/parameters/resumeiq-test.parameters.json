@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": {
+      "value": "eastus"
+    },
+    "containerAppName": {
+      "value": "resumeiq-test-app"
+    },
+    "managedEnvironmentName": {
+      "value": "resumeiq-env-cglvcn"
+    },
+    "managedIdentityName": {
+      "value": "resumeiq-id-cglvcn"
+    },
+    "acrName": {
+      "value": "resumeiqacr25455c42aab9"
+    },
+    "imageName": {
+      "value": "resumeiq:auth-test"
+    },
+    "openAiAccountName": {
+      "value": "resumeiq-openai-deimsjt33chvi"
+    },
+    "openAiDeploymentName": {
+      "value": "gpt-5.4-mini"
+    },
+    "databaseSecretKeyVaultUrl": {
+      "value": "https://resumeiq-prod-kv-rs.vault.azure.net/secrets/database-url"
+    },
+    "authEnforcementMode": {
+      "value": "disabled"
+    },
+    "authAuthority": {
+      "value": ""
+    },
+    "authExpectedIssuer": {
+      "value": ""
+    },
+    "authClientId": {
+      "value": ""
+    },
+    "authRedirectUri": {
+      "value": ""
+    },
+    "authClientSecretKeyVaultUrl": {
+      "value": ""
+    },
+    "authTransactionEncryptionKeyKeyVaultUrl": {
+      "value": ""
+    }
+  }
+}

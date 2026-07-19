@@ -4,7 +4,7 @@
 
 This is an **Interview & Referral Readiness Platform**, not just a resume analyzer. The MVP focuses on a single high-quality flow:
 
-> Upload resume → paste job description → get a polished, shareable readiness report.
+> Upload resume → paste job description → get an immediate readiness review. Sign in to save, share, edit, and download your work.
 
 ## Features (MVP)
 
@@ -14,7 +14,8 @@ This is an **Interview & Referral Readiness Platform**, not just a resume analyz
 - **Learning roadmap** — each missing skill mapped to a resource, time estimate, and match-score gain.
 - **Company-specific scoring** — tuned dimensions for Microsoft, Google, Amazon, Meta, Netflix.
 - **Interview questions** — generated from the candidate's actual resume and the JD.
-- **Shareable report** — every analysis gets a URL (`/report/:id`) you can send to anyone.
+- **Free guest review** — anyone can receive an immediate resume-vs-JD review in the active browser session without an account.
+- **Account upgrades** — signed-in candidates save private reports, create explicit revocable share links, and will edit/download approved resume versions.
 
 ## Architecture
 
@@ -28,7 +29,7 @@ FastAPI backend
  ├─ AI engine (provider-agnostic)
  │    ├─ Azure OpenAI   (production)
  │    └─ Heuristic mock (runs with zero keys)
- └─ transient resume/JD processing + report TTL
+ └─ transient guest review + private account reports
    │
    ▼
 SQLite (local development)  |  PostgreSQL (production analysis records)
@@ -89,6 +90,7 @@ See [backend/.env.example](backend/.env.example). Key settings:
 | `DATABASE_URL` | `sqlite:///./resumeiq.db` | SQLite for quick local runs; production receives a Key Vault-backed PostgreSQL URL with TLS required |
 | `LLM_PROVIDER` | `auto` | `auto` \| `azure_openai` \| `mock` |
 | `CORS_ORIGINS` | `http://localhost:5173` | comma-separated allowed origins |
+| `AUTH_ENFORCEMENT_MODE` | `disabled` | `disabled` \| `observe` \| `required`; keep disabled until Entra External ID is configured and verified |
 
 ## Connect Azure OpenAI
 
@@ -128,8 +130,33 @@ az deployment group create -g resumeiq-rg -f infra/monitoring.bicep \
 
 Without a connection string it's a no-op — local structured logs still work.
 
+## Authentication Rollout
+
+The repository contains the account/privacy foundation, but production sign-in
+is **not enabled yet**. The application currently keeps `AUTH_ENFORCEMENT_MODE`
+at `disabled` until a Microsoft Entra External ID customer tenant is configured.
+
+The implemented design keeps the first resume-vs-JD review free and transient
+for guests. A guest result remains only in the active browser session: it has no
+saved report ID, history entry, share link, draft, or download. Hosted OIDC
+sign-in unlocks opaque server-side PostgreSQL sessions, private persisted
+reports, expiring revocable share tokens, report history, resume
+editing/downloads, and account deletion. It does not store custom passwords or
+long-lived browser tokens.
+
+Before activation, create the Entra External ID application, register
+`https://tryresumeiq.com/api/auth/callback`, store `auth-client-secret` and
+`auth-transaction-encryption-key` in Key Vault, then deploy the optional auth
+parameters through [infra/app.bicep](infra/app.bicep). See
+[issue #2](https://github.com/R-Aswathama/resumeIq/issues/2) for the staged
+rollout and privacy cutover criteria.
+
+For a beginner-oriented explanation of OAuth/OIDC, Entra identities, sessions,
+authorization, database design, sharing, and IaC as implemented here, read
+[Authentication foundation explained](docs/authentication-foundation-explained.md).
+
 ## Roadmap (post-MVP)
 
 Resume version control (diffs), cover-letter generation, mock interviews, coding/system-design readiness, application tracker, salary estimator. See the vision in the project brief.
 
-> Schema management: SQLite uses `Base.metadata.create_all` for zero-setup local development. PostgreSQL deployments use Alembic migrations, guarded by a PostgreSQL advisory lock so concurrent revisions cannot race schema changes.
+> Schema management: both local SQLite and PostgreSQL use Alembic migrations. The local SQLite runner safely stamps and upgrades the older `create_all` schema; PostgreSQL uses an advisory lock so concurrent revisions cannot race schema changes.

@@ -11,10 +11,23 @@ from app.schemas.analysis import (
     ResumeAddition,
     RoadmapItem,
 )
+from app.schemas.auth import (
+    AuthStatusResponse,
+    AuthenticatedUserResponse,
+    BrowserLoginCompletionRequest,
+    BrowserLoginCompletionResponse,
+    CreatedReportShareLinkResponse,
+    ReportShareLinkResponse,
+)
 
 __all__ = [
     "AnalysisResponse",
     "AnalysisResult",
+    "AuthenticatedUserResponse",
+    "AuthStatusResponse",
+    "BrowserLoginCompletionRequest",
+    "BrowserLoginCompletionResponse",
+    "CreatedReportShareLinkResponse",
     "BulletImprovement",
     "CompanyDimension",
     "CompanyScoring",
@@ -22,6 +35,7 @@ __all__ = [
     "InterviewPrep",
     "InterviewQuestion",
     "ReportSummary",
+    "ReportShareLinkResponse",
     "ResumeAddition",
     "RoadmapItem",
 ]

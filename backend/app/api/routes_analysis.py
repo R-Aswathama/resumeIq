@@ -1,12 +1,14 @@
 """POST /api/analyze — run a readiness analysis and persist the report."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import logging
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
 
+from app.auth import CurrentAuthContext, get_current_auth_context, require_csrf
 from app.ai import ProviderRateLimitError
 from app.config import settings
 from app.database import get_db
@@ -25,6 +27,7 @@ router = APIRouter(tags=["analysis"])
 
 @router.post("/analyze", response_model=AnalysisResponse)
 async def analyze_resume(
+    request: Request,
     resume: UploadFile = File(...),
     jd_text: str | None = Form(default=None),
     jd_url: str | None = Form(default=None),
@@ -32,6 +35,7 @@ async def analyze_resume(
     role: str | None = Form(default=None),
     candidate_name: str | None = Form(default=None),
     _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext | None = Depends(get_current_auth_context),
     db: Session = Depends(get_db),
 ) -> AnalysisResponse:
     raw = await resume.read()
@@ -65,6 +69,18 @@ async def analyze_resume(
         logger.exception("Analysis failed")
         raise HTTPException(status_code=502, detail=f"Analysis failed: {exc}") from exc
 
+    # Guests receive a free browser-session-only review. Do not retain the
+    # result or create a bearer-style report URL without an account.
+    if auth_context is None:
+        return AnalysisResponse(
+            created_at=datetime.now(timezone.utc),
+            provider=provider,
+            result=result,
+            persisted=False,
+            is_owner=False,
+        )
+
+    require_csrf(request, auth_context)
     record = Analysis(
         id=uuid.uuid4().hex,
         candidate_name=result.candidate_name,
@@ -74,6 +90,7 @@ async def analyze_resume(
         overall_match=result.overall_match,
         provider=provider,
         result=result.model_dump(),
+        user_id=auth_context.user.id if auth_context else None,
     )
     db.add(record)
     db.commit()
@@ -90,4 +107,6 @@ async def analyze_resume(
         created_at=record.created_at,
         provider=provider,
         result=result,
+        persisted=True,
+        is_owner=auth_context is not None,
     )

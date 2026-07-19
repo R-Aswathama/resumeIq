@@ -1,7 +1,7 @@
-"""Shareable-report retention: reports expire after a TTL and are purged.
+"""Legacy anonymous-report retention during the authentication transition.
 
-Correctness (a link 404s once expired) comes from filtering on read; ``purge_expired``
-is best-effort housekeeping so the table doesn't grow unbounded.
+Unowned reports retain the legacy TTL until the private-by-default cutover purges
+them. Owned reports are durable and are retained until their owner deletes them.
 """
 from __future__ import annotations
 
@@ -19,7 +19,11 @@ def expiry_cutoff() -> datetime:
 
 
 def purge_expired(db: Session) -> int:
-    """Delete reports past their TTL. Returns how many were removed."""
-    removed = db.query(Analysis).filter(Analysis.created_at < expiry_cutoff()).delete()
+    """Delete only legacy unowned reports past their temporary TTL."""
+    removed = (
+        db.query(Analysis)
+        .filter(Analysis.user_id.is_(None), Analysis.created_at < expiry_cutoff())
+        .delete()
+    )
     db.commit()
     return removed

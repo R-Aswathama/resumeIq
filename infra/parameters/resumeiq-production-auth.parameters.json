@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": {
+      "value": "eastus"
+    },
+    "namePrefix": {
+      "value": "resumeiq"
+    },
+    "acrName": {
+      "value": "resumeiqacr25455c42aab9"
+    },
+    "imageName": {
+      "value": "resumeiq:latest"
+    },
+    "openAiAccountName": {
+      "value": "resumeiq-openai-deimsjt33chvi"
+    },
+    "openAiDeploymentName": {
+      "value": "gpt-5.4-mini"
+    },
+    "databaseSecretKeyVaultUrl": {
+      "value": "https://resumeiq-prod-kv-rs.vault.azure.net/secrets/database-url"
+    },
+    "authEnforcementMode": {
+      "value": "observe"
+    },
+    "authAuthority": {
+      "value": "https://resumeiqcustomers.ciamlogin.com/resumeiqcustomers.onmicrosoft.com"
+    },
+    "authExpectedIssuer": {
+      "value": "https://cf8a3f88-3484-4df1-9eae-865def74abba.ciamlogin.com/cf8a3f88-3484-4df1-9eae-865def74abba/v2.0"
+    },
+    "authClientId": {
+      "value": "1cf786b1-c659-4740-ad34-ee068b063ccc"
+    },
+    "authRedirectUri": {
+      "value": "https://tryresumeiq.com/api/auth/callback"
+    },
+    "authKeyVaultResourceGroup": {
+      "value": "resumeiq-prod-data-rg"
+    },
+    "authKeyVaultName": {
+      "value": "resumeiq-prod-kv-rs"
+    },
+    "authClientSecretKeyVaultUrl": {
+      "value": "https://resumeiq-prod-kv-rs.vault.azure.net/secrets/auth-client-secret"
+    },
+    "authTransactionEncryptionKeyKeyVaultUrl": {
+      "value": "https://resumeiq-prod-kv-rs.vault.azure.net/secrets/auth-transaction-encryption-key"
+    }
+  }
+}

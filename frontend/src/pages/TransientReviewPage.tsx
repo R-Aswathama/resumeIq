@@ -1,0 +1,37 @@
+import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
+import ReportView from '../components/ReportView'
+import type { AnalysisResponse } from '../types'
+
+export default function TransientReviewPage() {
+  const { status, signIn } = useAuth()
+  const location = useLocation()
+  const report = (location.state as { report?: AnalysisResponse } | null)?.report
+
+  if (!report || report.persisted) {
+    return (
+      <div className="card mx-auto max-w-md p-8 text-center">
+        <h1 className="text-xl font-semibold text-slate-900">Review unavailable</h1>
+        <p className="mt-2 text-slate-600">Guest reviews stay only in the active browser session. Run a new analysis to continue.</p>
+        <Link to="/" className="btn-primary mt-6 inline-flex">Start a new analysis</Link>
+      </div>
+    )
+  }
+
+  return (
+    <div className="grid gap-6">
+      <div className="border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
+        <strong>Free review:</strong> this result stays in this browser session and cannot be saved, shared, or downloaded.{' '}
+        {status?.sign_in_available && (
+          <>
+            <button type="button" onClick={() => signIn('/')} className="font-semibold text-brand-800 underline underline-offset-2">
+              Sign in to save it and keep a private report history.
+            </button>{' '}
+            <span className="text-brand-800/80">Editing and downloads are coming next.</span>
+          </>
+        )}
+      </div>
+      <ReportView report={report} readOnly />
+    </div>
+  )
+}

@@ -84,3 +84,74 @@ The initial East US 2 PostgreSQL attempt was rejected by Azure with `LocationIsO
 The Container App now uses the Key Vault `database-url` secret, Alembic applied revision `20260713_0001`, and the temporary deployer firewall rule was removed. The full ARM app deployment reset custom domains, so the idempotent domain-binding script restored both `tryresumeiq.com` and `www.tryresumeiq.com` with `SniEnabled` TLS bindings.
 
 Production health is verified through `https://tryresumeiq.com/api/health` with keyless Azure OpenAI. A synthetic report was created, the active revision was restarted, and the same report remained retrievable afterward. A further same-image rollout created revision `resumeiq-app-cglvcn--pgpersist0718`; that revision became the latest ready revision and directly served the same report. This proves PostgreSQL persistence across both a container restart and an application revision rollout.
+
+### Hosted Authentication Foundation (Not Yet Activated)
+
+The repository now contains the user ownership, opaque PostgreSQL session,
+encrypted OIDC transaction, report history, tokenized sharing, and account
+deletion foundation for issue #2. `infra/app.bicep` accepts optional hosted-auth
+parameters and grants the Container App identity secret-level access to the two
+required Key Vault values. Production remains `AUTH_ENFORCEMENT_MODE=disabled`
+until a Microsoft Entra External ID customer tenant, application registration,
+Google/email provider configuration, callback URI, and Key Vault secrets are
+created and validated through a staged `observe` rollout.
+
+The activation policy is guest-friendly: anonymous candidates may run the free
+resume-vs-JD review, but the result remains only in their active browser session
+and is neither stored nor shareable. A signed-in candidate unlocks private
+durable reports, history, explicit revocable share tokens, resume editing, and
+approved PDF/DOCX downloads. `required` mode must protect those persisted
+account capabilities, not block the transient guest review.
+
+## Test Container Environment Consolidation (Approved: Shared Production Services)
+
+### Goal
+
+Replace the initially over-provisioned test stack with one named test Container
+App in the existing production Container Apps environment. Reuse shared Azure
+services while keeping test data isolated from production reports.
+
+### Proposed Design
+
+| Area | Consolidated test decision | Production impact |
+| --- | --- | --- |
+| Container Apps environment | Reuse `resumeiq-env-cglvcn` and its `resumeiq-logs-cglvcn` workspace. | No new environment or workspace. |
+| Test app | Replace `resumeiqtest-app-bz2i7l` with `resumeiq-test-app`. | Production app remains unchanged. |
+| Image and model | Reuse existing ACR and Azure OpenAI deployment with test-only image tags. | No new registry or model resource. |
+| Database | Reuse the production `resumeiq_app` database through the existing `database-url` secret. | Test app writes use production report data, as explicitly approved. |
+| Identity | Add the generated test HTTPS callback URI to the existing External ID app registration. | Production registration gains one test callback URI. |
+| Identity and secrets | Reuse `resumeiq-id-cglvcn`; grant it the two existing auth-secret scopes in addition to its existing database-secret access. | Test app receives the same backend service access as production, as explicitly approved. |
+| Domains | Use only the generated `https://*.azurecontainerapps.io` URL. | Do not run `rebind-domains.sh`; production domains remain unchanged. |
+| Rollout mode | `AUTH_ENFORCEMENT_MODE=observe`. | No production auth configuration change. |
+
+### Execution Plan
+
+1. Deploy `resumeiq-test-app` into `resumeiq-env-cglvcn` using the production
+	identity and shared ACR/OpenAI/Key Vault/PostgreSQL database, with no custom
+	domain.
+2. Update the existing External ID registration and PR workflow to the new test
+	app FQDN.
+3. Verify guest review, email/Google sign-in, session persistence, private
+	report history, tokenized sharing, logout, account deletion, and health.
+4. Delete the redundant `resumeiqtest-app-bz2i7l`, managed environment,
+	workspace, and random identity after the replacement succeeds.
+
+### Pull Request Test Deployment
+
+Internal pull requests that change application files run the existing PostgreSQL
+backend test suite and frontend build, then build a PR-tagged image in ACR and
+update only `resumeiqtest-app-bz2i7l`. The workflow posts or updates one sticky
+PR comment with the stable generated test URL. Fork pull requests run tests but
+never receive Azure credentials or deploy access.
+
+The PR workflow uses a dedicated `resumeiq-pr-cicd` GitHub OIDC managed identity.
+It receives `AcrPush` plus `Container Registry Tasks Contributor` on ACR and
+Contributor only on the test Container App. The existing `resumeiq-cicd` identity
+remains restricted to `main` branch production deployment.
+
+### Acceptance Gate
+
+Before replacement resources are created, the Azure `what-if` output must show
+only `resumeiq-test-app` and the shared production environment/identity
+references. It must not modify `resumeiq-app-cglvcn`, `tryresumeiq.com`, or
+`www.tryresumeiq.com`.

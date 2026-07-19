@@ -13,6 +13,15 @@ LOCATION="${LOCATION:-eastus}"
 IMAGE="${IMAGE:-resumeiq:latest}"
 NAME_PREFIX="${NAME_PREFIX:-resumeiq}"
 DATA_PARAMETERS_FILE="${PARAMETERS_FILE:-infra/parameters/resumeiq-production-data.parameters.json}"
+AUTH_ENFORCEMENT_MODE="${AUTH_ENFORCEMENT_MODE:-}"
+AUTH_AUTHORITY="${AUTH_AUTHORITY:-}"
+AUTH_EXPECTED_ISSUER="${AUTH_EXPECTED_ISSUER:-}"
+AUTH_CLIENT_ID="${AUTH_CLIENT_ID:-}"
+AUTH_REDIRECT_URI="${AUTH_REDIRECT_URI:-}"
+AUTH_KEYVAULT_RESOURCE_GROUP="${AUTH_KEYVAULT_RESOURCE_GROUP:-}"
+AUTH_KEYVAULT_NAME="${AUTH_KEYVAULT_NAME:-}"
+AUTH_CLIENT_SECRET_KEYVAULT_URL="${AUTH_CLIENT_SECRET_KEYVAULT_URL:-}"
+AUTH_TRANSACTION_ENCRYPTION_KEY_KEYVAULT_URL="${AUTH_TRANSACTION_ENCRYPTION_KEY_KEYVAULT_URL:-}"
 
 if ! az account show >/dev/null 2>&1; then
   echo "You are not logged in. Run 'az login' first." >&2
@@ -78,6 +87,91 @@ PY
   fi
 fi
 
+# Preserve hosted-authentication settings across full Bicep deployments unless
+# the caller explicitly overrides them. Image-only CI deployments already leave
+# this configuration untouched.
+if [ -n "$APP_NAME" ]; then
+  current_auth_env() {
+    local name="$1"
+    az containerapp show -g "$RG" -n "$APP_NAME" --query "properties.template.containers[0].env[?name=='${name}'].value | [0]" -o tsv 2>/dev/null || true
+  }
+  current_auth_secret_url() {
+    local name="$1"
+    az containerapp show -g "$RG" -n "$APP_NAME" --query "properties.configuration.secrets[?name=='${name}'].keyVaultUrl | [0]" -o tsv 2>/dev/null || true
+  }
+  AUTH_ENFORCEMENT_MODE="${AUTH_ENFORCEMENT_MODE:-$(current_auth_env AUTH_ENFORCEMENT_MODE)}"
+  AUTH_AUTHORITY="${AUTH_AUTHORITY:-$(current_auth_env AUTH_AUTHORITY)}"
+  AUTH_EXPECTED_ISSUER="${AUTH_EXPECTED_ISSUER:-$(current_auth_env AUTH_EXPECTED_ISSUER)}"
+  AUTH_CLIENT_ID="${AUTH_CLIENT_ID:-$(current_auth_env AUTH_CLIENT_ID)}"
+  AUTH_REDIRECT_URI="${AUTH_REDIRECT_URI:-$(current_auth_env AUTH_REDIRECT_URI)}"
+  AUTH_CLIENT_SECRET_KEYVAULT_URL="${AUTH_CLIENT_SECRET_KEYVAULT_URL:-$(current_auth_secret_url auth-client-secret)}"
+  AUTH_TRANSACTION_ENCRYPTION_KEY_KEYVAULT_URL="${AUTH_TRANSACTION_ENCRYPTION_KEY_KEYVAULT_URL:-$(current_auth_secret_url auth-transaction-encryption-key)}"
+fi
+AUTH_ENFORCEMENT_MODE="${AUTH_ENFORCEMENT_MODE:-disabled}"
+
+if [[ "$AUTH_ENFORCEMENT_MODE" != "disabled" && "$AUTH_ENFORCEMENT_MODE" != "observe" && "$AUTH_ENFORCEMENT_MODE" != "required" ]]; then
+  echo "AUTH_ENFORCEMENT_MODE must be disabled, observe, or required." >&2
+  exit 1
+fi
+
+AUTH_CONFIG_VALUES=(
+  "$AUTH_AUTHORITY"
+  "$AUTH_EXPECTED_ISSUER"
+  "$AUTH_CLIENT_ID"
+  "$AUTH_REDIRECT_URI"
+  "$AUTH_CLIENT_SECRET_KEYVAULT_URL"
+  "$AUTH_TRANSACTION_ENCRYPTION_KEY_KEYVAULT_URL"
+)
+AUTH_CONFIGURED=true
+AUTH_CONFIG_VALUE_COUNT=0
+for value in "${AUTH_CONFIG_VALUES[@]}"; do
+  if [ -n "$value" ]; then
+    AUTH_CONFIG_VALUE_COUNT=$((AUTH_CONFIG_VALUE_COUNT + 1))
+  else
+    AUTH_CONFIGURED=false
+  fi
+done
+
+if [[ "$AUTH_CONFIG_VALUE_COUNT" -gt 0 && "$AUTH_CONFIGURED" == false ]]; then
+  echo "Hosted authentication settings are incomplete. Supply all Entra values and both Key Vault secret URLs together." >&2
+  exit 1
+fi
+
+if [[ "$AUTH_ENFORCEMENT_MODE" == "required" && "$AUTH_CONFIGURED" != true ]]; then
+  echo "AUTH_ENFORCEMENT_MODE=required needs complete Entra settings and both Key Vault secret URLs." >&2
+  exit 1
+fi
+
+if [[ "$AUTH_CONFIGURED" == false && "$AUTH_ENFORCEMENT_MODE" == "observe" ]]; then
+  echo "AUTH_ENFORCEMENT_MODE=observe needs complete Entra settings and both Key Vault secret URLs." >&2
+  exit 1
+fi
+
+if [[ "$AUTH_CONFIGURED" == true ]]; then
+  if [ -z "$AUTH_KEYVAULT_RESOURCE_GROUP" ] || [ -z "$AUTH_KEYVAULT_NAME" ]; then
+    if [ ! -f "$DATA_PARAMETERS_FILE" ]; then
+      echo "Authentication Key Vault parameters are missing. Set AUTH_KEYVAULT_RESOURCE_GROUP and AUTH_KEYVAULT_NAME explicitly." >&2
+      exit 1
+    fi
+    AUTH_KEYVAULT_RESOURCE_GROUP="${AUTH_KEYVAULT_RESOURCE_GROUP:-$(python3 - "$DATA_PARAMETERS_FILE" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as file:
+    print(json.load(file)["parameters"]["dataResourceGroupName"]["value"])
+PY
+)}"
+    AUTH_KEYVAULT_NAME="${AUTH_KEYVAULT_NAME:-$(python3 - "$DATA_PARAMETERS_FILE" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as file:
+    print(json.load(file)["parameters"]["keyVaultName"]["value"])
+PY
+)}"
+  fi
+fi
+
 # 5) Deploy the Container App, identity, and role assignments.
 echo "Deploying Container App..."
 OUTPUTS="$(az deployment group create \
@@ -85,7 +179,13 @@ OUTPUTS="$(az deployment group create \
   -f infra/app.bicep \
   -p acrName="$ACR_NAME" imageName="$IMAGE" \
      openAiAccountName="$OPENAI_NAME" openAiDeploymentName="$OPENAI_DEPLOYMENT" \
-    databaseSecretKeyVaultUrl="$DATABASE_SECRET_KEYVAULT_URL" \
+      databaseSecretKeyVaultUrl="$DATABASE_SECRET_KEYVAULT_URL" \
+      authEnforcementMode="$AUTH_ENFORCEMENT_MODE" \
+      authAuthority="$AUTH_AUTHORITY" authExpectedIssuer="$AUTH_EXPECTED_ISSUER" \
+      authClientId="$AUTH_CLIENT_ID" authRedirectUri="$AUTH_REDIRECT_URI" \
+      authKeyVaultResourceGroup="$AUTH_KEYVAULT_RESOURCE_GROUP" authKeyVaultName="$AUTH_KEYVAULT_NAME" \
+      authClientSecretKeyVaultUrl="$AUTH_CLIENT_SECRET_KEYVAULT_URL" \
+      authTransactionEncryptionKeyKeyVaultUrl="$AUTH_TRANSACTION_ENCRYPTION_KEY_KEYVAULT_URL" \
      location="$LOCATION" \
   --query properties.outputs -o json)"
 

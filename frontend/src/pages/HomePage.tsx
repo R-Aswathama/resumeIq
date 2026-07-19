@@ -1,4 +1,5 @@
 import AnalyzeForm from '../components/AnalyzeForm'
+import { useAuth } from '../auth/AuthContext'
 
 const FEATURES = [
   { icon: '📊', title: 'Resume & ATS score', body: 'See how a recruiter and an ATS will read your resume against the role.' },
@@ -9,7 +10,37 @@ const FEATURES = [
   { icon: '🔗', title: 'Shareable report', body: 'Every analysis gets a link you can send to a referrer or mentor — valid for 24 hours.' },
 ]
 
+const ACCESS_SECTIONS = [
+  {
+    title: 'Try it now',
+    tone: 'border-emerald-200 bg-emerald-50',
+    items: [
+      'Analyze your resume against a job description right away.',
+      'See your score, gaps, roadmap, and interview prep in the current session.',
+    ],
+  },
+  {
+    title: 'Sign in for more',
+    tone: 'border-brand-200 bg-brand-50',
+    items: [
+      'Save reports to your account and revisit them later.',
+      'Keep a private history of your readiness reports.',
+      'Create secure share links for mentors and referrers.',
+    ],
+  },
+  {
+    title: 'Coming soon',
+    tone: 'border-slate-200 bg-slate-50',
+    items: [
+      'Edit and refine saved resume content inside your account.',
+      'Download improved versions after review and iteration.',
+    ],
+  },
+]
+
 export default function HomePage() {
+  const { user } = useAuth()
+
   return (
     <div className="grid gap-12">
       <section className="grid items-center gap-8 lg:grid-cols-2">
@@ -34,6 +65,27 @@ export default function HomePage() {
           <AnalyzeForm />
         </div>
       </section>
+
+      {!user && (
+        <section className="grid gap-4">
+          <h2 className="text-center text-2xl font-semibold text-slate-900">Try it now, sign in when you want to keep progress</h2>
+          <p className="mx-auto max-w-2xl text-center text-slate-500">
+            The core analysis is available right away. Accounts are for saving progress, managing report history, and sharing results securely.
+          </p>
+          <div className="mt-4 grid gap-4 lg:grid-cols-3">
+            {ACCESS_SECTIONS.map((section) => (
+              <div key={section.title} className={`rounded-2xl border p-5 ${section.tone}`}>
+                <h3 className="font-semibold text-slate-900">{section.title}</h3>
+                <ul className="mt-3 space-y-2 text-sm text-slate-600">
+                  {section.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="grid gap-4">
         <h2 className="text-center text-2xl font-semibold text-slate-900">Why not just ask ChatGPT?</h2>

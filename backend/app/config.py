@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +22,26 @@ class Settings(BaseSettings):
     database_max_overflow: int = 2
     database_pool_timeout_seconds: int = 30
     database_pool_recycle_seconds: int = 1800
+
+    # Authentication stays disabled until Entra External ID configuration and
+    # the explicit private-by-default cutover are complete.
+    auth_enforcement_mode: Literal["disabled", "observe", "required"] = "disabled"
+    auth_session_ttl_hours: int = 168
+    auth_login_transaction_ttl_minutes: int = 10
+    auth_session_cookie_name: str = "resumeiq_session"
+    auth_csrf_cookie_name: str = "resumeiq_csrf"
+    auth_login_transaction_cookie_name: str = "resumeiq_login"
+    auth_trusted_origins: str = "http://localhost:5173,http://localhost:8080,https://tryresumeiq.com,https://www.tryresumeiq.com"
+    auth_authority: str | None = None
+    auth_expected_issuer: str | None = None
+    auth_client_id: str | None = None
+    auth_client_secret: SecretStr | None = None
+    auth_redirect_uri: str | None = None
+    auth_transaction_encryption_key: SecretStr | None = None
+    # MSAL supplies openid, profile, and offline_access automatically. Passing
+    # them explicitly causes MSAL's authorization-code flow to reject the request.
+    auth_scopes: str = "email"
+    report_share_ttl_hours: int = 24
 
     # AI provider
     llm_provider: str = "auto"  # auto | azure_openai | mock
@@ -54,6 +76,36 @@ class Settings(BaseSettings):
     @property
     def azure_openai_auth_mode(self) -> str:
         return "api_key" if self.azure_openai_api_key else "entra_id"
+
+    @property
+    def auth_enforcement_required(self) -> bool:
+        return self.auth_enforcement_mode == "required"
+
+    @property
+    def auth_provider_configured(self) -> bool:
+        return all(
+            (
+                self.auth_authority,
+                self.auth_expected_issuer,
+                self.auth_client_id,
+                self.auth_client_secret,
+                self.auth_redirect_uri,
+                self.auth_transaction_encryption_key,
+            )
+        )
+
+    @property
+    def auth_scope_list(self) -> list[str]:
+        reserved_by_msal = {"openid", "profile", "offline_access"}
+        return [
+            scope
+            for scope in self.auth_scopes.split()
+            if scope and scope.lower() not in reserved_by_msal
+        ]
+
+    @property
+    def auth_trusted_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.auth_trusted_origins.split(",") if origin.strip()]
 
 
 @lru_cache

@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import { analyze } from '../api/client'
 
 export default function AnalyzeForm() {
   const navigate = useNavigate()
+  const { loading: authLoading } = useAuth()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [file, setFile] = useState<File | null>(null)
@@ -16,7 +18,7 @@ export default function AnalyzeForm() {
   const [error, setError] = useState<string | null>(null)
 
   const jdReady = jdMode === 'text' ? jdText.trim().length > 20 : jdUrl.trim().length > 5
-  const canSubmit = !!file && jdReady && !loading
+  const canSubmit = !!file && jdReady && !loading && !authLoading
 
   function onDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault()
@@ -39,7 +41,7 @@ export default function AnalyzeForm() {
         jdText: jdMode === 'text' ? jdText : undefined,
         jdUrl: jdMode === 'url' ? jdUrl : undefined,
       })
-      navigate(`/report/${res.id}`, { state: { report: res } })
+      navigate(res.persisted && res.id ? `/report/${res.id}` : '/review', { state: { report: res } })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.')
     } finally {
@@ -139,9 +141,6 @@ export default function AnalyzeForm() {
         <button type="submit" className="btn-primary w-full" disabled={!canSubmit}>
           {loading ? 'Analyzing…' : 'Analyze my readiness →'}
         </button>
-        <p className="text-center text-xs text-slate-500">
-          Your resume is analyzed against the job description. Nothing is shared publicly unless you send the report link.
-        </p>
       </div>
     </form>
   )
