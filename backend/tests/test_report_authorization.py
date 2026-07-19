@@ -96,6 +96,40 @@ def test_signed_in_user_can_list_only_their_reports_during_observe_mode(monkeypa
     assert [item["id"] for item in history.json()] == [created.json()["id"]]
 
 
+def test_signed_in_analysis_allows_forwarded_https_origin_for_test_app(monkeypatch, session_factory):
+    monkeypatch.setattr(settings, "auth_enforcement_mode", "observe")
+    session_token, csrf_token = _session_for(session_factory, "forwarded-origin-subject")
+
+    def override_get_db() -> Generator[Session, None, None]:
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app, base_url="http://internal.resumeiq") as proxied_client:
+            proxied_client.cookies.set(settings.auth_session_cookie_name, session_token)
+            response = proxied_client.post(
+                "/api/analyze",
+                files={"resume": ("resume.txt", _RESUME.encode(), "text/plain")},
+                data={"jd_text": _JD},
+                headers={
+                    "Host": "resumeiq-test-app.agreeablesky-ef13cc27.eastus.azurecontainerapps.io",
+                    "Origin": "https://resumeiq-test-app.agreeablesky-ef13cc27.eastus.azurecontainerapps.io",
+                    "X-Forwarded-Proto": "https",
+                    "X-CSRF-Token": csrf_token,
+                },
+            )
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["persisted"] is True
+    assert response.json()["id"] is not None
+
+
 def test_owned_report_stays_private_and_durable_during_observe_mode(monkeypatch, client, session_factory):
     monkeypatch.setattr(settings, "auth_enforcement_mode", "observe")
     owner_token, owner_csrf_token = _session_for(session_factory, "observe-owner")
