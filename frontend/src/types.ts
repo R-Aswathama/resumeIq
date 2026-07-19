@@ -222,13 +222,20 @@ export interface ResumeProposalDecision {
 
 export interface ResumeEditorDocument {
   status: 'ready' | 'source_required'
-  report_id: string
+  resume_id?: string | null
+  report_id?: string | null
   template_version: string
   version: number
   source_data?: StructuredResume | null
   document?: StructuredResume | null
   proposals: ResumeProposal[]
   decisions: ResumeProposalDecision[]
+}
+
+export interface ManualResumeSummary {
+  id: string
+  full_name: string
+  updated_at: string
 }
 
 export interface ResumePdfResult {

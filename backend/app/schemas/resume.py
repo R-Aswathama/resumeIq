@@ -1,6 +1,7 @@
 """Private structured-resume contracts for owner-only editing and rendering."""
 from __future__ import annotations
 
+from datetime import datetime
 from enum import Enum
 from typing import Annotated, Literal
 
@@ -197,7 +198,8 @@ class ResumeProposalDecision(StrictResumeModel):
 
 class ResumeEditorDocument(StrictResumeModel):
     status: Literal["ready", "source_required"]
-    report_id: StableId
+    resume_id: StableId | None = None
+    report_id: StableId | None = None
     template_version: str = Field(default="standard-v1", min_length=1, max_length=40)
     version: int = Field(default=1, ge=1)
     source_data: StructuredResume | None = None
@@ -207,13 +209,34 @@ class ResumeEditorDocument(StrictResumeModel):
 
     @model_validator(mode="after")
     def validate_status_payload(self) -> "ResumeEditorDocument":
-        if self.status == "ready" and (self.source_data is None or self.document is None):
-            raise ValueError("ready editor documents require source_data and document")
-        if self.status == "source_required" and any(
-            value is not None for value in (self.source_data, self.document)
+        if self.status == "ready":
+            if self.resume_id is None or self.source_data is None or self.document is None:
+                raise ValueError("ready editor documents require a resume ID and resume data")
+        elif (
+            self.report_id is None
+            or self.resume_id is not None
+            or any(value is not None for value in (self.source_data, self.document))
         ):
-            raise ValueError("source_required editor documents cannot include resume data")
+            raise ValueError("source_required documents require a report ID and no resume data")
         return self
+
+
+class ManualResumeCreateRequest(StrictResumeModel):
+    full_name: ShortText
+
+    @field_validator("full_name")
+    @classmethod
+    def normalize_full_name(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("full_name cannot be blank")
+        return value
+
+
+class ManualResumeSummary(StrictResumeModel):
+    id: StableId
+    full_name: ShortText
+    updated_at: datetime
 
 
 class ResumeDocumentSaveRequest(StrictResumeModel):

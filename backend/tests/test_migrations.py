@@ -50,6 +50,10 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             row[1]
             for row in database.execute("PRAGMA table_info(resume_documents)")
         }
+        resume_document_not_null = {
+            row[1]: row[3]
+            for row in database.execute("PRAGMA table_info(resume_documents)")
+        }
         indexes = {
             row[0]
             for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'index'")
@@ -63,7 +67,7 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             for row in database.execute("PRAGMA foreign_key_list(resume_documents)")
         }
 
-    assert revision == ("20260720_0005",)
+    assert revision == ("20260720_0006",)
     assert {
         "analyses",
         "users",
@@ -76,6 +80,7 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
     assert "flow_ciphertext" in login_transaction_columns
     assert "browser_binding_digest" in login_transaction_columns
     assert {"source_data", "proposals", "saved_data", "saved_decisions", "version"} <= resume_document_columns
+    assert resume_document_not_null["analysis_id"] == 0
     assert {
         "ix_analyses_created_at",
         "ix_analyses_user_id_created_at",
@@ -108,6 +113,6 @@ def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
             for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
 
-    assert revision == ("20260720_0005",)
+    assert revision == ("20260720_0006",)
     assert "user_id" in analysis_columns
     assert "resume_documents" in tables

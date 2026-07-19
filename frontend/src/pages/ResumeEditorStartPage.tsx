@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { getOwnedReports } from '../api/client'
+import { Link, useNavigate } from 'react-router-dom'
+import { createManualResume, getManualResumes, getOwnedReports } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
-import type { ReportSummary } from '../types'
+import type { ManualResumeSummary, ReportSummary } from '../types'
 
 function reportLabel(report: ReportSummary): string {
   return report.target_role || report.target_company || 'Resume readiness report'
@@ -10,19 +10,47 @@ function reportLabel(report: ReportSummary): string {
 
 export default function ResumeEditorStartPage() {
   const { user, status, loading, signIn } = useAuth()
+  const navigate = useNavigate()
   const [reports, setReports] = useState<ReportSummary[]>([])
+  const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
   const [reportsLoading, setReportsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fullName, setFullName] = useState('')
+  const [creating, setCreating] = useState(false)
 
   useEffect(() => {
     if (!user || !status?.resume_editor_available) return
     setReportsLoading(true)
     setError(null)
-    getOwnedReports()
-      .then(setReports)
+    Promise.all([getOwnedReports(), getManualResumes()])
+      .then(([ownedReports, manualResumes]) => {
+        setReports(ownedReports)
+        setResumes(manualResumes)
+      })
       .catch((caught: Error) => setError(caught.message))
       .finally(() => setReportsLoading(false))
   }, [status?.resume_editor_available, user])
+
+  useEffect(() => {
+    if (!user || fullName) return
+    setFullName(user.display_name?.trim() || '')
+  }, [fullName, user])
+
+  async function createFromScratch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const candidateName = fullName.trim()
+    if (!candidateName || creating) return
+    setCreating(true)
+    setError(null)
+    try {
+      const created = await createManualResume(candidateName)
+      if (!created.resume_id) throw new Error('The new resume response was invalid.')
+      navigate(`/resume/${created.resume_id}`)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not create a blank resume.')
+      setCreating(false)
+    }
+  }
 
   if (loading) {
     return <div className="grid place-items-center py-24 text-slate-500">Checking your account...</div>
@@ -44,8 +72,8 @@ export default function ResumeEditorStartPage() {
         <div className="text-sm font-semibold text-brand-700">PRIVATE RESUME EDITOR</div>
         <h1 className="mt-3 text-3xl font-bold text-slate-900">Sign in to improve your resume</h1>
         <p className="mx-auto mt-4 max-w-lg leading-7 text-slate-600">
-          Choose truthful improvements, edit every section beside an exact PDF preview,
-          and download a polished version under your own name.
+          Build a resume from scratch or improve an existing one beside an exact PDF preview,
+          then save and download it securely.
         </p>
         <button type="button" className="btn-primary mt-7" onClick={() => signIn('/resume-editor')}>
           Continue securely
@@ -55,27 +83,61 @@ export default function ResumeEditorStartPage() {
   }
 
   return (
-    <section className="mx-auto max-w-4xl py-4">
+    <section className="mx-auto max-w-5xl py-4">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <div className="text-sm font-semibold text-brand-700">RESUME EDITOR</div>
-          <h1 className="mt-1 text-3xl font-bold text-slate-900">Choose a report to improve</h1>
-          <p className="mt-2 text-slate-600">Your report keeps improvements tied to the job you are targeting.</p>
+          <h1 className="mt-1 text-3xl font-bold text-slate-900">Build or improve your resume</h1>
+          <p className="mt-2 text-slate-600">Start with a blank template or continue from a readiness report.</p>
         </div>
-        <Link to="/#analyze" className="btn-primary">New analysis</Link>
+        <Link to="/#analyze" className="text-sm font-semibold text-brand-700 hover:text-brand-800">Analyze an existing resume</Link>
       </div>
 
       {reportsLoading && <div className="py-12 text-slate-500">Loading your reports...</div>}
       {error && <div className="mt-6 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
-      {!reportsLoading && !error && reports.length === 0 && (
-        <div className="py-12">
-          <h2 className="text-lg font-semibold text-slate-900">Start with a private analysis</h2>
-          <p className="mt-2 text-slate-600">Upload your resume against a job description, then return here to edit it.</p>
-          <Link to="/#analyze" className="mt-5 inline-flex font-semibold text-brand-700 hover:text-brand-800">Analyze my resume →</Link>
-        </div>
+      {!reportsLoading && (
+        <form className="mt-7 grid gap-5 border border-brand-200 bg-brand-50 p-5 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,0.7fr)] sm:items-end sm:p-6" onSubmit={(event) => void createFromScratch(event)}>
+          <div>
+            <div className="text-sm font-semibold text-brand-800">START WITHOUT A RESUME</div>
+            <h2 className="mt-2 text-xl font-bold text-slate-900">Create from scratch</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">Open a blank professional template and add your contact details, experience, education, projects, achievements, and skills manually.</p>
+          </div>
+          <div className="grid gap-3">
+            <label>
+              <span className="label">Full name</span>
+              <input className="input" value={fullName} maxLength={200} autoComplete="name" required onChange={(event) => setFullName(event.target.value)} />
+            </label>
+            <button type="submit" className="btn-primary" disabled={!fullName.trim() || creating}>
+              {creating ? 'Creating resume...' : 'Start blank resume'}
+            </button>
+          </div>
+        </form>
       )}
-      {!reportsLoading && !error && reports.length > 0 && (
-        <div className="divide-y divide-slate-200">
+
+      {!reportsLoading && resumes.length > 0 && (
+        <section className="mt-9">
+          <h2 className="text-lg font-semibold text-slate-900">Your resumes</h2>
+          <div className="mt-2 divide-y divide-slate-200 border-t border-slate-200">
+            {resumes.map((resume) => (
+              <div key={resume.id} className="flex flex-wrap items-center justify-between gap-4 py-5">
+                <div>
+                  <div className="font-semibold text-slate-900">{resume.full_name}&apos;s resume</div>
+                  <div className="mt-1 text-sm text-slate-500">Updated {new Date(resume.updated_at).toLocaleDateString()}</div>
+                </div>
+                <Link to={`/resume/${resume.id}`} className="btn-primary px-4 py-2 text-sm">Continue editing</Link>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!reportsLoading && reports.length > 0 && (
+        <section className="mt-9">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Improve for a target role</h2>
+            <p className="mt-1 text-sm text-slate-500">These resumes include suggestions grounded in a readiness report.</p>
+          </div>
+          <div className="mt-2 divide-y divide-slate-200 border-t border-slate-200">
           {reports.map((report) => (
             <div key={report.id} className="flex flex-wrap items-center justify-between gap-4 py-5">
               <div className="min-w-0 flex-1">
@@ -92,6 +154,13 @@ export default function ResumeEditorStartPage() {
               </div>
             </div>
           ))}
+          </div>
+        </section>
+      )}
+
+      {!reportsLoading && reports.length === 0 && resumes.length === 0 && (
+        <div className="mt-8 border-t border-slate-200 pt-6 text-sm text-slate-600">
+          Have an existing resume? <Link to="/#analyze" className="font-semibold text-brand-700 hover:text-brand-800">Analyze it against a job description</Link> to receive targeted suggestions.
         </div>
       )}
     </section>

@@ -47,7 +47,7 @@ export default function LoginPage() {
       </h1>
       <p className="mt-3 text-slate-600">
         {editorIntent
-          ? 'Resume editing is private, so your source resume and saved versions stay with your account.'
+          ? 'Resume editing is private, so your drafts and saved versions stay with your account.'
           : 'Keep your reports private and available from your account.'}
       </p>
       <div className="mx-auto mt-5 max-w-md rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-left">

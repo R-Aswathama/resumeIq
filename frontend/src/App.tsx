@@ -16,7 +16,9 @@ const TransientReviewPage = lazy(() => import('./pages/TransientReviewPage'))
 
 function AppLayout() {
   const isReportPage = useMatch('/report/:id') !== null
-  const isResumeEditorPage = useMatch('/report/:id/resume') !== null
+  const isReportResumeEditorPage = useMatch('/report/:id/resume') !== null
+  const isStandaloneResumeEditorPage = useMatch('/resume/:id') !== null
+  const isResumeEditorPage = isReportResumeEditorPage || isStandaloneResumeEditorPage
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -38,6 +40,7 @@ function AppLayout() {
             <Route path="/report/:id" element={<ReportPage />} />
             <Route path="/resume-editor" element={<ResumeEditorStartPage />} />
             <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
+            <Route path="/resume/:id" element={<ResumeEditorPage />} />
             <Route path="/share/:token" element={<SharedReportPage />} />
             <Route path="*" element={<HomePage />} />
           </Routes>

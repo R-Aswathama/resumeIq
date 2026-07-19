@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useMatch, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
   downloadResumePdf,
+  downloadManualResumePdf,
+  getManualResume,
   getResumeDocument,
+  previewManualResumePdf,
   previewResumePdf,
+  saveManualResume,
   saveResumeDocument,
   uploadResumeSource,
 } from '../api/client'
@@ -33,6 +37,7 @@ const TABS: Array<{ id: EditorTab; label: string }> = [
 
 export default function ResumeEditorPage() {
   const { id } = useParams<{ id: string }>()
+  const standalone = useMatch('/resume/:id') !== null
   const { user, status, loading: authLoading } = useAuth()
   const [editor, setEditor] = useState<ResumeEditorDocument | null>(null)
   const [draft, setDraft] = useState<StructuredResume | null>(null)
@@ -61,7 +66,8 @@ export default function ResumeEditorPage() {
       return
     }
     setLoading(true)
-    getResumeDocument(id)
+    const loadDocument = standalone ? getManualResume : getResumeDocument
+    loadDocument(id)
       .then((loaded) => {
         setEditor(loaded)
         if (loaded.document) {
@@ -72,7 +78,7 @@ export default function ResumeEditorPage() {
       })
       .catch((caught: Error) => setError(caught.message))
       .finally(() => setLoading(false))
-  }, [authLoading, id, status?.resume_editor_available, user])
+  }, [authLoading, id, standalone, status?.resume_editor_available, user])
 
   useEffect(() => {
     if (!id || !draft || !editor || editor.status !== 'ready') return
@@ -80,7 +86,8 @@ export default function ResumeEditorPage() {
     const timeout = window.setTimeout(() => {
       setPreviewStatus('updating')
       setPreviewError(null)
-      previewResumePdf(id, draft, decisions, controller.signal)
+      const updatePreview = standalone ? previewManualResumePdf : previewResumePdf
+      updatePreview(id, draft, decisions, controller.signal)
         .then((result) => {
           const nextUrl = URL.createObjectURL(result.blob)
           setPreviewUrl((current) => {
@@ -101,7 +108,7 @@ export default function ResumeEditorPage() {
       window.clearTimeout(timeout)
       controller.abort()
     }
-  }, [decisions, draft, editor, id, previewNonce])
+  }, [decisions, draft, editor, id, previewNonce, standalone])
 
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
@@ -124,13 +131,15 @@ export default function ResumeEditorPage() {
     return <div className="grid place-items-center py-24 text-slate-500">Loading resume editor...</div>
   }
   if (!user) {
-    return <StatePanel title="Sign in to edit your resume" body="Resume editing and PDF generation are private account features."><Link className="btn-primary mt-6" to={`/login?next=${encodeURIComponent(`/report/${id ?? ''}/resume`)}`}>Sign in</Link></StatePanel>
+    const editorPath = standalone ? `/resume/${id ?? ''}` : `/report/${id ?? ''}/resume`
+    return <StatePanel title="Sign in to edit your resume" body="Resume editing and PDF generation are private account features."><Link className="btn-primary mt-6" to={`/login?next=${encodeURIComponent(editorPath)}`}>Sign in</Link></StatePanel>
   }
   if (!status?.resume_editor_available) {
-    return <StatePanel title="Resume editor is not available yet" body="The editor is still being prepared for this environment."><Link className="btn-primary mt-6" to={`/report/${id ?? ''}`}>Back to report</Link></StatePanel>
+    const backPath = standalone ? '/resume-editor' : `/report/${id ?? ''}`
+    return <StatePanel title="Resume editor is not available yet" body="The editor is still being prepared for this environment."><Link className="btn-primary mt-6" to={backPath}>Go back</Link></StatePanel>
   }
   if (error || !editor) {
-    return <StatePanel title="Could not open the resume editor" body={error ?? 'This report may not exist or may belong to another account.'}><Link className="btn-primary mt-6" to="/reports">My reports</Link></StatePanel>
+    return <StatePanel title="Could not open the resume editor" body={error ?? 'This resume may not exist or may belong to another account.'}><Link className="btn-primary mt-6" to="/resume-editor">My resumes</Link></StatePanel>
   }
   if (editor.status === 'source_required' || !draft) {
     return (
@@ -213,7 +222,8 @@ export default function ResumeEditorPage() {
     setSaveStatus('saving')
     setError(null)
     try {
-      const saved = await saveResumeDocument(id, draft, decisions, editor.version)
+      const saveDocument = standalone ? saveManualResume : saveResumeDocument
+      const saved = await saveDocument(id, draft, decisions, editor.version)
       setEditor(saved)
       if (saved.document) setDraft(saved.document)
       setDecisions(saved.decisions)
@@ -230,7 +240,8 @@ export default function ResumeEditorPage() {
     if (!id || !draft || !attested) return
     setError(null)
     try {
-      const result = await downloadResumePdf(id, draft, decisions)
+      const generatePdf = standalone ? downloadManualResumePdf : downloadResumePdf
+      const result = await generatePdf(id, draft, decisions)
       const url = URL.createObjectURL(result.blob)
       const anchor = document.createElement('a')
       anchor.href = url
@@ -247,9 +258,15 @@ export default function ResumeEditorPage() {
     <div className="grid gap-5">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <Link to={`/report/${id}`} className="text-sm font-medium text-brand-700">Back to report</Link>
+          <Link to={standalone ? '/resume-editor' : `/report/${id}`} className="text-sm font-medium text-brand-700">
+            {standalone ? 'Back to my resumes' : 'Back to report'}
+          </Link>
           <h1 className="mt-2 text-2xl font-bold text-slate-900">{draft.contact.full_name}&apos;s resume</h1>
-          <p className="mt-1 text-sm text-slate-500">Review every claim, preview the exact template, then save or download.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {standalone
+              ? 'Add your information, preview the exact template, then save or download.'
+              : 'Review every claim, preview the exact template, then save or download.'}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-slate-500">{dirty ? 'Unsaved changes' : saveStatus === 'saved' ? 'Saved' : 'No unsaved changes'}</span>
@@ -293,7 +310,7 @@ export default function ResumeEditorPage() {
           )}
           <div className="grid gap-6 border border-slate-200 bg-white p-5 sm:p-6">
             <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={(next) => { setDraft(next); setSaveStatus('idle'); setDownloaded(false) }} />
-            {activeTab !== 'contact' && (
+            {!standalone && activeTab !== 'contact' && (
               <section className="grid gap-3 border-t border-slate-200 pt-5">
                 <div>
                   <h2 className="font-semibold text-slate-900">Suggestions for this section</h2>
@@ -307,7 +324,11 @@ export default function ResumeEditorPage() {
           </div>
           <label className="flex items-start gap-3 border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
             <input type="checkbox" className="mt-1 h-4 w-4" checked={attested} onChange={(event) => setAttested(event.target.checked)} />
-            <span>I confirm that the resume content and every applied claim are accurate and based on my real experience.</span>
+            <span>
+              {standalone
+                ? 'I confirm that this resume accurately reflects my real experience.'
+                : 'I confirm that the resume content and every applied claim are accurate and based on my real experience.'}
+            </span>
           </label>
         </section>
       </div>

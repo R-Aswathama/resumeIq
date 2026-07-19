@@ -21,9 +21,9 @@ class ResumeDocument(Base):
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    analysis_id: Mapped[str] = mapped_column(
+    analysis_id: Mapped[str | None] = mapped_column(
         ForeignKey("analyses.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
     )
     user_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"),

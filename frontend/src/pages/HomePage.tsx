@@ -84,11 +84,11 @@ export default function HomePage() {
             <div className="max-w-2xl">
               <div className="text-sm font-semibold text-emerald-300">NEW · RESUME EDITOR</div>
               <h2 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">
-                Turn your readiness report into a stronger resume.
+                Build a strong resume, with or without a starting file.
               </h2>
               <p className="mt-4 text-base leading-7 text-slate-300">
-                Choose evidence-backed improvements, edit every section beside an exact PDF preview,
-                and download a polished resume under your own name.
+                Start from a blank professional template or choose evidence-backed improvements from a readiness report,
+                then edit every section beside an exact PDF preview.
               </p>
               <ul className="mt-6 grid gap-3 text-sm text-slate-200 sm:grid-cols-3">
                 <li className="border-l-2 border-emerald-400 pl-3">Approve truthful suggestions</li>
@@ -96,7 +96,7 @@ export default function HomePage() {
                 <li className="border-l-2 border-amber-400 pl-3">Save and download securely</li>
               </ul>
               <Link to={editorPath} className="mt-7 inline-flex items-center justify-center rounded-lg bg-white px-5 py-3 font-semibold text-slate-900 transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-300 focus:ring-offset-2 focus:ring-offset-slate-900">
-                {user ? 'Choose a report to improve' : 'Sign in to use Resume Editor'}
+                {user ? 'Open Resume Editor' : 'Sign in to use Resume Editor'}
                 <span className="ml-2" aria-hidden="true">→</span>
               </Link>
             </div>

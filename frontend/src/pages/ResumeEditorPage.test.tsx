@@ -9,7 +9,11 @@ const mocks = vi.hoisted(() => ({
   saveResumeDocument: vi.fn(),
   previewResumePdf: vi.fn(),
   downloadResumePdf: vi.fn(),
+  downloadManualResumePdf: vi.fn(),
+  getManualResume: vi.fn(),
   uploadResumeSource: vi.fn(),
+  previewManualResumePdf: vi.fn(),
+  saveManualResume: vi.fn(),
 }))
 
 const auth = vi.hoisted(() => ({
@@ -57,14 +61,16 @@ function editor(overrides: Partial<ResumeEditorDocument> = {}): ResumeEditorDocu
   }
 }
 
-function renderPage() {
+function renderPage(path = '/report/report-1/resume') {
   return render(
     <MemoryRouter
-      initialEntries={['/report/report-1/resume']}
+      initialEntries={[path]}
       future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
       <Routes>
         <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
+        <Route path="/resume/:id" element={<ResumeEditorPage />} />
+        <Route path="/resume-editor" element={<div>Resume list</div>} />
         <Route path="/report/:id" element={<div>Report page</div>} />
         <Route path="/reports" element={<div>Reports page</div>} />
       </Routes>
@@ -85,6 +91,17 @@ beforeEach(() => {
     warning: null,
   })
   mocks.downloadResumePdf.mockResolvedValue({
+    blob: new Blob(['%PDF-test'], { type: 'application/pdf' }),
+    pageCount: 1,
+    warning: null,
+    filename: 'Jane Doe.pdf',
+  })
+  mocks.previewManualResumePdf.mockResolvedValue({
+    blob: new Blob(['%PDF-test'], { type: 'application/pdf' }),
+    pageCount: 1,
+    warning: null,
+  })
+  mocks.downloadManualResumePdf.mockResolvedValue({
     blob: new Blob(['%PDF-test'], { type: 'application/pdf' }),
     pageCount: 1,
     warning: null,
@@ -162,5 +179,44 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be converted')
     expect(screen.getByRole('heading', { name: 'Upload the source resume again' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Could not open the resume editor' })).not.toBeInTheDocument()
+  })
+
+  it('loads and saves a standalone resume through manual resume endpoints', async () => {
+    mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1', report_id: null }))
+    mocks.saveManualResume.mockImplementation(
+      async (_resumeId, savedDocument, decisions) => editor({
+        resume_id: 'resume-1',
+        report_id: null,
+        version: 2,
+        document: savedDocument,
+        decisions,
+      }),
+    )
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to my resumes' })).toHaveAttribute('href', '/resume-editor')
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Q. Doe' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Summary' }))
+    expect(screen.queryByRole('heading', { name: 'Suggestions for this section' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText(/I confirm that this resume accurately reflects/i))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Generate PDF' }))
+
+    await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledWith(
+      'resume-1',
+      expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Jane Q. Doe' }) }),
+      [],
+      1,
+    ))
+    expect(mocks.getResumeDocument).not.toHaveBeenCalled()
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenCalled())
+    await waitFor(() => expect(mocks.downloadManualResumePdf).toHaveBeenCalledWith(
+      'resume-1',
+      expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Jane Q. Doe' }) }),
+      [],
+    ))
+    expect(mocks.previewResumePdf).not.toHaveBeenCalled()
+    expect(mocks.downloadResumePdf).not.toHaveBeenCalled()
   })
 })

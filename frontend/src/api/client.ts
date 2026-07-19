@@ -5,6 +5,7 @@ import type {
   CreatedReportShareLink,
   ReportSummary,
   ReportShareLink,
+  ManualResumeSummary,
   ResumeEditorDocument,
   ResumePdfResult,
   ResumeProposalDecision,
@@ -195,6 +196,33 @@ export async function getResumeDocument(reportId: string): Promise<ResumeEditorD
   }
 }
 
+export async function getManualResumes(): Promise<ManualResumeSummary[]> {
+  try {
+    const { data } = await api.get<ManualResumeSummary[]>('/resumes')
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not load your resumes.'))
+  }
+}
+
+export async function createManualResume(fullName: string): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.post<ResumeEditorDocument>('/resumes', { full_name: fullName })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not create a blank resume.'))
+  }
+}
+
+export async function getManualResume(resumeId: string): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.get<ResumeEditorDocument>(`/resumes/${resumeId}`)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not load the resume editor.'))
+  }
+}
+
 export async function uploadResumeSource(reportId: string, resume: File): Promise<ResumeEditorDocument> {
   const form = new FormData()
   form.append('resume', resume)
@@ -225,6 +253,25 @@ export async function saveResumeDocument(
   }
 }
 
+export async function saveManualResume(
+  resumeId: string,
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+  baseVersion: number,
+): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.put<ResumeEditorDocument>(`/resumes/${resumeId}`, {
+      document,
+      decisions,
+      base_version: baseVersion,
+      truthfulness_confirmed: true,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not save the resume.'))
+  }
+}
+
 export async function previewResumePdf(
   reportId: string,
   document: StructuredResume,
@@ -232,6 +279,15 @@ export async function previewResumePdf(
   signal?: AbortSignal,
 ): Promise<ResumePdfResult> {
   return renderResumePdf(reportId, 'preview', document, decisions, false, signal)
+}
+
+export async function previewManualResumePdf(
+  resumeId: string,
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+  signal?: AbortSignal,
+): Promise<ResumePdfResult> {
+  return renderResumePdf(`/resumes/${resumeId}`, 'preview', document, decisions, false, signal)
 }
 
 export async function downloadResumePdf(
@@ -242,8 +298,16 @@ export async function downloadResumePdf(
   return renderResumePdf(reportId, 'pdf', document, decisions, true)
 }
 
+export async function downloadManualResumePdf(
+  resumeId: string,
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+): Promise<ResumePdfResult> {
+  return renderResumePdf(`/resumes/${resumeId}`, 'pdf', document, decisions, true)
+}
+
 async function renderResumePdf(
-  reportId: string,
+  resourcePath: string,
   endpoint: 'preview' | 'pdf',
   document: StructuredResume,
   decisions: ResumeProposalDecision[],
@@ -253,7 +317,8 @@ async function renderResumePdf(
   try {
     const body: Record<string, unknown> = { document, decisions }
     if (truthfulnessConfirmed) body.truthfulness_confirmed = true
-    const response = await api.post<Blob>(`/reports/${reportId}/resume/${endpoint}`, body, {
+    const path = resourcePath.startsWith('/') ? resourcePath : `/reports/${resourcePath}/resume`
+    const response = await api.post<Blob>(`${path}/${endpoint}`, body, {
       responseType: 'blob',
       signal,
     })

@@ -70,11 +70,21 @@ def _source_resume(name: str = "Resume Owner") -> dict:
     }
 
 
-def _create_owner_data(session_factory, subject: str, *, with_document: bool = True):
+def _create_owner_data(
+    session_factory,
+    subject: str,
+    *,
+    with_document: bool = True,
+    email: str | None = None,
+):
     with session_factory() as db:
         user = get_or_create_user(
             db,
-            HostedIdentity(issuer="https://issuer.example.test", subject=subject),
+            HostedIdentity(
+                issuer="https://issuer.example.test",
+                subject=subject,
+                email=email,
+            ),
         )
         report = Analysis(
             id=f"report-{subject}"[:32],
@@ -189,6 +199,7 @@ def test_legacy_report_returns_source_required(client, session_factory):
     assert response.status_code == 200
     assert response.json() == {
         "status": "source_required",
+        "resume_id": None,
         "report_id": report_id,
         "template_version": "standard-v1",
         "version": 1,
@@ -197,6 +208,149 @@ def test_legacy_report_returns_source_required(client, session_factory):
         "proposals": [],
         "decisions": [],
     }
+
+
+def test_owner_can_create_save_and_render_standalone_resume_without_report(
+    monkeypatch,
+    client,
+    session_factory,
+):
+    _, owner_token, csrf_token = _create_owner_data(
+        session_factory,
+        "manual-owner",
+        email="sign-in@example.test",
+    )
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    headers = _csrf_headers(csrf_token)
+    with session_factory() as db:
+        report_count = db.query(Analysis).count()
+
+    created = client.post(
+        "/api/resumes",
+        json={"full_name": "Manual Candidate"},
+        headers=headers,
+    )
+
+    assert created.status_code == 201, created.text
+    resume_id = created.json()["resume_id"]
+    assert resume_id
+    assert created.json()["report_id"] is None
+    assert created.json()["document"]["contact"] == {
+        "full_name": "Manual Candidate",
+        "email": None,
+        "phone": None,
+        "location": None,
+        "links": [],
+    }
+    with session_factory() as db:
+        assert db.query(Analysis).count() == report_count
+
+    listed = client.get("/api/resumes")
+    loaded = client.get(f"/api/resumes/{resume_id}")
+    assert listed.status_code == 200
+    assert listed.json()[0]["id"] == resume_id
+    assert loaded.status_code == 200
+
+    payload = _save_payload()
+    payload["document"]["contact"]["full_name"] = "Manual Candidate"
+    saved = client.put(
+        f"/api/resumes/{resume_id}",
+        json=payload,
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["version"] == 2
+
+    async def fake_render(document, request_id):
+        assert document.contact.full_name == "Manual Candidate"
+        return RenderedResumePdf(content=b"%PDF-manual", page_count=1, warning=None)
+
+    monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
+    preview = client.post(
+        f"/api/resumes/{resume_id}/preview",
+        json={"document": payload["document"], "decisions": []},
+        headers=headers,
+    )
+    download = client.post(
+        f"/api/resumes/{resume_id}/pdf",
+        json={
+            "document": payload["document"],
+            "decisions": [],
+            "truthfulness_confirmed": True,
+        },
+        headers=headers,
+    )
+    assert preview.status_code == 200
+    assert preview.content == b"%PDF-manual"
+    assert download.status_code == 200
+    assert download.content == b"%PDF-manual"
+    assert "Manual Candidate.pdf" in download.headers["content-disposition"]
+
+
+def test_standalone_resume_is_owner_only(client, session_factory):
+    _, owner_token, owner_csrf = _create_owner_data(session_factory, "manual-private")
+    _, foreign_token, _ = _create_owner_data(session_factory, "manual-foreign")
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    created = client.post(
+        "/api/resumes",
+        json={"full_name": "Private Candidate"},
+        headers=_csrf_headers(owner_csrf),
+    )
+    resume_id = created.json()["resume_id"]
+
+    client.cookies.set(settings.auth_session_cookie_name, foreign_token)
+    response = client.get(f"/api/resumes/{resume_id}")
+
+    assert response.status_code == 404
+
+
+def test_standalone_resume_mutations_require_csrf_and_enforce_versions(
+    client,
+    session_factory,
+):
+    _, owner_token, csrf_token = _create_owner_data(session_factory, "manual-versioned")
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+
+    rejected_create = client.post(
+        "/api/resumes",
+        json={"full_name": "Versioned Candidate"},
+    )
+    invalid_create = client.post(
+        "/api/resumes",
+        json={"full_name": "   "},
+        headers=_csrf_headers(csrf_token),
+    )
+    created = client.post(
+        "/api/resumes",
+        json={"full_name": "  Versioned   Candidate  "},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    assert rejected_create.status_code == 403
+    assert invalid_create.status_code == 422
+    assert created.status_code == 201
+    assert created.json()["document"]["contact"]["full_name"] == "Versioned Candidate"
+    resume_id = created.json()["resume_id"]
+    payload = _save_payload()
+    payload["document"]["contact"]["full_name"] = "Versioned Candidate"
+
+    rejected_save = client.put(f"/api/resumes/{resume_id}", json=payload)
+    saved = client.put(
+        f"/api/resumes/{resume_id}",
+        json=payload,
+        headers=_csrf_headers(csrf_token),
+    )
+    stale = client.put(
+        f"/api/resumes/{resume_id}",
+        json=payload,
+        headers=_csrf_headers(csrf_token),
+    )
+
+    assert rejected_save.status_code == 403
+    assert saved.status_code == 200
+    assert saved.json()["version"] == 2
+    assert stale.status_code == 409
+    assert stale.json()["detail"]["code"] == "stale_resume_version"
 
 
 def test_legacy_owner_can_upload_source_once(monkeypatch, client, session_factory):

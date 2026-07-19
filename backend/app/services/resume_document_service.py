@@ -37,7 +37,7 @@ class ResumeProposalDecisionError(ResumeDocumentError):
 
 
 def editor_document_response(
-    report_id: str,
+    report_id: str | None,
     document: ResumeDocument | None,
 ) -> ResumeEditorDocument:
     if document is None:
@@ -60,6 +60,7 @@ def editor_document_response(
     ]
     return ResumeEditorDocument(
         status="ready",
+        resume_id=document.id,
         report_id=report_id,
         template_version=document.template_version,
         version=document.version,

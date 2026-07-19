@@ -87,6 +87,19 @@ def test_fixed_template_renders_every_supported_section():
     assert "%%RESUME_SECTIONS%%" not in latex
 
 
+def test_name_only_resume_renders_without_empty_sections():
+    latex = build_latex(
+        StructuredResume.model_validate(
+            {"contact": {"full_name": "New Candidate"}}
+        )
+    )
+
+    assert "New Candidate" in latex
+    assert "%%RESUME_HEADER%%" not in latex
+    assert "%%RESUME_SECTIONS%%" not in latex
+    assert "\\section{" not in latex
+
+
 def test_user_text_is_plain_text_not_latex_commands():
     payload = _document()
     payload["contact"]["full_name"] = r"Jane \input{/etc/passwd} \write18{whoami}"

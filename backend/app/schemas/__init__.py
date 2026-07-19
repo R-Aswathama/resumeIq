@@ -20,6 +20,8 @@ from app.schemas.auth import (
     ReportShareLinkResponse,
 )
 from app.schemas.resume import (
+    ManualResumeCreateRequest,
+    ManualResumeSummary,
     ProposalDecisionState,
     ProposalGrounding,
     ProposalOperation,
@@ -60,6 +62,8 @@ __all__ = [
     "ReportSummary",
     "ReportShareLinkResponse",
     "ResumeAddition",
+    "ManualResumeCreateRequest",
+    "ManualResumeSummary",
     "ProposalDecisionState",
     "ProposalGrounding",
     "ProposalOperation",
