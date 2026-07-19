@@ -145,6 +145,11 @@ async def callback(request: Request, db: Session = Depends(get_db)) -> Response:
         reason = _auth_failure_reason(exc)
         # The browser gets a generic failure while operators retain a safe
         # category/message; never log auth_response because it contains a code.
+        print(
+            "AUTH_DEBUG callback_rejected "
+            f"reason={reason} has_transaction_cookie={bool(request.cookies.get(settings.auth_login_transaction_cookie_name))} "
+            f"message={exc}"
+        )
         logger.warning(
             "Hosted sign-in callback rejected: reason=%s has_transaction_cookie=%s message=%s",
             reason,
@@ -198,11 +203,16 @@ def complete_browser_login(
             browser_binding=payload.browser_binding,
         )
     except (OidcConfigurationError, OidcAuthenticationError) as exc:
+        reason = _auth_failure_reason(exc)
+        print(
+            "AUTH_DEBUG browser_complete_rejected "
+            f"reason={reason} message={exc}"
+        )
         logger.warning("Browser-bound hosted sign-in completion rejected: %s", exc)
         db.rollback()
         response = JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            content={"detail": "Sign-in could not be completed.", "reason": _auth_failure_reason(exc)},
+            content={"detail": "Sign-in could not be completed.", "reason": reason},
         )
         clear_auth_cookies(response)
         return response
