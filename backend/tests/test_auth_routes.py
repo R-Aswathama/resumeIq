@@ -74,6 +74,25 @@ def test_logout_revokes_the_server_side_session_and_clears_cookie():
         assert get_active_session(db, session_token) is None
 
 
+def test_logout_allows_same_origin_host_even_when_not_in_static_allowlist():
+    session_token, csrf_token, _ = _issued_cookie()
+
+    with TestClient(
+        app,
+        base_url="https://resumeiq-test-app.agreeablesky-ef13cc27.eastus.azurecontainerapps.io",
+    ) as client:
+        client.cookies.set("resumeiq_session", session_token)
+        response = client.post(
+            "/api/auth/logout",
+            headers={
+                "Origin": "https://resumeiq-test-app.agreeablesky-ef13cc27.eastus.azurecontainerapps.io",
+                "X-CSRF-Token": csrf_token,
+            },
+        )
+
+    assert response.status_code == 204
+
+
 def test_logout_rejects_missing_or_invalid_csrf_token():
     session_token, _, _ = _issued_cookie()
 
