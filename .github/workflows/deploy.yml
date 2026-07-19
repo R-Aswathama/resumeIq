@@ -11,6 +11,7 @@ on:
     paths:
       - 'backend/**'
       - 'frontend/**'
+      - 'renderer/**'
       - 'Dockerfile'
       - '.dockerignore'
       - '.github/workflows/deploy.yml'
@@ -30,6 +31,8 @@ env:
   ACR_NAME: resumeiqacr25455c42aab9
   CONTAINERAPP_NAME: resumeiq-app-cglvcn
   IMAGE_NAME: resumeiq
+  RENDERER_CONTAINERAPP_NAME: resumeiq-renderer-cglvcn
+  RENDERER_IMAGE_NAME: resumeiq-renderer
 
 jobs:
   test:
@@ -74,6 +77,11 @@ jobs:
           PYTHONPATH: .
         run: python -m pytest -q
 
+      - name: Test isolated resume renderer
+        env:
+          PYTHONPATH: renderer
+        run: python -m pytest -q renderer/tests
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -82,7 +90,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Build frontend
-        run: npm ci --prefix frontend && npm run build --prefix frontend
+        run: |
+          npm ci --prefix frontend
+          npm test --prefix frontend
+          npm run build --prefix frontend
 
   deploy:
     needs: test
@@ -106,6 +117,32 @@ jobs:
             --image "$IMAGE_NAME:latest" \
             --file Dockerfile .
 
+      - name: Build & push renderer image when provisioned
+        run: |
+          if az containerapp show --name "$RENDERER_CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --only-show-errors >/dev/null 2>&1; then
+            az acr build \
+              --registry "$ACR_NAME" \
+              --image "$RENDERER_IMAGE_NAME:${{ github.sha }}" \
+              --file renderer/Dockerfile \
+              --build-arg TARGETARCH=amd64 \
+              .
+            echo "RENDERER_PROVISIONED=true" >> "$GITHUB_ENV"
+          else
+            echo "Renderer infrastructure is not provisioned; skipping its image rollout."
+            echo "RENDERER_PROVISIONED=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Roll the internal renderer to the new image
+        run: |
+          if [ "$RENDERER_PROVISIONED" = "true" ]; then
+            az extension add --name containerapp --upgrade --only-show-errors
+            az containerapp update \
+              --name "$RENDERER_CONTAINERAPP_NAME" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --image "$ACR_NAME.azurecr.io/$RENDERER_IMAGE_NAME:${{ github.sha }}" \
+              --only-show-errors
+          fi
+
       - name: Roll the Container App to the new image
         run: |
           az extension add --name containerapp --upgrade --only-show-errors
@@ -125,5 +162,6 @@ jobs:
               echo ""
               echo "- URL: https://$FQDN"
               echo "- Image tag: \`${{ github.sha }}\`"
+              echo "- Renderer updated: \`${RENDERER_PROVISIONED:-false}\`"
             } >> "$GITHUB_STEP_SUMMARY"
           fi

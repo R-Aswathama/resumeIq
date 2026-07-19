@@ -9,15 +9,51 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import models  # noqa: F401 - register all model metadata
+from app.ai.mock import analyze as mock_analyze
+from app.ai.provider import AnalysisInput, LLMProvider
 from app.config import settings
 from app.database import Base, get_db
 from app.main import app
-from app.models import Analysis
+from app.models import Analysis, ResumeDocument
+from app.services import analysis_service
 from app.services.auth_sessions import HostedIdentity, get_or_create_user, issue_session
 
 
 _RESUME = "Alex Candidate\nBackend Engineer\nSkills: Python, PostgreSQL, Docker, Azure."
 _JD = "Backend Engineer. Requirements: Python, PostgreSQL, Docker, Azure, REST APIs."
+
+
+class _PrivateOutputProvider(LLMProvider):
+    name = "private-output-test"
+
+    async def analyze(self, data: AnalysisInput) -> dict:
+        result = mock_analyze(data)
+        result["resume_editor"] = {
+            "resume": {
+                "contact": {"full_name": "Alex Candidate"},
+                "skills": [
+                    {
+                        "label": "Skills",
+                        "skills": ["Python", "PostgreSQL", "Docker", "Azure"],
+                    }
+                ],
+            },
+            "proposals": [
+                {
+                    "target": {
+                        "section": "skills",
+                        "entry_index": 0,
+                        "field_name": "skills",
+                    },
+                    "operation": "add",
+                    "proposed_text": "REST APIs",
+                    "reason": "The role requires REST API experience.",
+                    "grounding": "requires_evidence",
+                    "job_reference": "Requirements: REST APIs.",
+                }
+            ],
+        }
+        return result
 
 
 @pytest.fixture
@@ -94,6 +130,26 @@ def test_signed_in_user_can_list_only_their_reports_during_observe_mode(monkeypa
     history = client.get("/api/reports")
     assert history.status_code == 200
     assert [item["id"] for item in history.json()] == [created.json()["id"]]
+
+
+def test_signed_in_analysis_persists_private_resume_without_exposing_it(monkeypatch, client, session_factory):
+    monkeypatch.setattr(settings, "auth_enforcement_mode", "observe")
+    monkeypatch.setattr(settings, "resume_editor_enabled", True)
+    monkeypatch.setattr(analysis_service, "get_provider", lambda: _PrivateOutputProvider())
+    session_token, csrf_token = _session_for(session_factory, "private-resume-subject")
+
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+    created = _analyze(client, csrf_token)
+
+    assert created.status_code == 200, created.text
+    assert "resume_editor" not in created.json()
+    assert "resume_editor" not in created.json()["result"]
+    with session_factory() as db:
+        document = db.query(ResumeDocument).filter(
+            ResumeDocument.analysis_id == created.json()["id"]
+        ).one()
+        assert document.source_data["contact"]["full_name"] == "Alex Candidate"
+        assert document.proposals[0]["id"] == "proposal-1"
 
 
 def test_signed_in_analysis_allows_forwarded_https_origin_for_test_app(monkeypatch, session_factory):

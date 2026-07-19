@@ -15,6 +15,7 @@ class AuthenticatedUserResponse(BaseModel):
 class AuthStatusResponse(BaseModel):
     sign_in_available: bool
     enforcement_mode: str
+    resume_editor_available: bool = False
 
 
 class BrowserLoginCompletionRequest(BaseModel):

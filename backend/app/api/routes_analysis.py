@@ -12,9 +12,9 @@ from app.auth import CurrentAuthContext, get_current_auth_context, require_csrf
 from app.ai import ProviderRateLimitError
 from app.config import settings
 from app.database import get_db
-from app.models import Analysis
+from app.models import Analysis, ResumeDocument
 from app.schemas import AnalysisResponse
-from app.services.analysis_service import run_analysis
+from app.services.analysis_service import run_analysis_artifacts
 from app.services.jd_parser import JobDescriptionError, get_jd_text
 from app.services.ratelimit import rate_limit_analyze
 from app.services.report_ttl import purge_expired
@@ -55,12 +55,13 @@ async def analyze_resume(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     try:
-        result, provider = await run_analysis(
+        artifacts = await run_analysis_artifacts(
             resume_text=resume_text,
             jd_text=jd,
             company=company,
             role=role,
             candidate_name=candidate_name,
+            include_resume_editor=auth_context is not None and settings.resume_editor_enabled,
         )
     except ProviderRateLimitError as exc:
         headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
@@ -68,6 +69,9 @@ async def analyze_resume(
     except Exception as exc:
         logger.exception("Analysis failed")
         raise HTTPException(status_code=502, detail=f"Analysis failed: {exc}") from exc
+
+    result = artifacts.result
+    provider = artifacts.provider
 
     # Guests receive a free browser-session-only review. Do not retain the
     # result or create a bearer-style report URL without an account.
@@ -93,6 +97,17 @@ async def analyze_resume(
         user_id=auth_context.user.id if auth_context else None,
     )
     db.add(record)
+    db.flush()
+    if artifacts.structured_resume is not None:
+        db.add(
+            ResumeDocument(
+                id=uuid.uuid4().hex,
+                analysis_id=record.id,
+                user_id=auth_context.user.id,
+                source_data=artifacts.structured_resume.model_dump(mode="json"),
+                proposals=[proposal.model_dump(mode="json") for proposal in artifacts.proposals],
+            )
+        )
     db.commit()
     db.refresh(record)
 

@@ -5,6 +5,10 @@ import type {
   CreatedReportShareLink,
   ReportSummary,
   ReportShareLink,
+  ResumeEditorDocument,
+  ResumePdfResult,
+  ResumeProposalDecision,
+  StructuredResume,
 } from '../types'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
@@ -19,6 +23,7 @@ export interface AuthenticatedUser {
 export interface AuthStatus {
   sign_in_available: boolean
   enforcement_mode: 'disabled' | 'observe' | 'required'
+  resume_editor_available: boolean
 }
 
 function csrfToken(): string | undefined {
@@ -52,6 +57,7 @@ function extractError(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err)) {
     const detail = err.response?.data?.detail
     if (typeof detail === 'string') return detail
+    if (detail && typeof detail === 'object' && typeof detail.message === 'string') return detail.message
     if (err.message) return err.message
   }
   return fallback
@@ -178,4 +184,115 @@ export async function getCompanies(): Promise<CompanyProfile[]> {
   } catch {
     return []
   }
+}
+
+export async function getResumeDocument(reportId: string): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.get<ResumeEditorDocument>(`/reports/${reportId}/resume`)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not load the resume editor.'))
+  }
+}
+
+export async function uploadResumeSource(reportId: string, resume: File): Promise<ResumeEditorDocument> {
+  const form = new FormData()
+  form.append('resume', resume)
+  try {
+    const { data } = await api.post<ResumeEditorDocument>(`/reports/${reportId}/resume/source`, form)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not process the source resume.'))
+  }
+}
+
+export async function saveResumeDocument(
+  reportId: string,
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+  baseVersion: number,
+): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.put<ResumeEditorDocument>(`/reports/${reportId}/resume`, {
+      document,
+      decisions,
+      base_version: baseVersion,
+      truthfulness_confirmed: true,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not save the resume.'))
+  }
+}
+
+export async function previewResumePdf(
+  reportId: string,
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+  signal?: AbortSignal,
+): Promise<ResumePdfResult> {
+  return renderResumePdf(reportId, 'preview', document, decisions, false, signal)
+}
+
+export async function downloadResumePdf(
+  reportId: string,
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+): Promise<ResumePdfResult> {
+  return renderResumePdf(reportId, 'pdf', document, decisions, true)
+}
+
+async function renderResumePdf(
+  reportId: string,
+  endpoint: 'preview' | 'pdf',
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+  truthfulnessConfirmed: boolean,
+  signal?: AbortSignal,
+): Promise<ResumePdfResult> {
+  try {
+    const body: Record<string, unknown> = { document, decisions }
+    if (truthfulnessConfirmed) body.truthfulness_confirmed = true
+    const response = await api.post<Blob>(`/reports/${reportId}/resume/${endpoint}`, body, {
+      responseType: 'blob',
+      signal,
+    })
+    const pageCount = Number(response.headers['x-resume-page-count'])
+    if (pageCount !== 1 && pageCount !== 2) throw new Error('The PDF response was invalid.')
+    return {
+      blob: response.data,
+      pageCount,
+      warning: response.headers['x-resume-warning'] === 'two_pages' ? 'two_pages' : null,
+      filename: filenameFromDisposition(response.headers['content-disposition']),
+    }
+  } catch (err) {
+    if (axios.isCancel(err)) throw err
+    throw new Error(await extractRenderError(err))
+  }
+}
+
+async function extractRenderError(err: unknown): Promise<string> {
+  if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
+    try {
+      const payload = JSON.parse(await err.response.data.text())
+      const message = payload?.detail?.message
+      if (typeof message === 'string') return message
+    } catch {
+      // Fall through to the generic safe message.
+    }
+  }
+  return extractError(err, 'Could not generate the PDF.')
+}
+
+function filenameFromDisposition(value: string | undefined): string | null {
+  if (!value) return null
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(value)?.[1]
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded)
+    } catch {
+      return null
+    }
+  }
+  return /filename="([^"]+)"/i.exec(value)?.[1] ?? null
 }

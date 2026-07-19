@@ -141,6 +141,9 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
   const [shareError, setShareError] = useState<string | null>(null)
 
   const canManageSharing = !readOnly && Boolean(report.id && user && report.is_owner && status?.enforcement_mode !== 'disabled')
+  const canEditResume = !readOnly && Boolean(
+    report.id && user && report.is_owner && status?.resume_editor_available,
+  )
 
   const riskTone = RISK_TONE[result.interview_risk.toLowerCase()] ?? 'amber'
   const referralTone = result.referral_ready ? 'emerald' : 'amber'
@@ -225,6 +228,11 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
           </p>
         </div>
         <div className="flex gap-2">
+          {canEditResume && report.id && (
+            <Link to={`/report/${report.id}/resume`} className="btn-primary px-4 py-2 text-sm">
+              Edit and improve resume
+            </Link>
+          )}
           {canManageSharing && (
             <button
               type="button"

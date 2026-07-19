@@ -46,6 +46,10 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             row[1]
             for row in database.execute("PRAGMA table_info(auth_login_transactions)")
         }
+        resume_document_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(resume_documents)")
+        }
         indexes = {
             row[0]
             for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'index'")
@@ -54,14 +58,33 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             (row[3], row[2], row[4])
             for row in database.execute("PRAGMA foreign_key_list(analyses)")
         }
+        resume_document_foreign_keys = {
+            (row[3], row[2], row[4])
+            for row in database.execute("PRAGMA foreign_key_list(resume_documents)")
+        }
 
-    assert revision == ("20260719_0004",)
-    assert {"analyses", "users", "auth_sessions", "auth_login_transactions", "report_share_links"} <= tables
+    assert revision == ("20260720_0005",)
+    assert {
+        "analyses",
+        "users",
+        "auth_sessions",
+        "auth_login_transactions",
+        "report_share_links",
+        "resume_documents",
+    } <= tables
     assert "user_id" in analysis_columns
     assert "flow_ciphertext" in login_transaction_columns
     assert "browser_binding_digest" in login_transaction_columns
-    assert {"ix_analyses_created_at", "ix_analyses_user_id_created_at", "ix_users_email"} <= indexes
+    assert {"source_data", "proposals", "saved_data", "saved_decisions", "version"} <= resume_document_columns
+    assert {
+        "ix_analyses_created_at",
+        "ix_analyses_user_id_created_at",
+        "ix_resume_documents_user_id_updated_at",
+        "ix_users_email",
+    } <= indexes
     assert ("user_id", "users", "id") in analysis_foreign_keys
+    assert ("analysis_id", "analyses", "id") in resume_document_foreign_keys
+    assert ("user_id", "users", "id") in resume_document_foreign_keys
 
 
 def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
@@ -80,6 +103,11 @@ def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
     with sqlite3.connect(database_path) as database:
         revision = database.execute("SELECT version_num FROM alembic_version").fetchone()
         analysis_columns = {row[1] for row in database.execute("PRAGMA table_info(analyses)")}
+        tables = {
+            row[0]
+            for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        }
 
-    assert revision == ("20260719_0004",)
+    assert revision == ("20260720_0005",)
     assert "user_id" in analysis_columns
+    assert "resume_documents" in tables

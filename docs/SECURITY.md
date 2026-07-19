@@ -103,6 +103,29 @@ flowchart LR
 
 **Layman:** A crash that shows the full stack trace hands attackers a map of your code. We return a **generic 500** and log the details privately.
 
+### 3.8 Private resume editing and exact PDF rendering
+
+Signed-in editing stores a structured copy of the source resume in PostgreSQL so
+the owner can reopen it. That data is owner-scoped, excluded from report-share
+responses, and deleted with the report or account. An edited version is stored
+only after the owner explicitly selects **Save**.
+
+Exact previews and downloads use a separate internal-only Container App. The
+public API sends validated structured JSON to a fixed application-owned LaTeX
+template; neither the user nor the model can submit LaTeX source, paths, images,
+or package names. The renderer:
+
+- runs as a non-root user with Tectonic untrusted mode and shell escape disabled;
+- uses a package cache populated during image build and refuses runtime network fetches;
+- escapes every LaTeX control character and permits only validated HTTP(S) links;
+- limits input size, compilation time, concurrency, PDF size, and page count;
+- uses no database, OpenAI, Key Vault, storage, or user-session credentials;
+- logs only request ID, duration, byte count, page count, and safe error codes.
+
+Generated PDFs and compiler working files are ephemeral. They are streamed to
+the browser and are not stored by ResumeIQ. Exact preview/download requests are
+limited per authenticated user in addition to the analysis IP limit.
+
 ---
 
 ## 4. How one request flows through all the guards

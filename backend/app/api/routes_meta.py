@@ -19,6 +19,10 @@ def health() -> dict:
         "app": settings.app_name,
         "environment": settings.environment,
         "llm_provider": provider,
+        "resume_editor": {
+            "enabled": settings.resume_editor_enabled,
+            "renderer_configured": settings.resume_renderer_configured,
+        },
     }
     if provider == "azure_openai":
         info["azure_openai"] = {

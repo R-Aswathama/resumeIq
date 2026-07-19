@@ -13,6 +13,7 @@ set -euo pipefail
 MODE="${1:-bootstrap}"
 DEPLOYMENT_MODE="${DEPLOYMENT_MODE:-apply}"
 BUILD_IMAGE="${BUILD_IMAGE:-true}"
+BUILD_RENDERER_IMAGE="${BUILD_RENDERER_IMAGE:-true}"
 RG="${RG:-resumeiq-rg}"
 PARAMETERS_FILE="${PARAMETERS_FILE:-infra/parameters/resumeiq-test.parameters.json}"
 PRODUCTION_AUTH_PARAMETERS_FILE="${PRODUCTION_AUTH_PARAMETERS_FILE:-infra/parameters/resumeiq-production-auth.parameters.json}"
@@ -27,10 +28,12 @@ if [[ "$DEPLOYMENT_MODE" != "apply" && "$DEPLOYMENT_MODE" != "what-if" ]]; then
   exit 1
 fi
 
-if [[ "$BUILD_IMAGE" != "true" && "$BUILD_IMAGE" != "false" ]]; then
-  echo "BUILD_IMAGE must be true or false." >&2
-  exit 1
-fi
+for value in "$BUILD_IMAGE" "$BUILD_RENDERER_IMAGE"; do
+  if [[ "$value" != "true" && "$value" != "false" ]]; then
+    echo "BUILD_IMAGE and BUILD_RENDERER_IMAGE must be true or false." >&2
+    exit 1
+  fi
+done
 
 if [[ ! -f "$PARAMETERS_FILE" ]]; then
   echo "Test parameters file not found: $PARAMETERS_FILE" >&2
@@ -57,6 +60,24 @@ PY
 CONTAINER_APP_NAME="$(read_parameter "$PARAMETERS_FILE" containerAppName)"
 ACR_NAME="$(read_parameter "$PARAMETERS_FILE" acrName)"
 IMAGE_NAME="$(read_parameter "$PARAMETERS_FILE" imageName)"
+RESUME_RENDERER_ENABLED="${RESUME_RENDERER_ENABLED:-$(read_parameter "$PARAMETERS_FILE" resumeRendererEnabled)}"
+RESUME_RENDERER_IMAGE_NAME="${RESUME_RENDERER_IMAGE_NAME:-$(read_parameter "$PARAMETERS_FILE" resumeRendererImageName)}"
+RESUME_EDITOR_ENABLED="${RESUME_EDITOR_ENABLED:-$(read_parameter "$PARAMETERS_FILE" resumeEditorEnabled)}"
+
+for value in "$RESUME_RENDERER_ENABLED" "$RESUME_EDITOR_ENABLED"; do
+  if [[ "$value" != "true" && "$value" != "false" ]]; then
+    echo "RESUME_RENDERER_ENABLED and RESUME_EDITOR_ENABLED must be true or false." >&2
+    exit 1
+  fi
+done
+if [[ "$RESUME_EDITOR_ENABLED" == "true" && "$RESUME_RENDERER_ENABLED" != "true" ]]; then
+  echo "RESUME_EDITOR_ENABLED=true requires RESUME_RENDERER_ENABLED=true." >&2
+  exit 1
+fi
+if [[ "$RESUME_RENDERER_ENABLED" == "true" && "$RESUME_RENDERER_IMAGE_NAME" == "resumeiq-renderer:disabled" ]]; then
+  echo "Set RESUME_RENDERER_IMAGE_NAME to an immutable renderer image tag." >&2
+  exit 1
+fi
 
 if [[ "$CONTAINER_APP_NAME" == "resumeiq-app-cglvcn" ]]; then
   echo "Test deployment refuses the production Container App name." >&2
@@ -71,6 +92,16 @@ fi
 if [[ "$DEPLOYMENT_MODE" == "apply" && "$BUILD_IMAGE" == "true" ]]; then
   echo "Building test image $IMAGE_NAME in $ACR_NAME..."
   az acr build --registry "$ACR_NAME" -t "$IMAGE_NAME" -f Dockerfile . -o none
+fi
+
+if [[ "$DEPLOYMENT_MODE" == "apply" && "$RESUME_RENDERER_ENABLED" == "true" && "$BUILD_RENDERER_IMAGE" == "true" ]]; then
+  echo "Building test renderer image $RESUME_RENDERER_IMAGE_NAME in $ACR_NAME..."
+  az acr build \
+    --registry "$ACR_NAME" \
+    --image "$RESUME_RENDERER_IMAGE_NAME" \
+    --file renderer/Dockerfile \
+    --build-arg TARGETARCH=amd64 \
+    . -o none
 fi
 
 AZURE_DEPLOYMENT_ACTION="create"
@@ -136,6 +167,10 @@ DEPLOY_COMMAND=(
   --resource-group "$RG"
   --template-file infra/test-app.bicep
   --parameters "@${PARAMETERS_FILE}"
+  --parameters
+    "resumeRendererEnabled=$RESUME_RENDERER_ENABLED"
+    "resumeRendererImageName=$RESUME_RENDERER_IMAGE_NAME"
+    "resumeEditorEnabled=$RESUME_EDITOR_ENABLED"
 )
 
 if [[ "$DEPLOYMENT_MODE" == "what-if" ]]; then

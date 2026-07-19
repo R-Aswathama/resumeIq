@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.43.1.21952",
-      "templateHash": "10423510844026017746"
+      "templateHash": "759508036230450431"
     }
   },
   "parameters": {
@@ -33,6 +33,27 @@
       "type": "string",
       "metadata": {
         "description": "Image (repository:tag) already pushed to the ACR, e.g. resumeiq:latest."
+      }
+    },
+    "resumeRendererEnabled": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Deploy the internal fixed-template resume renderer."
+      }
+    },
+    "resumeRendererImageName": {
+      "type": "string",
+      "defaultValue": "resumeiq-renderer:disabled",
+      "metadata": {
+        "description": "Renderer image (repository:immutable-tag) already pushed to the ACR."
+      }
+    },
+    "resumeEditorEnabled": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Expose the signed-in resume editor after the renderer and UI pass staged verification."
       }
     },
     "openAiAccountName": {
@@ -128,6 +149,10 @@
     "tags": {
       "app": "resumeiq"
     },
+    "rendererName": "[format('{0}-renderer-{1}', parameters('namePrefix'), variables('suffix'))]",
+    "rendererIdentityName": "[format('{0}-renderer-id-{1}', parameters('namePrefix'), variables('suffix'))]",
+    "rendererIdentityId": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('rendererIdentityName'))]",
+    "effectiveResumeEditorEnabled": "[and(parameters('resumeRendererEnabled'), parameters('resumeEditorEnabled'))]",
     "acrPullRoleId": "7f951dda-4ed3-4680-a7ca-43fe172d538d",
     "openAiUserRoleId": "5e0bd9bd-7b93-4f28-af87-19fc36ad61bd",
     "authSecretsConfigured": "[and(not(empty(parameters('authClientSecretKeyVaultUrl'))), not(empty(parameters('authTransactionEncryptionKeyKeyVaultUrl'))))]",
@@ -168,6 +193,14 @@
       "tags": "[variables('tags')]"
     },
     {
+      "condition": "[parameters('resumeRendererEnabled')]",
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "name": "[variables('rendererIdentityName')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(variables('tags'), createObject('component', 'resume-renderer'))]"
+    },
+    {
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName'))]",
@@ -179,6 +212,21 @@
       },
       "dependsOn": [
         "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix')))]"
+      ]
+    },
+    {
+      "condition": "[parameters('resumeRendererEnabled')]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName'))]",
+      "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), variables('rendererIdentityId'), variables('acrPullRoleId'))]",
+      "properties": {
+        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('rendererIdentityName')), '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('acrPullRoleId'))]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('rendererIdentityName'))]"
       ]
     },
     {
@@ -228,6 +276,111 @@
       ]
     },
     {
+      "condition": "[parameters('resumeRendererEnabled')]",
+      "type": "Microsoft.App/containerApps",
+      "apiVersion": "2024-03-01",
+      "name": "[variables('rendererName')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(variables('tags'), createObject('component', 'resume-renderer'))]",
+      "identity": {
+        "type": "UserAssigned",
+        "userAssignedIdentities": {
+          "[format('{0}', variables('rendererIdentityId'))]": {}
+        }
+      },
+      "properties": {
+        "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', format('{0}-env-{1}', parameters('namePrefix'), variables('suffix')))]",
+        "configuration": {
+          "activeRevisionsMode": "Single",
+          "ingress": {
+            "external": false,
+            "targetPort": 8080,
+            "transport": "auto",
+            "allowInsecure": false
+          },
+          "registries": [
+            {
+              "server": "[reference(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), '2023-07-01').loginServer]",
+              "identity": "[variables('rendererIdentityId')]"
+            }
+          ]
+        },
+        "template": {
+          "containers": [
+            {
+              "name": "resume-renderer",
+              "image": "[format('{0}/{1}', reference(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), '2023-07-01').loginServer, parameters('resumeRendererImageName'))]",
+              "resources": {
+                "cpu": "[json('0.5')]",
+                "memory": "1Gi"
+              },
+              "probes": [
+                {
+                  "type": "Startup",
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8080,
+                    "scheme": "HTTP"
+                  },
+                  "initialDelaySeconds": 2,
+                  "periodSeconds": 2,
+                  "timeoutSeconds": 2,
+                  "failureThreshold": 30
+                },
+                {
+                  "type": "Liveness",
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8080,
+                    "scheme": "HTTP"
+                  },
+                  "initialDelaySeconds": 5,
+                  "periodSeconds": 30,
+                  "timeoutSeconds": 3,
+                  "failureThreshold": 3
+                },
+                {
+                  "type": "Readiness",
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8080,
+                    "scheme": "HTTP"
+                  },
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 3,
+                  "failureThreshold": 3
+                }
+              ],
+              "env": [
+                {
+                  "name": "RENDER_TIMEOUT_SECONDS",
+                  "value": "20"
+                }
+              ]
+            }
+          ],
+          "scale": {
+            "minReplicas": 1,
+            "maxReplicas": 2,
+            "rules": [
+              {
+                "name": "one-render-per-replica",
+                "http": {
+                  "metadata": {
+                    "concurrentRequests": "1"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.App/managedEnvironments', format('{0}-env-{1}', parameters('namePrefix'), variables('suffix')))]",
+        "[extensionResourceId(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), variables('rendererIdentityId'), variables('acrPullRoleId')))]"
+      ]
+    },
+    {
       "type": "Microsoft.App/containerApps",
       "apiVersion": "2024-03-01",
       "name": "[format('{0}-app-{1}', parameters('namePrefix'), variables('suffix'))]",
@@ -264,7 +417,7 @@
                 "cpu": "[json('0.5')]",
                 "memory": "1Gi"
               },
-              "env": "[flatten(createArray(createArray(createObject('name', 'ENVIRONMENT', 'value', 'production'), createObject('name', 'LLM_PROVIDER', 'value', 'auto'), createObject('name', 'AZURE_OPENAI_ENDPOINT', 'value', reference(resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiAccountName')), '2023-05-01').endpoint), createObject('name', 'AZURE_OPENAI_DEPLOYMENT', 'value', parameters('openAiDeploymentName'))), variables('databaseEnvironment'), variables('authEnvironment'), variables('authSecretEnvironment'), createArray(createObject('name', 'AZURE_CLIENT_ID', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), '2023-01-31').clientId))))]"
+              "env": "[flatten(createArray(createArray(createObject('name', 'ENVIRONMENT', 'value', 'production'), createObject('name', 'LLM_PROVIDER', 'value', 'auto'), createObject('name', 'AZURE_OPENAI_ENDPOINT', 'value', reference(resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiAccountName')), '2023-05-01').endpoint), createObject('name', 'AZURE_OPENAI_DEPLOYMENT', 'value', parameters('openAiDeploymentName')), createObject('name', 'RESUME_EDITOR_ENABLED', 'value', string(variables('effectiveResumeEditorEnabled'))), createObject('name', 'RESUME_RENDERER_URL', 'value', if(parameters('resumeRendererEnabled'), format('https://{0}.internal.{1}', variables('rendererName'), reference(resourceId('Microsoft.App/managedEnvironments', format('{0}-env-{1}', parameters('namePrefix'), variables('suffix'))), '2024-03-01').defaultDomain), '')), createObject('name', 'RESUME_RENDERER_TIMEOUT_SECONDS', 'value', '25')), variables('databaseEnvironment'), variables('authEnvironment'), variables('authSecretEnvironment'), createArray(createObject('name', 'AZURE_CLIENT_ID', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), '2023-01-31').clientId))))]"
             }
           ],
           "scale": {
@@ -275,7 +428,6 @@
       },
       "dependsOn": [
         "[extensionResourceId(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), variables('acrPullRoleId')))]",
-        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('authKeyVaultResourceGroup')), 'Microsoft.Resources/deployments', 'authKeyVaultAccess')]",
         "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix')))]",
         "[resourceId('Microsoft.App/managedEnvironments', format('{0}-env-{1}', parameters('namePrefix'), variables('suffix')))]",
         "[extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiAccountName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiAccountName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), variables('openAiUserRoleId')))]"
@@ -366,6 +518,10 @@
     "appName": {
       "type": "string",
       "value": "[format('{0}-app-{1}', parameters('namePrefix'), variables('suffix'))]"
+    },
+    "rendererName": {
+      "type": "string",
+      "value": "[if(parameters('resumeRendererEnabled'), variables('rendererName'), '')]"
     }
   }
 }

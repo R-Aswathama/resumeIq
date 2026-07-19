@@ -1,0 +1,79 @@
+\documentclass[letterpaper,11pt]{article}
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{natbib}
+\usepackage{fontawesome5}
+\usepackage{hyperref}
+\pagestyle{empty}
+\setlength{\tabcolsep}{0in}
+\titleformat{\section}{
+	\vspace{-8pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule \vspace{-6pt}]
+\newcommand{\resumeSubheading}[4]{
+	\vspace{-3pt}\item
+		\begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
+			\textbf{#1} & #2 \\
+			\textit{\small#3} & \textit{\small #4} \\
+		\end{tabular*}\vspace{-5pt}
+}
+\newcommand{\resumeProjectHeading}[1]{
+	\vspace{-2pt}\item
+		\begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
+			\textbf{#1} & \\
+		\end{tabular*}\vspace{-5pt}
+}
+\newcommand{\resumePlainItem}[1]{\item\small{#1\vspace{-3pt}}}
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}\vspace{-4pt}}
+\newcommand{\resumeItemListStart}{\begin{itemize}[itemsep=2pt, parsep=0pt, topsep=2pt]}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-6pt}}
+\renewcommand{\labelitemii}{$\circ$}
+\begin{document}
+\begin{center}
+	{\Huge \scshape Synthetic Candidate} \\ \vspace{4pt}
+	\small
+	\faIcon{envelope} \href{mailto:sample@example.com}{\underline{sample@example.com}} ~
+	\faIcon{phone-square-alt} +1 555 0100 ~
+	\faIcon{map-marker-alt} Sample City ~
+	\faIcon{linkedin} \href{https://linkedin.com}{\underline{LinkedIn}} ~
+	\faIcon{github} \href{https://github.com}{\underline{GitHub}} ~
+	\faIcon{link} \href{https://example.com}{\underline{Portfolio}}
+\end{center}
+\section{Summary}
+\small{Fixed-template offline renderer smoke test.}
+\section{Education}
+\resumeSubHeadingListStart
+\resumeSubheading{Example University}{Sample City}{B.S. Computer Science}{2020 -- 2024}
+\resumeItemListStart
+\resumePlainItem{Graduated with honors.}
+\resumeItemListEnd
+\resumeSubHeadingListEnd
+\section{Experience}
+\resumeSubHeadingListStart
+\resumeSubheading{Example Corporation}{Sample City}{Software Engineer}{2024 -- Present}
+\resumeItemListStart
+\resumePlainItem{Built secure cloud services with measurable impact.}
+\resumeItemListEnd
+\resumeSubHeadingListEnd
+\section{Projects}
+\resumeSubHeadingListStart
+\resumeProjectHeading{Example Project \href{https://example.com}{\faIcon{link}}}
+\resumeItemListStart
+\resumePlainItem{Created an end-to-end application.}
+\resumeItemListEnd
+\resumeSubHeadingListEnd
+\section{Achievements}
+\begin{itemize}[leftmargin=0.2in, itemsep=2pt, parsep=0pt, topsep=2pt]
+	\item \small{Won a national competition.}
+\end{itemize}
+\section{Skills}
+\begin{itemize}[leftmargin=0.2in, itemsep=2pt, parsep=0pt, topsep=2pt]
+	\item \small{\textbf{Languages:} Python, C\#, TypeScript.}
+\end{itemize}
+\end{document}

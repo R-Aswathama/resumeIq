@@ -18,6 +18,7 @@ class AnalysisInput:
     role: str | None = None
     candidate_name: str | None = None
     company_profile: dict | None = None
+    include_resume_editor: bool = False
 
 
 class ProviderRateLimitError(RuntimeError):

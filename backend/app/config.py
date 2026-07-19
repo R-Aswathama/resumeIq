@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -43,6 +44,12 @@ class Settings(BaseSettings):
     auth_scopes: str = "email"
     report_share_ttl_hours: int = 24
 
+    # Resume editor remains additive and unavailable until its renderer and UI
+    # have passed the test-environment rollout.
+    resume_editor_enabled: bool = False
+    resume_renderer_url: str | None = None
+    resume_renderer_timeout_seconds: int = 25
+
     # AI provider
     llm_provider: str = "auto"  # auto | azure_openai | mock
     azure_openai_endpoint: str | None = None
@@ -58,6 +65,8 @@ class Settings(BaseSettings):
     max_upload_mb: int = 10
     rate_limit_max: int = 20  # max /analyze requests per window per client IP
     rate_limit_window_seconds: int = 60
+    resume_render_rate_limit_max: int = 30
+    resume_render_rate_limit_window_seconds: int = 60
     # A shareable report link stays valid for this many hours, then expires.
     report_ttl_hours: int = 24
 
@@ -106,6 +115,27 @@ class Settings(BaseSettings):
     @property
     def auth_trusted_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.auth_trusted_origins.split(",") if origin.strip()]
+
+    @model_validator(mode="after")
+    def validate_resume_renderer_url(self) -> "Settings":
+        if not self.resume_renderer_url:
+            return self
+        parsed = urlsplit(self.resume_renderer_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("RESUME_RENDERER_URL must be an absolute HTTP(S) URL.")
+        if parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ValueError("RESUME_RENDERER_URL cannot contain credentials, a query, or a fragment.")
+        if self.environment.lower() in {"production", "prod"}:
+            hostname = parsed.hostname.lower()
+            if parsed.scheme != "https" or ".internal." not in hostname or not hostname.endswith(".azurecontainerapps.io"):
+                raise ValueError("Production RESUME_RENDERER_URL must be an internal Azure Container Apps HTTPS URL.")
+        elif parsed.hostname.lower() not in {"localhost", "127.0.0.1", "::1"}:
+            raise ValueError("Development RESUME_RENDERER_URL must use localhost.")
+        return self
+
+    @property
+    def resume_renderer_configured(self) -> bool:
+        return bool(self.resume_renderer_url)
 
 
 @lru_cache

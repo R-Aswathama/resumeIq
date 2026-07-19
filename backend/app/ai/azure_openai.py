@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from app.ai.prompts import SYSTEM_PROMPT, build_user_prompt
+from app.ai.prompts import build_system_prompt, build_user_prompt
 from app.ai.provider import (
     AnalysisInput,
     LLMProvider,
@@ -50,7 +50,7 @@ class AzureOpenAIProvider(LLMProvider):
         from openai import BadRequestError, RateLimitError
 
         messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": build_system_prompt(data)},
             {"role": "user", "content": build_user_prompt(data)},
         ]
         params: dict = {

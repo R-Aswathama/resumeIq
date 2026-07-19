@@ -14,6 +14,15 @@
     "imageName": {
       "value": "resumeiq:latest"
     },
+    "resumeRendererEnabled": {
+      "value": false
+    },
+    "resumeRendererImageName": {
+      "value": "resumeiq-renderer:disabled"
+    },
+    "resumeEditorEnabled": {
+      "value": false
+    },
     "openAiAccountName": {
       "value": "resumeiq-openai-deimsjt33chvi"
     },

@@ -9,16 +9,18 @@ import ReportsPage from './pages/ReportsPage'
 import AccountPage from './pages/AccountPage'
 
 const ReportPage = lazy(() => import('./pages/ReportPage'))
+const ResumeEditorPage = lazy(() => import('./pages/ResumeEditorPage'))
 const SharedReportPage = lazy(() => import('./pages/SharedReportPage'))
 const TransientReviewPage = lazy(() => import('./pages/TransientReviewPage'))
 
 function AppLayout() {
   const isReportPage = useMatch('/report/:id') !== null
+  const isResumeEditorPage = useMatch('/report/:id/resume') !== null
 
   return (
     <div className="flex min-h-screen flex-col">
       <Nav />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+      <main className={`mx-auto w-full flex-1 px-4 py-8 ${isResumeEditorPage ? 'max-w-[1500px]' : 'max-w-6xl'}`}>
         <Suspense
           fallback={
             <div className="grid place-items-center py-24">
@@ -33,12 +35,13 @@ function AppLayout() {
             <Route path="/account" element={<AccountPage />} />
             <Route path="/review" element={<TransientReviewPage />} />
             <Route path="/report/:id" element={<ReportPage />} />
+            <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
             <Route path="/share/:token" element={<SharedReportPage />} />
             <Route path="*" element={<HomePage />} />
           </Routes>
         </Suspense>
       </main>
-      <Footer compact={isReportPage} />
+      <Footer compact={isReportPage || isResumeEditorPage} />
     </div>
   )
 }

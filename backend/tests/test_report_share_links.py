@@ -13,7 +13,7 @@ from app import models  # noqa: F401 - register all model metadata
 from app.config import settings
 from app.database import Base, get_db
 from app.main import app
-from app.models import Analysis, ReportShareLink
+from app.models import Analysis, ReportShareLink, ResumeDocument
 from app.services.auth_sessions import HostedIdentity, get_or_create_user, issue_session
 from app.services.report_share_links import create_share_link, resolve_active_share_link
 
@@ -77,6 +77,21 @@ def test_owner_can_create_read_and_revoke_a_share_token(monkeypatch, client, ses
     session_token, csrf_token = _session_for(session_factory, "share-owner")
     report_id = _create_owned_report(client, session_token, csrf_token)
 
+    with session_factory() as db:
+        report = db.query(Analysis).filter(Analysis.id == report_id).one()
+        db.add(
+            ResumeDocument(
+                id="private-shared-resume",
+                analysis_id=report.id,
+                user_id=report.user_id,
+                source_data={"contact": {"full_name": "Private Candidate"}},
+                proposals=[{"id": "private-proposal"}],
+                saved_data={"contact": {"full_name": "Private Edited Candidate"}},
+                saved_decisions=[{"proposal_id": "private-proposal", "state": "applied"}],
+            )
+        )
+        db.commit()
+
     created = client.post(
         f"/api/reports/{report_id}/share-links",
         headers={"Origin": _ORIGIN, "X-CSRF-Token": csrf_token},
@@ -92,6 +107,10 @@ def test_owner_can_create_read_and_revoke_a_share_token(monkeypatch, client, ses
     shared = client.get(f"/api/share/{share_link['token']}")
     assert shared.status_code == 200
     assert shared.json()["id"] == report_id
+    assert "source_data" not in shared.json()
+    assert "saved_data" not in shared.json()
+    assert "proposals" not in shared.json()
+    assert "resume_editor" not in shared.json()["result"]
 
     client.cookies.set(settings.auth_session_cookie_name, session_token)
     revoked = client.delete(

@@ -1,0 +1,266 @@
+import type { EditorTab } from './types'
+import type { StructuredResume, StructuredResumeBullet } from '../../types'
+
+interface ResumeSectionEditorProps {
+  activeTab: EditorTab
+  document: StructuredResume
+  onChange: (document: StructuredResume) => void
+}
+
+function id(prefix: string): string {
+  const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+  return `${prefix}-${suffix}`
+}
+
+function copy(document: StructuredResume): StructuredResume {
+  return structuredClone(document)
+}
+
+function text(value: string | null | undefined): string {
+  return value ?? ''
+}
+
+const fieldClass = 'input'
+
+export default function ResumeSectionEditor({ activeTab, document, onChange }: ResumeSectionEditorProps) {
+  if (activeTab === 'contact') {
+    const updateContact = (field: 'full_name' | 'email' | 'phone' | 'location', value: string) => {
+      const next = copy(document)
+      if (field === 'full_name') next.contact.full_name = value
+      else next.contact[field] = value || null
+      onChange(next)
+    }
+    return (
+      <div className="grid gap-5">
+        <h2 className="text-lg font-semibold text-slate-900">Contact</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Full name" value={document.contact.full_name} onChange={(value) => updateContact('full_name', value)} />
+          <Field label="Email" type="email" value={text(document.contact.email)} onChange={(value) => updateContact('email', value)} />
+          <Field label="Phone" value={text(document.contact.phone)} onChange={(value) => updateContact('phone', value)} />
+          <Field label="Location" value={text(document.contact.location)} onChange={(value) => updateContact('location', value)} />
+        </div>
+        <div className="grid gap-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-900">Links</h3>
+            <button type="button" className="text-sm font-medium text-brand-700" onClick={() => {
+              const next = copy(document)
+              next.contact.links.push({ id: id('contact-link'), label: 'Portfolio', url: 'https://' })
+              onChange(next)
+            }}>Add link</button>
+          </div>
+          {document.contact.links.map((link, index) => (
+            <div key={link.id} className="grid gap-2 border-b border-slate-200 pb-3 sm:grid-cols-[10rem_1fr_auto]">
+              <input aria-label="Link label" className={fieldClass} value={link.label} onChange={(event) => {
+                const next = copy(document); next.contact.links[index].label = event.target.value; onChange(next)
+              }} />
+              <input aria-label="Link URL" className={fieldClass} value={link.url} onChange={(event) => {
+                const next = copy(document); next.contact.links[index].url = event.target.value; onChange(next)
+              }} />
+              <RemoveButton onClick={() => {
+                const next = copy(document); next.contact.links.splice(index, 1); onChange(next)
+              }} />
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  if (activeTab === 'summary') {
+    return (
+      <div>
+        <label>
+          <span className="label">Professional summary</span>
+          <textarea className="input min-h-44 resize-y" value={text(document.summary)} onChange={(event) => {
+            const next = copy(document); next.summary = event.target.value || null; onChange(next)
+          }} />
+        </label>
+      </div>
+    )
+  }
+
+  if (activeTab === 'experience') {
+    return (
+      <Entries title="Experience" onAdd={() => {
+        const next = copy(document)
+        next.experience.push({ id: id('experience'), organization: 'Organization', title: 'Role', bullets: [] })
+        onChange(next)
+      }}>
+        {document.experience.map((entry, index) => (
+          <Entry key={entry.id} title={entry.organization || `Experience ${index + 1}`} onRemove={() => {
+            const next = copy(document); next.experience.splice(index, 1); onChange(next)
+          }}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(['organization', 'title', 'location', 'start_date', 'end_date'] as const).map((field) => (
+                <Field key={field} label={label(field)} value={text(entry[field])} onChange={(value) => {
+                  const next = copy(document)
+                  if (field === 'organization' || field === 'title') next.experience[index][field] = value
+                  else next.experience[index][field] = value || null
+                  onChange(next)
+                }} />
+              ))}
+            </div>
+            <BulletEditor label="Experience bullets" bullets={entry.bullets} onChange={(bullets) => {
+              const next = copy(document); next.experience[index].bullets = bullets; onChange(next)
+            }} />
+          </Entry>
+        ))}
+      </Entries>
+    )
+  }
+
+  if (activeTab === 'education') {
+    return (
+      <Entries title="Education" onAdd={() => {
+        const next = copy(document)
+        next.education.push({ id: id('education'), institution: 'Institution', credential: 'Credential', details: [] })
+        onChange(next)
+      }}>
+        {document.education.map((entry, index) => (
+          <Entry key={entry.id} title={entry.institution || `Education ${index + 1}`} onRemove={() => {
+            const next = copy(document); next.education.splice(index, 1); onChange(next)
+          }}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(['institution', 'credential', 'location', 'start_date', 'end_date'] as const).map((field) => (
+                <Field key={field} label={label(field)} value={text(entry[field])} onChange={(value) => {
+                  const next = copy(document)
+                  if (field === 'institution' || field === 'credential') next.education[index][field] = value
+                  else next.education[index][field] = value || null
+                  onChange(next)
+                }} />
+              ))}
+            </div>
+            <BulletEditor label="Education details" bullets={entry.details} onChange={(details) => {
+              const next = copy(document); next.education[index].details = details; onChange(next)
+            }} />
+          </Entry>
+        ))}
+      </Entries>
+    )
+  }
+
+  if (activeTab === 'projects') {
+    return (
+      <Entries title="Projects" onAdd={() => {
+        const next = copy(document)
+        next.projects.push({ id: id('project'), name: 'Project', summary: null, links: [], technologies: [], bullets: [] })
+        onChange(next)
+      }}>
+        {document.projects.map((entry, index) => (
+          <Entry key={entry.id} title={entry.name || `Project ${index + 1}`} onRemove={() => {
+            const next = copy(document); next.projects.splice(index, 1); onChange(next)
+          }}>
+            <Field label="Project name" value={entry.name} onChange={(value) => {
+              const next = copy(document); next.projects[index].name = value; onChange(next)
+            }} />
+            <label>
+              <span className="label">Summary</span>
+              <textarea className="input min-h-24 resize-y" value={text(entry.summary)} onChange={(event) => {
+                const next = copy(document); next.projects[index].summary = event.target.value || null; onChange(next)
+              }} />
+            </label>
+            <Field label="Technologies (comma separated)" value={entry.technologies.join(', ')} onChange={(value) => {
+              const next = copy(document)
+              next.projects[index].technologies = value.split(',').map((item) => item.trim()).filter(Boolean)
+              onChange(next)
+            }} />
+            <div className="grid gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-slate-700">Project links</span>
+                <button type="button" className="text-sm font-medium text-brand-700" onClick={() => {
+                  const next = copy(document)
+                  next.projects[index].links.push({ id: id('project-link'), label: 'Project link', url: 'https://' })
+                  onChange(next)
+                }}>Add link</button>
+              </div>
+              {entry.links.map((link, linkIndex) => (
+                <div key={link.id} className="grid gap-2 sm:grid-cols-[10rem_1fr_auto]">
+                  <input aria-label="Project link label" className={fieldClass} value={link.label} onChange={(event) => {
+                    const next = copy(document); next.projects[index].links[linkIndex].label = event.target.value; onChange(next)
+                  }} />
+                  <input aria-label="Project link URL" type="url" className={fieldClass} value={link.url} onChange={(event) => {
+                    const next = copy(document); next.projects[index].links[linkIndex].url = event.target.value; onChange(next)
+                  }} />
+                  <RemoveButton onClick={() => {
+                    const next = copy(document); next.projects[index].links.splice(linkIndex, 1); onChange(next)
+                  }} />
+                </div>
+              ))}
+            </div>
+            <BulletEditor label="Project bullets" bullets={entry.bullets} onChange={(bullets) => {
+              const next = copy(document); next.projects[index].bullets = bullets; onChange(next)
+            }} />
+          </Entry>
+        ))}
+      </Entries>
+    )
+  }
+
+  if (activeTab === 'achievements') {
+    return (
+      <Entries title="Achievements" onAdd={() => {
+        const next = copy(document); next.achievements.push({ id: id('achievement'), text: 'Achievement' }); onChange(next)
+      }}>
+        {document.achievements.map((entry, index) => (
+          <div key={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[1fr_16rem_auto]">
+            <textarea aria-label={`Achievement ${index + 1}`} className="input min-h-20 resize-y" value={entry.text} onChange={(event) => {
+              const next = copy(document); next.achievements[index].text = event.target.value; onChange(next)
+            }} />
+            <input aria-label={`Achievement ${index + 1} URL`} type="url" className="input" value={text(entry.url)} placeholder="Optional evidence URL" onChange={(event) => {
+              const next = copy(document); next.achievements[index].url = event.target.value || null; onChange(next)
+            }} />
+            <RemoveButton onClick={() => {
+              const next = copy(document); next.achievements.splice(index, 1); onChange(next)
+            }} />
+          </div>
+        ))}
+      </Entries>
+    )
+  }
+
+  return (
+    <Entries title="Skills" onAdd={() => {
+      const next = copy(document); next.skills.push({ id: id('skill-group'), label: 'Category', skills: [] }); onChange(next)
+    }}>
+      {document.skills.map((group, index) => (
+        <div key={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_1fr_auto]">
+          <input aria-label="Skill category" className={fieldClass} value={group.label} onChange={(event) => {
+            const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
+          }} />
+          <input aria-label="Skills" className={fieldClass} value={group.skills.join(', ')} onChange={(event) => {
+            const next = copy(document)
+            next.skills[index].skills = event.target.value.split(',').map((item) => item.trim()).filter(Boolean)
+            onChange(next)
+          }} />
+          <RemoveButton onClick={() => {
+            const next = copy(document); next.skills.splice(index, 1); onChange(next)
+          }} />
+        </div>
+      ))}
+    </Entries>
+  )
+}
+
+function Field({ label: fieldLabel, value, onChange, type = 'text' }: { label: string; value: string; onChange: (value: string) => void; type?: string }) {
+  return <label><span className="label">{fieldLabel}</span><input type={type} className={fieldClass} value={value} onChange={(event) => onChange(event.target.value)} /></label>
+}
+
+function Entries({ title, onAdd, children }: { title: string; onAdd: () => void; children: React.ReactNode }) {
+  return <div className="grid gap-4"><div className="flex items-center justify-between"><h2 className="text-lg font-semibold text-slate-900">{title}</h2><button type="button" onClick={onAdd} className="text-sm font-medium text-brand-700">Add</button></div>{children}</div>
+}
+
+function Entry({ title, onRemove, children }: { title: string; onRemove: () => void; children: React.ReactNode }) {
+  return <section className="grid gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4"><div className="flex items-center justify-between gap-3"><h3 className="font-semibold text-slate-900">{title}</h3><RemoveButton onClick={onRemove} /></div>{children}</section>
+}
+
+function BulletEditor({ label: bulletLabel, bullets, onChange }: { label: string; bullets: StructuredResumeBullet[]; onChange: (bullets: StructuredResumeBullet[]) => void }) {
+  return <div className="grid gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-700">{bulletLabel}</span><button type="button" className="text-sm font-medium text-brand-700" onClick={() => onChange([...bullets, { id: id('bullet'), text: '' }])}>Add bullet</button></div>{bullets.map((bullet, index) => <div key={bullet.id} className="grid grid-cols-[1fr_auto] gap-2"><textarea aria-label={`${bulletLabel} ${index + 1}`} className="input min-h-20 resize-y" value={bullet.text} onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))} /><RemoveButton onClick={() => onChange(bullets.filter((item) => item.id !== bullet.id))} /></div>)}</div>
+}
+
+function RemoveButton({ onClick }: { onClick: () => void }) {
+  return <button type="button" onClick={onClick} className="self-start rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50">Remove</button>
+}
+
+function label(value: string): string {
+  return value.replace(/_/g, ' ').replace(/^./, (character: string) => character.toUpperCase())
+}

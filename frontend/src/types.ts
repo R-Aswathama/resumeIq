@@ -115,3 +115,125 @@ export interface CompanyProfile {
   dimensions: string[]
   values: string[]
 }
+
+export type ResumeSection = 'summary' | 'education' | 'experience' | 'projects' | 'achievements' | 'skills'
+export type ProposalOperation = 'add' | 'replace' | 'remove'
+export type ProposalGrounding = 'source_grounded' | 'requires_evidence'
+export type ProposalDecisionState = 'pending' | 'applied' | 'edited' | 'rejected'
+
+export interface StructuredResumeLink {
+  id: string
+  label: string
+  url: string
+}
+
+export interface StructuredResumeContact {
+  full_name: string
+  email?: string | null
+  phone?: string | null
+  location?: string | null
+  links: StructuredResumeLink[]
+}
+
+export interface StructuredResumeBullet {
+  id: string
+  text: string
+}
+
+export interface StructuredResumeExperience {
+  id: string
+  organization: string
+  title: string
+  location?: string | null
+  start_date?: string | null
+  end_date?: string | null
+  bullets: StructuredResumeBullet[]
+}
+
+export interface StructuredResumeEducation {
+  id: string
+  institution: string
+  credential: string
+  location?: string | null
+  start_date?: string | null
+  end_date?: string | null
+  details: StructuredResumeBullet[]
+}
+
+export interface StructuredResumeProject {
+  id: string
+  name: string
+  summary?: string | null
+  links: StructuredResumeLink[]
+  technologies: string[]
+  bullets: StructuredResumeBullet[]
+}
+
+export interface StructuredResumeAchievement {
+  id: string
+  text: string
+  url?: string | null
+}
+
+export interface StructuredResumeSkillGroup {
+  id: string
+  label: string
+  skills: string[]
+}
+
+export interface StructuredResume {
+  schema_version: '1'
+  contact: StructuredResumeContact
+  summary?: string | null
+  education: StructuredResumeEducation[]
+  experience: StructuredResumeExperience[]
+  projects: StructuredResumeProject[]
+  achievements: StructuredResumeAchievement[]
+  skills: StructuredResumeSkillGroup[]
+  section_order: ResumeSection[]
+}
+
+export interface ResumeProposalTarget {
+  section: ResumeSection
+  entry_id?: string | null
+  item_id?: string | null
+  field_name: string
+}
+
+export interface ResumeProposal {
+  id: string
+  target: ResumeProposalTarget
+  operation: ProposalOperation
+  proposed_text?: string | null
+  original_text?: string | null
+  reason: string
+  grounding: ProposalGrounding
+  source_reference?: string | null
+  job_reference?: string | null
+}
+
+export interface ResumeProposalDecision {
+  proposal_id: string
+  state: ProposalDecisionState
+  edited_text?: string | null
+  evidence_note?: string | null
+  evidence_url?: string | null
+}
+
+export interface ResumeEditorDocument {
+  status: 'ready' | 'source_required'
+  report_id: string
+  template_version: string
+  version: number
+  source_data?: StructuredResume | null
+  document?: StructuredResume | null
+  proposals: ResumeProposal[]
+  decisions: ResumeProposalDecision[]
+}
+
+export interface ResumePdfResult {
+  blob: Blob
+  pageCount: 1 | 2
+  warning?: 'two_pages' | null
+  filename?: string | null
+}
