@@ -1,6 +1,7 @@
 """Owner-only structured resume editor endpoints."""
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 from urllib.parse import quote
@@ -14,17 +15,21 @@ from app.auth import CurrentAuthContext, require_csrf, require_current_auth_cont
 from app.config import settings
 from app.database import get_db
 from app.models import ResumeDocument
+from app.schemas.analysis import AnalysisResult
 from app.schemas.resume import (
     ManualResumeCreateRequest,
     ManualResumeSummary,
     ResumeContact,
     ResumeDocumentSaveRequest,
     ResumeEditorDocument,
+    ResumeJobGuidanceRequest,
     ResumePreviewRequest,
     ResumeRenderRequest,
     StructuredResume,
 )
 from app.ai import AnalysisInput, get_provider
+from app.services.analysis_service import run_analysis
+from app.services.jd_parser import JobDescriptionError, get_jd_text
 from app.services.renderer_client import RendererClientError, render_resume_pdf
 from app.services.ratelimit import rate_limit_analyze, rate_limit_resume_render
 from app.services.resume_document_service import (
@@ -161,6 +166,58 @@ def put_standalone_resume(
     stored = _standalone_resume_or_404(db, resume_id, context.user.id)
     updated = _save_or_http_error(db, stored, payload)
     return editor_document_response(None, updated)
+
+
+@router.post(
+    "/resumes/{resume_id}/job-guidance",
+    response_model=AnalysisResult,
+)
+async def get_standalone_resume_job_guidance(
+    resume_id: str,
+    payload: ResumeJobGuidanceRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _rate_limited: None = Depends(rate_limit_analyze),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> AnalysisResult:
+    require_csrf(request, context)
+    _standalone_resume_or_404(db, resume_id, context.user.id)
+    try:
+        job_description = get_jd_text(
+            payload.jd_text,
+            str(payload.jd_url) if payload.jd_url is not None else None,
+        )
+        result, _provider = await run_analysis(
+            resume_text=_resume_text_for_analysis(payload.document),
+            jd_text=job_description,
+            candidate_name=payload.document.contact.full_name,
+        )
+    except JobDescriptionError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Standalone resume job guidance failed resume_id=%s", resume_id)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not analyze this job right now. Please try again.",
+        ) from exc
+    return result
+
+
+def _resume_text_for_analysis(document: StructuredResume) -> str:
+    def compact(value):
+        if isinstance(value, dict):
+            result = {
+                key: compact(item)
+                for key, item in value.items()
+                if key not in {"id", "schema_version", "section_order"}
+            }
+            return {key: item for key, item in result.items() if item not in (None, "", [], {})}
+        if isinstance(value, list):
+            return [compact(item) for item in value]
+        return value
+
+    return json.dumps(compact(document.model_dump(mode="json")), ensure_ascii=False)
 
 
 @router.post("/resumes/{resume_id}/preview", response_class=Response)

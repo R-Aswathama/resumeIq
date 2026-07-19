@@ -6,6 +6,7 @@ import {
   downloadResumePdf,
   downloadManualResumePdf,
   getManualResume,
+  getManualResumeJobGuidance,
   getResumeDocument,
   previewManualResumePdf,
   previewResumePdf,
@@ -14,11 +15,13 @@ import {
   uploadResumeSource,
 } from '../api/client'
 import ProposalCard from '../components/ResumeEditor/ProposalCard'
+import JobGuidancePanel from '../components/ResumeEditor/JobGuidancePanel'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
 import type { EditorTab } from '../components/ResumeEditor/types'
 import { applyProposal, revertProposal, safeLocalFilename } from '../components/ResumeEditor/editorUtils'
 import type {
+  AnalysisResult,
   ResumeEditorDocument,
   ResumeProposal,
   ResumeProposalDecision,
@@ -59,6 +62,11 @@ export default function ResumeEditorPage() {
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [sourceLoading, setSourceLoading] = useState(false)
   const [sourceError, setSourceError] = useState<string | null>(null)
+  const [tailoringOpen, setTailoringOpen] = useState(false)
+  const [guidance, setGuidance] = useState<AnalysisResult | null>(null)
+  const [guidanceLoading, setGuidanceLoading] = useState(false)
+  const [guidanceError, setGuidanceError] = useState<string | null>(null)
+  const [guidanceSignature, setGuidanceSignature] = useState('')
 
   useEffect(() => {
     if (authLoading || !id || !user || !status?.resume_editor_available) {
@@ -254,6 +262,27 @@ export default function ResumeEditorPage() {
     }
   }
 
+  async function analyzeJob(source: { jdText?: string; jdUrl?: string }) {
+    if (!standalone || !id || !draft || guidanceLoading) return
+    setGuidanceLoading(true)
+    setGuidanceError(null)
+    try {
+      const result = await getManualResumeJobGuidance(id, draft, source)
+      setGuidance(result)
+      setGuidanceSignature(documentSignature(draft))
+    } catch (caught) {
+      setGuidanceError(caught instanceof Error ? caught.message : 'Could not analyze this job right now.')
+    } finally {
+      setGuidanceLoading(false)
+    }
+  }
+
+  function editGuidanceSection(section: EditorTab) {
+    setActiveTab(section)
+    setMobileView('edit')
+    setTailoringOpen(false)
+  }
+
   return (
     <div className="grid gap-5">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
@@ -270,6 +299,11 @@ export default function ResumeEditorPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-slate-500">{dirty ? 'Unsaved changes' : saveStatus === 'saved' ? 'Saved' : 'No unsaved changes'}</span>
+          {standalone && (
+            <button type="button" onClick={() => setTailoringOpen(true)} className="rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
+              {guidance ? 'View ATS guidance' : 'Tailor to a job'}
+            </button>
+          )}
           <button type="button" onClick={() => void save()} disabled={!dirty || !attested || saveStatus === 'saving'} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
             {saveStatus === 'saving' ? 'Saving...' : 'Save'}
           </button>
@@ -285,6 +319,17 @@ export default function ResumeEditorPage() {
           <span>PDF downloaded. Save this version to your account?</span>
           <button type="button" onClick={() => void save()} className="font-semibold underline">Save this version</button>
         </div>
+      )}
+      {standalone && tailoringOpen && (
+        <JobGuidancePanel
+          guidance={guidance}
+          loading={guidanceLoading}
+          error={guidanceError}
+          stale={Boolean(guidance && guidanceSignature !== documentSignature(draft))}
+          onAnalyze={(source) => void analyzeJob(source)}
+          onEditSection={editGuidanceSection}
+          onClose={() => setTailoringOpen(false)}
+        />
       )}
 
       <div className="flex gap-1 border-b border-slate-200 lg:hidden" role="tablist" aria-label="Editor view">
@@ -343,7 +388,23 @@ function upsertDecision(current: ResumeProposalDecision[], next: ResumeProposalD
 }
 
 function signature(document: StructuredResume, decisions: ResumeProposalDecision[]): string {
-  return JSON.stringify({ document, decisions })
+  return JSON.stringify(canonicalize({ document, decisions }))
+}
+
+function documentSignature(document: StructuredResume): string {
+  return JSON.stringify(canonicalize(document))
+}
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalize)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, item]) => [key, canonicalize(item)]),
+    )
+  }
+  return value
 }
 
 function moveSection(document: StructuredResume, section: Exclude<EditorTab, 'contact'>, offset: -1 | 1): StructuredResume {

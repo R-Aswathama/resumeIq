@@ -1,5 +1,6 @@
 import axios from 'axios'
 import type {
+  AnalysisResult,
   AnalysisResponse,
   CompanyProfile,
   CreatedReportShareLink,
@@ -220,6 +221,23 @@ export async function getManualResume(resumeId: string): Promise<ResumeEditorDoc
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Could not load the resume editor.'))
+  }
+}
+
+export async function getManualResumeJobGuidance(
+  resumeId: string,
+  document: StructuredResume,
+  source: { jdText?: string; jdUrl?: string },
+): Promise<AnalysisResult> {
+  try {
+    const { data } = await api.post<AnalysisResult>(`/resumes/${resumeId}/job-guidance`, {
+      document,
+      jd_text: source.jdText,
+      jd_url: source.jdUrl,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not analyze this job right now.'))
   }
 }
 

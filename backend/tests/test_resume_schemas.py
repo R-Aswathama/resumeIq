@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from app.schemas.resume import (
     ProposalDecisionState,
     ResumeDocumentSaveRequest,
+    ResumeJobGuidanceRequest,
     ResumeProposal,
     ResumeProposalDecision,
     StructuredResume,
@@ -127,3 +128,32 @@ def test_resume_contract_rejects_raw_latex_surface():
 
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         StructuredResume.model_validate(payload)
+
+
+def test_job_guidance_requires_exactly_one_description_source():
+    url_request = ResumeJobGuidanceRequest.model_validate(
+        {"document": _resume_payload(), "jd_url": "https://jobs.example.test/123"}
+    )
+    text_request = ResumeJobGuidanceRequest.model_validate(
+        {
+            "document": _resume_payload(),
+            "jd_text": "Example Corp needs a Python engineer for secure backend services.",
+        }
+    )
+
+    assert str(url_request.jd_url).startswith("https://jobs.example.test/123")
+    assert text_request.jd_text.startswith("Example Corp")
+    with pytest.raises(ValidationError, match="exactly one"):
+        ResumeJobGuidanceRequest.model_validate({"document": _resume_payload()})
+    with pytest.raises(ValidationError, match="exactly one"):
+        ResumeJobGuidanceRequest.model_validate(
+            {
+                "document": _resume_payload(),
+                "jd_text": "Example Corp needs a Python engineer for secure backend services.",
+                "jd_url": "https://jobs.example.test/123",
+            }
+        )
+    with pytest.raises(ValidationError):
+        ResumeJobGuidanceRequest.model_validate(
+            {"document": _resume_payload(), "jd_text": "x" * 50_001}
+        )

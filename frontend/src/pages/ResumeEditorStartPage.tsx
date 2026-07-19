@@ -88,7 +88,7 @@ export default function ResumeEditorStartPage() {
         <div>
           <div className="text-sm font-semibold text-brand-700">RESUME EDITOR</div>
           <h1 className="mt-1 text-3xl font-bold text-slate-900">Build or improve your resume</h1>
-          <p className="mt-2 text-slate-600">Start with a blank template or continue from a readiness report.</p>
+          <p className="mt-2 text-slate-600">Start with a blank template, tailor it to a job link, or continue from a readiness report.</p>
         </div>
         <Link to="/#analyze" className="text-sm font-semibold text-brand-700 hover:text-brand-800">Analyze an existing resume</Link>
       </div>

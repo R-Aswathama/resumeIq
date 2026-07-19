@@ -91,7 +91,7 @@ export default function HomePage() {
                 then edit every section beside an exact PDF preview.
               </p>
               <ul className="mt-6 grid gap-3 text-sm text-slate-200 sm:grid-cols-3">
-                <li className="border-l-2 border-emerald-400 pl-3">Approve truthful suggestions</li>
+                <li className="border-l-2 border-emerald-400 pl-3">Review ATS suggestions from a job link</li>
                 <li className="border-l-2 border-cyan-400 pl-3">Edit with exact PDF preview</li>
                 <li className="border-l-2 border-amber-400 pl-3">Save and download securely</li>
               </ul>

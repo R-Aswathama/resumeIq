@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   downloadResumePdf: vi.fn(),
   downloadManualResumePdf: vi.fn(),
   getManualResume: vi.fn(),
+  getManualResumeJobGuidance: vi.fn(),
   uploadResumeSource: vi.fn(),
   previewManualResumePdf: vi.fn(),
   saveManualResume: vi.fn(),
@@ -122,6 +123,7 @@ describe('ResumeEditorPage', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tailor to a job' })).not.toBeInTheDocument()
     const save = screen.getByRole('button', { name: 'Save' })
     expect(save).toBeDisabled()
 
@@ -218,5 +220,61 @@ describe('ResumeEditorPage', () => {
     ))
     expect(mocks.previewResumePdf).not.toHaveBeenCalled()
     expect(mocks.downloadResumePdf).not.toHaveBeenCalled()
+  })
+
+  it('analyzes a job link and routes guidance to the right manual editor section', async () => {
+    mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1', report_id: null }))
+    mocks.getManualResumeJobGuidance.mockResolvedValue({
+      candidate_name: 'Jane Doe',
+      target_company: 'Example Corp',
+      target_role: 'Backend Engineer',
+      resume_score: 70,
+      ats_score: 62,
+      experience_match: 64,
+      overall_match: 65,
+      interview_probability: 60,
+      interview_risk: 'Medium',
+      referral_ready: false,
+      referral_recommendation: 'Not Yet',
+      referral_reason: 'The draft needs more role-specific evidence.',
+      strengths: ['Python'],
+      missing_skills: ['Kubernetes', 'PostgreSQL'],
+      missing_projects: [],
+      bullet_improvements: [],
+      resume_additions: [{
+        section: 'Skills',
+        add: 'Add Kubernetes only if you have used it.',
+        reason: 'The job description explicitly requests Kubernetes.',
+      }],
+      roadmap: [],
+      interview_questions: [],
+      company_scoring: null,
+      interview_prep: null,
+      summary: 'The current draft partially matches the role.',
+    })
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByRole('button', { name: 'Tailor to a job' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Tailor to a job' }))
+    fireEvent.change(screen.getByLabelText('Job description'), {
+      target: { value: 'https://careers.example.com/backend-engineer' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze ATS fit' }))
+
+    await waitFor(() => expect(mocks.getManualResumeJobGuidance).toHaveBeenCalledWith(
+      'resume-1',
+      expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Jane Doe' }) }),
+      { jdUrl: 'https://careers.example.com/backend-engineer' },
+    ))
+    expect(await screen.findByText('62%')).toBeInTheDocument()
+    expect(screen.getByText('Backend Engineer · Example Corp')).toBeInTheDocument()
+    expect(screen.getByText('Add Kubernetes only if you have used it.')).toBeInTheDocument()
+    expect(screen.getByText('Add a skill only when it reflects your real experience.')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Q. Doe' } })
+    expect(screen.getByText(/draft changed after this analysis/i)).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit Skills' })[0])
+    expect(screen.getByRole('heading', { name: 'Skills' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Tailor this resume to a job' })).not.toBeInTheDocument()
   })
 })
