@@ -12,6 +12,7 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const search = new URLSearchParams(location.search)
   const nextPath = safeNextPath(search.get('next'))
+  const editorIntent = nextPath === '/resume-editor'
   const signInFailed = search.get('auth_error') === 'sign-in-failed'
   const failureReason = search.get('auth_reason')
 
@@ -41,16 +42,25 @@ export default function LoginPage() {
 
   return (
     <section className="mx-auto max-w-lg py-12 text-center">
-      <h1 className="text-2xl font-semibold text-slate-900">Sign in to ResumeIQ</h1>
-      <p className="mt-3 text-slate-600">Keep your reports private and available from your account.</p>
+      <h1 className="text-2xl font-semibold text-slate-900">
+        {editorIntent ? 'Sign in to improve your resume' : 'Sign in to ResumeIQ'}
+      </h1>
+      <p className="mt-3 text-slate-600">
+        {editorIntent
+          ? 'Resume editing is private, so your source resume and saved versions stay with your account.'
+          : 'Keep your reports private and available from your account.'}
+      </p>
       <div className="mx-auto mt-5 max-w-md rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-left">
         <h2 className="text-sm font-semibold text-slate-900">Why sign in?</h2>
         <ul className="mt-3 space-y-2 text-sm text-slate-600">
           <li>Save your readiness reports to your account.</li>
           <li>Revisit your report history from any signed-in session.</li>
           <li>Create secure share links for mentors and referrers.</li>
+          {status?.resume_editor_available && <li>Edit your resume beside an exact PDF preview.</li>}
         </ul>
-        <p className="mt-4 text-xs text-slate-500">Coming soon: edit saved resume content and download improved versions from your account.</p>
+        {status?.resume_editor_available && (
+          <p className="mt-4 text-xs text-slate-500">AI changes stay as suggestions until you review and apply them.</p>
+        )}
       </div>
       {signInFailed && (
         <p className="mx-auto mt-4 max-w-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">

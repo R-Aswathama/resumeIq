@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import AnalyzeForm from '../components/AnalyzeForm'
 import { useAuth } from '../auth/AuthContext'
 
@@ -29,17 +30,20 @@ const ACCESS_SECTIONS = [
     ],
   },
   {
-    title: 'Coming soon',
+    title: 'Private by design',
     tone: 'border-slate-200 bg-slate-50',
     items: [
-      'Edit and refine saved resume content inside your account.',
-      'Download improved versions after review and iteration.',
+      'Review AI changes before they enter your resume.',
+      'Generated PDF files are delivered to you, not stored.',
     ],
   },
 ]
 
 export default function HomePage() {
-  const { user } = useAuth()
+  const { user, status } = useAuth()
+  const editorPath = user
+    ? '/resume-editor'
+    : `/login?next=${encodeURIComponent('/resume-editor')}`
 
   return (
     <div className="grid gap-12">
@@ -55,6 +59,14 @@ export default function HomePage() {
             ResumeIQ analyzes your resume against a specific job description and tells you exactly what to improve —
             scores, missing skills, a learning roadmap, company fit, and an interview-prep briefing built from your own resume.
           </p>
+          {status?.resume_editor_available && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Link to={editorPath} className="btn-primary">
+                Improve my resume <span aria-hidden="true">→</span>
+              </Link>
+              {!user && <span className="text-sm text-slate-500">Private account required</span>}
+            </div>
+          )}
           <div className="flex flex-wrap gap-6 text-sm text-slate-500">
             <div><span className="text-2xl font-bold text-slate-900">10+</span><br />readiness signals</div>
             <div><span className="text-2xl font-bold text-slate-900">5</span><br />company profiles</div>
@@ -65,6 +77,68 @@ export default function HomePage() {
           <AnalyzeForm />
         </div>
       </section>
+
+      {status?.resume_editor_available && (
+        <section id="resume-editor" className="overflow-hidden rounded-lg border border-slate-800 bg-slate-900 text-white">
+          <div className="grid items-center gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,0.8fr)] lg:p-10">
+            <div className="max-w-2xl">
+              <div className="text-sm font-semibold text-emerald-300">NEW · RESUME EDITOR</div>
+              <h2 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">
+                Turn your readiness report into a stronger resume.
+              </h2>
+              <p className="mt-4 text-base leading-7 text-slate-300">
+                Choose evidence-backed improvements, edit every section beside an exact PDF preview,
+                and download a polished resume under your own name.
+              </p>
+              <ul className="mt-6 grid gap-3 text-sm text-slate-200 sm:grid-cols-3">
+                <li className="border-l-2 border-emerald-400 pl-3">Approve truthful suggestions</li>
+                <li className="border-l-2 border-cyan-400 pl-3">Edit with exact PDF preview</li>
+                <li className="border-l-2 border-amber-400 pl-3">Save and download securely</li>
+              </ul>
+              <Link to={editorPath} className="mt-7 inline-flex items-center justify-center rounded-lg bg-white px-5 py-3 font-semibold text-slate-900 transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-300 focus:ring-offset-2 focus:ring-offset-slate-900">
+                {user ? 'Choose a report to improve' : 'Sign in to use Resume Editor'}
+                <span className="ml-2" aria-hidden="true">→</span>
+              </Link>
+            </div>
+
+            <div className="relative mx-auto w-full max-w-md" aria-hidden="true">
+              <div className="absolute -inset-3 rounded-lg border border-emerald-400/20" />
+              <div className="relative grid min-h-80 grid-cols-[minmax(0,1fr)_7rem] overflow-hidden rounded-lg border border-slate-600 bg-slate-800 shadow-2xl sm:grid-cols-[minmax(0,1fr)_9rem]">
+                <div className="m-4 bg-white p-5 text-slate-800 shadow-lg">
+                  <div className="mx-auto h-3 w-28 max-w-full bg-slate-900" />
+                  <div className="mx-auto mt-2 h-1.5 w-40 max-w-full bg-slate-300" />
+                  <div className="mt-6 h-2 w-20 bg-slate-800" />
+                  <div className="mt-2 h-px bg-slate-300" />
+                  <div className="mt-3 space-y-2">
+                    <div className="h-1.5 w-full bg-slate-300" />
+                    <div className="h-1.5 w-11/12 bg-slate-300" />
+                    <div className="h-1.5 w-4/5 bg-slate-300" />
+                  </div>
+                  <div className="mt-6 h-2 w-24 bg-slate-800" />
+                  <div className="mt-2 h-px bg-slate-300" />
+                  <div className="mt-3 space-y-2">
+                    <div className="h-1.5 w-full bg-slate-300" />
+                    <div className="h-1.5 w-5/6 bg-slate-300" />
+                  </div>
+                </div>
+                <div className="border-l border-slate-600 bg-slate-900 p-3">
+                  <div className="text-[10px] font-semibold uppercase text-slate-400">Suggestions</div>
+                  <div className="mt-3 rounded border border-emerald-500/40 bg-emerald-400/10 p-2">
+                    <div className="text-[9px] font-semibold text-emerald-300">SUPPORTED</div>
+                    <div className="mt-2 h-1 w-full bg-slate-500" />
+                    <div className="mt-1 h-1 w-4/5 bg-slate-500" />
+                  </div>
+                  <div className="mt-3 rounded border border-amber-500/40 bg-amber-400/10 p-2">
+                    <div className="text-[9px] font-semibold text-amber-300">CONFIRM</div>
+                    <div className="mt-2 h-1 w-full bg-slate-500" />
+                    <div className="mt-1 h-1 w-3/4 bg-slate-500" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {!user && (
         <section className="grid gap-4">

@@ -62,22 +62,25 @@ export default function ReportsPage() {
       {!reportsLoading && !error && reports.length > 0 && (
         <div className="divide-y divide-slate-200">
           {reports.map((report) => (
-            <Link
-              key={report.id}
-              to={`/report/${report.id}`}
-              className="flex items-center justify-between gap-4 py-5 transition hover:bg-slate-50"
-            >
-              <div className="min-w-0">
+            <div key={report.id} className="-mx-3 flex flex-wrap items-center justify-between gap-4 px-3 py-5 transition hover:bg-slate-50">
+              <Link to={`/report/${report.id}`} className="min-w-0 flex-1 hover:text-brand-700">
                 <div className="truncate font-medium text-slate-900">{reportLabel(report)}</div>
                 <div className="mt-1 text-sm text-slate-500">
                   {new Date(report.created_at).toLocaleDateString()}
                   {report.target_company ? ` · ${report.target_company}` : ''}
                 </div>
+              </Link>
+              <div className="flex shrink-0 items-center gap-3">
+                {report.overall_match !== null && report.overall_match !== undefined && (
+                  <div className="text-sm font-semibold text-brand-700">{report.overall_match}% match</div>
+                )}
+                {status?.resume_editor_available && (
+                  <Link to={`/report/${report.id}/resume`} className="rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
+                    Improve resume
+                  </Link>
+                )}
               </div>
-              {report.overall_match !== null && report.overall_match !== undefined && (
-                <div className="shrink-0 text-sm font-semibold text-brand-700">{report.overall_match}% match</div>
-              )}
-            </Link>
+            </div>
           ))}
         </div>
       )}

@@ -25,9 +25,11 @@ export default function TransientReviewPage() {
         {status?.sign_in_available && (
           <>
             <button type="button" onClick={() => signIn('/')} className="font-semibold text-brand-800 underline underline-offset-2">
-              Sign in to save it and keep a private report history.
+              Sign in, then run a private analysis to save and improve your resume.
             </button>{' '}
-            <span className="text-brand-800/80">Editing and downloads are coming next.</span>
+            {status?.resume_editor_available && (
+              <span className="text-brand-800/80">You will also unlock the exact PDF editor and download.</span>
+            )}
           </>
         )}
       </div>

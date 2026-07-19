@@ -9,6 +9,7 @@ import ReportsPage from './pages/ReportsPage'
 import AccountPage from './pages/AccountPage'
 
 const ReportPage = lazy(() => import('./pages/ReportPage'))
+const ResumeEditorStartPage = lazy(() => import('./pages/ResumeEditorStartPage'))
 const ResumeEditorPage = lazy(() => import('./pages/ResumeEditorPage'))
 const SharedReportPage = lazy(() => import('./pages/SharedReportPage'))
 const TransientReviewPage = lazy(() => import('./pages/TransientReviewPage'))
@@ -35,6 +36,7 @@ function AppLayout() {
             <Route path="/account" element={<AccountPage />} />
             <Route path="/review" element={<TransientReviewPage />} />
             <Route path="/report/:id" element={<ReportPage />} />
+            <Route path="/resume-editor" element={<ResumeEditorStartPage />} />
             <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
             <Route path="/share/:token" element={<SharedReportPage />} />
             <Route path="*" element={<HomePage />} />
