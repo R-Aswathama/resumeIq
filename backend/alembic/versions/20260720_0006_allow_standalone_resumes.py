@@ -17,12 +17,12 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.alter_column(
-        "resume_documents",
-        "analysis_id",
-        existing_type=sa.String(length=32),
-        nullable=True,
-    )
+    with op.batch_alter_table("resume_documents") as batch_op:
+        batch_op.alter_column(
+            "analysis_id",
+            existing_type=sa.String(length=32),
+            nullable=True,
+        )
 
 
 def downgrade() -> None:
@@ -33,9 +33,9 @@ def downgrade() -> None:
         raise RuntimeError(
             "Cannot downgrade while standalone resumes exist; export or remove them first."
         )
-    op.alter_column(
-        "resume_documents",
-        "analysis_id",
-        existing_type=sa.String(length=32),
-        nullable=False,
-    )
+    with op.batch_alter_table("resume_documents") as batch_op:
+        batch_op.alter_column(
+            "analysis_id",
+            existing_type=sa.String(length=32),
+            nullable=False,
+        )
