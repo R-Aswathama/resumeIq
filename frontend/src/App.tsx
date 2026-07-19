@@ -20,10 +20,11 @@ function AppLayout() {
   const { user } = useAuth()
   const location = useLocation()
   const isReportPage = useMatch('/report/:id') !== null
+  const isSharedReportPage = useMatch('/share/:token') !== null
   const isReportResumeEditorPage = useMatch('/report/:id/resume') !== null
   const isStandaloneResumeEditorPage = useMatch('/resume/:id') !== null
   const isResumeEditorPage = isReportResumeEditorPage || isStandaloneResumeEditorPage
-  const isFocusedUtilityPage = ['/login', '/resume-editor', '/reports', '/account'].includes(location.pathname)
+  const isFocusedUtilityPage = ['/login', '/review', '/resume-editor', '/reports', '/account'].includes(location.pathname)
 
   useEffect(() => {
     if (!location.hash) return
@@ -57,7 +58,7 @@ function AppLayout() {
           </Routes>
         </Suspense>
       </main>
-      <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isResumeEditorPage} />
+      <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isSharedReportPage || isResumeEditorPage} />
     </div>
   )
 }
