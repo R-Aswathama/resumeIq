@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Nav from './Nav'
 
 const auth = vi.hoisted(() => ({
@@ -16,13 +16,24 @@ const auth = vi.hoisted(() => ({
 
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 
+function LocationProbe() {
+  const location = useLocation()
+  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>
+}
+
 function renderNav(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Nav />
+      <LocationProbe />
     </MemoryRouter>,
   )
 }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  auth.logout.mockResolvedValue(undefined)
+})
 
 describe('Nav', () => {
   it('does not offer a recursive sign-in action on the login page', () => {
@@ -40,5 +51,26 @@ describe('Nav', () => {
     expect(screen.getByRole('link', { name: 'My resumes' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getAllByRole('link', { name: 'My reports' })).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: 'My reports' })[0]).toHaveAttribute('href', '/reports')
+  })
+
+  it('replaces a private route with home after sign-out', async () => {
+    auth.user = { id: 'user-1' }
+    renderNav('/report/private-report')
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[0])
+
+    await waitFor(() => expect(auth.logout).toHaveBeenCalledOnce())
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/'))
+  })
+
+  it('stays on the current route and shows an error when sign-out fails', async () => {
+    auth.user = { id: 'user-1' }
+    auth.logout.mockRejectedValueOnce(new Error('Could not sign out.'))
+    renderNav('/reports')
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[0])
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out.')
+    expect(screen.getByTestId('location')).toHaveTextContent('/reports')
   })
 })

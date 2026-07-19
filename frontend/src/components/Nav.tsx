@@ -1,9 +1,13 @@
-import { Link, useLocation } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 
 export default function Nav() {
   const { user, status, loading, logout } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
+  const [signingOut, setSigningOut] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
   const onLoginPage = location.pathname === '/login'
   const nextPath = onLoginPage ? '/' : `${location.pathname}${location.search}`
   const resumeActive = location.pathname === '/resume-editor'
@@ -12,6 +16,19 @@ export default function Nav() {
   const reportsActive = location.pathname === '/reports'
     || (/^\/report\/[^/]+$/.test(location.pathname) && !resumeActive)
   const accountActive = location.pathname === '/account'
+
+  async function handleLogout() {
+    if (signingOut) return
+    setSigningOut(true)
+    setLogoutError(null)
+    try {
+      await logout()
+      navigate('/', { replace: true })
+    } catch (caught) {
+      setLogoutError(caught instanceof Error ? caught.message : 'Could not sign out.')
+      setSigningOut(false)
+    }
+  }
 
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur">
@@ -53,8 +70,8 @@ export default function Nav() {
             </Link>
           )}
           {!loading && user && (
-            <button type="button" onClick={() => void logout()} className="hidden text-sm font-medium text-slate-700 hover:text-slate-900 sm:inline">
-              Sign out
+            <button type="button" onClick={() => void handleLogout()} disabled={signingOut} className="hidden text-sm font-medium text-slate-700 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60 sm:inline">
+              {signingOut ? 'Signing out...' : 'Sign out'}
             </button>
           )}
           {!loading && user && (
@@ -68,14 +85,19 @@ export default function Nav() {
               <div className="absolute right-0 mt-2 grid w-40 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg">
                 <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`px-4 py-2 hover:bg-slate-50 ${reportsActive ? 'bg-brand-50 font-semibold text-brand-700' : 'text-slate-700'}`}>My reports</Link>
                 <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`px-4 py-2 hover:bg-slate-50 ${accountActive ? 'bg-brand-50 font-semibold text-brand-700' : 'text-slate-700'}`}>Account</Link>
-                <button type="button" onClick={() => void logout()} className="px-4 py-2 text-left text-slate-700 hover:bg-slate-50">
-                  Sign out
+                <button type="button" onClick={() => void handleLogout()} disabled={signingOut} className="px-4 py-2 text-left text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60">
+                  {signingOut ? 'Signing out...' : 'Sign out'}
                 </button>
               </div>
             </details>
           )}
         </nav>
       </div>
+      {logoutError && (
+        <div className="border-t border-rose-200 bg-rose-50 px-4 py-2 text-center text-sm text-rose-800" role="alert">
+          {logoutError}
+        </div>
+      )}
     </header>
   )
 }
