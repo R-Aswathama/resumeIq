@@ -76,7 +76,7 @@ export default function ResumeEditorStartPage() {
           then save and download it securely.
         </p>
         <button type="button" className="btn-primary mt-7" onClick={() => signIn('/resume-editor')}>
-          Continue securely
+          Continue to sign in
         </button>
       </section>
     )
@@ -93,7 +93,7 @@ export default function ResumeEditorStartPage() {
         <Link to="/#analyze" className="text-sm font-semibold text-brand-700 hover:text-brand-800">Analyze an existing resume</Link>
       </div>
 
-      {reportsLoading && <div className="py-12 text-slate-500">Loading your reports...</div>}
+      {reportsLoading && <div className="py-12 text-slate-500">Loading your workspace...</div>}
       {error && <div className="mt-6 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
       {!reportsLoading && (
         <form className="mt-7 grid gap-5 border border-brand-200 bg-brand-50 p-5 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,0.7fr)] sm:items-end sm:p-6" onSubmit={(event) => void createFromScratch(event)}>

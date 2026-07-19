@@ -51,13 +51,17 @@ export default function ReportsPage() {
           <h1 className="text-2xl font-semibold text-slate-900">Your reports</h1>
           <p className="mt-1 text-slate-600">Private readiness reports created from your account.</p>
         </div>
-        <Link to="/" className="btn-primary">New analysis</Link>
+        <Link to="/#analyze" className="btn-primary">New analysis</Link>
       </div>
 
       {reportsLoading && <div className="py-12 text-slate-500">Loading your reports…</div>}
       {error && <div className="mt-6 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
       {!reportsLoading && !error && reports.length === 0 && (
-        <div className="py-12 text-slate-600">Your first private report will appear here after an analysis.</div>
+        <div className="py-12">
+          <h2 className="font-semibold text-slate-900">No reports yet</h2>
+          <p className="mt-2 text-slate-600">Analyze a resume against a job description to create your first private report.</p>
+          <Link to="/#analyze" className="mt-5 inline-flex font-semibold text-brand-700 hover:text-brand-800">Run an analysis →</Link>
+        </div>
       )}
       {!reportsLoading && !error && reports.length > 0 && (
         <div className="divide-y divide-slate-200">

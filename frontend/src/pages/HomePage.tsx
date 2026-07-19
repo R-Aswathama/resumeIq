@@ -8,7 +8,7 @@ const FEATURES = [
   { icon: '🏢', title: 'Company-specific fit', body: 'Fit scored for the company in your job post — with deep profiles for Microsoft, Google, Amazon, Meta & Netflix.' },
   { icon: '🗺️', title: 'Learning roadmap', body: 'Each gap mapped to a resource, time estimate, and the match points you gain.' },
   { icon: '🧭', title: 'Interview prep briefing', body: 'Company & role research, the topics to focus on, a practice plan, and questions from your resume.' },
-  { icon: '🔗', title: 'Shareable report', body: 'Every analysis gets a link you can send to a referrer or mentor — valid for 24 hours.' },
+  { icon: '🔗', title: 'Share when you choose', body: 'Create a secure 24-hour link for a mentor or referrer from a private saved report.' },
 ]
 
 const ACCESS_SECTIONS = [
@@ -41,6 +41,7 @@ const ACCESS_SECTIONS = [
 
 export default function HomePage() {
   const { user, status } = useAuth()
+  const firstName = user?.display_name?.trim().split(/\s+/)[0]
   const editorPath = user
     ? '/resume-editor'
     : `/login?next=${encodeURIComponent('/resume-editor')}`
@@ -50,35 +51,55 @@ export default function HomePage() {
       <section className="grid items-center gap-8 lg:grid-cols-2">
         <div className="grid gap-5">
           <span className="w-fit rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-sm text-brand-700">
-            Interview &amp; Referral Readiness
+            {user ? 'YOUR WORKSPACE' : 'Interview & Referral Readiness'}
           </span>
           <h1 className="text-4xl font-bold leading-tight text-slate-900 sm:text-5xl">
-            Increase your <span className="text-brand-600">interview chances.</span>
+            {user ? (
+              <>Welcome back{firstName ? `, ${firstName}` : ''}.</>
+            ) : (
+              <>Increase your <span className="text-brand-600">interview chances.</span></>
+            )}
           </h1>
           <p className="text-lg text-slate-600">
-            ResumeIQ analyzes your resume against a specific job description and tells you exactly what to improve —
-            scores, missing skills, a learning roadmap, company fit, and an interview-prep briefing built from your own resume.
+            {user
+              ? 'Start a new role analysis, continue a saved resume, or revisit the reports already in your account.'
+              : 'ResumeIQ analyzes your resume against a specific job description and tells you exactly what to improve — scores, missing skills, a learning roadmap, company fit, and interview preparation built from your own resume.'}
           </p>
           {status?.resume_editor_available && (
             <div className="flex flex-wrap items-center gap-3">
               <Link to={editorPath} className="btn-primary">
-                Improve my resume <span aria-hidden="true">→</span>
+                {user ? 'Open my resumes' : 'Improve my resume'} <span aria-hidden="true">→</span>
               </Link>
-              {!user && <span className="text-sm text-slate-500">Private account required</span>}
+              {user ? (
+                <Link to="/reports" className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50">
+                  View reports
+                </Link>
+              ) : (
+                <span className="text-sm text-slate-500">Sign in to save and edit</span>
+              )}
             </div>
           )}
-          <div className="flex flex-wrap gap-6 text-sm text-slate-500">
-            <div><span className="text-2xl font-bold text-slate-900">10+</span><br />readiness signals</div>
-            <div><span className="text-2xl font-bold text-slate-900">5</span><br />company profiles</div>
-            <div><span className="text-2xl font-bold text-slate-900">1</span><br />shareable report</div>
-          </div>
+          {!user && (
+            <div className="flex flex-wrap gap-6 text-sm text-slate-500">
+              <div><span className="text-2xl font-bold text-slate-900">10+</span><br />readiness signals</div>
+              <div><span className="text-2xl font-bold text-slate-900">5</span><br />company profiles</div>
+              <div><span className="text-2xl font-bold text-slate-900">1</span><br />actionable report</div>
+            </div>
+          )}
         </div>
         <div id="analyze">
+          {user && (
+            <div className="mb-4">
+              <div className="text-xs font-semibold text-brand-700">NEW ROLE</div>
+              <h2 className="mt-1 text-xl font-bold text-slate-900">Analyze a resume for a job</h2>
+              <p className="mt-1 text-sm text-slate-600">Upload a resume and paste the job description or link.</p>
+            </div>
+          )}
           <AnalyzeForm />
         </div>
       </section>
 
-      {status?.resume_editor_available && (
+      {!user && status?.resume_editor_available && (
         <section id="resume-editor" className="overflow-hidden rounded-lg border border-slate-800 bg-slate-900 text-white">
           <div className="grid items-center gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,0.8fr)] lg:p-10">
             <div className="max-w-2xl">
@@ -161,22 +182,23 @@ export default function HomePage() {
         </section>
       )}
 
-      <section className="grid gap-4">
-        <h2 className="text-center text-2xl font-semibold text-slate-900">Why not just ask ChatGPT?</h2>
-        <p className="mx-auto max-w-2xl text-center text-slate-500">
-          Because a chatbot gives you a paragraph. ResumeIQ gives you a structured, shareable readiness workflow —
-          scores you can track, gaps you can close, and questions you can practice.
-        </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="card p-5">
-              <div className="text-2xl">{f.icon}</div>
-              <h3 className="mt-2 font-semibold text-slate-900">{f.title}</h3>
-              <p className="mt-1 text-sm text-slate-600">{f.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      {!user && (
+        <section className="grid gap-4">
+          <h2 className="text-center text-2xl font-semibold text-slate-900">From advice to an actionable plan</h2>
+          <p className="mx-auto max-w-2xl text-center text-slate-500">
+            ResumeIQ turns a resume and job description into structured signals you can review, act on, and share securely.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((f) => (
+              <div key={f.title} className="card p-5">
+                <div className="text-2xl">{f.icon}</div>
+                <h3 className="mt-2 font-semibold text-slate-900">{f.title}</h3>
+                <p className="mt-1 text-sm text-slate-600">{f.body}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

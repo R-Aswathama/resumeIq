@@ -1,12 +1,14 @@
-import { Suspense, lazy } from 'react'
-import { Route, Routes, useMatch } from 'react-router-dom'
+import { Suspense, lazy, useEffect } from 'react'
+import { Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
+import { useAuth } from './auth/AuthContext'
 import Nav from './components/Nav'
 import Footer from './components/Footer'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import ReportsPage from './pages/ReportsPage'
 import AccountPage from './pages/AccountPage'
+import NotFoundPage from './pages/NotFoundPage'
 
 const ReportPage = lazy(() => import('./pages/ReportPage'))
 const ResumeEditorStartPage = lazy(() => import('./pages/ResumeEditorStartPage'))
@@ -15,10 +17,19 @@ const SharedReportPage = lazy(() => import('./pages/SharedReportPage'))
 const TransientReviewPage = lazy(() => import('./pages/TransientReviewPage'))
 
 function AppLayout() {
+  const { user } = useAuth()
+  const location = useLocation()
   const isReportPage = useMatch('/report/:id') !== null
   const isReportResumeEditorPage = useMatch('/report/:id/resume') !== null
   const isStandaloneResumeEditorPage = useMatch('/resume/:id') !== null
   const isResumeEditorPage = isReportResumeEditorPage || isStandaloneResumeEditorPage
+  const isFocusedUtilityPage = ['/login', '/resume-editor', '/reports', '/account'].includes(location.pathname)
+
+  useEffect(() => {
+    if (!location.hash) return
+    const id = decodeURIComponent(location.hash.slice(1))
+    window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }, [location.hash, location.pathname])
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -42,11 +53,11 @@ function AppLayout() {
             <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
             <Route path="/resume/:id" element={<ResumeEditorPage />} />
             <Route path="/share/:token" element={<SharedReportPage />} />
-            <Route path="*" element={<HomePage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
       </main>
-      <Footer compact={isReportPage || isResumeEditorPage} />
+      <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isResumeEditorPage} />
     </div>
   )
 }

@@ -43,14 +43,14 @@ export default function AccountPage() {
       <p className="mt-2 text-slate-600">Signed in as {user.email ?? user.display_name ?? 'your ResumeIQ account'}.</p>
 
       <div className="mt-8 border border-rose-200 bg-rose-50 p-5">
-        <h2 className="font-semibold text-rose-900">Delete your account and reports</h2>
-        <p className="mt-2 text-sm text-rose-800">This permanently deletes your owned reports, active share links, and active sessions. This cannot be undone.</p>
+        <h2 className="font-semibold text-rose-900">Delete your account and private data</h2>
+        <p className="mt-2 text-sm text-rose-800">This permanently deletes your saved resumes, readiness reports, active share links, and signed-in sessions. This cannot be undone.</p>
         <label className="mt-4 flex items-start gap-3 text-sm text-rose-900">
           <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="mt-0.5" />
-          <span>I understand that my account and private report history will be permanently deleted.</span>
+          <span>I understand that my account, saved resumes, and private report history will be permanently deleted.</span>
         </label>
         {error && <p className="mt-3 text-sm text-rose-700">{error}</p>}
-        <button type="button" disabled={!confirmed || submitting} onClick={() => void onDelete()} className="mt-5 rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" disabled={!confirmed || submitting} onClick={() => void onDelete()} className="mt-5 rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50">
           {submitting ? 'Deleting account…' : 'Delete account'}
         </button>
       </div>

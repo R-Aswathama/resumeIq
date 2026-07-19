@@ -94,7 +94,7 @@ describe('ResumeEditorStartPage', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: 'Sign in to improve your resume' })).toBeInTheDocument()
-    screen.getByRole('button', { name: 'Continue securely' }).click()
+    screen.getByRole('button', { name: 'Continue to sign in' }).click()
     expect(mocks.signIn).toHaveBeenCalledWith('/resume-editor')
   })
 })

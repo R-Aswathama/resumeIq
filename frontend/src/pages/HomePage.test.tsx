@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import HomePage from './HomePage'
 
 const auth = vi.hoisted(() => ({
-  user: null as { id: string } | null,
+  user: null as { id: string; display_name?: string | null } | null,
   status: {
     sign_in_available: true,
     enforcement_mode: 'observe' as const,
@@ -36,10 +36,13 @@ describe('HomePage resume editor discovery', () => {
   })
 
   it('sends signed-in users to the report chooser', () => {
-    auth.user = { id: 'user-1' }
+    auth.user = { id: 'user-1', display_name: 'Jane Doe' }
     renderPage()
 
-    expect(screen.getByRole('link', { name: /Improve my resume/ })).toHaveAttribute('href', '/resume-editor')
-    expect(screen.getByRole('link', { name: /Open Resume Editor/ })).toHaveAttribute('href', '/resume-editor')
+    expect(screen.getByRole('heading', { name: 'Welcome back, Jane.' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Open my resumes/ })).toHaveAttribute('href', '/resume-editor')
+    expect(screen.getByRole('link', { name: 'View reports' })).toHaveAttribute('href', '/reports')
+    expect(screen.queryByRole('heading', { name: 'Build a strong resume, with or without a starting file.' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'From advice to an actionable plan' })).not.toBeInTheDocument()
   })
 })
