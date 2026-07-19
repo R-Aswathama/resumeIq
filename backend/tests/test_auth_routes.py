@@ -224,6 +224,9 @@ def test_callback_logs_safe_failure_without_authorization_code(monkeypatch):
         response = client.get("/api/auth/callback?code=do-not-log-this&state=test", follow_redirects=False)
 
     assert response.status_code == 303
-    assert response.headers["location"] == "/login?auth_error=sign-in-failed"
-    assert warnings == ["Hosted sign-in callback rejected: Hosted identity token is expired."]
+    assert response.headers["location"] == "/login?auth_error=sign-in-failed&auth_reason=identity_token"
+    assert warnings == [
+        "Hosted sign-in callback rejected: reason=identity_token has_transaction_cookie=True "
+        "message=Hosted identity token is expired."
+    ]
     assert "do-not-log-this" not in warnings[0]

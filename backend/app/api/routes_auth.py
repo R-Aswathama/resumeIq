@@ -55,6 +55,13 @@ def login(
     except OidcConfigurationError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Sign-in is not configured.") from exc
 
+    logger.info(
+        "Hosted sign-in started: transaction_id=%s has_browser_binding=%s return_path=%s",
+        started.transaction_id,
+        bool(browser_binding),
+        next or "/",
+    )
+
     db.commit()
     response = RedirectResponse(started.authorization_url, status_code=status.HTTP_302_FOUND)
     response.set_cookie(
@@ -135,11 +142,20 @@ async def callback(request: Request, db: Session = Depends(get_db)) -> Response:
             auth_response=auth_response,
         )
     except (OidcConfigurationError, OidcAuthenticationError) as exc:
+        reason = _auth_failure_reason(exc)
         # The browser gets a generic failure while operators retain a safe
         # category/message; never log auth_response because it contains a code.
-        logger.warning("Hosted sign-in callback rejected: %s", exc)
+        logger.warning(
+            "Hosted sign-in callback rejected: reason=%s has_transaction_cookie=%s message=%s",
+            reason,
+            bool(request.cookies.get(settings.auth_login_transaction_cookie_name)),
+            exc,
+        )
         db.rollback()
-        response = RedirectResponse("/login?auth_error=sign-in-failed", status_code=status.HTTP_303_SEE_OTHER)
+        response = RedirectResponse(
+            f"/login?auth_error=sign-in-failed&auth_reason={reason}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
         clear_auth_cookies(response)
         return response
 
