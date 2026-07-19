@@ -76,6 +76,14 @@ grants the Container App identity `Key Vault Secrets User` only on these two
 secrets. Run a safe `what-if` first, then deploy in `observe` mode before
 switching to `required` after the announced private-report cutover.
 
+When rotating a Key Vault-backed secret such as `auth-client-secret`, updating
+the secret value alone may not refresh the running Container App revision.
+After creating the new Key Vault secret version, force a fresh Container App
+revision or restart path so the app resolves the latest secret value before
+testing sign-in again. A no-op update like
+`az containerapp update --resource-group <rg> --name <app> --set-env-vars FORCE_RESTART_TS=$(date +%s)`
+is sufficient when you need an immediate refresh.
+
 For the customer tenant, Google/email provider, Key Vault, ARM preview, and
 observe-mode verification steps, see [Entra External ID activation guide](../docs/entra-external-id-activation.md).
 
