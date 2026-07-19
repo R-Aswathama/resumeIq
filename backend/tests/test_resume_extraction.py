@@ -115,23 +115,27 @@ def test_proposal_target_must_resolve_to_source_content():
     payload = _payload()
     payload["proposals"][0]["target"]["item_index"] = 99
 
-    with pytest.raises(ValueError, match="item_index"):
-        normalize_private_extraction(payload)
+    resume, proposals = normalize_private_extraction(payload)
+
+    assert resume.contact.full_name == "Jane Doe"
+    assert [proposal.id for proposal in proposals] == ["proposal-2"]
 
 
 def test_proposal_target_rejects_unknown_or_unstructured_fields():
     payload = _payload()
     payload["proposals"][0]["target"]["field_name"] = "raw_latex"
 
-    with pytest.raises(ValueError, match="field_name"):
-        normalize_private_extraction(payload)
+    resume, proposals = normalize_private_extraction(payload)
+    assert resume.contact.full_name == "Jane Doe"
+    assert [proposal.id for proposal in proposals] == ["proposal-2"]
 
     payload = _payload()
     payload["proposals"][0]["target"].pop("entry_index")
     payload["proposals"][0]["target"].pop("item_index")
 
-    with pytest.raises(ValueError, match="entry_index"):
-        normalize_private_extraction(payload)
+    resume, proposals = normalize_private_extraction(payload)
+    assert resume.contact.full_name == "Jane Doe"
+    assert [proposal.id for proposal in proposals] == ["proposal-2"]
 
 
 class _PrivateOutputProvider(LLMProvider):

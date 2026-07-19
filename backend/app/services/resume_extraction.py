@@ -126,10 +126,14 @@ def normalize_private_extraction(
         skills=skills,
         section_order=raw_resume.section_order,
     )
-    proposals = [
-        _normalize_proposal(proposal, index, resume)
-        for index, proposal in enumerate(extracted.proposals)
-    ]
+    proposals: list[ResumeProposal] = []
+    for index, proposal in enumerate(extracted.proposals):
+        try:
+            proposals.append(_normalize_proposal(proposal, index, resume))
+        except ValueError:
+            # A malformed model suggestion must never invalidate a faithfully
+            # extracted source resume. Drop only that proposal, fail closed.
+            continue
     return resume, proposals
 
 

@@ -78,9 +78,14 @@ def test_guest_analysis_uses_only_public_call():
 
 
 def test_invalid_private_json_does_not_discard_public_report():
-    provider = _provider(_response({"summary": "Public report"}), _response("not-json"))
+    provider = _provider(
+        _response({"summary": "Public report"}),
+        _response("not-json"),
+        _response("still-not-json"),
+    )
 
     result = asyncio.run(provider.analyze(_input(include_resume_editor=True)))
 
     assert result["summary"] == "Public report"
     assert "resume_editor" not in result
+    assert provider._create.await_count == 3

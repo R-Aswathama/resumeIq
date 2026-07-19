@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import replace
 import json
 import logging
+from pydantic import ValidationError
 
 from app.ai.prompts import EDITOR_SYSTEM_PROMPT, SYSTEM_PROMPT, build_editor_user_prompt, build_user_prompt
 from app.ai.provider import (
@@ -13,6 +14,7 @@ from app.ai.provider import (
     ProviderRateLimitError,
 )
 from app.config import settings
+from app.schemas.resume import PrivateResumeExtraction
 
 logger = logging.getLogger("resumeiq.azure-openai")
 
@@ -103,18 +105,28 @@ class AzureOpenAIProvider(LLMProvider):
                 "temperature": 0.1,
                 "max_completion_tokens": settings.azure_openai_max_output_tokens,
             }
-            try:
-                editor_response = await self._create(editor_params)
-                editor_content = editor_response.choices[0].message.content or "{}"
-                editor_result = json.loads(editor_content)
-                if "resume_editor" in editor_result and "resume" not in editor_result:
-                    editor_result = editor_result["resume_editor"]
-                if isinstance(editor_result, dict):
-                    result["resume_editor"] = editor_result
-            except (BadRequestError, RateLimitError, json.JSONDecodeError, TypeError, KeyError, IndexError) as exc:
+            failure: Exception | None = None
+            for _ in range(2):
+                try:
+                    editor_response = await self._create(editor_params)
+                    editor_content = editor_response.choices[0].message.content or "{}"
+                    editor_result = json.loads(editor_content)
+                    if "resume_editor" in editor_result and "resume" not in editor_result:
+                        editor_result = editor_result["resume_editor"]
+                    validated = PrivateResumeExtraction.model_validate(editor_result)
+                    result["resume_editor"] = validated.model_dump(mode="json")
+                    failure = None
+                    break
+                except (ValidationError, json.JSONDecodeError, TypeError, KeyError, IndexError) as exc:
+                    failure = exc
+                    continue
+                except (BadRequestError, RateLimitError) as exc:
+                    failure = exc
+                    break
+            if failure is not None:
                 # The public readiness report remains useful. Private extraction
                 # failure degrades to source re-upload and never logs resume data.
-                logger.warning("Private resume provider call failed category=%s", type(exc).__name__)
+                logger.warning("Private resume provider call failed category=%s", type(failure).__name__)
         return result
 
     async def _create(self, params: dict):
