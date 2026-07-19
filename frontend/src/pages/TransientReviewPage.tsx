@@ -21,11 +21,14 @@ export default function TransientReviewPage() {
   return (
     <div className="grid gap-6">
       <div className="border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
-        <strong>Free review:</strong> this result stays in this browser session and cannot be shared or downloaded.{' '}
+        <strong>Free review:</strong> this result stays in this browser session and cannot be saved, shared, or downloaded.{' '}
         {status?.sign_in_available && (
-          <button type="button" onClick={() => signIn('/')} className="font-semibold text-brand-800 underline underline-offset-2">
-            Sign in to save, share, edit, and download.
-          </button>
+          <>
+            <button type="button" onClick={() => signIn('/')} className="font-semibold text-brand-800 underline underline-offset-2">
+              Sign in to save it and keep a private report history.
+            </button>{' '}
+            <span className="text-brand-800/80">Editing and downloads are coming next.</span>
+          </>
         )}
       </div>
       <ReportView report={report} readOnly />

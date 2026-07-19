@@ -25,13 +25,6 @@ export default function LoginPage() {
     if (user) navigate(nextPath, { replace: true })
   }, [navigate, nextPath, user])
 
-  useEffect(() => {
-    if (!loading && !user && status?.sign_in_available && !signInFailed) {
-      const timer = window.setTimeout(() => signIn(nextPath), 1500)
-      return () => window.clearTimeout(timer)
-    }
-  }, [loading, nextPath, signIn, signInFailed, status?.sign_in_available, user])
-
   if (loading) {
     return <div className="grid place-items-center py-24 text-slate-500">Checking your session…</div>
   }
@@ -57,8 +50,8 @@ export default function LoginPage() {
           <li>Revisit your report history from any signed-in session.</li>
           <li>Create secure share links for mentors and referrers.</li>
         </ul>
+        <p className="mt-4 text-xs text-slate-500">Coming soon: edit saved resume content and download improved versions from your account.</p>
       </div>
-      {!signInFailed && <p className="mt-4 text-sm text-slate-500">Redirecting to secure sign-in…</p>}
       {signInFailed && (
         <p className="mx-auto mt-4 max-w-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           {failureMessage}

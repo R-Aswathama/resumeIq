@@ -141,9 +141,6 @@ export default function AnalyzeForm() {
         <button type="submit" className="btn-primary w-full" disabled={!canSubmit}>
           {loading ? 'Analyzing…' : 'Analyze my readiness →'}
         </button>
-        <p className="text-center text-xs text-slate-500">
-          Guest results stay in this browser session. Sign in to save, share, edit, and download when accounts are enabled.
-        </p>
       </div>
     </form>
   )
