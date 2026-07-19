@@ -25,6 +25,13 @@ export default function LoginPage() {
     if (user) navigate(nextPath, { replace: true })
   }, [navigate, nextPath, user])
 
+  useEffect(() => {
+    if (!loading && !user && status?.sign_in_available && !signInFailed) {
+      const timer = window.setTimeout(() => signIn(nextPath), 1500)
+      return () => window.clearTimeout(timer)
+    }
+  }, [loading, nextPath, signIn, signInFailed, status?.sign_in_available, user])
+
   if (loading) {
     return <div className="grid place-items-center py-24 text-slate-500">Checking your session…</div>
   }
@@ -43,6 +50,15 @@ export default function LoginPage() {
     <section className="mx-auto max-w-lg py-12 text-center">
       <h1 className="text-2xl font-semibold text-slate-900">Sign in to ResumeIQ</h1>
       <p className="mt-3 text-slate-600">Keep your reports private and available from your account.</p>
+      <div className="mx-auto mt-5 max-w-md rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-left">
+        <h2 className="text-sm font-semibold text-slate-900">Why sign in?</h2>
+        <ul className="mt-3 space-y-2 text-sm text-slate-600">
+          <li>Save your readiness reports to your account.</li>
+          <li>Revisit your report history from any signed-in session.</li>
+          <li>Create secure share links for mentors and referrers.</li>
+        </ul>
+      </div>
+      {!signInFailed && <p className="mt-4 text-sm text-slate-500">Redirecting to secure sign-in…</p>}
       {signInFailed && (
         <p className="mx-auto mt-4 max-w-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           {failureMessage}
