@@ -93,6 +93,24 @@ def test_logout_allows_same_origin_host_even_when_not_in_static_allowlist():
     assert response.status_code == 204
 
 
+def test_logout_allows_forwarded_https_origin_for_proxied_host():
+    session_token, csrf_token, _ = _issued_cookie()
+
+    with TestClient(app, base_url="http://internal.resumeiq") as client:
+        client.cookies.set("resumeiq_session", session_token)
+        response = client.post(
+            "/api/auth/logout",
+            headers={
+                "Host": "resumeiq-test-app.agreeablesky-ef13cc27.eastus.azurecontainerapps.io",
+                "Origin": "https://resumeiq-test-app.agreeablesky-ef13cc27.eastus.azurecontainerapps.io",
+                "X-Forwarded-Proto": "https",
+                "X-CSRF-Token": csrf_token,
+            },
+        )
+
+    assert response.status_code == 204
+
+
 def test_logout_rejects_missing_or_invalid_csrf_token():
     session_token, _, _ = _issued_cookie()
 

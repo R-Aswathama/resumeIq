@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
@@ -140,7 +141,13 @@ def require_user_when_enforced(
 def require_csrf(request: Request, context: CurrentAuthContext) -> None:
     """Require same-origin intent in addition to the browser session cookie."""
     origin = request.headers.get("origin")
-    request_origin = f"{request.url.scheme}://{request.url.netloc}"
+    forwarded_proto = request.headers.get("x-forwarded-proto", request.url.scheme).split(",", 1)[0].strip()
+    forwarded_host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc)).split(",", 1)[0].strip()
+    request_origin = f"{forwarded_proto}://{forwarded_host}"
+    if origin:
+        parsed_origin = urlsplit(origin)
+        if parsed_origin.scheme and parsed_origin.netloc:
+            origin = f"{parsed_origin.scheme}://{parsed_origin.netloc}"
     if origin != request_origin and origin not in settings.auth_trusted_origin_list:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid request origin.")
     if not csrf_token_matches(context.session, request.headers.get("x-csrf-token")):
