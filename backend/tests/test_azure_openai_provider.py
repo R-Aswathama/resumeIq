@@ -89,3 +89,40 @@ def test_invalid_private_json_does_not_discard_public_report():
     assert result["summary"] == "Public report"
     assert "resume_editor" not in result
     assert provider._create.await_count == 3
+
+
+def test_source_recovery_uses_one_dedicated_schema_call():
+    source = {
+        "schema_version": "1",
+        "contact": {
+            "full_name": "Synthetic Candidate",
+            "email": None,
+            "phone": None,
+            "location": None,
+            "links": [],
+        },
+        "summary": None,
+        "education": [],
+        "experience": [],
+        "projects": [],
+        "achievements": [],
+        "skills": [{"label": "Skills", "skills": ["Python"]}],
+        "section_order": ["skills"],
+    }
+    provider = _provider(_response(source))
+
+    result = asyncio.run(provider.extract_resume_source(_input(include_resume_editor=False)))
+
+    assert provider._create.await_count == 1
+    params = provider._create.await_args.args[0]
+    assert "source-resume transcriber" in params["messages"][0]["content"]
+    assert result == source
+
+
+def test_invalid_source_recovery_retries_then_returns_none():
+    provider = _provider(_response("not-json"), _response({"contact": {}}))
+
+    result = asyncio.run(provider.extract_resume_source(_input(include_resume_editor=False)))
+
+    assert result is None
+    assert provider._create.await_count == 2

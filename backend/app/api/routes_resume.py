@@ -20,7 +20,7 @@ from app.schemas.resume import (
     ResumePreviewRequest,
     ResumeRenderRequest,
 )
-from app.services.analysis_service import run_analysis_artifacts
+from app.ai import AnalysisInput, get_provider
 from app.services.renderer_client import RendererClientError, render_resume_pdf
 from app.services.ratelimit import rate_limit_analyze, rate_limit_resume_render
 from app.services.resume_document_service import (
@@ -33,6 +33,7 @@ from app.services.resume_document_service import (
     save_resume_document,
     validate_render_request,
 )
+from app.services.resume_extraction import normalize_structured_resume
 from app.services.resume_parser import UnsupportedResumeError, extract_text
 
 router = APIRouter(tags=["resume-editor"])
@@ -101,16 +102,21 @@ async def upload_resume_source(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     try:
-        artifacts = await run_analysis_artifacts(
-            resume_text=resume_text,
-            jd_text=(
-                "Source recovery only. Faithfully transcribe the resume into the private structured "
-                "resume object. Do not add unsupported facts or recommendations."
-            ),
-            company=report.target_company,
-            role=report.target_role,
-            candidate_name=report.candidate_name,
-            include_resume_editor=True,
+        provider = get_provider()
+        source_payload = await provider.extract_resume_source(
+            AnalysisInput(
+                resume_text=resume_text,
+                jd_text="",
+                company=report.target_company,
+                role=report.target_role,
+                candidate_name=report.candidate_name,
+                include_resume_editor=False,
+            )
+        )
+        structured_resume = (
+            normalize_structured_resume(source_payload)
+            if source_payload is not None
+            else None
         )
     except Exception as exc:
         logger.warning("Private source recovery failed report_id=%s", report.id)
@@ -119,11 +125,11 @@ async def upload_resume_source(
             detail="The resume source could not be processed. Please try again.",
         ) from exc
 
-    if artifacts.structured_resume is None:
+    if structured_resume is None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
-                "code": artifacts.editor_error or "source_extraction_failed",
+                "code": "source_extraction_failed",
                 "message": "The resume could not be converted into editable sections.",
             },
         )
@@ -132,7 +138,7 @@ async def upload_resume_source(
         id=uuid.uuid4().hex,
         analysis_id=report.id,
         user_id=context.user.id,
-        source_data=artifacts.structured_resume.model_dump(mode="json"),
+        source_data=structured_resume.model_dump(mode="json"),
         # The original job description is not retained, so target-specific
         # proposal paths cannot be reconstructed safely for legacy reports.
         proposals=[],

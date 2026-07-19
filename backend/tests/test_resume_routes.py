@@ -13,9 +13,6 @@ from app.config import settings
 from app.database import Base, get_db
 from app.main import app
 from app.models import Analysis, ResumeDocument
-from app.schemas import AnalysisResult
-from app.schemas.resume import StructuredResume
-from app.services.analysis_service import AnalysisArtifacts
 from app.services.renderer_client import RenderedResumePdf
 from app.services.ratelimit import SlidingWindowRateLimiter
 from app.services.auth_sessions import HostedIdentity, get_or_create_user, issue_session
@@ -210,29 +207,29 @@ def test_legacy_owner_can_upload_source_once(monkeypatch, client, session_factor
     )
     client.cookies.set(settings.auth_session_cookie_name, owner_token)
 
-    async def fake_artifacts(**kwargs):
-        assert "Alex Candidate" in kwargs["resume_text"]
-        assert kwargs["include_resume_editor"] is True
-        return AnalysisArtifacts(
-            result=AnalysisResult.model_validate(
-                {
-                    "resume_score": 80,
-                    "ats_score": 80,
-                    "experience_match": 80,
-                    "overall_match": 80,
-                    "interview_probability": 80,
-                    "interview_risk": "Low",
-                    "referral_ready": True,
-                    "referral_recommendation": "Recommended",
-                    "referral_reason": "Test",
-                    "summary": "Test",
-                }
-            ),
-            provider="source-test",
-            structured_resume=StructuredResume.model_validate(_source_resume("Alex Candidate")),
-        )
+    class SourceProvider:
+        async def extract_resume_source(self, payload):
+            assert "Alex Candidate" in payload.resume_text
+            assert payload.include_resume_editor is False
+            return {
+                "schema_version": "1",
+                "contact": {
+                    "full_name": "Alex Candidate",
+                    "email": None,
+                    "phone": None,
+                    "location": None,
+                    "links": [],
+                },
+                "summary": None,
+                "education": [],
+                "experience": [],
+                "projects": [],
+                "achievements": [],
+                "skills": [{"label": "Skills", "skills": ["Python"]}],
+                "section_order": ["skills"],
+            }
 
-    monkeypatch.setattr(routes_resume, "run_analysis_artifacts", fake_artifacts)
+    monkeypatch.setattr(routes_resume, "get_provider", lambda: SourceProvider())
     headers = _csrf_headers(csrf_token)
     files = {
         "resume": (

@@ -5,6 +5,7 @@ import re
 
 from app.schemas.resume import (
     ExtractedResumeProposal,
+    ExtractedStructuredResume,
     PrivateResumeExtraction,
     ProposalOperation,
     ResumeAchievement,
@@ -50,7 +51,28 @@ def normalize_private_extraction(
         if isinstance(payload, PrivateResumeExtraction)
         else PrivateResumeExtraction.model_validate(payload)
     )
-    raw_resume = extracted.resume
+    resume = normalize_structured_resume(extracted.resume)
+
+    proposals: list[ResumeProposal] = []
+    for index, proposal in enumerate(extracted.proposals):
+        try:
+            proposals.append(_normalize_proposal(proposal, index, resume))
+        except ValueError:
+            # A malformed model suggestion must never invalidate a faithfully
+            # extracted source resume. Drop only that proposal, fail closed.
+            continue
+    return resume, proposals
+
+
+def normalize_structured_resume(
+    payload: ExtractedStructuredResume | dict,
+) -> StructuredResume:
+    """Assign server-controlled IDs to a source-only structured resume."""
+    raw_resume = (
+        payload
+        if isinstance(payload, ExtractedStructuredResume)
+        else ExtractedStructuredResume.model_validate(payload)
+    )
 
     education = [
         ResumeEducation(
@@ -109,7 +131,7 @@ def normalize_private_extraction(
         for index, entry in enumerate(raw_resume.skills)
     ]
 
-    resume = StructuredResume(
+    return StructuredResume(
         schema_version=raw_resume.schema_version,
         contact={
             "full_name": raw_resume.contact.full_name,
@@ -126,15 +148,6 @@ def normalize_private_extraction(
         skills=skills,
         section_order=raw_resume.section_order,
     )
-    proposals: list[ResumeProposal] = []
-    for index, proposal in enumerate(extracted.proposals):
-        try:
-            proposals.append(_normalize_proposal(proposal, index, resume))
-        except ValueError:
-            # A malformed model suggestion must never invalidate a faithfully
-            # extracted source resume. Drop only that proposal, fail closed.
-            continue
-    return resume, proposals
 
 
 def _normalize_proposal(

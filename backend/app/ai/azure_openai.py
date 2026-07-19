@@ -6,7 +6,14 @@ import json
 import logging
 from pydantic import ValidationError
 
-from app.ai.prompts import EDITOR_SYSTEM_PROMPT, SYSTEM_PROMPT, build_editor_user_prompt, build_user_prompt
+from app.ai.prompts import (
+    EDITOR_SYSTEM_PROMPT,
+    SOURCE_EXTRACTION_SYSTEM_PROMPT,
+    SYSTEM_PROMPT,
+    build_editor_user_prompt,
+    build_source_extraction_user_prompt,
+    build_user_prompt,
+)
 from app.ai.provider import (
     AnalysisInput,
     LLMProvider,
@@ -14,7 +21,7 @@ from app.ai.provider import (
     ProviderRateLimitError,
 )
 from app.config import settings
-from app.schemas.resume import PrivateResumeExtraction
+from app.schemas.resume import ExtractedStructuredResume, PrivateResumeExtraction
 
 logger = logging.getLogger("resumeiq.azure-openai")
 
@@ -128,6 +135,40 @@ class AzureOpenAIProvider(LLMProvider):
                 # failure degrades to source re-upload and never logs resume data.
                 logger.warning("Private resume provider call failed category=%s", type(failure).__name__)
         return result
+
+    async def extract_resume_source(self, data: AnalysisInput) -> dict | None:
+        """Transcribe only source sections; proposals and JD scoring are out of scope."""
+        from openai import BadRequestError, RateLimitError
+
+        params: dict = {
+            "model": self._deployment,
+            "messages": [
+                {"role": "system", "content": SOURCE_EXTRACTION_SYSTEM_PROMPT},
+                {"role": "user", "content": build_source_extraction_user_prompt(data)},
+            ],
+            "response_format": {"type": "json_object"},
+            "temperature": 0.1,
+            "max_completion_tokens": settings.azure_openai_max_output_tokens,
+        }
+        failure: Exception | None = None
+        for _ in range(2):
+            try:
+                response = await self._create(params)
+                content = response.choices[0].message.content or "{}"
+                raw = json.loads(content)
+                if "resume" in raw and "contact" not in raw:
+                    raw = raw["resume"]
+                validated = ExtractedStructuredResume.model_validate(raw)
+                return validated.model_dump(mode="json")
+            except (ValidationError, json.JSONDecodeError, TypeError, KeyError, IndexError) as exc:
+                failure = exc
+                continue
+            except (BadRequestError, RateLimitError) as exc:
+                failure = exc
+                break
+        if failure is not None:
+            logger.warning("Private source provider call failed category=%s", type(failure).__name__)
+        return None
 
     async def _create(self, params: dict):
         """Call the model, adapting away parameters a given model doesn't support.
