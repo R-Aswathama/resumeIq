@@ -83,6 +83,21 @@ def _standalone_resume_or_404(db: Session, resume_id: str, user_id: str) -> Resu
     return document
 
 
+def _any_resume_or_404(db: Session, resume_id: str, user_id: str) -> ResumeDocument:
+    """Get any resume (standalone or linked to a report) by ID."""
+    document = (
+        db.query(ResumeDocument)
+        .filter(
+            ResumeDocument.id == resume_id,
+            ResumeDocument.user_id == user_id,
+        )
+        .one_or_none()
+    )
+    if document is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resume not found.")
+    return document
+
+
 @router.get("/resumes", response_model=list[ManualResumeSummary])
 def list_standalone_resumes(
     _editor_enabled: None = Depends(require_resume_editor_enabled),
@@ -197,7 +212,7 @@ async def get_standalone_resume_job_guidance(
     db: Session = Depends(get_db),
 ) -> AnalysisResult:
     require_csrf(request, context)
-    _standalone_resume_or_404(db, resume_id, context.user.id)
+    _any_resume_or_404(db, resume_id, context.user.id)
     try:
         job_description = get_jd_text(
             payload.jd_text,
