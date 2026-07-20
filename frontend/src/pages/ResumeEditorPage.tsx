@@ -97,7 +97,7 @@ export default function ResumeEditorPage() {
         const preloadedGuidance = JSON.parse(stored) as AnalysisResult
         setGuidance(preloadedGuidance)
         setGuidanceSignature(documentSignature(draft))
-        setTailoringOpen(true) // Auto-open the guidance panel
+        // Don't auto-open modal - suggestions will be shown inline in sections
         localStorage.removeItem('resumeEditor_preloadedGuidance') // Clean up
       }
     } catch (e) {
