@@ -143,7 +143,7 @@ export default function HomePage() {
                 {resumes.map((resume) => (
                   <Link
                     key={resume.id}
-                    to={`/resume-editor/${resume.id}`}
+                    to={`/resume/${resume.id}`}
                     className="group card overflow-hidden border border-slate-200 bg-white p-4 transition hover:border-brand-300 hover:shadow-md"
                   >
                     <div className="flex items-start justify-between gap-3">
