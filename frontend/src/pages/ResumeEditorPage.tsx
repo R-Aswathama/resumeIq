@@ -254,11 +254,11 @@ export default function ResumeEditorPage() {
   }
 
   async function analyzeJob(source: { jdText?: string; jdUrl?: string }) {
-    if (!id || !draft || guidanceLoading) return
+    if (!editor?.resume_id || !draft || guidanceLoading) return
     setGuidanceLoading(true)
     setGuidanceError(null)
     try {
-      const result = await getManualResumeJobGuidance(id, draft, source)
+      const result = await getManualResumeJobGuidance(editor.resume_id, draft, source)
       setGuidance(result)
       setGuidanceSignature(documentSignature(draft))
     } catch (caught) {
