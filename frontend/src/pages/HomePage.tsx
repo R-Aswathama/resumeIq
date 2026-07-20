@@ -1,6 +1,9 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AnalyzeForm from '../components/AnalyzeForm'
 import { useAuth } from '../auth/AuthContext'
+import { getManualResumes, getOwnedReports } from '../api/client'
+import type { ManualResumeSummary, ReportSummary } from '../types'
 
 const FEATURES = [
   { icon: '📊', title: 'Resume & ATS score', body: 'See how a recruiter and an ATS will read your resume against the role.' },
@@ -41,10 +44,36 @@ const ACCESS_SECTIONS = [
 
 export default function HomePage() {
   const { user, status } = useAuth()
+  const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
+  const [reports, setReports] = useState<ReportSummary[]>([])
+  const [loading, setLoading] = useState(true)
+  
   const firstName = user?.display_name?.trim().split(/\s+/)[0]
   const editorPath = user
     ? '/resume-editor'
     : `/login?next=${encodeURIComponent('/resume-editor')}`
+
+  useEffect(() => {
+    if (!user) {
+      setLoading(false)
+      return
+    }
+
+    (async () => {
+      try {
+        const [resumesData, reportsData] = await Promise.all([
+          getManualResumes(),
+          getOwnedReports(),
+        ])
+        setResumes(resumesData.slice(0, 6)) // Show up to 6 recent items
+        setReports(reportsData.slice(0, 6))
+      } catch (err) {
+        console.error('Failed to load resumes and reports:', err)
+      } finally {
+        setLoading(false)
+      }
+    })()
+  }, [user])
 
   return (
     <div className="grid gap-12">
@@ -98,6 +127,116 @@ export default function HomePage() {
           <AnalyzeForm />
         </div>
       </section>
+
+      {user && (
+        <>
+          {/* Your Recent Resumes */}
+          {!loading && resumes.length > 0 && (
+            <section className="grid gap-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-bold text-slate-900">Your Recent Resumes</h2>
+                <Link to="/resume-editor" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
+                  See all →
+                </Link>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {resumes.map((resume) => (
+                  <Link
+                    key={resume.id}
+                    to={`/resume-editor/${resume.id}`}
+                    className="group card overflow-hidden border border-slate-200 bg-white p-4 transition hover:border-brand-300 hover:shadow-md"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold text-slate-900 truncate group-hover:text-brand-600">
+                          {resume.full_name}
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Updated {new Date(resume.updated_at).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <div className="flex-shrink-0 text-xl">📄</div>
+                    </div>
+                    <p className="mt-3 text-xs text-slate-600">Click to edit resume</p>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Recent Reports */}
+          {!loading && reports.length > 0 && (
+            <section className="grid gap-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-bold text-slate-900">Recent Reports</h2>
+                <Link to="/reports" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
+                  See all →
+                </Link>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {reports.map((report) => (
+                  <Link
+                    key={report.id}
+                    to={`/report/${report.id}`}
+                    className="group card overflow-hidden border border-slate-200 bg-white p-4 transition hover:border-brand-300 hover:shadow-md"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold text-slate-900 truncate group-hover:text-brand-600">
+                          {report.candidate_name || 'Untitled Report'}
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {report.target_role && `${report.target_role} `}
+                          {report.target_company && `@ ${report.target_company}`}
+                        </p>
+                        <p className="mt-1 text-xs font-semibold text-brand-600">
+                          {report.overall_match != null ? `${report.overall_match}% match` : 'Analysis pending'}
+                        </p>
+                      </div>
+                      <div className="flex-shrink-0 text-2xl font-bold text-slate-300 group-hover:text-brand-200">
+                        {report.overall_match != null ? Math.round(report.overall_match / 20) : '–'}
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Empty State - Tips when no data */}
+          {!loading && resumes.length === 0 && reports.length === 0 && (
+            <section className="rounded-lg border border-slate-200 bg-slate-50 p-8 text-center">
+              <div className="text-4xl mb-3">🚀</div>
+              <h2 className="text-xl font-bold text-slate-900">Get started</h2>
+              <p className="mt-2 text-slate-600">
+                Upload a resume and analyze it against a job description to create your first report.
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2 text-sm text-slate-600">
+                <span className="flex items-center gap-2">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
+                    1
+                  </span>
+                  Upload resume
+                </span>
+                <span className="text-slate-400">→</span>
+                <span className="flex items-center gap-2">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
+                    2
+                  </span>
+                  Paste job description
+                </span>
+                <span className="text-slate-400">→</span>
+                <span className="flex items-center gap-2">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
+                    3
+                  </span>
+                  See your report
+                </span>
+              </div>
+            </section>
+          )}
+        </>
+      )}
 
       {!user && status?.resume_editor_available && (
         <section id="resume-editor" className="overflow-hidden rounded-lg border border-slate-800 bg-slate-900 text-white">
