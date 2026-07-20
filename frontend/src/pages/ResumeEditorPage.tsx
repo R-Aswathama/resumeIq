@@ -14,16 +14,14 @@ import {
   saveResumeDocument,
   uploadResumeSource,
 } from '../api/client'
-import ProposalCard from '../components/ResumeEditor/ProposalCard'
 import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
 import type { EditorTab } from '../components/ResumeEditor/types'
-import { applyProposal, revertProposal, safeLocalFilename } from '../components/ResumeEditor/editorUtils'
+import { safeLocalFilename } from '../components/ResumeEditor/editorUtils'
 import type {
   AnalysisResult,
   ResumeEditorDocument,
-  ResumeProposal,
   ResumeProposalDecision,
   StructuredResume,
 } from '../types'
@@ -218,38 +216,6 @@ export default function ResumeEditorPage() {
     )
   }
 
-  const visibleProposals = editor.proposals.filter((proposal) => proposal.target.section === activeTab)
-
-  function decide(
-    proposal: ResumeProposal,
-    text: string,
-    evidenceNote: string | null,
-    evidenceUrl: string | null,
-    edited: boolean,
-  ) {
-    if (!draft) return
-    setDraft(applyProposal(draft, proposal, text))
-    setDecisions((current) => upsertDecision(current, {
-      proposal_id: proposal.id,
-      state: edited ? 'edited' : 'applied',
-      edited_text: edited ? text : null,
-      evidence_note: evidenceNote,
-      evidence_url: evidenceUrl,
-    }))
-    setSaveStatus('idle')
-    setDownloaded(false)
-  }
-
-  function reject(proposal: ResumeProposal) {
-    if (!draft) return
-    const currentDecision = decisions.find((decision) => decision.proposal_id === proposal.id)
-    if (currentDecision && ['applied', 'edited'].includes(currentDecision.state)) {
-      setDraft(revertProposal(draft, proposal))
-    }
-    setDecisions((current) => upsertDecision(current, { proposal_id: proposal.id, state: 'rejected' }))
-    setSaveStatus('idle')
-  }
-
   async function save() {
     if (!id || !draft || !editor || !attested || saveStatus === 'saving') return
     setSaveStatus('saving')
@@ -375,17 +341,6 @@ export default function ResumeEditorPage() {
           )}
           <div className="grid gap-6 border border-slate-200 bg-white p-5 sm:p-6">
             <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={(next) => { setDraft(next); setSaveStatus('idle'); setDownloaded(false) }} guidance={guidance} />
-            {!standalone && activeTab !== 'contact' && (
-              <section className="grid gap-3 border-t border-slate-200 pt-5">
-                <div>
-                  <h2 className="font-semibold text-slate-900">Suggestions for this section</h2>
-                  <p className="mt-1 text-sm text-slate-500">AI suggestions are proposals. Verify them before applying.</p>
-                </div>
-                {visibleProposals.length === 0 ? <p className="text-sm text-slate-500">No suggestions for this section.</p> : visibleProposals.map((proposal) => (
-                  <ProposalCard key={proposal.id} document={draft} proposal={proposal} decision={decisions.find((item) => item.proposal_id === proposal.id)} onApply={(text, evidence, evidenceUrl, edited) => decide(proposal, text, evidence, evidenceUrl, edited)} onReject={() => reject(proposal)} />
-                ))}
-              </section>
-            )}
           </div>
           <label className="flex items-start gap-3 border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
             <input type="checkbox" className="mt-1 h-4 w-4" checked={attested} onChange={(event) => setAttested(event.target.checked)} />
@@ -399,12 +354,6 @@ export default function ResumeEditorPage() {
       </div>
     </div>
   )
-}
-
-function upsertDecision(current: ResumeProposalDecision[], next: ResumeProposalDecision): ResumeProposalDecision[] {
-  const index = current.findIndex((item) => item.proposal_id === next.proposal_id)
-  if (index < 0) return [...current, next]
-  return current.map((item, itemIndex) => itemIndex === index ? next : item)
 }
 
 function signature(document: StructuredResume, decisions: ResumeProposalDecision[]): string {
