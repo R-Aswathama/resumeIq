@@ -252,7 +252,24 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
         </div>
         <div className="flex gap-2">
           {canEditResume && report.id && (
-            <Link to={`/report/${report.id}/resume`} className="btn-primary px-4 py-2 text-sm">
+            <Link 
+              to={`/report/${report.id}/resume`} 
+              className="btn-primary px-4 py-2 text-sm"
+              onClick={() => {
+                // Store report guidance in localStorage so it loads immediately in the editor
+                const guidanceData = {
+                  ats_score: result.ats_score,
+                  resume_additions: result.resume_additions || [],
+                  bullet_improvements: result.bullet_improvements || [],
+                  missing_skills: result.missing_skills || [],
+                  missing_projects: result.missing_projects || [],
+                  strengths: result.strengths || [],
+                  target_role: result.target_role,
+                  target_company: result.target_company,
+                }
+                localStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+              }}
+            >
               Edit and improve resume
             </Link>
           )}

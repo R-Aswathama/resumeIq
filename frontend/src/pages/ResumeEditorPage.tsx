@@ -88,6 +88,24 @@ export default function ResumeEditorPage() {
       .finally(() => setLoading(false))
   }, [authLoading, id, standalone, status?.resume_editor_available, user])
 
+  // Load pre-loaded guidance from localStorage (when user clicks "Improve resume" from report)
+  useEffect(() => {
+    if (!draft) return
+    try {
+      const stored = localStorage.getItem('resumeEditor_preloadedGuidance')
+      if (stored) {
+        const preloadedGuidance = JSON.parse(stored) as AnalysisResult
+        setGuidance(preloadedGuidance)
+        setGuidanceSignature(documentSignature(draft))
+        setTailoringOpen(true) // Auto-open the guidance panel
+        localStorage.removeItem('resumeEditor_preloadedGuidance') // Clean up
+      }
+    } catch (e) {
+      // Silently fail if localStorage is corrupted or not available
+      console.warn('Could not load pre-loaded guidance:', e)
+    }
+  }, [draft])
+
   useEffect(() => {
     if (!id || !draft || !editor || editor.status !== 'ready') return
     const controller = new AbortController()
