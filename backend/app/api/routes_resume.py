@@ -44,6 +44,12 @@ from app.services.resume_document_service import (
 )
 from app.services.resume_extraction import normalize_structured_resume
 from app.services.resume_parser import UnsupportedResumeError, extract_text
+from app.services.user_analytics import (
+    track_job_guidance,
+    track_pdf_generated,
+    track_resume_editor_opened,
+    track_resume_saved,
+)
 
 router = APIRouter(tags=["resume-editor"])
 logger = logging.getLogger("resumeiq.resume-editor")
@@ -147,9 +153,14 @@ def get_standalone_resume(
     context: CurrentAuthContext = Depends(require_current_auth_context),
     db: Session = Depends(get_db),
 ) -> ResumeEditorDocument:
+    document = _standalone_resume_or_404(db, resume_id, context.user.id)
+    try:
+        track_resume_editor_opened(context.user.id, resume_id, "standalone")
+    except Exception:  # pragma: no cover - non-fatal telemetry
+        pass
     return editor_document_response(
         None,
-        _standalone_resume_or_404(db, resume_id, context.user.id),
+        document,
     )
 
 
@@ -165,6 +176,10 @@ def put_standalone_resume(
     require_csrf(request, context)
     stored = _standalone_resume_or_404(db, resume_id, context.user.id)
     updated = _save_or_http_error(db, stored, payload)
+    try:
+        track_resume_saved(context.user.id, resume_id, len(payload.decisions))
+    except Exception:  # pragma: no cover - non-fatal telemetry
+        pass
     return editor_document_response(None, updated)
 
 
@@ -201,6 +216,13 @@ async def get_standalone_resume_job_guidance(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Could not analyze this job right now. Please try again.",
         ) from exc
+    
+    try:
+        job_source = "url" if payload.jd_url is not None else "text"
+        track_job_guidance(context.user.id, resume_id, job_source, result.ats_score)
+    except Exception:  # pragma: no cover - non-fatal telemetry
+        pass
+    
     return result
 
 
@@ -257,6 +279,10 @@ async def download_standalone_resume_pdf(
         f'attachment; filename="{ascii_fallback}"; '
         f"filename*=UTF-8''{quote(filename, safe='')}"
     )
+    try:
+        track_pdf_generated(context.user.id, resume_id, rendered.page_count)
+    except Exception:  # pragma: no cover - non-fatal telemetry
+        pass
     return _pdf_response(rendered.content, rendered.page_count, rendered.warning, disposition=disposition)
 
 
