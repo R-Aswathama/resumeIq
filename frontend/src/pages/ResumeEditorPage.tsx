@@ -270,7 +270,7 @@ export default function ResumeEditorPage() {
   }
 
   async function analyzeJob(source: { jdText?: string; jdUrl?: string }) {
-    if (!standalone || !id || !draft || guidanceLoading) return
+    if (!id || !draft || guidanceLoading) return
     setGuidanceLoading(true)
     setGuidanceError(null)
     try {
@@ -306,11 +306,9 @@ export default function ResumeEditorPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-slate-500">{dirty ? 'Unsaved changes' : saveStatus === 'saved' ? 'Saved' : 'No unsaved changes'}</span>
-          {standalone && (
-            <button type="button" onClick={() => setTailoringOpen(true)} className="rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
-              {guidance ? 'View ATS guidance' : 'Tailor to a job'}
-            </button>
-          )}
+          <button type="button" onClick={() => setTailoringOpen(true)} className="rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
+            {guidance ? 'View ATS guidance' : 'Tailor to a job'}
+          </button>
           <button type="button" onClick={() => void save()} disabled={!dirty || !attested || saveStatus === 'saving'} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
             {saveStatus === 'saving' ? 'Saving...' : 'Save'}
           </button>
@@ -327,7 +325,7 @@ export default function ResumeEditorPage() {
           <button type="button" onClick={() => void save()} className="font-semibold underline">Save this version</button>
         </div>
       )}
-      {standalone && tailoringOpen && (
+      {tailoringOpen && (
         <JobGuidancePanel
           guidance={guidance}
           loading={guidanceLoading}

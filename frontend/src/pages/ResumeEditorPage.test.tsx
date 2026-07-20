@@ -123,7 +123,7 @@ describe('ResumeEditorPage', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Tailor to a job' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tailor to a job' })).toBeInTheDocument()
     const save = screen.getByRole('button', { name: 'Save' })
     expect(save).toBeDisabled()
 
