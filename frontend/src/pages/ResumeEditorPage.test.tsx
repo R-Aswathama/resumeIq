@@ -260,7 +260,7 @@ describe('ResumeEditorPage', () => {
     fireEvent.change(screen.getByLabelText('Job description'), {
       target: { value: 'https://careers.example.com/backend-engineer' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze ATS fit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
 
     await waitFor(() => expect(mocks.getManualResumeJobGuidance).toHaveBeenCalledWith(
       'resume-1',
@@ -269,12 +269,14 @@ describe('ResumeEditorPage', () => {
     ))
     expect(await screen.findByText('62%')).toBeInTheDocument()
     expect(screen.getByText('Backend Engineer · Example Corp')).toBeInTheDocument()
-    expect(screen.getByText('Add Kubernetes only if you have used it.')).toBeInTheDocument()
-    expect(screen.getByText('Add a skill only when it reflects your real experience.')).toBeInTheDocument()
+    
+    // Close the tailoring modal by clicking the Close button in the modal
+    const closeButtons = screen.getAllByRole('button', { name: 'Close' })
+    fireEvent.click(closeButtons[closeButtons.length - 1])
 
-    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Q. Doe' } })
-    expect(screen.getByText(/draft changed after this analysis/i)).toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit Skills' })[0])
+    // Navigate to Skills section and verify inline suggestions appear
+    fireEvent.click(screen.getByRole('button', { name: 'Skills' }))
+    expect(screen.getByText('Add Kubernetes only if you have used it.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Skills' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Tailor this resume to a job' })).not.toBeInTheDocument()
   })

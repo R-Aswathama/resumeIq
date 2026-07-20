@@ -15,7 +15,7 @@ import {
   uploadResumeSource,
 } from '../api/client'
 import ProposalCard from '../components/ResumeEditor/ProposalCard'
-import JobGuidancePanel from '../components/ResumeEditor/JobGuidancePanel'
+import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
 import type { EditorTab } from '../components/ResumeEditor/types'
@@ -344,13 +344,10 @@ export default function ResumeEditorPage() {
         </div>
       )}
       {tailoringOpen && (
-        <JobGuidancePanel
-          guidance={guidance}
+        <JobTailoringModal
           loading={guidanceLoading}
-          error={guidanceError}
-          stale={Boolean(guidance && guidanceSignature !== documentSignature(draft))}
+          guidance={guidance}
           onAnalyze={(source) => void analyzeJob(source)}
-          onEditSection={editGuidanceSection}
           onClose={() => setTailoringOpen(false)}
         />
       )}
@@ -377,7 +374,7 @@ export default function ResumeEditorPage() {
             </div>
           )}
           <div className="grid gap-6 border border-slate-200 bg-white p-5 sm:p-6">
-            <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={(next) => { setDraft(next); setSaveStatus('idle'); setDownloaded(false) }} />
+            <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={(next) => { setDraft(next); setSaveStatus('idle'); setDownloaded(false) }} guidance={guidance} />
             {!standalone && activeTab !== 'contact' && (
               <section className="grid gap-3 border-t border-slate-200 pt-5">
                 <div>

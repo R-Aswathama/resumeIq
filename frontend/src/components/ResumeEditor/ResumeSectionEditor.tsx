@@ -1,10 +1,34 @@
+import { useState } from 'react'
 import type { EditorTab } from './types'
-import type { StructuredResume, StructuredResumeBullet } from '../../types'
+import type { StructuredResume, StructuredResumeBullet, AnalysisResult } from '../../types'
 
 interface ResumeSectionEditorProps {
   activeTab: EditorTab
   document: StructuredResume
   onChange: (document: StructuredResume) => void
+  guidance?: AnalysisResult | null
+}
+
+function getSuggestionsForSection(guidance: AnalysisResult | undefined | null, section: EditorTab) {
+  if (!guidance) return { additions: [], missing_skills: false }
+  
+  const sectionMap: Record<EditorTab, string> = {
+    contact: 'contact',
+    summary: 'summary',
+    experience: 'experience',
+    projects: 'projects',
+    education: 'education',
+    achievements: 'achievements',
+    skills: 'skills',
+  }
+  
+  const sectionName = sectionMap[section]
+  const additions = guidance.resume_additions.filter(
+    (add) => add.section.toLowerCase() === sectionName
+  )
+  const missing_skills = section === 'skills' && guidance.missing_skills.length > 0
+  
+  return { additions, missing_skills }
 }
 
 function id(prefix: string): string {
@@ -22,7 +46,9 @@ function text(value: string | null | undefined): string {
 
 const fieldClass = 'input'
 
-export default function ResumeSectionEditor({ activeTab, document, onChange }: ResumeSectionEditorProps) {
+export default function ResumeSectionEditor({ activeTab, document, onChange, guidance }: ResumeSectionEditorProps) {
+  const { additions, missing_skills } = getSuggestionsForSection(guidance, activeTab)
+  
   if (activeTab === 'contact') {
     const updateContact = (field: 'full_name' | 'email' | 'phone' | 'location', value: string) => {
       const next = copy(document)
@@ -68,7 +94,8 @@ export default function ResumeSectionEditor({ activeTab, document, onChange }: R
 
   if (activeTab === 'summary') {
     return (
-      <div>
+      <div className="grid gap-4">
+        {additions.length > 0 && <SectionSuggestions suggestions={additions} />}
         <label>
           <span className="label">Professional summary</span>
           <textarea className="input min-h-44 resize-y" value={text(document.summary)} onChange={(event) => {
@@ -81,12 +108,14 @@ export default function ResumeSectionEditor({ activeTab, document, onChange }: R
 
   if (activeTab === 'experience') {
     return (
-      <Entries title="Experience" onAdd={() => {
-        const next = copy(document)
-        next.experience.push({ id: id('experience'), organization: 'Organization', title: 'Role', bullets: [] })
-        onChange(next)
-      }}>
-        {document.experience.map((entry, index) => (
+      <div className="grid gap-4">
+        {additions.length > 0 && <SectionSuggestions suggestions={additions} />}
+        <Entries title="Experience" onAdd={() => {
+          const next = copy(document)
+          next.experience.push({ id: id('experience'), organization: 'Organization', title: 'Role', bullets: [] })
+          onChange(next)
+        }}>
+          {document.experience.map((entry, index) => (
           <Entry key={entry.id} title={entry.organization || `Experience ${index + 1}`} onRemove={() => {
             const next = copy(document); next.experience.splice(index, 1); onChange(next)
           }}>
@@ -106,6 +135,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange }: R
           </Entry>
         ))}
       </Entries>
+      </div>
     )
   }
 
@@ -219,9 +249,16 @@ export default function ResumeSectionEditor({ activeTab, document, onChange }: R
   }
 
   return (
-    <Entries title="Skills" onAdd={() => {
-      const next = copy(document); next.skills.push({ id: id('skill-group'), label: 'Category', skills: [] }); onChange(next)
-    }}>
+    <div className="grid gap-4">
+      {(additions.length > 0 || missing_skills) && (
+        <SectionSuggestions 
+          suggestions={additions} 
+          missing_skills={missing_skills ? guidance?.missing_skills : undefined}
+        />
+      )}
+      <Entries title="Skills" onAdd={() => {
+        const next = copy(document); next.skills.push({ id: id('skill-group'), label: 'Category', skills: [] }); onChange(next)
+      }}>
       {document.skills.map((group, index) => (
         <div key={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_1fr_auto]">
           <input aria-label="Skill category" className={fieldClass} value={group.label} onChange={(event) => {
@@ -238,6 +275,46 @@ export default function ResumeSectionEditor({ activeTab, document, onChange }: R
         </div>
       ))}
     </Entries>
+    </div>
+  )
+}
+
+function SectionSuggestions({ suggestions, missing_skills }: { suggestions: Array<{ section: string; add: string; reason: string }>; missing_skills?: string[] }) {
+  const [open, setOpen] = useState(false)
+  
+  if (suggestions.length === 0 && (!missing_skills || missing_skills.length === 0)) {
+    return null
+  }
+  
+  return (
+    <details className="rounded-lg border border-amber-200 bg-amber-50 p-4" open={open}>
+      <summary 
+        className="cursor-pointer select-none font-semibold text-amber-900 hover:text-amber-950"
+        onClick={() => setOpen(!open)}
+      >
+        💡 {suggestions.length + (missing_skills?.length || 0)} suggestion{suggestions.length + (missing_skills?.length || 0) === 1 ? '' : 's'} for this section
+      </summary>
+      <div className="mt-3 space-y-3 border-t border-amber-200 pt-3">
+        {suggestions.map((suggestion, idx) => (
+          <div key={idx} className="text-sm">
+            <p className="font-medium text-amber-900">{suggestion.add}</p>
+            <p className="mt-1 text-amber-800">{suggestion.reason}</p>
+          </div>
+        ))}
+        {missing_skills && missing_skills.length > 0 && (
+          <div>
+            <p className="font-medium text-amber-900">Skills to add if truthful:</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {missing_skills.map((skill) => (
+                <span key={skill} className="rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-medium text-amber-900">
+                  {skill}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </details>
   )
 }
 
