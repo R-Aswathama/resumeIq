@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from app.models import Analysis, AuthSession, ReportShareLink, User
+from app.models import Analysis, AuthSession, ReportShareLink, ResumeDocument, User
 
 
 def delete_user_account(db: Session, user: User) -> None:
@@ -14,6 +14,9 @@ def delete_user_account(db: Session, user: User) -> None:
     ]
     if analysis_ids:
         db.query(ReportShareLink).filter(ReportShareLink.analysis_id.in_(analysis_ids)).delete(
+            synchronize_session=False
+        )
+        db.query(ResumeDocument).filter(ResumeDocument.analysis_id.in_(analysis_ids)).delete(
             synchronize_session=False
         )
         db.query(Analysis).filter(Analysis.id.in_(analysis_ids)).delete(synchronize_session=False)

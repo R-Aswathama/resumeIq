@@ -141,6 +141,9 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
   const [shareError, setShareError] = useState<string | null>(null)
 
   const canManageSharing = !readOnly && Boolean(report.id && user && report.is_owner && status?.enforcement_mode !== 'disabled')
+  const canEditResume = !readOnly && Boolean(
+    report.id && user && report.is_owner && status?.resume_editor_available,
+  )
 
   const riskTone = RISK_TONE[result.interview_risk.toLowerCase()] ?? 'amber'
   const referralTone = result.referral_ready ? 'emerald' : 'amber'
@@ -160,6 +163,11 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
     ...(hasImprovementPlan ? [{ id: 'improve-resume', label: 'Improve resume' }] : []),
     ...(hasInterviewPrep ? [{ id: 'interview-prep', label: 'Interview prep' }] : []),
   ]
+  const navigationItemIds = navigationItems.map((item) => item.id).join('|')
+  const [activeSection, setActiveSection] = useState(() => {
+    const hash = typeof window === 'undefined' ? '' : window.location.hash.slice(1)
+    return navigationItems.some((item) => item.id === hash) ? hash : navigationItems[0].id
+  })
 
   async function copyText(value: string) {
     try {
@@ -178,6 +186,24 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
       .then(setShareLinks)
       .catch((err: Error) => setShareError(err.message))
   }, [canManageSharing, report.id])
+
+  useEffect(() => {
+    const requested = typeof window === 'undefined' ? '' : window.location.hash.slice(1)
+    if (navigationItems.some((item) => item.id === requested)) {
+      setActiveSection(requested)
+      return
+    }
+    setActiveSection((current) => (
+      navigationItems.some((item) => item.id === current) ? current : navigationItems[0].id
+    ))
+  }, [navigationItemIds])
+
+  function selectSection(id: string) {
+    setActiveSection(id)
+    if (typeof window === 'undefined') return
+    const nextUrl = `${window.location.pathname}${window.location.search}#${id}`
+    window.history.replaceState(window.history.state, '', nextUrl)
+  }
 
   async function createShareLink() {
     if (!report.id) return
@@ -225,6 +251,28 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
           </p>
         </div>
         <div className="flex gap-2">
+          {canEditResume && report.id && (
+            <Link 
+              to={`/report/${report.id}/resume`} 
+              className="btn-primary px-4 py-2 text-sm"
+              onClick={() => {
+                // Store report guidance in localStorage so it loads immediately in the editor
+                const guidanceData = {
+                  ats_score: result.ats_score,
+                  resume_additions: result.resume_additions || [],
+                  bullet_improvements: result.bullet_improvements || [],
+                  missing_skills: result.missing_skills || [],
+                  missing_projects: result.missing_projects || [],
+                  strengths: result.strengths || [],
+                  target_role: result.target_role,
+                  target_company: result.target_company,
+                }
+                localStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+              }}
+            >
+              Edit and improve resume
+            </Link>
+          )}
           {canManageSharing && (
             <button
               type="button"
@@ -241,7 +289,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               {copied ? '✓ Copied — expires in 24h' : 'Copy share link'}
             </button>
           )}
-          <Link to="/" className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          <Link to="/#analyze" className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
             New analysis
           </Link>
         </div>
@@ -284,10 +332,11 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
         </div>
       )}
 
-      <ReportNavigator items={navigationItems} />
+      <ReportNavigator items={navigationItems} activeId={activeSection} onSelect={selectSection} />
 
       <div className="grid min-w-0 gap-6">
-        <div id="overview" className="scroll-mt-32 grid gap-6">
+        {activeSection === 'overview' && (
+        <div id="report-panel-overview" role="tabpanel" aria-labelledby="report-tab-overview" className="grid gap-6">
           {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
             <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
               <span className="mt-0.5 text-lg">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
@@ -338,8 +387,10 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             </Section>
           </div>
         </div>
+        )}
 
-        <div id="fit-and-gaps" className="scroll-mt-32 grid gap-6">
+        {activeSection === 'fit-and-gaps' && (
+        <div id="report-panel-fit-and-gaps" role="tabpanel" aria-labelledby="report-tab-fit-and-gaps" className="grid gap-6">
           <div className="grid gap-6 md:grid-cols-2">
             <Section title="Strengths" subtitle="Skills that match the job description">
               <div className="flex flex-wrap gap-2">
@@ -387,9 +438,10 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             </Section>
           )}
         </div>
+        )}
 
-        {hasImprovementPlan && (
-          <div id="improve-resume" className="scroll-mt-32 grid gap-6">
+        {activeSection === 'improve-resume' && hasImprovementPlan && (
+          <div id="report-panel-improve-resume" role="tabpanel" aria-labelledby="report-tab-improve-resume" className="grid gap-6">
             {result.roadmap.length > 0 && (
               <Section
                 title="Learning roadmap"
@@ -472,8 +524,8 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
           </div>
         )}
 
-        {hasInterviewPrep && (
-          <div id="interview-prep" className="scroll-mt-32 grid gap-6">
+        {activeSection === 'interview-prep' && hasInterviewPrep && (
+          <div id="report-panel-interview-prep" role="tabpanel" aria-labelledby="report-tab-interview-prep" className="grid gap-6">
             {result.interview_prep && <InterviewPrepDetails interviewPrep={result.interview_prep} />}
 
             {result.interview_questions.length > 0 && (

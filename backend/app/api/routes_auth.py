@@ -41,6 +41,9 @@ def auth_status() -> AuthStatusResponse:
     return AuthStatusResponse(
         sign_in_available=settings.auth_provider_configured,
         enforcement_mode=settings.auth_enforcement_mode,
+        resume_editor_available=(
+            settings.resume_editor_enabled and settings.resume_renderer_configured
+        ),
     )
 
 

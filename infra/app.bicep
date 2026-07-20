@@ -18,6 +18,15 @@ param acrName string
 @description('Image (repository:tag) already pushed to the ACR, e.g. resumeiq:latest.')
 param imageName string
 
+@description('Deploy the internal fixed-template resume renderer.')
+param resumeRendererEnabled bool = false
+
+@description('Renderer image (repository:immutable-tag) already pushed to the ACR.')
+param resumeRendererImageName string = 'resumeiq-renderer:disabled'
+
+@description('Expose the signed-in resume editor after the renderer and UI pass staged verification.')
+param resumeEditorEnabled bool = false
+
 @description('Name of the EXISTING Azure OpenAI account to grant access to.')
 param openAiAccountName string
 
@@ -64,6 +73,10 @@ param authTransactionEncryptionKeyKeyVaultUrl string = ''
 
 var suffix = take(uniqueString(resourceGroup().id, namePrefix), 6)
 var tags = { app: 'resumeiq' }
+var rendererName = '${namePrefix}-renderer-${suffix}'
+var rendererIdentityName = '${namePrefix}-renderer-id-${suffix}'
+var rendererIdentityId = resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', rendererIdentityName)
+var effectiveResumeEditorEnabled = resumeRendererEnabled && resumeEditorEnabled
 
 // Built-in role definition IDs (public Azure constants).
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
@@ -120,12 +133,28 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' 
   tags: tags
 }
 
+resource rendererIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = if (resumeRendererEnabled) {
+  name: rendererIdentityName
+  location: location
+  tags: union(tags, { component: 'resume-renderer' })
+}
+
 // Let the identity pull the image from ACR.
 resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(acr.id, identity.id, acrPullRoleId)
   scope: acr
   properties: {
     principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', acrPullRoleId)
+  }
+}
+
+resource rendererAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (resumeRendererEnabled) {
+  name: guid(acr.id, rendererIdentityId, acrPullRoleId)
+  scope: acr
+  properties: {
+    principalId: rendererIdentity!.properties.principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', acrPullRoleId)
   }
@@ -178,6 +207,105 @@ resource managedEnv 'Microsoft.App/managedEnvironments@2024-03-01' = {
   }
 }
 
+resource renderer 'Microsoft.App/containerApps@2024-03-01' = if (resumeRendererEnabled) {
+  name: rendererName
+  location: location
+  tags: union(tags, { component: 'resume-renderer' })
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${rendererIdentityId}': {}
+    }
+  }
+  properties: {
+    managedEnvironmentId: managedEnv.id
+    configuration: {
+      activeRevisionsMode: 'Single'
+      ingress: {
+        external: false
+        targetPort: 8080
+        transport: 'auto'
+        allowInsecure: false
+      }
+      registries: [
+        {
+          server: acr.properties.loginServer
+          identity: rendererIdentityId
+        }
+      ]
+    }
+    template: {
+      containers: [
+        {
+          name: 'resume-renderer'
+          image: '${acr.properties.loginServer}/${resumeRendererImageName}'
+          resources: {
+            cpu: json('0.5')
+            memory: '1Gi'
+          }
+          probes: [
+            {
+              type: 'Startup'
+              httpGet: {
+                path: '/health'
+                port: 8080
+                scheme: 'HTTP'
+              }
+              initialDelaySeconds: 2
+              periodSeconds: 2
+              timeoutSeconds: 2
+              failureThreshold: 30
+            }
+            {
+              type: 'Liveness'
+              httpGet: {
+                path: '/health'
+                port: 8080
+                scheme: 'HTTP'
+              }
+              initialDelaySeconds: 5
+              periodSeconds: 30
+              timeoutSeconds: 3
+              failureThreshold: 3
+            }
+            {
+              type: 'Readiness'
+              httpGet: {
+                path: '/health'
+                port: 8080
+                scheme: 'HTTP'
+              }
+              periodSeconds: 10
+              timeoutSeconds: 3
+              failureThreshold: 3
+            }
+          ]
+          env: [
+            { name: 'RENDER_TIMEOUT_SECONDS', value: '20' }
+          ]
+        }
+      ]
+      scale: {
+        minReplicas: 1
+        maxReplicas: 2
+        rules: [
+          {
+            name: 'one-render-per-replica'
+            http: {
+              metadata: {
+                concurrentRequests: '1'
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+  dependsOn: [
+    rendererAcrPull
+  ]
+}
+
 resource app 'Microsoft.App/containerApps@2024-03-01' = {
   name: '${namePrefix}-app-${suffix}'
   location: location
@@ -218,6 +346,9 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'LLM_PROVIDER', value: 'auto' }
             { name: 'AZURE_OPENAI_ENDPOINT', value: openAi.properties.endpoint }
             { name: 'AZURE_OPENAI_DEPLOYMENT', value: openAiDeploymentName }
+            { name: 'RESUME_EDITOR_ENABLED', value: string(effectiveResumeEditorEnabled) }
+            { name: 'RESUME_RENDERER_URL', value: resumeRendererEnabled ? 'https://${rendererName}.internal.${managedEnv.properties.defaultDomain}' : '' }
+            { name: 'RESUME_RENDERER_TIMEOUT_SECONDS', value: '25' }
             ...databaseEnvironment
             ...authEnvironment
             ...authSecretEnvironment
@@ -243,3 +374,4 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
 
 output appUrl string = 'https://${app.properties.configuration.ingress.fqdn}'
 output appName string = app.name
+output rendererName string = resumeRendererEnabled ? rendererName : ''

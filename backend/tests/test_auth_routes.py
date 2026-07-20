@@ -39,7 +39,11 @@ def test_auth_status_does_not_expose_provider_secrets():
         response = client.get("/api/auth/status")
 
     assert response.status_code == 200
-    assert response.json() == {"sign_in_available": False, "enforcement_mode": "disabled"}
+    assert response.json() == {
+        "sign_in_available": False,
+        "enforcement_mode": "disabled",
+        "resume_editor_available": False,
+    }
 
 
 def test_me_resolves_the_server_side_session_user():

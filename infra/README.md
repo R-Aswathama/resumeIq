@@ -87,12 +87,46 @@ is sufficient when you need an immediate refresh.
 For the customer tenant, Google/email provider, Key Vault, ARM preview, and
 observe-mode verification steps, see [Entra External ID activation guide](../docs/entra-external-id-activation.md).
 
+## Resume Renderer Staged Activation
+
+The truthful resume editor uses a second Container App with internal-only
+ingress. It has a dedicated managed identity with `AcrPull` on the registry and
+receives no database, OpenAI, Key Vault, storage, or authentication settings.
+The main app sends validated structured resume JSON; generated PDFs remain
+ephemeral.
+
+Roll out the renderer separately from the editor:
+
+```bash
+# 1. Preview the renderer resource while keeping all user-facing controls off.
+DEPLOYMENT_MODE=what-if \
+RESUME_RENDERER_ENABLED=true \
+RESUME_RENDERER_IMAGE_NAME=resumeiq-renderer:<immutable-tag> \
+RESUME_EDITOR_ENABLED=false \
+./infra/deploy-app.sh
+
+# 2. Apply only after reviewing what-if.
+RESUME_RENDERER_ENABLED=true \
+RESUME_RENDERER_IMAGE_NAME=resumeiq-renderer:<immutable-tag> \
+RESUME_EDITOR_ENABLED=false \
+./infra/deploy-app.sh
+
+# 3. Rerun CI setup so the production workflow can update only this renderer.
+./infra/setup-cicd.sh
+```
+
+Enable `RESUME_EDITOR_ENABLED=true` only after test-app sign-in, exact preview,
+one/two-page behavior, download, explicit Save, share-link privacy, and account
+deletion all pass. A full Bicep deployment still rebinds production custom
+domains through `infra/rebind-domains.sh`.
+
 ## Temporary Test Container
 
-The test environment creates only `resumeiq-test-app` in the existing
-`resumeiq-env-cglvcn` Container Apps environment. It reuses the existing ACR,
-Azure OpenAI, Key Vault, log workspace, managed identity, and database secret,
-as explicitly selected by the operator. It never binds `tryresumeiq.com`.
+The test environment creates `resumeiq-test-app` and, when enabled, its separate
+internal `resumeiq-test-app-renderer` in the existing `resumeiq-env-cglvcn`
+Container Apps environment. The app reuses the selected ACR, Azure OpenAI, Key
+Vault, log workspace, managed identity, and database secret. The renderer uses
+its own ACR-only identity. Neither resource binds `tryresumeiq.com`.
 
 ```bash
 DEPLOYMENT_MODE=what-if ./infra/deploy-test-app.sh bootstrap

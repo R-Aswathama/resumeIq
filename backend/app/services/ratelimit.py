@@ -39,6 +39,10 @@ class SlidingWindowRateLimiter:
 _analyze_limiter = SlidingWindowRateLimiter(
     settings.rate_limit_max, settings.rate_limit_window_seconds
 )
+_resume_render_limiter = SlidingWindowRateLimiter(
+    settings.resume_render_rate_limit_max,
+    settings.resume_render_rate_limit_window_seconds,
+)
 
 
 def _client_key(request: Request) -> str:
@@ -56,5 +60,16 @@ def rate_limit_analyze(request: Request) -> None:
         raise HTTPException(
             status_code=429,
             detail="Too many analysis requests. Please slow down and try again shortly.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def rate_limit_resume_render(user_id: str) -> None:
+    """Throttle exact PDF work per authenticated account."""
+    allowed, retry_after = _resume_render_limiter.check(user_id)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many PDF preview requests. Pause briefly before trying again.",
             headers={"Retry-After": str(retry_after)},
         )

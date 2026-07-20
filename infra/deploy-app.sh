@@ -12,6 +12,12 @@ RG="${RG:-resumeiq-rg}"
 LOCATION="${LOCATION:-eastus}"
 IMAGE="${IMAGE:-resumeiq:latest}"
 NAME_PREFIX="${NAME_PREFIX:-resumeiq}"
+DEPLOYMENT_MODE="${DEPLOYMENT_MODE:-apply}"
+BUILD_IMAGE="${BUILD_IMAGE:-true}"
+BUILD_RENDERER_IMAGE="${BUILD_RENDERER_IMAGE:-true}"
+RESUME_RENDERER_ENABLED="${RESUME_RENDERER_ENABLED:-}"
+RESUME_RENDERER_IMAGE_NAME="${RESUME_RENDERER_IMAGE_NAME:-}"
+RESUME_EDITOR_ENABLED="${RESUME_EDITOR_ENABLED:-}"
 DATA_PARAMETERS_FILE="${PARAMETERS_FILE:-infra/parameters/resumeiq-production-data.parameters.json}"
 AUTH_ENFORCEMENT_MODE="${AUTH_ENFORCEMENT_MODE:-}"
 AUTH_AUTHORITY="${AUTH_AUTHORITY:-}"
@@ -23,6 +29,18 @@ AUTH_KEYVAULT_NAME="${AUTH_KEYVAULT_NAME:-}"
 AUTH_CLIENT_SECRET_KEYVAULT_URL="${AUTH_CLIENT_SECRET_KEYVAULT_URL:-}"
 AUTH_TRANSACTION_ENCRYPTION_KEY_KEYVAULT_URL="${AUTH_TRANSACTION_ENCRYPTION_KEY_KEYVAULT_URL:-}"
 
+if [[ "$DEPLOYMENT_MODE" != "apply" && "$DEPLOYMENT_MODE" != "what-if" ]]; then
+  echo "DEPLOYMENT_MODE must be apply or what-if." >&2
+  exit 1
+fi
+
+for value in "$BUILD_IMAGE" "$BUILD_RENDERER_IMAGE"; do
+  if [[ "$value" != "true" && "$value" != "false" ]]; then
+    echo "BUILD_IMAGE and BUILD_RENDERER_IMAGE must be true or false." >&2
+    exit 1
+  fi
+done
+
 if ! az account show >/dev/null 2>&1; then
   echo "You are not logged in. Run 'az login' first." >&2
   exit 1
@@ -31,6 +49,10 @@ fi
 # Ensure the resource providers a Bicep deploy needs are registered (ARM does not auto-register).
 for p in Microsoft.App Microsoft.OperationalInsights Microsoft.ContainerRegistry Microsoft.KeyVault; do
   if [ "$(az provider show -n "$p" --query registrationState -o tsv 2>/dev/null)" != "Registered" ]; then
+    if [[ "$DEPLOYMENT_MODE" == "what-if" ]]; then
+      echo "Provider $p is not registered. Run an approved apply/setup before what-if." >&2
+      exit 1
+    fi
     echo "Registering provider $p (one-time)..."
     az provider register -n "$p" --wait -o none
   fi
@@ -43,17 +65,28 @@ echo "Subscription:    $SUB"
 echo "Resource group:  $RG ($LOCATION)"
 echo "Container reg:    $ACR_NAME"
 
-az group create -n "$RG" -l "$LOCATION" -o none
+if [[ "$DEPLOYMENT_MODE" == "apply" ]]; then
+  az group create -n "$RG" -l "$LOCATION" -o none
+elif ! az group show -n "$RG" >/dev/null 2>&1; then
+  echo "Resource group $RG does not exist; what-if will not create it." >&2
+  exit 1
+fi
 
 # 1) Ensure the container registry exists.
 if ! az acr show -n "$ACR_NAME" -g "$RG" >/dev/null 2>&1; then
+  if [[ "$DEPLOYMENT_MODE" == "what-if" ]]; then
+    echo "Container registry $ACR_NAME does not exist; what-if will not create it." >&2
+    exit 1
+  fi
   echo "Creating ACR $ACR_NAME (Basic)..."
   az acr create -n "$ACR_NAME" -g "$RG" --sku Basic -o none
 fi
 
 # 2) Build the combined image in the cloud (ACR Tasks — no local Docker needed) and push it.
-echo "Building image in ACR (this can take a few minutes)..."
-az acr build --registry "$ACR_NAME" -t "$IMAGE" -f Dockerfile . -o none
+if [[ "$DEPLOYMENT_MODE" == "apply" && "$BUILD_IMAGE" == "true" ]]; then
+  echo "Building image in ACR (this can take a few minutes)..."
+  az acr build --registry "$ACR_NAME" -t "$IMAGE" -f Dockerfile . -o none
+fi
 
 # 3) Find the EXISTING Azure OpenAI account + deployment in this resource group.
 OPENAI_NAME="$(az cognitiveservices account list -g "$RG" --query "[?kind=='OpenAI'].name | [0]" -o tsv)"
@@ -68,6 +101,7 @@ echo "OpenAI:          $OPENAI_NAME (deployment: $OPENAI_DEPLOYMENT)"
 # app's existing DATABASE_URL secret reference selects the named Key Vault URL.
 DATABASE_SECRET_KEYVAULT_URL="${DATABASE_SECRET_KEYVAULT_URL:-}"
 APP_NAME="$(az containerapp list -g "$RG" --query "[?starts_with(name, '${NAME_PREFIX}-app-')].name | [0]" -o tsv 2>/dev/null || true)"
+RENDERER_APP_NAME="$(az containerapp list -g "$RG" --query "[?starts_with(name, '${NAME_PREFIX}-renderer-')].name | [0]" -o tsv 2>/dev/null || true)"
 if [ -z "$DATABASE_SECRET_KEYVAULT_URL" ] && [ -n "$APP_NAME" ]; then
   CURRENT_DATABASE_SECRET="$(az containerapp show -g "$RG" -n "$APP_NAME" --query "properties.template.containers[0].env[?name=='DATABASE_URL'].secretRef | [0]" -o tsv 2>/dev/null || true)"
   if [ "$CURRENT_DATABASE_SECRET" = "database-url" ]; then
@@ -91,7 +125,7 @@ fi
 # the caller explicitly overrides them. Image-only CI deployments already leave
 # this configuration untouched.
 if [ -n "$APP_NAME" ]; then
-  current_auth_env() {
+  current_app_env() {
     local name="$1"
     az containerapp show -g "$RG" -n "$APP_NAME" --query "properties.template.containers[0].env[?name=='${name}'].value | [0]" -o tsv 2>/dev/null || true
   }
@@ -99,15 +133,56 @@ if [ -n "$APP_NAME" ]; then
     local name="$1"
     az containerapp show -g "$RG" -n "$APP_NAME" --query "properties.configuration.secrets[?name=='${name}'].keyVaultUrl | [0]" -o tsv 2>/dev/null || true
   }
-  AUTH_ENFORCEMENT_MODE="${AUTH_ENFORCEMENT_MODE:-$(current_auth_env AUTH_ENFORCEMENT_MODE)}"
-  AUTH_AUTHORITY="${AUTH_AUTHORITY:-$(current_auth_env AUTH_AUTHORITY)}"
-  AUTH_EXPECTED_ISSUER="${AUTH_EXPECTED_ISSUER:-$(current_auth_env AUTH_EXPECTED_ISSUER)}"
-  AUTH_CLIENT_ID="${AUTH_CLIENT_ID:-$(current_auth_env AUTH_CLIENT_ID)}"
-  AUTH_REDIRECT_URI="${AUTH_REDIRECT_URI:-$(current_auth_env AUTH_REDIRECT_URI)}"
+  AUTH_ENFORCEMENT_MODE="${AUTH_ENFORCEMENT_MODE:-$(current_app_env AUTH_ENFORCEMENT_MODE)}"
+  AUTH_AUTHORITY="${AUTH_AUTHORITY:-$(current_app_env AUTH_AUTHORITY)}"
+  AUTH_EXPECTED_ISSUER="${AUTH_EXPECTED_ISSUER:-$(current_app_env AUTH_EXPECTED_ISSUER)}"
+  AUTH_CLIENT_ID="${AUTH_CLIENT_ID:-$(current_app_env AUTH_CLIENT_ID)}"
+  AUTH_REDIRECT_URI="${AUTH_REDIRECT_URI:-$(current_app_env AUTH_REDIRECT_URI)}"
+  RESUME_EDITOR_ENABLED="${RESUME_EDITOR_ENABLED:-$(current_app_env RESUME_EDITOR_ENABLED)}"
   AUTH_CLIENT_SECRET_KEYVAULT_URL="${AUTH_CLIENT_SECRET_KEYVAULT_URL:-$(current_auth_secret_url auth-client-secret)}"
   AUTH_TRANSACTION_ENCRYPTION_KEY_KEYVAULT_URL="${AUTH_TRANSACTION_ENCRYPTION_KEY_KEYVAULT_URL:-$(current_auth_secret_url auth-transaction-encryption-key)}"
 fi
 AUTH_ENFORCEMENT_MODE="${AUTH_ENFORCEMENT_MODE:-disabled}"
+RESUME_EDITOR_ENABLED="${RESUME_EDITOR_ENABLED:-false}"
+
+if [[ -n "$RENDERER_APP_NAME" ]]; then
+  RESUME_RENDERER_ENABLED="${RESUME_RENDERER_ENABLED:-true}"
+  CURRENT_RENDERER_IMAGE="$(az containerapp show -g "$RG" -n "$RENDERER_APP_NAME" --query "properties.template.containers[0].image" -o tsv 2>/dev/null || true)"
+  CURRENT_RENDERER_IMAGE="${CURRENT_RENDERER_IMAGE#${ACR_NAME}.azurecr.io/}"
+  if [[ -n "$CURRENT_RENDERER_IMAGE" ]]; then
+    RESUME_RENDERER_IMAGE_NAME="${RESUME_RENDERER_IMAGE_NAME:-$CURRENT_RENDERER_IMAGE}"
+  elif [[ -z "$RESUME_RENDERER_IMAGE_NAME" ]]; then
+    echo "Could not read the existing renderer image. Set RESUME_RENDERER_IMAGE_NAME explicitly." >&2
+    exit 1
+  fi
+fi
+RESUME_RENDERER_ENABLED="${RESUME_RENDERER_ENABLED:-false}"
+RESUME_RENDERER_IMAGE_NAME="${RESUME_RENDERER_IMAGE_NAME:-resumeiq-renderer:disabled}"
+
+for value in "$RESUME_RENDERER_ENABLED" "$RESUME_EDITOR_ENABLED"; do
+  if [[ "$value" != "true" && "$value" != "false" ]]; then
+    echo "RESUME_RENDERER_ENABLED and RESUME_EDITOR_ENABLED must be true or false." >&2
+    exit 1
+  fi
+done
+if [[ "$RESUME_EDITOR_ENABLED" == "true" && "$RESUME_RENDERER_ENABLED" != "true" ]]; then
+  echo "RESUME_EDITOR_ENABLED=true requires RESUME_RENDERER_ENABLED=true." >&2
+  exit 1
+fi
+if [[ "$RESUME_RENDERER_ENABLED" == "true" && ( -z "$RESUME_RENDERER_IMAGE_NAME" || "$RESUME_RENDERER_IMAGE_NAME" == "resumeiq-renderer:disabled" ) ]]; then
+  echo "Set RESUME_RENDERER_IMAGE_NAME to an immutable renderer image tag." >&2
+  exit 1
+fi
+
+if [[ "$DEPLOYMENT_MODE" == "apply" && "$RESUME_RENDERER_ENABLED" == "true" && "$BUILD_RENDERER_IMAGE" == "true" ]]; then
+  echo "Building renderer image $RESUME_RENDERER_IMAGE_NAME in ACR..."
+  az acr build \
+    --registry "$ACR_NAME" \
+    --image "$RESUME_RENDERER_IMAGE_NAME" \
+    --file renderer/Dockerfile \
+    --build-arg TARGETARCH=amd64 \
+    . -o none
+fi
 
 if [[ "$AUTH_ENFORCEMENT_MODE" != "disabled" && "$AUTH_ENFORCEMENT_MODE" != "observe" && "$AUTH_ENFORCEMENT_MODE" != "required" ]]; then
   echo "AUTH_ENFORCEMENT_MODE must be disabled, observe, or required." >&2
@@ -172,22 +247,39 @@ PY
   fi
 fi
 
-# 5) Deploy the Container App, identity, and role assignments.
-echo "Deploying Container App..."
-OUTPUTS="$(az deployment group create \
-  -g "$RG" \
-  -f infra/app.bicep \
-  -p acrName="$ACR_NAME" imageName="$IMAGE" \
-     openAiAccountName="$OPENAI_NAME" openAiDeploymentName="$OPENAI_DEPLOYMENT" \
-      databaseSecretKeyVaultUrl="$DATABASE_SECRET_KEYVAULT_URL" \
-      authEnforcementMode="$AUTH_ENFORCEMENT_MODE" \
-      authAuthority="$AUTH_AUTHORITY" authExpectedIssuer="$AUTH_EXPECTED_ISSUER" \
-      authClientId="$AUTH_CLIENT_ID" authRedirectUri="$AUTH_REDIRECT_URI" \
-      authKeyVaultResourceGroup="$AUTH_KEYVAULT_RESOURCE_GROUP" authKeyVaultName="$AUTH_KEYVAULT_NAME" \
-      authClientSecretKeyVaultUrl="$AUTH_CLIENT_SECRET_KEYVAULT_URL" \
-      authTransactionEncryptionKeyKeyVaultUrl="$AUTH_TRANSACTION_ENCRYPTION_KEY_KEYVAULT_URL" \
-     location="$LOCATION" \
-  --query properties.outputs -o json)"
+# 5) Deploy the Container Apps, identities, and role assignments.
+AZURE_DEPLOYMENT_ACTION="create"
+if [[ "$DEPLOYMENT_MODE" == "what-if" ]]; then
+  AZURE_DEPLOYMENT_ACTION="what-if"
+fi
+DEPLOY_COMMAND=(
+  az deployment group "$AZURE_DEPLOYMENT_ACTION"
+  --name resumeiq-app
+  --resource-group "$RG"
+  --template-file infra/app.bicep
+  --parameters
+    "acrName=$ACR_NAME" "imageName=$IMAGE"
+    "resumeRendererEnabled=$RESUME_RENDERER_ENABLED"
+    "resumeRendererImageName=$RESUME_RENDERER_IMAGE_NAME"
+    "resumeEditorEnabled=$RESUME_EDITOR_ENABLED"
+    "openAiAccountName=$OPENAI_NAME" "openAiDeploymentName=$OPENAI_DEPLOYMENT"
+    "databaseSecretKeyVaultUrl=$DATABASE_SECRET_KEYVAULT_URL"
+    "authEnforcementMode=$AUTH_ENFORCEMENT_MODE"
+    "authAuthority=$AUTH_AUTHORITY" "authExpectedIssuer=$AUTH_EXPECTED_ISSUER"
+    "authClientId=$AUTH_CLIENT_ID" "authRedirectUri=$AUTH_REDIRECT_URI"
+    "authKeyVaultResourceGroup=$AUTH_KEYVAULT_RESOURCE_GROUP" "authKeyVaultName=$AUTH_KEYVAULT_NAME"
+    "authClientSecretKeyVaultUrl=$AUTH_CLIENT_SECRET_KEYVAULT_URL"
+    "authTransactionEncryptionKeyKeyVaultUrl=$AUTH_TRANSACTION_ENCRYPTION_KEY_KEYVAULT_URL"
+    "location=$LOCATION"
+)
+
+if [[ "$DEPLOYMENT_MODE" == "what-if" ]]; then
+  "${DEPLOY_COMMAND[@]}" --result-format ResourceIdOnly
+  exit 0
+fi
+
+echo "Deploying Container Apps..."
+OUTPUTS="$("${DEPLOY_COMMAND[@]}" --query properties.outputs -o json)"
 
 APP_URL="$(printf '%s' "$OUTPUTS" | python3 -c 'import sys,json;print(json.load(sys.stdin)["appUrl"]["value"])')"
 

@@ -1,6 +1,7 @@
 """Orchestrates a single readiness analysis."""
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 import logging
 
 from app.ai import (
@@ -11,11 +12,22 @@ from app.ai import (
 )
 from app.ai.mock import MockProvider
 from app.schemas import AnalysisResult
+from app.schemas.resume import ResumeProposal, StructuredResume
 from app.services import knowledge
 from app.services.knowledge import find_company_profile
+from app.services.resume_extraction import normalize_private_extraction
 from app.services.sanitize import sanitize_for_prompt, scan_for_injection
 
 logger = logging.getLogger("resumeiq.analysis")
+
+
+@dataclass
+class AnalysisArtifacts:
+    result: AnalysisResult
+    provider: str
+    structured_resume: StructuredResume | None = None
+    proposals: list[ResumeProposal] = field(default_factory=list)
+    editor_error: str | None = None
 
 
 async def run_analysis(
@@ -27,6 +39,27 @@ async def run_analysis(
     candidate_name: str | None = None,
 ) -> tuple[AnalysisResult, str]:
     """Run the configured provider and return (validated result, provider name)."""
+    artifacts = await run_analysis_artifacts(
+        resume_text=resume_text,
+        jd_text=jd_text,
+        company=company,
+        role=role,
+        candidate_name=candidate_name,
+        include_resume_editor=False,
+    )
+    return artifacts.result, artifacts.provider
+
+
+async def run_analysis_artifacts(
+    *,
+    resume_text: str,
+    jd_text: str,
+    company: str | None = None,
+    role: str | None = None,
+    candidate_name: str | None = None,
+    include_resume_editor: bool = False,
+) -> AnalysisArtifacts:
+    """Run one analysis and independently validate optional owner-only resume data."""
     # We don't ask the user for these — infer them from the JD when not supplied.
     resolved_company = company or knowledge.extract_company_from_jd(jd_text)
     resolved_role = role or knowledge.extract_role_from_jd(jd_text)
@@ -54,6 +87,7 @@ async def run_analysis(
         role=resolved_role,
         candidate_name=candidate_name,
         company_profile=company_profile,
+        include_resume_editor=include_resume_editor,
     )
 
     try:
@@ -87,4 +121,25 @@ async def run_analysis(
             "\u26a0\ufe0f Heads-up: the uploaded text contained content resembling instructions "
             "to the AI; it was treated as data only and ignored. " + result.summary
         )
-    return result, provider_name
+
+    structured_resume: StructuredResume | None = None
+    proposals: list[ResumeProposal] = []
+    editor_error: str | None = None
+    if include_resume_editor:
+        private_payload = raw.get("resume_editor")
+        if private_payload is None:
+            editor_error = "private_output_unavailable"
+        else:
+            try:
+                structured_resume, proposals = normalize_private_extraction(private_payload)
+            except (TypeError, ValueError):
+                logger.warning("Private resume extraction was rejected by schema validation.")
+                editor_error = "private_output_invalid"
+
+    return AnalysisArtifacts(
+        result=result,
+        provider=provider_name,
+        structured_resume=structured_resume,
+        proposals=proposals,
+        editor_error=editor_error,
+    )

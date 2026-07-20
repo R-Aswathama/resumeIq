@@ -21,7 +21,14 @@ PR_IDENTITY_NAME="${PR_IDENTITY_NAME:-resumeiq-pr-cicd}"
 ACR_NAME="${ACR_NAME:-resumeiqacr25455c42aab9}"
 CONTAINERAPP_NAME="${CONTAINERAPP_NAME:-resumeiq-app-cglvcn}"
 TEST_CONTAINERAPP_NAME="${TEST_CONTAINERAPP_NAME:-resumeiq-test-app}"
+RENDERER_CONTAINERAPP_NAME="${RENDERER_CONTAINERAPP_NAME:-resumeiq-renderer-cglvcn}"
+TEST_RENDERER_CONTAINERAPP_NAME="${TEST_RENDERER_CONTAINERAPP_NAME:-resumeiq-test-app-renderer}"
 BRANCH="${BRANCH:-main}"
+
+if [[ "$RENDERER_CONTAINERAPP_NAME" == "$TEST_RENDERER_CONTAINERAPP_NAME" ]]; then
+  echo "Production and test renderer names must be different." >&2
+  exit 1
+fi
 
 command -v az >/dev/null || { echo "Azure CLI (az) not found."; exit 1; }
 command -v gh >/dev/null || { echo "GitHub CLI (gh) not found."; exit 1; }
@@ -83,7 +90,16 @@ fi
 ACR_ID="$(az acr show -n "$ACR_NAME" -g "$RG" --query id -o tsv)"
 APP_ID="$(az containerapp show -n "$CONTAINERAPP_NAME" -g "$RG" --query id -o tsv)"
 TEST_APP_ID="$(az containerapp show -n "$TEST_CONTAINERAPP_NAME" -g "$RG" --query id -o tsv)"
-for SCOPE in "$ACR_ID" "$APP_ID"; do
+RENDERER_APP_ID="$(az containerapp show -n "$RENDERER_CONTAINERAPP_NAME" -g "$RG" --query id -o tsv 2>/dev/null || true)"
+TEST_RENDERER_APP_ID="$(az containerapp show -n "$TEST_RENDERER_CONTAINERAPP_NAME" -g "$RG" --query id -o tsv 2>/dev/null || true)"
+
+PRODUCTION_SCOPES=("$ACR_ID" "$APP_ID")
+if [[ -n "$RENDERER_APP_ID" ]]; then
+  PRODUCTION_SCOPES+=("$RENDERER_APP_ID")
+else
+  echo "▸ Production renderer not found; rerun this script after provisioning it."
+fi
+for SCOPE in "${PRODUCTION_SCOPES[@]}"; do
   if az role assignment list --assignee "$PRINCIPAL_ID" --scope "$SCOPE" --role Contributor --query "[0].id" -o tsv 2>/dev/null | grep -q .; then
     echo "▸ Contributor already assigned on ${SCOPE##*/}."
   else
@@ -103,13 +119,21 @@ for ROLE in AcrPush "Container Registry Tasks Contributor"; do
   fi
 done
 
-if az role assignment list --assignee "$PR_PRINCIPAL_ID" --scope "$TEST_APP_ID" --role Contributor --query "[0].id" -o tsv 2>/dev/null | grep -q .; then
-  echo "▸ Contributor already assigned on ${TEST_APP_ID##*/}."
+TEST_SCOPES=("$TEST_APP_ID")
+if [[ -n "$TEST_RENDERER_APP_ID" ]]; then
+  TEST_SCOPES+=("$TEST_RENDERER_APP_ID")
 else
-  echo "▸ Granting Contributor on ${TEST_APP_ID##*/}..."
-  az role assignment create --assignee-object-id "$PR_PRINCIPAL_ID" --assignee-principal-type ServicePrincipal \
-    --role Contributor --scope "$TEST_APP_ID" -o none
+  echo "▸ Test renderer not found; rerun this script after provisioning it."
 fi
+for SCOPE in "${TEST_SCOPES[@]}"; do
+  if az role assignment list --assignee "$PR_PRINCIPAL_ID" --scope "$SCOPE" --role Contributor --query "[0].id" -o tsv 2>/dev/null | grep -q .; then
+    echo "▸ Contributor already assigned on ${SCOPE##*/}."
+  else
+    echo "▸ Granting Contributor on ${SCOPE##*/}..."
+    az role assignment create --assignee-object-id "$PR_PRINCIPAL_ID" --assignee-principal-type ServicePrincipal \
+      --role Contributor --scope "$SCOPE" -o none
+  fi
+done
 
 # 5) Publish the IDs the workflows read. Client IDs are not secret material, but
 # keeping all Azure login inputs in GitHub Actions secrets gives both workflows a

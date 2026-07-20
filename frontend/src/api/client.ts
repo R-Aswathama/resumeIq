@@ -1,10 +1,16 @@
 import axios from 'axios'
 import type {
+  AnalysisResult,
   AnalysisResponse,
   CompanyProfile,
   CreatedReportShareLink,
   ReportSummary,
   ReportShareLink,
+  ManualResumeSummary,
+  ResumeEditorDocument,
+  ResumePdfResult,
+  ResumeProposalDecision,
+  StructuredResume,
 } from '../types'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
@@ -19,6 +25,7 @@ export interface AuthenticatedUser {
 export interface AuthStatus {
   sign_in_available: boolean
   enforcement_mode: 'disabled' | 'observe' | 'required'
+  resume_editor_available: boolean
 }
 
 function csrfToken(): string | undefined {
@@ -52,6 +59,7 @@ function extractError(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err)) {
     const detail = err.response?.data?.detail
     if (typeof detail === 'string') return detail
+    if (detail && typeof detail === 'object' && typeof detail.message === 'string') return detail.message
     if (err.message) return err.message
   }
   return fallback
@@ -178,4 +186,196 @@ export async function getCompanies(): Promise<CompanyProfile[]> {
   } catch {
     return []
   }
+}
+
+export async function getResumeDocument(reportId: string): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.get<ResumeEditorDocument>(`/reports/${reportId}/resume`)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not load the resume editor.'))
+  }
+}
+
+export async function getManualResumes(): Promise<ManualResumeSummary[]> {
+  try {
+    const { data } = await api.get<ManualResumeSummary[]>('/resumes')
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not load your resumes.'))
+  }
+}
+
+export async function createManualResume(fullName: string): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.post<ResumeEditorDocument>('/resumes', { full_name: fullName })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not create a blank resume.'))
+  }
+}
+
+export async function getManualResume(resumeId: string): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.get<ResumeEditorDocument>(`/resumes/${resumeId}`)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not load the resume editor.'))
+  }
+}
+
+export async function getManualResumeJobGuidance(
+  resumeId: string,
+  document: StructuredResume,
+  source: { jdText?: string; jdUrl?: string },
+): Promise<AnalysisResult> {
+  try {
+    const { data } = await api.post<AnalysisResult>(`/resumes/${resumeId}/job-guidance`, {
+      document,
+      jd_text: source.jdText,
+      jd_url: source.jdUrl,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not analyze this job right now.'))
+  }
+}
+
+export async function uploadResumeSource(reportId: string, resume: File): Promise<ResumeEditorDocument> {
+  const form = new FormData()
+  form.append('resume', resume)
+  try {
+    const { data } = await api.post<ResumeEditorDocument>(`/reports/${reportId}/resume/source`, form)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not process the source resume.'))
+  }
+}
+
+export async function saveResumeDocument(
+  reportId: string,
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+  baseVersion: number,
+): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.put<ResumeEditorDocument>(`/reports/${reportId}/resume`, {
+      document,
+      decisions,
+      base_version: baseVersion,
+      truthfulness_confirmed: true,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not save the resume.'))
+  }
+}
+
+export async function saveManualResume(
+  resumeId: string,
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+  baseVersion: number,
+): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.put<ResumeEditorDocument>(`/resumes/${resumeId}`, {
+      document,
+      decisions,
+      base_version: baseVersion,
+      truthfulness_confirmed: true,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not save the resume.'))
+  }
+}
+
+export async function previewResumePdf(
+  reportId: string,
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+  signal?: AbortSignal,
+): Promise<ResumePdfResult> {
+  return renderResumePdf(reportId, 'preview', document, decisions, false, signal)
+}
+
+export async function previewManualResumePdf(
+  resumeId: string,
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+  signal?: AbortSignal,
+): Promise<ResumePdfResult> {
+  return renderResumePdf(`/resumes/${resumeId}`, 'preview', document, decisions, false, signal)
+}
+
+export async function downloadResumePdf(
+  reportId: string,
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+): Promise<ResumePdfResult> {
+  return renderResumePdf(reportId, 'pdf', document, decisions, true)
+}
+
+export async function downloadManualResumePdf(
+  resumeId: string,
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+): Promise<ResumePdfResult> {
+  return renderResumePdf(`/resumes/${resumeId}`, 'pdf', document, decisions, true)
+}
+
+async function renderResumePdf(
+  resourcePath: string,
+  endpoint: 'preview' | 'pdf',
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+  truthfulnessConfirmed: boolean,
+  signal?: AbortSignal,
+): Promise<ResumePdfResult> {
+  try {
+    const body: Record<string, unknown> = { document, decisions }
+    if (truthfulnessConfirmed) body.truthfulness_confirmed = true
+    const path = resourcePath.startsWith('/') ? resourcePath : `/reports/${resourcePath}/resume`
+    const response = await api.post<Blob>(`${path}/${endpoint}`, body, {
+      responseType: 'blob',
+      signal,
+    })
+    const pageCount = Number(response.headers['x-resume-page-count'])
+    if (pageCount !== 1 && pageCount !== 2) throw new Error('The PDF response was invalid.')
+    return {
+      blob: response.data,
+      pageCount,
+      warning: response.headers['x-resume-warning'] === 'two_pages' ? 'two_pages' : null,
+      filename: filenameFromDisposition(response.headers['content-disposition']),
+    }
+  } catch (err) {
+    if (axios.isCancel(err)) throw err
+    throw new Error(await extractRenderError(err))
+  }
+}
+
+async function extractRenderError(err: unknown): Promise<string> {
+  if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
+    try {
+      const payload = JSON.parse(await err.response.data.text())
+      const message = payload?.detail?.message
+      if (typeof message === 'string') return message
+    } catch {
+      // Fall through to the generic safe message.
+    }
+  }
+  return extractError(err, 'Could not generate the PDF.')
+}
+
+function filenameFromDisposition(value: string | undefined): string | null {
+  if (!value) return null
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(value)?.[1]
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded)
+    } catch {
+      return null
+    }
+  }
+  return /filename="([^"]+)"/i.exec(value)?.[1] ?? null
 }

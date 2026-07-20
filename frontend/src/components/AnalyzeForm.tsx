@@ -3,6 +3,7 @@ import type { DragEvent, FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { analyze } from '../api/client'
+import { clearTransientReview, saveTransientReview } from '../transientReview'
 
 export default function AnalyzeForm() {
   const navigate = useNavigate()
@@ -41,6 +42,8 @@ export default function AnalyzeForm() {
         jdText: jdMode === 'text' ? jdText : undefined,
         jdUrl: jdMode === 'url' ? jdUrl : undefined,
       })
+      if (res.persisted) clearTransientReview()
+      else saveTransientReview(res)
       navigate(res.persisted && res.id ? `/report/${res.id}` : '/review', { state: { report: res } })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.')

@@ -1,0 +1,556 @@
+"""Owner-only structured resume editor endpoints."""
+from __future__ import annotations
+
+import json
+import logging
+import uuid
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
+
+from app.api.routes_reports import _owned_report_or_404
+from app.auth import CurrentAuthContext, require_csrf, require_current_auth_context
+from app.config import settings
+from app.database import get_db
+from app.models import ResumeDocument
+from app.schemas.analysis import AnalysisResult
+from app.schemas.resume import (
+    ManualResumeCreateRequest,
+    ManualResumeSummary,
+    ResumeContact,
+    ResumeDocumentSaveRequest,
+    ResumeEditorDocument,
+    ResumeJobGuidanceRequest,
+    ResumePreviewRequest,
+    ResumeRenderRequest,
+    StructuredResume,
+)
+from app.ai import AnalysisInput, get_provider
+from app.services.analysis_service import run_analysis
+from app.services.jd_parser import JobDescriptionError, get_jd_text
+from app.services.renderer_client import RendererClientError, render_resume_pdf
+from app.services.ratelimit import rate_limit_analyze, rate_limit_resume_render
+from app.services.resume_document_service import (
+    ResumeDocumentConflictError,
+    ResumeDocumentError,
+    ResumeProposalDecisionError,
+    ResumeSourceRequiredError,
+    editor_document_response,
+    resume_pdf_filename,
+    save_resume_document,
+    validate_render_request,
+)
+from app.services.resume_extraction import normalize_structured_resume
+from app.services.resume_parser import UnsupportedResumeError, extract_text
+from app.services.user_analytics import (
+    track_job_guidance,
+    track_pdf_generated,
+    track_resume_editor_opened,
+    track_resume_saved,
+)
+
+router = APIRouter(tags=["resume-editor"])
+logger = logging.getLogger("resumeiq.resume-editor")
+
+
+def require_resume_editor_enabled() -> None:
+    if not settings.resume_editor_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+
+
+def _resume_document(db: Session, report_id: str, user_id: str) -> ResumeDocument | None:
+    return (
+        db.query(ResumeDocument)
+        .filter(ResumeDocument.analysis_id == report_id, ResumeDocument.user_id == user_id)
+        .one_or_none()
+    )
+
+
+def _standalone_resume_or_404(db: Session, resume_id: str, user_id: str) -> ResumeDocument:
+    document = (
+        db.query(ResumeDocument)
+        .filter(
+            ResumeDocument.id == resume_id,
+            ResumeDocument.user_id == user_id,
+            ResumeDocument.analysis_id.is_(None),
+        )
+        .one_or_none()
+    )
+    if document is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resume not found.")
+    return document
+
+
+def _any_resume_or_404(db: Session, resume_id: str, user_id: str) -> ResumeDocument:
+    """Get any resume (standalone or linked to a report) by ID."""
+    document = (
+        db.query(ResumeDocument)
+        .filter(
+            ResumeDocument.id == resume_id,
+            ResumeDocument.user_id == user_id,
+        )
+        .one_or_none()
+    )
+    if document is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resume not found.")
+    return document
+
+
+@router.get("/resumes", response_model=list[ManualResumeSummary])
+def list_standalone_resumes(
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> list[ManualResumeSummary]:
+    documents = (
+        db.query(ResumeDocument)
+        .filter(
+            ResumeDocument.user_id == context.user.id,
+            ResumeDocument.analysis_id.is_(None),
+        )
+        .order_by(ResumeDocument.updated_at.desc())
+        .all()
+    )
+    summaries: list[ManualResumeSummary] = []
+    for document in documents:
+        try:
+            resume = StructuredResume.model_validate(
+                document.saved_data or document.source_data
+            )
+        except (TypeError, ValueError):
+            logger.warning("Skipping invalid standalone resume resume_id=%s", document.id)
+            continue
+        summaries.append(
+            ManualResumeSummary(
+                id=document.id,
+                full_name=resume.contact.full_name,
+                updated_at=document.updated_at,
+            )
+        )
+    return summaries
+
+
+@router.post(
+    "/resumes",
+    response_model=ResumeEditorDocument,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_standalone_resume(
+    payload: ManualResumeCreateRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> ResumeEditorDocument:
+    require_csrf(request, context)
+    structured_resume = StructuredResume(
+        contact=ResumeContact(full_name=payload.full_name)
+    )
+    document = ResumeDocument(
+        id=uuid.uuid4().hex,
+        analysis_id=None,
+        user_id=context.user.id,
+        source_data=structured_resume.model_dump(mode="json"),
+        proposals=[],
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    return editor_document_response(None, document)
+
+
+@router.get("/resumes/{resume_id}", response_model=ResumeEditorDocument)
+def get_standalone_resume(
+    resume_id: str,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> ResumeEditorDocument:
+    document = _standalone_resume_or_404(db, resume_id, context.user.id)
+    try:
+        track_resume_editor_opened(context.user.id, resume_id, "standalone")
+    except Exception:  # pragma: no cover - non-fatal telemetry
+        pass
+    return editor_document_response(
+        None,
+        document,
+    )
+
+
+@router.put("/resumes/{resume_id}", response_model=ResumeEditorDocument)
+def put_standalone_resume(
+    resume_id: str,
+    payload: ResumeDocumentSaveRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> ResumeEditorDocument:
+    require_csrf(request, context)
+    stored = _standalone_resume_or_404(db, resume_id, context.user.id)
+    updated = _save_or_http_error(db, stored, payload)
+    try:
+        track_resume_saved(context.user.id, resume_id, len(payload.decisions))
+    except Exception:  # pragma: no cover - non-fatal telemetry
+        pass
+    return editor_document_response(None, updated)
+
+
+@router.post(
+    "/resumes/{resume_id}/job-guidance",
+    response_model=AnalysisResult,
+)
+async def get_standalone_resume_job_guidance(
+    resume_id: str,
+    payload: ResumeJobGuidanceRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _rate_limited: None = Depends(rate_limit_analyze),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> AnalysisResult:
+    require_csrf(request, context)
+    _any_resume_or_404(db, resume_id, context.user.id)
+    try:
+        job_description = get_jd_text(
+            payload.jd_text,
+            str(payload.jd_url) if payload.jd_url is not None else None,
+        )
+        result, _provider = await run_analysis(
+            resume_text=_resume_text_for_analysis(payload.document),
+            jd_text=job_description,
+            candidate_name=payload.document.contact.full_name,
+        )
+    except JobDescriptionError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Standalone resume job guidance failed resume_id=%s", resume_id)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not analyze this job right now. Please try again.",
+        ) from exc
+    
+    try:
+        job_source = "url" if payload.jd_url is not None else "text"
+        track_job_guidance(context.user.id, resume_id, job_source, result.ats_score)
+    except Exception:  # pragma: no cover - non-fatal telemetry
+        pass
+    
+    return result
+
+
+def _resume_text_for_analysis(document: StructuredResume) -> str:
+    def compact(value):
+        if isinstance(value, dict):
+            result = {
+                key: compact(item)
+                for key, item in value.items()
+                if key not in {"id", "schema_version", "section_order"}
+            }
+            return {key: item for key, item in result.items() if item not in (None, "", [], {})}
+        if isinstance(value, list):
+            return [compact(item) for item in value]
+        return value
+
+    return json.dumps(compact(document.model_dump(mode="json")), ensure_ascii=False)
+
+
+@router.post("/resumes/{resume_id}/preview", response_class=Response)
+async def preview_standalone_resume_pdf(
+    resume_id: str,
+    payload: ResumePreviewRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> Response:
+    rate_limit_resume_render(context.user.id)
+    document = _validated_standalone_render_document(
+        resume_id, payload, request, context, db
+    )
+    rendered = await _render_or_http_error(document, getattr(request.state, "request_id", None))
+    return _pdf_response(rendered.content, rendered.page_count, rendered.warning, disposition="inline")
+
+
+@router.post("/resumes/{resume_id}/pdf", response_class=Response)
+async def download_standalone_resume_pdf(
+    resume_id: str,
+    payload: ResumeRenderRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> Response:
+    rate_limit_resume_render(context.user.id)
+    document = _validated_standalone_render_document(
+        resume_id, payload, request, context, db
+    )
+    rendered = await _render_or_http_error(document, getattr(request.state, "request_id", None))
+    filename = resume_pdf_filename(document.contact.full_name)
+    ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").strip() or "ResumeIQ Resume.pdf"
+    disposition = (
+        f'attachment; filename="{ascii_fallback}"; '
+        f"filename*=UTF-8''{quote(filename, safe='')}"
+    )
+    try:
+        track_pdf_generated(context.user.id, resume_id, rendered.page_count)
+    except Exception:  # pragma: no cover - non-fatal telemetry
+        pass
+    return _pdf_response(rendered.content, rendered.page_count, rendered.warning, disposition=disposition)
+
+
+@router.get("/reports/{report_id}/resume", response_model=ResumeEditorDocument)
+def get_resume_document(
+    report_id: str,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> ResumeEditorDocument:
+    _owned_report_or_404(db, report_id, context.user.id)
+    return editor_document_response(
+        report_id,
+        _resume_document(db, report_id, context.user.id),
+    )
+
+
+@router.post("/reports/{report_id}/resume/source", response_model=ResumeEditorDocument)
+async def upload_resume_source(
+    report_id: str,
+    request: Request,
+    resume: UploadFile = File(...),
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _rate_limited: None = Depends(rate_limit_analyze),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> ResumeEditorDocument:
+    require_csrf(request, context)
+    report = _owned_report_or_404(db, report_id, context.user.id)
+    if _resume_document(db, report_id, context.user.id) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "source_already_exists",
+                "message": "This report already has a private resume source.",
+            },
+        )
+
+    raw = await resume.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="The uploaded resume is empty.")
+    if len(raw) > settings.max_upload_mb * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Resume exceeds the {settings.max_upload_mb} MB limit.",
+        )
+    try:
+        resume_text = extract_text(resume.filename or "resume", raw)
+    except UnsupportedResumeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    try:
+        provider = get_provider()
+        source_payload = await provider.extract_resume_source(
+            AnalysisInput(
+                resume_text=resume_text,
+                jd_text="",
+                company=report.target_company,
+                role=report.target_role,
+                candidate_name=report.candidate_name,
+                include_resume_editor=False,
+            )
+        )
+        structured_resume = (
+            normalize_structured_resume(source_payload)
+            if source_payload is not None
+            else None
+        )
+    except Exception as exc:
+        logger.warning("Private source recovery failed report_id=%s", report.id)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The resume source could not be processed. Please try again.",
+        ) from exc
+
+    if structured_resume is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "source_extraction_failed",
+                "message": "The resume could not be converted into editable sections.",
+            },
+        )
+
+    document = ResumeDocument(
+        id=uuid.uuid4().hex,
+        analysis_id=report.id,
+        user_id=context.user.id,
+        source_data=structured_resume.model_dump(mode="json"),
+        # The original job description is not retained, so target-specific
+        # proposal paths cannot be reconstructed safely for legacy reports.
+        proposals=[],
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    return editor_document_response(report_id, document)
+
+
+@router.put("/reports/{report_id}/resume", response_model=ResumeEditorDocument)
+def put_resume_document(
+    report_id: str,
+    payload: ResumeDocumentSaveRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> ResumeEditorDocument:
+    require_csrf(request, context)
+    _owned_report_or_404(db, report_id, context.user.id)
+    stored = _resume_document(db, report_id, context.user.id)
+    updated = _save_or_http_error(db, stored, payload)
+    return editor_document_response(report_id, updated)
+
+
+def _save_or_http_error(
+    db: Session,
+    stored: ResumeDocument | None,
+    payload: ResumeDocumentSaveRequest,
+) -> ResumeDocument:
+    try:
+        updated = save_resume_document(db, stored, payload)
+        db.commit()
+    except ResumeDocumentConflictError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+    except ResumeSourceRequiredError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+    except ResumeProposalDecisionError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+    except ResumeDocumentError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+
+    return updated
+
+
+@router.post("/reports/{report_id}/resume/preview", response_class=Response)
+async def preview_resume_pdf(
+    report_id: str,
+    payload: ResumePreviewRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> Response:
+    rate_limit_resume_render(context.user.id)
+    document = _validated_render_document(report_id, payload, request, context, db)
+    rendered = await _render_or_http_error(document, getattr(request.state, "request_id", None))
+    return _pdf_response(rendered.content, rendered.page_count, rendered.warning, disposition="inline")
+
+
+@router.post("/reports/{report_id}/resume/pdf", response_class=Response)
+async def download_resume_pdf(
+    report_id: str,
+    payload: ResumeRenderRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> Response:
+    rate_limit_resume_render(context.user.id)
+    document = _validated_render_document(report_id, payload, request, context, db)
+    rendered = await _render_or_http_error(document, getattr(request.state, "request_id", None))
+    filename = resume_pdf_filename(document.contact.full_name)
+    ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").strip() or "ResumeIQ Resume.pdf"
+    disposition = (
+        f'attachment; filename="{ascii_fallback}"; '
+        f"filename*=UTF-8''{quote(filename, safe='')}"
+    )
+    return _pdf_response(rendered.content, rendered.page_count, rendered.warning, disposition=disposition)
+
+
+def _validated_render_document(
+    report_id: str,
+    payload: ResumeRenderRequest,
+    request: Request,
+    context: CurrentAuthContext,
+    db: Session,
+):
+    require_csrf(request, context)
+    _owned_report_or_404(db, report_id, context.user.id)
+    stored = _resume_document(db, report_id, context.user.id)
+    try:
+        return validate_render_request(stored, payload)
+    except ResumeSourceRequiredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+    except ResumeProposalDecisionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+
+
+def _validated_standalone_render_document(
+    resume_id: str,
+    payload: ResumePreviewRequest | ResumeRenderRequest,
+    request: Request,
+    context: CurrentAuthContext,
+    db: Session,
+):
+    require_csrf(request, context)
+    stored = _standalone_resume_or_404(db, resume_id, context.user.id)
+    try:
+        return validate_render_request(stored, payload)
+    except ResumeProposalDecisionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+
+
+async def _render_or_http_error(document, request_id: str | None):
+    try:
+        return await render_resume_pdf(document, request_id)
+    except RendererClientError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+
+
+def _pdf_response(
+    content: bytes,
+    page_count: int,
+    warning: str | None,
+    *,
+    disposition: str,
+) -> Response:
+    headers = {
+        "Cache-Control": "no-store",
+        "Content-Disposition": disposition,
+        "X-Content-Type-Options": "nosniff",
+        "X-Resume-Page-Count": str(page_count),
+    }
+    if warning:
+        headers["X-Resume-Warning"] = warning
+    return Response(content=content, media_type="application/pdf", headers=headers)
+

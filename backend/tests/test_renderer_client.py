@@ -1,0 +1,108 @@
+"""Safe internal renderer client behavior."""
+from __future__ import annotations
+
+import asyncio
+
+import httpx
+import pytest
+
+from app.config import Settings, settings
+from app.schemas.resume import StructuredResume
+from app.services.renderer_client import RendererClientError, render_resume_pdf
+
+
+def _document() -> StructuredResume:
+    return StructuredResume.model_validate(
+        {"contact": {"full_name": "Synthetic Candidate", "email": "synthetic@example.com"}}
+    )
+
+
+def test_renderer_client_returns_pdf_metadata(monkeypatch):
+    monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url == "http://renderer.internal/render"
+        assert request.headers["x-request-id"] == "request-123"
+        payload = __import__("json").loads(request.content)
+        assert payload["template_version"] == "standard-v1"
+        assert "truthfulness_confirmed" not in payload
+        return httpx.Response(
+            200,
+            content=b"%PDF-test",
+            headers={
+                "Content-Type": "application/pdf",
+                "X-Resume-Page-Count": "2",
+                "X-Resume-Warning": "two_pages",
+            },
+        )
+
+    result = asyncio.run(
+        render_resume_pdf(
+            _document(),
+            "request-123",
+            transport=httpx.MockTransport(handler),
+        )
+    )
+
+    assert result.content == b"%PDF-test"
+    assert result.page_count == 2
+    assert result.warning == "two_pages"
+
+
+def test_renderer_client_maps_safe_overflow_error(monkeypatch):
+    monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
+
+    async def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            422,
+            json={
+                "detail": {
+                    "code": "too_many_pages",
+                    "message": "compiler details must not be forwarded",
+                }
+            },
+        )
+
+    with pytest.raises(RendererClientError) as raised:
+        asyncio.run(
+            render_resume_pdf(
+                _document(),
+                "request-123",
+                transport=httpx.MockTransport(handler),
+            )
+        )
+
+    assert raised.value.code == "too_many_pages"
+    assert raised.value.status_code == 422
+    assert "compiler details" not in str(raised.value)
+
+
+def test_renderer_client_rejects_non_pdf_response(monkeypatch):
+    monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
+
+    async def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="not a PDF", headers={"Content-Type": "text/plain"})
+
+    with pytest.raises(RendererClientError, match="PDF generation failed"):
+        asyncio.run(
+            render_resume_pdf(
+                _document(),
+                "unsafe\nrequest-id",
+                transport=httpx.MockTransport(handler),
+            )
+        )
+
+
+def test_renderer_url_is_restricted_to_localhost_or_internal_container_apps():
+    with pytest.raises(ValueError, match="localhost"):
+        Settings(_env_file=None, environment="development", resume_renderer_url="http://169.254.169.254")
+
+    with pytest.raises(ValueError, match="internal Azure Container Apps"):
+        Settings(_env_file=None, environment="production", resume_renderer_url="https://example.com")
+
+    configured = Settings(
+        _env_file=None,
+        environment="production",
+        resume_renderer_url="https://resumeiq-renderer.internal.example.eastus.azurecontainerapps.io",
+    )
+    assert configured.resume_renderer_configured is True

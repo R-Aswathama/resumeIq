@@ -15,7 +15,7 @@ This is an **Interview & Referral Readiness Platform**, not just a resume analyz
 - **Company-specific scoring** — tuned dimensions for Microsoft, Google, Amazon, Meta, Netflix.
 - **Interview questions** — generated from the candidate's actual resume and the JD.
 - **Free guest review** — anyone can receive an immediate resume-vs-JD review in the active browser session without an account.
-- **Account upgrades** — signed-in candidates save private reports, create explicit revocable share links, and will edit/download approved resume versions.
+- **Account upgrades** — signed-in candidates save private reports and create explicit revocable share links. A truthful resume editor with exact PDF downloads is implemented behind a default-off staged rollout flag.
 
 ## Architecture
 
@@ -91,6 +91,8 @@ See [backend/.env.example](backend/.env.example). Key settings:
 | `LLM_PROVIDER` | `auto` | `auto` \| `azure_openai` \| `mock` |
 | `CORS_ORIGINS` | `http://localhost:5173` | comma-separated allowed origins |
 | `AUTH_ENFORCEMENT_MODE` | `disabled` | `disabled` \| `observe` \| `required`; keep disabled until Entra External ID is configured and verified |
+| `RESUME_EDITOR_ENABLED` | `false` | exposes owner-only editing only after the internal renderer is verified |
+| `RESUME_RENDERER_URL` | empty | localhost in development or the internal Azure Container Apps HTTPS URL in production |
 
 ## Connect Azure OpenAI
 

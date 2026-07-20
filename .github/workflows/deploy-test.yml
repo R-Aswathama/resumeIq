@@ -21,6 +21,8 @@ env:
   ACR_NAME: resumeiqacr25455c42aab9
   CONTAINERAPP_NAME: resumeiq-test-app
   IMAGE_NAME: resumeiq
+  RENDERER_CONTAINERAPP_NAME: resumeiq-test-app-renderer
+  RENDERER_IMAGE_NAME: resumeiq-renderer
 
 jobs:
   test:
@@ -65,6 +67,11 @@ jobs:
           PYTHONPATH: .
         run: python -m pytest -q
 
+      - name: Test isolated resume renderer
+        env:
+          PYTHONPATH: renderer
+        run: python -m pytest -q renderer/tests
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -73,7 +80,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Build frontend
-        run: npm ci --prefix frontend && npm run build --prefix frontend
+        run: |
+          npm ci --prefix frontend
+          npm test --prefix frontend
+          npm run build --prefix frontend
 
   deploy-test:
     # Do not expose Azure credentials to code contributed by a fork.
@@ -99,12 +109,31 @@ jobs:
             --registry "$ACR_NAME" \
             --image "$IMAGE_NAME:$IMAGE_TAG" \
             --file Dockerfile .
+          if az containerapp show --name "$RENDERER_CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --only-show-errors >/dev/null 2>&1; then
+            az acr build \
+              --registry "$ACR_NAME" \
+              --image "$RENDERER_IMAGE_NAME:$IMAGE_TAG" \
+              --file renderer/Dockerfile \
+              --build-arg TARGETARCH=amd64 \
+              .
+            echo "RENDERER_PROVISIONED=true" >> "$GITHUB_ENV"
+          else
+            echo "Renderer infrastructure is not provisioned; skipping its image rollout."
+            echo "RENDERER_PROVISIONED=false" >> "$GITHUB_ENV"
+          fi
 
       - name: Roll only the test Container App
         env:
           IMAGE_TAG: pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
         run: |
           az extension add --name containerapp --upgrade --only-show-errors
+          if [ "$RENDERER_PROVISIONED" = "true" ]; then
+            az containerapp update \
+              --name "$RENDERER_CONTAINERAPP_NAME" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --image "$ACR_NAME.azurecr.io/$RENDERER_IMAGE_NAME:$IMAGE_TAG" \
+              --only-show-errors
+          fi
           az containerapp update \
             --name "$CONTAINERAPP_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
@@ -127,6 +156,7 @@ jobs:
             Test this pull request at: ${process.env.TEST_URL}
 
             Image: \`${process.env.IMAGE_TAG}\`
+            Renderer updated: \`${process.env.RENDERER_PROVISIONED || 'false'}\`
             Environment: \`observe\` authentication mode with transient test data.`;
             const comments = await github.paginate(github.rest.issues.listComments, {
               owner: context.repo.owner,
