@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /account
+Disallow: /login
+Disallow: /report/
+Disallow: /reports
+Disallow: /resume/
+Disallow: /resume-editor
+Disallow: /review
+Disallow: /share/
+
+Sitemap: https://tryresumeiq.com/sitemap.xml
