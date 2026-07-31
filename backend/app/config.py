@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     rate_limit_window_seconds: int = 60
     resume_render_rate_limit_max: int = 30
     resume_render_rate_limit_window_seconds: int = 60
+    feedback_rate_limit_max: int = 5
+    feedback_rate_limit_window_seconds: int = 3600
     # A shareable report link stays valid for this many hours, then expires.
     report_ttl_hours: int = 24
 

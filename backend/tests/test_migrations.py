@@ -54,6 +54,10 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             row[1]: row[3]
             for row in database.execute("PRAGMA table_info(resume_documents)")
         }
+        feedback_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(feedback_submissions)")
+        }
         indexes = {
             row[0]
             for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'index'")
@@ -66,8 +70,12 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             (row[3], row[2], row[4])
             for row in database.execute("PRAGMA foreign_key_list(resume_documents)")
         }
+        feedback_foreign_keys = {
+            (row[3], row[2], row[4])
+            for row in database.execute("PRAGMA foreign_key_list(feedback_submissions)")
+        }
 
-    assert revision == ("20260720_0006",)
+    assert revision == ("20260801_0007",)
     assert {
         "analyses",
         "users",
@@ -75,21 +83,26 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
         "auth_login_transactions",
         "report_share_links",
         "resume_documents",
+        "feedback_submissions",
     } <= tables
     assert "user_id" in analysis_columns
     assert "flow_ciphertext" in login_transaction_columns
     assert "browser_binding_digest" in login_transaction_columns
     assert {"source_data", "proposals", "saved_data", "saved_decisions", "version"} <= resume_document_columns
+    assert {"user_id", "category", "message", "contact_email", "page_path", "status", "created_at"} <= feedback_columns
     assert resume_document_not_null["analysis_id"] == 0
     assert {
         "ix_analyses_created_at",
         "ix_analyses_user_id_created_at",
         "ix_resume_documents_user_id_updated_at",
+        "ix_feedback_submissions_created_at",
+        "ix_feedback_submissions_user_id_created_at",
         "ix_users_email",
     } <= indexes
     assert ("user_id", "users", "id") in analysis_foreign_keys
     assert ("analysis_id", "analyses", "id") in resume_document_foreign_keys
     assert ("user_id", "users", "id") in resume_document_foreign_keys
+    assert ("user_id", "users", "id") in feedback_foreign_keys
 
 
 def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
@@ -113,6 +126,7 @@ def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
             for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
 
-    assert revision == ("20260720_0006",)
+    assert revision == ("20260801_0007",)
     assert "user_id" in analysis_columns
     assert "resume_documents" in tables
+    assert "feedback_submissions" in tables

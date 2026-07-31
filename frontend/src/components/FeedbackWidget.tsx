@@ -1,0 +1,216 @@
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { useLocation } from 'react-router-dom'
+
+import { submitFeedback } from '../api/client'
+import type { FeedbackSubmission } from '../api/client'
+import { useAuth } from '../auth/AuthContext'
+
+const CATEGORIES: Array<{ value: FeedbackSubmission['category']; label: string }> = [
+  { value: 'idea', label: 'Idea' },
+  { value: 'problem', label: 'Problem' },
+  { value: 'other', label: 'Other' },
+]
+
+function feedbackPagePath(pathname: string): string {
+  if (/^\/report\/[^/]+\/resume$/.test(pathname)) return '/report/:id/resume'
+  if (/^\/report\/[^/]+$/.test(pathname)) return '/report/:id'
+  if (/^\/resume\/[^/]+$/.test(pathname)) return '/resume/:id'
+  if (/^\/share\/[^/]+$/.test(pathname)) return '/share/:token'
+  return pathname
+}
+
+export default function FeedbackWidget() {
+  const { user } = useAuth()
+  const location = useLocation()
+  const [open, setOpen] = useState(false)
+  const [category, setCategory] = useState<FeedbackSubmission['category']>('idea')
+  const [message, setMessage] = useState('')
+  const [contactEmail, setContactEmail] = useState(user?.email ?? '')
+  const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const messageRef = useRef<HTMLTextAreaElement>(null)
+  const successButtonRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!open && !contactEmail && user?.email) setContactEmail(user.email)
+  }, [contactEmail, open, user?.email])
+
+  useEffect(() => {
+    if (!open) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeFeedback()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    window.requestAnimationFrame(() => {
+      if (submitted) successButtonRef.current?.focus()
+      else messageRef.current?.focus()
+    })
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [open, submitted])
+
+  function closeFeedback() {
+    setOpen(false)
+    setError(null)
+    setSubmitting(false)
+    if (submitted) {
+      setCategory('idea')
+      setMessage('')
+      setContactEmail(user?.email ?? '')
+      setSubmitted(false)
+    }
+    window.requestAnimationFrame(() => triggerRef.current?.focus())
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting || message.trim().length < 10) return
+    setSubmitting(true)
+    setError(null)
+    try {
+      await submitFeedback({
+        category,
+        message: message.trim(),
+        contact_email: contactEmail.trim() || undefined,
+        page_path: feedbackPagePath(location.pathname),
+      })
+      setSubmitted(true)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not send your feedback. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setOpen(true)}
+        className="fixed bottom-4 right-4 z-30 min-h-11 rounded-lg border border-brand-200 bg-white px-4 text-sm font-semibold text-brand-700 shadow-lg transition hover:border-brand-300 hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2"
+        aria-haspopup="dialog"
+      >
+        Send feedback
+      </button>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-slate-950/40 sm:items-center sm:justify-center sm:p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeFeedback()
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="feedback-title"
+            className="max-h-[92vh] w-full overflow-y-auto rounded-t-lg border border-slate-200 bg-white shadow-2xl sm:max-w-lg sm:rounded-lg"
+          >
+            {submitted ? (
+              <div className="px-6 py-10 text-center">
+                <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-100 text-xl font-bold text-emerald-700" aria-hidden="true">✓</div>
+                <h2 id="feedback-title" className="mt-4 text-xl font-semibold text-slate-900">Thanks for the feedback</h2>
+                <p className="mt-2 text-sm text-slate-600">Your message has been received.</p>
+                <button ref={successButtonRef} type="button" className="btn-primary mt-6" onClick={closeFeedback}>Done</button>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit}>
+                <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
+                  <div>
+                    <h2 id="feedback-title" className="text-lg font-semibold text-slate-900">Help shape ResumeIQ</h2>
+                    <p className="mt-1 text-sm text-slate-500">Share an idea, report a problem, or tell us what could be better.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={closeFeedback}
+                    aria-label="Close feedback"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-400"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className="grid gap-5 px-5 py-5 sm:px-6">
+                  <fieldset>
+                    <legend className="label">What kind of feedback?</legend>
+                    <div className="grid grid-cols-3 gap-2">
+                      {CATEGORIES.map((option) => (
+                        <label key={option.value} className="cursor-pointer">
+                          <input
+                            type="radio"
+                            name="feedback-category"
+                            value={option.value}
+                            checked={category === option.value}
+                            onChange={() => setCategory(option.value)}
+                            className="sr-only"
+                          />
+                          <span className={`grid min-h-11 place-items-center rounded-lg border px-2 text-sm font-semibold transition ${category === option.value ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-300 bg-white text-slate-600 hover:border-slate-400'}`}>
+                            {option.label}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+
+                  <div>
+                    <label htmlFor="feedback-message" className="label">Your feedback</label>
+                    <textarea
+                      ref={messageRef}
+                      id="feedback-message"
+                      value={message}
+                      onChange={(event) => setMessage(event.target.value)}
+                      className="input min-h-32 resize-y"
+                      minLength={10}
+                      maxLength={2000}
+                      required
+                      placeholder="What should we improve?"
+                    />
+                    <div className="mt-1 flex justify-between gap-4 text-xs text-slate-500">
+                      <span>At least 10 characters</span>
+                      <span>{message.length}/2000</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="feedback-email" className="label">Reply email <span className="font-normal text-slate-400">(optional)</span></label>
+                    <input
+                      id="feedback-email"
+                      type="email"
+                      value={contactEmail}
+                      onChange={(event) => setContactEmail(event.target.value)}
+                      className="input"
+                      maxLength={320}
+                      autoComplete="email"
+                      placeholder="you@example.com"
+                    />
+                  </div>
+
+                  <p className="border-l-2 border-slate-300 pl-3 text-xs leading-relaxed text-slate-500">
+                    We include this page’s path for context. Your resume and job description are never attached.
+                  </p>
+
+                  {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
+                </div>
+
+                <div className="flex items-center justify-end gap-3 border-t border-slate-200 px-5 py-4 sm:px-6">
+                  <button type="button" onClick={closeFeedback} className="min-h-11 px-3 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900">Cancel</button>
+                  <button type="submit" disabled={submitting || message.trim().length < 10} className="btn-primary min-h-11 min-w-32 px-4 py-2.5 text-sm">
+                    {submitting ? 'Sending...' : 'Send feedback'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
+      )}
+    </>
+  )
+}

@@ -16,6 +16,7 @@ This is an **Interview & Referral Readiness Platform**, not just a resume analyz
 - **Interview questions** — generated from the candidate's actual resume and the JD.
 - **Free guest review** — anyone can receive an immediate resume-vs-JD review in the active browser session without an account.
 - **Account upgrades** — signed-in candidates save private reports and create explicit revocable share links. A truthful resume editor with exact PDF downloads is implemented behind a default-off staged rollout flag.
+- **Product feedback** — guests and members can submit an idea, problem, or other feedback without attaching resume or job-description content.
 
 ## Architecture
 
@@ -93,6 +94,8 @@ See [backend/.env.example](backend/.env.example). Key settings:
 | `AUTH_ENFORCEMENT_MODE` | `disabled` | `disabled` \| `observe` \| `required`; keep disabled until Entra External ID is configured and verified |
 | `RESUME_EDITOR_ENABLED` | `false` | exposes owner-only editing only after the internal renderer is verified |
 | `RESUME_RENDERER_URL` | empty | localhost in development or the internal Azure Container Apps HTTPS URL in production |
+| `FEEDBACK_RATE_LIMIT_MAX` | `5` | feedback submissions allowed per client in one window |
+| `FEEDBACK_RATE_LIMIT_WINDOW_SECONDS` | `3600` | per-client feedback throttle window |
 
 ## Connect Azure OpenAI
 
@@ -120,6 +123,18 @@ az login
 ```
 
 Then run the verify command above. Infra lives in `infra/main.bicep`. Swap or add providers in `backend/app/ai/factory.py`.
+
+## Feedback Operations
+
+Feedback is stored in `feedback_submissions`; signed-in entries are owner-linked and are deleted with the account. Dynamic report, resume, and share identifiers are reduced to route templates before storage. Until ResumeIQ has an administrator role, review feedback directly through the protected database rather than exposing a public list endpoint:
+
+```sql
+SELECT id, category, message, contact_email, page_path, status, created_at
+FROM feedback_submissions
+ORDER BY created_at DESC;
+
+UPDATE feedback_submissions SET status = 'reviewed' WHERE id = '<feedback-id>';
+```
 
 ## Observability
 

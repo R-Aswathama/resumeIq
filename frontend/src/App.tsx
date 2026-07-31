@@ -4,6 +4,7 @@ import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/AuthContext'
 import Nav from './components/Nav'
 import Footer from './components/Footer'
+import FeedbackWidget from './components/FeedbackWidget'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import ReportsPage from './pages/ReportsPage'
@@ -59,6 +60,7 @@ function AppLayout() {
         </Suspense>
       </main>
       <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isSharedReportPage || isResumeEditorPage} />
+      <FeedbackWidget />
     </div>
   )
 }

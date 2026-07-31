@@ -12,7 +12,7 @@ from app import models  # noqa: F401 - register all model metadata
 from app.config import settings
 from app.database import Base, get_db
 from app.main import app
-from app.models import Analysis, AuthSession, ReportShareLink, ResumeDocument, User
+from app.models import Analysis, AuthSession, FeedbackSubmission, ReportShareLink, ResumeDocument, User
 from app.services.auth_sessions import HostedIdentity, get_or_create_user, issue_session
 from app.services.report_share_links import create_share_link
 
@@ -78,6 +78,14 @@ def _user_with_report(session_factory, subject: str) -> tuple[str, str, str]:
                 proposals=[],
             )
         )
+        db.add(
+            FeedbackSubmission(
+                id=f"feedback-{subject}"[:32],
+                user_id=user.id,
+                category="idea",
+                message="Keep this feedback attached to its owner.",
+            )
+        )
         create_share_link(db, analysis.id)
         issued = issue_session(db, user.id)
         db.commit()
@@ -100,7 +108,9 @@ def test_account_deletion_removes_only_current_users_data(client, session_factor
         assert db.query(Analysis).filter(Analysis.user_id == owner_id).count() == 0
         assert db.query(ResumeDocument).filter(ResumeDocument.user_id == owner_id).count() == 0
         assert db.query(ReportShareLink).count() == 1
+        assert db.query(FeedbackSubmission).filter(FeedbackSubmission.user_id == owner_id).count() == 0
         assert db.query(AuthSession).filter(AuthSession.user_id == owner_id).count() == 0
         assert db.query(User).filter(User.id == other_id).count() == 1
         assert db.query(Analysis).filter(Analysis.user_id == other_id).count() == 1
         assert db.query(ResumeDocument).filter(ResumeDocument.user_id == other_id).count() == 1
+        assert db.query(FeedbackSubmission).filter(FeedbackSubmission.user_id == other_id).count() == 1
