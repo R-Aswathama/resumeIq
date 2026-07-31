@@ -28,6 +28,18 @@ export interface AuthStatus {
   resume_editor_available: boolean
 }
 
+export interface FeedbackSubmission {
+  category: 'idea' | 'problem' | 'other'
+  message: string
+  contact_email?: string
+  page_path: string
+}
+
+export interface FeedbackReceipt {
+  id: string
+  created_at: string
+}
+
 function csrfToken(): string | undefined {
   if (typeof document === 'undefined') return undefined
   const name = 'resumeiq_csrf='
@@ -141,6 +153,15 @@ export async function deleteAccount(): Promise<void> {
     await api.delete('/auth/account')
   } catch (err) {
     throw new Error(extractError(err, 'Could not delete your account.'))
+  }
+}
+
+export async function submitFeedback(submission: FeedbackSubmission): Promise<FeedbackReceipt> {
+  try {
+    const { data } = await api.post<FeedbackReceipt>('/feedback', submission)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not send your feedback. Please try again.'))
   }
 }
 

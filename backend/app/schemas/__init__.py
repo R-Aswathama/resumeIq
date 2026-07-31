@@ -19,6 +19,7 @@ from app.schemas.auth import (
     CreatedReportShareLinkResponse,
     ReportShareLinkResponse,
 )
+from app.schemas.feedback import FeedbackCreateRequest, FeedbackSubmissionResponse
 from app.schemas.resume import (
     ManualResumeCreateRequest,
     ManualResumeSummary,
@@ -54,6 +55,8 @@ __all__ = [
     "BrowserLoginCompletionRequest",
     "BrowserLoginCompletionResponse",
     "CreatedReportShareLinkResponse",
+    "FeedbackCreateRequest",
+    "FeedbackSubmissionResponse",
     "BulletImprovement",
     "CompanyDimension",
     "CompanyScoring",

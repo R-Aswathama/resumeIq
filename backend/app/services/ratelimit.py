@@ -43,6 +43,10 @@ _resume_render_limiter = SlidingWindowRateLimiter(
     settings.resume_render_rate_limit_max,
     settings.resume_render_rate_limit_window_seconds,
 )
+_feedback_limiter = SlidingWindowRateLimiter(
+    settings.feedback_rate_limit_max,
+    settings.feedback_rate_limit_window_seconds,
+)
 
 
 def _client_key(request: Request) -> str:
@@ -71,5 +75,16 @@ def rate_limit_resume_render(user_id: str) -> None:
         raise HTTPException(
             status_code=429,
             detail="Too many PDF preview requests. Pause briefly before trying again.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def rate_limit_feedback(request: Request) -> None:
+    """Throttle public feedback submissions per client IP."""
+    allowed, retry_after = _feedback_limiter.check(_client_key(request))
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="You have sent several feedback messages. Please try again later.",
             headers={"Retry-After": str(retry_after)},
         )
