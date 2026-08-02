@@ -37,3 +37,21 @@ def test_auth_callback_query_secrets_do_not_enter_request_logs(caplog):
     messages = "\n".join(record.getMessage() for record in caplog.records)
     assert code not in messages
     assert state not in messages
+
+
+def test_share_tokens_and_private_ids_do_not_enter_request_logs(caplog, monkeypatch):
+    share_token = "sensitive-share-token"
+    report_id = "private-report-id"
+    request_logger = logging.getLogger("resumeiq.request")
+    monkeypatch.setattr(request_logger, "disabled", False)
+    monkeypatch.setattr(request_logger, "propagate", True)
+
+    with caplog.at_level(logging.INFO, logger="resumeiq.request"):
+        client.get(f"/api/share/{share_token}")
+        client.get(f"/api/reports/{report_id}")
+
+    messages = "\n".join(record.getMessage() for record in caplog.records)
+    assert share_token not in messages
+    assert report_id not in messages
+    assert "path=/api/share/:token" in messages
+    assert "path=/api/reports/:report_id" in messages

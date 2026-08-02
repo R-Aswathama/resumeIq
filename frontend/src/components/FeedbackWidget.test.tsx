@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import FeedbackWidget from './FeedbackWidget'
+import FeedbackWidget, { requestFeedback } from './FeedbackWidget'
 
 const mocks = vi.hoisted(() => ({
   submitFeedback: vi.fn(),
@@ -31,6 +31,36 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('FeedbackWidget', () => {
+  it('uses privacy-specific language for privacy questions', async () => {
+    renderWidget('/privacy')
+
+    requestFeedback('other', 'privacy')
+
+    expect(await screen.findByRole('dialog', { name: 'Ask a privacy question' })).toBeInTheDocument()
+    expect(screen.getByText('Ask how TryResumeIQ handles, stores, shares, or deletes your data.')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'What kind of feedback?' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Your privacy question')).toHaveAttribute(
+      'placeholder',
+      'What would you like to know about your data or privacy?',
+    )
+    expect(screen.getByLabelText(/Email for a reply/)).toBeInTheDocument()
+    const sendQuestion = screen.getByRole('button', { name: 'Send question' })
+    expect(sendQuestion).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('Your privacy question'), {
+      target: { value: 'How can I remove guest feedback?' },
+    })
+    fireEvent.click(sendQuestion)
+
+    await waitFor(() => expect(mocks.submitFeedback).toHaveBeenCalledWith({
+      category: 'other',
+      message: 'How can I remove guest feedback?',
+      contact_email: undefined,
+      page_path: '/privacy',
+    }))
+    expect(await screen.findByRole('heading', { name: 'Privacy question received' })).toBeInTheDocument()
+  })
+
   it('submits structured feedback without route identifiers or query parameters', async () => {
     mocks.user = { email: 'member@example.com' }
     renderWidget('/report/private-report-id/resume?tab=skills')

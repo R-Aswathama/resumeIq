@@ -16,6 +16,7 @@ const ResumeEditorStartPage = lazy(() => import('./pages/ResumeEditorStartPage')
 const ResumeEditorPage = lazy(() => import('./pages/ResumeEditorPage'))
 const SharedReportPage = lazy(() => import('./pages/SharedReportPage'))
 const TransientReviewPage = lazy(() => import('./pages/TransientReviewPage'))
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 
 function AppLayout() {
   const { user } = useAuth()
@@ -49,6 +50,7 @@ function AppLayout() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/account" element={<AccountPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/review" element={<TransientReviewPage />} />
             <Route path="/report/:id" element={<ReportPage />} />
             <Route path="/resume-editor" element={<ResumeEditorStartPage />} />

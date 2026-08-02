@@ -81,6 +81,8 @@ function renderPage(path = '/report/report-1/resume') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
   vi.stubGlobal('URL', {
     ...URL,
     createObjectURL: vi.fn(() => 'blob:preview'),
@@ -111,6 +113,26 @@ beforeEach(() => {
 })
 
 describe('ResumeEditorPage', () => {
+  it('consumes report guidance from tab-scoped storage once', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    window.sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+      ats_score: 82,
+      resume_additions: [],
+      bullet_improvements: [],
+      missing_skills: ['Kubernetes'],
+      missing_projects: [],
+      strengths: ['Python'],
+      target_role: 'Backend Engineer',
+      target_company: 'Example Corp',
+    }))
+
+    renderPage()
+
+    await waitFor(() => expect(mocks.getResumeDocument).toHaveBeenCalledWith('report-1'))
+    await waitFor(() => expect(window.sessionStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull())
+    expect(window.localStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
+  })
+
   it('requires truthfulness confirmation and saves only after an explicit click', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     mocks.saveResumeDocument.mockImplementation(

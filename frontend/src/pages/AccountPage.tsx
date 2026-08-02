@@ -55,7 +55,10 @@ export default function AccountPage() {
         </button>
       </div>
 
-      <Link to="/reports" className="mt-6 inline-flex text-sm font-medium text-brand-700 hover:text-brand-800">Back to your reports</Link>
+      <div className="mt-6 flex flex-wrap items-center gap-5 text-sm font-medium">
+        <Link to="/reports" className="text-brand-700 hover:text-brand-800">Back to your reports</Link>
+        <Link to="/privacy" className="text-slate-600 hover:text-slate-900">Read the privacy notice</Link>
+      </div>
     </section>
   )
 }

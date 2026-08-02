@@ -12,11 +12,11 @@ def delete_user_account(db: Session, user: User) -> None:
         analysis_id
         for (analysis_id,) in db.query(Analysis.id).filter(Analysis.user_id == user.id).all()
     ]
+    db.query(ResumeDocument).filter(ResumeDocument.user_id == user.id).delete(
+        synchronize_session=False
+    )
     if analysis_ids:
         db.query(ReportShareLink).filter(ReportShareLink.analysis_id.in_(analysis_ids)).delete(
-            synchronize_session=False
-        )
-        db.query(ResumeDocument).filter(ResumeDocument.analysis_id.in_(analysis_ids)).delete(
             synchronize_session=False
         )
         db.query(Analysis).filter(Analysis.id.in_(analysis_ids)).delete(synchronize_session=False)
