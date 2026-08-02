@@ -36,7 +36,7 @@ export default function Nav() {
         <Link to="/" className="flex items-center gap-2 font-semibold text-slate-900">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white shadow-glow">🎯</span>
           <span className="text-lg">
-            Resume<span className="text-brand-600">IQ</span>
+            TryResume<span className="text-brand-600">IQ</span>
           </span>
         </Link>
         <nav className="flex items-center gap-2 sm:gap-4">

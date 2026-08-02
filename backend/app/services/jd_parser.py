@@ -105,7 +105,7 @@ def _fetch_bytes(url: str) -> bytes:
             for _ in range(_MAX_REDIRECTS + 1):
                 ip = _assert_safe_url(current)
                 connect_url, host_header, hostname = _pin_to_ip(current, ip)
-                headers = {"User-Agent": "ResumeIQ/0.1", "Host": host_header}
+                headers = {"User-Agent": "TryResumeIQ/0.1", "Host": host_header}
                 extensions = {"sni_hostname": hostname} if urlparse(connect_url).scheme == "https" else {}
                 resp = client.get(connect_url, headers=headers, extensions=extensions)
                 if resp.is_redirect:

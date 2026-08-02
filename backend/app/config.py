@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 
     # App
-    app_name: str = "ResumeIQ"
+    app_name: str = "TryResumeIQ"
     environment: str = "development"
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
 

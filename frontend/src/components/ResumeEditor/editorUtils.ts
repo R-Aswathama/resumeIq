@@ -188,5 +188,5 @@ function updateField<T extends object>(entry: T, fieldName: string, operation: R
 
 export function safeLocalFilename(fullName: string): string {
   const cleaned = fullName.replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, '').replace(/\s+/g, ' ').trim()
-  return `${cleaned || 'ResumeIQ Resume'}.pdf`
+  return `${cleaned || 'TryResumeIQ Resume'}.pdf`
 }

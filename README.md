@@ -1,6 +1,6 @@
-# ResumeIQ
+# TryResumeIQ
 
-**Increase your interview chances.** ResumeIQ analyzes your resume against a specific job description and tells you exactly what to improve — scores, missing skills, a learning roadmap, company-specific fit, a referral recommendation, and interview questions generated from *your* resume.
+**Know what to improve before you apply.** TryResumeIQ compares your resume with a real job description and gives you job-specific match signals, missing skills, evidence-based improvements, and focused interview preparation.
 
 This is an **Interview & Referral Readiness Platform**, not just a resume analyzer. The MVP focuses on a single high-quality flow:
 
@@ -99,7 +99,7 @@ See [backend/.env.example](backend/.env.example). Key settings:
 
 ## Connect Azure OpenAI
 
-By default ResumeIQ runs on a built-in heuristic analyzer (no keys needed). To use a real model, point it at an Azure OpenAI deployment. Keyless **Microsoft Entra ID** auth is the default — no API key is stored. Provider selection is `LLM_PROVIDER=auto` (Azure OpenAI when an endpoint is set, otherwise the mock).
+By default TryResumeIQ runs on a built-in heuristic analyzer (no keys needed). To use a real model, point it at an Azure OpenAI deployment. Keyless **Microsoft Entra ID** auth is the default — no API key is stored. Provider selection is `LLM_PROVIDER=auto` (Azure OpenAI when an endpoint is set, otherwise the mock).
 
 **Option A — use an existing resource**
 
@@ -126,7 +126,7 @@ Then run the verify command above. Infra lives in `infra/main.bicep`. Swap or ad
 
 ## Feedback Operations
 
-Feedback is stored in `feedback_submissions`; signed-in entries are owner-linked and are deleted with the account. Dynamic report, resume, and share identifiers are reduced to route templates before storage. Until ResumeIQ has an administrator role, review feedback directly through the protected database rather than exposing a public list endpoint:
+Feedback is stored in `feedback_submissions`; signed-in entries are owner-linked and are deleted with the account. Dynamic report, resume, and share identifiers are reduced to route templates before storage. Until TryResumeIQ has an administrator role, review feedback directly through the protected database rather than exposing a public list endpoint:
 
 ```sql
 SELECT id, category, message, contact_email, page_path, status, created_at

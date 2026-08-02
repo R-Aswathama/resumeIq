@@ -128,7 +128,7 @@ def resume_pdf_filename(full_name: str) -> str:
     cleaned = re.sub(r"[\x00-\x1f\x7f<>:\"/\\|?*]", "", full_name)
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" .")
     if not cleaned:
-        cleaned = "ResumeIQ Resume"
+        cleaned = "TryResumeIQ Resume"
     return f"{cleaned[:200].rstrip(' .')}.pdf"
 
 

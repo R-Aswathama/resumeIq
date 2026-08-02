@@ -289,7 +289,7 @@ async def download_standalone_resume_pdf(
     )
     rendered = await _render_or_http_error(document, getattr(request.state, "request_id", None))
     filename = resume_pdf_filename(document.contact.full_name)
-    ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").strip() or "ResumeIQ Resume.pdf"
+    ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").strip() or "TryResumeIQ Resume.pdf"
     disposition = (
         f'attachment; filename="{ascii_fallback}"; '
         f"filename*=UTF-8''{quote(filename, safe='')}"
@@ -477,7 +477,7 @@ async def download_resume_pdf(
     document = _validated_render_document(report_id, payload, request, context, db)
     rendered = await _render_or_http_error(document, getattr(request.state, "request_id", None))
     filename = resume_pdf_filename(document.contact.full_name)
-    ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").strip() or "ResumeIQ Resume.pdf"
+    ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").strip() or "TryResumeIQ Resume.pdf"
     disposition = (
         f'attachment; filename="{ascii_fallback}"; '
         f"filename*=UTF-8''{quote(filename, safe='')}"
