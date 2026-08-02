@@ -114,7 +114,7 @@ async def analyze_resume(
 
     # Track user activity for analytics
     try:
-        track_report_created(auth_context.user.id, record.id, result.candidate_name)
+        track_report_created(auth_context.user.id, record.id)
         track_report_analyzed(auth_context.user.id, record.id, provider, result.ats_score, 0)
     except Exception:  # pragma: no cover - non-fatal telemetry
         pass

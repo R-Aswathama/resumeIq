@@ -13,6 +13,18 @@ const CATEGORIES: Array<{ value: FeedbackSubmission['category']; label: string }
   { value: 'other', label: 'Other' },
 ]
 
+const OPEN_FEEDBACK_EVENT = 'tryresumeiq:open-feedback'
+type FeedbackContext = 'product' | 'privacy'
+
+export function requestFeedback(
+  category: FeedbackSubmission['category'] = 'idea',
+  context: FeedbackContext = 'product',
+): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(OPEN_FEEDBACK_EVENT, { detail: { category, context } }))
+  }
+}
+
 function feedbackPagePath(pathname: string): string {
   if (/^\/report\/[^/]+\/resume$/.test(pathname)) return '/report/:id/resume'
   if (/^\/report\/[^/]+$/.test(pathname)) return '/report/:id'
@@ -25,6 +37,7 @@ export default function FeedbackWidget() {
   const { user } = useAuth()
   const location = useLocation()
   const [open, setOpen] = useState(false)
+  const [context, setContext] = useState<FeedbackContext>('product')
   const [category, setCategory] = useState<FeedbackSubmission['category']>('idea')
   const [message, setMessage] = useState('')
   const [contactEmail, setContactEmail] = useState(user?.email ?? '')
@@ -39,6 +52,23 @@ export default function FeedbackWidget() {
   useEffect(() => {
     if (!open && !contactEmail && user?.email) setContactEmail(user.email)
   }, [contactEmail, open, user?.email])
+
+  useEffect(() => {
+    const handleOpenRequest = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        category?: FeedbackSubmission['category']
+        context?: FeedbackContext
+      }>).detail
+      const requestedCategory = detail?.category
+      if (requestedCategory && CATEGORIES.some((option) => option.value === requestedCategory)) {
+        setCategory(requestedCategory)
+      }
+      setContext(detail?.context === 'privacy' ? 'privacy' : 'product')
+      setOpen(true)
+    }
+    window.addEventListener(OPEN_FEEDBACK_EVENT, handleOpenRequest)
+    return () => window.removeEventListener(OPEN_FEEDBACK_EVENT, handleOpenRequest)
+  }, [])
 
   useEffect(() => {
     const updateVisibility = () => {
@@ -81,12 +111,13 @@ export default function FeedbackWidget() {
     setOpen(false)
     setError(null)
     setSubmitting(false)
-    if (submitted) {
+    if (submitted || context === 'privacy') {
       setCategory('idea')
       setMessage('')
       setContactEmail(user?.email ?? '')
       setSubmitted(false)
     }
+    setContext('product')
     window.requestAnimationFrame(() => triggerRef.current?.focus())
   }
 
@@ -104,11 +135,19 @@ export default function FeedbackWidget() {
       })
       setSubmitted(true)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not send your feedback. Please try again.')
+      const defaultError = context === 'privacy'
+        ? 'Could not send your privacy question. Please try again.'
+        : 'Could not send your feedback. Please try again.'
+      const caughtMessage = caught instanceof Error ? caught.message : ''
+      setError(context === 'privacy' && caughtMessage === 'Could not send your feedback. Please try again.'
+        ? defaultError
+        : caughtMessage || defaultError)
     } finally {
       setSubmitting(false)
     }
   }
+
+  const privacyContext = context === 'privacy'
 
   return (
     <>
@@ -141,21 +180,33 @@ export default function FeedbackWidget() {
             {submitted ? (
               <div className="px-6 py-10 text-center">
                 <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-100 text-xl font-bold text-emerald-700" aria-hidden="true">✓</div>
-                <h2 id="feedback-title" className="mt-4 text-xl font-semibold text-slate-900">Thanks for the feedback</h2>
-                <p className="mt-2 text-sm text-slate-600">Your message has been received.</p>
+                <h2 id="feedback-title" className="mt-4 text-xl font-semibold text-slate-900">
+                  {privacyContext ? 'Privacy question received' : 'Thanks for the feedback'}
+                </h2>
+                <p className="mt-2 text-sm text-slate-600">
+                  {privacyContext
+                    ? 'Your question has been received. If you included an email, we can reply there.'
+                    : 'Your message has been received.'}
+                </p>
                 <button ref={successButtonRef} type="button" className="btn-primary mt-6" onClick={closeFeedback}>Done</button>
               </div>
             ) : (
               <form onSubmit={handleSubmit}>
                 <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
                   <div>
-                    <h2 id="feedback-title" className="text-lg font-semibold text-slate-900">Help shape TryResumeIQ</h2>
-                    <p className="mt-1 text-sm text-slate-500">Share an idea, report a problem, or tell us what could be better.</p>
+                    <h2 id="feedback-title" className="text-lg font-semibold text-slate-900">
+                      {privacyContext ? 'Ask a privacy question' : 'Help shape TryResumeIQ'}
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {privacyContext
+                        ? 'Ask how TryResumeIQ handles, stores, shares, or deletes your data.'
+                        : 'Share an idea, report a problem, or tell us what could be better.'}
+                    </p>
                   </div>
                   <button
                     type="button"
                     onClick={closeFeedback}
-                    aria-label="Close feedback"
+                    aria-label={privacyContext ? 'Close privacy question' : 'Close feedback'}
                     className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-400"
                   >
                     ×
@@ -163,29 +214,33 @@ export default function FeedbackWidget() {
                 </div>
 
                 <div className="grid gap-5 px-5 py-5 sm:px-6">
-                  <fieldset>
-                    <legend className="label">What kind of feedback?</legend>
-                    <div className="grid grid-cols-3 gap-2">
-                      {CATEGORIES.map((option) => (
-                        <label key={option.value} className="cursor-pointer">
-                          <input
-                            type="radio"
-                            name="feedback-category"
-                            value={option.value}
-                            checked={category === option.value}
-                            onChange={() => setCategory(option.value)}
-                            className="sr-only"
-                          />
-                          <span className={`grid min-h-11 place-items-center rounded-lg border px-2 text-sm font-semibold transition ${category === option.value ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-300 bg-white text-slate-600 hover:border-slate-400'}`}>
-                            {option.label}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
+                  {!privacyContext && (
+                    <fieldset>
+                      <legend className="label">What kind of feedback?</legend>
+                      <div className="grid grid-cols-3 gap-2">
+                        {CATEGORIES.map((option) => (
+                          <label key={option.value} className="cursor-pointer">
+                            <input
+                              type="radio"
+                              name="feedback-category"
+                              value={option.value}
+                              checked={category === option.value}
+                              onChange={() => setCategory(option.value)}
+                              className="sr-only"
+                            />
+                            <span className={`grid min-h-11 place-items-center rounded-lg border px-2 text-sm font-semibold transition ${category === option.value ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-300 bg-white text-slate-600 hover:border-slate-400'}`}>
+                              {option.label}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  )}
 
                   <div>
-                    <label htmlFor="feedback-message" className="label">Your feedback</label>
+                    <label htmlFor="feedback-message" className="label">
+                      {privacyContext ? 'Your privacy question' : 'Your feedback'}
+                    </label>
                     <textarea
                       ref={messageRef}
                       id="feedback-message"
@@ -195,7 +250,9 @@ export default function FeedbackWidget() {
                       minLength={10}
                       maxLength={2000}
                       required
-                      placeholder="What should we improve?"
+                      placeholder={privacyContext
+                        ? 'What would you like to know about your data or privacy?'
+                        : 'What should we improve?'}
                     />
                     <div className="mt-1 flex justify-between gap-4 text-xs text-slate-500">
                       <span>At least 10 characters</span>
@@ -204,7 +261,9 @@ export default function FeedbackWidget() {
                   </div>
 
                   <div>
-                    <label htmlFor="feedback-email" className="label">Reply email <span className="font-normal text-slate-400">(optional)</span></label>
+                    <label htmlFor="feedback-email" className="label">
+                      {privacyContext ? 'Email for a reply' : 'Reply email'} <span className="font-normal text-slate-400">(optional)</span>
+                    </label>
                     <input
                       id="feedback-email"
                       type="email"
@@ -218,7 +277,9 @@ export default function FeedbackWidget() {
                   </div>
 
                   <p className="border-l-2 border-slate-300 pl-3 text-xs leading-relaxed text-slate-500">
-                    We include this page’s path for context. Your resume and job description are never attached.
+                    {privacyContext
+                      ? 'We include the privacy page as context. Your resume, job description, report IDs, and share links are never attached.'
+                      : 'We include this page’s path for context. Your resume and job description are never attached.'}
                   </p>
 
                   {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
@@ -227,7 +288,7 @@ export default function FeedbackWidget() {
                 <div className="flex items-center justify-end gap-3 border-t border-slate-200 px-5 py-4 sm:px-6">
                   <button type="button" onClick={closeFeedback} className="min-h-11 px-3 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900">Cancel</button>
                   <button type="submit" disabled={submitting || message.trim().length < 10} className="btn-primary min-h-11 min-w-32 px-4 py-2.5 text-sm">
-                    {submitting ? 'Sending...' : 'Send feedback'}
+                    {submitting ? 'Sending...' : privacyContext ? 'Send question' : 'Send feedback'}
                   </button>
                 </div>
               </form>

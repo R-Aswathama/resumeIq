@@ -86,20 +86,20 @@ export default function ResumeEditorPage() {
       .finally(() => setLoading(false))
   }, [authLoading, id, standalone, status?.resume_editor_available, user])
 
-  // Load pre-loaded guidance from localStorage (when user clicks "Improve resume" from report)
+  // Load the one-time guidance handoff from the current browser tab.
   useEffect(() => {
     if (!draft) return
     try {
-      const stored = localStorage.getItem('resumeEditor_preloadedGuidance')
+      const stored = sessionStorage.getItem('resumeEditor_preloadedGuidance')
       if (stored) {
         const preloadedGuidance = JSON.parse(stored) as AnalysisResult
         setGuidance(preloadedGuidance)
         setGuidanceSignature(documentSignature(draft))
         // Don't auto-open modal - suggestions will be shown inline in sections
-        localStorage.removeItem('resumeEditor_preloadedGuidance') // Clean up
+        sessionStorage.removeItem('resumeEditor_preloadedGuidance')
       }
     } catch (e) {
-      // Silently fail if localStorage is corrupted or not available
+      // Silently fail if browser storage is corrupted or not available.
       console.warn('Could not load pre-loaded guidance:', e)
     }
   }, [draft])

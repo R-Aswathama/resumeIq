@@ -79,6 +79,15 @@ def _user_with_report(session_factory, subject: str) -> tuple[str, str, str]:
             )
         )
         db.add(
+            ResumeDocument(
+                id=f"standalone-{subject}"[:32],
+                analysis_id=None,
+                user_id=user.id,
+                source_data={"contact": {"full_name": "Standalone Resume"}},
+                proposals=[],
+            )
+        )
+        db.add(
             FeedbackSubmission(
                 id=f"feedback-{subject}"[:32],
                 user_id=user.id,
@@ -112,5 +121,5 @@ def test_account_deletion_removes_only_current_users_data(client, session_factor
         assert db.query(AuthSession).filter(AuthSession.user_id == owner_id).count() == 0
         assert db.query(User).filter(User.id == other_id).count() == 1
         assert db.query(Analysis).filter(Analysis.user_id == other_id).count() == 1
-        assert db.query(ResumeDocument).filter(ResumeDocument.user_id == other_id).count() == 1
+        assert db.query(ResumeDocument).filter(ResumeDocument.user_id == other_id).count() == 2
         assert db.query(FeedbackSubmission).filter(FeedbackSubmission.user_id == other_id).count() == 1

@@ -10,8 +10,9 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
   if (compact) {
     return (
       <footer className="mt-12 border-t border-slate-200 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-6 text-center text-sm text-slate-500">
-          © 2026 TryResumeIQ · Built independently by Rahul Sharma
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 py-6 text-center text-sm text-slate-500">
+          <span>© 2026 TryResumeIQ · Built independently by Rahul Sharma</span>
+          <Link to="/privacy" className="font-medium text-slate-600 hover:text-brand-600">Privacy</Link>
         </div>
       </footer>
     )
@@ -41,6 +42,7 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
             <nav className="mt-4 grid gap-3 text-sm" aria-label="Footer product links">
               <Link to="/#analyze" className="w-fit font-medium text-slate-600 hover:text-brand-600">Analyze a resume</Link>
               <Link to="/resume-editor" className="w-fit font-medium text-slate-600 hover:text-brand-600">Resume builder</Link>
+              <Link to="/privacy" className="w-fit font-medium text-slate-600 hover:text-brand-600">Privacy</Link>
             </nav>
           </div>
 

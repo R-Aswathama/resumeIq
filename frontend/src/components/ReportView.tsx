@@ -256,7 +256,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               to={`/report/${report.id}/resume`} 
               className="btn-primary px-4 py-2 text-sm"
               onClick={() => {
-                // Store report guidance in localStorage so it loads immediately in the editor
+                // Keep the one-time handoff in this browser tab only.
                 const guidanceData = {
                   ats_score: result.ats_score,
                   resume_additions: result.resume_additions || [],
@@ -267,7 +267,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                   target_role: result.target_role,
                   target_company: result.target_company,
                 }
-                localStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+                sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
               }}
             >
               Edit and improve resume

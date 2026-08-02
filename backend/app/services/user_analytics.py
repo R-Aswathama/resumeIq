@@ -20,20 +20,18 @@ class UserActivityTracker:
     def log_user_signin(context: CurrentAuthContext) -> None:
         """Log when a user signs in."""
         logger.info(
-            "user_event event=signin user_id=%s email=%s timestamp=%s",
+            "user_event event=signin user_id=%s timestamp=%s",
             context.user.id,
-            context.user.email or "unknown",
             datetime.now(timezone.utc).isoformat(),
         )
 
     @staticmethod
-    def log_report_created(user_id: str, report_id: str, candidate_name: str | None = None) -> None:
+    def log_report_created(user_id: str, report_id: str) -> None:
         """Log when a user creates a readiness report."""
         logger.info(
-            "user_event event=report_created user_id=%s report_id=%s candidate=%s timestamp=%s",
+            "user_event event=report_created user_id=%s report_id=%s timestamp=%s",
             user_id,
             report_id,
-            candidate_name or "unknown",
             datetime.now(timezone.utc).isoformat(),
         )
 
@@ -168,9 +166,9 @@ def track_signin(context: CurrentAuthContext) -> None:
     UserActivityTracker.log_user_signin(context)
 
 
-def track_report_created(user_id: str, report_id: str, candidate_name: str | None = None) -> None:
+def track_report_created(user_id: str, report_id: str) -> None:
     """Track report creation."""
-    UserActivityTracker.log_report_created(user_id, report_id, candidate_name)
+    UserActivityTracker.log_report_created(user_id, report_id)
 
 
 def track_report_analyzed(
