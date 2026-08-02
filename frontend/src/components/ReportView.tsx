@@ -4,8 +4,9 @@ import { useAuth } from '../auth/AuthContext'
 import { createReportShareLink, getReportShareLinks, revokeReportShareLink } from '../api/client'
 import type { AnalysisResponse, InterviewPrep, InterviewQuestion, ReportShareLink } from '../types'
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
-import { CompanyRadar, MatchClimb, ReadinessGauge, ScoreRadar, SkillsCoverage } from './charts'
+import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
+import AtsScoreGuide from './AtsScoreGuide'
 
 const RISK_TONE: Record<string, 'emerald' | 'amber' | 'rose'> = {
   low: 'emerald',
@@ -351,7 +352,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
 
           <div className="card grid items-center gap-6 p-6 md:grid-cols-[auto_1fr]">
             <div className="flex flex-col items-center">
-              <ScoreRing value={result.overall_match} size={148} />
+              <ScoreRing value={result.overall_match} size={148} label="Overall match" />
               <div className="mt-2 text-sm font-medium text-slate-600">Overall match</div>
             </div>
             <div className="grid gap-4">
@@ -359,7 +360,6 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                 <Pill tone={referralTone}>{result.referral_ready ? '✓ Referral ready' : 'Not referral-ready yet'}</Pill>
                 <Pill tone={referralTone}>{result.referral_recommendation}</Pill>
                 <Pill tone={riskTone}>Interview risk: {result.interview_risk}</Pill>
-                <Pill tone={scoreTone(result.interview_probability)}>{result.interview_probability}% interview chance</Pill>
               </div>
               <p className="text-slate-700">{result.summary}</p>
               <p className="text-sm text-slate-500">
@@ -370,17 +370,14 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
 
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Stat label="Resume score" value={result.resume_score} />
-            <Stat label="ATS score" value={result.ats_score} />
+            <AtsScoreGuide score={result.ats_score} />
             <Stat label="Experience match" value={result.experience_match} />
-            <Stat label="Interview probability" value={result.interview_probability} />
+            <Stat label="Interview readiness" value={result.interview_probability} />
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <Section title="Profile at a glance" subtitle="Your shape across five signals">
+          <div className="grid gap-6 md:grid-cols-2">
+            <Section title="Profile at a glance" subtitle="Compare five readiness signals">
               <ScoreRadar result={result} />
-            </Section>
-            <Section title="Interview readiness" subtitle="Estimated chance of an interview">
-              <ReadinessGauge value={result.interview_probability} label={`${result.interview_risk} risk`} />
             </Section>
             <Section title="Skills coverage" subtitle="Matched vs missing">
               <SkillsCoverage matched={result.strengths.length} missing={result.missing_skills.length} />

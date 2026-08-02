@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { AnalysisResult, ResumeAddition } from '../../types'
 import type { EditorTab } from './types'
+import { AtsScoreBadge } from '../AtsScoreGuide'
 
 interface JobGuidancePanelProps {
   guidance: AnalysisResult | null
@@ -91,6 +92,7 @@ export default function JobGuidancePanel({
             <div>
               <div className="text-sm font-medium text-slate-600">Estimated ATS alignment</div>
               <div className="mt-1 text-4xl font-bold text-slate-900">{guidance.ats_score}%</div>
+              <div className="mt-2"><AtsScoreBadge score={guidance.ats_score} /></div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
                 <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.max(0, Math.min(100, guidance.ats_score))}%` }} />
               </div>

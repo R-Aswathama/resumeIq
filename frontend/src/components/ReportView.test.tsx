@@ -14,7 +14,6 @@ vi.mock('../auth/AuthContext', () => ({
 vi.mock('./charts', () => ({
   CompanyRadar: () => <div>Company radar</div>,
   MatchClimb: () => <div>Match climb</div>,
-  ReadinessGauge: () => <div>Readiness gauge</div>,
   ScoreRadar: () => <div>Score radar</div>,
   SkillsCoverage: () => <div>Skills coverage</div>,
 }))
@@ -60,6 +59,17 @@ describe('ReportView tabs', () => {
     )
 
     expect(screen.getByText('Overall match')).toBeInTheDocument()
+    expect(screen.getByText('Interview readiness')).toBeInTheDocument()
+    expect(screen.getByText('ATS alignment')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'How this score works' }))
+    expect(screen.getByRole('dialog', { name: 'How ATS alignment works' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Reduce layout risk with Resume Builder' })).toBeInTheDocument()
+    expect(screen.queryByText('Interview probability')).not.toBeInTheDocument()
+    expect(screen.queryByText(/interview chance/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Readiness gauge')).not.toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('No ATS number guarantees an interview')
+    fireEvent.click(screen.getByRole('button', { name: 'Close ATS score guide' }))
     expect(screen.queryByRole('heading', { name: 'Strengths' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'New analysis' })).toHaveAttribute('href', '/#analyze')
 

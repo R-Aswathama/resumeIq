@@ -72,7 +72,7 @@ export default function ResumeEditorStartPage() {
         <div className="text-sm font-semibold text-brand-700">PRIVATE RESUME EDITOR</div>
         <h1 className="mt-3 text-3xl font-bold text-slate-900">Sign in to improve your resume</h1>
         <p className="mx-auto mt-4 max-w-lg leading-7 text-slate-600">
-          Build a resume from scratch or improve an existing one beside an exact PDF preview,
+          Build from a conventional single-column template or improve an existing resume beside an exact PDF preview,
           then save and download it securely.
         </p>
         <button type="button" className="btn-primary mt-7" onClick={() => signIn('/resume-editor')}>
@@ -88,7 +88,7 @@ export default function ResumeEditorStartPage() {
         <div>
           <div className="text-sm font-semibold text-brand-700">RESUME EDITOR</div>
           <h1 className="mt-1 text-3xl font-bold text-slate-900">Build or improve your resume</h1>
-          <p className="mt-2 text-slate-600">Start with a blank template, tailor it to a job link, or continue from a readiness report.</p>
+          <p className="mt-2 text-slate-600">Start with a controlled single-column template, tailor it to a job link, or continue from a readiness report.</p>
         </div>
         <Link to="/#analyze" className="text-sm font-semibold text-brand-700 hover:text-brand-800">Analyze an existing resume</Link>
       </div>
@@ -100,7 +100,7 @@ export default function ResumeEditorStartPage() {
           <div>
             <div className="text-sm font-semibold text-brand-800">START WITHOUT A RESUME</div>
             <h2 className="mt-2 text-xl font-bold text-slate-900">Create from scratch</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Open a blank professional template and add your contact details, experience, education, projects, achievements, and skills manually.</p>
+            <p className="mt-2 text-sm leading-6 text-slate-600">Open a fixed template with standard headings, consistent contact placement, and an exact one- or two-page PDF preview, then add your content manually.</p>
           </div>
           <div className="grid gap-3">
             <label>

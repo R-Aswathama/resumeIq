@@ -442,13 +442,20 @@ def analyze(data: AnalysisInput) -> dict:
         + (5 if len(bullets) >= 4 else 0),
         40, 98,
     )
+    # ATS alignment is an extracted-text simulation, not a visual-layout audit.
+    # Reward job relevance and the structural/content signals we can actually observe.
     ats_score = _clamp(
-        60
-        + (10 if has_email and has_phone else 0)
-        + (8 if section_hits >= 3 else 0)
-        + (7 if len(bullets) >= 5 else 0)
-        - (12 if word_count < 150 else 0),
-        40, 97,
+        30
+        + round(25 * coverage)
+        + (6 if has_email else 0)
+        + (4 if has_phone else 0)
+        + min(section_hits, 4) * 3
+        + (8 if len(bullets) >= 5 else 4 if len(bullets) >= 2 else 0)
+        + (8 if word_count >= 250 else 4 if word_count >= 150 else 0)
+        + (5 if quantified >= 3 else 2 if quantified >= 1 else 0)
+        + (7 if len(resume_skills) >= 6 else 3 if len(resume_skills) >= 3 else 0)
+        - (10 if word_count < 100 else 0),
+        20, 97,
     )
 
     years = _detect_years(resume_text)
@@ -562,11 +569,47 @@ def analyze(data: AnalysisInput) -> dict:
         data.role, data.company, strengths, missing_skills, jd_skills, quantified, resume_low
     )
 
+    role_label = (
+        f"{data.role} at {data.company}" if data.role and data.company
+        else data.role or (f"the role at {data.company}" if data.company else "this role")
+    )
+    if ats_score < 40:
+        ats_line = (
+            f"ATS alignment is {ats_score}/100 (needs major work). "
+            "Fix structure, contact details, and standard headings before you apply."
+        )
+    elif ats_score < 60:
+        ats_line = (
+            f"ATS alignment is {ats_score}/100 (below average). "
+            "Add job-specific keywords you can honestly claim, then tighten thin bullets."
+        )
+    elif ats_score < 75:
+        ats_line = (
+            f"ATS alignment is {ats_score}/100 (average). "
+            "You have a usable foundation; tighten keywords and thin bullets for this job."
+        )
+    elif ats_score < 90:
+        ats_line = f"ATS alignment is {ats_score}/100 (good) — generally application-ready for this JD."
+    else:
+        ats_line = (
+            f"ATS alignment is {ats_score}/100 (excellent). "
+            "Do not chase a perfect score; prep interview stories next."
+        )
+    if ats_score < 40:
+        next_step = (
+            "Highest-leverage move: rebuild the skeleton (Experience, Education, Skills, Projects) "
+            "with real contact info, then re-check."
+        )
+    elif missing_skills:
+        next_step = f"Highest-leverage move: close the gap on {', '.join(missing_skills[:3])}."
+    elif quantified < 2:
+        next_step = "Highest-leverage move: rewrite a few bullets with real numbers or outcomes."
+    else:
+        next_step = "Coverage of the required skills looks solid — focus prep on interview execution."
     summary = (
-        f"This resume is a {overall_match}% match for "
-        f"{(data.role + ' at ') if data.role else ''}{data.company or 'the target role'}. "
-        f"Interview risk is {interview_risk.lower()} with an estimated {interview_probability}% interview probability. "
-        + (f"Focus on: {', '.join(missing_skills[:3])}." if missing_skills else "Coverage of the required skills is strong.")
+        f"Your resume is about a {overall_match}% match for {role_label}. "
+        f"{ats_line} Interview readiness sits around {interview_probability}% "
+        f"with {interview_risk.lower()} risk. {next_step}"
     )
 
     if overqualified:
@@ -577,9 +620,9 @@ def analyze(data: AnalysisInput) -> dict:
         referral_recommendation = "Highly Recommended"
         referral_reason = level_fit_note or referral_reason
         summary = (
-            f"You exceed the typical bar for {(data.role + ' at ') if data.role else ''}"
-            f"{data.company or 'this role'}. " + (level_fit_note or "")
-            + " Focus your prep on interview execution — coding speed and crisp communication — not on filling skill gaps."
+            f"You already exceed the typical bar for {role_label}. "
+            + (level_fit_note or "")
+            + " Skip beginner gap-filling — prep interview execution (coding speed and crisp stories) instead."
         )
 
     candidate_name = data.candidate_name or _guess_name(resume_text)

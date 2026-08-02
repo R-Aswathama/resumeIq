@@ -74,11 +74,11 @@ class AnalysisResult(BaseModel):
     level_fit_note: str | None = None
 
     # Scores (0-100)
-    resume_score: int
-    ats_score: int
+    resume_score: int = Field(..., description="Broader resume content-quality score from 0 to 100")
+    ats_score: int = Field(..., description="Extracted-text ATS alignment estimate from 0 to 100; not an employer ATS score")
     experience_match: int
     overall_match: int
-    interview_probability: int
+    interview_probability: int = Field(..., description="Legacy field name for a directional interview-readiness estimate; not a hiring probability")
 
     interview_risk: str = Field(..., description="Low | Medium | High")
     referral_ready: bool
