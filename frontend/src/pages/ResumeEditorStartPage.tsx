@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createManualResume, getManualResumes, getOwnedReports } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -8,28 +9,52 @@ function reportLabel(report: ReportSummary): string {
   return report.target_role || report.target_company || 'Resume readiness report'
 }
 
+function SavedWorkLoading() {
+  return (
+    <div className="py-8" role="status" aria-live="polite" aria-busy="true">
+      <span className="sr-only">Loading saved resumes and reports</span>
+      <div className="animate-pulse divide-y divide-slate-200 border-y border-slate-200">
+        {[0, 1, 2].map((item) => (
+          <div key={item} className="flex items-center justify-between gap-4 py-5">
+            <div className="flex-1">
+              <div className="h-4 w-1/3 rounded bg-slate-200" />
+              <div className="mt-3 h-3 w-1/4 rounded bg-slate-100" />
+            </div>
+            <div className="h-9 w-28 rounded bg-slate-200" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function ResumeEditorStartPage() {
   const { user, status, loading, signIn } = useAuth()
   const navigate = useNavigate()
   const [reports, setReports] = useState<ReportSummary[]>([])
   const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
   const [reportsLoading, setReportsLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [creationError, setCreationError] = useState<string | null>(null)
   const [fullName, setFullName] = useState('')
   const [creating, setCreating] = useState(false)
+  const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
     if (!user || !status?.resume_editor_available) return
+    let active = true
     setReportsLoading(true)
-    setError(null)
+    setLoadError(null)
     Promise.all([getOwnedReports(), getManualResumes()])
       .then(([ownedReports, manualResumes]) => {
+        if (!active) return
         setReports(ownedReports)
         setResumes(manualResumes)
       })
-      .catch((caught: Error) => setError(caught.message))
-      .finally(() => setReportsLoading(false))
-  }, [status?.resume_editor_available, user])
+      .catch((caught: Error) => { if (active) setLoadError(caught.message || 'Could not load your saved work.') })
+      .finally(() => { if (active) setReportsLoading(false) })
+    return () => { active = false }
+  }, [reloadToken, status?.resume_editor_available, user])
 
   useEffect(() => {
     if (!user || fullName) return
@@ -41,13 +66,13 @@ export default function ResumeEditorStartPage() {
     const candidateName = fullName.trim()
     if (!candidateName || creating) return
     setCreating(true)
-    setError(null)
+    setCreationError(null)
     try {
       const created = await createManualResume(candidateName)
       if (!created.resume_id) throw new Error('The new resume response was invalid.')
       navigate(`/resume/${created.resume_id}`)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not create a blank resume.')
+      setCreationError(caught instanceof Error ? caught.message : 'Could not create a blank resume.')
       setCreating(false)
     }
   }
@@ -93,8 +118,16 @@ export default function ResumeEditorStartPage() {
         <Link to="/#analyze" className="text-sm font-semibold text-brand-700 hover:text-brand-800">Analyze an existing resume</Link>
       </div>
 
-      {reportsLoading && <div className="py-12 text-slate-500">Loading your workspace...</div>}
-      {error && <div className="mt-6 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
+      {reportsLoading && <SavedWorkLoading />}
+      {!reportsLoading && loadError && (
+        <div className="mt-6 border-y border-rose-200 bg-rose-50 px-4 py-5" role="alert">
+          <h2 className="font-semibold text-rose-900">Could not load your saved work</h2>
+          <p className="mt-1 text-sm text-rose-800">{loadError}</p>
+          <button type="button" onClick={() => setReloadToken((value) => value + 1)} className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-rose-800 hover:text-rose-900">
+            <RefreshCw className="h-4 w-4" aria-hidden="true" /> Try again
+          </button>
+        </div>
+      )}
       {!reportsLoading && (
         <form className="mt-7 grid gap-5 border border-brand-200 bg-brand-50 p-5 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,0.7fr)] sm:items-end sm:p-6" onSubmit={(event) => void createFromScratch(event)}>
           <div>
@@ -107,6 +140,7 @@ export default function ResumeEditorStartPage() {
               <span className="label">Full name</span>
               <input className="input" value={fullName} maxLength={200} autoComplete="name" required onChange={(event) => setFullName(event.target.value)} />
             </label>
+            {creationError && <p className="text-sm text-rose-700" role="alert">{creationError}</p>}
             <button type="submit" className="btn-primary" disabled={!fullName.trim() || creating}>
               {creating ? 'Creating resume...' : 'Start blank resume'}
             </button>
@@ -114,7 +148,7 @@ export default function ResumeEditorStartPage() {
         </form>
       )}
 
-      {!reportsLoading && resumes.length > 0 && (
+      {!reportsLoading && !loadError && resumes.length > 0 && (
         <section className="mt-9">
           <h2 className="text-lg font-semibold text-slate-900">Your resumes</h2>
           <div className="mt-2 divide-y divide-slate-200 border-t border-slate-200">
@@ -131,7 +165,7 @@ export default function ResumeEditorStartPage() {
         </section>
       )}
 
-      {!reportsLoading && reports.length > 0 && (
+      {!reportsLoading && !loadError && reports.length > 0 && (
         <section className="mt-9">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">Improve for a target role</h2>
@@ -158,7 +192,7 @@ export default function ResumeEditorStartPage() {
         </section>
       )}
 
-      {!reportsLoading && reports.length === 0 && resumes.length === 0 && (
+      {!reportsLoading && !loadError && reports.length === 0 && resumes.length === 0 && (
         <div className="mt-8 border-t border-slate-200 pt-6 text-sm text-slate-600">
           Have an existing resume? <Link to="/#analyze" className="font-semibold text-brand-700 hover:text-brand-800">Analyze it against a job description</Link> to receive targeted suggestions.
         </div>

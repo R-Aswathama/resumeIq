@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import HomePage from './HomePage'
 
 const auth = vi.hoisted(() => ({
@@ -11,9 +11,14 @@ const auth = vi.hoisted(() => ({
     resume_editor_available: true,
   },
 }))
+const api = vi.hoisted(() => ({
+  getManualResumes: vi.fn(),
+  getOwnedReports: vi.fn(),
+}))
 
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../components/AnalyzeForm', () => ({ default: () => <div>Analyze form</div> }))
+vi.mock('../api/client', () => api)
 
 function renderPage() {
   return render(
@@ -24,6 +29,12 @@ function renderPage() {
 }
 
 describe('HomePage resume editor discovery', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    api.getManualResumes.mockResolvedValue([])
+    api.getOwnedReports.mockResolvedValue([])
+  })
+
   it('shows signed-out visitors a prominent editor feature and sign-in path', () => {
     auth.user = null
     renderPage()
@@ -42,7 +53,7 @@ describe('HomePage resume editor discovery', () => {
     expect(featureCta).toHaveAttribute('href', '/login?next=%2Fresume-editor')
   })
 
-  it('sends signed-in users to the report chooser', () => {
+  it('sends signed-in users to the report chooser', async () => {
     auth.user = { id: 'user-1', display_name: 'Jane Doe' }
     renderPage()
 
@@ -51,5 +62,44 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getByRole('link', { name: 'View reports' })).toHaveAttribute('href', '/reports')
     expect(screen.queryByRole('heading', { name: 'Build with a clear, conventional structure.' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'One report, four useful outcomes' })).not.toBeInTheDocument()
+    await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalledOnce())
+  })
+
+  it('shows scannable recent work without decorative ranking numbers', async () => {
+    auth.user = { id: 'user-1', display_name: 'Jane Doe' }
+    api.getManualResumes.mockResolvedValue([
+      { id: 'resume-1', full_name: 'Jane Doe', updated_at: '2026-08-01T00:00:00Z' },
+    ])
+    api.getOwnedReports.mockResolvedValue([
+      {
+        id: 'report-1',
+        created_at: '2026-08-01T00:00:00Z',
+        candidate_name: 'Jane Doe',
+        target_role: 'Backend Engineer',
+        target_company: 'Example Corp',
+        overall_match: 82,
+      },
+    ])
+
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Backend Engineer' })).toBeInTheDocument()
+    expect(screen.getByText('82% match')).toBeInTheDocument()
+    expect(screen.getByText('Continue editing')).toBeInTheDocument()
+    expect(screen.getByText('Open report')).toBeInTheDocument()
+    expect(screen.queryByText('4')).not.toBeInTheDocument()
+  })
+
+  it('shows a recoverable workspace error', async () => {
+    auth.user = { id: 'user-1', display_name: 'Jane Doe' }
+    api.getManualResumes.mockRejectedValueOnce(new Error('Workspace unavailable.'))
+
+    renderPage()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Workspace unavailable.')
+    api.getManualResumes.mockResolvedValue([])
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(api.getManualResumes).toHaveBeenCalledTimes(2))
   })
 })
