@@ -59,6 +59,8 @@ describe('ResumeEditorStartPage', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { name: 'Build or improve your resume' })).toBeInTheDocument()
+    expect(screen.getByText(/controlled single-column template/)).toBeInTheDocument()
+    expect(screen.getByText(/exact one- or two-page PDF preview/)).toBeInTheDocument()
     expect(await screen.findByText('Backend Engineer')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Improve resume' })).toHaveAttribute('href', '/report/report-1/resume')
     expect(screen.getByRole('link', { name: 'View report' })).toHaveAttribute('href', '/report/report-1')
@@ -94,6 +96,7 @@ describe('ResumeEditorStartPage', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: 'Sign in to improve your resume' })).toBeInTheDocument()
+    expect(screen.getByText(/conventional single-column template/)).toBeInTheDocument()
     screen.getByRole('button', { name: 'Continue to sign in' }).click()
     expect(mocks.signIn).toHaveBeenCalledWith('/resume-editor')
   })

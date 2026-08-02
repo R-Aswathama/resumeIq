@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { AnalysisResult } from '../../types'
+import { AtsScoreBadge } from '../AtsScoreGuide'
 
 interface JobTailoringModalProps {
   loading: boolean
@@ -131,6 +132,7 @@ export default function JobTailoringModal({
               <div>
                 <div className="text-xs font-medium text-slate-500">ATS alignment</div>
                 <div className="mt-1 text-3xl font-bold text-slate-900">{guidance.ats_score}%</div>
+                <div className="mt-2"><AtsScoreBadge score={guidance.ats_score} /></div>
               </div>
               <div>
                 {(guidance.target_role || guidance.target_company) && (
@@ -144,7 +146,7 @@ export default function JobTailoringModal({
               </div>
             </div>
             <p className="mt-3 text-xs text-slate-500">
-              Check each section for tailored suggestions. All suggestions are proposals—verify before applying.
+              Directional estimate only; employer systems differ. Check each section for tailored suggestions and verify every proposal before applying.
             </p>
           </div>
         )}

@@ -236,22 +236,25 @@ export default function HomePage() {
         <section id="resume-editor" className="border-y border-slate-200 bg-white/60 py-10">
           <div className="grid gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(28rem,1.1fr)] lg:items-center">
             <div>
-              <div className="text-sm font-semibold text-brand-700">PRIVATE RESUME BUILDER</div>
+              <div className="text-sm font-semibold text-brand-700">CONTROLLED RESUME TEMPLATE</div>
               <h2 className="mt-2 text-2xl font-semibold leading-tight text-slate-900 sm:text-3xl">
-                Build a strong resume, with or without a starting file.
+                Build with a clear, conventional structure.
               </h2>
               <p className="mt-3 max-w-xl text-sm leading-6 text-slate-600">
-                Start from a blank template or bring grounded suggestions from a readiness report into an exact PDF editor.
+                Use standard section headings, consistent contact placement, a single-column layout, and an exact one-
+                or two-page PDF preview. The template reduces common formatting risks without promising compatibility
+                with every employer&apos;s ATS.
               </p>
               <Link to={editorPath} className="btn-primary mt-6">
-                Sign in to use Resume Builder <span aria-hidden="true">→</span>
+                Use the controlled template <span aria-hidden="true">→</span>
               </Link>
+              <p className="mt-2 text-xs text-slate-500">Sign in to build, save, and download privately.</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               {[
-                ['01', 'Review suggestions', 'Nothing enters your resume until you choose it.'],
-                ['02', 'Edit with precision', 'Work beside an exact PDF preview.'],
-                ['03', 'Save privately', 'Keep drafts and download only when ready.'],
+                ['01', 'Standard structure', 'Use familiar headings and a single-column reading order.'],
+                ['02', 'Exact PDF preview', 'Review the final one- or two-page output before download.'],
+                ['03', 'Private and truthful', 'Save privately and apply only suggestions you approve.'],
               ].map(([number, title, body]) => (
                 <div key={title} className="border-l-2 border-brand-200 pl-4">
                   <div className="text-xs font-bold text-brand-600">{number}</div>
