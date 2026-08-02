@@ -100,4 +100,17 @@ describe('ResumeEditorStartPage', () => {
     screen.getByRole('button', { name: 'Continue to sign in' }).click()
     expect(mocks.signIn).toHaveBeenCalledWith('/resume-editor')
   })
+
+  it('retries after saved work fails to load', async () => {
+    auth.user = { id: 'user-1' }
+    mocks.getOwnedReports.mockRejectedValueOnce(new Error('Saved work unavailable.'))
+    renderPage()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Saved work unavailable.')
+    expect(screen.getByRole('heading', { name: 'Create from scratch' })).toBeInTheDocument()
+    mocks.getOwnedReports.mockResolvedValue([])
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(mocks.getOwnedReports).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
 })

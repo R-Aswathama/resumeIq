@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { ArrowRight, BarChart3, FileText, MessageSquareText, ShieldCheck, Trash2, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { requestFeedback } from '../components/FeedbackWidget'
 
 export default function AccountPage() {
-  const { user, loading, signIn, deleteAccount } = useAuth()
+  const { user, status, loading, signIn, deleteAccount } = useAuth()
   const navigate = useNavigate()
   const [confirmed, setConfirmed] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -38,27 +40,83 @@ export default function AccountPage() {
   }
 
   return (
-    <section className="mx-auto max-w-2xl py-4">
-      <h1 className="text-2xl font-semibold text-slate-900">Account settings</h1>
-      <p className="mt-2 text-slate-600">Signed in as {user.email ?? user.display_name ?? 'your TryResumeIQ account'}.</p>
+    <section className="mx-auto max-w-3xl py-4">
+      <div className="border-b border-slate-200 pb-5">
+        <div className="text-sm font-semibold text-brand-700">YOUR ACCOUNT</div>
+        <h1 className="mt-1 text-3xl font-bold text-slate-900">Account settings</h1>
+        <p className="mt-2 text-slate-600">Review your profile, private workspace, and data controls.</p>
+      </div>
 
-      <div className="mt-8 border border-rose-200 bg-rose-50 p-5">
-        <h2 className="font-semibold text-rose-900">Delete your account and private data</h2>
+      <section className="mt-7 border-y border-slate-200 py-5" aria-labelledby="account-profile-title">
+        <div className="flex items-start gap-4">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700">
+            <UserRound className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="account-profile-title" className="font-semibold text-slate-900">Account profile</h2>
+            {user.display_name && <p className="mt-1 text-sm text-slate-700">{user.display_name}</p>}
+            {user.email && <p className="mt-0.5 break-all text-sm text-slate-500">{user.email}</p>}
+            {!user.email && !user.display_name && <p className="mt-1 text-sm text-slate-500">Signed in to TryResumeIQ</p>}
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-8" aria-labelledby="workspace-links-title">
+        <h2 id="workspace-links-title" className="text-lg font-semibold text-slate-900">Your private workspace</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {status?.resume_editor_available && (
+            <Link to="/resume-editor" className="group flex items-center gap-3 border border-slate-200 bg-white p-4 hover:border-brand-300 hover:bg-brand-50/40">
+              <FileText className="h-5 w-5 text-brand-600" aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-slate-900">My resumes</span>
+                <span className="mt-1 block text-sm text-slate-500">Continue private drafts and downloads.</span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-brand-700" aria-hidden="true" />
+            </Link>
+          )}
+          <Link to="/reports" className="group flex items-center gap-3 border border-slate-200 bg-white p-4 hover:border-brand-300 hover:bg-brand-50/40">
+            <BarChart3 className="h-5 w-5 text-brand-600" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-slate-900">My reports</span>
+              <span className="mt-1 block text-sm text-slate-500">Review analyses and manage sharing.</span>
+            </span>
+            <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-brand-700" aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
+
+      <section className="mt-8 grid gap-5 border-y border-slate-200 py-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" aria-labelledby="private-data-title">
+        <div>
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+            <h2 id="private-data-title" className="font-semibold text-slate-900">Your private data</h2>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-slate-600">Your account can contain saved resumes, readiness reports, share links you create, account-linked feedback, and signed-in sessions. Generated PDFs are not retained.</p>
+        </div>
+        <div className="flex flex-wrap gap-4 text-sm font-semibold">
+          <Link to="/privacy" className="inline-flex min-h-11 items-center text-brand-700 hover:text-brand-800">Read privacy notice</Link>
+          <button type="button" onClick={() => requestFeedback('other')} className="inline-flex min-h-11 items-center gap-1.5 text-slate-700 hover:text-slate-900">
+            <MessageSquareText className="h-4 w-4" aria-hidden="true" /> Ask for help
+          </button>
+        </div>
+      </section>
+
+      <section className="mt-10 border-t border-rose-200 pt-6" aria-labelledby="danger-zone-title">
+        <div className="flex items-center gap-2 text-rose-800">
+          <Trash2 className="h-5 w-5" aria-hidden="true" />
+          <h2 id="danger-zone-title" className="font-semibold">Danger zone</h2>
+        </div>
+        <h3 className="mt-4 font-semibold text-slate-900">Delete your account and private data</h3>
         <p className="mt-2 text-sm text-rose-800">This permanently deletes your saved resumes, readiness reports, active share links, account-linked feedback, and signed-in sessions. This cannot be undone.</p>
         <label className="mt-4 flex items-start gap-3 text-sm text-rose-900">
           <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="mt-0.5" />
           <span>I understand that my account, saved resumes, and private report history will be permanently deleted.</span>
         </label>
-        {error && <p className="mt-3 text-sm text-rose-700">{error}</p>}
-        <button type="button" disabled={!confirmed || submitting} onClick={() => void onDelete()} className="mt-5 rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50">
+        {error && <p className="mt-3 text-sm text-rose-700" role="alert">{error}</p>}
+        <button type="button" disabled={!confirmed || submitting} onClick={() => void onDelete()} className="mt-5 min-h-11 rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50">
           {submitting ? 'Deleting account…' : 'Delete account'}
         </button>
-      </div>
-
-      <div className="mt-6 flex flex-wrap items-center gap-5 text-sm font-medium">
-        <Link to="/reports" className="text-brand-700 hover:text-brand-800">Back to your reports</Link>
-        <Link to="/privacy" className="text-slate-600 hover:text-slate-900">Read the privacy notice</Link>
-      </div>
+      </section>
     </section>
   )
 }

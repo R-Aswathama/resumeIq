@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ArrowRight, BarChart3, FileText, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import AnalyzeForm from '../components/AnalyzeForm'
 import { useAuth } from '../auth/AuthContext'
@@ -12,11 +13,40 @@ const FEATURES = [
   { icon: '04', title: 'Interview and referral readiness', body: 'Focus your preparation and see whether your current profile is ready for a referral.' },
 ]
 
+function reportLabel(report: ReportSummary): string {
+  return report.target_role || report.target_company || report.candidate_name || 'Readiness report'
+}
+
+function WorkspaceLoading() {
+  return (
+    <section role="status" aria-live="polite" aria-busy="true">
+      <span className="sr-only">Loading your workspace</span>
+      <div className="grid gap-8 lg:grid-cols-2">
+        {[0, 1].map((section) => (
+          <div key={section} className="animate-pulse">
+            <div className="h-6 w-36 rounded bg-slate-200" />
+            <div className="mt-4 grid gap-3">
+              {[0, 1].map((item) => (
+                <div key={item} className="h-24 rounded-lg border border-slate-200 bg-white p-4">
+                  <div className="h-4 w-2/3 rounded bg-slate-200" />
+                  <div className="mt-3 h-3 w-1/2 rounded bg-slate-100" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export default function HomePage() {
   const { user, status } = useAuth()
   const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
   const [reports, setReports] = useState<ReportSummary[]>([])
   const [loading, setLoading] = useState(true)
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null)
+  const [reloadToken, setReloadToken] = useState(0)
   
   const firstName = user?.display_name?.trim().split(/\s+/)[0]
   const editorPath = user
@@ -25,25 +55,31 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!user) {
+      setResumes([])
+      setReports([])
+      setWorkspaceError(null)
       setLoading(false)
       return
     }
 
-    (async () => {
-      try {
-        const [resumesData, reportsData] = await Promise.all([
-          getManualResumes(),
-          getOwnedReports(),
-        ])
-        setResumes(resumesData.slice(0, 6)) // Show up to 6 recent items
-        setReports(reportsData.slice(0, 6))
-      } catch (err) {
-        console.error('Failed to load resumes and reports:', err)
-      } finally {
-        setLoading(false)
-      }
-    })()
-  }, [user])
+    let active = true
+    setLoading(true)
+    setWorkspaceError(null)
+    Promise.all([getManualResumes(), getOwnedReports()])
+      .then(([resumesData, reportsData]) => {
+        if (!active) return
+        setResumes(resumesData.slice(0, 3))
+        setReports(reportsData.slice(0, 3))
+      })
+      .catch((caught: Error) => {
+        if (!active) return
+        setWorkspaceError(caught.message || 'Could not load your workspace.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [reloadToken, user])
 
   return (
     <div className="grid gap-12">
@@ -124,11 +160,26 @@ export default function HomePage() {
 
       {user && (
         <>
+          {loading && <WorkspaceLoading />}
+
+          {!loading && workspaceError && (
+            <section className="border-y border-rose-200 bg-rose-50 px-5 py-5" role="alert">
+              <h2 className="font-semibold text-rose-900">Could not load your workspace</h2>
+              <p className="mt-1 text-sm text-rose-800">{workspaceError}</p>
+              <button type="button" onClick={() => setReloadToken((value) => value + 1)} className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-rose-800 hover:text-rose-900">
+                <RefreshCw className="h-4 w-4" aria-hidden="true" /> Try again
+              </button>
+            </section>
+          )}
+
           {/* Your Recent Resumes */}
-          {!loading && resumes.length > 0 && (
+          {!loading && !workspaceError && resumes.length > 0 && (
             <section className="grid gap-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-slate-900">Your Recent Resumes</h2>
+                <div>
+                  <h2 className="text-xl font-semibold text-slate-900">Recent resumes</h2>
+                  <p className="mt-1 text-sm text-slate-500">Continue editing your latest private drafts.</p>
+                </div>
                 <Link to="/resume-editor" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
                   See all →
                 </Link>
@@ -141,17 +192,19 @@ export default function HomePage() {
                     className="group card overflow-hidden border border-slate-200 bg-white p-4 transition hover:border-brand-300 hover:shadow-md"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1 min-w-0">
+                      <div className="min-w-0 flex-1">
                         <h3 className="font-semibold text-slate-900 truncate group-hover:text-brand-600">
-                          {resume.full_name}
+                          {resume.full_name}&apos;s resume
                         </h3>
                         <p className="mt-1 text-xs text-slate-500">
                           Updated {new Date(resume.updated_at).toLocaleDateString()}
                         </p>
                       </div>
-                      <div className="flex-shrink-0 text-xl">📄</div>
+                      <FileText className="h-5 w-5 shrink-0 text-slate-400 group-hover:text-brand-500" aria-hidden="true" />
                     </div>
-                    <p className="mt-3 text-xs text-slate-600">Click to edit resume</p>
+                    <p className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 group-hover:text-brand-700">
+                      Continue editing <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </p>
                   </Link>
                 ))}
               </div>
@@ -159,10 +212,13 @@ export default function HomePage() {
           )}
 
           {/* Recent Reports */}
-          {!loading && reports.length > 0 && (
+          {!loading && !workspaceError && reports.length > 0 && (
             <section className="grid gap-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-slate-900">Recent Reports</h2>
+                <div>
+                  <h2 className="text-xl font-semibold text-slate-900">Recent reports</h2>
+                  <p className="mt-1 text-sm text-slate-500">Review your latest job-specific analyses.</p>
+                </div>
                 <Link to="/reports" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
                   See all →
                 </Link>
@@ -175,22 +231,23 @@ export default function HomePage() {
                     className="group card overflow-hidden border border-slate-200 bg-white p-4 transition hover:border-brand-300 hover:shadow-md"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1 min-w-0">
+                      <div className="min-w-0 flex-1">
                         <h3 className="font-semibold text-slate-900 truncate group-hover:text-brand-600">
-                          {report.candidate_name || 'Untitled Report'}
+                          {reportLabel(report)}
                         </h3>
                         <p className="mt-1 text-xs text-slate-500">
-                          {report.target_role && `${report.target_role} `}
-                          {report.target_company && `@ ${report.target_company}`}
+                          {report.target_company && report.target_role ? `${report.target_company} · ` : ''}
+                          {new Date(report.created_at).toLocaleDateString()}
                         </p>
-                        <p className="mt-1 text-xs font-semibold text-brand-600">
+                        <p className="mt-3 inline-flex rounded-md border border-brand-200 bg-brand-50 px-2 py-1 text-xs font-semibold text-brand-700">
                           {report.overall_match != null ? `${report.overall_match}% match` : 'Analysis pending'}
                         </p>
                       </div>
-                      <div className="flex-shrink-0 text-2xl font-bold text-slate-300 group-hover:text-brand-200">
-                        {report.overall_match != null ? Math.round(report.overall_match / 20) : '–'}
-                      </div>
+                      <BarChart3 className="h-5 w-5 shrink-0 text-slate-400 group-hover:text-brand-500" aria-hidden="true" />
                     </div>
+                    <p className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 group-hover:text-brand-700">
+                      Open report <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </p>
                   </Link>
                 ))}
               </div>
@@ -198,9 +255,9 @@ export default function HomePage() {
           )}
 
           {/* Empty State - Tips when no data */}
-          {!loading && resumes.length === 0 && reports.length === 0 && (
-            <section className="rounded-lg border border-slate-200 bg-slate-50 p-8 text-center">
-              <div className="text-4xl mb-3">🚀</div>
+          {!loading && !workspaceError && resumes.length === 0 && reports.length === 0 && (
+            <section className="border-y border-slate-200 bg-slate-50 p-8 text-center">
+              <FileText className="mx-auto h-8 w-8 text-brand-600" aria-hidden="true" />
               <h2 className="text-xl font-bold text-slate-900">Get started</h2>
               <p className="mt-2 text-slate-600">
                 Upload a resume and analyze it against a job description to create your first report.
