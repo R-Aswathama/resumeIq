@@ -31,7 +31,7 @@ export default function SharedReportPage() {
       <div className="card mx-auto max-w-md p-8 text-center">
         <h1 className="text-xl font-semibold text-slate-900">Shared report unavailable</h1>
         <p className="mt-2 text-slate-600">{error ?? 'This link may have expired or been revoked.'}</p>
-        <Link to="/" className="btn-primary mt-6 inline-flex">Explore ResumeIQ</Link>
+        <Link to="/" className="btn-primary mt-6 inline-flex">Explore TryResumeIQ</Link>
       </div>
     )
   }

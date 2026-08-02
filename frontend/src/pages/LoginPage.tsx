@@ -61,7 +61,7 @@ export default function LoginPage() {
     return (
       <section className="mx-auto max-w-lg py-12 text-center">
         <h1 className="text-2xl font-semibold text-slate-900">Account sign-in is not configured yet</h1>
-        <p className="mt-3 text-slate-600">ResumeIQ will require a private account before it stores new career reports.</p>
+        <p className="mt-3 text-slate-600">TryResumeIQ will require a private account before it stores new career reports.</p>
         <Link to="/" className="btn-primary mt-7 inline-flex">Back to analysis</Link>
       </section>
     )
@@ -76,7 +76,7 @@ export default function LoginPage() {
             ? 'Sign in to view your reports'
             : accountIntent
               ? 'Sign in to manage your account'
-              : 'Sign in to ResumeIQ'}
+              : 'Sign in to TryResumeIQ'}
       </h1>
       <p className="mt-3 text-slate-600">
         {editorIntent
@@ -84,7 +84,7 @@ export default function LoginPage() {
           : reportsIntent
             ? 'Your readiness reports and share controls are private to your account.'
             : accountIntent
-              ? 'Manage your private ResumeIQ data and account settings securely.'
+              ? 'Manage your private TryResumeIQ data and account settings securely.'
               : 'Keep your resumes and readiness reports private and available from your account.'}
       </p>
       <div className="mx-auto mt-5 max-w-md rounded-lg border border-slate-200 bg-slate-50 px-5 py-4 text-left">

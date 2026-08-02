@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { MessageSquare } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 
 import { submitFeedback } from '../api/client'
@@ -30,6 +31,7 @@ export default function FeedbackWidget() {
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [primaryFlowVisible, setPrimaryFlowVisible] = useState(false)
   const messageRef = useRef<HTMLTextAreaElement>(null)
   const successButtonRef = useRef<HTMLButtonElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -37,6 +39,25 @@ export default function FeedbackWidget() {
   useEffect(() => {
     if (!open && !contactEmail && user?.email) setContactEmail(user.email)
   }, [contactEmail, open, user?.email])
+
+  useEffect(() => {
+    const updateVisibility = () => {
+      const primaryFlow = document.getElementById('analyze')
+      if (!primaryFlow || window.innerWidth >= 640) {
+        setPrimaryFlowVisible(false)
+        return
+      }
+      const bounds = primaryFlow.getBoundingClientRect()
+      setPrimaryFlowVisible(bounds.bottom > 0 && bounds.top < window.innerHeight)
+    }
+    updateVisibility()
+    window.addEventListener('scroll', updateVisibility, { passive: true })
+    window.addEventListener('resize', updateVisibility)
+    return () => {
+      window.removeEventListener('scroll', updateVisibility)
+      window.removeEventListener('resize', updateVisibility)
+    }
+  }, [location.pathname])
 
   useEffect(() => {
     if (!open) return
@@ -95,10 +116,13 @@ export default function FeedbackWidget() {
         ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-4 right-4 z-30 min-h-11 rounded-lg border border-brand-200 bg-white px-4 text-sm font-semibold text-brand-700 shadow-lg transition hover:border-brand-300 hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2"
+        className={`fixed bottom-4 right-4 z-30 h-11 w-11 place-items-center rounded-lg border border-brand-200 bg-white text-sm font-semibold text-brand-700 shadow-lg transition hover:border-brand-300 hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 sm:flex sm:w-auto sm:px-4 ${primaryFlowVisible ? 'hidden sm:flex' : 'grid'}`}
         aria-haspopup="dialog"
+        aria-label="Send feedback"
+        title="Send feedback"
       >
-        Send feedback
+        <MessageSquare className="h-4 w-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Send feedback</span>
       </button>
 
       {open && (
@@ -125,7 +149,7 @@ export default function FeedbackWidget() {
               <form onSubmit={handleSubmit}>
                 <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
                   <div>
-                    <h2 id="feedback-title" className="text-lg font-semibold text-slate-900">Help shape ResumeIQ</h2>
+                    <h2 id="feedback-title" className="text-lg font-semibold text-slate-900">Help shape TryResumeIQ</h2>
                     <p className="mt-1 text-sm text-slate-500">Share an idea, report a problem, or tell us what could be better.</p>
                   </div>
                   <button

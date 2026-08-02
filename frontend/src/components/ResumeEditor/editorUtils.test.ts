@@ -120,6 +120,6 @@ describe('resume editor proposal utilities', () => {
 
   it('creates a path-safe local PDF fallback name', () => {
     expect(safeLocalFilename(' Jane / Doe:* ')).toBe('Jane Doe.pdf')
-    expect(safeLocalFilename('///')).toBe('ResumeIQ Resume.pdf')
+    expect(safeLocalFilename('///')).toBe('TryResumeIQ Resume.pdf')
   })
 })

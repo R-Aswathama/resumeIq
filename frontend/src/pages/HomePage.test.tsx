@@ -28,10 +28,12 @@ describe('HomePage resume editor discovery', () => {
     auth.user = null
     renderPage()
 
+    expect(screen.getByRole('heading', { name: 'Know what to improve before you apply.' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'One report, four useful outcomes' })).toBeInTheDocument()
+    expect(screen.getByText('Guest data not retained')).toBeInTheDocument()
+    expect(screen.queryByText('5 company profiles')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Build a strong resume, with or without a starting file.' })).toBeInTheDocument()
-    const heroCta = screen.getByRole('link', { name: /Improve my resume/ })
-    const featureCta = screen.getByRole('link', { name: /Sign in to use Resume Editor/ })
-    expect(heroCta).toHaveAttribute('href', '/login?next=%2Fresume-editor')
+    const featureCta = screen.getByRole('link', { name: /Sign in to use Resume Builder/ })
     expect(featureCta).toHaveAttribute('href', '/login?next=%2Fresume-editor')
   })
 
@@ -43,6 +45,6 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getByRole('link', { name: /Open my resumes/ })).toHaveAttribute('href', '/resume-editor')
     expect(screen.getByRole('link', { name: 'View reports' })).toHaveAttribute('href', '/reports')
     expect(screen.queryByRole('heading', { name: 'Build a strong resume, with or without a starting file.' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'From advice to an actionable plan' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'One report, four useful outcomes' })).not.toBeInTheDocument()
   })
 })

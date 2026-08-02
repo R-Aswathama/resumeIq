@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import FeedbackWidget from './FeedbackWidget'
 
@@ -22,9 +22,13 @@ function renderWidget(path = '/reports?sort=recent') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 })
   mocks.user = null
   mocks.submitFeedback.mockResolvedValue({ id: 'feedback-1', created_at: '2026-08-01T00:00:00Z' })
 })
+
+afterEach(() => vi.restoreAllMocks())
 
 describe('FeedbackWidget', () => {
   it('submits structured feedback without route identifiers or query parameters', async () => {
@@ -58,5 +62,31 @@ describe('FeedbackWidget', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Feedback service is unavailable.')
     expect(message).toHaveValue('Please support another resume layout.')
+  })
+
+  it('stays clear of the primary analysis flow on mobile', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
+    let analysisBounds = { top: 100, bottom: 700 }
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.id === 'analyze') {
+        return { ...analysisBounds, left: 0, right: 390, width: 390, height: 600, x: 0, y: analysisBounds.top, toJSON: () => ({}) }
+      }
+      return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }
+    })
+
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <div id="analyze" />
+        <FeedbackWidget />
+      </MemoryRouter>,
+    )
+
+    const trigger = screen.getByRole('button', { name: 'Send feedback' })
+    await waitFor(() => expect(trigger).toHaveClass('hidden'))
+
+    analysisBounds = { top: -700, bottom: -100 }
+    fireEvent.scroll(window)
+
+    await waitFor(() => expect(trigger).not.toHaveClass('hidden'))
   })
 })
