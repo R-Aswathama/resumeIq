@@ -136,7 +136,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
                     }}
                   />
                 ) : (
-                  <Field key={field} label={field === 'organization' ? 'Company or organization (optional)' : label(field)} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
+                  <Field key={field} label={field === 'organization' ? 'Company or organization (optional)' : field === 'location' ? 'Location (optional)' : label(field)} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
                     const next = copy(document)
                     if (field === 'organization') next.experience[index][field] = value || null
                     else next.experience[index][field] = value || null

@@ -106,6 +106,19 @@ def test_experience_without_organization_uses_role_as_heading(template_version):
 
 
 @pytest.mark.parametrize("template_version", ["standard-v1", "standard-v2"])
+def test_experience_without_organization_or_location_uses_one_row(template_version):
+    payload = _document()
+    payload["experience"][0].pop("organization")
+
+    latex = build_latex(StructuredResume.model_validate(payload), template_version)
+    experience = latex.split(r"\section{Experience}", 1)[1].split(r"\section{Projects}", 1)[0]
+
+    assert r"\resumeSingleSubheading" in experience
+    assert r"\resumeSubheading" not in experience
+    assert r"{\textnormal{\textit{\small Software Engineer}}}{2024 -- Present}" in experience
+
+
+@pytest.mark.parametrize("template_version", ["standard-v1", "standard-v2"])
 def test_experience_title_can_be_bold_with_or_without_organization(template_version):
     grouped_payload = _document()
     grouped_payload["experience"][0].pop("organization")

@@ -214,6 +214,7 @@ describe('ResumeEditorPage', () => {
     const organization = screen.getByLabelText('Company or organization (optional)')
     const boldTitle = screen.getByRole('button', { name: 'Bold role title' })
     expect(organization).toHaveValue('Example Corp')
+    expect(screen.getByLabelText('Location (optional)')).toHaveValue('Seattle, WA')
     expect(boldTitle).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(boldTitle)
     fireEvent.change(organization, { target: { value: '' } })
