@@ -80,8 +80,9 @@ class ResumeBullet(StrictResumeModel):
 
 class ResumeExperience(StrictResumeModel):
     id: StableId
-    organization: ShortText
+    organization: ShortText | None = None
     title: ShortText
+    title_bold: bool = False
     location: Annotated[str, Field(min_length=1, max_length=160)] | None = None
     start_date: Annotated[str, Field(min_length=1, max_length=40)] | None = None
     end_date: Annotated[str, Field(min_length=1, max_length=40)] | None = None
@@ -298,7 +299,7 @@ class ExtractedResumeContact(StrictResumeModel):
 
 
 class ExtractedResumeExperience(StrictResumeModel):
-    organization: ShortText
+    organization: ShortText | None = None
     title: ShortText
     location: Annotated[str, Field(min_length=1, max_length=160)] | None = None
     start_date: Annotated[str, Field(min_length=1, max_length=40)] | None = None

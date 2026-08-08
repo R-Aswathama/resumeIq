@@ -61,8 +61,9 @@ class ResumeBullet(StrictRendererModel):
 
 class ResumeExperience(StrictRendererModel):
     id: StableId
-    organization: ShortText
+    organization: ShortText | None = None
     title: ShortText
+    title_bold: bool = False
     location: Annotated[str, Field(min_length=1, max_length=160)] | None = None
     start_date: Annotated[str, Field(min_length=1, max_length=40)] | None = None
     end_date: Annotated[str, Field(min_length=1, max_length=40)] | None = None

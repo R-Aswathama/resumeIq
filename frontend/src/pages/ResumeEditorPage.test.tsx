@@ -181,8 +181,8 @@ describe('ResumeEditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Experience' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add experience' }))
 
-    expect(screen.getByLabelText('Company or organization')).toHaveValue('')
-    expect(screen.getByLabelText('Company or organization')).toHaveAttribute('placeholder', 'Example Corp')
+    expect(screen.getByLabelText('Company or organization (optional)')).toHaveValue('')
+    expect(screen.getByLabelText('Company or organization (optional)')).toHaveAttribute('placeholder', 'Example Corp')
     expect(screen.getByLabelText('Role or title')).toHaveValue('')
     expect(screen.getByLabelText('Role or title')).toHaveAttribute('placeholder', 'Software Engineering Intern')
     await waitFor(() => expect(mocks.previewResumePdf).toHaveBeenCalled(), { timeout: 2000 })
@@ -190,8 +190,46 @@ describe('ResumeEditorPage', () => {
     expect(previewCalls[previewCalls.length - 1][1].experience).toEqual([])
 
     fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Complete the organization and role for Experience 1')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a role for Experience 1')
     expect(mocks.saveResumeDocument).not.toHaveBeenCalled()
+  })
+
+  it('keeps the company field visible and previews an experience when it is cleared', async () => {
+    const resume = document()
+    resume.experience = [{
+      id: 'experience-1',
+      organization: 'Example Corp',
+      title: 'Software Engineer',
+      location: 'Seattle, WA',
+      bullets: [],
+    }]
+    mocks.getResumeDocument.mockResolvedValue(editor({ source_data: resume, document: resume }))
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+    await waitFor(() => expect(mocks.previewResumePdf).toHaveBeenCalled())
+    mocks.previewResumePdf.mockClear()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Experience' }))
+    const organization = screen.getByLabelText('Company or organization (optional)')
+    const boldTitle = screen.getByRole('button', { name: 'Bold role title' })
+    expect(organization).toHaveValue('Example Corp')
+    expect(boldTitle).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(boldTitle)
+    fireEvent.change(organization, { target: { value: '' } })
+
+    expect(boldTitle).toHaveAttribute('aria-pressed', 'true')
+
+    await waitFor(() => expect(mocks.previewResumePdf).toHaveBeenCalled(), { timeout: 2000 })
+    const previewCalls = mocks.previewResumePdf.mock.calls
+    expect(previewCalls[previewCalls.length - 1][1].experience).toEqual([
+      expect.objectContaining({
+        organization: null,
+        title: 'Software Engineer',
+        title_bold: true,
+        location: 'Seattle, WA',
+      }),
+    ])
   })
 
   it('restores imported populated sections missing from the PDF order', async () => {

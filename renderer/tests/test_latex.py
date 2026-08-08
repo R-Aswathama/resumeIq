@@ -92,6 +92,34 @@ def test_fixed_template_renders_every_supported_section():
     assert "%%RESUME_SECTIONS%%" not in latex
 
 
+@pytest.mark.parametrize("template_version", ["standard-v1", "standard-v2"])
+def test_experience_without_organization_uses_role_as_heading(template_version):
+    payload = _document()
+    payload["experience"][0].pop("organization")
+    payload["experience"][0]["location"] = "Seattle, WA"
+
+    latex = build_latex(StructuredResume.model_validate(payload), template_version)
+
+    assert r"{\textnormal{\textit{\small Software Engineer}}}{2024 -- Present}" in latex
+    assert r"{}{Seattle, WA}" not in latex
+    assert r"{Seattle, WA}{}" in latex
+
+
+@pytest.mark.parametrize("template_version", ["standard-v1", "standard-v2"])
+def test_experience_title_can_be_bold_with_or_without_organization(template_version):
+    grouped_payload = _document()
+    grouped_payload["experience"][0].pop("organization")
+    grouped_payload["experience"][0]["title_bold"] = True
+    grouped = build_latex(StructuredResume.model_validate(grouped_payload), template_version)
+
+    standard_payload = _document()
+    standard_payload["experience"][0]["title_bold"] = True
+    standard = build_latex(StructuredResume.model_validate(standard_payload), template_version)
+
+    assert r"{\textup{\small Software Engineer}}{2024 -- Present}" in grouped
+    assert r"{\textup{\textbf{Software Engineer}}}{2024 -- Present}" in standard
+
+
 def test_template_versions_own_their_spacing_rules():
     document = StructuredResume.model_validate(_document())
 

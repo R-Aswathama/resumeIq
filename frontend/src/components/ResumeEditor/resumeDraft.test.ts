@@ -54,8 +54,34 @@ describe('resume draft preparation', () => {
       document: null,
       issue: {
         section: 'experience',
-        message: 'Complete the organization and role for Experience 1, or remove the entry.',
+        message: 'Enter a role for Experience 1, or remove the entry.',
       },
+    })
+  })
+
+  it('keeps an experience with a role when the organization is blank', () => {
+    const source = document()
+    source.experience.push({
+      id: 'experience-1',
+      organization: '   ',
+      title: ' Software Engineering Consultant ',
+      title_bold: true,
+      bullets: [],
+    })
+
+    const preview = prepareResumeForPreview(source)
+    const submission = prepareResumeForSubmission(source)
+
+    expect(preview?.experience[0]).toMatchObject({
+      organization: null,
+      title: 'Software Engineering Consultant',
+      title_bold: true,
+    })
+    expect(submission.issue).toBeNull()
+    expect(submission.document?.experience[0]).toMatchObject({
+      organization: null,
+      title: 'Software Engineering Consultant',
+      title_bold: true,
     })
   })
 

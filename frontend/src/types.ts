@@ -142,8 +142,9 @@ export interface StructuredResumeBullet {
 
 export interface StructuredResumeExperience {
   id: string
-  organization: string
+  organization?: string | null
   title: string
+  title_bold?: boolean
   location?: string | null
   start_date?: string | null
   end_date?: string | null

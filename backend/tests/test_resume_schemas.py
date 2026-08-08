@@ -59,7 +59,31 @@ def test_structured_resume_accepts_owner_data_and_serializes_links():
 
     assert resume.contact.full_name == "Rahul Sharma"
     assert resume.experience[0].bullets[0].id == "experience-1-bullet-1"
+    assert resume.experience[0].title_bold is False
     assert resume.model_dump(mode="json")["contact"]["links"][0]["url"] == "https://github.com/example"
+
+
+def test_structured_resume_preserves_bold_experience_title_choice():
+    payload = _resume_payload()
+    payload["experience"][0]["title_bold"] = True
+
+    resume = StructuredResume.model_validate(payload)
+
+    assert resume.experience[0].title_bold is True
+
+
+@pytest.mark.parametrize("organization", [None, pytest.param("missing", id="omitted")])
+def test_structured_resume_allows_experience_without_an_organization(organization):
+    payload = _resume_payload()
+    if organization == "missing":
+        payload["experience"][0].pop("organization")
+    else:
+        payload["experience"][0]["organization"] = organization
+
+    resume = StructuredResume.model_validate(payload)
+
+    assert resume.experience[0].organization is None
+    assert resume.experience[0].title == "Software Engineer"
 
 
 @pytest.mark.parametrize(
