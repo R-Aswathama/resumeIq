@@ -61,13 +61,14 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
       }]
     }),
     experience: document.experience.flatMap((entry) => {
-      const organization = entry.organization.trim()
+      const organization = optionalText(entry.organization)
       const title = entry.title.trim()
-      if (!organization || !title) return []
+      if (!title) return []
       return [{
         ...entry,
         organization,
         title,
+        title_bold: Boolean(entry.title_bold),
         location: optionalText(entry.location),
         start_date: optionalText(entry.start_date),
         end_date: optionalText(entry.end_date),
@@ -130,8 +131,8 @@ function firstDraftIssue(document: StructuredResume): ResumeDraftIssue | null {
   }
 
   for (const [index, entry] of document.experience.entries()) {
-    if (!entry.organization.trim() || !entry.title.trim()) {
-      return issue('experience', `Complete the organization and role for Experience ${index + 1}, or remove the entry.`)
+    if (!entry.title.trim()) {
+      return issue('experience', `Enter a role for Experience ${index + 1}, or remove the entry.`)
     }
     if (entry.bullets.some((item) => !item.text.trim())) {
       return issue('experience', `Complete or remove the empty bullet in Experience ${index + 1}.`)

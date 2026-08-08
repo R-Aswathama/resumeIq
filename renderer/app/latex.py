@@ -129,11 +129,27 @@ def _experience_section(document: StructuredResume) -> str:
         return ""
     entries = []
     for entry in document.experience:
-        lines = [
-            "\\resumeSubheading",
-            rf"    {{{escape_latex(entry.organization)}}}{{{escape_latex(entry.location or '')}}}",
-            rf"    {{{escape_latex(entry.title)}}}{{{_date_range(entry.start_date, entry.end_date)}}}",
-        ]
+        title = escape_latex(entry.title)
+        if entry.organization:
+            if entry.title_bold:
+                title = rf"\textup{{\textbf{{{title}}}}}"
+            lines = [
+                "\\resumeSubheading",
+                rf"    {{{escape_latex(entry.organization)}}}{{{escape_latex(entry.location or '')}}}",
+                rf"    {{{title}}}{{{_date_range(entry.start_date, entry.end_date)}}}",
+            ]
+        else:
+            if entry.title_bold:
+                title = rf"\textup{{\small {title}}}"
+            else:
+                title = rf"\textit{{\small {title}}}"
+                title = rf"\textnormal{{{title}}}"
+            lines = [
+                "\\resumeSubheading" if entry.location else "\\resumeSingleSubheading",
+                rf"    {{{title}}}{{{_date_range(entry.start_date, entry.end_date)}}}",
+            ]
+            if entry.location:
+                lines.append(rf"    {{{escape_latex(entry.location)}}}{{}}")
         if entry.bullets:
             lines.append(_bullet_list([bullet.text for bullet in entry.bullets]))
         entries.append("\n".join(lines))

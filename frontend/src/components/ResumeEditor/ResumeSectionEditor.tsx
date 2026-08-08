@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Lightbulb, Plus, Trash2 } from 'lucide-react'
+import { Bold, Lightbulb, Plus, Trash2 } from 'lucide-react'
 import type { EditorTab } from './types'
 import type { StructuredResume, StructuredResumeBullet, AnalysisResult } from '../../types'
 
@@ -113,21 +113,36 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
         {additions.length > 0 && <SectionSuggestions suggestions={additions} />}
         <Entries title="Experience" addLabel="Add experience" onAdd={() => {
           const next = copy(document)
-          next.experience.push({ id: id('experience'), organization: '', title: '', bullets: [] })
+          next.experience.push({ id: id('experience'), organization: '', title: '', title_bold: false, bullets: [] })
           onChange(next)
         }}>
           {document.experience.map((entry, index) => (
-          <Entry key={entry.id} title={entry.organization || `Experience ${index + 1}`} onRemove={() => {
+          <Entry key={entry.id} title={entry.organization || entry.title || `Experience ${index + 1}`} onRemove={() => {
             const next = copy(document); next.experience.splice(index, 1); onChange(next)
           }}>
             <div className="grid gap-3 sm:grid-cols-2">
               {(['organization', 'title', 'location', 'start_date', 'end_date'] as const).map((field) => (
-                <Field key={field} label={field === 'organization' ? 'Company or organization' : field === 'title' ? 'Role or title' : label(field)} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
-                  const next = copy(document)
-                  if (field === 'organization' || field === 'title') next.experience[index][field] = value
-                  else next.experience[index][field] = value || null
-                  onChange(next)
-                }} />
+                field === 'title' ? (
+                  <RoleTitleField
+                    key={field}
+                    entryId={entry.id}
+                    value={entry.title}
+                    bold={Boolean(entry.title_bold)}
+                    onChange={(value) => {
+                      const next = copy(document); next.experience[index].title = value; onChange(next)
+                    }}
+                    onBoldChange={(value) => {
+                      const next = copy(document); next.experience[index].title_bold = value; onChange(next)
+                    }}
+                  />
+                ) : (
+                  <Field key={field} label={field === 'organization' ? 'Company or organization (optional)' : field === 'location' ? 'Location (optional)' : label(field)} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
+                    const next = copy(document)
+                    if (field === 'organization') next.experience[index][field] = value || null
+                    else next.experience[index][field] = value || null
+                    onChange(next)
+                  }} />
+                )
               ))}
             </div>
             <BulletEditor label="Experience bullets" bullets={entry.bullets} onChange={(bullets) => {
@@ -321,6 +336,11 @@ function SectionSuggestions({ suggestions, missing_skills }: { suggestions: Arra
 
 function Field({ label: fieldLabel, value, onChange, type = 'text', placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string }) {
   return <label><span className="label">{fieldLabel}</span><input type={type} className={fieldClass} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>
+}
+
+function RoleTitleField({ entryId, value, bold, onChange, onBoldChange }: { entryId: string; value: string; bold: boolean; onChange: (value: string) => void; onBoldChange: (value: boolean) => void }) {
+  const inputId = `${entryId}-title`
+  return <div><label className="label" htmlFor={inputId}>Role or title</label><div className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2"><input id={inputId} className={fieldClass} value={value} placeholder={fieldPlaceholder('title')} onChange={(event) => onChange(event.target.value)} /><button type="button" aria-label="Bold role title" aria-pressed={bold} title={bold ? 'Turn off bold role title' : 'Bold role title'} onClick={() => onBoldChange(!bold)} className={`grid h-11 w-11 place-items-center rounded-lg border transition focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 ${bold ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'}`}><Bold className="h-4 w-4" aria-hidden="true" /></button></div></div>
 }
 
 function Entries({ title, addLabel, onAdd, children }: { title: string; addLabel: string; onAdd: () => void; children: React.ReactNode }) {
