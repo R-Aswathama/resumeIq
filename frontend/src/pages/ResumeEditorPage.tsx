@@ -364,13 +364,13 @@ export default function ResumeEditorPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-slate-500">{dirty ? 'Unsaved changes' : saveStatus === 'saved' ? 'Saved' : 'No unsaved changes'}</span>
-          <button type="button" onClick={() => setTailoringOpen(true)} className="rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
+          <button type="button" onClick={() => setTailoringOpen(true)} className="min-h-11 rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
             {guidance ? 'View ATS guidance' : 'Tailor to a job'}
           </button>
-          <button type="button" onClick={() => void save()} disabled={!dirty || saveStatus === 'saving'} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" onClick={() => void save()} disabled={!dirty || saveStatus === 'saving'} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
             {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
           </button>
-          <button type="button" onClick={() => void download()} disabled={!attested} className="btn-primary px-4 py-2 text-sm">
+          <button type="button" onClick={() => void download()} disabled={!attested} className="btn-primary min-h-11 px-4 py-2 text-sm">
             Download PDF
           </button>
         </div>
@@ -393,7 +393,7 @@ export default function ResumeEditorPage() {
       )}
 
       <div className="flex gap-1 border-b border-slate-200 lg:hidden" role="tablist" aria-label="Editor view">
-        {(['edit', 'preview'] as const).map((view) => <button key={view} type="button" role="tab" aria-selected={mobileView === view} onClick={() => setMobileView(view)} className={`flex-1 px-4 py-2 text-sm font-semibold capitalize ${mobileView === view ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500'}`}>{view}</button>)}
+        {(['edit', 'preview'] as const).map((view) => <button key={view} type="button" role="tab" aria-selected={mobileView === view} onClick={() => setMobileView(view)} className={`min-h-11 flex-1 px-4 py-2 text-sm font-semibold capitalize ${mobileView === view ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500'}`}>{view}</button>)}
       </div>
 
       <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(30rem,0.9fr)_minmax(34rem,1.1fr)]">
@@ -414,7 +414,7 @@ export default function ResumeEditorPage() {
             <div className="border-b border-slate-200 pb-5">
               <p className="text-sm leading-6 text-slate-700">{SECTION_GUIDANCE[activeTab].description}</p>
               <details className="mt-3 text-sm">
-                <summary className="cursor-pointer font-semibold text-brand-700">What should I include?</summary>
+                <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-brand-700">What should I include?</summary>
                 <p className="mt-2 leading-6 text-slate-600">{SECTION_GUIDANCE[activeTab].example}</p>
               </details>
             </div>

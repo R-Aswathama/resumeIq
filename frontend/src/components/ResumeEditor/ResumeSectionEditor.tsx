@@ -69,7 +69,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
         <div className="grid gap-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">Links</h3>
-            <button type="button" className="text-sm font-medium text-brand-700" onClick={() => {
+            <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand-700" onClick={() => {
               const next = copy(document)
               next.contact.links.push({ id: id('contact-link'), label: '', url: '' })
               onChange(next)
@@ -198,7 +198,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
             <div className="grid gap-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-slate-700">Project links</span>
-                <button type="button" className="text-sm font-medium text-brand-700" onClick={() => {
+                <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand-700" onClick={() => {
                   const next = copy(document)
                   next.projects[index].links.push({ id: id('project-link'), label: '', url: '' })
                   onChange(next)
