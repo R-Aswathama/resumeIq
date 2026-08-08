@@ -95,6 +95,10 @@ receives no database, OpenAI, Key Vault, storage, or authentication settings.
 The main app sends validated structured resume JSON; generated PDFs remain
 ephemeral.
 
+Deploy renderer images before app images when adding a template version. The
+production and pull-request workflows enforce this order so the renderer accepts
+the new version before the backend can request it.
+
 Roll out the renderer separately from the editor:
 
 ```bash

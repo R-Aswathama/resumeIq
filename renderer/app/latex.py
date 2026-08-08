@@ -5,10 +5,14 @@ import re
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-from app.schemas import ResumeSection, StructuredResume
+from app.schemas import ResumeSection, StructuredResume, TemplateVersion
 
 
-TEMPLATE_PATH = Path(__file__).resolve().parents[1] / "templates" / "standard-v1.tex"
+TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
+TEMPLATE_PATHS: dict[TemplateVersion, Path] = {
+    "standard-v1": TEMPLATE_DIR / "standard-v1.tex",
+    "standard-v2": TEMPLATE_DIR / "standard-v2.tex",
+}
 
 _LATEX_ESCAPES = {
     "\\": r"\textbackslash{}",
@@ -43,8 +47,11 @@ def escape_latex_url(value: str) -> str:
     return "".join(_URL_ESCAPES.get(character, character) for character in encoded)
 
 
-def build_latex(document: StructuredResume) -> str:
-    template = TEMPLATE_PATH.read_text(encoding="utf-8")
+def build_latex(
+    document: StructuredResume,
+    template_version: TemplateVersion = "standard-v1",
+) -> str:
+    template = TEMPLATE_PATHS[template_version].read_text(encoding="utf-8")
     sections = {
         ResumeSection.SUMMARY: _summary_section(document),
         ResumeSection.EDUCATION: _education_section(document),
@@ -79,7 +86,7 @@ def _header(document: StructuredResume) -> str:
         rf"    {{\Huge \scshape {escape_latex(contact.full_name)}}} \\ \vspace{{4pt}}"
         "\n"
         rf"    {detail_line}"
-        "\n\\end{center}\\vspace{-10pt}"
+        "\n\\end{center}\\resumeHeaderEndSpacing"
     )
 
 
@@ -166,9 +173,9 @@ def _achievements_section(document: StructuredResume) -> str:
         items.append(rf"    \item \small{{{content}}}")
     return (
         "\\section{Achievements}\n"
-        "\\begin{itemize}[leftmargin=0.2in, itemsep=2pt, parsep=0pt, topsep=2pt]\n"
+        "\\resumeAchievementListStart\n"
         + "\n".join(items)
-        + "\n\\end{itemize}\\vspace{-6pt}"
+        + "\n\\resumeAchievementListEnd"
     )
 
 
@@ -184,9 +191,9 @@ def _skills_section(document: StructuredResume) -> str:
         return ""
     return (
         "\\section{Skills}\n"
-        "\\begin{itemize}[leftmargin=0.2in, itemsep=2pt, parsep=0pt, topsep=2pt]\n"
+        "\\resumeSkillsListStart\n"
         + "\n".join(items)
-        + "\n\\end{itemize}"
+        + "\n\\resumeSkillsListEnd"
     )
 
 

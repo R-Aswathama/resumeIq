@@ -1,0 +1,100 @@
+{
+  "schema_version": "1",
+  "contact": {
+    "full_name": "Synthetic Student",
+    "email": "student@example.com",
+    "phone": "+1 555 010 2026",
+    "location": "Austin, TX",
+    "links": [
+      {
+        "id": "portfolio-1",
+        "label": "Portfolio",
+        "url": "https://example.com/portfolio"
+      }
+    ]
+  },
+  "summary": "Computer science student building reliable web applications and data tools.",
+  "education": [
+    {
+      "id": "education-1",
+      "institution": "Example University",
+      "credential": "B.S. Computer Science",
+      "location": "Austin, TX",
+      "start_date": "Aug 2023",
+      "end_date": "May 2027",
+      "details": [
+        {
+          "id": "education-detail-1",
+          "text": "Coursework: Data Structures, Databases, and Distributed Systems."
+        }
+      ]
+    }
+  ],
+  "experience": [
+    {
+      "id": "experience-1",
+      "organization": "Example Corp",
+      "title": "Software Engineering Intern",
+      "location": "Austin, TX",
+      "start_date": "Jun 2025",
+      "end_date": "Aug 2025",
+      "bullets": [
+        {
+          "id": "experience-bullet-1",
+          "text": "Built an internal reporting workflow that reduced manual review time by 30 percent."
+        },
+        {
+          "id": "experience-bullet-2",
+          "text": "Added automated tests for owner-scoped APIs and deployment checks."
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "project-1",
+      "name": "Campus Event Planner",
+      "summary": "Created a scheduling application for student organizations.",
+      "links": [
+        {
+          "id": "project-link-1",
+          "label": "Live demo",
+          "url": "https://example.com/event-planner"
+        }
+      ],
+      "technologies": ["React", "FastAPI", "PostgreSQL"],
+      "bullets": [
+        {
+          "id": "project-bullet-1",
+          "text": "Designed conflict detection and role-based event management."
+        }
+      ]
+    }
+  ],
+  "achievements": [
+    {
+      "id": "achievement-1",
+      "text": "Placed first in the 2026 campus software challenge."
+    }
+  ],
+  "skills": [
+    {
+      "id": "skills-1",
+      "label": "Languages",
+      "skills": ["Python", "TypeScript", "SQL"]
+    },
+    {
+      "id": "skills-2",
+      "label": "Tools",
+      "skills": ["Git", "Docker", "Azure"]
+    }
+  ],
+  "section_order": [
+    "summary",
+    "education",
+    "experience",
+    "projects",
+    "skills",
+    "achievements"
+  ]
+}

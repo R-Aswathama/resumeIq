@@ -7,7 +7,7 @@ import re
 import httpx
 
 from app.config import settings
-from app.schemas.resume import StructuredResume
+from app.schemas.resume import ResumeTemplateVersion, StructuredResume
 
 
 _request_id_pattern = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
@@ -24,6 +24,7 @@ class RendererClientError(RuntimeError):
 class RenderedResumePdf:
     content: bytes
     page_count: int
+    template_version: ResumeTemplateVersion
     warning: str | None = None
 
 
@@ -31,6 +32,7 @@ async def render_resume_pdf(
     document: StructuredResume,
     request_id: str | None,
     *,
+    template_version: ResumeTemplateVersion,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> RenderedResumePdf:
     if not settings.resume_renderer_url:
@@ -52,7 +54,7 @@ async def render_resume_pdf(
             response = await client.post(
                 settings.resume_renderer_url.rstrip("/") + "/render",
                 json={
-                    "template_version": "standard-v1",
+                    "template_version": template_version,
                     "document": document.model_dump(mode="json"),
                 },
                 headers=headers,
@@ -85,11 +87,15 @@ async def render_resume_pdf(
         raise RendererClientError("invalid_renderer_response", "PDF generation failed.", 502) from exc
     if page_count not in {1, 2}:
         raise RendererClientError("invalid_renderer_response", "PDF generation failed.", 502)
+    rendered_template_version = response.headers.get("x-resume-template-version")
+    if rendered_template_version != template_version:
+        raise RendererClientError("invalid_renderer_response", "PDF generation failed.", 502)
 
     warning = response.headers.get("x-resume-warning")
     return RenderedResumePdf(
         content=response.content,
         page_count=page_count,
+        template_version=template_version,
         warning=warning if warning == "two_pages" else None,
     )
 

@@ -109,6 +109,7 @@ def _create_owner_data(
                     analysis_id=report.id,
                     user_id=user.id,
                     source_data=_source_resume(),
+                    template_version="standard-v1",
                     proposals=[
                         {
                             "id": "proposal-1",
@@ -208,7 +209,7 @@ def test_legacy_report_returns_source_required(client, session_factory):
         "status": "source_required",
         "resume_id": None,
         "report_id": report_id,
-        "template_version": "standard-v1",
+        "template_version": "standard-v2",
         "version": 1,
         "source_data": None,
         "document": None,
@@ -242,6 +243,7 @@ def test_owner_can_create_save_and_render_standalone_resume_without_report(
     resume_id = created.json()["resume_id"]
     assert resume_id
     assert created.json()["report_id"] is None
+    assert created.json()["template_version"] == "standard-v2"
     assert created.json()["document"]["contact"] == {
         "full_name": "Manual Candidate",
         "email": None,
@@ -268,9 +270,15 @@ def test_owner_can_create_save_and_render_standalone_resume_without_report(
     assert saved.status_code == 200, saved.text
     assert saved.json()["version"] == 2
 
-    async def fake_render(document, request_id):
+    async def fake_render(document, request_id, *, template_version):
         assert document.contact.full_name == "Manual Candidate"
-        return RenderedResumePdf(content=b"%PDF-manual", page_count=1, warning=None)
+        assert template_version == "standard-v2"
+        return RenderedResumePdf(
+            content=b"%PDF-manual",
+            page_count=1,
+            template_version="standard-v2",
+            warning=None,
+        )
 
     monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
     preview = client.post(
@@ -289,6 +297,7 @@ def test_owner_can_create_save_and_render_standalone_resume_without_report(
     )
     assert preview.status_code == 200
     assert preview.content == b"%PDF-manual"
+    assert preview.headers["x-resume-template-version"] == "standard-v2"
     assert download.status_code == 200
     assert download.content == b"%PDF-manual"
     assert "Manual Candidate.pdf" in download.headers["content-disposition"]
@@ -341,6 +350,7 @@ def test_owner_can_import_existing_resume(monkeypatch, client, session_factory):
     assert rejected.status_code == 403
     assert imported.status_code == 201, imported.text
     assert imported.json()["report_id"] is None
+    assert imported.json()["template_version"] == "standard-v2"
     assert imported.json()["document"]["contact"]["full_name"] == "Imported Candidate"
     assert imported.json()["document"]["skills"][0]["skills"] == ["Python"]
     listed = client.get("/api/resumes")
@@ -708,10 +718,16 @@ def test_preview_and_download_render_unsaved_document_without_saving(monkeypatch
     report_id, owner_token, csrf_token = _create_owner_data(session_factory, "render-owner")
     client.cookies.set(settings.auth_session_cookie_name, owner_token)
 
-    async def fake_render(document, request_id):
+    async def fake_render(document, request_id, *, template_version):
         assert document.summary == "Software engineer focused on secure cloud services."
+        assert template_version == "standard-v1"
         assert request_id
-        return RenderedResumePdf(content=b"%PDF-test", page_count=2, warning="two_pages")
+        return RenderedResumePdf(
+            content=b"%PDF-test",
+            page_count=2,
+            template_version="standard-v1",
+            warning="two_pages",
+        )
 
     monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
     payload = {
@@ -736,12 +752,37 @@ def test_preview_and_download_render_unsaved_document_without_saving(monkeypatch
     assert preview.headers["content-disposition"] == "inline"
     assert preview.headers["x-resume-page-count"] == "2"
     assert preview.headers["x-resume-warning"] == "two_pages"
+    assert preview.headers["x-resume-template-version"] == "standard-v1"
     assert download.status_code == 200
     assert "Resume%20Owner.pdf" in download.headers["content-disposition"]
     with session_factory() as db:
         stored = db.query(ResumeDocument).filter(ResumeDocument.analysis_id == report_id).one()
         assert stored.saved_data is None
         assert stored.version == 1
+
+
+def test_render_rejects_unsupported_stored_template(client, session_factory):
+    report_id, owner_token, csrf_token = _create_owner_data(
+        session_factory,
+        "unsupported-template-owner",
+    )
+    with session_factory() as db:
+        stored = db.query(ResumeDocument).filter(ResumeDocument.analysis_id == report_id).one()
+        stored.template_version = "unknown-template"
+        db.commit()
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+
+    response = client.post(
+        f"/api/reports/{report_id}/resume/preview",
+        json={"document": _save_payload()["document"], "decisions": []},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == {
+        "code": "invalid_resume_document",
+        "message": "This resume uses an unsupported template version.",
+    }
 
 
 def test_render_requires_evidence_for_confirmation_required_proposal(monkeypatch, client, session_factory):
@@ -772,8 +813,13 @@ def test_resume_render_is_rate_limited_per_authenticated_user(monkeypatch, clien
     client.cookies.set(settings.auth_session_cookie_name, owner_token)
     monkeypatch.setattr(ratelimit, "_resume_render_limiter", SlidingWindowRateLimiter(1, 60))
 
-    async def fake_render(_document, _request_id):
-        return RenderedResumePdf(content=b"%PDF-test", page_count=1)
+    async def fake_render(_document, _request_id, *, template_version):
+        assert template_version == "standard-v1"
+        return RenderedResumePdf(
+            content=b"%PDF-test",
+            page_count=1,
+            template_version="standard-v1",
+        )
 
     monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
     payload = {"document": _save_payload()["document"], "decisions": []}

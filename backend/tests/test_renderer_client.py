@@ -17,14 +17,15 @@ def _document() -> StructuredResume:
     )
 
 
-def test_renderer_client_returns_pdf_metadata(monkeypatch):
+@pytest.mark.parametrize("template_version", ["standard-v1", "standard-v2"])
+def test_renderer_client_returns_pdf_metadata(monkeypatch, template_version):
     monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
 
     async def handler(request: httpx.Request) -> httpx.Response:
         assert request.url == "http://renderer.internal/render"
         assert request.headers["x-request-id"] == "request-123"
         payload = __import__("json").loads(request.content)
-        assert payload["template_version"] == "standard-v1"
+        assert payload["template_version"] == template_version
         assert "truthfulness_confirmed" not in payload
         return httpx.Response(
             200,
@@ -32,6 +33,7 @@ def test_renderer_client_returns_pdf_metadata(monkeypatch):
             headers={
                 "Content-Type": "application/pdf",
                 "X-Resume-Page-Count": "2",
+                "X-Resume-Template-Version": template_version,
                 "X-Resume-Warning": "two_pages",
             },
         )
@@ -40,13 +42,40 @@ def test_renderer_client_returns_pdf_metadata(monkeypatch):
         render_resume_pdf(
             _document(),
             "request-123",
+            template_version=template_version,
             transport=httpx.MockTransport(handler),
         )
     )
 
     assert result.content == b"%PDF-test"
     assert result.page_count == 2
+    assert result.template_version == template_version
     assert result.warning == "two_pages"
+
+
+def test_renderer_client_rejects_template_mismatch(monkeypatch):
+    monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
+
+    async def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            content=b"%PDF-test",
+            headers={
+                "Content-Type": "application/pdf",
+                "X-Resume-Page-Count": "1",
+                "X-Resume-Template-Version": "standard-v1",
+            },
+        )
+
+    with pytest.raises(RendererClientError, match="PDF generation failed"):
+        asyncio.run(
+            render_resume_pdf(
+                _document(),
+                "request-123",
+                template_version="standard-v2",
+                transport=httpx.MockTransport(handler),
+            )
+        )
 
 
 def test_renderer_client_maps_safe_overflow_error(monkeypatch):
@@ -68,6 +97,7 @@ def test_renderer_client_maps_safe_overflow_error(monkeypatch):
             render_resume_pdf(
                 _document(),
                 "request-123",
+                template_version="standard-v2",
                 transport=httpx.MockTransport(handler),
             )
         )
@@ -88,6 +118,7 @@ def test_renderer_client_rejects_non_pdf_response(monkeypatch):
             render_resume_pdf(
                 _document(),
                 "unsafe\nrequest-id",
+                template_version="standard-v2",
                 transport=httpx.MockTransport(handler),
             )
         )

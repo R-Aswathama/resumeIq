@@ -48,7 +48,7 @@ def test_resume_document_defaults_and_private_payloads(tmp_path):
         db.commit()
         db.refresh(document)
 
-        assert document.template_version == "standard-v1"
+        assert document.template_version == "standard-v2"
         assert document.version == 1
         assert document.saved_data is None
         assert document.saved_decisions is None
