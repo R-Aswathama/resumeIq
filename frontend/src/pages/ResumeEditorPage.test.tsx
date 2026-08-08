@@ -194,6 +194,37 @@ describe('ResumeEditorPage', () => {
     expect(mocks.saveResumeDocument).not.toHaveBeenCalled()
   })
 
+  it('restores imported populated sections missing from the PDF order', async () => {
+    const imported = document()
+    imported.section_order = ['summary', 'skills', 'projects', 'education']
+    imported.achievements = [
+      { id: 'achievement-1', text: 'Won a regional hackathon.' },
+    ]
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      source_data: imported,
+      document: imported,
+    }))
+
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenCalled(), { timeout: 2000 })
+    const previewCalls = mocks.previewManualResumePdf.mock.calls
+    const previewDocument = previewCalls[previewCalls.length - 1][1]
+    expect(previewDocument.achievements).toEqual([
+      { ...imported.achievements[0], url: null },
+    ])
+    expect(previewDocument.section_order).toEqual([
+      'summary',
+      'skills',
+      'projects',
+      'education',
+      'achievements',
+    ])
+  })
+
   it('guides the user through resume sections in a student-friendly order', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
