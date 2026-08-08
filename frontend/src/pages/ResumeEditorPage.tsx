@@ -20,7 +20,11 @@ import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
 import type { EditorTab } from '../components/ResumeEditor/types'
 import { safeLocalFilename } from '../components/ResumeEditor/editorUtils'
-import { prepareResumeForPreview, prepareResumeForSubmission } from '../components/ResumeEditor/resumeDraft'
+import {
+  prepareResumeForPreview,
+  prepareResumeForSubmission,
+  synchronizeResumeSectionOrder,
+} from '../components/ResumeEditor/resumeDraft'
 import type {
   AnalysisResult,
   ResumeEditorDocument,
@@ -111,9 +115,10 @@ export default function ResumeEditorPage() {
       .then((loaded) => {
         setEditor(loaded)
         if (loaded.document) {
-          setDraft(loaded.document)
+          const synchronized = synchronizeResumeSectionOrder(loaded.document)
+          setDraft(synchronized)
           setDecisions(loaded.decisions)
-          setSavedSignature(signature(loaded.document, loaded.decisions))
+          setSavedSignature(signature(synchronized, loaded.decisions))
         }
       })
       .catch((caught: Error) => setLoadError(caught.message))
@@ -223,9 +228,10 @@ export default function ResumeEditorPage() {
             .then((loaded) => {
               setEditor(loaded)
               if (loaded.document) {
-                setDraft(loaded.document)
+                const synchronized = synchronizeResumeSectionOrder(loaded.document)
+                setDraft(synchronized)
                 setDecisions(loaded.decisions)
-                setSavedSignature(signature(loaded.document, loaded.decisions))
+                setSavedSignature(signature(synchronized, loaded.decisions))
               }
             })
             .catch((caught: Error) => setSourceError(caught.message))
@@ -341,7 +347,7 @@ export default function ResumeEditorPage() {
   }
 
   function changeDraft(next: StructuredResume) {
-    setDraft(next)
+    setDraft(synchronizeResumeSectionOrder(next))
     setError(null)
     setSaveStatus('idle')
     setDownloaded(false)

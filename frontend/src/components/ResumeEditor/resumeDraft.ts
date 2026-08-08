@@ -1,4 +1,4 @@
-import type { StructuredResume, StructuredResumeLink } from '../../types'
+import type { ResumeSection, StructuredResume, StructuredResumeLink } from '../../types'
 import type { EditorTab } from './types'
 
 export interface ResumeDraftIssue {
@@ -12,12 +12,31 @@ export type ResumePreparationResult =
 
 const HTTP_URL = /^https?:\/\/[^\s]+$/i
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const CONTENT_SECTIONS: ResumeSection[] = [
+  'summary',
+  'education',
+  'experience',
+  'projects',
+  'skills',
+  'achievements',
+]
+
+export function synchronizeResumeSectionOrder(document: StructuredResume): StructuredResume {
+  const missingSections = CONTENT_SECTIONS.filter(
+    (section) => hasSectionContent(document, section) && !document.section_order.includes(section),
+  )
+  if (missingSections.length === 0) return document
+  return {
+    ...document,
+    section_order: [...document.section_order, ...missingSections],
+  }
+}
 
 export function prepareResumeForPreview(document: StructuredResume): StructuredResume | null {
   const fullName = document.contact.full_name.trim()
   if (!fullName) return null
 
-  return {
+  return synchronizeResumeSectionOrder({
     ...structuredClone(document),
     contact: {
       full_name: fullName,
@@ -78,7 +97,7 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
       if (!label || skills.length === 0) return []
       return [{ ...group, label, skills }]
     }),
-  }
+  })
 }
 
 export function prepareResumeForSubmission(document: StructuredResume): ResumePreparationResult {
@@ -174,4 +193,9 @@ function validLink(link: StructuredResumeLink): boolean {
 
 function cleanLink(link: StructuredResumeLink): StructuredResumeLink {
   return { ...link, label: link.label.trim(), url: link.url.trim() }
+}
+
+function hasSectionContent(document: StructuredResume, section: ResumeSection): boolean {
+  if (section === 'summary') return Boolean(document.summary?.trim())
+  return document[section].length > 0
 }

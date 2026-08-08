@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { StructuredResume } from '../../types'
-import { prepareResumeForPreview, prepareResumeForSubmission } from './resumeDraft'
+import {
+  prepareResumeForPreview,
+  prepareResumeForSubmission,
+  synchronizeResumeSectionOrder,
+} from './resumeDraft'
 
 function document(): StructuredResume {
   return {
@@ -53,5 +57,37 @@ describe('resume draft preparation', () => {
         message: 'Complete the organization and role for Experience 1, or remove the entry.',
       },
     })
+  })
+
+  it('appends populated sections missing from an imported resume order', () => {
+    const source = document()
+    source.section_order = ['education', 'experience', 'projects', 'skills']
+    source.summary = 'Software engineer building reliable systems.'
+    source.achievements.push({ id: 'achievement-1', text: 'Won a regional hackathon.' })
+
+    const synchronized = synchronizeResumeSectionOrder(source)
+    const preview = prepareResumeForPreview(source)
+
+    expect(synchronized.section_order).toEqual([
+      'education',
+      'experience',
+      'projects',
+      'skills',
+      'summary',
+      'achievements',
+    ])
+    expect(preview?.section_order).toEqual(synchronized.section_order)
+  })
+
+  it('adds a newly started blank section to the editor order without rendering blank content', () => {
+    const source = document()
+    source.section_order = ['education', 'experience', 'projects', 'skills']
+    source.achievements.push({ id: 'achievement-1', text: '' })
+
+    const synchronized = synchronizeResumeSectionOrder(source)
+    const preview = prepareResumeForPreview(synchronized)
+
+    expect(synchronized.section_order).toContain('achievements')
+    expect(preview?.achievements).toEqual([])
   })
 })
