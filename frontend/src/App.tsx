@@ -13,6 +13,7 @@ import NotFoundPage from './pages/NotFoundPage'
 
 const ReportPage = lazy(() => import('./pages/ReportPage'))
 const ResumeEditorStartPage = lazy(() => import('./pages/ResumeEditorStartPage'))
+const ResumeEditorNewPage = lazy(() => import('./pages/ResumeEditorNewPage'))
 const ResumeEditorPage = lazy(() => import('./pages/ResumeEditorPage'))
 const SharedReportPage = lazy(() => import('./pages/SharedReportPage'))
 const TransientReviewPage = lazy(() => import('./pages/TransientReviewPage'))
@@ -26,7 +27,8 @@ function AppLayout() {
   const isReportResumeEditorPage = useMatch('/report/:id/resume') !== null
   const isStandaloneResumeEditorPage = useMatch('/resume/:id') !== null
   const isResumeEditorPage = isReportResumeEditorPage || isStandaloneResumeEditorPage
-  const isFocusedUtilityPage = ['/login', '/review', '/resume-editor', '/reports', '/account'].includes(location.pathname)
+  const isFocusedUtilityPage = ['/login', '/review', '/reports', '/account'].includes(location.pathname)
+    || location.pathname.startsWith('/resume-editor')
 
   useEffect(() => {
     if (!location.hash) return
@@ -54,6 +56,7 @@ function AppLayout() {
             <Route path="/review" element={<TransientReviewPage />} />
             <Route path="/report/:id" element={<ReportPage />} />
             <Route path="/resume-editor" element={<ResumeEditorStartPage />} />
+            <Route path="/resume-editor/new" element={<ResumeEditorNewPage />} />
             <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
             <Route path="/resume/:id" element={<ResumeEditorPage />} />
             <Route path="/share/:token" element={<SharedReportPage />} />

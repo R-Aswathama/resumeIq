@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
-import { createManualResume, getManualResumes, getOwnedReports } from '../api/client'
+import { FilePlus2, RefreshCw } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { getManualResumes, getOwnedReports } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import type { ManualResumeSummary, ReportSummary } from '../types'
 
@@ -30,14 +30,10 @@ function SavedWorkLoading() {
 
 export default function ResumeEditorStartPage() {
   const { user, status, loading, signIn } = useAuth()
-  const navigate = useNavigate()
   const [reports, setReports] = useState<ReportSummary[]>([])
   const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
   const [reportsLoading, setReportsLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [creationError, setCreationError] = useState<string | null>(null)
-  const [fullName, setFullName] = useState('')
-  const [creating, setCreating] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
@@ -56,27 +52,6 @@ export default function ResumeEditorStartPage() {
     return () => { active = false }
   }, [reloadToken, status?.resume_editor_available, user])
 
-  useEffect(() => {
-    if (!user || fullName) return
-    setFullName(user.display_name?.trim() || '')
-  }, [fullName, user])
-
-  async function createFromScratch(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const candidateName = fullName.trim()
-    if (!candidateName || creating) return
-    setCreating(true)
-    setCreationError(null)
-    try {
-      const created = await createManualResume(candidateName)
-      if (!created.resume_id) throw new Error('The new resume response was invalid.')
-      navigate(`/resume/${created.resume_id}`)
-    } catch (caught) {
-      setCreationError(caught instanceof Error ? caught.message : 'Could not create a blank resume.')
-      setCreating(false)
-    }
-  }
-
   if (loading) {
     return <div className="grid place-items-center py-24 text-slate-500">Checking your account...</div>
   }
@@ -84,8 +59,8 @@ export default function ResumeEditorStartPage() {
   if (!status?.resume_editor_available) {
     return (
       <section className="mx-auto max-w-lg py-16 text-center">
-        <h1 className="text-2xl font-semibold text-slate-900">Resume Editor is not available yet</h1>
-        <p className="mt-3 text-slate-600">This environment is still being prepared for exact PDF editing.</p>
+        <h1 className="text-2xl font-semibold text-slate-900">Resume Builder is temporarily unavailable</h1>
+        <p className="mt-3 text-slate-600">Please try again later.</p>
         <Link to="/" className="btn-primary mt-7">Back to analysis</Link>
       </section>
     )
@@ -109,13 +84,18 @@ export default function ResumeEditorStartPage() {
 
   return (
     <section className="mx-auto max-w-5xl py-4">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-wrap items-end justify-between gap-5 border-b border-slate-200 pb-5">
         <div>
-          <div className="text-sm font-semibold text-brand-700">RESUME EDITOR</div>
-          <h1 className="mt-1 text-3xl font-bold text-slate-900">Build or improve your resume</h1>
-          <p className="mt-2 text-slate-600">Start with a controlled single-column template, tailor it to a job link, or continue from a readiness report.</p>
+          <div className="text-sm font-semibold text-brand-700">RESUME WORKSPACE</div>
+          <h1 className="mt-1 text-3xl font-bold text-slate-900">My resumes</h1>
+          <p className="mt-2 text-slate-600">Create a new resume or continue editing saved work.</p>
         </div>
-        <Link to="/#analyze" className="text-sm font-semibold text-brand-700 hover:text-brand-800">Analyze an existing resume</Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link to="/#analyze" className="text-sm font-semibold text-brand-700 hover:text-brand-800">Analyze for a job</Link>
+          <Link to="/resume-editor/new" className="btn-primary inline-flex items-center gap-2">
+            <FilePlus2 className="h-4 w-4" aria-hidden="true" /> Create new resume
+          </Link>
+        </div>
       </div>
 
       {reportsLoading && <SavedWorkLoading />}
@@ -128,26 +108,6 @@ export default function ResumeEditorStartPage() {
           </button>
         </div>
       )}
-      {!reportsLoading && (
-        <form className="mt-7 grid gap-5 border border-brand-200 bg-brand-50 p-5 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,0.7fr)] sm:items-end sm:p-6" onSubmit={(event) => void createFromScratch(event)}>
-          <div>
-            <div className="text-sm font-semibold text-brand-800">START WITHOUT A RESUME</div>
-            <h2 className="mt-2 text-xl font-bold text-slate-900">Create from scratch</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Open a fixed template with standard headings, consistent contact placement, and an exact one- or two-page PDF preview, then add your content manually.</p>
-          </div>
-          <div className="grid gap-3">
-            <label>
-              <span className="label">Full name</span>
-              <input className="input" value={fullName} maxLength={200} autoComplete="name" required onChange={(event) => setFullName(event.target.value)} />
-            </label>
-            {creationError && <p className="text-sm text-rose-700" role="alert">{creationError}</p>}
-            <button type="submit" className="btn-primary" disabled={!fullName.trim() || creating}>
-              {creating ? 'Creating resume...' : 'Start blank resume'}
-            </button>
-          </div>
-        </form>
-      )}
-
       {!reportsLoading && !loadError && resumes.length > 0 && (
         <section className="mt-9">
           <h2 className="text-lg font-semibold text-slate-900">Your resumes</h2>
@@ -193,9 +153,11 @@ export default function ResumeEditorStartPage() {
       )}
 
       {!reportsLoading && !loadError && reports.length === 0 && resumes.length === 0 && (
-        <div className="mt-8 border-t border-slate-200 pt-6 text-sm text-slate-600">
-          Have an existing resume? <Link to="/#analyze" className="font-semibold text-brand-700 hover:text-brand-800">Analyze it against a job description</Link> to receive targeted suggestions.
-        </div>
+        <section className="mt-8 border-y border-slate-200 bg-slate-50 px-5 py-8 text-center">
+          <h2 className="text-lg font-semibold text-slate-900">No saved resumes yet</h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600">Start from scratch or import an existing resume. You can tailor it to a job after the content is ready.</p>
+          <Link to="/resume-editor/new" className="btn-primary mt-5">Create your first resume</Link>
+        </section>
       )}
     </section>
   )

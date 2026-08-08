@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react'
 import { Link, useMatch, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -19,6 +20,7 @@ import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
 import type { EditorTab } from '../components/ResumeEditor/types'
 import { safeLocalFilename } from '../components/ResumeEditor/editorUtils'
+import { prepareResumeForPreview, prepareResumeForSubmission } from '../components/ResumeEditor/resumeDraft'
 import type {
   AnalysisResult,
   ResumeEditorDocument,
@@ -28,13 +30,44 @@ import type {
 
 const TABS: Array<{ id: EditorTab; label: string }> = [
   { id: 'contact', label: 'Contact' },
-  { id: 'summary', label: 'Summary' },
+  { id: 'education', label: 'Education' },
   { id: 'experience', label: 'Experience' },
   { id: 'projects', label: 'Projects' },
-  { id: 'education', label: 'Education' },
-  { id: 'achievements', label: 'Achievements' },
   { id: 'skills', label: 'Skills' },
+  { id: 'achievements', label: 'Achievements' },
+  { id: 'summary', label: 'Summary' },
 ]
+
+const SECTION_GUIDANCE: Record<EditorTab, { description: string; example: string }> = {
+  contact: {
+    description: 'Add the details a recruiter can use to identify and contact you. A city or region is enough; do not include a full street address.',
+    example: 'Use a professional email and include one or two relevant links, such as LinkedIn, GitHub, or a portfolio.',
+  },
+  education: {
+    description: 'For students and recent graduates, education is often the strongest starting section. Add your current or most recent program first.',
+    example: 'Include the institution, degree or credential, location, and expected or completed dates. Add GPA or coursework only when it strengthens the application.',
+  },
+  experience: {
+    description: 'Include internships, part-time work, research, volunteering, and relevant campus roles. It is fine to skip this section if projects show your work better.',
+    example: 'Write each bullet as action + work + result: "Automated weekly reports with Python, reducing preparation time by 4 hours."',
+  },
+  projects: {
+    description: 'Use projects to prove what you can build, especially when professional experience is limited. Put the most relevant project first.',
+    example: 'Explain the problem, what you built, the technologies used, and a real result. Add a live demo or repository link when available.',
+  },
+  skills: {
+    description: 'Group concrete skills so they are easy to scan. Include only tools and technologies you can discuss or demonstrate.',
+    example: 'Useful groups include Languages, Frameworks, Databases, Cloud, and Developer Tools. Avoid soft-skill lists such as "hard-working."',
+  },
+  achievements: {
+    description: 'This optional section is for awards, certifications, competitions, publications, or other evidence that does not fit elsewhere.',
+    example: 'Name the achievement, issuing organization, and year. Add an evidence link when one is publicly available.',
+  },
+  summary: {
+    description: 'Write this last, after the evidence sections are complete. Keep it to two or three specific sentences, or skip it when it would only repeat the page.',
+    example: 'State your current level, target area, and strongest relevant evidence. Avoid generic objectives and unsupported claims.',
+  },
+}
 
 export default function ResumeEditorPage() {
   const { id } = useParams<{ id: string }>()
@@ -47,6 +80,7 @@ export default function ResumeEditorPage() {
   const [activeTab, setActiveTab] = useState<EditorTab>('contact')
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit')
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [attested, setAttested] = useState(false)
@@ -82,7 +116,7 @@ export default function ResumeEditorPage() {
           setSavedSignature(signature(loaded.document, loaded.decisions))
         }
       })
-      .catch((caught: Error) => setError(caught.message))
+      .catch((caught: Error) => setLoadError(caught.message))
       .finally(() => setLoading(false))
   }, [authLoading, id, standalone, status?.resume_editor_available, user])
 
@@ -106,12 +140,18 @@ export default function ResumeEditorPage() {
 
   useEffect(() => {
     if (!id || !draft || !editor || editor.status !== 'ready') return
+    const previewDocument = prepareResumeForPreview(draft)
+    if (!previewDocument) {
+      setPreviewStatus('idle')
+      setPreviewError(null)
+      return
+    }
     const controller = new AbortController()
     const timeout = window.setTimeout(() => {
       setPreviewStatus('updating')
       setPreviewError(null)
       const updatePreview = standalone ? previewManualResumePdf : previewResumePdf
-      updatePreview(id, draft, decisions, controller.signal)
+      updatePreview(id, previewDocument, decisions, controller.signal)
         .then((result) => {
           const nextUrl = URL.createObjectURL(result.blob)
           setPreviewUrl((current) => {
@@ -140,6 +180,9 @@ export default function ResumeEditorPage() {
 
   const currentSignature = draft ? signature(draft, decisions) : ''
   const dirty = Boolean(draft && currentSignature !== savedSignature)
+  const activeTabIndex = TABS.findIndex((tab) => tab.id === activeTab)
+  const previousTab = activeTabIndex > 0 ? TABS[activeTabIndex - 1] : null
+  const nextTab = activeTabIndex < TABS.length - 1 ? TABS[activeTabIndex + 1] : null
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -160,16 +203,16 @@ export default function ResumeEditorPage() {
   }
   if (!status?.resume_editor_available) {
     const backPath = standalone ? '/resume-editor' : `/report/${id ?? ''}`
-    return <StatePanel title="Resume editor is not available yet" body="The editor is still being prepared for this environment."><Link className="btn-primary mt-6" to={backPath}>Go back</Link></StatePanel>
+    return <StatePanel title="Resume Builder is temporarily unavailable" body="Please try again later."><Link className="btn-primary mt-6" to={backPath}>Go back</Link></StatePanel>
   }
-  if (error || !editor) {
-    return <StatePanel title="Could not open the resume editor" body={error ?? 'This resume may not exist or may belong to another account.'}><Link className="btn-primary mt-6" to="/resume-editor">My resumes</Link></StatePanel>
+  if (loadError || !editor) {
+    return <StatePanel title="Could not open the resume editor" body={loadError ?? 'This resume may not exist or may belong to another account.'}><Link className="btn-primary mt-6" to="/resume-editor">My resumes</Link></StatePanel>
   }
   if (editor.status === 'source_required' || !draft) {
     return (
       <StatePanel
         title="Upload the source resume again"
-        body="This report was created before structured editing was available. Re-upload the original file once to create private editable sections."
+        body="To edit this resume, upload the original file again. We will use it to prefill the editor."
       >
         <form className="mx-auto mt-6 grid max-w-md gap-4 text-left" onSubmit={(event) => {
           event.preventDefault()
@@ -209,7 +252,7 @@ export default function ResumeEditorPage() {
             </div>
           )}
           <button type="submit" disabled={!sourceFile || sourceLoading} className="btn-primary">
-            {sourceLoading ? 'Preparing editable sections...' : 'Prepare resume editor'}
+            {sourceLoading ? 'Importing resume...' : 'Import resume'}
           </button>
         </form>
       </StatePanel>
@@ -217,12 +260,17 @@ export default function ResumeEditorPage() {
   }
 
   async function save() {
-    if (!id || !draft || !editor || !attested || saveStatus === 'saving') return
+    if (!id || !draft || !editor || saveStatus === 'saving') return
+    const prepared = prepareResumeForSubmission(draft)
+    if (!prepared.document) {
+      showDraftIssue(prepared.issue)
+      return
+    }
     setSaveStatus('saving')
     setError(null)
     try {
       const saveDocument = standalone ? saveManualResume : saveResumeDocument
-      const saved = await saveDocument(id, draft, decisions, editor.version)
+      const saved = await saveDocument(id, prepared.document, decisions, editor.version)
       setEditor(saved)
       if (saved.document) setDraft(saved.document)
       setDecisions(saved.decisions)
@@ -237,14 +285,19 @@ export default function ResumeEditorPage() {
 
   async function download() {
     if (!id || !draft || !attested) return
+    const prepared = prepareResumeForSubmission(draft)
+    if (!prepared.document) {
+      showDraftIssue(prepared.issue)
+      return
+    }
     setError(null)
     try {
       const generatePdf = standalone ? downloadManualResumePdf : downloadResumePdf
-      const result = await generatePdf(id, draft, decisions)
+      const result = await generatePdf(id, prepared.document, decisions)
       const url = URL.createObjectURL(result.blob)
       const anchor = document.createElement('a')
       anchor.href = url
-      anchor.download = result.filename ?? safeLocalFilename(draft.contact.full_name)
+      anchor.download = result.filename ?? safeLocalFilename(prepared.document.contact.full_name)
       anchor.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 0)
       setDownloaded(true)
@@ -255,12 +308,18 @@ export default function ResumeEditorPage() {
 
   async function analyzeJob(source: { jdText?: string; jdUrl?: string }) {
     if (!editor?.resume_id || !draft || guidanceLoading) return
+    const prepared = prepareResumeForSubmission(draft)
+    if (!prepared.document) {
+      showDraftIssue(prepared.issue)
+      setTailoringOpen(false)
+      return
+    }
     setGuidanceLoading(true)
     setGuidanceError(null)
     try {
-      const result = await getManualResumeJobGuidance(editor.resume_id, draft, source)
+      const result = await getManualResumeJobGuidance(editor.resume_id, prepared.document, source)
       setGuidance(result)
-      setGuidanceSignature(documentSignature(draft))
+      setGuidanceSignature(documentSignature(prepared.document))
     } catch (caught) {
       setGuidanceError(caught instanceof Error ? caught.message : 'Could not analyze this job right now.')
     } finally {
@@ -274,6 +333,21 @@ export default function ResumeEditorPage() {
     setTailoringOpen(false)
   }
 
+  function showDraftIssue(issue: { section: EditorTab; message: string }) {
+    setActiveTab(issue.section)
+    setMobileView('edit')
+    setError(issue.message)
+    setSaveStatus('idle')
+  }
+
+  function changeDraft(next: StructuredResume) {
+    setDraft(next)
+    setError(null)
+    setSaveStatus('idle')
+    setDownloaded(false)
+    setAttested(false)
+  }
+
   return (
     <div className="grid gap-5">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
@@ -284,8 +358,8 @@ export default function ResumeEditorPage() {
           <h1 className="mt-2 text-2xl font-bold text-slate-900">{draft.contact.full_name}&apos;s resume</h1>
           <p className="mt-1 text-sm text-slate-500">
             {standalone
-              ? 'Add your information, preview the exact template, then save or download.'
-              : 'Review every claim, preview the exact template, then save or download.'}
+              ? 'Add your information, review the PDF, then save or download.'
+              : 'Review every claim and the PDF before saving or downloading.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -293,11 +367,11 @@ export default function ResumeEditorPage() {
           <button type="button" onClick={() => setTailoringOpen(true)} className="rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
             {guidance ? 'View ATS guidance' : 'Tailor to a job'}
           </button>
-          <button type="button" onClick={() => void save()} disabled={!dirty || !attested || saveStatus === 'saving'} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
-            {saveStatus === 'saving' ? 'Saving...' : 'Save'}
+          <button type="button" onClick={() => void save()} disabled={!dirty || saveStatus === 'saving'} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
+            {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
           </button>
           <button type="button" onClick={() => void download()} disabled={!attested} className="btn-primary px-4 py-2 text-sm">
-            Generate PDF
+            Download PDF
           </button>
         </div>
       </header>
@@ -327,27 +401,67 @@ export default function ResumeEditorPage() {
           <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
         </div>
         <section className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-5 lg:grid`}>
+          <div className="flex items-center justify-between gap-4 text-sm">
+            <span className="font-semibold text-slate-900">Guided resume setup</span>
+            <span className="text-slate-500">Step {activeTabIndex + 1} of {TABS.length}</span>
+          </div>
           <nav className="flex overflow-x-auto border-b border-slate-200 bg-white" aria-label="Resume sections">
             {TABS.map((tab) => (
               <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} className={`whitespace-nowrap px-3 py-3 text-sm font-medium ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500 hover:text-slate-800'}`}>{tab.label}</button>
             ))}
           </nav>
-          {activeTab !== 'contact' && (
-            <div className="flex items-center justify-end gap-2 text-sm">
-              <span className="mr-auto text-slate-500">Section order controls</span>
-              <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 font-medium text-slate-700 disabled:opacity-40" disabled={draft.section_order.indexOf(activeTab) <= 0} onClick={() => setDraft(moveSection(draft, activeTab, -1))}>Move earlier</button>
-              <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 font-medium text-slate-700 disabled:opacity-40" disabled={draft.section_order.indexOf(activeTab) < 0 || draft.section_order.indexOf(activeTab) === draft.section_order.length - 1} onClick={() => setDraft(moveSection(draft, activeTab, 1))}>Move later</button>
-            </div>
-          )}
           <div className="grid gap-6 border border-slate-200 bg-white p-5 sm:p-6">
-            <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={(next) => { setDraft(next); setSaveStatus('idle'); setDownloaded(false) }} guidance={guidance} />
+            <div className="border-b border-slate-200 pb-5">
+              <p className="text-sm leading-6 text-slate-700">{SECTION_GUIDANCE[activeTab].description}</p>
+              <details className="mt-3 text-sm">
+                <summary className="cursor-pointer font-semibold text-brand-700">What should I include?</summary>
+                <p className="mt-2 leading-6 text-slate-600">{SECTION_GUIDANCE[activeTab].example}</p>
+              </details>
+            </div>
+            <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={changeDraft} guidance={guidance} />
+            {activeTab === 'summary' && (
+              <details className="border-t border-slate-200 pt-5">
+                <summary className="cursor-pointer text-sm font-semibold text-brand-700">Arrange PDF sections</summary>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Optional. Keep the most relevant evidence near the top of the finished resume.</p>
+                <ol className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+                  {draft.section_order.map((section, index) => (
+                    <li key={section} className="flex min-h-12 items-center gap-3 py-2">
+                      <span className="w-6 text-sm text-slate-400">{index + 1}</span>
+                      <span className="min-w-0 flex-1 text-sm font-medium text-slate-800">{sectionLabel(section)}</span>
+                      <button type="button" aria-label={`Move ${sectionLabel(section)} earlier`} title="Move earlier" className="grid h-11 w-11 place-items-center text-slate-600 disabled:opacity-30" disabled={index === 0} onClick={() => changeDraft(moveSection(draft, section, -1))}>
+                        <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <button type="button" aria-label={`Move ${sectionLabel(section)} later`} title="Move later" className="grid h-11 w-11 place-items-center text-slate-600 disabled:opacity-30" disabled={index === draft.section_order.length - 1} onClick={() => changeDraft(moveSection(draft, section, 1))}>
+                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
+            <div className="flex items-center justify-between gap-4 border-t border-slate-200 pt-5">
+              {previousTab ? (
+                <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-700 hover:text-slate-900" onClick={() => setActiveTab(previousTab.id)}>
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {previousTab.label}
+                </button>
+              ) : <span />}
+              {nextTab ? (
+                <button type="button" className="btn-primary inline-flex min-h-11 items-center gap-2 px-4 py-2 text-sm" onClick={() => setActiveTab(nextTab.id)}>
+                  Next: {nextTab.label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              ) : (
+                <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800" onClick={() => setMobileView('preview')}>
+                  Review PDF <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
           <label className="flex items-start gap-3 border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
             <input type="checkbox" className="mt-1 h-4 w-4" checked={attested} onChange={(event) => setAttested(event.target.checked)} />
             <span>
               {standalone
-                ? 'I confirm that this resume accurately reflects my real experience.'
-                : 'I confirm that the resume content and every applied claim are accurate and based on my real experience.'}
+                ? 'Before downloading, I confirm that this resume accurately reflects my real experience.'
+                : 'Before downloading, I confirm that the resume content and every applied claim are accurate and based on my real experience.'}
             </span>
           </label>
         </section>
@@ -384,6 +498,10 @@ function moveSection(document: StructuredResume, section: Exclude<EditorTab, 'co
   const [moved] = next.section_order.splice(index, 1)
   next.section_order.splice(destination, 0, moved)
   return next
+}
+
+function sectionLabel(section: Exclude<EditorTab, 'contact'>): string {
+  return TABS.find((tab) => tab.id === section)?.label ?? section
 }
 
 function StatePanel({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {

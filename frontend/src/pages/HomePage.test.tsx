@@ -50,16 +50,16 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getByText('Standard structure')).toBeInTheDocument()
     expect(screen.getByText('Exact PDF preview')).toBeInTheDocument()
     const featureCta = screen.getByRole('link', { name: /Use the controlled template/ })
-    expect(featureCta).toHaveAttribute('href', '/login?next=%2Fresume-editor')
+    expect(featureCta).toHaveAttribute('href', '/login?next=%2Fresume-editor%2Fnew')
   })
 
-  it('sends signed-in users to the report chooser', async () => {
+  it('gives signed-in users a direct new-resume action', async () => {
     auth.user = { id: 'user-1', display_name: 'Jane Doe' }
     renderPage()
 
     expect(screen.getByRole('heading', { name: 'Welcome back, Jane.' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Open my resumes/ })).toHaveAttribute('href', '/resume-editor')
-    expect(screen.getByRole('link', { name: 'View reports' })).toHaveAttribute('href', '/reports')
+    expect(screen.getByRole('link', { name: 'Create new resume' })).toHaveAttribute('href', '/resume-editor/new')
+    expect(screen.getByRole('link', { name: 'My resumes' })).toHaveAttribute('href', '/resume-editor')
     expect(screen.queryByRole('heading', { name: 'Build with a clear, conventional structure.' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'One report, four useful outcomes' })).not.toBeInTheDocument()
     await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalledOnce())

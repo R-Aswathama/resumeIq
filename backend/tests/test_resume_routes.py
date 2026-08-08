@@ -49,6 +49,14 @@ def client(session_factory) -> Generator[TestClient, None, None]:
 @pytest.fixture(autouse=True)
 def enable_resume_editor(monkeypatch):
     monkeypatch.setattr(settings, "resume_editor_enabled", True)
+    monkeypatch.setattr(
+        ratelimit,
+        "_analyze_limiter",
+        SlidingWindowRateLimiter(
+            settings.rate_limit_max,
+            settings.rate_limit_window_seconds,
+        ),
+    )
 
 
 def _source_resume(name: str = "Resume Owner") -> dict:
@@ -144,7 +152,6 @@ def _save_payload(*, version: int = 1, decisions: list[dict] | None = None) -> d
         "document": document,
         "decisions": decisions or [],
         "base_version": version,
-        "truthfulness_confirmed": True,
     }
 
 
@@ -285,6 +292,60 @@ def test_owner_can_create_save_and_render_standalone_resume_without_report(
     assert download.status_code == 200
     assert download.content == b"%PDF-manual"
     assert "Manual Candidate.pdf" in download.headers["content-disposition"]
+
+
+def test_owner_can_import_existing_resume(monkeypatch, client, session_factory):
+    _, owner_token, csrf_token = _create_owner_data(session_factory, "import-owner")
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+
+    class SourceProvider:
+        async def extract_resume_source(self, payload):
+            assert "Imported Candidate" in payload.resume_text
+            assert payload.company is None
+            assert payload.role is None
+            assert payload.include_resume_editor is False
+            return {
+                "schema_version": "1",
+                "contact": {
+                    "full_name": "Imported Candidate",
+                    "email": "imported@example.test",
+                    "phone": None,
+                    "location": None,
+                    "links": [],
+                },
+                "summary": None,
+                "education": [],
+                "experience": [],
+                "projects": [],
+                "achievements": [],
+                "skills": [{"label": "Languages", "skills": ["Python"]}],
+                "section_order": ["skills"],
+            }
+
+    monkeypatch.setattr(routes_resume, "get_provider", lambda: SourceProvider())
+    files = {
+        "resume": (
+            "resume.txt",
+            b"Imported Candidate\nSoftware Engineer\nSkills: Python",
+            "text/plain",
+        )
+    }
+
+    rejected = client.post("/api/resumes/import", files=files)
+    imported = client.post(
+        "/api/resumes/import",
+        files=files,
+        headers=_csrf_headers(csrf_token),
+    )
+
+    assert rejected.status_code == 403
+    assert imported.status_code == 201, imported.text
+    assert imported.json()["report_id"] is None
+    assert imported.json()["document"]["contact"]["full_name"] == "Imported Candidate"
+    assert imported.json()["document"]["skills"][0]["skills"] == ["Python"]
+    listed = client.get("/api/resumes")
+    assert listed.status_code == 200
+    assert listed.json()[0]["id"] == imported.json()["resume_id"]
 
 
 def test_standalone_resume_is_owner_only(client, session_factory):

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, BarChart3, FileText, RefreshCw } from 'lucide-react'
+import { ArrowRight, BarChart3, FilePlus2, FileText, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import AnalyzeForm from '../components/AnalyzeForm'
 import { useAuth } from '../auth/AuthContext'
@@ -52,6 +52,9 @@ export default function HomePage() {
   const editorPath = user
     ? '/resume-editor'
     : `/login?next=${encodeURIComponent('/resume-editor')}`
+  const newResumePath = user
+    ? '/resume-editor/new'
+    : `/login?next=${encodeURIComponent('/resume-editor/new')}`
 
   useEffect(() => {
     if (!user) {
@@ -102,11 +105,11 @@ export default function HomePage() {
           </p>
           {user && status?.resume_editor_available && (
             <div className="flex flex-wrap items-center gap-3">
-              <Link to={editorPath} className="btn-primary">
-                Open my resumes <span aria-hidden="true">→</span>
+              <Link to={newResumePath} className="btn-primary inline-flex items-center gap-2">
+                <FilePlus2 className="h-4 w-4" aria-hidden="true" /> Create new resume
               </Link>
-              <Link to="/reports" className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50">
-                View reports
+              <Link to={editorPath} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50">
+                My resumes
               </Link>
             </div>
           )}
@@ -258,31 +261,13 @@ export default function HomePage() {
           {!loading && !workspaceError && resumes.length === 0 && reports.length === 0 && (
             <section className="border-y border-slate-200 bg-slate-50 p-8 text-center">
               <FileText className="mx-auto h-8 w-8 text-brand-600" aria-hidden="true" />
-              <h2 className="text-xl font-bold text-slate-900">Get started</h2>
-              <p className="mt-2 text-slate-600">
-                Upload a resume and analyze it against a job description to create your first report.
+              <h2 className="text-xl font-bold text-slate-900">Create your first resume</h2>
+              <p className="mx-auto mt-2 max-w-xl text-slate-600">
+                Start from scratch or import an existing file, then enter your details with section-by-section guidance.
               </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2 text-sm text-slate-600">
-                <span className="flex items-center gap-2">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
-                    1
-                  </span>
-                  Upload resume
-                </span>
-                <span className="text-slate-400">→</span>
-                <span className="flex items-center gap-2">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
-                    2
-                  </span>
-                  Paste job description
-                </span>
-                <span className="text-slate-400">→</span>
-                <span className="flex items-center gap-2">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
-                    3
-                  </span>
-                  See your report
-                </span>
+              <div className="mt-5 flex flex-wrap justify-center gap-4">
+                <Link to="/resume-editor/new" className="btn-primary">Create new resume</Link>
+                <a href="#analyze" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:text-brand-800">Analyze for a job</a>
               </div>
             </section>
           )}
@@ -302,7 +287,7 @@ export default function HomePage() {
                 or two-page PDF preview. The template reduces common formatting risks without promising compatibility
                 with every employer&apos;s ATS.
               </p>
-              <Link to={editorPath} className="btn-primary mt-6">
+              <Link to={newResumePath} className="btn-primary mt-6">
                 Use the controlled template <span aria-hidden="true">→</span>
               </Link>
               <p className="mt-2 text-xs text-slate-500">Sign in to build, save, and download privately.</p>

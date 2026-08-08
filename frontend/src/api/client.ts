@@ -236,6 +236,17 @@ export async function createManualResume(fullName: string): Promise<ResumeEditor
   }
 }
 
+export async function importManualResume(resume: File): Promise<ResumeEditorDocument> {
+  const form = new FormData()
+  form.append('resume', resume)
+  try {
+    const { data } = await api.post<ResumeEditorDocument>('/resumes/import', form)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not import this resume.'))
+  }
+}
+
 export async function getManualResume(resumeId: string): Promise<ResumeEditorDocument> {
   try {
     const { data } = await api.get<ResumeEditorDocument>(`/resumes/${resumeId}`)
@@ -284,7 +295,6 @@ export async function saveResumeDocument(
       document,
       decisions,
       base_version: baseVersion,
-      truthfulness_confirmed: true,
     })
     return data
   } catch (err) {
@@ -303,7 +313,6 @@ export async function saveManualResume(
       document,
       decisions,
       base_version: baseVersion,
-      truthfulness_confirmed: true,
     })
     return data
   } catch (err) {

@@ -10,7 +10,7 @@ export default function Nav() {
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const onLoginPage = location.pathname === '/login'
   const nextPath = onLoginPage ? '/' : `${location.pathname}${location.search}`
-  const resumeActive = location.pathname === '/resume-editor'
+  const resumeActive = location.pathname.startsWith('/resume-editor')
     || location.pathname.startsWith('/resume/')
     || /^\/report\/[^/]+\/resume$/.test(location.pathname)
   const reportsActive = location.pathname === '/reports'
