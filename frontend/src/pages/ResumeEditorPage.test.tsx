@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ResumeEditorDocument, StructuredResume } from '../types'
@@ -133,7 +133,7 @@ describe('ResumeEditorPage', () => {
     expect(window.localStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
   })
 
-  it('requires truthfulness confirmation and saves only after an explicit click', async () => {
+  it('saves drafts without download confirmation and keeps PDF download gated', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     mocks.saveResumeDocument.mockImplementation(
       async (_reportId, savedDocument, decisions) => editor({
@@ -146,13 +146,14 @@ describe('ResumeEditorPage', () => {
 
     expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Tailor to a job' })).toBeInTheDocument()
-    const save = screen.getByRole('button', { name: 'Save' })
+    const save = screen.getByRole('button', { name: 'Save to account' })
+    const download = screen.getByRole('button', { name: 'Download PDF' })
     expect(save).toBeDisabled()
+    expect(download).toBeDisabled()
 
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Q. Doe' } })
-    expect(save).toBeDisabled()
-    fireEvent.click(screen.getByLabelText(/I confirm that the resume content/i))
     expect(save).toBeEnabled()
+    expect(download).toBeDisabled()
     fireEvent.click(save)
 
     await waitFor(() => expect(mocks.saveResumeDocument).toHaveBeenCalledOnce())
@@ -162,6 +163,49 @@ describe('ResumeEditorPage', () => {
       [],
       1,
     )
+
+    fireEvent.click(screen.getByLabelText(/Before downloading, I confirm/i))
+    expect(download).toBeEnabled()
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane R. Doe' } })
+    expect(download).toBeDisabled()
+  })
+
+  it('keeps unfinished entries out of preview and blocks saving them', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+    await waitFor(() => expect(mocks.previewResumePdf).toHaveBeenCalled())
+    mocks.previewResumePdf.mockClear()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Experience' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add experience' }))
+
+    expect(screen.getByLabelText('Company or organization')).toHaveValue('')
+    expect(screen.getByLabelText('Company or organization')).toHaveAttribute('placeholder', 'Example Corp')
+    expect(screen.getByLabelText('Role or title')).toHaveValue('')
+    expect(screen.getByLabelText('Role or title')).toHaveAttribute('placeholder', 'Software Engineering Intern')
+    await waitFor(() => expect(mocks.previewResumePdf).toHaveBeenCalled(), { timeout: 2000 })
+    const previewCalls = mocks.previewResumePdf.mock.calls
+    expect(previewCalls[previewCalls.length - 1][1].experience).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Complete the organization and role for Experience 1')
+    expect(mocks.saveResumeDocument).not.toHaveBeenCalled()
+  })
+
+  it('guides the user through resume sections in a student-friendly order', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    renderPage()
+
+    expect(await screen.findByText('Step 1 of 7')).toBeInTheDocument()
+    expect(screen.getByText(/details a recruiter can use to identify and contact you/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Education' }))
+
+    expect(screen.getByText('Step 2 of 7')).toBeInTheDocument()
+    expect(screen.getByText(/education is often the strongest starting section/i)).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Contact' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next: Experience' })).toBeInTheDocument()
   })
 
   it('lets a legacy report owner upload the source once and enter the editor', async () => {
@@ -180,7 +224,7 @@ describe('ResumeEditorPage', () => {
       { type: 'text/plain' },
     )
     fireEvent.change(screen.getByLabelText('Original resume'), { target: { files: [file] } })
-    fireEvent.click(screen.getByRole('button', { name: 'Prepare resume editor' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Import resume' }))
 
     await waitFor(() => expect(mocks.uploadResumeSource).toHaveBeenCalledWith('report-1', file))
     expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
@@ -192,15 +236,15 @@ describe('ResumeEditorPage', () => {
       source_data: null,
       document: null,
     }))
-    mocks.uploadResumeSource.mockRejectedValue(new Error('The resume could not be converted into editable sections.'))
+    mocks.uploadResumeSource.mockRejectedValue(new Error('We could not read enough content from this resume. Try another file or start from scratch.'))
     renderPage()
 
     expect(await screen.findByRole('heading', { name: 'Upload the source resume again' })).toBeInTheDocument()
     const file = new File(['Synthetic resume content long enough to parse.'], 'resume.txt', { type: 'text/plain' })
     fireEvent.change(screen.getByLabelText('Original resume'), { target: { files: [file] } })
-    fireEvent.click(screen.getByRole('button', { name: 'Prepare resume editor' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Import resume' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('could not be converted')
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not read enough content')
     expect(screen.getByRole('link', { name: 'Start a blank resume instead' })).toHaveAttribute('href', '/resume-editor')
     expect(screen.getByRole('heading', { name: 'Upload the source resume again' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Could not open the resume editor' })).not.toBeInTheDocument()
@@ -224,9 +268,9 @@ describe('ResumeEditorPage', () => {
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Q. Doe' } })
     fireEvent.click(screen.getByRole('button', { name: 'Summary' }))
     expect(screen.queryByRole('heading', { name: 'Suggestions for this section' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByLabelText(/I confirm that this resume accurately reflects/i))
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Generate PDF' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+    fireEvent.click(screen.getByLabelText(/Before downloading, I confirm/i))
+    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
 
     await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledWith(
       'resume-1',

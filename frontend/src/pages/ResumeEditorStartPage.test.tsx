@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ResumeEditorStartPage from './ResumeEditorStartPage'
 
 const mocks = vi.hoisted(() => ({
-  createManualResume: vi.fn(),
   getManualResumes: vi.fn(),
   getOwnedReports: vi.fn(),
   signIn: vi.fn(),
@@ -22,7 +21,6 @@ const auth = vi.hoisted(() => ({
 
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../api/client', () => ({
-  createManualResume: mocks.createManualResume,
   getManualResumes: mocks.getManualResumes,
   getOwnedReports: mocks.getOwnedReports,
 }))
@@ -32,7 +30,7 @@ function renderPage() {
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
         <Route path="/" element={<ResumeEditorStartPage />} />
-        <Route path="/resume/:id" element={<div>Blank resume editor</div>} />
+        <Route path="/resume-editor/new" element={<div>New resume methods</div>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -58,25 +56,19 @@ describe('ResumeEditorStartPage', () => {
     ])
     renderPage()
 
-    expect(await screen.findByRole('heading', { name: 'Build or improve your resume' })).toBeInTheDocument()
-    expect(screen.getByText(/controlled single-column template/)).toBeInTheDocument()
-    expect(screen.getByText(/exact one- or two-page PDF preview/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'My resumes' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Create new resume' })).toHaveAttribute('href', '/resume-editor/new')
     expect(await screen.findByText('Backend Engineer')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Improve resume' })).toHaveAttribute('href', '/report/report-1/resume')
     expect(screen.getByRole('link', { name: 'View report' })).toHaveAttribute('href', '/report/report-1')
   })
 
-  it('creates a blank resume and opens the standalone editor', async () => {
+  it('opens the dedicated new resume flow from the primary action', async () => {
     auth.user = { id: 'user-1' }
-    mocks.createManualResume.mockResolvedValue({ resume_id: 'resume-1' })
     renderPage()
 
-    const name = await screen.findByLabelText('Full name')
-    fireEvent.change(name, { target: { value: 'Jane Candidate' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Start blank resume' }))
-
-    await waitFor(() => expect(mocks.createManualResume).toHaveBeenCalledWith('Jane Candidate'))
-    expect(await screen.findByText('Blank resume editor')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('link', { name: 'Create new resume' }))
+    expect(await screen.findByText('New resume methods')).toBeInTheDocument()
   })
 
   it('lists saved manual resumes separately from report-backed resumes', async () => {
@@ -107,7 +99,7 @@ describe('ResumeEditorStartPage', () => {
     renderPage()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Saved work unavailable.')
-    expect(screen.getByRole('heading', { name: 'Create from scratch' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Create new resume' })).toBeInTheDocument()
     mocks.getOwnedReports.mockResolvedValue([])
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(mocks.getOwnedReports).toHaveBeenCalledTimes(2))

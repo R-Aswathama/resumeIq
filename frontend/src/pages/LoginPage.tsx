@@ -10,7 +10,7 @@ function safeNextPath(value: string | null): string {
 
 function isEditorPath(value: string): boolean {
   const pathname = value.split(/[?#]/, 1)[0]
-  return pathname === '/resume-editor' || pathname.startsWith('/resume/') || /^\/report\/[^/]+\/resume$/.test(pathname)
+  return pathname.startsWith('/resume-editor') || pathname.startsWith('/resume/') || /^\/report\/[^/]+\/resume$/.test(pathname)
 }
 
 export default function LoginPage() {

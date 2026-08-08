@@ -257,7 +257,9 @@ class ResumeDocumentSaveRequest(StrictResumeModel):
     document: StructuredResume
     decisions: list[ResumeProposalDecision] = Field(default_factory=list, max_length=200)
     base_version: int = Field(ge=1)
-    truthfulness_confirmed: Literal[True]
+    # Accepted temporarily for compatibility with clients that previously sent
+    # confirmation on every save. PDF downloads still require confirmation.
+    truthfulness_confirmed: Literal[True] | None = None
 
 
 class ResumePreviewRequest(StrictResumeModel):

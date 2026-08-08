@@ -161,6 +161,34 @@ def create_standalone_resume(
     return editor_document_response(None, document)
 
 
+@router.post(
+    "/resumes/import",
+    response_model=ResumeEditorDocument,
+    status_code=status.HTTP_201_CREATED,
+)
+async def import_standalone_resume(
+    request: Request,
+    resume: UploadFile = File(...),
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _rate_limited: None = Depends(rate_limit_analyze),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> ResumeEditorDocument:
+    require_csrf(request, context)
+    structured_resume = await _extract_uploaded_resume(resume)
+    document = ResumeDocument(
+        id=uuid.uuid4().hex,
+        analysis_id=None,
+        user_id=context.user.id,
+        source_data=structured_resume.model_dump(mode="json"),
+        proposals=[],
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    return editor_document_response(None, document)
+
+
 @router.get("/resumes/{resume_id}", response_model=ResumeEditorDocument)
 def get_standalone_resume(
     resume_id: str,
@@ -336,51 +364,12 @@ async def upload_resume_source(
             },
         )
 
-    raw = await resume.read()
-    if not raw:
-        raise HTTPException(status_code=400, detail="The uploaded resume is empty.")
-    if len(raw) > settings.max_upload_mb * 1024 * 1024:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"Resume exceeds the {settings.max_upload_mb} MB limit.",
-        )
-    try:
-        resume_text = extract_text(resume.filename or "resume", raw)
-    except UnsupportedResumeError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    try:
-        provider = get_provider()
-        source_payload = await provider.extract_resume_source(
-            AnalysisInput(
-                resume_text=resume_text,
-                jd_text="",
-                company=report.target_company,
-                role=report.target_role,
-                candidate_name=report.candidate_name,
-                include_resume_editor=False,
-            )
-        )
-        structured_resume = (
-            normalize_structured_resume(source_payload)
-            if source_payload is not None
-            else None
-        )
-    except Exception as exc:
-        logger.warning("Private source recovery failed report_id=%s", report.id)
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="The resume source could not be processed. Please try again.",
-        ) from exc
-
-    if structured_resume is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={
-                "code": "source_extraction_failed",
-                "message": "The resume could not be converted into editable sections.",
-            },
-        )
+    structured_resume = await _extract_uploaded_resume(
+        resume,
+        company=report.target_company,
+        role=report.target_role,
+        candidate_name=report.candidate_name,
+    )
 
     document = ResumeDocument(
         id=uuid.uuid4().hex,
@@ -395,6 +384,60 @@ async def upload_resume_source(
     db.commit()
     db.refresh(document)
     return editor_document_response(report_id, document)
+
+
+async def _extract_uploaded_resume(
+    resume: UploadFile,
+    *,
+    company: str | None = None,
+    role: str | None = None,
+    candidate_name: str | None = None,
+) -> StructuredResume:
+    raw = await resume.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="The uploaded resume is empty.")
+    if len(raw) > settings.max_upload_mb * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Resume exceeds the {settings.max_upload_mb} MB limit.",
+        )
+    try:
+        resume_text = extract_text(resume.filename or "resume", raw)
+    except UnsupportedResumeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    try:
+        source_payload = await get_provider().extract_resume_source(
+            AnalysisInput(
+                resume_text=resume_text,
+                jd_text="",
+                company=company,
+                role=role,
+                candidate_name=candidate_name,
+                include_resume_editor=False,
+            )
+        )
+        structured_resume = (
+            normalize_structured_resume(source_payload)
+            if source_payload is not None
+            else None
+        )
+    except Exception as exc:
+        logger.warning("Resume source extraction failed")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The resume source could not be processed. Please try again.",
+        ) from exc
+
+    if structured_resume is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "source_extraction_failed",
+                "message": "We could not read enough content from this resume. Try another file or start from scratch.",
+            },
+        )
+    return structured_resume
 
 
 @router.put("/reports/{report_id}/resume", response_model=ResumeEditorDocument)
@@ -487,7 +530,7 @@ async def download_resume_pdf(
 
 def _validated_render_document(
     report_id: str,
-    payload: ResumeRenderRequest,
+    payload: ResumePreviewRequest | ResumeRenderRequest,
     request: Request,
     context: CurrentAuthContext,
     db: Session,

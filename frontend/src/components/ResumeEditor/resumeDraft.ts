@@ -1,0 +1,177 @@
+import type { StructuredResume, StructuredResumeLink } from '../../types'
+import type { EditorTab } from './types'
+
+export interface ResumeDraftIssue {
+  section: EditorTab
+  message: string
+}
+
+export type ResumePreparationResult =
+  | { document: StructuredResume; issue: null }
+  | { document: null; issue: ResumeDraftIssue }
+
+const HTTP_URL = /^https?:\/\/[^\s]+$/i
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export function prepareResumeForPreview(document: StructuredResume): StructuredResume | null {
+  const fullName = document.contact.full_name.trim()
+  if (!fullName) return null
+
+  return {
+    ...structuredClone(document),
+    contact: {
+      full_name: fullName,
+      email: validEmail(document.contact.email) ? document.contact.email!.trim() : null,
+      phone: validPhone(document.contact.phone) ? document.contact.phone!.trim() : null,
+      location: optionalText(document.contact.location),
+      links: document.contact.links.filter(validLink).map(cleanLink),
+    },
+    summary: optionalText(document.summary),
+    education: document.education.flatMap((entry) => {
+      const institution = entry.institution.trim()
+      const credential = entry.credential.trim()
+      if (!institution || !credential) return []
+      return [{
+        ...entry,
+        institution,
+        credential,
+        location: optionalText(entry.location),
+        start_date: optionalText(entry.start_date),
+        end_date: optionalText(entry.end_date),
+        details: entry.details.filter((item) => item.text.trim()).map((item) => ({ ...item, text: item.text.trim() })),
+      }]
+    }),
+    experience: document.experience.flatMap((entry) => {
+      const organization = entry.organization.trim()
+      const title = entry.title.trim()
+      if (!organization || !title) return []
+      return [{
+        ...entry,
+        organization,
+        title,
+        location: optionalText(entry.location),
+        start_date: optionalText(entry.start_date),
+        end_date: optionalText(entry.end_date),
+        bullets: entry.bullets.filter((item) => item.text.trim()).map((item) => ({ ...item, text: item.text.trim() })),
+      }]
+    }),
+    projects: document.projects.flatMap((entry) => {
+      const name = entry.name.trim()
+      if (!name) return []
+      return [{
+        ...entry,
+        name,
+        summary: optionalText(entry.summary),
+        links: entry.links.filter(validLink).map(cleanLink),
+        technologies: entry.technologies.map((item) => item.trim()).filter(Boolean),
+        bullets: entry.bullets.filter((item) => item.text.trim()).map((item) => ({ ...item, text: item.text.trim() })),
+      }]
+    }),
+    achievements: document.achievements.flatMap((entry) => {
+      const text = entry.text.trim()
+      if (!text) return []
+      return [{ ...entry, text, url: validUrl(entry.url) ? entry.url!.trim() : null }]
+    }),
+    skills: document.skills.flatMap((group) => {
+      const label = group.label.trim()
+      const skills = group.skills.map((item) => item.trim()).filter(Boolean)
+      if (!label || skills.length === 0) return []
+      return [{ ...group, label, skills }]
+    }),
+  }
+}
+
+export function prepareResumeForSubmission(document: StructuredResume): ResumePreparationResult {
+  const issue = firstDraftIssue(document)
+  if (issue) return { document: null, issue }
+  return { document: prepareResumeForPreview(document)!, issue: null }
+}
+
+function firstDraftIssue(document: StructuredResume): ResumeDraftIssue | null {
+  if (!document.contact.full_name.trim()) {
+    return issue('contact', 'Enter your full name before saving.')
+  }
+  if (document.contact.email && !validEmail(document.contact.email)) {
+    return issue('contact', 'Enter a valid professional email or leave it blank.')
+  }
+  if (document.contact.phone && !validPhone(document.contact.phone)) {
+    return issue('contact', 'Enter a valid phone number or leave it blank.')
+  }
+  if (document.contact.links.some((link) => !validLink(link))) {
+    return issue('contact', 'Complete or remove the unfinished contact link.')
+  }
+
+  for (const [index, entry] of document.education.entries()) {
+    if (!entry.institution.trim() || !entry.credential.trim()) {
+      return issue('education', `Complete the institution and credential for Education ${index + 1}, or remove the entry.`)
+    }
+    if (entry.details.some((item) => !item.text.trim())) {
+      return issue('education', `Complete or remove the empty detail in Education ${index + 1}.`)
+    }
+  }
+
+  for (const [index, entry] of document.experience.entries()) {
+    if (!entry.organization.trim() || !entry.title.trim()) {
+      return issue('experience', `Complete the organization and role for Experience ${index + 1}, or remove the entry.`)
+    }
+    if (entry.bullets.some((item) => !item.text.trim())) {
+      return issue('experience', `Complete or remove the empty bullet in Experience ${index + 1}.`)
+    }
+  }
+
+  for (const [index, entry] of document.projects.entries()) {
+    if (!entry.name.trim()) {
+      return issue('projects', `Enter a name for Project ${index + 1}, or remove the entry.`)
+    }
+    if (entry.links.some((link) => !validLink(link))) {
+      return issue('projects', `Complete or remove the unfinished link in Project ${index + 1}.`)
+    }
+    if (entry.bullets.some((item) => !item.text.trim())) {
+      return issue('projects', `Complete or remove the empty bullet in Project ${index + 1}.`)
+    }
+  }
+
+  for (const [index, entry] of document.achievements.entries()) {
+    if (!entry.text.trim()) {
+      return issue('achievements', `Describe Achievement ${index + 1}, or remove the entry.`)
+    }
+    if (entry.url && !validUrl(entry.url)) {
+      return issue('achievements', `Enter a valid evidence link for Achievement ${index + 1}, or leave it blank.`)
+    }
+  }
+
+  for (const [index, group] of document.skills.entries()) {
+    if (!group.label.trim() || group.skills.length === 0) {
+      return issue('skills', `Complete the category and skills for Skill group ${index + 1}, or remove the group.`)
+    }
+  }
+  return null
+}
+
+function issue(section: EditorTab, message: string): ResumeDraftIssue {
+  return { section, message }
+}
+
+function optionalText(value: string | null | undefined): string | null {
+  return value?.trim() || null
+}
+
+function validEmail(value: string | null | undefined): boolean {
+  return Boolean(value?.trim() && EMAIL.test(value.trim()))
+}
+
+function validPhone(value: string | null | undefined): boolean {
+  return Boolean(value?.trim() && value.trim().length >= 3)
+}
+
+function validUrl(value: string | null | undefined): boolean {
+  return Boolean(value?.trim() && HTTP_URL.test(value.trim()))
+}
+
+function validLink(link: StructuredResumeLink): boolean {
+  return Boolean(link.label.trim() && validUrl(link.url))
+}
+
+function cleanLink(link: StructuredResumeLink): StructuredResumeLink {
+  return { ...link, label: link.label.trim(), url: link.url.trim() }
+}
