@@ -36,6 +36,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY renderer/app ./app
 COPY renderer/templates ./templates
 COPY renderer/fixtures ./fixtures
+COPY renderer/scripts ./scripts
 RUN chown -R renderer:renderer /srv/renderer /home/renderer
 
 USER renderer
@@ -47,7 +48,12 @@ RUN mkdir -p /tmp/tectonic-warm \
     && rm -rf /tmp/tectonic-warm \
     && mkdir -p /tmp/tectonic-offline \
     && tectonic --untrusted --only-cached --outdir /tmp/tectonic-offline fixtures/smoke.tex \
-    && rm -rf /tmp/tectonic-offline
+    && rm -rf /tmp/tectonic-offline \
+    && mkdir -p /tmp/tectonic-v2 \
+    && python scripts/generate_standard_v2_fixture.py \
+    && tectonic --untrusted --only-cached --outdir /tmp/tectonic-v2 /tmp/tectonic-v2/resume.tex \
+    && test -s /tmp/tectonic-v2/resume.pdf \
+    && rm -rf /tmp/tectonic-v2
 
 EXPOSE 8080
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log"]

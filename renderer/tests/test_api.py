@@ -32,25 +32,36 @@ def test_health_contains_no_runtime_or_candidate_data():
 
 
 def test_render_returns_pdf_and_safe_metadata(monkeypatch):
+    seen = {}
+
+    def fake_render(document, template_version):
+        seen["name"] = document.contact.full_name
+        seen["template_version"] = template_version
+        return RenderedPdf(content=b"%PDF-test", page_count=2, duration_ms=12)
+
     monkeypatch.setattr(
         renderer_main,
         "render_pdf",
-        lambda _document: RenderedPdf(content=b"%PDF-test", page_count=2, duration_ms=12),
+        fake_render,
     )
 
-    response = client.post("/render", json=_payload(), headers={"X-Request-ID": "request-123"})
+    payload = _payload()
+    payload["template_version"] = "standard-v2"
+    response = client.post("/render", json=payload, headers={"X-Request-ID": "request-123"})
 
     assert response.status_code == 200
+    assert seen == {"name": "Jane Doe", "template_version": "standard-v2"}
     assert response.content == b"%PDF-test"
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-resume-page-count"] == "2"
     assert response.headers["x-resume-warning"] == "two_pages"
+    assert response.headers["x-resume-template-version"] == "standard-v2"
     assert response.headers["x-request-id"] == "request-123"
 
 
 def test_render_maps_compiler_errors_without_compiler_output(monkeypatch):
-    def fail(_document):
+    def fail(_document, _template_version):
         raise RendererError("compile_failed", "The resume could not be rendered.", 422)
 
     monkeypatch.setattr(renderer_main, "render_pdf", fail)

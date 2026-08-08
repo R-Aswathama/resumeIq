@@ -12,7 +12,7 @@ import time
 from pypdf import PdfReader
 
 from app.latex import build_latex
-from app.schemas import StructuredResume
+from app.schemas import StructuredResume, TemplateVersion
 
 
 MAX_PDF_BYTES = 5 * 1024 * 1024
@@ -37,9 +37,12 @@ class RenderedPdf:
         return "two_pages" if self.page_count == 2 else None
 
 
-def render_pdf(document: StructuredResume) -> RenderedPdf:
+def render_pdf(
+    document: StructuredResume,
+    template_version: TemplateVersion = "standard-v1",
+) -> RenderedPdf:
     started = time.monotonic()
-    latex = build_latex(document)
+    latex = build_latex(document, template_version)
     tectonic_binary = os.getenv("TECTONIC_BINARY", "tectonic")
     timeout_seconds = int(os.getenv("RENDER_TIMEOUT_SECONDS", "20"))
 

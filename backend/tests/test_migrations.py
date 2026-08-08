@@ -54,6 +54,10 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             row[1]: row[3]
             for row in database.execute("PRAGMA table_info(resume_documents)")
         }
+        resume_document_defaults = {
+            row[1]: row[4]
+            for row in database.execute("PRAGMA table_info(resume_documents)")
+        }
         feedback_columns = {
             row[1]
             for row in database.execute("PRAGMA table_info(feedback_submissions)")
@@ -75,7 +79,7 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             for row in database.execute("PRAGMA foreign_key_list(feedback_submissions)")
         }
 
-    assert revision == ("20260801_0007",)
+    assert revision == ("20260808_0008",)
     assert {
         "analyses",
         "users",
@@ -91,6 +95,7 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
     assert {"source_data", "proposals", "saved_data", "saved_decisions", "version"} <= resume_document_columns
     assert {"user_id", "category", "message", "contact_email", "page_path", "status", "created_at"} <= feedback_columns
     assert resume_document_not_null["analysis_id"] == 0
+    assert resume_document_defaults["template_version"] == "'standard-v2'"
     assert {
         "ix_analyses_created_at",
         "ix_analyses_user_id_created_at",
@@ -126,7 +131,41 @@ def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
             for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
 
-    assert revision == ("20260801_0007",)
+    assert revision == ("20260808_0008",)
     assert "user_id" in analysis_columns
     assert "resume_documents" in tables
     assert "feedback_submissions" in tables
+
+
+def test_template_default_migration_preserves_existing_resume_versions(tmp_path):
+    database_path = tmp_path / "template-default.db"
+    engine = create_engine(f"sqlite:///{database_path}")
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "20260801_0007")
+        connection.exec_driver_sql(
+            "INSERT INTO users (id, issuer, subject, is_active, created_at, updated_at) "
+            "VALUES ('user-1', 'issuer', 'subject', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO resume_documents "
+            "(id, analysis_id, user_id, source_data, proposals, template_version, version, created_at, updated_at) "
+            "VALUES ('resume-v1', NULL, 'user-1', '{}', '[]', 'standard-v1', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        )
+        command.upgrade(config, "head")
+        connection.exec_driver_sql(
+            "INSERT INTO resume_documents "
+            "(id, analysis_id, user_id, source_data, proposals, version, created_at, updated_at) "
+            "VALUES ('resume-v2', NULL, 'user-1', '{}', '[]', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        )
+
+    with sqlite3.connect(database_path) as database:
+        versions = dict(
+            database.execute(
+                "SELECT id, template_version FROM resume_documents ORDER BY id"
+            ).fetchall()
+        )
+
+    assert versions == {"resume-v1": "standard-v1", "resume-v2": "standard-v2"}

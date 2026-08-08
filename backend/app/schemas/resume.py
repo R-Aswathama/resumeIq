@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypeAlias
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
@@ -14,6 +14,7 @@ StableId = Annotated[
 ]
 ShortText = Annotated[str, Field(min_length=1, max_length=200)]
 BodyText = Annotated[str, Field(min_length=1, max_length=2000)]
+ResumeTemplateVersion: TypeAlias = Literal["standard-v1", "standard-v2"]
 
 
 class StrictResumeModel(BaseModel):
@@ -200,7 +201,7 @@ class ResumeEditorDocument(StrictResumeModel):
     status: Literal["ready", "source_required"]
     resume_id: StableId | None = None
     report_id: StableId | None = None
-    template_version: str = Field(default="standard-v1", min_length=1, max_length=40)
+    template_version: ResumeTemplateVersion = "standard-v2"
     version: int = Field(default=1, ge=1)
     source_data: StructuredResume | None = None
     document: StructuredResume | None = None
@@ -274,7 +275,7 @@ class ResumeRenderRequest(ResumePreviewRequest):
 class ResumeRenderMetadata(StrictResumeModel):
     filename: Annotated[str, Field(min_length=5, max_length=240)]
     page_count: int = Field(ge=1, le=2)
-    template_version: str = Field(default="standard-v1", min_length=1, max_length=40)
+    template_version: ResumeTemplateVersion = "standard-v2"
     warning: Literal["two_pages"] | None = None
 
 

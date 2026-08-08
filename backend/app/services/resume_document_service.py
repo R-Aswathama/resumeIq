@@ -1,8 +1,10 @@
 """Owner-only resume document loading and explicit optimistic saves."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import re
+from typing import cast
 
 from sqlalchemy.orm import Session
 
@@ -16,6 +18,7 @@ from app.schemas.resume import (
     ResumeProposal,
     ResumeProposalDecision,
     ResumeRenderRequest,
+    ResumeTemplateVersion,
     StructuredResume,
 )
 
@@ -34,6 +37,12 @@ class ResumeDocumentConflictError(ResumeDocumentError):
 
 class ResumeProposalDecisionError(ResumeDocumentError):
     code = "invalid_proposal_decision"
+
+
+@dataclass(frozen=True)
+class ValidatedResumeRender:
+    document: StructuredResume
+    template_version: ResumeTemplateVersion
 
 
 def editor_document_response(
@@ -62,7 +71,7 @@ def editor_document_response(
         status="ready",
         resume_id=document.id,
         report_id=report_id,
-        template_version=document.template_version,
+        template_version=cast(ResumeTemplateVersion, document.template_version),
         version=document.version,
         source_data=source_data,
         document=saved_data,
@@ -113,7 +122,7 @@ def save_resume_document(
 def validate_render_request(
     document: ResumeDocument | None,
     payload: ResumePreviewRequest | ResumeRenderRequest,
-) -> StructuredResume:
+) -> ValidatedResumeRender:
     if document is None:
         raise ResumeSourceRequiredError("Upload the source resume before generating a PDF.")
     proposals = {
@@ -121,7 +130,12 @@ def validate_render_request(
         for proposal in (ResumeProposal.model_validate(item) for item in document.proposals)
     }
     _validate_decisions(proposals, payload.decisions)
-    return payload.document
+    if document.template_version not in ("standard-v1", "standard-v2"):
+        raise ResumeDocumentError("This resume uses an unsupported template version.")
+    return ValidatedResumeRender(
+        document=payload.document,
+        template_version=cast(ResumeTemplateVersion, document.template_version),
+    )
 
 
 def resume_pdf_filename(full_name: str) -> str:

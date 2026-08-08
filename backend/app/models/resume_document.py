@@ -38,7 +38,7 @@ class ResumeDocument(Base):
     template_version: Mapped[str] = mapped_column(
         String(40),
         nullable=False,
-        default="standard-v1",
+        default="standard-v2",
     )
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(

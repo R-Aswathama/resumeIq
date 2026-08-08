@@ -54,7 +54,11 @@ async def render(payload: RenderRequest, request: Request) -> Response:
     request_id = _safe_request_id(request.headers.get("x-request-id"))
     try:
         async with _compile_slot:
-            rendered = await asyncio.to_thread(render_pdf, payload.document)
+            rendered = await asyncio.to_thread(
+                render_pdf,
+                payload.document,
+                payload.template_version,
+            )
     except RendererError as exc:
         logger.warning("Resume render failed request_id=%s code=%s", request_id, exc.code)
         raise HTTPException(
@@ -73,6 +77,7 @@ async def render(payload: RenderRequest, request: Request) -> Response:
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
         "X-Resume-Page-Count": str(rendered.page_count),
+        "X-Resume-Template-Version": payload.template_version,
         "X-Request-ID": request_id,
     }
     if rendered.warning:

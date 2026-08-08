@@ -148,6 +148,7 @@ def test_signed_in_analysis_persists_private_resume_without_exposing_it(monkeypa
         document = db.query(ResumeDocument).filter(
             ResumeDocument.analysis_id == created.json()["id"]
         ).one()
+        assert document.template_version == "standard-v2"
         assert document.source_data["contact"]["full_name"] == "Alex Candidate"
         assert document.proposals[0]["id"] == "proposal-1"
 

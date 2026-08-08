@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypeAlias
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
@@ -13,6 +13,7 @@ StableId = Annotated[
 ]
 ShortText = Annotated[str, Field(min_length=1, max_length=200)]
 BodyText = Annotated[str, Field(min_length=1, max_length=2000)]
+TemplateVersion: TypeAlias = Literal["standard-v1", "standard-v2"]
 
 
 class StrictRendererModel(BaseModel):
@@ -136,5 +137,5 @@ class StructuredResume(StrictRendererModel):
 
 
 class RenderRequest(StrictRendererModel):
-    template_version: Literal["standard-v1"] = "standard-v1"
+    template_version: TemplateVersion = "standard-v1"
     document: StructuredResume

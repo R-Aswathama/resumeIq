@@ -25,6 +25,7 @@ from app.schemas.resume import (
     ResumeJobGuidanceRequest,
     ResumePreviewRequest,
     ResumeRenderRequest,
+    ResumeTemplateVersion,
     StructuredResume,
 )
 from app.ai import AnalysisInput, get_provider
@@ -37,6 +38,7 @@ from app.services.resume_document_service import (
     ResumeDocumentError,
     ResumeProposalDecisionError,
     ResumeSourceRequiredError,
+    ValidatedResumeRender,
     editor_document_response,
     resume_pdf_filename,
     save_resume_document,
@@ -295,11 +297,17 @@ async def preview_standalone_resume_pdf(
     db: Session = Depends(get_db),
 ) -> Response:
     rate_limit_resume_render(context.user.id)
-    document = _validated_standalone_render_document(
+    validated = _validated_standalone_render_document(
         resume_id, payload, request, context, db
     )
-    rendered = await _render_or_http_error(document, getattr(request.state, "request_id", None))
-    return _pdf_response(rendered.content, rendered.page_count, rendered.warning, disposition="inline")
+    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None))
+    return _pdf_response(
+        rendered.content,
+        rendered.page_count,
+        rendered.warning,
+        template_version=rendered.template_version,
+        disposition="inline",
+    )
 
 
 @router.post("/resumes/{resume_id}/pdf", response_class=Response)
@@ -312,11 +320,11 @@ async def download_standalone_resume_pdf(
     db: Session = Depends(get_db),
 ) -> Response:
     rate_limit_resume_render(context.user.id)
-    document = _validated_standalone_render_document(
+    validated = _validated_standalone_render_document(
         resume_id, payload, request, context, db
     )
-    rendered = await _render_or_http_error(document, getattr(request.state, "request_id", None))
-    filename = resume_pdf_filename(document.contact.full_name)
+    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None))
+    filename = resume_pdf_filename(validated.document.contact.full_name)
     ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").strip() or "TryResumeIQ Resume.pdf"
     disposition = (
         f'attachment; filename="{ascii_fallback}"; '
@@ -326,7 +334,13 @@ async def download_standalone_resume_pdf(
         track_pdf_generated(context.user.id, resume_id, rendered.page_count)
     except Exception:  # pragma: no cover - non-fatal telemetry
         pass
-    return _pdf_response(rendered.content, rendered.page_count, rendered.warning, disposition=disposition)
+    return _pdf_response(
+        rendered.content,
+        rendered.page_count,
+        rendered.warning,
+        template_version=rendered.template_version,
+        disposition=disposition,
+    )
 
 
 @router.get("/reports/{report_id}/resume", response_model=ResumeEditorDocument)
@@ -502,9 +516,15 @@ async def preview_resume_pdf(
     db: Session = Depends(get_db),
 ) -> Response:
     rate_limit_resume_render(context.user.id)
-    document = _validated_render_document(report_id, payload, request, context, db)
-    rendered = await _render_or_http_error(document, getattr(request.state, "request_id", None))
-    return _pdf_response(rendered.content, rendered.page_count, rendered.warning, disposition="inline")
+    validated = _validated_render_document(report_id, payload, request, context, db)
+    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None))
+    return _pdf_response(
+        rendered.content,
+        rendered.page_count,
+        rendered.warning,
+        template_version=rendered.template_version,
+        disposition="inline",
+    )
 
 
 @router.post("/reports/{report_id}/resume/pdf", response_class=Response)
@@ -517,15 +537,21 @@ async def download_resume_pdf(
     db: Session = Depends(get_db),
 ) -> Response:
     rate_limit_resume_render(context.user.id)
-    document = _validated_render_document(report_id, payload, request, context, db)
-    rendered = await _render_or_http_error(document, getattr(request.state, "request_id", None))
-    filename = resume_pdf_filename(document.contact.full_name)
+    validated = _validated_render_document(report_id, payload, request, context, db)
+    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None))
+    filename = resume_pdf_filename(validated.document.contact.full_name)
     ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").strip() or "TryResumeIQ Resume.pdf"
     disposition = (
         f'attachment; filename="{ascii_fallback}"; '
         f"filename*=UTF-8''{quote(filename, safe='')}"
     )
-    return _pdf_response(rendered.content, rendered.page_count, rendered.warning, disposition=disposition)
+    return _pdf_response(
+        rendered.content,
+        rendered.page_count,
+        rendered.warning,
+        template_version=rendered.template_version,
+        disposition=disposition,
+    )
 
 
 def _validated_render_document(
@@ -534,7 +560,7 @@ def _validated_render_document(
     request: Request,
     context: CurrentAuthContext,
     db: Session,
-):
+) -> ValidatedResumeRender:
     require_csrf(request, context)
     _owned_report_or_404(db, report_id, context.user.id)
     stored = _resume_document(db, report_id, context.user.id)
@@ -550,6 +576,11 @@ def _validated_render_document(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"code": exc.code, "message": str(exc)},
         ) from exc
+    except ResumeDocumentError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
 
 
 def _validated_standalone_render_document(
@@ -558,7 +589,7 @@ def _validated_standalone_render_document(
     request: Request,
     context: CurrentAuthContext,
     db: Session,
-):
+) -> ValidatedResumeRender:
     require_csrf(request, context)
     stored = _standalone_resume_or_404(db, resume_id, context.user.id)
     try:
@@ -568,11 +599,23 @@ def _validated_standalone_render_document(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"code": exc.code, "message": str(exc)},
         ) from exc
+    except ResumeDocumentError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
 
 
-async def _render_or_http_error(document, request_id: str | None):
+async def _render_or_http_error(
+    validated: ValidatedResumeRender,
+    request_id: str | None,
+):
     try:
-        return await render_resume_pdf(document, request_id)
+        return await render_resume_pdf(
+            validated.document,
+            request_id,
+            template_version=validated.template_version,
+        )
     except RendererClientError as exc:
         raise HTTPException(
             status_code=exc.status_code,
@@ -585,6 +628,7 @@ def _pdf_response(
     page_count: int,
     warning: str | None,
     *,
+    template_version: ResumeTemplateVersion,
     disposition: str,
 ) -> Response:
     headers = {
@@ -592,6 +636,7 @@ def _pdf_response(
         "Content-Disposition": disposition,
         "X-Content-Type-Options": "nosniff",
         "X-Resume-Page-Count": str(page_count),
+        "X-Resume-Template-Version": template_version,
     }
     if warning:
         headers["X-Resume-Warning"] = warning

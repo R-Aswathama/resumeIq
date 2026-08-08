@@ -1,11 +1,16 @@
 """Fixed-template generation and injection-resistance tests."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
 from app.latex import build_latex, escape_latex
 from app.schemas import RenderRequest, StructuredResume
+
+
+FIXTURE_PATH = Path(__file__).resolve().parents[1] / "fixtures" / "student-resume.json"
 
 
 def _document() -> dict:
@@ -87,6 +92,37 @@ def test_fixed_template_renders_every_supported_section():
     assert "%%RESUME_SECTIONS%%" not in latex
 
 
+def test_template_versions_own_their_spacing_rules():
+    document = StructuredResume.model_validate(_document())
+
+    legacy = build_latex(document, "standard-v1")
+    readable = build_latex(document, "standard-v2")
+
+    assert r"\addtolength{\topmargin}{-0.75in}" in legacy
+    assert r"\vspace{-3pt}\item" in legacy
+    assert r"\item\small{#1\vspace{-3pt}}" in legacy
+    assert r"\addtolength{\topmargin}{-0.5in}" in readable
+    assert r"\titlespacing*{\section}{0pt}{8pt}{4pt}" in readable
+    assert r"\item\small{#1}" in readable
+    assert r"\item\small{#1\vspace{-3pt}}" not in readable
+    assert r"\resumeHeaderEndSpacing" in legacy
+    assert r"\resumeHeaderEndSpacing" in readable
+
+
+def test_student_fixture_renders_v2_in_configured_section_order():
+    document = StructuredResume.model_validate_json(FIXTURE_PATH.read_text(encoding="utf-8"))
+
+    latex = build_latex(document, "standard-v2")
+
+    section_positions = [
+        latex.index(rf"\section{{{section}}}")
+        for section in ("Summary", "Education", "Experience", "Projects", "Skills", "Achievements")
+    ]
+    assert section_positions == sorted(section_positions)
+    assert "%%RESUME_HEADER%%" not in latex
+    assert "%%RESUME_SECTIONS%%" not in latex
+
+
 def test_name_only_resume_renders_without_empty_sections():
     latex = build_latex(
         StructuredResume.model_validate(
@@ -123,6 +159,14 @@ def test_renderer_rejects_unknown_template_or_raw_latex():
                 "latex_source": r"\input{/etc/passwd}",
             }
         )
+
+
+def test_renderer_accepts_both_application_owned_templates():
+    for template_version in ("standard-v1", "standard-v2"):
+        request = RenderRequest.model_validate(
+            {"template_version": template_version, "document": _document()}
+        )
+        assert request.template_version == template_version
 
 
 def test_renderer_rejects_non_http_links():
