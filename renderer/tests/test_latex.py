@@ -101,7 +101,8 @@ def test_template_versions_own_their_spacing_rules():
     assert r"\addtolength{\topmargin}{-0.75in}" in legacy
     assert r"\vspace{-3pt}\item" in legacy
     assert r"\item\small{#1\vspace{-3pt}}" in legacy
-    assert r"\addtolength{\topmargin}{-0.5in}" in readable
+    assert r"\addtolength{\topmargin}{-0.65in}" in readable
+    assert r"\addtolength{\textheight}{1.15in}" in readable
     assert r"\titlespacing*{\section}{0pt}{8pt}{4pt}" in readable
     assert r"\item\small{#1}" in readable
     assert r"\item\small{#1\vspace{-3pt}}" not in readable
