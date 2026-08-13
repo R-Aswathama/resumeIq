@@ -20,6 +20,7 @@ import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
+import ResumeStylePanel from '../components/ResumeEditor/ResumeStylePanel'
 import ResumeTemplateGallery from '../components/ResumeEditor/ResumeTemplateGallery'
 import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuidance'
 import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/types'
@@ -202,6 +203,11 @@ export default function ResumeEditorPage() {
   const templateGalleryEnabled = Boolean(
     status?.resume_template_gallery_available
     && draft?.schema_version === '2'
+    && editor?.presentation,
+  )
+  const stylePanelEnabled = Boolean(
+    status?.resume_style_panel_available
+    && templateGalleryEnabled
     && editor?.presentation,
   )
   const tabs = flexibleControlsEnabled
@@ -394,13 +400,12 @@ export default function ResumeEditorPage() {
   }
 
   function changeTemplate(templateId: ResumePresentation['template_id']) {
-    setEditor((current) => {
-      if (!current?.presentation || current.presentation.template_id === templateId) return current
-      return {
-        ...current,
-        presentation: { ...current.presentation, template_id: templateId },
-      }
-    })
+    if (!editor?.presentation || editor.presentation.template_id === templateId) return
+    changePresentation({ ...editor.presentation, template_id: templateId })
+  }
+
+  function changePresentation(presentation: ResumePresentation) {
+    setEditor((current) => current ? { ...current, presentation } : current)
     setError(null)
     setSaveStatus('idle')
     setDownloaded(false)
@@ -505,6 +510,12 @@ export default function ResumeEditorPage() {
             <ResumeTemplateGallery
               selected={editor.presentation.template_id}
               onSelect={changeTemplate}
+            />
+          )}
+          {stylePanelEnabled && editor.presentation && (
+            <ResumeStylePanel
+              presentation={editor.presentation}
+              onChange={changePresentation}
             />
           )}
           <div className="flex items-center justify-between gap-4 text-sm">

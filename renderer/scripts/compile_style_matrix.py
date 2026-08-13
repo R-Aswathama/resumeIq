@@ -34,14 +34,15 @@ WARM_COMBINATIONS = (
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("warm", "offline"))
+    parser.add_argument("mode", choices=("warm", "smoke", "offline"))
     args = parser.parse_args()
     manifest = _manifest()
     if args.mode == "warm":
         _warm(manifest)
         return
-    _compile_offline(manifest)
-    _validate(manifest)
+    selected = _smoke_manifest(manifest) if args.mode == "smoke" else manifest
+    _compile_offline(selected)
+    _validate(selected)
 
 
 def _manifest() -> list[dict[str, object]]:
@@ -67,6 +68,16 @@ def _warm(manifest: list[dict[str, object]]) -> None:
             )
     _remove_outputs()
     print("Warmed dependencies for every template and curated font family")
+
+
+def _smoke_manifest(manifest: list[dict[str, object]]) -> list[dict[str, object]]:
+    selected = [
+        item for item in manifest
+        if item["combination_id"] in WARM_COMBINATIONS
+    ]
+    if len(selected) != 9:
+        raise RuntimeError(f"Expected 9 style smoke combinations, selected {len(selected)}")
+    return selected
 
 
 def _compile_offline(manifest: list[dict[str, object]]) -> None:

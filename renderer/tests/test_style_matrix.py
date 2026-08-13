@@ -5,6 +5,7 @@ from scripts.compile_style_matrix import (
     _canonical_text,
     _compile_timeout_seconds,
     _expected_font_marker,
+    _smoke_manifest,
 )
 
 
@@ -56,3 +57,34 @@ def test_compile_timeout_is_bounded(monkeypatch, configured, expected):
         monkeypatch.setenv("STYLE_MATRIX_TIMEOUT_SECONDS", configured)
 
     assert _compile_timeout_seconds() == expected
+
+
+def test_smoke_manifest_selects_every_template_and_font_pair():
+    manifest = [
+        {
+            "template_id": template_id,
+            "combination_id": f"{font}-balanced-standard-ruled-black-icons",
+            "source": f"{template_id}/{font}/resume.tex",
+        }
+        for template_id in ("professional", "compact", "student")
+        for font in ("lato", "source-sans", "libertinus")
+    ]
+    manifest.append(
+        {
+            "template_id": "professional",
+            "combination_id": "lato-spacious-narrow-clean-teal-plain-contact",
+            "source": "professional/extra/resume.tex",
+        }
+    )
+
+    selected = _smoke_manifest(manifest)
+
+    assert len(selected) == 9
+    assert {
+        (item["template_id"], str(item["combination_id"]).split("-balanced", 1)[0])
+        for item in selected
+    } == {
+        (template_id, font)
+        for template_id in ("professional", "compact", "student")
+        for font in ("lato", "source-sans", "libertinus")
+    }

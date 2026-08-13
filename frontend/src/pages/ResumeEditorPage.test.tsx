@@ -26,6 +26,7 @@ const auth = vi.hoisted(() => ({
     resume_editor_available: true,
     flexible_resume_builder_available: false,
     resume_template_gallery_available: false,
+    resume_style_panel_available: false,
   },
   loading: false,
 }))
@@ -115,6 +116,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   auth.status.flexible_resume_builder_available = false
   auth.status.resume_template_gallery_available = false
+  auth.status.resume_style_panel_available = false
   window.localStorage.clear()
   window.sessionStorage.clear()
   vi.stubGlobal('URL', {
@@ -541,6 +543,135 @@ describe('ResumeEditorPage', () => {
     )
     expect(await screen.findByText('Saved')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
+  })
+
+  it('opts into bounded styles and preserves them when switching templates', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = true
+    const resume = flexibleDocument()
+    const presentation = professionalPresentation()
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation,
+      source_data: resume,
+      document: resume,
+    }))
+    mocks.saveManualResume.mockImplementation(
+      async (_resumeId, savedDocument, decisions, _version, savedPresentation) => editor({
+        resume_id: 'resume-1',
+        report_id: null,
+        version: 2,
+        template_version: 'compact-style-v1',
+        presentation: savedPresentation,
+        source_data: resume,
+        document: savedDocument,
+        decisions,
+      }),
+    )
+    renderPage('/resume/resume-1')
+
+    const defaultMode = await screen.findByRole('button', { name: 'Template default' })
+    const customMode = screen.getByRole('button', { name: 'Customize style' })
+    expect(defaultMode).toHaveAttribute('aria-pressed', 'true')
+    expect(customMode).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByLabelText('Font family')).not.toBeInTheDocument()
+
+    fireEvent.click(customMode)
+    fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'source-sans' } })
+    fireEvent.change(screen.getByLabelText('Density'), { target: { value: 'spacious' } })
+    fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'narrow' } })
+    fireEvent.change(screen.getByLabelText('Heading treatment'), { target: { value: 'clean' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show contact icons' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Compact template' }))
+
+    const expectedPresentation = {
+      template_id: 'compact',
+      style_options: {
+        style_revision: 'style-v1',
+        font_family: 'source-sans',
+        density: 'spacious',
+        margin: 'narrow',
+        heading_style: 'clean',
+        accent_color: 'teal',
+        contact_icons: false,
+      },
+    }
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
+      'resume-1',
+      expect.objectContaining({ schema_version: '2' }),
+      [],
+      expectedPresentation,
+      expect.any(AbortSignal),
+    ), { timeout: 2000 })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+
+    await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledOnce())
+    expect(mocks.saveManualResume.mock.calls[0][1]).toMatchObject(resume)
+    expect(mocks.saveManualResume.mock.calls[0][4]).toEqual(expectedPresentation)
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
+  })
+
+  it('resets a customized presentation to the immutable template default', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = true
+    const resume = flexibleDocument()
+    const presentation = professionalPresentation()
+    presentation.style_options = {
+      ...presentation.style_options,
+      style_revision: 'style-v1',
+      font_family: 'libertinus',
+      accent_color: 'navy',
+      contact_icons: false,
+    }
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'professional-style-v1',
+      presentation,
+      source_data: resume,
+      document: resume,
+    }))
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByRole('button', { name: 'Customize style' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to template default' }))
+
+    expect(screen.getByRole('button', { name: 'Template default' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByLabelText('Font family')).not.toBeInTheDocument()
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
+      'resume-1',
+      expect.objectContaining({ schema_version: '2' }),
+      [],
+      professionalPresentation(),
+      expect.any(AbortSignal),
+    ), { timeout: 2000 })
+  })
+
+  it('keeps style controls hidden until the style rollout is enabled', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = false
+    const resume = flexibleDocument()
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    }))
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByRole('button', { name: 'Professional template' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Customize style' })).not.toBeInTheDocument()
   })
 
   it('keeps Phase 2 controls hidden for an existing v2 resume when rollout is off', async () => {

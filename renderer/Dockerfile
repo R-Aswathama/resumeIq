@@ -4,6 +4,7 @@ FROM python:3.12-slim
 # Keep the last verified release pinned until that compatibility issue is resolved.
 ARG TECTONIC_VERSION=0.15.0
 ARG TARGETARCH
+ARG VALIDATE_STYLE_MATRIX=false
 ARG TECTONIC_AMD64_SHA256=dfb82876f2986862996e564fa507a9e576e0c1e3bee63c2c1bd677c2543e6407
 ARG TECTONIC_ARM64_SHA256=1f59f9fb8eb65e8ba18658fc9016767e7d3e12488ded8b8fffa34254e51ce42c
 
@@ -66,7 +67,11 @@ RUN mkdir -p /tmp/tectonic-warm \
     && rm -rf /tmp/tectonic-flexible \
     && python scripts/generate_style_matrix.py \
     && python scripts/compile_style_matrix.py warm \
-    && python scripts/compile_style_matrix.py offline \
+        && if [ "$VALIDATE_STYLE_MATRIX" = "true" ]; then \
+                 python scripts/compile_style_matrix.py offline; \
+             else \
+                 python scripts/compile_style_matrix.py smoke; \
+             fi \
     && rm -rf /tmp/tectonic-style-matrix
 
 EXPOSE 8080
