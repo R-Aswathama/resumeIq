@@ -205,6 +205,36 @@ describe('ResumeEditorPage', () => {
     expect(download).toBeDisabled()
   })
 
+  it('normalizes a bare contact link when the field loses focus', async () => {
+    const resume = document()
+    resume.contact.links = [
+      { id: 'linkedin', label: 'LinkedIn', url: 'www.linkedin.com/in/jane-doe' },
+    ]
+    mocks.getResumeDocument.mockResolvedValue(editor({
+      source_data: resume,
+      document: resume,
+    }))
+    renderPage()
+
+    const url = await screen.findByLabelText('Link URL')
+    expect(url).toHaveValue('www.linkedin.com/in/jane-doe')
+
+    fireEvent.blur(url)
+
+    expect(url).toHaveValue('https://www.linkedin.com/in/jane-doe')
+    await waitFor(() => expect(mocks.previewResumePdf).toHaveBeenLastCalledWith(
+      'report-1',
+      expect.objectContaining({
+        contact: expect.objectContaining({
+          links: [expect.objectContaining({ url: 'https://www.linkedin.com/in/jane-doe' })],
+        }),
+      }),
+      [],
+      undefined,
+      expect.any(AbortSignal),
+    ), { timeout: 2000 })
+  })
+
   it('keeps unfinished entries out of preview and blocks saving them', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()

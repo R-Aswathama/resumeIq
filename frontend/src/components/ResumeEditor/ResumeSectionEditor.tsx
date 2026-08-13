@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowDown, ArrowUp, Bold, Copy, Lightbulb, Plus, Trash2 } from 'lucide-react'
 import type { BuiltInEditorTab } from './types'
 import type { StructuredResume, StructuredResumeBullet, AnalysisResult } from '../../types'
+import { normalizeResumeUrl } from './resumeDraft'
 
 interface ResumeSectionEditorProps {
   activeTab: BuiltInEditorTab
@@ -83,6 +84,10 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
               }} />
               <input aria-label="Link URL" type="url" className={fieldClass} value={link.url} placeholder="https://linkedin.com/in/your-name" onChange={(event) => {
                 const next = copy(document); next.contact.links[index].url = event.target.value; onChange(next)
+              }} onBlur={(event) => {
+                const normalized = normalizeResumeUrl(event.target.value)
+                if (!normalized || normalized === event.target.value) return
+                const next = copy(document); next.contact.links[index].url = normalized; onChange(next)
               }} />
               <RemoveButton onClick={() => {
                 const next = copy(document); next.contact.links.splice(index, 1); onChange(next)
