@@ -28,6 +28,7 @@ export interface AuthStatus {
   enforcement_mode: 'disabled' | 'observe' | 'required'
   resume_editor_available: boolean
   flexible_resume_builder_available?: boolean
+  resume_template_gallery_available?: boolean
 }
 
 export interface FeedbackSubmission {

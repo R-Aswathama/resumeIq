@@ -195,6 +195,17 @@ def test_schema_version_one_rejects_flexible_section_fields():
         StructuredResume.model_validate(payload)
 
 
+def test_schema_version_one_rejects_presentation_metadata():
+    with pytest.raises(ValidationError, match="schema version 2"):
+        ResumeDocumentSaveRequest.model_validate(
+            {
+                "document": _resume_payload(),
+                "presentation": {"template_id": "compact"},
+                "base_version": 1,
+            }
+        )
+
+
 @pytest.mark.parametrize(
     ("mutation", "message"),
     [

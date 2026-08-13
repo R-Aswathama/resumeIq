@@ -58,6 +58,7 @@ async def render(payload: RenderRequest, request: Request) -> Response:
                 render_pdf,
                 payload.document,
                 payload.template_version,
+                payload.presentation,
             )
     except RendererError as exc:
         logger.warning("Resume render failed request_id=%s code=%s", request_id, exc.code)

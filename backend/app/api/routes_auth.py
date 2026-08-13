@@ -48,6 +48,11 @@ def auth_status() -> AuthStatusResponse:
         flexible_resume_builder_available=(
             resume_editor_available and settings.flexible_resume_builder_enabled
         ),
+        resume_template_gallery_available=(
+            resume_editor_available
+            and settings.flexible_resume_builder_enabled
+            and settings.resume_template_gallery_enabled
+        ),
     )
 
 

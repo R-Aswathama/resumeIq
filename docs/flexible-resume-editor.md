@@ -1,8 +1,8 @@
 # Flexible Resume Editor
 
 Phase 2 of issue #27 exposes the flexible content contract introduced in Phase 1.
-It remains separate from the template gallery and style controls planned for later
-phases.
+Phase 3 adds the template gallery on top of this contract, while style controls
+remain a separate later phase.
 
 ## User Workflow
 
@@ -27,8 +27,8 @@ phases.
 - Add education GPA, honors, coursework, and links.
 
 The editor keeps exact PDF preview and final download on the same v2 document and
-Professional presentation. Hidden sections remain stored but are omitted from
-rendering and job-guidance analysis.
+saved presentation. Hidden sections remain stored but are omitted from rendering
+and job-guidance analysis.
 
 ## Validation And Safety
 

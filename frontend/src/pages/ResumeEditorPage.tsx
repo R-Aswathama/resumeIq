@@ -20,6 +20,7 @@ import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
+import ResumeTemplateGallery from '../components/ResumeEditor/ResumeTemplateGallery'
 import type { EditorTab } from '../components/ResumeEditor/types'
 import { safeLocalFilename } from '../components/ResumeEditor/editorUtils'
 import {
@@ -30,6 +31,7 @@ import {
 import type {
   AnalysisResult,
   ResumeEditorDocument,
+  ResumePresentation,
   ResumeProposalDecision,
   ResumeSection,
   StructuredResume,
@@ -126,7 +128,7 @@ export default function ResumeEditorPage() {
           const synchronized = synchronizeResumeSectionOrder(loaded.document)
           setDraft(synchronized)
           setDecisions(loaded.decisions)
-          setSavedSignature(signature(synchronized, loaded.decisions))
+          setSavedSignature(signature(synchronized, loaded.decisions, loaded.presentation))
         }
       })
       .catch((caught: Error) => setLoadError(caught.message))
@@ -191,10 +193,15 @@ export default function ResumeEditorPage() {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
-  const currentSignature = draft ? signature(draft, decisions) : ''
+  const currentSignature = draft ? signature(draft, decisions, editor?.presentation) : ''
   const dirty = Boolean(draft && currentSignature !== savedSignature)
   const flexibleControlsEnabled = Boolean(
     status?.flexible_resume_builder_available && draft?.schema_version === '2',
+  )
+  const templateGalleryEnabled = Boolean(
+    status?.resume_template_gallery_available
+    && draft?.schema_version === '2'
+    && editor?.presentation,
   )
   const tabs = flexibleControlsEnabled
     ? [...BASE_TABS, { id: 'sections' as const, label: 'Sections' }]
@@ -245,7 +252,7 @@ export default function ResumeEditorPage() {
                 const synchronized = synchronizeResumeSectionOrder(loaded.document)
                 setDraft(synchronized)
                 setDecisions(loaded.decisions)
-                setSavedSignature(signature(synchronized, loaded.decisions))
+                setSavedSignature(signature(synchronized, loaded.decisions, loaded.presentation))
               }
             })
             .catch((caught: Error) => setSourceError(caught.message))
@@ -300,7 +307,9 @@ export default function ResumeEditorPage() {
       setEditor(saved)
       if (saved.document) setDraft(saved.document)
       setDecisions(saved.decisions)
-      if (saved.document) setSavedSignature(signature(saved.document, saved.decisions))
+      if (saved.document) {
+        setSavedSignature(signature(saved.document, saved.decisions, saved.presentation))
+      }
       setSaveStatus('saved')
       setDownloaded(false)
     } catch (caught) {
@@ -374,6 +383,20 @@ export default function ResumeEditorPage() {
     setAttested(false)
   }
 
+  function changeTemplate(templateId: ResumePresentation['template_id']) {
+    setEditor((current) => {
+      if (!current?.presentation || current.presentation.template_id === templateId) return current
+      return {
+        ...current,
+        presentation: { ...current.presentation, template_id: templateId },
+      }
+    })
+    setError(null)
+    setSaveStatus('idle')
+    setDownloaded(false)
+    setAttested(false)
+  }
+
   async function enableFlexibleEditing() {
     if (!editor?.resume_id || upgradeStatus === 'upgrading') return
     setUpgradeStatus('upgrading')
@@ -383,7 +406,7 @@ export default function ResumeEditorPage() {
       setEditor(upgraded)
       if (upgraded.document) {
         setDraft(upgraded.document)
-        setSavedSignature(signature(upgraded.document, upgraded.decisions))
+        setSavedSignature(signature(upgraded.document, upgraded.decisions, upgraded.presentation))
       }
       setDecisions(upgraded.decisions)
       setSaveStatus('saved')
@@ -466,6 +489,12 @@ export default function ResumeEditorPage() {
           <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
         </div>
         <section className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-5 lg:grid`}>
+          {templateGalleryEnabled && editor.presentation && (
+            <ResumeTemplateGallery
+              selected={editor.presentation.template_id}
+              onSelect={changeTemplate}
+            />
+          )}
           <div className="flex items-center justify-between gap-4 text-sm">
             <span className="font-semibold text-slate-900">Guided resume setup</span>
             <span className="text-slate-500">Step {activeTabIndex + 1} of {tabs.length}</span>
@@ -539,8 +568,12 @@ export default function ResumeEditorPage() {
   )
 }
 
-function signature(document: StructuredResume, decisions: ResumeProposalDecision[]): string {
-  return JSON.stringify(canonicalize({ document, decisions }))
+function signature(
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+  presentation?: ResumePresentation | null,
+): string {
+  return JSON.stringify(canonicalize({ document, decisions, presentation: presentation ?? null }))
 }
 
 function documentSignature(document: StructuredResume): string {

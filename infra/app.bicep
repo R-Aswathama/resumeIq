@@ -30,6 +30,9 @@ param resumeEditorEnabled bool = false
 @description('Expose flexible resume controls after their staged test rollout.')
 param flexibleResumeBuilderEnabled bool = false
 
+@description('Expose the ATS-safe template gallery after its staged test rollout.')
+param resumeTemplateGalleryEnabled bool = false
+
 @description('Name of the EXISTING Azure OpenAI account to grant access to.')
 param openAiAccountName string
 
@@ -351,6 +354,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'AZURE_OPENAI_DEPLOYMENT', value: openAiDeploymentName }
             { name: 'RESUME_EDITOR_ENABLED', value: string(effectiveResumeEditorEnabled) }
             { name: 'FLEXIBLE_RESUME_BUILDER_ENABLED', value: string(effectiveResumeEditorEnabled && flexibleResumeBuilderEnabled) }
+            { name: 'RESUME_TEMPLATE_GALLERY_ENABLED', value: string(effectiveResumeEditorEnabled && flexibleResumeBuilderEnabled && resumeTemplateGalleryEnabled) }
             { name: 'RESUME_RENDERER_URL', value: resumeRendererEnabled ? 'https://${rendererName}.internal.${managedEnv.properties.defaultDomain}' : '' }
             { name: 'RESUME_RENDERER_TIMEOUT_SECONDS', value: '25' }
             ...databaseEnvironment

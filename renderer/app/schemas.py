@@ -17,7 +17,12 @@ CustomSectionId = Annotated[
 ]
 ShortText = Annotated[str, Field(min_length=1, max_length=200)]
 BodyText = Annotated[str, Field(min_length=1, max_length=2000)]
-TemplateVersion: TypeAlias = Literal["standard-v1", "standard-v2"]
+TemplateVersion: TypeAlias = Literal[
+    "standard-v1",
+    "standard-v2",
+    "compact-v1",
+    "student-v1",
+]
 TemplateId: TypeAlias = Literal["professional", "compact", "student"]
 
 
@@ -265,13 +270,21 @@ class RenderRequest(StrictRendererModel):
     def validate_supported_presentation(self) -> "RenderRequest":
         if self.document.schema_version == "2" and self.presentation is None:
             raise ValueError("flexible resume documents require a presentation")
+        if self.document.schema_version == "1" and self.presentation is not None:
+            raise ValueError("resume presentation requires schema version 2")
         if self.presentation is None:
+            if self.template_version not in ("standard-v1", "standard-v2"):
+                raise ValueError("unsupported resume presentation")
             return self
         default = ResumePresentation(template_id="professional")
+        expected_version = {
+            "professional": "standard-v2",
+            "compact": "compact-v1",
+            "student": "student-v1",
+        }[self.presentation.template_id]
         if (
-            self.presentation.template_id != "professional"
-            or self.presentation.style_options != default.style_options
-            or self.template_version != "standard-v2"
+            self.presentation.style_options != default.style_options
+            or self.template_version != expected_version
         ):
             raise ValueError("unsupported resume presentation")
         return self

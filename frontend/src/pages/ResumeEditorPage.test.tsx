@@ -25,6 +25,7 @@ const auth = vi.hoisted(() => ({
     enforcement_mode: 'observe' as const,
     resume_editor_available: true,
     flexible_resume_builder_available: false,
+    resume_template_gallery_available: false,
   },
   loading: false,
 }))
@@ -113,6 +114,7 @@ function renderPage(path = '/report/report-1/resume') {
 beforeEach(() => {
   vi.clearAllMocks()
   auth.status.flexible_resume_builder_available = false
+  auth.status.resume_template_gallery_available = false
   window.localStorage.clear()
   window.sessionStorage.clear()
   vi.stubGlobal('URL', {
@@ -451,6 +453,64 @@ describe('ResumeEditorPage', () => {
       presentation,
       expect.any(AbortSignal),
     ))
+  })
+
+  it('previews and saves a template choice without changing resume content', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    const resume = flexibleDocument()
+    const presentation = professionalPresentation()
+    const loaded = editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation,
+      source_data: resume,
+      document: resume,
+    })
+    mocks.getManualResume.mockResolvedValue(loaded)
+    mocks.saveManualResume.mockImplementation(
+      async (_resumeId, savedDocument, decisions, _version, savedPresentation) => editor({
+        resume_id: 'resume-1',
+        report_id: null,
+        version: 2,
+        template_version: 'standard-v2',
+        presentation: savedPresentation,
+        source_data: resume,
+        document: savedDocument,
+        decisions,
+      }),
+    )
+    renderPage('/resume/resume-1')
+
+    const professional = await screen.findByRole('button', { name: 'Professional template' })
+    const compact = screen.getByRole('button', { name: 'Compact template' })
+    expect(professional).toHaveAttribute('aria-pressed', 'true')
+    expect(compact).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(compact)
+
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save to account' })).toBeEnabled()
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
+      'resume-1',
+      expect.objectContaining({ schema_version: '2' }),
+      [],
+      expect.objectContaining({ template_id: 'compact' }),
+      expect.any(AbortSignal),
+    ), { timeout: 2000 })
+    const previewCalls = mocks.previewManualResumePdf.mock.calls
+    expect(previewCalls[previewCalls.length - 1][1]).toMatchObject(resume)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+
+    await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledOnce())
+    expect(mocks.saveManualResume.mock.calls[0][1]).toMatchObject(resume)
+    expect(mocks.saveManualResume.mock.calls[0][4]).toEqual(
+      expect.objectContaining({ template_id: 'compact' }),
+    )
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
   })
 
   it('keeps Phase 2 controls hidden for an existing v2 resume when rollout is off', async () => {

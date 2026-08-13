@@ -54,10 +54,15 @@ RUN mkdir -p /tmp/tectonic-warm \
     && tectonic --untrusted --only-cached --outdir /tmp/tectonic-v2 /tmp/tectonic-v2/resume.tex \
     && test -s /tmp/tectonic-v2/resume.pdf \
     && rm -rf /tmp/tectonic-v2 \
-    && mkdir -p /tmp/tectonic-flexible \
     && python scripts/generate_flexible_fixture.py \
-    && tectonic --untrusted --only-cached --outdir /tmp/tectonic-flexible /tmp/tectonic-flexible/resume.tex \
-    && test -s /tmp/tectonic-flexible/resume.pdf \
+        && for template in professional compact student; do \
+            tectonic --untrusted --outdir "/tmp/tectonic-flexible/$template" "/tmp/tectonic-flexible/$template/resume.tex" || exit 1; \
+          done \
+        && find /tmp/tectonic-flexible -type f ! -name resume.tex -delete \
+        && for template in professional compact student; do \
+            tectonic --untrusted --only-cached --outdir "/tmp/tectonic-flexible/$template" "/tmp/tectonic-flexible/$template/resume.tex" || exit 1; \
+            test -s "/tmp/tectonic-flexible/$template/resume.pdf" || exit 1; \
+             done \
     && rm -rf /tmp/tectonic-flexible
 
 EXPOSE 8080

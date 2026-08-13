@@ -80,6 +80,21 @@ def _require_flexible_resume_builder(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
 
 
+def _require_resume_template_gallery(
+    payload: ResumeDocumentSaveRequest | ResumePreviewRequest | ResumeRenderRequest,
+    stored: ResumeDocument | None,
+) -> None:
+    presentation = payload.presentation
+    if (
+        presentation is None
+        or presentation.template_id == "professional"
+        or settings.resume_template_gallery_enabled
+        or (stored is not None and stored.template_id == presentation.template_id)
+    ):
+        return
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+
+
 def _resume_document(db: Session, report_id: str, user_id: str) -> ResumeDocument | None:
     return (
         db.query(ResumeDocument)
@@ -578,6 +593,7 @@ def _save_or_http_error(
     payload: ResumeDocumentSaveRequest,
 ) -> ResumeDocument:
     _require_flexible_resume_builder(payload, stored)
+    _require_resume_template_gallery(payload, stored)
     try:
         updated = save_resume_document(db, stored, payload)
         db.commit()
@@ -670,6 +686,7 @@ def _validated_render_document(
     _owned_report_or_404(db, report_id, context.user.id)
     stored = _resume_document(db, report_id, context.user.id)
     _require_flexible_resume_builder(payload, stored)
+    _require_resume_template_gallery(payload, stored)
     try:
         return validate_render_request(stored, payload)
     except ResumeSourceRequiredError as exc:
@@ -699,6 +716,7 @@ def _validated_standalone_render_document(
     require_csrf(request, context)
     stored = _standalone_resume_or_404(db, resume_id, context.user.id)
     _require_flexible_resume_builder(payload, stored)
+    _require_resume_template_gallery(payload, stored)
     try:
         return validate_render_request(stored, payload)
     except ResumeProposalDecisionError as exc:

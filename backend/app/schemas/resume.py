@@ -18,7 +18,12 @@ CustomSectionId = Annotated[
 ]
 ShortText = Annotated[str, Field(min_length=1, max_length=200)]
 BodyText = Annotated[str, Field(min_length=1, max_length=2000)]
-ResumeTemplateVersion: TypeAlias = Literal["standard-v1", "standard-v2"]
+ResumeTemplateVersion: TypeAlias = Literal[
+    "standard-v1",
+    "standard-v2",
+    "compact-v1",
+    "student-v1",
+]
 ResumeTemplateId: TypeAlias = Literal["professional", "compact", "student"]
 ResumeFontFamily: TypeAlias = Literal["lato", "source-sans", "libertinus"]
 ResumeDensity: TypeAlias = Literal["compact", "balanced", "spacious"]
@@ -394,11 +399,23 @@ class ResumeDocumentSaveRequest(StrictResumeModel):
     # confirmation on every save. PDF downloads still require confirmation.
     truthfulness_confirmed: Literal[True] | None = None
 
+    @model_validator(mode="after")
+    def require_flexible_document_for_presentation(self) -> "ResumeDocumentSaveRequest":
+        if self.document.schema_version == "1" and self.presentation is not None:
+            raise ValueError("resume presentation requires schema version 2")
+        return self
+
 
 class ResumePreviewRequest(StrictResumeModel):
     document: StructuredResume
     presentation: ResumePresentation | None = None
     decisions: list[ResumeProposalDecision] = Field(default_factory=list, max_length=200)
+
+    @model_validator(mode="after")
+    def require_flexible_document_for_presentation(self) -> "ResumePreviewRequest":
+        if self.document.schema_version == "1" and self.presentation is not None:
+            raise ValueError("resume presentation requires schema version 2")
+        return self
 
 
 class ResumeRenderRequest(ResumePreviewRequest):

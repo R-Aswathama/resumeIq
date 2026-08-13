@@ -20,6 +20,25 @@ def _payload() -> dict:
     }
 
 
+def _flexible_payload() -> dict:
+    payload = _payload()
+    payload["document"].update(
+        {
+            "schema_version": "2",
+            "custom_sections": [],
+            "section_layout": [
+                {"section_id": "summary", "section_type": "summary", "title": "Summary"},
+                {"section_id": "education", "section_type": "education", "title": "Education"},
+                {"section_id": "experience", "section_type": "experience", "title": "Experience"},
+                {"section_id": "projects", "section_type": "projects", "title": "Projects"},
+                {"section_id": "achievements", "section_type": "achievements", "title": "Achievements"},
+                {"section_id": "skills", "section_type": "skills", "title": "Skills"},
+            ],
+        }
+    )
+    return payload
+
+
 def test_health_contains_no_runtime_or_candidate_data():
     response = client.get("/health")
 
@@ -34,9 +53,10 @@ def test_health_contains_no_runtime_or_candidate_data():
 def test_render_returns_pdf_and_safe_metadata(monkeypatch):
     seen = {}
 
-    def fake_render(document, template_version):
+    def fake_render(document, template_version, presentation):
         seen["name"] = document.contact.full_name
         seen["template_version"] = template_version
+        seen["presentation"] = presentation
         return RenderedPdf(content=b"%PDF-test", page_count=2, duration_ms=12)
 
     monkeypatch.setattr(
@@ -50,7 +70,11 @@ def test_render_returns_pdf_and_safe_metadata(monkeypatch):
     response = client.post("/render", json=payload, headers={"X-Request-ID": "request-123"})
 
     assert response.status_code == 200
-    assert seen == {"name": "Jane Doe", "template_version": "standard-v2"}
+    assert seen == {
+        "name": "Jane Doe",
+        "template_version": "standard-v2",
+        "presentation": None,
+    }
     assert response.content == b"%PDF-test"
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["cache-control"] == "no-store"
@@ -64,11 +88,11 @@ def test_render_returns_validated_presentation_metadata(monkeypatch):
     monkeypatch.setattr(
         renderer_main,
         "render_pdf",
-        lambda _document, _template_version: RenderedPdf(
+        lambda _document, _template_version, _presentation: RenderedPdf(
             content=b"%PDF-test", page_count=1, duration_ms=5
         ),
     )
-    payload = _payload()
+    payload = _flexible_payload()
     payload.update(
         {
             "template_version": "standard-v2",
@@ -83,7 +107,7 @@ def test_render_returns_validated_presentation_metadata(monkeypatch):
 
 
 def test_render_maps_compiler_errors_without_compiler_output(monkeypatch):
-    def fail(_document, _template_version):
+    def fail(_document, _template_version, _presentation):
         raise RendererError("compile_failed", "The resume could not be rendered.", 422)
 
     monkeypatch.setattr(renderer_main, "render_pdf", fail)

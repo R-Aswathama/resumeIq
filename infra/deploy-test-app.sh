@@ -64,8 +64,9 @@ RESUME_RENDERER_ENABLED="${RESUME_RENDERER_ENABLED:-$(read_parameter "$PARAMETER
 RESUME_RENDERER_IMAGE_NAME="${RESUME_RENDERER_IMAGE_NAME:-$(read_parameter "$PARAMETERS_FILE" resumeRendererImageName)}"
 RESUME_EDITOR_ENABLED="${RESUME_EDITOR_ENABLED:-$(read_parameter "$PARAMETERS_FILE" resumeEditorEnabled)}"
 FLEXIBLE_RESUME_BUILDER_ENABLED="${FLEXIBLE_RESUME_BUILDER_ENABLED:-$(read_parameter "$PARAMETERS_FILE" flexibleResumeBuilderEnabled)}"
+RESUME_TEMPLATE_GALLERY_ENABLED="${RESUME_TEMPLATE_GALLERY_ENABLED:-$(read_parameter "$PARAMETERS_FILE" resumeTemplateGalleryEnabled)}"
 
-for value in "$RESUME_RENDERER_ENABLED" "$RESUME_EDITOR_ENABLED" "$FLEXIBLE_RESUME_BUILDER_ENABLED"; do
+for value in "$RESUME_RENDERER_ENABLED" "$RESUME_EDITOR_ENABLED" "$FLEXIBLE_RESUME_BUILDER_ENABLED" "$RESUME_TEMPLATE_GALLERY_ENABLED"; do
   if [[ "$value" != "true" && "$value" != "false" ]]; then
     echo "Resume feature flags must be true or false." >&2
     exit 1
@@ -77,6 +78,10 @@ if [[ "$RESUME_EDITOR_ENABLED" == "true" && "$RESUME_RENDERER_ENABLED" != "true"
 fi
 if [[ "$FLEXIBLE_RESUME_BUILDER_ENABLED" == "true" && "$RESUME_EDITOR_ENABLED" != "true" ]]; then
   echo "FLEXIBLE_RESUME_BUILDER_ENABLED=true requires RESUME_EDITOR_ENABLED=true." >&2
+  exit 1
+fi
+if [[ "$RESUME_TEMPLATE_GALLERY_ENABLED" == "true" && "$FLEXIBLE_RESUME_BUILDER_ENABLED" != "true" ]]; then
+  echo "RESUME_TEMPLATE_GALLERY_ENABLED=true requires FLEXIBLE_RESUME_BUILDER_ENABLED=true." >&2
   exit 1
 fi
 if [[ "$RESUME_RENDERER_ENABLED" == "true" && "$RESUME_RENDERER_IMAGE_NAME" == "resumeiq-renderer:disabled" ]]; then
@@ -177,6 +182,7 @@ DEPLOY_COMMAND=(
     "resumeRendererImageName=$RESUME_RENDERER_IMAGE_NAME"
     "resumeEditorEnabled=$RESUME_EDITOR_ENABLED"
     "flexibleResumeBuilderEnabled=$FLEXIBLE_RESUME_BUILDER_ENABLED"
+    "resumeTemplateGalleryEnabled=$RESUME_TEMPLATE_GALLERY_ENABLED"
 )
 
 if [[ "$DEPLOYMENT_MODE" == "what-if" ]]; then

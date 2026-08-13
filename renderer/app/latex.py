@@ -5,13 +5,26 @@ import re
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-from app.schemas import ResumeSection, ResumeSectionType, StructuredResume, TemplateVersion
+from app.schemas import (
+    ResumePresentation,
+    ResumeSection,
+    ResumeSectionType,
+    StructuredResume,
+    TemplateVersion,
+)
 
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
 TEMPLATE_PATHS: dict[TemplateVersion, Path] = {
     "standard-v1": TEMPLATE_DIR / "standard-v1.tex",
     "standard-v2": TEMPLATE_DIR / "standard-v2.tex",
+    "compact-v1": TEMPLATE_DIR / "compact-v1.tex",
+    "student-v1": TEMPLATE_DIR / "student-v1.tex",
+}
+PRESENTATION_TEMPLATE_PATHS: dict[tuple[TemplateVersion, str], Path] = {
+    ("standard-v2", "professional"): TEMPLATE_DIR / "standard-v2.tex",
+    ("compact-v1", "compact"): TEMPLATE_DIR / "compact-v1.tex",
+    ("student-v1", "student"): TEMPLATE_DIR / "student-v1.tex",
 }
 
 _LATEX_ESCAPES = {
@@ -50,8 +63,18 @@ def escape_latex_url(value: str) -> str:
 def build_latex(
     document: StructuredResume,
     template_version: TemplateVersion = "standard-v1",
+    presentation: ResumePresentation | None = None,
 ) -> str:
-    template = TEMPLATE_PATHS[template_version].read_text(encoding="utf-8")
+    if presentation is None:
+        template_path = TEMPLATE_PATHS[template_version]
+    else:
+        try:
+            template_path = PRESENTATION_TEMPLATE_PATHS[
+                (template_version, presentation.template_id)
+            ]
+        except KeyError as exc:
+            raise ValueError("unsupported resume presentation") from exc
+    template = template_path.read_text(encoding="utf-8")
     if document.schema_version == "2":
         body = _flexible_sections(document)
         return template.replace("%%RESUME_HEADER%%", _header(document)).replace("%%RESUME_SECTIONS%%", body)
