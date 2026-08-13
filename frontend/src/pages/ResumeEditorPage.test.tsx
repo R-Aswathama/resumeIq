@@ -660,7 +660,19 @@ describe('ResumeEditorPage', () => {
   })
 
   it('analyzes a job link and routes guidance to the right manual editor section', async () => {
-    mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1', report_id: null }))
+    const resume = document()
+    resume.experience = [{
+      id: 'experience-1',
+      organization: 'Example Corp',
+      title: 'Software Engineer',
+      bullets: [{ id: 'experience-bullet-1', text: 'Built backend services.' }],
+    }]
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      source_data: resume,
+      document: resume,
+    }))
     mocks.getManualResumeJobGuidance.mockResolvedValue({
       candidate_name: 'Jane Doe',
       target_company: 'Example Corp',
@@ -677,7 +689,11 @@ describe('ResumeEditorPage', () => {
       strengths: ['Python'],
       missing_skills: ['Kubernetes', 'PostgreSQL'],
       missing_projects: [],
-      bullet_improvements: [],
+      bullet_improvements: [{
+        original: 'Built backend services.',
+        improved: 'Built backend services supporting 20,000 monthly requests.',
+        reason: 'Add measurable scope only after verifying the number.',
+      }],
       resume_additions: [{
         section: 'Skills',
         add: 'Add Kubernetes only if you have used it.',
@@ -705,15 +721,22 @@ describe('ResumeEditorPage', () => {
     ))
     expect(await screen.findByText('62%')).toBeInTheDocument()
     expect(screen.getByText('Backend Engineer · Example Corp')).toBeInTheDocument()
-    
-    // Close the tailoring modal by clicking the Close button in the modal
-    const closeButtons = screen.getAllByRole('button', { name: 'Close' })
-    fireEvent.click(closeButtons[closeButtons.length - 1])
 
-    // Navigate to Skills section and verify inline suggestions appear
-    fireEvent.click(screen.getByRole('button', { name: 'Skills' }))
+    const dialog = screen.getByRole('dialog', { name: 'Tailor resume to a job' })
+    expect(within(dialog).getByRole('button', { name: 'Review Experience suggestions' })).toHaveTextContent('1')
+    expect(within(dialog).getByRole('button', { name: 'Review Skills suggestions' })).toHaveTextContent('3')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Review Experience suggestions' }))
+
+    expect(screen.getByText('Built backend services supporting 20,000 monthly requests.')).toBeInTheDocument()
+    expect(screen.getByText('Add measurable scope only after verifying the number.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Experience, 1 ATS suggestion' })).toHaveTextContent('1')
+    expect(screen.getByRole('button', { name: 'Skills, 3 ATS suggestions' })).toHaveTextContent('3')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skills, 3 ATS suggestions' }))
     expect(screen.getByText('Add Kubernetes only if you have used it.')).toBeInTheDocument()
+    expect(screen.getByText('Skills to add if truthful:')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Skills' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Tailor this resume to a job' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Tailor resume to a job' })).not.toBeInTheDocument()
   })
 })

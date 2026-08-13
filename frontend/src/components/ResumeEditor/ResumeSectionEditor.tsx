@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Bold, Copy, Lightbulb, Plus, Trash2 } from 'lucide-
 import type { BuiltInEditorTab } from './types'
 import type { StructuredResume, StructuredResumeBullet, AnalysisResult } from '../../types'
 import { normalizeResumeUrl } from './resumeDraft'
+import { getResumeSectionGuidance } from './resumeGuidance'
 
 interface ResumeSectionEditorProps {
   activeTab: BuiltInEditorTab
@@ -10,28 +11,6 @@ interface ResumeSectionEditorProps {
   onChange: (document: StructuredResume) => void
   guidance?: AnalysisResult | null
   flexible?: boolean
-}
-
-function getSuggestionsForSection(guidance: AnalysisResult | undefined | null, section: BuiltInEditorTab) {
-  if (!guidance) return { additions: [], missing_skills: false }
-  
-  const sectionMap: Record<BuiltInEditorTab, string> = {
-    contact: 'contact',
-    summary: 'summary',
-    experience: 'experience',
-    projects: 'projects',
-    education: 'education',
-    achievements: 'achievements',
-    skills: 'skills',
-  }
-  
-  const sectionName = sectionMap[section]
-  const additions = guidance.resume_additions.filter(
-    (add) => add.section.toLowerCase() === sectionName
-  )
-  const missing_skills = section === 'skills' && guidance.missing_skills.length > 0
-  
-  return { additions, missing_skills }
 }
 
 function id(prefix: string): string {
@@ -50,7 +29,10 @@ function text(value: string | null | undefined): string {
 const fieldClass = 'input'
 
 export default function ResumeSectionEditor({ activeTab, document, onChange, guidance, flexible = false }: ResumeSectionEditorProps) {
-  const { additions, missing_skills } = getSuggestionsForSection(guidance, activeTab)
+  const sectionGuidance = getResumeSectionGuidance(guidance, document, activeTab)
+  const suggestionPanel = sectionGuidance.count > 0 ? (
+    <SectionSuggestions {...sectionGuidance} />
+  ) : null
   
   if (activeTab === 'contact') {
     const updateContact = (field: 'full_name' | 'email' | 'phone' | 'location', value: string) => {
@@ -62,6 +44,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
     return (
       <div className="grid gap-5">
         <h2 className="text-lg font-semibold text-slate-900">Contact</h2>
+        {suggestionPanel}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Full name" value={document.contact.full_name} onChange={(value) => updateContact('full_name', value)} />
           <Field label="Professional email" type="email" placeholder="name@example.com" value={text(document.contact.email)} onChange={(value) => updateContact('email', value)} />
@@ -102,7 +85,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
   if (activeTab === 'summary') {
     return (
       <div className="grid gap-4">
-        {additions.length > 0 && <SectionSuggestions suggestions={additions} />}
+        {suggestionPanel}
         <label>
           <span className="label">Professional summary</span>
           <textarea className="input min-h-44 resize-y" value={text(document.summary)} onChange={(event) => {
@@ -116,7 +99,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
   if (activeTab === 'experience') {
     return (
       <div className="grid gap-4">
-        {additions.length > 0 && <SectionSuggestions suggestions={additions} />}
+        {suggestionPanel}
         <Entries title="Experience" addLabel="Add experience" onAdd={() => {
           const next = copy(document)
           next.experience.push({ id: id('experience'), organization: '', title: '', title_bold: false, bullets: [] })
@@ -172,7 +155,9 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
 
   if (activeTab === 'education') {
     return (
-      <Entries title="Education" addLabel="Add education" onAdd={() => {
+      <div className="grid gap-4">
+        {suggestionPanel}
+        <Entries title="Education" addLabel="Add education" onAdd={() => {
         const next = copy(document)
         next.education.push({ id: id('education'), institution: '', credential: '', details: [] })
         onChange(next)
@@ -224,13 +209,16 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
             }} />
           </Entry>
         ))}
-      </Entries>
+        </Entries>
+      </div>
     )
   }
 
   if (activeTab === 'projects') {
     return (
-      <Entries title="Projects" addLabel="Add project" onAdd={() => {
+      <div className="grid gap-4">
+        {suggestionPanel}
+        <Entries title="Projects" addLabel="Add project" onAdd={() => {
         const next = copy(document)
         next.projects.push({ id: id('project'), name: '', summary: null, links: [], technologies: [], bullets: [] })
         onChange(next)
@@ -300,13 +288,16 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
             }} />
           </Entry>
         ))}
-      </Entries>
+        </Entries>
+      </div>
     )
   }
 
   if (activeTab === 'achievements') {
     return (
-      <Entries title="Achievements" addLabel="Add achievement" onAdd={() => {
+      <div className="grid gap-4">
+        {suggestionPanel}
+        <Entries title="Achievements" addLabel="Add achievement" onAdd={() => {
         const next = copy(document); next.achievements.push({ id: id('achievement'), text: '' }); onChange(next)
       }}>
         {document.achievements.map((entry, index) => (
@@ -325,18 +316,14 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
             </div>
           </div>
         ))}
-      </Entries>
+        </Entries>
+      </div>
     )
   }
 
   return (
     <div className="grid gap-4">
-      {(additions.length > 0 || missing_skills) && (
-        <SectionSuggestions 
-          suggestions={additions} 
-          missing_skills={missing_skills ? guidance?.missing_skills : undefined}
-        />
-      )}
+      {suggestionPanel}
       <Entries title="Skills" addLabel="Add skill group" onAdd={() => {
         const next = copy(document); next.skills.push({ id: id('skill-group'), label: '', skills: [] }); onChange(next)
       }}>
@@ -363,38 +350,50 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
   )
 }
 
-function SectionSuggestions({ suggestions, missing_skills }: { suggestions: Array<{ section: string; add: string; reason: string }>; missing_skills?: string[] }) {
-  const [open, setOpen] = useState(false)
-  
-  if (suggestions.length === 0 && (!missing_skills || missing_skills.length === 0)) {
-    return null
-  }
-  
+function SectionSuggestions({ additions, bulletImprovements, missingSkills, missingProjects, count }: ReturnType<typeof getResumeSectionGuidance>) {
+  const [open, setOpen] = useState(true)
+
   return (
-    <details className="rounded-lg border border-amber-200 bg-amber-50 p-4" open={open}>
-      <summary 
+    <details className="rounded-lg border border-amber-200 bg-amber-50 p-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary
         className="cursor-pointer select-none font-semibold text-amber-900 hover:text-amber-950"
-        onClick={() => setOpen(!open)}
       >
-        <span className="inline-flex items-center gap-2"><Lightbulb className="h-4 w-4" aria-hidden="true" /> {suggestions.length + (missing_skills?.length || 0)} suggestion{suggestions.length + (missing_skills?.length || 0) === 1 ? '' : 's'} for this section</span>
+        <span className="inline-flex items-center gap-2"><Lightbulb className="h-4 w-4" aria-hidden="true" /> {count} ATS suggestion{count === 1 ? '' : 's'} for this section</span>
       </summary>
       <div className="mt-3 space-y-3 border-t border-amber-200 pt-3">
-        {suggestions.map((suggestion, idx) => (
+        <p className="text-xs leading-5 text-amber-800">Review these ideas, then edit the fields below only when the details are accurate.</p>
+        {additions.map((suggestion, idx) => (
           <div key={idx} className="text-sm">
             <p className="font-medium text-amber-900">{suggestion.add}</p>
             <p className="mt-1 text-amber-800">{suggestion.reason}</p>
           </div>
         ))}
-        {missing_skills && missing_skills.length > 0 && (
+        {bulletImprovements.map((improvement) => (
+          <div key={`${improvement.original}-${improvement.improved}`} className="border-t border-amber-200 pt-3 text-sm">
+            <p className="text-xs font-semibold uppercase text-amber-800">Suggested bullet rewrite</p>
+            <p className="mt-2 text-amber-800 line-through decoration-rose-400">{improvement.original}</p>
+            <p className="mt-2 font-medium text-amber-950">{improvement.improved}</p>
+            {improvement.reason && <p className="mt-1 text-amber-800">{improvement.reason}</p>}
+          </div>
+        ))}
+        {missingSkills.length > 0 && (
           <div>
             <p className="font-medium text-amber-900">Skills to add if truthful:</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {missing_skills.map((skill) => (
+              {missingSkills.map((skill) => (
                 <span key={skill} className="rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-medium text-amber-900">
                   {skill}
                 </span>
               ))}
             </div>
+          </div>
+        )}
+        {missingProjects.length > 0 && (
+          <div>
+            <p className="font-medium text-amber-900">Projects to consider:</p>
+            <ul className="mt-2 grid gap-2 text-sm text-amber-900">
+              {missingProjects.map((project) => <li key={project}>• {project}</li>)}
+            </ul>
           </div>
         )}
       </div>

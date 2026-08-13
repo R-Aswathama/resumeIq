@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest'
+import type { AnalysisResult, StructuredResume } from '../../types'
+import { getResumeSectionGuidance } from './resumeGuidance'
+
+function document(): StructuredResume {
+  return {
+    schema_version: '1',
+    contact: { full_name: 'Jane Doe', links: [] },
+    summary: 'Backend engineer building reliable systems.',
+    education: [{
+      id: 'education-1',
+      institution: 'Example University',
+      credential: 'B.S. Computer Science',
+      details: [{ id: 'education-detail-1', text: 'Completed distributed systems coursework.' }],
+    }],
+    experience: [{
+      id: 'experience-1',
+      organization: 'Example Corp',
+      title: 'Software Engineer',
+      bullets: [{ id: 'experience-bullet-1', text: 'Built backend services.' }],
+    }],
+    projects: [{
+      id: 'project-1',
+      name: 'Campus Planner',
+      summary: 'Created a scheduling application.',
+      links: [],
+      technologies: ['React'],
+      bullets: [{ id: 'project-bullet-1', text: 'Deployed the application.' }],
+    }],
+    achievements: [{ id: 'achievement-1', text: 'Won a regional hackathon.' }],
+    skills: [{ id: 'skills-1', label: 'Languages', skills: ['Python'] }],
+    section_order: ['summary', 'experience', 'projects', 'education', 'achievements', 'skills'],
+  }
+}
+
+function guidance(): AnalysisResult {
+  return {
+    resume_score: 70,
+    ats_score: 65,
+    experience_match: 66,
+    overall_match: 65,
+    interview_probability: 60,
+    interview_risk: 'Medium',
+    referral_ready: false,
+    referral_recommendation: 'Not Yet',
+    referral_reason: 'Add stronger evidence.',
+    strengths: ['Python'],
+    missing_skills: ['Kubernetes'],
+    missing_projects: ['Build a queue-backed API project.'],
+    bullet_improvements: [
+      {
+        original: '• Built   backend services.',
+        improved: 'Built backend services handling verified production traffic.',
+      },
+      {
+        original: 'Created a scheduling application.',
+        improved: 'Created a scheduling application used by verified campus groups.',
+      },
+      {
+        original: 'Completed distributed systems coursework.',
+        improved: 'Completed distributed systems coursework with a consensus-system project.',
+      },
+      {
+        original: 'Won a regional hackathon.',
+        improved: 'Won a regional hackathon among a verified number of teams.',
+      },
+      {
+        original: 'This text is no longer in the draft.',
+        improved: 'This rewrite must not be routed to an unrelated section.',
+      },
+    ],
+    resume_additions: [
+      { section: 'Summary', add: 'Name the target backend role.', reason: 'Clarifies focus.' },
+      { section: 'Education', add: 'Add relevant coursework.', reason: 'Supports the role.' },
+      { section: 'Projects', add: 'Add a deployed project link.', reason: 'Shows evidence.' },
+    ],
+    roadmap: [],
+    interview_questions: [],
+    summary: 'The draft partially matches the role.',
+  }
+}
+
+describe('resume section guidance', () => {
+  it('routes additions and bullet rewrites only to matching sections', () => {
+    const resume = document()
+    const result = guidance()
+
+    expect(getResumeSectionGuidance(result, resume, 'contact').count).toBe(0)
+    expect(getResumeSectionGuidance(result, resume, 'summary')).toMatchObject({
+      count: 1,
+      additions: [expect.objectContaining({ section: 'Summary' })],
+      bulletImprovements: [],
+    })
+    expect(getResumeSectionGuidance(result, resume, 'experience')).toMatchObject({
+      count: 1,
+      bulletImprovements: [expect.objectContaining({ original: '• Built   backend services.' })],
+    })
+    expect(getResumeSectionGuidance(result, resume, 'education')).toMatchObject({
+      count: 2,
+      additions: [expect.objectContaining({ section: 'Education' })],
+      bulletImprovements: [expect.objectContaining({ original: 'Completed distributed systems coursework.' })],
+    })
+    expect(getResumeSectionGuidance(result, resume, 'achievements')).toMatchObject({
+      count: 1,
+      bulletImprovements: [expect.objectContaining({ original: 'Won a regional hackathon.' })],
+    })
+  })
+
+  it('combines project additions, matched rewrites, and missing project ideas', () => {
+    const projects = getResumeSectionGuidance(guidance(), document(), 'projects')
+
+    expect(projects.count).toBe(3)
+    expect(projects.additions).toHaveLength(1)
+    expect(projects.bulletImprovements).toEqual([
+      expect.objectContaining({ original: 'Created a scheduling application.' }),
+    ])
+    expect(projects.missingProjects).toEqual(['Build a queue-backed API project.'])
+  })
+
+  it('counts missing skills only in Skills', () => {
+    const result = guidance()
+    const resume = document()
+
+    expect(getResumeSectionGuidance(result, resume, 'skills')).toMatchObject({
+      count: 1,
+      missingSkills: ['Kubernetes'],
+    })
+    expect(getResumeSectionGuidance(result, resume, 'experience').missingSkills).toEqual([])
+  })
+})
