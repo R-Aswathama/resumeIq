@@ -18,6 +18,11 @@ REQUIRED_TEXT = (
     "Campus Planner",
     "Cloud Developer Certification",
 )
+EXPECTED_FONT_MARKERS = {
+    "lato": "Lato",
+    "source-sans": "SourceSansPro",
+    "libertinus": "Libertinus",
+}
 WARM_COMBINATIONS = (
     "lato-balanced-standard-ruled-black-icons",
     "source-sans-balanced-standard-ruled-black-icons",
@@ -108,6 +113,12 @@ def _validate(manifest: list[dict[str, object]]) -> None:
         reader = PdfReader(BytesIO(content))
         if len(reader.pages) not in (1, 2):
             raise RuntimeError(f"Style fixture must render in one or two pages: {source}")
+        expected_font = _expected_font_marker(str(item["combination_id"]))
+        embedded_fonts = _embedded_font_names(reader)
+        if not any(expected_font in font for font in embedded_fonts):
+            raise RuntimeError(
+                f"Style fixture did not embed {expected_font}: {source} ({sorted(embedded_fonts)})"
+            )
         text = "\n".join(page.extract_text() or "" for page in reader.pages)
         canonical_text = _canonical_text(text)
         missing = [
@@ -121,6 +132,30 @@ def _validate(manifest: list[dict[str, object]]) -> None:
 
 def _canonical_text(value: str) -> str:
     return "".join(character.casefold() for character in value if character.isalnum())
+
+
+def _expected_font_marker(combination_id: str) -> str:
+    for font_id, marker in EXPECTED_FONT_MARKERS.items():
+        if combination_id.startswith(f"{font_id}-"):
+            return marker
+    raise ValueError(f"Unknown font in style combination: {combination_id}")
+
+
+def _embedded_font_names(reader: PdfReader) -> set[str]:
+    names: set[str] = set()
+    for page in reader.pages:
+        resources = page.get("/Resources")
+        if resources is None:
+            continue
+        fonts = resources.get("/Font")
+        if fonts is None:
+            continue
+        for reference in fonts.values():
+            font = reference.get_object()
+            base_font = font.get("/BaseFont")
+            if base_font is not None:
+                names.add(str(base_font))
+    return names
 
 
 def _remove_outputs() -> None:

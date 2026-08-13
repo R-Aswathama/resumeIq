@@ -1,5 +1,7 @@
 """Style-matrix validation helpers."""
-from scripts.compile_style_matrix import _canonical_text
+import pytest
+
+from scripts.compile_style_matrix import _canonical_text, _expected_font_marker
 
 
 def test_canonical_text_tolerates_pdf_word_boundary_artifacts():
@@ -15,3 +17,20 @@ def test_canonical_text_still_detects_missing_or_reordered_characters():
 
     assert _canonical_text("Synthetic Flexible Candidate") not in extracted
     assert _canonical_text("Candidate Synthetic") not in extracted
+
+
+@pytest.mark.parametrize(
+    ("combination_id", "expected"),
+    [
+        ("lato-balanced-standard-ruled-black-icons", "Lato"),
+        ("source-sans-compact-narrow-clean-navy-plain-contact", "SourceSansPro"),
+        ("libertinus-spacious-standard-ruled-teal-icons", "Libertinus"),
+    ],
+)
+def test_expected_font_marker_is_derived_from_owned_combination(combination_id, expected):
+    assert _expected_font_marker(combination_id) == expected
+
+
+def test_expected_font_marker_rejects_unknown_font():
+    with pytest.raises(ValueError, match="Unknown font"):
+        _expected_font_marker("custom-balanced-standard-ruled-black-icons")

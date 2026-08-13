@@ -32,12 +32,7 @@ PRESENTATION_TEMPLATE_PATHS: dict[tuple[TemplateVersion, str], Path] = {
 }
 
 _FONT_PREAMBLES = {
-    "lato": "\n".join(
-        (
-            r"\usepackage[default]{lato}",
-            r"\renewcommand{\familydefault}{\sfdefault}",
-        )
-    ),
+    "lato": r"\usepackage[default]{lato}",
     "source-sans": "\n".join(
         (
             # `sourcesanspro` is the TeX package for the Source Sans Pro family.
