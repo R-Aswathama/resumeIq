@@ -40,6 +40,8 @@ class ResumeDocument(Base):
         nullable=False,
         default="standard-v2",
     )
+    template_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    style_options: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

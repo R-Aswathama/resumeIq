@@ -1,0 +1,91 @@
+{
+  "schema_version": "2",
+  "contact": {
+    "full_name": "Synthetic Flexible Candidate",
+    "email": "candidate@example.com",
+    "location": "Austin, TX",
+    "links": []
+  },
+  "summary": "Software engineering student building reliable cloud applications.",
+  "education": [
+    {
+      "id": "education-1",
+      "institution": "Example University",
+      "credential": "B.S. Computer Science",
+      "end_date": "May 2027",
+      "gpa": "3.8/4.0",
+      "honors": ["Dean's List"],
+      "coursework": ["Distributed Systems", "Databases"],
+      "links": [],
+      "details": []
+    }
+  ],
+  "experience": [
+    {
+      "id": "experience-1",
+      "organization": "Example Corp",
+      "title": "Software Engineering Intern",
+      "start_date": "Jun 2026",
+      "end_date": "Aug 2026",
+      "bullets": [
+        {
+          "id": "experience-bullet-1",
+          "text": "Built owner-scoped APIs and automated deployment checks."
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "project-1",
+      "name": "Campus Planner",
+      "subtitle": "Independent project",
+      "location": "Remote",
+      "start_date": "2025",
+      "end_date": "Present",
+      "summary": "Created a scheduling tool for student organizations.",
+      "links": [],
+      "technologies": ["React", "FastAPI", "PostgreSQL"],
+      "bullets": []
+    }
+  ],
+  "achievements": [],
+  "skills": [
+    {
+      "id": "skills-1",
+      "label": "Languages",
+      "skills": ["Python", "TypeScript", "SQL"]
+    }
+  ],
+  "custom_sections": [
+    {
+      "id": "custom-certifications",
+      "entries": [
+        {
+          "id": "certification-1",
+          "heading": "Cloud Developer Certification",
+          "subheading": "Example Provider",
+          "end_date": "2026",
+          "description": "Validated cloud application development skills.",
+          "links": [],
+          "bullets": []
+        },
+        {
+          "id": "certification-note-1",
+          "description": "Additional credentials are available on request.",
+          "links": [],
+          "bullets": []
+        }
+      ]
+    }
+  ],
+  "section_layout": [
+    {"section_id": "summary", "section_type": "summary", "title": "Profile", "visible": true},
+    {"section_id": "education", "section_type": "education", "title": "Education", "visible": true},
+    {"section_id": "experience", "section_type": "experience", "title": "Experience", "visible": true},
+    {"section_id": "projects", "section_type": "projects", "title": "Selected Work", "visible": true},
+    {"section_id": "custom-certifications", "section_type": "custom", "title": "Certifications", "visible": true},
+    {"section_id": "skills", "section_type": "skills", "title": "Skills", "visible": true},
+    {"section_id": "achievements", "section_type": "achievements", "title": "Achievements", "visible": false}
+  ]
+}

@@ -12,13 +12,37 @@ StableId = Annotated[
     str,
     Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$"),
 ]
+CustomSectionId = Annotated[
+    str,
+    Field(min_length=8, max_length=64, pattern=r"^custom-[A-Za-z0-9][A-Za-z0-9_-]*$"),
+]
 ShortText = Annotated[str, Field(min_length=1, max_length=200)]
 BodyText = Annotated[str, Field(min_length=1, max_length=2000)]
 ResumeTemplateVersion: TypeAlias = Literal["standard-v1", "standard-v2"]
+ResumeTemplateId: TypeAlias = Literal["professional", "compact", "student"]
+ResumeFontFamily: TypeAlias = Literal["lato", "source-sans", "libertinus"]
+ResumeDensity: TypeAlias = Literal["compact", "balanced", "spacious"]
+ResumeMargin: TypeAlias = Literal["narrow", "standard"]
+ResumeHeadingStyle: TypeAlias = Literal["ruled", "clean"]
+ResumeAccentColor: TypeAlias = Literal["black", "navy", "teal"]
 
 
 class StrictResumeModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class ResumeStyleOptions(StrictResumeModel):
+    font_family: ResumeFontFamily = "lato"
+    density: ResumeDensity = "balanced"
+    margin: ResumeMargin = "standard"
+    heading_style: ResumeHeadingStyle = "ruled"
+    accent_color: ResumeAccentColor = "black"
+    contact_icons: bool = True
+
+
+class ResumePresentation(StrictResumeModel):
+    template_id: ResumeTemplateId
+    style_options: ResumeStyleOptions = Field(default_factory=ResumeStyleOptions)
 
 
 class ResumeSection(str, Enum):
@@ -28,6 +52,16 @@ class ResumeSection(str, Enum):
     PROJECTS = "projects"
     ACHIEVEMENTS = "achievements"
     SKILLS = "skills"
+
+
+class ResumeSectionType(str, Enum):
+    SUMMARY = "summary"
+    EDUCATION = "education"
+    EXPERIENCE = "experience"
+    PROJECTS = "projects"
+    ACHIEVEMENTS = "achievements"
+    SKILLS = "skills"
+    CUSTOM = "custom"
 
 
 class ProposalOperation(str, Enum):
@@ -96,12 +130,20 @@ class ResumeEducation(StrictResumeModel):
     location: Annotated[str, Field(min_length=1, max_length=160)] | None = None
     start_date: Annotated[str, Field(min_length=1, max_length=40)] | None = None
     end_date: Annotated[str, Field(min_length=1, max_length=40)] | None = None
+    gpa: Annotated[str, Field(min_length=1, max_length=40)] | None = None
+    honors: list[ShortText] = Field(default_factory=list, max_length=10)
+    coursework: list[ShortText] = Field(default_factory=list, max_length=30)
+    links: list[ResumeLink] = Field(default_factory=list, max_length=5)
     details: list[ResumeBullet] = Field(default_factory=list, max_length=10)
 
 
 class ResumeProject(StrictResumeModel):
     id: StableId
     name: ShortText
+    subtitle: ShortText | None = None
+    location: Annotated[str, Field(min_length=1, max_length=160)] | None = None
+    start_date: Annotated[str, Field(min_length=1, max_length=40)] | None = None
+    end_date: Annotated[str, Field(min_length=1, max_length=40)] | None = None
     summary: Annotated[str, Field(min_length=1, max_length=1000)] | None = None
     links: list[ResumeLink] = Field(default_factory=list, max_length=5)
     technologies: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(
@@ -126,8 +168,48 @@ class ResumeSkillGroup(StrictResumeModel):
     )
 
 
+class ResumeCustomEntry(StrictResumeModel):
+    id: StableId
+    heading: ShortText | None = None
+    subheading: ShortText | None = None
+    location: Annotated[str, Field(min_length=1, max_length=160)] | None = None
+    start_date: Annotated[str, Field(min_length=1, max_length=40)] | None = None
+    end_date: Annotated[str, Field(min_length=1, max_length=40)] | None = None
+    description: BodyText | None = None
+    links: list[ResumeLink] = Field(default_factory=list, max_length=5)
+    bullets: list[ResumeBullet] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def require_meaningful_content(self) -> "ResumeCustomEntry":
+        if not any((self.heading, self.subheading, self.description, self.links, self.bullets)):
+            raise ValueError("custom section entries require meaningful content")
+        return self
+
+
+class ResumeCustomSection(StrictResumeModel):
+    id: CustomSectionId
+    entries: list[ResumeCustomEntry] = Field(default_factory=list, max_length=20)
+
+
+class ResumeSectionLayout(StrictResumeModel):
+    section_id: StableId
+    section_type: ResumeSectionType
+    title: ShortText
+    visible: bool = True
+
+    @model_validator(mode="after")
+    def validate_section_identity(self) -> "ResumeSectionLayout":
+        built_in_ids = {section.value for section in ResumeSection}
+        if self.section_type == ResumeSectionType.CUSTOM:
+            if self.section_id in built_in_ids or not self.section_id.startswith("custom-"):
+                raise ValueError("custom layout items require a custom section ID")
+        elif self.section_id != self.section_type.value:
+            raise ValueError("built-in layout IDs must match their section type")
+        return self
+
+
 class StructuredResume(StrictResumeModel):
-    schema_version: Literal["1"] = "1"
+    schema_version: Literal["1", "2"] = "1"
     contact: ResumeContact
     summary: Annotated[str, Field(min_length=1, max_length=2000)] | None = None
     education: list[ResumeEducation] = Field(default_factory=list, max_length=10)
@@ -135,6 +217,8 @@ class StructuredResume(StrictResumeModel):
     projects: list[ResumeProject] = Field(default_factory=list, max_length=20)
     achievements: list[ResumeAchievement] = Field(default_factory=list, max_length=30)
     skills: list[ResumeSkillGroup] = Field(default_factory=list, max_length=20)
+    custom_sections: list[ResumeCustomSection] = Field(default_factory=list, max_length=8)
+    section_layout: list[ResumeSectionLayout] = Field(default_factory=list, max_length=14)
     section_order: list[ResumeSection] = Field(
         default_factory=lambda: [
             ResumeSection.SUMMARY,
@@ -154,6 +238,47 @@ class StructuredResume(StrictResumeModel):
         if len(value) != len(set(value)):
             raise ValueError("section_order cannot contain duplicates")
         return value
+
+    @model_validator(mode="after")
+    def validate_versioned_layout(self) -> "StructuredResume":
+        if self.schema_version == "1":
+            if self.custom_sections or self.section_layout:
+                raise ValueError("schema version 1 does not support flexible sections")
+            return self
+
+        if not self.section_layout:
+            raise ValueError("schema version 2 requires section_layout")
+
+        layout_ids = [item.section_id for item in self.section_layout]
+        if len(layout_ids) != len(set(layout_ids)):
+            raise ValueError("section_layout cannot contain duplicate IDs")
+
+        built_in_ids = {section.value for section in ResumeSection}
+        layout_built_ins = {
+            item.section_id
+            for item in self.section_layout
+            if item.section_type != ResumeSectionType.CUSTOM
+        }
+        if layout_built_ins != built_in_ids:
+            raise ValueError("section_layout must contain every built-in section exactly once")
+
+        custom_ids = {section.id for section in self.custom_sections}
+        if len(custom_ids) != len(self.custom_sections):
+            raise ValueError("custom_sections cannot contain duplicate IDs")
+        layout_custom_ids = {
+            item.section_id
+            for item in self.section_layout
+            if item.section_type == ResumeSectionType.CUSTOM
+        }
+        if layout_custom_ids != custom_ids:
+            raise ValueError("section_layout custom IDs must match custom_sections")
+
+        self.section_order = [
+            ResumeSection(item.section_type.value)
+            for item in self.section_layout
+            if item.section_type != ResumeSectionType.CUSTOM
+        ]
+        return self
 
 
 class ResumeProposalTarget(StrictResumeModel):
@@ -203,6 +328,7 @@ class ResumeEditorDocument(StrictResumeModel):
     resume_id: StableId | None = None
     report_id: StableId | None = None
     template_version: ResumeTemplateVersion = "standard-v2"
+    presentation: ResumePresentation | None = None
     version: int = Field(default=1, ge=1)
     source_data: StructuredResume | None = None
     document: StructuredResume | None = None
@@ -257,6 +383,7 @@ class ResumeJobGuidanceRequest(StrictResumeModel):
 
 class ResumeDocumentSaveRequest(StrictResumeModel):
     document: StructuredResume
+    presentation: ResumePresentation | None = None
     decisions: list[ResumeProposalDecision] = Field(default_factory=list, max_length=200)
     base_version: int = Field(ge=1)
     # Accepted temporarily for compatibility with clients that previously sent
@@ -266,6 +393,7 @@ class ResumeDocumentSaveRequest(StrictResumeModel):
 
 class ResumePreviewRequest(StrictResumeModel):
     document: StructuredResume
+    presentation: ResumePresentation | None = None
     decisions: list[ResumeProposalDecision] = Field(default_factory=list, max_length=200)
 
 
@@ -277,6 +405,7 @@ class ResumeRenderMetadata(StrictResumeModel):
     filename: Annotated[str, Field(min_length=5, max_length=240)]
     page_count: int = Field(ge=1, le=2)
     template_version: ResumeTemplateVersion = "standard-v2"
+    presentation: ResumePresentation | None = None
     warning: Literal["two_pages"] | None = None
 
 

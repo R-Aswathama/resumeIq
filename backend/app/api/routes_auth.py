@@ -38,11 +38,15 @@ logger = logging.getLogger("uvicorn.error")
 
 @router.get("/status", response_model=AuthStatusResponse)
 def auth_status() -> AuthStatusResponse:
+    resume_editor_available = (
+        settings.resume_editor_enabled and settings.resume_renderer_configured
+    )
     return AuthStatusResponse(
         sign_in_available=settings.auth_provider_configured,
         enforcement_mode=settings.auth_enforcement_mode,
-        resume_editor_available=(
-            settings.resume_editor_enabled and settings.resume_renderer_configured
+        resume_editor_available=resume_editor_available,
+        flexible_resume_builder_available=(
+            resume_editor_available and settings.flexible_resume_builder_enabled
         ),
     )
 

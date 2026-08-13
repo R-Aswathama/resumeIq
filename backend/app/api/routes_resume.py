@@ -62,6 +62,13 @@ def require_resume_editor_enabled() -> None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
 
 
+def _require_flexible_resume_builder(payload: ResumeDocumentSaveRequest | ResumePreviewRequest | ResumeRenderRequest) -> None:
+    if (
+        payload.document.schema_version == "2" or payload.presentation is not None
+    ) and not settings.flexible_resume_builder_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+
+
 def _resume_document(db: Session, report_id: str, user_id: str) -> ResumeDocument | None:
     return (
         db.query(ResumeDocument)
@@ -277,14 +284,32 @@ def _resume_text_for_analysis(document: StructuredResume) -> str:
             result = {
                 key: compact(item)
                 for key, item in value.items()
-                if key not in {"id", "schema_version", "section_order"}
+                if key not in {"id", "schema_version", "section_order", "section_layout"}
             }
             return {key: item for key, item in result.items() if item not in (None, "", [], {})}
         if isinstance(value, list):
             return [compact(item) for item in value]
         return value
 
-    return json.dumps(compact(document.model_dump(mode="json")), ensure_ascii=False)
+    payload = document.model_dump(mode="json")
+    if document.schema_version == "2":
+        visible_layout = [item for item in document.section_layout if item.visible]
+        visible_built_ins = {
+            item.section_id for item in visible_layout if item.section_type.value != "custom"
+        }
+        for section in ("summary", "education", "experience", "projects", "achievements", "skills"):
+            if section not in visible_built_ins:
+                payload[section] = None if section == "summary" else []
+        visible_custom_ids = {
+            item.section_id for item in visible_layout if item.section_type.value == "custom"
+        }
+        payload["custom_sections"] = [
+            section
+            for section in payload["custom_sections"]
+            if section["id"] in visible_custom_ids
+        ]
+
+    return json.dumps(compact(payload), ensure_ascii=False)
 
 
 @router.post("/resumes/{resume_id}/preview", response_class=Response)
@@ -306,6 +331,7 @@ async def preview_standalone_resume_pdf(
         rendered.page_count,
         rendered.warning,
         template_version=rendered.template_version,
+        template_id=(rendered.presentation.template_id if rendered.presentation else None),
         disposition="inline",
     )
 
@@ -339,6 +365,7 @@ async def download_standalone_resume_pdf(
         rendered.page_count,
         rendered.warning,
         template_version=rendered.template_version,
+        template_id=(rendered.presentation.template_id if rendered.presentation else None),
         disposition=disposition,
     )
 
@@ -475,6 +502,7 @@ def _save_or_http_error(
     stored: ResumeDocument | None,
     payload: ResumeDocumentSaveRequest,
 ) -> ResumeDocument:
+    _require_flexible_resume_builder(payload)
     try:
         updated = save_resume_document(db, stored, payload)
         db.commit()
@@ -523,6 +551,7 @@ async def preview_resume_pdf(
         rendered.page_count,
         rendered.warning,
         template_version=rendered.template_version,
+        template_id=(rendered.presentation.template_id if rendered.presentation else None),
         disposition="inline",
     )
 
@@ -550,6 +579,7 @@ async def download_resume_pdf(
         rendered.page_count,
         rendered.warning,
         template_version=rendered.template_version,
+        template_id=(rendered.presentation.template_id if rendered.presentation else None),
         disposition=disposition,
     )
 
@@ -563,6 +593,7 @@ def _validated_render_document(
 ) -> ValidatedResumeRender:
     require_csrf(request, context)
     _owned_report_or_404(db, report_id, context.user.id)
+    _require_flexible_resume_builder(payload)
     stored = _resume_document(db, report_id, context.user.id)
     try:
         return validate_render_request(stored, payload)
@@ -592,6 +623,7 @@ def _validated_standalone_render_document(
 ) -> ValidatedResumeRender:
     require_csrf(request, context)
     stored = _standalone_resume_or_404(db, resume_id, context.user.id)
+    _require_flexible_resume_builder(payload)
     try:
         return validate_render_request(stored, payload)
     except ResumeProposalDecisionError as exc:
@@ -615,6 +647,7 @@ async def _render_or_http_error(
             validated.document,
             request_id,
             template_version=validated.template_version,
+            presentation=validated.presentation,
         )
     except RendererClientError as exc:
         raise HTTPException(
@@ -629,6 +662,7 @@ def _pdf_response(
     warning: str | None,
     *,
     template_version: ResumeTemplateVersion,
+    template_id: str | None,
     disposition: str,
 ) -> Response:
     headers = {
@@ -638,6 +672,8 @@ def _pdf_response(
         "X-Resume-Page-Count": str(page_count),
         "X-Resume-Template-Version": template_version,
     }
+    if template_id is not None:
+        headers["X-Resume-Template-ID"] = template_id
     if warning:
         headers["X-Resume-Warning"] = warning
     return Response(content=content, media_type="application/pdf", headers=headers)

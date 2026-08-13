@@ -72,6 +72,53 @@ def _document() -> dict:
     }
 
 
+def _flexible_document() -> dict:
+    payload = _document()
+    payload["schema_version"] = "2"
+    payload["education"][0].update(
+        {
+            "gpa": "3.8/4.0",
+            "honors": ["Dean's List"],
+            "coursework": ["Distributed Systems"],
+            "links": [],
+        }
+    )
+    payload["projects"][0].update(
+        {
+            "subtitle": "Independent project",
+            "location": "Remote",
+            "start_date": "2025",
+            "end_date": "Present",
+        }
+    )
+    payload["custom_sections"] = [
+        {
+            "id": "custom-certifications",
+            "entries": [
+                {
+                    "id": "certification-1",
+                    "heading": "Azure Developer Associate",
+                    "subheading": "Microsoft",
+                    "end_date": "2026",
+                    "description": "Validated cloud application development skills.",
+                    "links": [],
+                    "bullets": [],
+                }
+            ],
+        }
+    ]
+    payload["section_layout"] = [
+        {"section_id": "projects", "section_type": "projects", "title": "Selected Work"},
+        {"section_id": "experience", "section_type": "experience", "title": "Experience"},
+        {"section_id": "education", "section_type": "education", "title": "Education"},
+        {"section_id": "custom-certifications", "section_type": "custom", "title": "Certifications"},
+        {"section_id": "skills", "section_type": "skills", "title": "Skills"},
+        {"section_id": "summary", "section_type": "summary", "title": "Profile"},
+        {"section_id": "achievements", "section_type": "achievements", "title": "Achievements", "visible": False},
+    ]
+    return payload
+
+
 def test_escape_latex_covers_every_control_character():
     escaped = escape_latex("\\ $ & % # _ { } ^ ~")
 
@@ -90,6 +137,60 @@ def test_fixed_template_renders_every_supported_section():
     assert "Rahul Sharma" not in latex
     assert "%%RESUME_HEADER%%" not in latex
     assert "%%RESUME_SECTIONS%%" not in latex
+
+
+@pytest.mark.parametrize("template_version", ["standard-v1", "standard-v2"])
+def test_flexible_resume_renders_custom_order_titles_and_optional_fields(template_version):
+    latex = build_latex(
+        StructuredResume.model_validate(_flexible_document()),
+        template_version,
+    )
+
+    positions = [
+        latex.index(rf"\section{{{title}}}")
+        for title in ("Selected Work", "Experience", "Education", "Certifications", "Skills", "Profile")
+    ]
+    assert positions == sorted(positions)
+    assert r"\section{Achievements}" not in latex
+    assert "Independent project" in latex
+    assert "GPA: 3.8/4.0" in latex
+    assert "Honors: Dean's List" in latex
+    assert "Coursework: Distributed Systems" in latex
+    assert "Azure Developer Associate" in latex
+    assert "Validated cloud application development skills." in latex
+
+
+def test_flexible_custom_section_text_cannot_inject_latex():
+    payload = _flexible_document()
+    custom_layout = next(
+        item for item in payload["section_layout"] if item["section_type"] == "custom"
+    )
+    custom_layout["title"] = r"Certifications \input{/etc/passwd}"
+    payload["custom_sections"][0]["entries"][0]["heading"] = r"Cloud & Security \write18{whoami}"
+
+    latex = build_latex(StructuredResume.model_validate(payload), "standard-v2")
+
+    assert r"\section{Certifications \textbackslash{}input\{/etc/passwd\}}" in latex
+    assert r"Cloud \& Security \textbackslash{}write18\{whoami\}" in latex
+    assert r"\input{/etc/passwd}" not in latex
+    assert r"\write18{whoami}" not in latex
+
+
+def test_flexible_custom_section_renders_entry_without_heading():
+    payload = _flexible_document()
+    payload["custom_sections"][0]["entries"].append(
+        {
+            "id": "certification-note-1",
+            "description": "Additional credentials are available on request.",
+            "links": [],
+            "bullets": [],
+        }
+    )
+
+    latex = build_latex(StructuredResume.model_validate(payload), "standard-v2")
+
+    assert "Additional credentials are available on request." in latex
+    assert "\\resumeSubHeadingListEnd\n\\resumeItemListStart" in latex
 
 
 @pytest.mark.parametrize("template_version", ["standard-v1", "standard-v2"])
@@ -209,6 +310,34 @@ def test_renderer_accepts_both_application_owned_templates():
             {"template_version": template_version, "document": _document()}
         )
         assert request.template_version == template_version
+
+
+def test_renderer_accepts_only_the_available_presentation_combination():
+    accepted = RenderRequest.model_validate(
+        {
+            "template_version": "standard-v2",
+            "presentation": {"template_id": "professional"},
+            "document": _document(),
+        }
+    )
+    assert accepted.presentation.template_id == "professional"
+
+    with pytest.raises(ValidationError, match="require a presentation"):
+        RenderRequest.model_validate(
+            {
+                "template_version": "standard-v2",
+                "document": _flexible_document(),
+            }
+        )
+
+    with pytest.raises(ValidationError, match="unsupported resume presentation"):
+        RenderRequest.model_validate(
+            {
+                "template_version": "standard-v2",
+                "presentation": {"template_id": "compact"},
+                "document": _document(),
+            }
+        )
 
 
 def test_renderer_rejects_non_http_links():

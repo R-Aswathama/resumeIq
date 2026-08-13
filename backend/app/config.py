@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     # Resume editor remains additive and unavailable until its renderer and UI
     # have passed the test-environment rollout.
     resume_editor_enabled: bool = False
+    flexible_resume_builder_enabled: bool = False
     resume_renderer_url: str | None = None
     resume_renderer_timeout_seconds: int = 25
 
