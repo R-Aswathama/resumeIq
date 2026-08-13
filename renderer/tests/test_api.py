@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+import pytest
 
 from app.compiler import RenderedPdf, RendererError
 from app.main import app
@@ -84,7 +85,23 @@ def test_render_returns_pdf_and_safe_metadata(monkeypatch):
     assert response.headers["x-request-id"] == "request-123"
 
 
-def test_render_returns_validated_presentation_metadata(monkeypatch):
+@pytest.mark.parametrize(
+    ("template_id", "template_version", "style_options"),
+    [
+        ("professional", "standard-v2", {}),
+        ("compact", "compact-v1", {}),
+        ("student", "student-v1", {}),
+        ("professional", "professional-style-v1", {"style_revision": "style-v1"}),
+        ("compact", "compact-style-v1", {"style_revision": "style-v1"}),
+        ("student", "student-style-v1", {"style_revision": "style-v1"}),
+    ],
+)
+def test_render_returns_validated_presentation_metadata(
+    monkeypatch,
+    template_id,
+    template_version,
+    style_options,
+):
     monkeypatch.setattr(
         renderer_main,
         "render_pdf",
@@ -95,15 +112,16 @@ def test_render_returns_validated_presentation_metadata(monkeypatch):
     payload = _flexible_payload()
     payload.update(
         {
-            "template_version": "standard-v2",
-            "presentation": {"template_id": "professional"},
+            "template_version": template_version,
+            "presentation": {"template_id": template_id, "style_options": style_options},
         }
     )
 
     response = client.post("/render", json=payload)
 
     assert response.status_code == 200
-    assert response.headers["x-resume-template-id"] == "professional"
+    assert response.headers["x-resume-template-id"] == template_id
+    assert response.headers["x-resume-template-version"] == template_version
 
 
 def test_render_maps_compiler_errors_without_compiler_output(monkeypatch):

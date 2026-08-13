@@ -9,6 +9,7 @@ from app.schemas import (
     ResumePresentation,
     ResumeSection,
     ResumeSectionType,
+    ResumeStyleOptions,
     StructuredResume,
     TemplateVersion,
 )
@@ -25,6 +26,62 @@ PRESENTATION_TEMPLATE_PATHS: dict[tuple[TemplateVersion, str], Path] = {
     ("standard-v2", "professional"): TEMPLATE_DIR / "standard-v2.tex",
     ("compact-v1", "compact"): TEMPLATE_DIR / "compact-v1.tex",
     ("student-v1", "student"): TEMPLATE_DIR / "student-v1.tex",
+    ("professional-style-v1", "professional"): TEMPLATE_DIR / "standard-v2.tex",
+    ("compact-style-v1", "compact"): TEMPLATE_DIR / "compact-v1.tex",
+    ("student-style-v1", "student"): TEMPLATE_DIR / "student-v1.tex",
+}
+
+_FONT_PREAMBLES = {
+    "lato": r"\usepackage[default]{lato}",
+    "source-sans": "\n".join(
+        (
+            # `sourcesanspro` is the TeX package for the Source Sans Pro family.
+            r"\usepackage[default]{sourcesanspro}",
+            r"\renewcommand{\familydefault}{\sfdefault}",
+        )
+    ),
+    "libertinus": r"\usepackage{libertinus}",
+}
+_MARGIN_PREAMBLES = {
+    "narrow": r"\usepackage[letterpaper,margin=0.48in]{geometry}",
+    "standard": r"\usepackage[letterpaper,margin=0.65in]{geometry}",
+}
+_ACCENT_COLORS = {
+    "black": "0,0,0",
+    "navy": "0.122,0.227,0.373",
+    "teal": "0.059,0.384,0.400",
+}
+_DENSITY_PREAMBLES = {
+    "compact": "\n".join(
+        (
+            r"\renewcommand{\resumeHeaderEndSpacing}{\vspace{-4pt}}",
+            r"\titlespacing*{\section}{0pt}{5pt}{2pt}",
+            r"\renewcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}, itemsep=2pt, parsep=0pt, topsep=0pt, partopsep=0pt]}",
+            r"\renewcommand{\resumeItemListStart}{\begin{itemize}[leftmargin=0.2in, itemsep=0pt, parsep=0pt, topsep=1pt, partopsep=0pt]}",
+            r"\renewcommand{\resumeAchievementListStart}{\begin{itemize}[leftmargin=0.2in, itemsep=1pt, parsep=0pt, topsep=1pt, partopsep=0pt]}",
+            r"\renewcommand{\resumeSkillsListStart}{\begin{itemize}[leftmargin=0.2in, itemsep=0pt, parsep=0pt, topsep=1pt, partopsep=0pt]}",
+        )
+    ),
+    "balanced": "\n".join(
+        (
+            r"\renewcommand{\resumeHeaderEndSpacing}{\vspace{-2pt}}",
+            r"\titlespacing*{\section}{0pt}{8pt}{4pt}",
+            r"\renewcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}, itemsep=5pt, parsep=0pt, topsep=1pt, partopsep=0pt]}",
+            r"\renewcommand{\resumeItemListStart}{\begin{itemize}[leftmargin=0.2in, itemsep=2pt, parsep=0pt, topsep=3pt, partopsep=0pt]}",
+            r"\renewcommand{\resumeAchievementListStart}{\begin{itemize}[leftmargin=0.2in, itemsep=3pt, parsep=0pt, topsep=3pt, partopsep=0pt]}",
+            r"\renewcommand{\resumeSkillsListStart}{\begin{itemize}[leftmargin=0.2in, itemsep=2pt, parsep=0pt, topsep=3pt, partopsep=0pt]}",
+        )
+    ),
+    "spacious": "\n".join(
+        (
+            r"\renewcommand{\resumeHeaderEndSpacing}{\vspace{2pt}}",
+            r"\titlespacing*{\section}{0pt}{11pt}{6pt}",
+            r"\renewcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}, itemsep=8pt, parsep=0pt, topsep=3pt, partopsep=0pt]}",
+            r"\renewcommand{\resumeItemListStart}{\begin{itemize}[leftmargin=0.2in, itemsep=4pt, parsep=0pt, topsep=5pt, partopsep=0pt]}",
+            r"\renewcommand{\resumeAchievementListStart}{\begin{itemize}[leftmargin=0.2in, itemsep=5pt, parsep=0pt, topsep=5pt, partopsep=0pt]}",
+            r"\renewcommand{\resumeSkillsListStart}{\begin{itemize}[leftmargin=0.2in, itemsep=4pt, parsep=0pt, topsep=5pt, partopsep=0pt]}",
+        )
+    ),
 }
 
 _LATEX_ESCAPES = {
@@ -75,9 +132,29 @@ def build_latex(
         except KeyError as exc:
             raise ValueError("unsupported resume presentation") from exc
     template = template_path.read_text(encoding="utf-8")
+    styled_options = (
+        presentation.style_options
+        if presentation is not None and presentation.style_options.style_revision == "style-v1"
+        else None
+    )
+    if styled_options is not None:
+        template = template.replace(
+            r"\begin{document}",
+            _style_preamble(styled_options, presentation.template_id) + "\n\n" + r"\begin{document}",
+            1,
+        )
+    header = (
+        _header(document)
+        if styled_options is None
+        else _header(
+            document,
+            contact_icons=styled_options.contact_icons,
+            styled=True,
+        )
+    )
     if document.schema_version == "2":
         body = _flexible_sections(document)
-        return template.replace("%%RESUME_HEADER%%", _header(document)).replace("%%RESUME_SECTIONS%%", body)
+        return template.replace("%%RESUME_HEADER%%", header).replace("%%RESUME_SECTIONS%%", body)
 
     sections = {
         ResumeSection.SUMMARY: _summary_section(document),
@@ -88,7 +165,36 @@ def build_latex(
         ResumeSection.SKILLS: _skills_section(document),
     }
     body = "\n\n".join(sections[section] for section in document.section_order if sections[section])
-    return template.replace("%%RESUME_HEADER%%", _header(document)).replace("%%RESUME_SECTIONS%%", body)
+    return template.replace("%%RESUME_HEADER%%", header).replace("%%RESUME_SECTIONS%%", body)
+
+
+def _style_preamble(styles: ResumeStyleOptions, template_id: str) -> str:
+    heading_size = r"\normalsize" if template_id == "compact" else r"\large"
+    if styles.heading_style == "ruled":
+        heading_face = r"\bfseries"
+        heading_rule = r"[\color{ResumeAccent}\titlerule]"
+    else:
+        heading_face = r"\bfseries"
+        heading_rule = ""
+    heading = "\n".join(
+        (
+            r"\titleformat{\section}{",
+            rf"  \color{{ResumeAccent}}{heading_face}\raggedright{heading_size}",
+            rf"}}{{}}{{0em}}{{}}{heading_rule}",
+        )
+    )
+    accent = _ACCENT_COLORS[styles.accent_color]
+    return "\n".join(
+        (
+            "% ResumeIQ style-v1",
+            _FONT_PREAMBLES[styles.font_family],
+            _MARGIN_PREAMBLES[styles.margin],
+            rf"\definecolor{{ResumeAccent}}{{rgb}}{{{accent}}}",
+            r"\hypersetup{colorlinks=true,urlcolor=ResumeAccent,linkcolor=ResumeAccent}",
+            heading,
+            _DENSITY_PREAMBLES[styles.density],
+        )
+    )
 
 
 def _flexible_sections(document: StructuredResume) -> str:
@@ -115,36 +221,46 @@ def _flexible_sections(document: StructuredResume) -> str:
     return "\n\n".join(rendered)
 
 
-def _header(document: StructuredResume) -> str:
+def _header(
+    document: StructuredResume,
+    *,
+    contact_icons: bool = True,
+    styled: bool = False,
+) -> str:
     contact = document.contact
     details: list[str] = []
     if contact.email:
         email_href = escape_latex_url(f"mailto:{contact.email}")
         email = escape_latex(contact.email)
-        details.append(rf"\faIcon{{envelope}} \href{{{email_href}}}{{\underline{{{email}}}}}")
+        email_link = rf"\href{{{email_href}}}{{\underline{{{email}}}}}"
+        details.append(rf"\faIcon{{envelope}} {email_link}" if contact_icons else email_link)
     if contact.phone:
-        details.append(rf"\faIcon{{phone-square-alt}} {escape_latex(contact.phone)}")
+        phone = escape_latex(contact.phone)
+        details.append(rf"\faIcon{{phone-square-alt}} {phone}" if contact_icons else phone)
     if contact.location:
-        details.append(rf"\faIcon{{map-marker-alt}} {escape_latex(contact.location)}")
+        location = escape_latex(contact.location)
+        details.append(rf"\faIcon{{map-marker-alt}} {location}" if contact_icons else location)
     for link in contact.links:
-        details.append(_link(link.label, str(link.url)))
+        details.append(_link(link.label, str(link.url), show_icon=contact_icons))
 
     detail_line = " ~\n    ".join(details)
     if detail_line:
         detail_line = rf"\small {detail_line}"
+    name_style = r"\Huge\bfseries" if styled else r"\Huge \scshape"
     return (
         "\\begin{center}\n"
-        rf"    {{\Huge \scshape {escape_latex(contact.full_name)}}} \\ \vspace{{4pt}}"
+        rf"    {{{name_style} {escape_latex(contact.full_name)}}} \\ \vspace{{4pt}}"
         "\n"
         rf"    {detail_line}"
         "\n\\end{center}\\resumeHeaderEndSpacing"
     )
 
 
-def _link(label: str, url: str) -> str:
+def _link(label: str, url: str, *, show_icon: bool = True) -> str:
     host = (urlsplit(url).hostname or "").lower()
     icon = "linkedin" if "linkedin" in host else "github" if "github" in host else "link"
-    return rf"\faIcon{{{icon}}} \href{{{escape_latex_url(url)}}}{{\underline{{{escape_latex(label)}}}}}"
+    link = rf"\href{{{escape_latex_url(url)}}}{{\underline{{{escape_latex(label)}}}}}"
+    return rf"\faIcon{{{icon}}} {link}" if show_icon else link
 
 
 def _date_range(start_date: str | None, end_date: str | None) -> str:

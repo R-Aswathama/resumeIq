@@ -163,9 +163,45 @@ def test_resume_presentation_defaults_are_strict_and_stable():
             "contact_icons": True,
         },
     }
+    assert presentation.style_options.style_revision is None
+    assert "style_revision" not in presentation.style_options.model_dump(mode="json")
     with pytest.raises(ValidationError):
         ResumePresentation.model_validate(
             {"template_id": "professional", "style_options": {"custom_css": "body{}"}}
+        )
+
+    styled = ResumePresentation.model_validate(
+        {
+            "template_id": "compact",
+            "style_options": {
+                "style_revision": "style-v1",
+                "font_family": "libertinus",
+                "density": "spacious",
+                "margin": "narrow",
+                "heading_style": "clean",
+                "accent_color": "teal",
+                "contact_icons": False,
+            },
+        }
+    )
+    assert styled.style_options.style_revision == "style-v1"
+    assert styled.style_options.model_dump(mode="json")["style_revision"] == "style-v1"
+    with pytest.raises(ValidationError):
+        ResumePresentation.model_validate(
+            {
+                "template_id": "professional",
+                "style_options": {"style_revision": "user-style"},
+            }
+        )
+    with pytest.raises(ValidationError):
+        ResumePresentation.model_validate(
+            {
+                "template_id": "professional",
+                "style_options": {
+                    "style_revision": "style-v1",
+                    "accent_color": "#ff00ff",
+                },
+            }
         )
 
 

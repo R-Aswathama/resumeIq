@@ -23,9 +23,10 @@ thumbnail. Selecting an option updates the exact current-resume preview and mark
 the editor as having unsaved changes. The selected presentation participates in
 Save, reload, navigation protection, preview, and PDF download.
 
-Professional remains the default for new and upgraded resumes. Phase 4 style
-options remain unavailable; the backend and renderer accept only the existing
-default style-options object.
+Professional remains the default for new and upgraded resumes. The Phase 4A
+renderer understands explicitly marked bounded styles, but the owner-facing
+style panel remains unavailable until its separate rollout. Unmarked
+presentations continue using the Phase 3 immutable revisions.
 
 ## Compatibility And Rollback
 

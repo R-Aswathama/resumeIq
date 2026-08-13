@@ -138,7 +138,7 @@ jobs:
             --name "$CONTAINERAPP_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --image "$ACR_NAME.azurecr.io/$IMAGE_NAME:$IMAGE_TAG" \
-            --set-env-vars FLEXIBLE_RESUME_BUILDER_ENABLED=true RESUME_TEMPLATE_GALLERY_ENABLED=true \
+            --set-env-vars FLEXIBLE_RESUME_BUILDER_ENABLED=true RESUME_TEMPLATE_GALLERY_ENABLED=true RESUME_STYLE_PANEL_ENABLED=false \
             --only-show-errors
           TEST_URL="https://$(az containerapp show --name "$CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv)"
           curl --fail --show-error --silent "$TEST_URL/api/health"

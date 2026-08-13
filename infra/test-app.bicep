@@ -36,6 +36,9 @@ param flexibleResumeBuilderEnabled bool = false
 @description('Expose the ATS-safe template gallery in the isolated test app.')
 param resumeTemplateGalleryEnabled bool = false
 
+@description('Expose bounded resume style controls in the isolated test app.')
+param resumeStylePanelEnabled bool = false
+
 @description('Existing Azure OpenAI account name.')
 param openAiAccountName string
 
@@ -279,6 +282,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'RESUME_EDITOR_ENABLED', value: string(effectiveResumeEditorEnabled) }
             { name: 'FLEXIBLE_RESUME_BUILDER_ENABLED', value: string(effectiveResumeEditorEnabled && flexibleResumeBuilderEnabled) }
             { name: 'RESUME_TEMPLATE_GALLERY_ENABLED', value: string(effectiveResumeEditorEnabled && flexibleResumeBuilderEnabled && resumeTemplateGalleryEnabled) }
+            { name: 'RESUME_STYLE_PANEL_ENABLED', value: string(effectiveResumeEditorEnabled && flexibleResumeBuilderEnabled && resumeTemplateGalleryEnabled && resumeStylePanelEnabled) }
             { name: 'RESUME_RENDERER_URL', value: resumeRendererEnabled ? 'https://${rendererName}.internal.${managedEnv.properties.defaultDomain}' : '' }
             { name: 'RESUME_RENDERER_TIMEOUT_SECONDS', value: '25' }
             { name: 'DATABASE_URL', secretRef: 'database-url' }

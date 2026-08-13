@@ -95,6 +95,7 @@ See [backend/.env.example](backend/.env.example). Key settings:
 | `RESUME_EDITOR_ENABLED` | `false` | exposes owner-only editing only after the internal renderer is verified |
 | `FLEXIBLE_RESUME_BUILDER_ENABLED` | `false` | exposes schema-v2 section and entry controls after staged verification |
 | `RESUME_TEMPLATE_GALLERY_ENABLED` | `false` | exposes Professional, Compact, and Student selection after renderer rollout |
+| `RESUME_STYLE_PANEL_ENABLED` | `false` | exposes bounded style controls only after styled renderer compatibility is deployed |
 | `RESUME_RENDERER_URL` | empty | localhost in development or the internal Azure Container Apps HTTPS URL in production |
 | `FEEDBACK_RATE_LIMIT_MAX` | `5` | feedback submissions allowed per client in one window |
 | `FEEDBACK_RATE_LIMIT_WINDOW_SECONDS` | `3600` | per-client feedback throttle window |

@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     resume_editor_enabled: bool = False
     flexible_resume_builder_enabled: bool = False
     resume_template_gallery_enabled: bool = False
+    resume_style_panel_enabled: bool = False
     resume_renderer_url: str | None = None
     resume_renderer_timeout_seconds: int = 25
 

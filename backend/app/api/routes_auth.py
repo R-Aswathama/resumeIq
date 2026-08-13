@@ -53,6 +53,12 @@ def auth_status() -> AuthStatusResponse:
             and settings.flexible_resume_builder_enabled
             and settings.resume_template_gallery_enabled
         ),
+        resume_style_panel_available=(
+            resume_editor_available
+            and settings.flexible_resume_builder_enabled
+            and settings.resume_template_gallery_enabled
+            and settings.resume_style_panel_enabled
+        ),
     )
 
 
