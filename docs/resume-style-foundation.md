@@ -67,7 +67,9 @@ result must be a selectable one- or two-page PDF containing required built-in an
 custom-section fixture text. This exhaustive gate intentionally adds several
 minutes to a cold renderer image build (about eight minutes on the verified local
 Docker environment); Docker layer caching avoids repeating it when renderer
-inputs are unchanged.
+inputs are unchanged. The matrix defaults to four workers and a bounded
+120-second per-file timeout so lower-CPU ACR builders do not fail from parallel
+compiler contention.
 
 ## Rollout And Rollback
 

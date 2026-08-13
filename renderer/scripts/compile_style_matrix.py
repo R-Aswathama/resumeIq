@@ -23,6 +23,8 @@ EXPECTED_FONT_MARKERS = {
     "source-sans": "SourceSansPro",
     "libertinus": "Libertinus",
 }
+MIN_COMPILE_TIMEOUT_SECONDS = 30
+MAX_COMPILE_TIMEOUT_SECONDS = 300
 WARM_COMBINATIONS = (
     "lato-balanced-standard-ruled-black-icons",
     "source-sans-balanced-standard-ruled-black-icons",
@@ -69,7 +71,7 @@ def _warm(manifest: list[dict[str, object]]) -> None:
 
 def _compile_offline(manifest: list[dict[str, object]]) -> None:
     sources = [OUTPUT_ROOT / str(item["source"]) for item in manifest]
-    workers = max(1, min(int(os.getenv("STYLE_MATRIX_WORKERS", "8")), 8))
+    workers = max(1, min(int(os.getenv("STYLE_MATRIX_WORKERS", "4")), 8))
     with ThreadPoolExecutor(max_workers=workers) as executor:
         list(executor.map(lambda source: _compile(source, only_cached=True), sources))
     print(f"Compiled {len(sources)} style combinations with cached resources only")
@@ -96,7 +98,7 @@ def _compile(source: Path, *, only_cached: bool) -> None:
         env=environment,
         capture_output=True,
         check=False,
-        timeout=30,
+        timeout=_compile_timeout_seconds(),
     )
     if completed.returncode != 0:
         output = (completed.stdout + completed.stderr).decode("utf-8", "replace")[-4000:]
@@ -132,6 +134,11 @@ def _validate(manifest: list[dict[str, object]]) -> None:
 
 def _canonical_text(value: str) -> str:
     return "".join(character.casefold() for character in value if character.isalnum())
+
+
+def _compile_timeout_seconds() -> int:
+    configured = int(os.getenv("STYLE_MATRIX_TIMEOUT_SECONDS", "120"))
+    return max(MIN_COMPILE_TIMEOUT_SECONDS, min(configured, MAX_COMPILE_TIMEOUT_SECONDS))
 
 
 def _expected_font_marker(combination_id: str) -> str:
