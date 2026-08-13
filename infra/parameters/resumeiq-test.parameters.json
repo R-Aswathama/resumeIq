@@ -29,6 +29,9 @@
     "resumeEditorEnabled": {
       "value": false
     },
+    "flexibleResumeBuilderEnabled": {
+      "value": false
+    },
     "openAiAccountName": {
       "value": "resumeiq-openai-deimsjt33chvi"
     },

@@ -129,6 +129,10 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
         return [cleaned]
       }),
     })),
+    section_layout: document.section_layout?.map((item) => ({
+      ...item,
+      title: item.title.trim() || defaultSectionTitle(item.section_type),
+    })),
   })
 }
 
@@ -152,12 +156,41 @@ function firstDraftIssue(document: StructuredResume): ResumeDraftIssue | null {
     return issue('contact', 'Complete or remove the unfinished contact link.')
   }
 
+  if (document.schema_version === '2') {
+    for (const [index, item] of (document.section_layout ?? []).entries()) {
+      if (!item.title.trim()) {
+        return issue('sections', `Enter a title for Section ${index + 1}.`)
+      }
+    }
+    for (const section of document.custom_sections ?? []) {
+      const layout = document.section_layout?.find((item) => item.section_id === section.id)
+      const sectionName = layout?.title.trim() || 'Custom section'
+      if (section.entries.length === 0) {
+        return issue('sections', `Add an entry to ${sectionName}, or remove the section.`)
+      }
+      for (const [index, entry] of section.entries.entries()) {
+        if (!hasCustomEntryContent(entry)) {
+          return issue('sections', `Complete or remove Entry ${index + 1} in ${sectionName}.`)
+        }
+        if (entry.links.some((link) => !validLink(link))) {
+          return issue('sections', `Complete or remove the unfinished link in ${sectionName}, Entry ${index + 1}.`)
+        }
+        if (entry.bullets.some((bullet) => !bullet.text.trim())) {
+          return issue('sections', `Complete or remove the empty bullet in ${sectionName}, Entry ${index + 1}.`)
+        }
+      }
+    }
+  }
+
   for (const [index, entry] of document.education.entries()) {
     if (!entry.institution.trim() || !entry.credential.trim()) {
       return issue('education', `Complete the institution and credential for Education ${index + 1}, or remove the entry.`)
     }
     if (entry.details.some((item) => !item.text.trim())) {
       return issue('education', `Complete or remove the empty detail in Education ${index + 1}.`)
+    }
+    if (entry.links?.some((link) => !validLink(link))) {
+      return issue('education', `Complete or remove the unfinished link in Education ${index + 1}.`)
     }
   }
 
@@ -225,6 +258,28 @@ function validLink(link: StructuredResumeLink): boolean {
 
 function cleanLink(link: StructuredResumeLink): StructuredResumeLink {
   return { ...link, label: link.label.trim(), url: link.url.trim() }
+}
+
+function hasCustomEntryContent(entry: NonNullable<StructuredResume['custom_sections']>[number]['entries'][number]): boolean {
+  return Boolean(
+    entry.heading?.trim()
+    || entry.subheading?.trim()
+    || entry.description?.trim()
+    || entry.links.length
+    || entry.bullets.some((bullet) => bullet.text.trim()),
+  )
+}
+
+function defaultSectionTitle(sectionType: NonNullable<StructuredResume['section_layout']>[number]['section_type']): string {
+  return {
+    summary: 'Summary',
+    education: 'Education',
+    experience: 'Experience',
+    projects: 'Projects',
+    achievements: 'Achievements',
+    skills: 'Skills',
+    custom: 'Custom section',
+  }[sectionType]
 }
 
 function hasSectionContent(document: StructuredResume, section: ResumeSection): boolean {

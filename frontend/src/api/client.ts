@@ -9,6 +9,7 @@ import type {
   ManualResumeSummary,
   ResumeEditorDocument,
   ResumePdfResult,
+  ResumePresentation,
   ResumeProposalDecision,
   StructuredResume,
 } from '../types'
@@ -257,6 +258,20 @@ export async function getManualResume(resumeId: string): Promise<ResumeEditorDoc
   }
 }
 
+export async function upgradeResumeToFlexible(
+  resumeId: string,
+  baseVersion: number,
+): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.post<ResumeEditorDocument>(`/resumes/${resumeId}/flexible`, {
+      base_version: baseVersion,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not enable flexible editing.'))
+  }
+}
+
 export async function getManualResumeJobGuidance(
   resumeId: string,
   document: StructuredResume,
@@ -290,10 +305,12 @@ export async function saveResumeDocument(
   document: StructuredResume,
   decisions: ResumeProposalDecision[],
   baseVersion: number,
+  presentation?: ResumePresentation | null,
 ): Promise<ResumeEditorDocument> {
   try {
     const { data } = await api.put<ResumeEditorDocument>(`/reports/${reportId}/resume`, {
       document,
+      presentation,
       decisions,
       base_version: baseVersion,
     })
@@ -308,10 +325,12 @@ export async function saveManualResume(
   document: StructuredResume,
   decisions: ResumeProposalDecision[],
   baseVersion: number,
+  presentation?: ResumePresentation | null,
 ): Promise<ResumeEditorDocument> {
   try {
     const { data } = await api.put<ResumeEditorDocument>(`/resumes/${resumeId}`, {
       document,
+      presentation,
       decisions,
       base_version: baseVersion,
     })
@@ -325,34 +344,38 @@ export async function previewResumePdf(
   reportId: string,
   document: StructuredResume,
   decisions: ResumeProposalDecision[],
+  presentation?: ResumePresentation | null,
   signal?: AbortSignal,
 ): Promise<ResumePdfResult> {
-  return renderResumePdf(reportId, 'preview', document, decisions, false, signal)
+  return renderResumePdf(reportId, 'preview', document, decisions, presentation, false, signal)
 }
 
 export async function previewManualResumePdf(
   resumeId: string,
   document: StructuredResume,
   decisions: ResumeProposalDecision[],
+  presentation?: ResumePresentation | null,
   signal?: AbortSignal,
 ): Promise<ResumePdfResult> {
-  return renderResumePdf(`/resumes/${resumeId}`, 'preview', document, decisions, false, signal)
+  return renderResumePdf(`/resumes/${resumeId}`, 'preview', document, decisions, presentation, false, signal)
 }
 
 export async function downloadResumePdf(
   reportId: string,
   document: StructuredResume,
   decisions: ResumeProposalDecision[],
+  presentation?: ResumePresentation | null,
 ): Promise<ResumePdfResult> {
-  return renderResumePdf(reportId, 'pdf', document, decisions, true)
+  return renderResumePdf(reportId, 'pdf', document, decisions, presentation, true)
 }
 
 export async function downloadManualResumePdf(
   resumeId: string,
   document: StructuredResume,
   decisions: ResumeProposalDecision[],
+  presentation?: ResumePresentation | null,
 ): Promise<ResumePdfResult> {
-  return renderResumePdf(`/resumes/${resumeId}`, 'pdf', document, decisions, true)
+  return renderResumePdf(`/resumes/${resumeId}`, 'pdf', document, decisions, presentation, true)
 }
 
 async function renderResumePdf(
@@ -360,11 +383,13 @@ async function renderResumePdf(
   endpoint: 'preview' | 'pdf',
   document: StructuredResume,
   decisions: ResumeProposalDecision[],
+  presentation: ResumePresentation | null | undefined,
   truthfulnessConfirmed: boolean,
   signal?: AbortSignal,
 ): Promise<ResumePdfResult> {
   try {
     const body: Record<string, unknown> = { document, decisions }
+    if (presentation) body.presentation = presentation
     if (truthfulnessConfirmed) body.truthfulness_confirmed = true
     const path = resourcePath.startsWith('/') ? resourcePath : `/reports/${resourcePath}/resume`
     const response = await api.post<Blob>(`${path}/${endpoint}`, body, {

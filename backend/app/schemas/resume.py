@@ -361,6 +361,10 @@ class ManualResumeCreateRequest(StrictResumeModel):
         return value
 
 
+class ResumeFlexibleUpgradeRequest(StrictResumeModel):
+    base_version: int = Field(ge=1)
+
+
 class ManualResumeSummary(StrictResumeModel):
     id: StableId
     full_name: ShortText

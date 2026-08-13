@@ -167,4 +167,57 @@ describe('resume draft preparation', () => {
       description: 'Verified cloud skills.',
     })
   })
+
+  it('returns actionable errors for unfinished flexible section content', () => {
+    const source: StructuredResume = {
+      ...document(),
+      schema_version: '2',
+      custom_sections: [{
+        id: 'custom-certifications',
+        entries: [{ id: 'custom-entry-1', heading: '', links: [], bullets: [] }],
+      }],
+      section_layout: [
+        { section_id: 'summary', section_type: 'summary', title: 'Summary', visible: true },
+        { section_id: 'education', section_type: 'education', title: 'Education', visible: true },
+        { section_id: 'experience', section_type: 'experience', title: 'Experience', visible: true },
+        { section_id: 'projects', section_type: 'projects', title: 'Projects', visible: true },
+        { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
+        { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: true },
+        { section_id: 'custom-certifications', section_type: 'custom', title: 'Certifications', visible: true },
+      ],
+    }
+
+    expect(prepareResumeForSubmission(source)).toEqual({
+      document: null,
+      issue: {
+        section: 'sections',
+        message: 'Complete or remove Entry 1 in Certifications.',
+      },
+    })
+  })
+
+  it('blocks an empty custom section before save', () => {
+    const source: StructuredResume = {
+      ...document(),
+      schema_version: '2',
+      custom_sections: [{ id: 'custom-leadership', entries: [] }],
+      section_layout: [
+        { section_id: 'summary', section_type: 'summary', title: 'Summary', visible: true },
+        { section_id: 'education', section_type: 'education', title: 'Education', visible: true },
+        { section_id: 'experience', section_type: 'experience', title: 'Experience', visible: true },
+        { section_id: 'projects', section_type: 'projects', title: 'Projects', visible: true },
+        { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
+        { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: true },
+        { section_id: 'custom-leadership', section_type: 'custom', title: 'Leadership', visible: true },
+      ],
+    }
+
+    expect(prepareResumeForSubmission(source)).toEqual({
+      document: null,
+      issue: {
+        section: 'sections',
+        message: 'Add an entry to Leadership, or remove the section.',
+      },
+    })
+  })
 })

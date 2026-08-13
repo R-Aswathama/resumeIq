@@ -30,6 +30,9 @@ param resumeRendererImageName string = 'resumeiq-renderer:disabled'
 @description('Expose the editor in the test app after its renderer is healthy.')
 param resumeEditorEnabled bool = false
 
+@description('Expose flexible resume controls in the isolated test app.')
+param flexibleResumeBuilderEnabled bool = false
+
 @description('Existing Azure OpenAI account name.')
 param openAiAccountName string
 
@@ -271,6 +274,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'AZURE_OPENAI_ENDPOINT', value: openAi.properties.endpoint }
             { name: 'AZURE_OPENAI_DEPLOYMENT', value: openAiDeploymentName }
             { name: 'RESUME_EDITOR_ENABLED', value: string(effectiveResumeEditorEnabled) }
+            { name: 'FLEXIBLE_RESUME_BUILDER_ENABLED', value: string(effectiveResumeEditorEnabled && flexibleResumeBuilderEnabled) }
             { name: 'RESUME_RENDERER_URL', value: resumeRendererEnabled ? 'https://${rendererName}.internal.${managedEnv.properties.defaultDomain}' : '' }
             { name: 'RESUME_RENDERER_TIMEOUT_SECONDS', value: '25' }
             { name: 'DATABASE_URL', secretRef: 'database-url' }

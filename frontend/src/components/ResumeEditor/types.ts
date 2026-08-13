@@ -1,3 +1,4 @@
 import type { ResumeSection } from '../../types'
 
-export type EditorTab = 'contact' | ResumeSection
+export type BuiltInEditorTab = 'contact' | ResumeSection
+export type EditorTab = BuiltInEditorTab | 'sections'
