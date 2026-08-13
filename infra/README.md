@@ -124,6 +124,13 @@ one/two-page behavior, download, explicit Save, share-link privacy, and account
 deletion all pass. A full Bicep deployment still rebinds production custom
 domains through `infra/rebind-domains.sh`.
 
+`FLEXIBLE_RESUME_BUILDER_ENABLED` depends on the editor, and
+`RESUME_TEMPLATE_GALLERY_ENABLED` depends on both. Production defaults every
+flag to `false`. Pull-request deployments may enable the flexible builder and
+template gallery only after rolling the matching immutable renderer image.
+Disabling the gallery hides new selections but does not lock owners out of a
+previously saved Compact or Student resume.
+
 ## Temporary Test Container
 
 The test environment creates `resumeiq-test-app` and, when enabled, its separate

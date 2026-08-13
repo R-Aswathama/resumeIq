@@ -20,7 +20,9 @@ import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
-import type { EditorTab } from '../components/ResumeEditor/types'
+import ResumeTemplateGallery from '../components/ResumeEditor/ResumeTemplateGallery'
+import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuidance'
+import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/types'
 import { safeLocalFilename } from '../components/ResumeEditor/editorUtils'
 import {
   prepareResumeForPreview,
@@ -30,12 +32,13 @@ import {
 import type {
   AnalysisResult,
   ResumeEditorDocument,
+  ResumePresentation,
   ResumeProposalDecision,
   ResumeSection,
   StructuredResume,
 } from '../types'
 
-const BASE_TABS: Array<{ id: EditorTab; label: string }> = [
+const BASE_TABS: Array<{ id: BuiltInEditorTab; label: string }> = [
   { id: 'contact', label: 'Contact' },
   { id: 'education', label: 'Education' },
   { id: 'experience', label: 'Experience' },
@@ -126,7 +129,7 @@ export default function ResumeEditorPage() {
           const synchronized = synchronizeResumeSectionOrder(loaded.document)
           setDraft(synchronized)
           setDecisions(loaded.decisions)
-          setSavedSignature(signature(synchronized, loaded.decisions))
+          setSavedSignature(signature(synchronized, loaded.decisions, loaded.presentation))
         }
       })
       .catch((caught: Error) => setLoadError(caught.message))
@@ -191,14 +194,28 @@ export default function ResumeEditorPage() {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
-  const currentSignature = draft ? signature(draft, decisions) : ''
+  const currentSignature = draft ? signature(draft, decisions, editor?.presentation) : ''
   const dirty = Boolean(draft && currentSignature !== savedSignature)
   const flexibleControlsEnabled = Boolean(
     status?.flexible_resume_builder_available && draft?.schema_version === '2',
   )
+  const templateGalleryEnabled = Boolean(
+    status?.resume_template_gallery_available
+    && draft?.schema_version === '2'
+    && editor?.presentation,
+  )
   const tabs = flexibleControlsEnabled
     ? [...BASE_TABS, { id: 'sections' as const, label: 'Sections' }]
     : BASE_TABS
+  const sectionSuggestionCounts = draft && guidance
+    ? Object.fromEntries(
+        BASE_TABS.map((tab) => [tab.id, getResumeSectionGuidance(guidance, draft, tab.id).count]),
+      ) as Record<BuiltInEditorTab, number>
+    : {} as Partial<Record<BuiltInEditorTab, number>>
+  const guidanceSections = BASE_TABS.flatMap((tab) => {
+    const count = sectionSuggestionCounts[tab.id] ?? 0
+    return count > 0 ? [{ ...tab, count }] : []
+  })
   const activeTabIndex = tabs.findIndex((tab) => tab.id === activeTab)
   const previousTab = activeTabIndex > 0 ? tabs[activeTabIndex - 1] : null
   const nextTab = activeTabIndex < tabs.length - 1 ? tabs[activeTabIndex + 1] : null
@@ -245,7 +262,7 @@ export default function ResumeEditorPage() {
                 const synchronized = synchronizeResumeSectionOrder(loaded.document)
                 setDraft(synchronized)
                 setDecisions(loaded.decisions)
-                setSavedSignature(signature(synchronized, loaded.decisions))
+                setSavedSignature(signature(synchronized, loaded.decisions, loaded.presentation))
               }
             })
             .catch((caught: Error) => setSourceError(caught.message))
@@ -300,7 +317,9 @@ export default function ResumeEditorPage() {
       setEditor(saved)
       if (saved.document) setDraft(saved.document)
       setDecisions(saved.decisions)
-      if (saved.document) setSavedSignature(signature(saved.document, saved.decisions))
+      if (saved.document) {
+        setSavedSignature(signature(saved.document, saved.decisions, saved.presentation))
+      }
       setSaveStatus('saved')
       setDownloaded(false)
     } catch (caught) {
@@ -374,6 +393,20 @@ export default function ResumeEditorPage() {
     setAttested(false)
   }
 
+  function changeTemplate(templateId: ResumePresentation['template_id']) {
+    setEditor((current) => {
+      if (!current?.presentation || current.presentation.template_id === templateId) return current
+      return {
+        ...current,
+        presentation: { ...current.presentation, template_id: templateId },
+      }
+    })
+    setError(null)
+    setSaveStatus('idle')
+    setDownloaded(false)
+    setAttested(false)
+  }
+
   async function enableFlexibleEditing() {
     if (!editor?.resume_id || upgradeStatus === 'upgrading') return
     setUpgradeStatus('upgrading')
@@ -383,7 +416,7 @@ export default function ResumeEditorPage() {
       setEditor(upgraded)
       if (upgraded.document) {
         setDraft(upgraded.document)
-        setSavedSignature(signature(upgraded.document, upgraded.decisions))
+        setSavedSignature(signature(upgraded.document, upgraded.decisions, upgraded.presentation))
       }
       setDecisions(upgraded.decisions)
       setSaveStatus('saved')
@@ -452,7 +485,9 @@ export default function ResumeEditorPage() {
         <JobTailoringModal
           loading={guidanceLoading}
           guidance={guidance}
+          sectionSuggestions={guidanceSections}
           onAnalyze={(source) => void analyzeJob(source)}
+          onEditSection={editGuidanceSection}
           onClose={() => setTailoringOpen(false)}
         />
       )}
@@ -466,14 +501,35 @@ export default function ResumeEditorPage() {
           <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
         </div>
         <section className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-5 lg:grid`}>
+          {templateGalleryEnabled && editor.presentation && (
+            <ResumeTemplateGallery
+              selected={editor.presentation.template_id}
+              onSelect={changeTemplate}
+            />
+          )}
           <div className="flex items-center justify-between gap-4 text-sm">
             <span className="font-semibold text-slate-900">Guided resume setup</span>
             <span className="text-slate-500">Step {activeTabIndex + 1} of {tabs.length}</span>
           </div>
           <nav className="flex overflow-x-auto border-b border-slate-200 bg-white" aria-label="Resume sections">
-            {tabs.map((tab) => (
-              <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} className={`whitespace-nowrap px-3 py-3 text-sm font-medium ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500 hover:text-slate-800'}`}>{tab.label}</button>
-            ))}
+            {tabs.map((tab) => {
+              const suggestionCount = tab.id === 'sections' ? 0 : sectionSuggestionCounts[tab.id] ?? 0
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} ATS suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
+                  title={suggestionCount > 0 ? `${suggestionCount} ATS suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm font-medium ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  <span>{tab.label}</span>
+                  {suggestionCount > 0 && (
+                    <span aria-hidden="true" className="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">{suggestionCount}</span>
+                  )}
+                </button>
+              )
+            })}
           </nav>
           <div className="grid gap-6 border border-slate-200 bg-white p-5 sm:p-6">
             <div className="border-b border-slate-200 pb-5">
@@ -539,8 +595,12 @@ export default function ResumeEditorPage() {
   )
 }
 
-function signature(document: StructuredResume, decisions: ResumeProposalDecision[]): string {
-  return JSON.stringify(canonicalize({ document, decisions }))
+function signature(
+  document: StructuredResume,
+  decisions: ResumeProposalDecision[],
+  presentation?: ResumePresentation | null,
+): string {
+  return JSON.stringify(canonicalize({ document, decisions, presentation: presentation ?? null }))
 }
 
 function documentSignature(document: StructuredResume): string {

@@ -1,0 +1,50 @@
+# ATS-Safe Resume Template Families
+
+Phase 3 of issue #27 adds three user-facing presentation families to flexible
+schema-v2 resumes. It does not add unrestricted styling or change resume content.
+
+## Template Families
+
+- **Professional** uses the existing balanced `standard-v2` renderer revision.
+- **Compact** uses the denser immutable `compact-v1` renderer revision.
+- **Student** uses the more open, bold-heading `student-v1` renderer revision.
+
+All families are single-column, use semantic section headings and selectable
+text, support every built-in and custom section, compile in the isolated offline
+renderer, and retain the existing two-page maximum. Section and entry order come
+only from the saved document. Changing a template never rewrites, drops, hides,
+or reorders content.
+
+## Editor Behavior
+
+The gallery is available only for flexible resumes when
+`RESUME_TEMPLATE_GALLERY_ENABLED=true`. Each option includes a representative
+thumbnail. Selecting an option updates the exact current-resume preview and marks
+the editor as having unsaved changes. The selected presentation participates in
+Save, reload, navigation protection, preview, and PDF download.
+
+Professional remains the default for new and upgraded resumes. Phase 4 style
+options remain unavailable; the backend and renderer accept only the existing
+default style-options object.
+
+## Compatibility And Rollback
+
+- `standard-v1.tex` and `standard-v2.tex` remain unchanged.
+- Legacy resumes without presentation metadata retain their stored renderer
+  revision and output.
+- Each template family resolves to a fixed internal revision; the user-facing
+  family name is not coupled to future renderer revisions.
+- Production Bicep defaults `resumeTemplateGalleryEnabled` to `false`.
+- Pull-request deployment enables the gallery only on the isolated test app and
+  rolls the renderer image before the app image.
+- If the gallery flag is disabled, new Compact/Student selections are hidden and
+  rejected, but an already-saved Compact or Student resume remains saveable,
+  previewable, and downloadable.
+
+## Validation
+
+The renderer image build warms dependencies for all three application-owned
+families, removes generated outputs, and recompiles every fixture with
+`--only-cached`. Tests cover exact family/revision matching, unsupported styles,
+content preservation, persistence, rollback, response metadata, hidden sections,
+and built-in/custom-section rendering.

@@ -59,6 +59,40 @@ describe('resume draft preparation', () => {
     })
   })
 
+  it('normalizes bare public link domains to HTTPS for preview and save', () => {
+    const source = document()
+    source.contact.links = [
+      { id: 'linkedin', label: ' LinkedIn ', url: ' www.linkedin.com/in/jane-doe ' },
+      { id: 'github', label: ' GitHub ', url: 'github.com/jane-doe' },
+    ]
+
+    const preview = prepareResumeForPreview(source)
+    const submission = prepareResumeForSubmission(source)
+
+    expect(preview?.contact.links).toEqual([
+      { id: 'linkedin', label: 'LinkedIn', url: 'https://www.linkedin.com/in/jane-doe' },
+      { id: 'github', label: 'GitHub', url: 'https://github.com/jane-doe' },
+    ])
+    expect(submission.issue).toBeNull()
+    expect(submission.document?.contact.links).toEqual(preview?.contact.links)
+  })
+
+  it('continues to reject non-HTTP resume links', () => {
+    const source = document()
+    source.contact.links = [
+      { id: 'unsafe', label: 'Portfolio', url: 'javascript:alert(1)' },
+    ]
+
+    expect(prepareResumeForPreview(source)?.contact.links).toEqual([])
+    expect(prepareResumeForSubmission(source)).toEqual({
+      document: null,
+      issue: {
+        section: 'contact',
+        message: 'Complete or remove the unfinished contact link.',
+      },
+    })
+  })
+
   it('keeps an experience with a role when the organization is blank', () => {
     const source = document()
     source.experience.push({

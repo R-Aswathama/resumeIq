@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.latex import build_latex, escape_latex
-from app.schemas import RenderRequest, StructuredResume
+from app.schemas import RenderRequest, ResumePresentation, StructuredResume
 
 
 FIXTURE_PATH = Path(__file__).resolve().parents[1] / "fixtures" / "student-resume.json"
@@ -252,6 +252,44 @@ def test_template_versions_own_their_spacing_rules():
     assert r"\resumeHeaderEndSpacing" in readable
 
 
+def test_explicit_professional_presentation_preserves_standard_v2_latex():
+    document = StructuredResume.model_validate(_flexible_document())
+
+    existing = build_latex(document, "standard-v2")
+    explicit = build_latex(
+        document,
+        "standard-v2",
+        ResumePresentation(template_id="professional"),
+    )
+
+    assert explicit == existing
+
+
+@pytest.mark.parametrize(
+    ("template_id", "template_version", "expected_marker"),
+    [
+        ("compact", "compact-v1", r"\documentclass[letterpaper,10pt]{article}"),
+        ("student", "student-v1", r"\newcommand{\resumeStudentTemplate}{}"),
+    ],
+)
+def test_template_families_select_application_owned_latex(
+    template_id,
+    template_version,
+    expected_marker,
+):
+    document = StructuredResume.model_validate(_flexible_document())
+
+    latex = build_latex(
+        document,
+        template_version,
+        ResumePresentation(template_id=template_id),
+    )
+
+    assert expected_marker in latex
+    assert "%%RESUME_HEADER%%" not in latex
+    assert "%%RESUME_SECTIONS%%" not in latex
+
+
 def test_student_fixture_renders_v2_in_configured_section_order():
     document = StructuredResume.model_validate_json(FIXTURE_PATH.read_text(encoding="utf-8"))
 
@@ -312,20 +350,28 @@ def test_renderer_accepts_both_application_owned_templates():
         assert request.template_version == template_version
 
 
-def test_renderer_accepts_only_the_available_presentation_combination():
+@pytest.mark.parametrize(
+    ("template_id", "template_version"),
+    [
+        ("professional", "standard-v2"),
+        ("compact", "compact-v1"),
+        ("student", "student-v1"),
+    ],
+)
+def test_renderer_accepts_available_template_families(template_id, template_version):
     accepted = RenderRequest.model_validate(
         {
-            "template_version": "standard-v2",
-            "presentation": {"template_id": "professional"},
-            "document": _document(),
+            "template_version": template_version,
+            "presentation": {"template_id": template_id},
+            "document": _flexible_document(),
         }
     )
-    assert accepted.presentation.template_id == "professional"
+    assert accepted.presentation.template_id == template_id
 
     with pytest.raises(ValidationError, match="require a presentation"):
         RenderRequest.model_validate(
             {
-                "template_version": "standard-v2",
+                "template_version": template_version,
                 "document": _flexible_document(),
             }
         )
@@ -334,6 +380,42 @@ def test_renderer_accepts_only_the_available_presentation_combination():
         RenderRequest.model_validate(
             {
                 "template_version": "standard-v2",
+                "presentation": {
+                    "template_id": template_id,
+                    "style_options": {"density": "compact"},
+                },
+                "document": _flexible_document(),
+            }
+        )
+
+
+@pytest.mark.parametrize(
+    ("template_id", "template_version"),
+    [
+        ("professional", "compact-v1"),
+        ("compact", "student-v1"),
+        ("student", "standard-v2"),
+    ],
+)
+def test_renderer_rejects_mismatched_template_family_revision(
+    template_id,
+    template_version,
+):
+    with pytest.raises(ValidationError, match="unsupported resume presentation"):
+        RenderRequest.model_validate(
+            {
+                "template_version": template_version,
+                "presentation": {"template_id": template_id},
+                "document": _flexible_document(),
+            }
+        )
+
+
+def test_renderer_rejects_presentation_for_legacy_document():
+    with pytest.raises(ValidationError, match="schema version 2"):
+        RenderRequest.model_validate(
+            {
+                "template_version": "compact-v1",
                 "presentation": {"template_id": "compact"},
                 "document": _document(),
             }

@@ -53,9 +53,21 @@ def test_renderer_client_returns_pdf_metadata(monkeypatch, template_version):
     assert result.warning == "two_pages"
 
 
-def test_renderer_client_forwards_and_verifies_presentation(monkeypatch):
+@pytest.mark.parametrize(
+    ("template_id", "template_version"),
+    [
+        ("professional", "standard-v2"),
+        ("compact", "compact-v1"),
+        ("student", "student-v1"),
+    ],
+)
+def test_renderer_client_forwards_and_verifies_presentation(
+    monkeypatch,
+    template_id,
+    template_version,
+):
     monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
-    presentation = ResumePresentation(template_id="professional")
+    presentation = ResumePresentation(template_id=template_id)
 
     async def handler(request: httpx.Request) -> httpx.Response:
         payload = __import__("json").loads(request.content)
@@ -66,8 +78,8 @@ def test_renderer_client_forwards_and_verifies_presentation(monkeypatch):
             headers={
                 "Content-Type": "application/pdf",
                 "X-Resume-Page-Count": "1",
-                "X-Resume-Template-Version": "standard-v2",
-                "X-Resume-Template-ID": "professional",
+                "X-Resume-Template-Version": template_version,
+                "X-Resume-Template-ID": template_id,
             },
         )
 
@@ -75,7 +87,7 @@ def test_renderer_client_forwards_and_verifies_presentation(monkeypatch):
         render_resume_pdf(
             _document(),
             "request-123",
-            template_version="standard-v2",
+            template_version=template_version,
             presentation=presentation,
             transport=httpx.MockTransport(handler),
         )

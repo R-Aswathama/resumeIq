@@ -32,6 +32,9 @@
     "flexibleResumeBuilderEnabled": {
       "value": false
     },
+    "resumeTemplateGalleryEnabled": {
+      "value": false
+    },
     "openAiAccountName": {
       "value": "resumeiq-openai-deimsjt33chvi"
     },

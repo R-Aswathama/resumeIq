@@ -11,6 +11,7 @@ export type ResumePreparationResult =
   | { document: null; issue: ResumeDraftIssue }
 
 const HTTP_URL = /^https?:\/\/[^\s]+$/i
+const BARE_DOMAIN_URL = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d{1,5})?(?:[/?#][^\s]*)?$/i
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const CONTENT_SECTIONS: ResumeSection[] = [
   'summary',
@@ -99,7 +100,7 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
     achievements: document.achievements.flatMap((entry) => {
       const text = entry.text.trim()
       if (!text) return []
-      return [{ ...entry, text, url: validUrl(entry.url) ? entry.url!.trim() : null }]
+      return [{ ...entry, text, url: normalizeResumeUrl(entry.url) }]
     }),
     skills: document.skills.flatMap((group) => {
       const label = group.label.trim()
@@ -249,7 +250,7 @@ function validPhone(value: string | null | undefined): boolean {
 }
 
 function validUrl(value: string | null | undefined): boolean {
-  return Boolean(value?.trim() && HTTP_URL.test(value.trim()))
+  return normalizeResumeUrl(value) !== null
 }
 
 function validLink(link: StructuredResumeLink): boolean {
@@ -257,7 +258,15 @@ function validLink(link: StructuredResumeLink): boolean {
 }
 
 function cleanLink(link: StructuredResumeLink): StructuredResumeLink {
-  return { ...link, label: link.label.trim(), url: link.url.trim() }
+  return { ...link, label: link.label.trim(), url: normalizeResumeUrl(link.url)! }
+}
+
+export function normalizeResumeUrl(value: string | null | undefined): string | null {
+  const trimmed = value?.trim()
+  if (!trimmed) return null
+  if (HTTP_URL.test(trimmed)) return trimmed
+  if (BARE_DOMAIN_URL.test(trimmed)) return `https://${trimmed}`
+  return null
 }
 
 function hasCustomEntryContent(entry: NonNullable<StructuredResume['custom_sections']>[number]['entries'][number]): boolean {

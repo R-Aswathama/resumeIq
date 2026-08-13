@@ -25,6 +25,7 @@ const auth = vi.hoisted(() => ({
     enforcement_mode: 'observe' as const,
     resume_editor_available: true,
     flexible_resume_builder_available: false,
+    resume_template_gallery_available: false,
   },
   loading: false,
 }))
@@ -113,6 +114,7 @@ function renderPage(path = '/report/report-1/resume') {
 beforeEach(() => {
   vi.clearAllMocks()
   auth.status.flexible_resume_builder_available = false
+  auth.status.resume_template_gallery_available = false
   window.localStorage.clear()
   window.sessionStorage.clear()
   vi.stubGlobal('URL', {
@@ -201,6 +203,36 @@ describe('ResumeEditorPage', () => {
     expect(download).toBeEnabled()
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane R. Doe' } })
     expect(download).toBeDisabled()
+  })
+
+  it('normalizes a bare contact link when the field loses focus', async () => {
+    const resume = document()
+    resume.contact.links = [
+      { id: 'linkedin', label: 'LinkedIn', url: 'www.linkedin.com/in/jane-doe' },
+    ]
+    mocks.getResumeDocument.mockResolvedValue(editor({
+      source_data: resume,
+      document: resume,
+    }))
+    renderPage()
+
+    const url = await screen.findByLabelText('Link URL')
+    expect(url).toHaveValue('www.linkedin.com/in/jane-doe')
+
+    fireEvent.blur(url)
+
+    expect(url).toHaveValue('https://www.linkedin.com/in/jane-doe')
+    await waitFor(() => expect(mocks.previewResumePdf).toHaveBeenLastCalledWith(
+      'report-1',
+      expect.objectContaining({
+        contact: expect.objectContaining({
+          links: [expect.objectContaining({ url: 'https://www.linkedin.com/in/jane-doe' })],
+        }),
+      }),
+      [],
+      undefined,
+      expect.any(AbortSignal),
+    ), { timeout: 2000 })
   })
 
   it('keeps unfinished entries out of preview and blocks saving them', async () => {
@@ -453,6 +485,64 @@ describe('ResumeEditorPage', () => {
     ))
   })
 
+  it('previews and saves a template choice without changing resume content', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    const resume = flexibleDocument()
+    const presentation = professionalPresentation()
+    const loaded = editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation,
+      source_data: resume,
+      document: resume,
+    })
+    mocks.getManualResume.mockResolvedValue(loaded)
+    mocks.saveManualResume.mockImplementation(
+      async (_resumeId, savedDocument, decisions, _version, savedPresentation) => editor({
+        resume_id: 'resume-1',
+        report_id: null,
+        version: 2,
+        template_version: 'standard-v2',
+        presentation: savedPresentation,
+        source_data: resume,
+        document: savedDocument,
+        decisions,
+      }),
+    )
+    renderPage('/resume/resume-1')
+
+    const professional = await screen.findByRole('button', { name: 'Professional template' })
+    const compact = screen.getByRole('button', { name: 'Compact template' })
+    expect(professional).toHaveAttribute('aria-pressed', 'true')
+    expect(compact).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(compact)
+
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save to account' })).toBeEnabled()
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
+      'resume-1',
+      expect.objectContaining({ schema_version: '2' }),
+      [],
+      expect.objectContaining({ template_id: 'compact' }),
+      expect.any(AbortSignal),
+    ), { timeout: 2000 })
+    const previewCalls = mocks.previewManualResumePdf.mock.calls
+    expect(previewCalls[previewCalls.length - 1][1]).toMatchObject(resume)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+
+    await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledOnce())
+    expect(mocks.saveManualResume.mock.calls[0][1]).toMatchObject(resume)
+    expect(mocks.saveManualResume.mock.calls[0][4]).toEqual(
+      expect.objectContaining({ template_id: 'compact' }),
+    )
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
+  })
+
   it('keeps Phase 2 controls hidden for an existing v2 resume when rollout is off', async () => {
     auth.status.flexible_resume_builder_available = false
     const resume = flexibleDocument()
@@ -570,7 +660,19 @@ describe('ResumeEditorPage', () => {
   })
 
   it('analyzes a job link and routes guidance to the right manual editor section', async () => {
-    mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1', report_id: null }))
+    const resume = document()
+    resume.experience = [{
+      id: 'experience-1',
+      organization: 'Example Corp',
+      title: 'Software Engineer',
+      bullets: [{ id: 'experience-bullet-1', text: 'Built backend services.' }],
+    }]
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      source_data: resume,
+      document: resume,
+    }))
     mocks.getManualResumeJobGuidance.mockResolvedValue({
       candidate_name: 'Jane Doe',
       target_company: 'Example Corp',
@@ -587,7 +689,11 @@ describe('ResumeEditorPage', () => {
       strengths: ['Python'],
       missing_skills: ['Kubernetes', 'PostgreSQL'],
       missing_projects: [],
-      bullet_improvements: [],
+      bullet_improvements: [{
+        original: 'Built backend services.',
+        improved: 'Built backend services supporting 20,000 monthly requests.',
+        reason: 'Add measurable scope only after verifying the number.',
+      }],
       resume_additions: [{
         section: 'Skills',
         add: 'Add Kubernetes only if you have used it.',
@@ -615,15 +721,22 @@ describe('ResumeEditorPage', () => {
     ))
     expect(await screen.findByText('62%')).toBeInTheDocument()
     expect(screen.getByText('Backend Engineer · Example Corp')).toBeInTheDocument()
-    
-    // Close the tailoring modal by clicking the Close button in the modal
-    const closeButtons = screen.getAllByRole('button', { name: 'Close' })
-    fireEvent.click(closeButtons[closeButtons.length - 1])
 
-    // Navigate to Skills section and verify inline suggestions appear
-    fireEvent.click(screen.getByRole('button', { name: 'Skills' }))
+    const dialog = screen.getByRole('dialog', { name: 'Tailor resume to a job' })
+    expect(within(dialog).getByRole('button', { name: 'Review Experience suggestions' })).toHaveTextContent('1')
+    expect(within(dialog).getByRole('button', { name: 'Review Skills suggestions' })).toHaveTextContent('3')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Review Experience suggestions' }))
+
+    expect(screen.getByText('Built backend services supporting 20,000 monthly requests.')).toBeInTheDocument()
+    expect(screen.getByText('Add measurable scope only after verifying the number.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Experience, 1 ATS suggestion' })).toHaveTextContent('1')
+    expect(screen.getByRole('button', { name: 'Skills, 3 ATS suggestions' })).toHaveTextContent('3')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skills, 3 ATS suggestions' }))
     expect(screen.getByText('Add Kubernetes only if you have used it.')).toBeInTheDocument()
+    expect(screen.getByText('Skills to add if truthful:')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Skills' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Tailor this resume to a job' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Tailor resume to a job' })).not.toBeInTheDocument()
   })
 })

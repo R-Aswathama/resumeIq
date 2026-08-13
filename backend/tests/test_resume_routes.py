@@ -893,6 +893,89 @@ def test_existing_flexible_resume_remains_saveable_when_rollout_flag_is_off(
     assert preview.status_code == 200, preview.text
 
 
+def test_existing_template_family_remains_usable_when_gallery_flag_is_off(
+    monkeypatch,
+    client,
+    session_factory,
+):
+    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+    monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
+    report_id, owner_token, csrf_token = _create_owner_data(
+        session_factory,
+        "template-gallery-rollback-owner",
+    )
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    headers = _csrf_headers(csrf_token)
+    selected = client.put(
+        f"/api/reports/{report_id}/resume",
+        json={
+            "document": _flexible_document(),
+            "presentation": {"template_id": "compact"},
+            "decisions": [],
+            "base_version": 1,
+        },
+        headers=headers,
+    )
+    assert selected.status_code == 200, selected.text
+    assert selected.json()["template_version"] == "compact-v1"
+    reloaded = client.get(f"/api/reports/{report_id}/resume")
+    assert reloaded.status_code == 200
+    assert reloaded.json()["presentation"]["template_id"] == "compact"
+    assert reloaded.json()["template_version"] == "compact-v1"
+    monkeypatch.setattr(settings, "resume_template_gallery_enabled", False)
+
+    saved = client.put(
+        f"/api/reports/{report_id}/resume",
+        json={
+            "document": selected.json()["document"],
+            "presentation": selected.json()["presentation"],
+            "decisions": [],
+            "base_version": 2,
+        },
+        headers=headers,
+    )
+    switched = client.put(
+        f"/api/reports/{report_id}/resume",
+        json={
+            "document": selected.json()["document"],
+            "presentation": {"template_id": "student"},
+            "decisions": [],
+            "base_version": 3,
+        },
+        headers=headers,
+    )
+
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["presentation"]["template_id"] == "compact"
+    assert saved.json()["template_version"] == "compact-v1"
+    assert switched.status_code == 404
+
+    async def fake_render(document, request_id, *, template_version, presentation=None):
+        assert document.schema_version == "2"
+        assert template_version == "compact-v1"
+        assert presentation.template_id == "compact"
+        return RenderedResumePdf(
+            content=b"%PDF-compact-rollback",
+            page_count=1,
+            template_version=template_version,
+            presentation=presentation,
+        )
+
+    monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
+    preview = client.post(
+        f"/api/reports/{report_id}/resume/preview",
+        json={
+            "document": saved.json()["document"],
+            "presentation": saved.json()["presentation"],
+            "decisions": [],
+        },
+        headers=headers,
+    )
+    assert preview.status_code == 200, preview.text
+    assert preview.headers["x-resume-template-version"] == "compact-v1"
+    assert preview.headers["x-resume-template-id"] == "compact"
+
+
 def test_owner_can_upgrade_legacy_resume_to_flexible_without_changing_source(
     monkeypatch,
     client,
@@ -1053,12 +1136,13 @@ def test_flexible_resume_analysis_text_excludes_layout_metadata():
     assert "Hidden resume evidence" not in resume_text
 
 
-def test_flexible_preview_resolves_presentation_and_rejects_unavailable_options(
+def test_flexible_preview_resolves_template_families_and_rejects_unavailable_styles(
     monkeypatch,
     client,
     session_factory,
 ):
     monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+    monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
     report_id, owner_token, csrf_token = _create_owner_data(session_factory, "flexible-render-owner")
     client.cookies.set(settings.auth_session_cookie_name, owner_token)
     seen = []
@@ -1068,7 +1152,7 @@ def test_flexible_preview_resolves_presentation_and_rejects_unavailable_options(
         return RenderedResumePdf(
             content=b"%PDF-flexible",
             page_count=1,
-            template_version="standard-v2",
+            template_version=template_version,
             presentation=presentation,
         )
 
@@ -1078,21 +1162,43 @@ def test_flexible_preview_resolves_presentation_and_rejects_unavailable_options(
         "document": _flexible_document(),
         "decisions": [],
     }
-    accepted = client.post(
-        f"/api/reports/{report_id}/resume/preview",
-        json={**base_payload, "presentation": {"template_id": "professional"}},
-        headers=headers,
-    )
+    accepted = []
+    for template_id in ("professional", "compact", "student"):
+        accepted.append(
+            client.post(
+                f"/api/reports/{report_id}/resume/preview",
+                json={**base_payload, "presentation": {"template_id": template_id}},
+                headers=headers,
+            )
+        )
     rejected = client.post(
         f"/api/reports/{report_id}/resume/preview",
-        json={**base_payload, "presentation": {"template_id": "compact"}},
+        json={
+            **base_payload,
+            "presentation": {
+                "template_id": "compact",
+                "style_options": {"density": "compact"},
+            },
+        },
         headers=headers,
     )
 
-    assert accepted.status_code == 200, accepted.text
-    assert accepted.headers["x-resume-template-version"] == "standard-v2"
-    assert accepted.headers["x-resume-template-id"] == "professional"
-    assert seen == [("2", "standard-v2", "professional")]
+    assert [response.status_code for response in accepted] == [200, 200, 200]
+    assert [response.headers["x-resume-template-version"] for response in accepted] == [
+        "standard-v2",
+        "compact-v1",
+        "student-v1",
+    ]
+    assert [response.headers["x-resume-template-id"] for response in accepted] == [
+        "professional",
+        "compact",
+        "student",
+    ]
+    assert seen == [
+        ("2", "standard-v2", "professional"),
+        ("2", "compact-v1", "compact"),
+        ("2", "student-v1", "student"),
+    ]
     assert rejected.status_code == 422
     assert rejected.json()["detail"]["code"] == "unsupported_resume_presentation"
 
