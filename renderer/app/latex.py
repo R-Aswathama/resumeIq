@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-from app.schemas import ResumeSection, StructuredResume, TemplateVersion
+from app.schemas import ResumeSection, ResumeSectionType, StructuredResume, TemplateVersion
 
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
@@ -52,6 +52,10 @@ def build_latex(
     template_version: TemplateVersion = "standard-v1",
 ) -> str:
     template = TEMPLATE_PATHS[template_version].read_text(encoding="utf-8")
+    if document.schema_version == "2":
+        body = _flexible_sections(document)
+        return template.replace("%%RESUME_HEADER%%", _header(document)).replace("%%RESUME_SECTIONS%%", body)
+
     sections = {
         ResumeSection.SUMMARY: _summary_section(document),
         ResumeSection.EDUCATION: _education_section(document),
@@ -62,6 +66,30 @@ def build_latex(
     }
     body = "\n\n".join(sections[section] for section in document.section_order if sections[section])
     return template.replace("%%RESUME_HEADER%%", _header(document)).replace("%%RESUME_SECTIONS%%", body)
+
+
+def _flexible_sections(document: StructuredResume) -> str:
+    custom_sections = {section.id: section for section in document.custom_sections}
+    built_in_renderers = {
+        ResumeSectionType.SUMMARY: _summary_section,
+        ResumeSectionType.EDUCATION: _education_section,
+        ResumeSectionType.EXPERIENCE: _experience_section,
+        ResumeSectionType.PROJECTS: _projects_section,
+        ResumeSectionType.ACHIEVEMENTS: _achievements_section,
+        ResumeSectionType.SKILLS: _skills_section,
+    }
+    rendered: list[str] = []
+    for item in document.section_layout:
+        if not item.visible:
+            continue
+        if item.section_type == ResumeSectionType.CUSTOM:
+            section = custom_sections[item.section_id]
+            content = _custom_section(item.title, section.entries)
+        else:
+            content = built_in_renderers[item.section_type](document, item.title)
+        if content:
+            rendered.append(content)
+    return "\n\n".join(rendered)
 
 
 def _header(document: StructuredResume) -> str:
@@ -102,61 +130,72 @@ def _date_range(start_date: str | None, end_date: str | None) -> str:
     return escape_latex(start_date or end_date or "")
 
 
-def _summary_section(document: StructuredResume) -> str:
+def _summary_section(document: StructuredResume, title: str = "Summary") -> str:
     if not document.summary:
         return ""
-    return "\\section{Summary}\n" + rf"\small{{{escape_latex(document.summary)}}}"
+    return rf"\section{{{escape_latex(title)}}}" + "\n" + rf"\small{{{escape_latex(document.summary)}}}"
 
 
-def _education_section(document: StructuredResume) -> str:
+def _education_section(document: StructuredResume, title: str = "Education") -> str:
     if not document.education:
         return ""
     entries = []
     for entry in document.education:
+        institution = escape_latex(entry.institution)
+        if entry.links:
+            institution += " " + " ".join(_link(link.label, str(link.url)) for link in entry.links)
         lines = [
             "\\resumeSubheading",
-            rf"    {{{escape_latex(entry.institution)}}}{{{escape_latex(entry.location or '')}}}",
+            rf"    {{{institution}}}{{{escape_latex(entry.location or '')}}}",
             rf"    {{{escape_latex(entry.credential)}}}{{{_date_range(entry.start_date, entry.end_date)}}}",
         ]
-        if entry.details:
-            lines.append(_bullet_list([detail.text for detail in entry.details]))
+        details = []
+        if entry.gpa:
+            details.append(f"GPA: {entry.gpa}")
+        if entry.honors:
+            details.append(f"Honors: {', '.join(entry.honors)}")
+        if entry.coursework:
+            details.append(f"Coursework: {', '.join(entry.coursework)}")
+        details.extend(detail.text for detail in entry.details)
+        if details:
+            lines.append(_bullet_list(details))
         entries.append("\n".join(lines))
-    return "\\section{Education}\n\\resumeSubHeadingListStart\n" + "\n".join(entries) + "\n\\resumeSubHeadingListEnd"
+    return rf"\section{{{escape_latex(title)}}}" + "\n\\resumeSubHeadingListStart\n" + "\n".join(entries) + "\n\\resumeSubHeadingListEnd"
 
 
-def _experience_section(document: StructuredResume) -> str:
+def _experience_section(document: StructuredResume, title: str = "Experience") -> str:
     if not document.experience:
         return ""
     entries = []
     for entry in document.experience:
-        title = escape_latex(entry.title)
+        rendered_title = escape_latex(entry.title)
         if entry.organization:
             if entry.title_bold:
-                title = rf"\textup{{\textbf{{{title}}}}}"
+                rendered_title = rf"\textup{{\textbf{{{rendered_title}}}}}"
             lines = [
                 "\\resumeSubheading",
                 rf"    {{{escape_latex(entry.organization)}}}{{{escape_latex(entry.location or '')}}}",
-                rf"    {{{title}}}{{{_date_range(entry.start_date, entry.end_date)}}}",
+                rf"    {{{rendered_title}}}{{{_date_range(entry.start_date, entry.end_date)}}}",
             ]
         else:
             if entry.title_bold:
-                title = rf"\textup{{\small {title}}}"
+                rendered_title = rf"\textup{{\small {rendered_title}}}"
             else:
-                title = rf"\textit{{\small {title}}}"
-                title = rf"\textnormal{{{title}}}"
+                rendered_title = rf"\textit{{\small {rendered_title}}}"
+                rendered_title = rf"\textnormal{{{rendered_title}}}"
             lines = [
                 "\\resumeSubheading" if entry.location else "\\resumeSingleSubheading",
-                rf"    {{{title}}}{{{_date_range(entry.start_date, entry.end_date)}}}",
+                rf"    {{{rendered_title}}}{{{_date_range(entry.start_date, entry.end_date)}}}",
             ]
             if entry.location:
                 lines.append(rf"    {{{escape_latex(entry.location)}}}{{}}")
         if entry.bullets:
             lines.append(_bullet_list([bullet.text for bullet in entry.bullets]))
         entries.append("\n".join(lines))
-    return "\\section{Experience}\n\\resumeSubHeadingListStart\n" + "\n".join(entries) + "\n\\resumeSubHeadingListEnd"
+    return rf"\section{{{escape_latex(title)}}}" + "\n\\resumeSubHeadingListStart\n" + "\n".join(entries) + "\n\\resumeSubHeadingListEnd"
 
 
-def _projects_section(document: StructuredResume) -> str:
+def _projects_section(document: StructuredResume, title: str = "Projects") -> str:
     if not document.projects:
         return ""
     entries = []
@@ -164,7 +203,17 @@ def _projects_section(document: StructuredResume) -> str:
         heading = escape_latex(project.name)
         if project.links:
             heading += " " + " ".join(_link(link.label, str(link.url)) for link in project.links)
-        lines = [rf"\resumeProjectHeading{{{heading}}}"]
+        date_range = _date_range(project.start_date, project.end_date)
+        if project.subtitle or (project.location and date_range):
+            lines = [
+                "\\resumeSubheading",
+                rf"    {{{heading}}}{{{escape_latex(project.location or '')}}}",
+                rf"    {{{escape_latex(project.subtitle or '')}}}{{{date_range}}}",
+            ]
+        elif project.location or date_range:
+            lines = [rf"\resumeSingleSubheading{{{heading}}}{{{escape_latex(project.location or '') or date_range}}}"]
+        else:
+            lines = [rf"\resumeProjectHeading{{{heading}}}"]
         bullets = []
         if project.summary:
             bullets.append(project.summary)
@@ -175,10 +224,10 @@ def _projects_section(document: StructuredResume) -> str:
         if bullets:
             lines.append(_bullet_list(bullets))
         entries.append("\n".join(lines))
-    return "\\section{Projects}\n\\resumeSubHeadingListStart\n" + "\n".join(entries) + "\n\\resumeSubHeadingListEnd"
+    return rf"\section{{{escape_latex(title)}}}" + "\n\\resumeSubHeadingListStart\n" + "\n".join(entries) + "\n\\resumeSubHeadingListEnd"
 
 
-def _achievements_section(document: StructuredResume) -> str:
+def _achievements_section(document: StructuredResume, title: str = "Achievements") -> str:
     if not document.achievements:
         return ""
     items = []
@@ -188,14 +237,14 @@ def _achievements_section(document: StructuredResume) -> str:
             content += rf" \href{{{escape_latex_url(str(achievement.url))}}}{{\faIcon{{link}}}}"
         items.append(rf"    \item \small{{{content}}}")
     return (
-        "\\section{Achievements}\n"
+        rf"\section{{{escape_latex(title)}}}" + "\n"
         "\\resumeAchievementListStart\n"
         + "\n".join(items)
         + "\n\\resumeAchievementListEnd"
     )
 
 
-def _skills_section(document: StructuredResume) -> str:
+def _skills_section(document: StructuredResume, title: str = "Skills") -> str:
     if not document.skills:
         return ""
     items = [
@@ -206,11 +255,52 @@ def _skills_section(document: StructuredResume) -> str:
     if not items:
         return ""
     return (
-        "\\section{Skills}\n"
+        rf"\section{{{escape_latex(title)}}}" + "\n"
         "\\resumeSkillsListStart\n"
         + "\n".join(items)
         + "\n\\resumeSkillsListEnd"
     )
+
+
+def _custom_section(title: str, entries) -> str:
+    rendered_entries: list[str] = []
+    for entry in entries:
+        heading = escape_latex(entry.heading or entry.subheading or "")
+        if entry.links:
+            heading += " " + " ".join(_link(link.label, str(link.url)) for link in entry.links)
+        subheading = escape_latex(entry.subheading or "") if entry.heading else ""
+        date_range = _date_range(entry.start_date, entry.end_date)
+        lines: list[str] = []
+        if heading:
+            if subheading or (entry.location and date_range):
+                lines.extend(
+                    [
+                        "\\resumeSubheading",
+                        rf"    {{{heading}}}{{{escape_latex(entry.location or '')}}}",
+                        rf"    {{{subheading}}}{{{date_range}}}",
+                    ]
+                )
+            elif entry.location or date_range:
+                lines.append(rf"\resumeSingleSubheading{{{heading}}}{{{escape_latex(entry.location or '') or date_range}}}")
+            else:
+                lines.append(rf"\resumeProjectHeading{{{heading}}}")
+        details = []
+        if entry.description:
+            details.append(entry.description)
+        details.extend(bullet.text for bullet in entry.bullets)
+        if details:
+            lines.append(_bullet_list(details))
+        if heading:
+            rendered_entries.append(
+                "\\resumeSubHeadingListStart\n"
+                + "\n".join(lines)
+                + "\n\\resumeSubHeadingListEnd"
+            )
+        elif lines:
+            rendered_entries.append("\n".join(lines))
+    if not rendered_entries:
+        return ""
+    return rf"\section{{{escape_latex(title)}}}" + "\n" + "\n".join(rendered_entries)
 
 
 def _bullet_list(items: list[str]) -> str:

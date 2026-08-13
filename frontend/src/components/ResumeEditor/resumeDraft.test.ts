@@ -116,4 +116,55 @@ describe('resume draft preparation', () => {
     expect(synchronized.section_order).toContain('achievements')
     expect(preview?.achievements).toEqual([])
   })
+
+  it('preserves flexible layout and normalizes custom and optional content', () => {
+    const source: StructuredResume = {
+      ...document(),
+      schema_version: '2',
+      education: [{
+        id: 'education-1',
+        institution: ' Example University ',
+        credential: ' B.S. Computer Science ',
+        gpa: ' 3.8/4.0 ',
+        honors: [' Dean\'s List '],
+        coursework: [' Distributed Systems '],
+        links: [],
+        details: [],
+      }],
+      custom_sections: [{
+        id: 'custom-certifications',
+        entries: [{
+          id: 'certification-1',
+          heading: ' Cloud Certification ',
+          description: ' Verified cloud skills. ',
+          links: [],
+          bullets: [],
+        }],
+      }],
+      section_layout: [
+        { section_id: 'summary', section_type: 'summary', title: 'Profile', visible: true },
+        { section_id: 'education', section_type: 'education', title: 'Education', visible: true },
+        { section_id: 'experience', section_type: 'experience', title: 'Experience', visible: true },
+        { section_id: 'projects', section_type: 'projects', title: 'Projects', visible: true },
+        { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
+        { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: false },
+        { section_id: 'custom-certifications', section_type: 'custom', title: 'Certifications', visible: true },
+      ],
+    }
+
+    const preview = prepareResumeForPreview(source)
+
+    expect(preview?.section_layout).toEqual(source.section_layout)
+    expect(preview?.education[0]).toMatchObject({
+      institution: 'Example University',
+      credential: 'B.S. Computer Science',
+      gpa: '3.8/4.0',
+      honors: ["Dean's List"],
+      coursework: ['Distributed Systems'],
+    })
+    expect(preview?.custom_sections?.[0].entries[0]).toMatchObject({
+      heading: 'Cloud Certification',
+      description: 'Verified cloud skills.',
+    })
+  })
 })

@@ -60,6 +60,28 @@ def test_render_returns_pdf_and_safe_metadata(monkeypatch):
     assert response.headers["x-request-id"] == "request-123"
 
 
+def test_render_returns_validated_presentation_metadata(monkeypatch):
+    monkeypatch.setattr(
+        renderer_main,
+        "render_pdf",
+        lambda _document, _template_version: RenderedPdf(
+            content=b"%PDF-test", page_count=1, duration_ms=5
+        ),
+    )
+    payload = _payload()
+    payload.update(
+        {
+            "template_version": "standard-v2",
+            "presentation": {"template_id": "professional"},
+        }
+    )
+
+    response = client.post("/render", json=payload)
+
+    assert response.status_code == 200
+    assert response.headers["x-resume-template-id"] == "professional"
+
+
 def test_render_maps_compiler_errors_without_compiler_output(monkeypatch):
     def fail(_document, _template_version):
         raise RendererError("compile_failed", "The resume could not be rendered.", 422)

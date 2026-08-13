@@ -15,6 +15,7 @@ from app.schemas.resume import (
     ResumeDocumentSaveRequest,
     ResumeEditorDocument,
     ResumePreviewRequest,
+    ResumePresentation,
     ResumeProposal,
     ResumeProposalDecision,
     ResumeRenderRequest,
@@ -39,10 +40,15 @@ class ResumeProposalDecisionError(ResumeDocumentError):
     code = "invalid_proposal_decision"
 
 
+class ResumePresentationError(ResumeDocumentError):
+    code = "unsupported_resume_presentation"
+
+
 @dataclass(frozen=True)
 class ValidatedResumeRender:
     document: StructuredResume
     template_version: ResumeTemplateVersion
+    presentation: ResumePresentation | None
 
 
 def editor_document_response(
@@ -67,11 +73,13 @@ def editor_document_response(
         ResumeProposalDecision.model_validate(item)
         for item in (document.saved_decisions or [])
     ]
+    presentation = _stored_presentation(document)
     return ResumeEditorDocument(
         status="ready",
         resume_id=document.id,
         report_id=report_id,
         template_version=cast(ResumeTemplateVersion, document.template_version),
+        presentation=presentation,
         version=document.version,
         source_data=source_data,
         document=saved_data,
@@ -95,19 +103,39 @@ def save_resume_document(
         for proposal in (ResumeProposal.model_validate(item) for item in document.proposals)
     }
     decisions = _validate_decisions(proposals, payload.decisions)
+    presentation = payload.presentation or _stored_presentation(document)
+    if payload.document.schema_version == "2" and presentation is None:
+        raise ResumePresentationError(
+            "Flexible resume documents require an explicit supported presentation."
+        )
+    resolved_template_version = (
+        _resolve_presentation(presentation)
+        if presentation is not None
+        else document.template_version
+    )
     next_version = document.version + 1
+    update_values = {
+        ResumeDocument.saved_data: payload.document.model_dump(mode="json"),
+        ResumeDocument.saved_decisions: [
+            decision.model_dump(mode="json") for decision in decisions
+        ],
+        ResumeDocument.version: next_version,
+        ResumeDocument.updated_at: datetime.now(timezone.utc),
+    }
+    if payload.presentation is not None:
+        explicit_presentation = payload.presentation
+        update_values.update(
+            {
+                ResumeDocument.template_id: explicit_presentation.template_id,
+                ResumeDocument.style_options: explicit_presentation.style_options.model_dump(mode="json"),
+                ResumeDocument.template_version: resolved_template_version,
+            }
+        )
     updated = (
         db.query(ResumeDocument)
         .filter(ResumeDocument.id == document.id, ResumeDocument.version == payload.base_version)
         .update(
-            {
-                ResumeDocument.saved_data: payload.document.model_dump(mode="json"),
-                ResumeDocument.saved_decisions: [
-                    decision.model_dump(mode="json") for decision in decisions
-                ],
-                ResumeDocument.version: next_version,
-                ResumeDocument.updated_at: datetime.now(timezone.utc),
-            },
+            update_values,
             synchronize_session=False,
         )
     )
@@ -130,12 +158,45 @@ def validate_render_request(
         for proposal in (ResumeProposal.model_validate(item) for item in document.proposals)
     }
     _validate_decisions(proposals, payload.decisions)
-    if document.template_version not in ("standard-v1", "standard-v2"):
-        raise ResumeDocumentError("This resume uses an unsupported template version.")
+    presentation = payload.presentation or _stored_presentation(document)
+    if payload.document.schema_version == "2" and presentation is None:
+        raise ResumePresentationError(
+            "Flexible resume documents require an explicit supported presentation."
+        )
+    if presentation is not None:
+        template_version = _resolve_presentation(presentation)
+    else:
+        if document.template_version not in ("standard-v1", "standard-v2"):
+            raise ResumeDocumentError("This resume uses an unsupported template version.")
+        template_version = cast(ResumeTemplateVersion, document.template_version)
     return ValidatedResumeRender(
         document=payload.document,
-        template_version=cast(ResumeTemplateVersion, document.template_version),
+        template_version=template_version,
+        presentation=presentation,
     )
+
+
+def _stored_presentation(document: ResumeDocument) -> ResumePresentation | None:
+    if document.template_id is None:
+        if document.style_options is not None:
+            raise ResumePresentationError("This resume has invalid presentation metadata.")
+        return None
+    try:
+        return ResumePresentation.model_validate(
+            {
+                "template_id": document.template_id,
+                "style_options": document.style_options or {},
+            }
+        )
+    except (TypeError, ValueError) as exc:
+        raise ResumePresentationError("This resume has invalid presentation metadata.") from exc
+
+
+def _resolve_presentation(presentation: ResumePresentation) -> ResumeTemplateVersion:
+    default = ResumePresentation(template_id="professional")
+    if presentation.template_id != "professional" or presentation.style_options != default.style_options:
+        raise ResumePresentationError("This template or style combination is not available yet.")
+    return "standard-v2"
 
 
 def resume_pdf_filename(full_name: str) -> str:

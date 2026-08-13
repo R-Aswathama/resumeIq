@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from app.config import Settings, settings
-from app.schemas.resume import StructuredResume
+from app.schemas.resume import ResumePresentation, StructuredResume
 from app.services.renderer_client import RendererClientError, render_resume_pdf
 
 
@@ -51,6 +51,37 @@ def test_renderer_client_returns_pdf_metadata(monkeypatch, template_version):
     assert result.page_count == 2
     assert result.template_version == template_version
     assert result.warning == "two_pages"
+
+
+def test_renderer_client_forwards_and_verifies_presentation(monkeypatch):
+    monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
+    presentation = ResumePresentation(template_id="professional")
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        payload = __import__("json").loads(request.content)
+        assert payload["presentation"] == presentation.model_dump(mode="json")
+        return httpx.Response(
+            200,
+            content=b"%PDF-test",
+            headers={
+                "Content-Type": "application/pdf",
+                "X-Resume-Page-Count": "1",
+                "X-Resume-Template-Version": "standard-v2",
+                "X-Resume-Template-ID": "professional",
+            },
+        )
+
+    result = asyncio.run(
+        render_resume_pdf(
+            _document(),
+            "request-123",
+            template_version="standard-v2",
+            presentation=presentation,
+            transport=httpx.MockTransport(handler),
+        )
+    )
+
+    assert result.presentation == presentation
 
 
 def test_renderer_client_rejects_template_mismatch(monkeypatch):

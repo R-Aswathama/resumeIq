@@ -158,12 +158,20 @@ export interface StructuredResumeEducation {
   location?: string | null
   start_date?: string | null
   end_date?: string | null
+  gpa?: string | null
+  honors?: string[]
+  coursework?: string[]
+  links?: StructuredResumeLink[]
   details: StructuredResumeBullet[]
 }
 
 export interface StructuredResumeProject {
   id: string
   name: string
+  subtitle?: string | null
+  location?: string | null
+  start_date?: string | null
+  end_date?: string | null
   summary?: string | null
   links: StructuredResumeLink[]
   technologies: string[]
@@ -182,8 +190,48 @@ export interface StructuredResumeSkillGroup {
   skills: string[]
 }
 
+export type ResumeSectionType = ResumeSection | 'custom'
+
+export interface StructuredResumeCustomEntry {
+  id: string
+  heading?: string | null
+  subheading?: string | null
+  location?: string | null
+  start_date?: string | null
+  end_date?: string | null
+  description?: string | null
+  links: StructuredResumeLink[]
+  bullets: StructuredResumeBullet[]
+}
+
+export interface StructuredResumeCustomSection {
+  id: string
+  entries: StructuredResumeCustomEntry[]
+}
+
+export interface StructuredResumeSectionLayout {
+  section_id: string
+  section_type: ResumeSectionType
+  title: string
+  visible: boolean
+}
+
+export interface ResumeStyleOptions {
+  font_family: 'lato' | 'source-sans' | 'libertinus'
+  density: 'compact' | 'balanced' | 'spacious'
+  margin: 'narrow' | 'standard'
+  heading_style: 'ruled' | 'clean'
+  accent_color: 'black' | 'navy' | 'teal'
+  contact_icons: boolean
+}
+
+export interface ResumePresentation {
+  template_id: 'professional' | 'compact' | 'student'
+  style_options: ResumeStyleOptions
+}
+
 export interface StructuredResume {
-  schema_version: '1'
+  schema_version: '1' | '2'
   contact: StructuredResumeContact
   summary?: string | null
   education: StructuredResumeEducation[]
@@ -191,6 +239,8 @@ export interface StructuredResume {
   projects: StructuredResumeProject[]
   achievements: StructuredResumeAchievement[]
   skills: StructuredResumeSkillGroup[]
+  custom_sections?: StructuredResumeCustomSection[]
+  section_layout?: StructuredResumeSectionLayout[]
   section_order: ResumeSection[]
 }
 
@@ -226,6 +276,7 @@ export interface ResumeEditorDocument {
   resume_id?: string | null
   report_id?: string | null
   template_version: string
+  presentation?: ResumePresentation | null
   version: number
   source_data?: StructuredResume | null
   document?: StructuredResume | null

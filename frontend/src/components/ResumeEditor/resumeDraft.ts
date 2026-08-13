@@ -22,6 +22,7 @@ const CONTENT_SECTIONS: ResumeSection[] = [
 ]
 
 export function synchronizeResumeSectionOrder(document: StructuredResume): StructuredResume {
+  if (document.schema_version === '2') return document
   const missingSections = CONTENT_SECTIONS.filter(
     (section) => hasSectionContent(document, section) && !document.section_order.includes(section),
   )
@@ -57,6 +58,10 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
         location: optionalText(entry.location),
         start_date: optionalText(entry.start_date),
         end_date: optionalText(entry.end_date),
+        gpa: optionalText(entry.gpa),
+        honors: entry.honors?.map((item) => item.trim()).filter(Boolean) ?? [],
+        coursework: entry.coursework?.map((item) => item.trim()).filter(Boolean) ?? [],
+        links: entry.links?.filter(validLink).map(cleanLink) ?? [],
         details: entry.details.filter((item) => item.text.trim()).map((item) => ({ ...item, text: item.text.trim() })),
       }]
     }),
@@ -81,6 +86,10 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
       return [{
         ...entry,
         name,
+        subtitle: optionalText(entry.subtitle),
+        location: optionalText(entry.location),
+        start_date: optionalText(entry.start_date),
+        end_date: optionalText(entry.end_date),
         summary: optionalText(entry.summary),
         links: entry.links.filter(validLink).map(cleanLink),
         technologies: entry.technologies.map((item) => item.trim()).filter(Boolean),
@@ -98,6 +107,28 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
       if (!label || skills.length === 0) return []
       return [{ ...group, label, skills }]
     }),
+    custom_sections: document.custom_sections?.map((section) => ({
+      ...section,
+      entries: section.entries.flatMap((entry) => {
+        const cleaned = {
+          ...entry,
+          heading: optionalText(entry.heading),
+          subheading: optionalText(entry.subheading),
+          location: optionalText(entry.location),
+          start_date: optionalText(entry.start_date),
+          end_date: optionalText(entry.end_date),
+          description: optionalText(entry.description),
+          links: entry.links.filter(validLink).map(cleanLink),
+          bullets: entry.bullets
+            .filter((item) => item.text.trim())
+            .map((item) => ({ ...item, text: item.text.trim() })),
+        }
+        if (!cleaned.heading && !cleaned.subheading && !cleaned.description && cleaned.links.length === 0 && cleaned.bullets.length === 0) {
+          return []
+        }
+        return [cleaned]
+      }),
+    })),
   })
 }
 

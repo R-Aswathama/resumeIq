@@ -10,6 +10,7 @@ from app.schemas.resume import (
     ResumeJobGuidanceRequest,
     ResumeProposal,
     ResumeProposalDecision,
+    ResumePresentation,
     StructuredResume,
 )
 
@@ -54,6 +55,71 @@ def _resume_payload() -> dict:
     }
 
 
+def _flexible_resume_payload() -> dict:
+    payload = _resume_payload()
+    payload.update(
+        {
+            "schema_version": "2",
+            "education": [
+                {
+                    "id": "education-1",
+                    "institution": "Example University",
+                    "credential": "B.S. Computer Science",
+                    "gpa": "3.8/4.0",
+                    "honors": ["Dean's List"],
+                    "coursework": ["Distributed Systems"],
+                    "links": [
+                        {
+                            "id": "education-link-1",
+                            "label": "Program",
+                            "url": "https://example.edu/computer-science",
+                        }
+                    ],
+                }
+            ],
+            "projects": [
+                {
+                    "id": "project-1",
+                    "name": "ResumeIQ",
+                    "subtitle": "Resume builder",
+                    "location": "Remote",
+                    "start_date": "2025",
+                    "end_date": "Present",
+                    "links": [],
+                    "technologies": ["FastAPI", "React"],
+                    "bullets": [],
+                }
+            ],
+            "custom_sections": [
+                {
+                    "id": "custom-certifications",
+                    "entries": [
+                        {
+                            "id": "certification-1",
+                            "heading": "Azure Developer Associate",
+                            "subheading": "Microsoft",
+                            "end_date": "2026",
+                            "description": "Validated cloud application development skills.",
+                            "links": [],
+                            "bullets": [],
+                        }
+                    ],
+                }
+            ],
+            "section_layout": [
+                {"section_id": "summary", "section_type": "summary", "title": "Profile"},
+                {"section_id": "experience", "section_type": "experience", "title": "Experience"},
+                {"section_id": "projects", "section_type": "projects", "title": "Projects"},
+                {"section_id": "education", "section_type": "education", "title": "Education"},
+                {"section_id": "custom-certifications", "section_type": "custom", "title": "Certifications"},
+                {"section_id": "skills", "section_type": "skills", "title": "Skills"},
+                {"section_id": "achievements", "section_type": "achievements", "title": "Achievements", "visible": False},
+            ],
+        }
+    )
+    return payload
+
+
 def test_structured_resume_accepts_owner_data_and_serializes_links():
     resume = StructuredResume.model_validate(_resume_payload())
 
@@ -61,6 +127,82 @@ def test_structured_resume_accepts_owner_data_and_serializes_links():
     assert resume.experience[0].bullets[0].id == "experience-1-bullet-1"
     assert resume.experience[0].title_bold is False
     assert resume.model_dump(mode="json")["contact"]["links"][0]["url"] == "https://github.com/example"
+
+
+def test_flexible_resume_round_trips_layout_custom_sections_and_optional_fields():
+    resume = StructuredResume.model_validate(_flexible_resume_payload())
+    serialized = resume.model_dump(mode="json")
+
+    assert resume.schema_version == "2"
+    assert resume.section_order == [
+        "summary",
+        "experience",
+        "projects",
+        "education",
+        "skills",
+        "achievements",
+    ]
+    assert serialized["education"][0]["gpa"] == "3.8/4.0"
+    assert serialized["projects"][0]["subtitle"] == "Resume builder"
+    assert serialized["custom_sections"][0]["entries"][0]["heading"] == "Azure Developer Associate"
+    assert StructuredResume.model_validate(serialized).model_dump(mode="json") == serialized
+
+
+def test_resume_presentation_defaults_are_strict_and_stable():
+    presentation = ResumePresentation.model_validate({"template_id": "professional"})
+
+    assert presentation.model_dump(mode="json") == {
+        "template_id": "professional",
+        "style_options": {
+            "font_family": "lato",
+            "density": "balanced",
+            "margin": "standard",
+            "heading_style": "ruled",
+            "accent_color": "black",
+            "contact_icons": True,
+        },
+    }
+    with pytest.raises(ValidationError):
+        ResumePresentation.model_validate(
+            {"template_id": "professional", "style_options": {"custom_css": "body{}"}}
+        )
+
+
+def test_schema_version_one_rejects_flexible_section_fields():
+    payload = _resume_payload()
+    payload["custom_sections"] = [{"id": "custom-certifications", "entries": []}]
+
+    with pytest.raises(ValidationError, match="schema version 1"):
+        StructuredResume.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    ("mutation", "message"),
+    [
+        (lambda payload: payload["section_layout"].pop(), "every built-in section"),
+        (
+            lambda payload: payload["section_layout"].append(payload["section_layout"][0]),
+            "duplicate IDs",
+        ),
+        (lambda payload: payload["custom_sections"].clear(), "must match custom_sections"),
+    ],
+)
+def test_flexible_resume_rejects_inconsistent_layout(mutation, message):
+    payload = _flexible_resume_payload()
+    mutation(payload)
+
+    with pytest.raises(ValidationError, match=message):
+        StructuredResume.model_validate(payload)
+
+
+def test_custom_section_entries_require_meaningful_content():
+    payload = _flexible_resume_payload()
+    payload["custom_sections"][0]["entries"] = [
+        {"id": "certification-1", "start_date": "2026", "links": [], "bullets": []}
+    ]
+
+    with pytest.raises(ValidationError, match="meaningful content"):
+        StructuredResume.model_validate(payload)
 
 
 def test_structured_resume_preserves_bold_experience_title_choice():

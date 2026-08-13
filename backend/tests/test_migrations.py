@@ -79,7 +79,7 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             for row in database.execute("PRAGMA foreign_key_list(feedback_submissions)")
         }
 
-    assert revision == ("20260808_0008",)
+    assert revision == ("20260813_0009",)
     assert {
         "analyses",
         "users",
@@ -92,7 +92,15 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
     assert "user_id" in analysis_columns
     assert "flow_ciphertext" in login_transaction_columns
     assert "browser_binding_digest" in login_transaction_columns
-    assert {"source_data", "proposals", "saved_data", "saved_decisions", "version"} <= resume_document_columns
+    assert {
+        "source_data",
+        "proposals",
+        "saved_data",
+        "saved_decisions",
+        "template_id",
+        "style_options",
+        "version",
+    } <= resume_document_columns
     assert {"user_id", "category", "message", "contact_email", "page_path", "status", "created_at"} <= feedback_columns
     assert resume_document_not_null["analysis_id"] == 0
     assert resume_document_defaults["template_version"] == "'standard-v2'"
@@ -131,7 +139,7 @@ def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
             for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
 
-    assert revision == ("20260808_0008",)
+    assert revision == ("20260813_0009",)
     assert "user_id" in analysis_columns
     assert "resume_documents" in tables
     assert "feedback_submissions" in tables
@@ -169,3 +177,77 @@ def test_template_default_migration_preserves_existing_resume_versions(tmp_path)
         )
 
     assert versions == {"resume-v1": "standard-v1", "resume-v2": "standard-v2"}
+
+
+def test_presentation_migration_does_not_backfill_existing_resumes(tmp_path):
+    database_path = tmp_path / "presentation-foundation.db"
+    engine = create_engine(f"sqlite:///{database_path}")
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "20260808_0008")
+        connection.exec_driver_sql(
+            "INSERT INTO users (id, issuer, subject, is_active, created_at, updated_at) "
+            "VALUES ('user-1', 'issuer', 'subject', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO resume_documents "
+            "(id, analysis_id, user_id, source_data, proposals, template_version, version, created_at, updated_at) "
+            "VALUES ('resume-legacy', NULL, 'user-1', '{}', '[]', 'standard-v1', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        )
+        command.upgrade(config, "head")
+
+    with sqlite3.connect(database_path) as database:
+        row = database.execute(
+            "SELECT template_version, template_id, style_options FROM resume_documents "
+            "WHERE id = 'resume-legacy'"
+        ).fetchone()
+
+    assert row == ("standard-v1", None, None)
+
+
+def test_presentation_migration_downgrade_and_reupgrade_preserve_resume(tmp_path):
+    database_path = tmp_path / "presentation-roundtrip.db"
+    engine = create_engine(f"sqlite:///{database_path}")
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+        connection.exec_driver_sql(
+            "INSERT INTO users (id, issuer, subject, is_active, created_at, updated_at) "
+            "VALUES ('user-1', 'issuer', 'subject', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO resume_documents "
+            "(id, analysis_id, user_id, source_data, proposals, template_version, version, created_at, updated_at) "
+            "VALUES ('resume-legacy', NULL, 'user-1', '{}', '[]', 'standard-v1', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        )
+        command.downgrade(config, "20260808_0008")
+
+    with sqlite3.connect(database_path) as database:
+        downgraded_columns = {
+            row[1] for row in database.execute("PRAGMA table_info(resume_documents)")
+        }
+        downgraded_version = database.execute(
+            "SELECT template_version FROM resume_documents WHERE id = 'resume-legacy'"
+        ).fetchone()
+
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+
+    with sqlite3.connect(database_path) as database:
+        upgraded_columns = {
+            row[1] for row in database.execute("PRAGMA table_info(resume_documents)")
+        }
+        upgraded_row = database.execute(
+            "SELECT template_version, template_id, style_options FROM resume_documents "
+            "WHERE id = 'resume-legacy'"
+        ).fetchone()
+
+    assert {"template_id", "style_options"}.isdisjoint(downgraded_columns)
+    assert downgraded_version == ("standard-v1",)
+    assert {"template_id", "style_options"} <= upgraded_columns
+    assert upgraded_row == ("standard-v1", None, None)

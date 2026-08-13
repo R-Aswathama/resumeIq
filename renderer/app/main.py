@@ -80,6 +80,8 @@ async def render(payload: RenderRequest, request: Request) -> Response:
         "X-Resume-Template-Version": payload.template_version,
         "X-Request-ID": request_id,
     }
+    if payload.presentation is not None:
+        headers["X-Resume-Template-ID"] = payload.presentation.template_id
     if rendered.warning:
         headers["X-Resume-Warning"] = rendered.warning
     return Response(content=rendered.content, media_type="application/pdf", headers=headers)

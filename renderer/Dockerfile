@@ -53,7 +53,12 @@ RUN mkdir -p /tmp/tectonic-warm \
     && python scripts/generate_standard_v2_fixture.py \
     && tectonic --untrusted --only-cached --outdir /tmp/tectonic-v2 /tmp/tectonic-v2/resume.tex \
     && test -s /tmp/tectonic-v2/resume.pdf \
-    && rm -rf /tmp/tectonic-v2
+    && rm -rf /tmp/tectonic-v2 \
+    && mkdir -p /tmp/tectonic-flexible \
+    && python scripts/generate_flexible_fixture.py \
+    && tectonic --untrusted --only-cached --outdir /tmp/tectonic-flexible /tmp/tectonic-flexible/resume.tex \
+    && test -s /tmp/tectonic-flexible/resume.pdf \
+    && rm -rf /tmp/tectonic-flexible
 
 EXPOSE 8080
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log"]
