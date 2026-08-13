@@ -22,6 +22,7 @@ from app.schemas.resume import (
     ResumeContact,
     ResumeDocumentSaveRequest,
     ResumeEditorDocument,
+    ResumeFlexibleUpgradeRequest,
     ResumeJobGuidanceRequest,
     ResumePreviewRequest,
     ResumeRenderRequest,
@@ -40,8 +41,10 @@ from app.services.resume_document_service import (
     ResumeSourceRequiredError,
     ValidatedResumeRender,
     editor_document_response,
+    new_resume_document_defaults,
     resume_pdf_filename,
     save_resume_document,
+    upgrade_resume_document,
     validate_render_request,
 )
 from app.services.resume_extraction import normalize_structured_resume
@@ -62,10 +65,18 @@ def require_resume_editor_enabled() -> None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
 
 
-def _require_flexible_resume_builder(payload: ResumeDocumentSaveRequest | ResumePreviewRequest | ResumeRenderRequest) -> None:
+def require_flexible_resume_builder_enabled() -> None:
+    if not settings.flexible_resume_builder_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+
+
+def _require_flexible_resume_builder(
+    payload: ResumeDocumentSaveRequest | ResumePreviewRequest | ResumeRenderRequest,
+    stored: ResumeDocument | None,
+) -> None:
     if (
         payload.document.schema_version == "2" or payload.presentation is not None
-    ) and not settings.flexible_resume_builder_enabled:
+    ) and not settings.flexible_resume_builder_enabled and not (stored and stored.template_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
 
 
@@ -157,12 +168,23 @@ def create_standalone_resume(
     structured_resume = StructuredResume(
         contact=ResumeContact(full_name=payload.full_name)
     )
+    defaults = new_resume_document_defaults(
+        structured_resume,
+        flexible_enabled=settings.flexible_resume_builder_enabled,
+    )
     document = ResumeDocument(
         id=uuid.uuid4().hex,
         analysis_id=None,
         user_id=context.user.id,
-        source_data=structured_resume.model_dump(mode="json"),
+        source_data=defaults.document.model_dump(mode="json"),
         proposals=[],
+        template_version=defaults.template_version,
+        template_id=(defaults.presentation.template_id if defaults.presentation else None),
+        style_options=(
+            defaults.presentation.style_options.model_dump(mode="json")
+            if defaults.presentation
+            else None
+        ),
     )
     db.add(document)
     db.commit()
@@ -185,12 +207,23 @@ async def import_standalone_resume(
 ) -> ResumeEditorDocument:
     require_csrf(request, context)
     structured_resume = await _extract_uploaded_resume(resume)
+    defaults = new_resume_document_defaults(
+        structured_resume,
+        flexible_enabled=settings.flexible_resume_builder_enabled,
+    )
     document = ResumeDocument(
         id=uuid.uuid4().hex,
         analysis_id=None,
         user_id=context.user.id,
-        source_data=structured_resume.model_dump(mode="json"),
+        source_data=defaults.document.model_dump(mode="json"),
         proposals=[],
+        template_version=defaults.template_version,
+        template_id=(defaults.presentation.template_id if defaults.presentation else None),
+        style_options=(
+            defaults.presentation.style_options.model_dump(mode="json")
+            if defaults.presentation
+            else None
+        ),
     )
     db.add(document)
     db.commit()
@@ -233,6 +266,37 @@ def put_standalone_resume(
     except Exception:  # pragma: no cover - non-fatal telemetry
         pass
     return editor_document_response(None, updated)
+
+
+@router.post("/resumes/{resume_id}/flexible", response_model=ResumeEditorDocument)
+def enable_flexible_resume(
+    resume_id: str,
+    payload: ResumeFlexibleUpgradeRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _flexible_enabled: None = Depends(require_flexible_resume_builder_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> ResumeEditorDocument:
+    require_csrf(request, context)
+    stored = _any_resume_or_404(db, resume_id, context.user.id)
+    try:
+        upgraded = upgrade_resume_document(db, stored, payload)
+        db.commit()
+        db.refresh(upgraded)
+    except ResumeDocumentConflictError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+    except ResumeDocumentError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+    return editor_document_response(upgraded.analysis_id, upgraded)
 
 
 @router.post(
@@ -412,14 +476,25 @@ async def upload_resume_source(
         candidate_name=report.candidate_name,
     )
 
+    defaults = new_resume_document_defaults(
+        structured_resume,
+        flexible_enabled=settings.flexible_resume_builder_enabled,
+    )
     document = ResumeDocument(
         id=uuid.uuid4().hex,
         analysis_id=report.id,
         user_id=context.user.id,
-        source_data=structured_resume.model_dump(mode="json"),
+        source_data=defaults.document.model_dump(mode="json"),
         # The original job description is not retained, so target-specific
         # proposal paths cannot be reconstructed safely for legacy reports.
         proposals=[],
+        template_version=defaults.template_version,
+        template_id=(defaults.presentation.template_id if defaults.presentation else None),
+        style_options=(
+            defaults.presentation.style_options.model_dump(mode="json")
+            if defaults.presentation
+            else None
+        ),
     )
     db.add(document)
     db.commit()
@@ -502,7 +577,7 @@ def _save_or_http_error(
     stored: ResumeDocument | None,
     payload: ResumeDocumentSaveRequest,
 ) -> ResumeDocument:
-    _require_flexible_resume_builder(payload)
+    _require_flexible_resume_builder(payload, stored)
     try:
         updated = save_resume_document(db, stored, payload)
         db.commit()
@@ -593,8 +668,8 @@ def _validated_render_document(
 ) -> ValidatedResumeRender:
     require_csrf(request, context)
     _owned_report_or_404(db, report_id, context.user.id)
-    _require_flexible_resume_builder(payload)
     stored = _resume_document(db, report_id, context.user.id)
+    _require_flexible_resume_builder(payload, stored)
     try:
         return validate_render_request(stored, payload)
     except ResumeSourceRequiredError as exc:
@@ -623,7 +698,7 @@ def _validated_standalone_render_document(
 ) -> ValidatedResumeRender:
     require_csrf(request, context)
     stored = _standalone_resume_or_404(db, resume_id, context.user.id)
-    _require_flexible_resume_builder(payload)
+    _require_flexible_resume_builder(payload, stored)
     try:
         return validate_render_request(stored, payload)
     except ResumeProposalDecisionError as exc:

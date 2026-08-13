@@ -13,6 +13,7 @@ from app.schemas.resume import (
     ResumePresentation,
     StructuredResume,
 )
+from app.services.resume_document_service import new_resume_document_defaults
 
 
 def _resume_payload() -> dict:
@@ -166,6 +167,24 @@ def test_resume_presentation_defaults_are_strict_and_stable():
         ResumePresentation.model_validate(
             {"template_id": "professional", "style_options": {"custom_css": "body{}"}}
         )
+
+
+def test_new_resume_defaults_are_flag_dependent_and_preserve_content():
+    document = StructuredResume.model_validate(_resume_payload())
+
+    legacy = new_resume_document_defaults(document, flexible_enabled=False)
+    flexible = new_resume_document_defaults(document, flexible_enabled=True)
+
+    assert legacy.document == document
+    assert legacy.document.schema_version == "1"
+    assert legacy.presentation is None
+    assert legacy.template_version == "standard-v2"
+    assert flexible.document.schema_version == "2"
+    assert flexible.document.contact == document.contact
+    assert flexible.document.experience == document.experience
+    assert flexible.presentation is not None
+    assert flexible.presentation.template_id == "professional"
+    assert flexible.template_version == "standard-v2"
 
 
 def test_schema_version_one_rejects_flexible_section_fields():

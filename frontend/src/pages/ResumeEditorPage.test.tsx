@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ResumeEditorDocument, StructuredResume } from '../types'
+import type { ResumeEditorDocument, ResumePresentation, StructuredResume } from '../types'
 import ResumeEditorPage from './ResumeEditorPage'
 
 const mocks = vi.hoisted(() => ({
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   getManualResume: vi.fn(),
   getManualResumeJobGuidance: vi.fn(),
   uploadResumeSource: vi.fn(),
+  upgradeResumeToFlexible: vi.fn(),
   previewManualResumePdf: vi.fn(),
   saveManualResume: vi.fn(),
 }))
@@ -23,6 +24,7 @@ const auth = vi.hoisted(() => ({
     sign_in_available: true,
     enforcement_mode: 'observe' as const,
     resume_editor_available: true,
+    flexible_resume_builder_available: false,
   },
   loading: false,
 }))
@@ -62,6 +64,35 @@ function editor(overrides: Partial<ResumeEditorDocument> = {}): ResumeEditorDocu
   }
 }
 
+function professionalPresentation(): ResumePresentation {
+  return {
+    template_id: 'professional',
+    style_options: {
+      font_family: 'lato',
+      density: 'balanced',
+      margin: 'standard',
+      heading_style: 'ruled',
+      accent_color: 'black',
+      contact_icons: true,
+    },
+  }
+}
+
+function flexibleDocument(): StructuredResume {
+  const resume = document()
+  resume.schema_version = '2'
+  resume.custom_sections = []
+  resume.section_layout = [
+    { section_id: 'summary', section_type: 'summary', title: 'Summary', visible: true },
+    { section_id: 'education', section_type: 'education', title: 'Education', visible: true },
+    { section_id: 'experience', section_type: 'experience', title: 'Experience', visible: true },
+    { section_id: 'projects', section_type: 'projects', title: 'Projects', visible: true },
+    { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: true },
+    { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
+  ]
+  return resume
+}
+
 function renderPage(path = '/report/report-1/resume') {
   return render(
     <MemoryRouter
@@ -81,6 +112,7 @@ function renderPage(path = '/report/report-1/resume') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  auth.status.flexible_resume_builder_available = false
   window.localStorage.clear()
   window.sessionStorage.clear()
   vi.stubGlobal('URL', {
@@ -162,6 +194,7 @@ describe('ResumeEditorPage', () => {
       expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Jane Q. Doe' }) }),
       [],
       1,
+      undefined,
     )
 
     fireEvent.click(screen.getByLabelText(/Before downloading, I confirm/i))
@@ -278,6 +311,181 @@ describe('ResumeEditorPage', () => {
     expect(screen.getByRole('button', { name: 'Next: Experience' })).toBeInTheDocument()
   })
 
+  it('explicitly upgrades a legacy resume before exposing flexible editing', async () => {
+    auth.status.flexible_resume_builder_available = true
+    const flexible = document()
+    flexible.schema_version = '2'
+    flexible.custom_sections = []
+    flexible.section_layout = [
+      { section_id: 'summary', section_type: 'summary', title: 'Summary', visible: true },
+      { section_id: 'experience', section_type: 'experience', title: 'Experience', visible: true },
+      { section_id: 'projects', section_type: 'projects', title: 'Projects', visible: true },
+      { section_id: 'education', section_type: 'education', title: 'Education', visible: true },
+      { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: true },
+      { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
+    ]
+    const upgraded = editor({
+      version: 2,
+      document: flexible,
+      presentation: {
+        template_id: 'professional',
+        style_options: {
+          font_family: 'lato',
+          density: 'balanced',
+          margin: 'standard',
+          heading_style: 'ruled',
+          accent_color: 'black',
+          contact_icons: true,
+        },
+      },
+      template_version: 'standard-v2',
+    })
+    mocks.getResumeDocument.mockResolvedValue(editor({ resume_id: 'resume-1' }))
+    mocks.upgradeResumeToFlexible.mockResolvedValue(upgraded)
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: 'Flexible resume editing' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Enable flexible editing' }))
+
+    await waitFor(() => expect(mocks.upgradeResumeToFlexible).toHaveBeenCalledWith('resume-1', 1))
+    expect(screen.queryByRole('heading', { name: 'Flexible resume editing' })).not.toBeInTheDocument()
+    await waitFor(() => expect(mocks.previewResumePdf).toHaveBeenCalledWith(
+      'report-1',
+      expect.objectContaining({ schema_version: '2' }),
+      [],
+      upgraded.presentation,
+      expect.any(AbortSignal),
+    ))
+  })
+
+  it('edits and saves flexible project, custom section, and layout content together', async () => {
+    auth.status.flexible_resume_builder_available = true
+    const resume = flexibleDocument()
+    resume.projects = [{
+      id: 'project-1',
+      name: 'ResumeIQ',
+      summary: 'Resume builder.',
+      links: [],
+      technologies: ['React'],
+      bullets: [{ id: 'project-bullet-1', text: 'Built exact PDF previews.' }],
+    }]
+    resume.education = [{
+      id: 'education-1',
+      institution: 'Example University',
+      credential: 'B.S. Computer Science',
+      details: [],
+    }]
+    const presentation = professionalPresentation()
+    const loaded = editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation,
+      source_data: resume,
+      document: resume,
+    })
+    mocks.getManualResume.mockResolvedValue(loaded)
+    mocks.saveManualResume.mockImplementation(
+      async (_resumeId, savedDocument, decisions, _version, savedPresentation) => editor({
+        resume_id: 'resume-1',
+        report_id: null,
+        version: 2,
+        template_version: 'standard-v2',
+        presentation: savedPresentation,
+        source_data: resume,
+        document: savedDocument,
+        decisions,
+      }),
+    )
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByRole('button', { name: 'Sections' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
+    fireEvent.change(screen.getByLabelText('Subtitle (optional)'), { target: { value: 'Independent project' } })
+    fireEvent.change(screen.getByLabelText('Start date (optional)'), { target: { value: '2025' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate Project bullets 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate ResumeIQ' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Education' }))
+    fireEvent.change(screen.getByLabelText('GPA (optional)'), { target: { value: '3.8/4.0' } })
+    fireEvent.change(screen.getByLabelText('Relevant coursework (comma separated)'), {
+      target: { value: 'Distributed Systems, Databases' },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sections' }))
+    fireEvent.change(screen.getByLabelText('Section title 1'), { target: { value: 'Profile' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Move Profile later' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add custom section' }))
+    fireEvent.change(screen.getByLabelText('Section title 7'), { target: { value: 'Certifications' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add entry' }))
+    fireEvent.change(screen.getByLabelText('Custom entry 1 heading'), {
+      target: { value: 'Cloud Developer Certification' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+
+    await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalled())
+    const saveCall = mocks.saveManualResume.mock.calls[0]
+    const savedDocument = saveCall[1] as StructuredResume
+    expect(saveCall[0]).toBe('resume-1')
+    expect(saveCall[3]).toBe(1)
+    expect(saveCall[4]).toEqual(presentation)
+    expect(savedDocument.projects).toHaveLength(2)
+    expect(savedDocument.projects[0]).toMatchObject({
+      subtitle: 'Independent project',
+      start_date: '2025',
+    })
+    expect(savedDocument.projects[0].bullets).toHaveLength(2)
+    expect(savedDocument.projects[0].bullets[1].id).not.toBe(savedDocument.projects[0].bullets[0].id)
+    expect(savedDocument.projects[1].id).not.toBe(savedDocument.projects[0].id)
+    expect(savedDocument.education[0]).toMatchObject({
+      gpa: '3.8/4.0',
+      coursework: ['Distributed Systems', 'Databases'],
+    })
+    expect(savedDocument.custom_sections?.[0].entries[0].heading).toBe('Cloud Developer Certification')
+    expect(savedDocument.section_layout?.[0].section_id).toBe('education')
+    expect(savedDocument.section_layout?.[1]).toMatchObject({ section_id: 'summary', title: 'Profile' })
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenCalledWith(
+      'resume-1',
+      expect.objectContaining({ schema_version: '2' }),
+      [],
+      presentation,
+      expect.any(AbortSignal),
+    ))
+  })
+
+  it('keeps Phase 2 controls hidden for an existing v2 resume when rollout is off', async () => {
+    auth.status.flexible_resume_builder_available = false
+    const resume = flexibleDocument()
+    resume.projects = [{
+      id: 'project-1',
+      name: 'ResumeIQ',
+      links: [],
+      technologies: [],
+      bullets: [],
+    }]
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    }))
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sections' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
+    expect(screen.queryByLabelText('Subtitle (optional)')).not.toBeInTheDocument()
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenCalledWith(
+      'resume-1',
+      expect.objectContaining({ schema_version: '2' }),
+      [],
+      expect.objectContaining({ template_id: 'professional' }),
+      expect.any(AbortSignal),
+    ))
+  })
+
   it('lets a legacy report owner upload the source once and enter the editor', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor({
       status: 'source_required',
@@ -347,6 +555,7 @@ describe('ResumeEditorPage', () => {
       expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Jane Q. Doe' }) }),
       [],
       1,
+      undefined,
     ))
     expect(mocks.getResumeDocument).not.toHaveBeenCalled()
     await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenCalled())
@@ -354,6 +563,7 @@ describe('ResumeEditorPage', () => {
       'resume-1',
       expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Jane Q. Doe' }) }),
       [],
+      undefined,
     ))
     expect(mocks.previewResumePdf).not.toHaveBeenCalled()
     expect(mocks.downloadResumePdf).not.toHaveBeenCalled()

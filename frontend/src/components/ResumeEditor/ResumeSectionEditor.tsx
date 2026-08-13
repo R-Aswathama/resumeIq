@@ -1,19 +1,20 @@
 import { useState } from 'react'
-import { Bold, Lightbulb, Plus, Trash2 } from 'lucide-react'
-import type { EditorTab } from './types'
+import { ArrowDown, ArrowUp, Bold, Copy, Lightbulb, Plus, Trash2 } from 'lucide-react'
+import type { BuiltInEditorTab } from './types'
 import type { StructuredResume, StructuredResumeBullet, AnalysisResult } from '../../types'
 
 interface ResumeSectionEditorProps {
-  activeTab: EditorTab
+  activeTab: BuiltInEditorTab
   document: StructuredResume
   onChange: (document: StructuredResume) => void
   guidance?: AnalysisResult | null
+  flexible?: boolean
 }
 
-function getSuggestionsForSection(guidance: AnalysisResult | undefined | null, section: EditorTab) {
+function getSuggestionsForSection(guidance: AnalysisResult | undefined | null, section: BuiltInEditorTab) {
   if (!guidance) return { additions: [], missing_skills: false }
   
-  const sectionMap: Record<EditorTab, string> = {
+  const sectionMap: Record<BuiltInEditorTab, string> = {
     contact: 'contact',
     summary: 'summary',
     experience: 'experience',
@@ -47,7 +48,7 @@ function text(value: string | null | undefined): string {
 
 const fieldClass = 'input'
 
-export default function ResumeSectionEditor({ activeTab, document, onChange, guidance }: ResumeSectionEditorProps) {
+export default function ResumeSectionEditor({ activeTab, document, onChange, guidance, flexible = false }: ResumeSectionEditorProps) {
   const { additions, missing_skills } = getSuggestionsForSection(guidance, activeTab)
   
   if (activeTab === 'contact') {
@@ -119,6 +120,15 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
           {document.experience.map((entry, index) => (
           <Entry key={entry.id} title={entry.organization || entry.title || `Experience ${index + 1}`} onRemove={() => {
             const next = copy(document); next.experience.splice(index, 1); onChange(next)
+          }} flexible={flexible} index={index} count={document.experience.length} onMove={(offset) => {
+            const next = copy(document); next.experience = moveItem(next.experience, index, offset); onChange(next)
+          }} onDuplicate={() => {
+            const next = copy(document)
+            const duplicate = structuredClone(next.experience[index])
+            duplicate.id = id('experience')
+            duplicate.bullets = duplicate.bullets.map((bullet) => ({ ...bullet, id: id('bullet') }))
+            next.experience.splice(index + 1, 0, duplicate)
+            onChange(next)
           }}>
             <div className="grid gap-3 sm:grid-cols-2">
               {(['organization', 'title', 'location', 'start_date', 'end_date'] as const).map((field) => (
@@ -145,7 +155,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
                 )
               ))}
             </div>
-            <BulletEditor label="Experience bullets" bullets={entry.bullets} onChange={(bullets) => {
+            <BulletEditor label="Experience bullets" bullets={entry.bullets} flexible={flexible} onChange={(bullets) => {
               const next = copy(document); next.experience[index].bullets = bullets; onChange(next)
             }} />
           </Entry>
@@ -165,6 +175,16 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
         {document.education.map((entry, index) => (
           <Entry key={entry.id} title={entry.institution || `Education ${index + 1}`} onRemove={() => {
             const next = copy(document); next.education.splice(index, 1); onChange(next)
+          }} flexible={flexible} index={index} count={document.education.length} onMove={(offset) => {
+            const next = copy(document); next.education = moveItem(next.education, index, offset); onChange(next)
+          }} onDuplicate={() => {
+            const next = copy(document)
+            const duplicate = structuredClone(next.education[index])
+            duplicate.id = id('education')
+            duplicate.details = duplicate.details.map((detail) => ({ ...detail, id: id('bullet') }))
+            duplicate.links = duplicate.links?.map((link) => ({ ...link, id: id('education-link') }))
+            next.education.splice(index + 1, 0, duplicate)
+            onChange(next)
           }}>
             <div className="grid gap-3 sm:grid-cols-2">
               {(['institution', 'credential', 'location', 'start_date', 'end_date'] as const).map((field) => (
@@ -176,7 +196,25 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
                 }} />
               ))}
             </div>
-            <BulletEditor label="Education details" bullets={entry.details} onChange={(details) => {
+            {flexible && (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="GPA (optional)" value={text(entry.gpa)} placeholder="3.8/4.0" onChange={(value) => {
+                    const next = copy(document); next.education[index].gpa = value || null; onChange(next)
+                  }} />
+                  <Field label="Honors (comma separated)" value={(entry.honors ?? []).join(', ')} placeholder="Dean's List" onChange={(value) => {
+                    const next = copy(document); next.education[index].honors = commaList(value); onChange(next)
+                  }} />
+                </div>
+                <Field label="Relevant coursework (comma separated)" value={(entry.coursework ?? []).join(', ')} placeholder="Distributed Systems, Databases" onChange={(value) => {
+                  const next = copy(document); next.education[index].coursework = commaList(value); onChange(next)
+                }} />
+                <LinkEditor label="Education links" links={entry.links ?? []} onChange={(links) => {
+                  const next = copy(document); next.education[index].links = links; onChange(next)
+                }} />
+              </>
+            )}
+            <BulletEditor label="Education details" bullets={entry.details} flexible={flexible} onChange={(details) => {
               const next = copy(document); next.education[index].details = details; onChange(next)
             }} />
           </Entry>
@@ -195,10 +233,29 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
         {document.projects.map((entry, index) => (
           <Entry key={entry.id} title={entry.name || `Project ${index + 1}`} onRemove={() => {
             const next = copy(document); next.projects.splice(index, 1); onChange(next)
+          }} flexible={flexible} index={index} count={document.projects.length} onMove={(offset) => {
+            const next = copy(document); next.projects = moveItem(next.projects, index, offset); onChange(next)
+          }} onDuplicate={() => {
+            const next = copy(document)
+            const duplicate = structuredClone(next.projects[index])
+            duplicate.id = id('project')
+            duplicate.links = duplicate.links.map((link) => ({ ...link, id: id('project-link') }))
+            duplicate.bullets = duplicate.bullets.map((bullet) => ({ ...bullet, id: id('bullet') }))
+            next.projects.splice(index + 1, 0, duplicate)
+            onChange(next)
           }}>
             <Field label="Project name" placeholder="Campus Event Planner" value={entry.name} onChange={(value) => {
               const next = copy(document); next.projects[index].name = value; onChange(next)
             }} />
+            {flexible && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(['subtitle', 'location', 'start_date', 'end_date'] as const).map((field) => (
+                  <Field key={field} label={`${label(field)} (optional)`} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
+                    const next = copy(document); next.projects[index][field] = value || null; onChange(next)
+                  }} />
+                ))}
+              </div>
+            )}
             <label>
               <span className="label">Summary</span>
               <textarea className="input min-h-24 resize-y" value={text(entry.summary)} placeholder="What the project does and why you built it" onChange={(event) => {
@@ -233,7 +290,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
                 </div>
               ))}
             </div>
-            <BulletEditor label="Project bullets" bullets={entry.bullets} onChange={(bullets) => {
+            <BulletEditor label="Project bullets" bullets={entry.bullets} flexible={flexible} onChange={(bullets) => {
               const next = copy(document); next.projects[index].bullets = bullets; onChange(next)
             }} />
           </Entry>
@@ -248,16 +305,19 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
         const next = copy(document); next.achievements.push({ id: id('achievement'), text: '' }); onChange(next)
       }}>
         {document.achievements.map((entry, index) => (
-          <div key={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[1fr_16rem_auto]">
+          <div key={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[minmax(0,1fr)_16rem_auto]">
             <textarea aria-label={`Achievement ${index + 1}`} className="input min-h-20 resize-y" value={entry.text} placeholder="Won first place at the 2026 campus hackathon" onChange={(event) => {
               const next = copy(document); next.achievements[index].text = event.target.value; onChange(next)
             }} />
             <input aria-label={`Achievement ${index + 1} URL`} type="url" className="input" value={text(entry.url)} placeholder="Optional evidence URL" onChange={(event) => {
               const next = copy(document); next.achievements[index].url = event.target.value || null; onChange(next)
             }} />
-            <RemoveButton onClick={() => {
-              const next = copy(document); next.achievements.splice(index, 1); onChange(next)
-            }} />
+            <div className="flex flex-wrap gap-1">
+              {flexible && <><IconButton label={`Move Achievement ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.achievements = moveItem(next.achievements, index, -1); onChange(next) }}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move Achievement ${index + 1} later`} disabled={index === document.achievements.length - 1} onClick={() => { const next = copy(document); next.achievements = moveItem(next.achievements, index, 1); onChange(next) }}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Achievement ${index + 1}`} onClick={() => { const next = copy(document); next.achievements.splice(index + 1, 0, { ...structuredClone(entry), id: id('achievement') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}
+              <RemoveButton compact={flexible} label={`Remove Achievement ${index + 1}`} onClick={() => {
+                const next = copy(document); next.achievements.splice(index, 1); onChange(next)
+              }} />
+            </div>
           </div>
         ))}
       </Entries>
@@ -276,7 +336,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
         const next = copy(document); next.skills.push({ id: id('skill-group'), label: '', skills: [] }); onChange(next)
       }}>
       {document.skills.map((group, index) => (
-        <div key={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_1fr_auto]">
+        <div key={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto]">
           <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
             const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
           }} />
@@ -285,9 +345,12 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
             next.skills[index].skills = event.target.value.split(',').map((item) => item.trim()).filter(Boolean)
             onChange(next)
           }} />
-          <RemoveButton onClick={() => {
-            const next = copy(document); next.skills.splice(index, 1); onChange(next)
-          }} />
+          <div className="flex flex-wrap gap-1">
+            {flexible && <><IconButton label={`Move Skill group ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, -1); onChange(next) }}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move Skill group ${index + 1} later`} disabled={index === document.skills.length - 1} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, 1); onChange(next) }}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Skill group ${index + 1}`} onClick={() => { const next = copy(document); next.skills.splice(index + 1, 0, { ...structuredClone(group), id: id('skill-group') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}
+            <RemoveButton compact={flexible} label={`Remove Skill group ${index + 1}`} onClick={() => {
+              const next = copy(document); next.skills.splice(index, 1); onChange(next)
+            }} />
+          </div>
         </div>
       ))}
     </Entries>
@@ -347,16 +410,24 @@ function Entries({ title, addLabel, onAdd, children }: { title: string; addLabel
   return <div className="grid gap-4"><div className="flex items-center justify-between"><h2 className="text-lg font-semibold text-slate-900">{title}</h2><button type="button" onClick={onAdd} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700"><Plus className="h-4 w-4" aria-hidden="true" /> {addLabel}</button></div>{children}</div>
 }
 
-function Entry({ title, onRemove, children }: { title: string; onRemove: () => void; children: React.ReactNode }) {
-  return <section className="grid gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4"><div className="flex items-center justify-between gap-3"><h3 className="font-semibold text-slate-900">{title}</h3><RemoveButton onClick={onRemove} /></div>{children}</section>
+function Entry({ title, onRemove, flexible = false, index = 0, count = 1, onMove, onDuplicate, children }: { title: string; onRemove: () => void; flexible?: boolean; index?: number; count?: number; onMove?: (offset: -1 | 1) => void; onDuplicate?: () => void; children: React.ReactNode }) {
+  return <section className="grid gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4"><div className="flex items-center justify-between gap-3"><h3 className="font-semibold text-slate-900">{title}</h3><div className="flex flex-wrap gap-1">{flexible && onMove && <><IconButton label={`Move ${title} earlier`} disabled={index === 0} onClick={() => onMove(-1)}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move ${title} later`} disabled={index === count - 1} onClick={() => onMove(1)}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton></>}{flexible && onDuplicate && <IconButton label={`Duplicate ${title}`} onClick={onDuplicate}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton>}<RemoveButton onClick={onRemove} compact={flexible} label={`Remove ${title}`} /></div></div>{children}</section>
 }
 
-function BulletEditor({ label: bulletLabel, bullets, onChange }: { label: string; bullets: StructuredResumeBullet[]; onChange: (bullets: StructuredResumeBullet[]) => void }) {
-  return <div className="grid gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-700">{bulletLabel}</span><button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700" onClick={() => onChange([...bullets, { id: id('bullet'), text: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add bullet</button></div>{bullets.map((bullet, index) => <div key={bullet.id} className="grid grid-cols-[1fr_auto] gap-2"><textarea aria-label={`${bulletLabel} ${index + 1}`} className="input min-h-20 resize-y" value={bullet.text} onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))} /><RemoveButton onClick={() => onChange(bullets.filter((item) => item.id !== bullet.id))} /></div>)}</div>
+function BulletEditor({ label: bulletLabel, bullets, flexible = false, onChange }: { label: string; bullets: StructuredResumeBullet[]; flexible?: boolean; onChange: (bullets: StructuredResumeBullet[]) => void }) {
+  return <div className="grid gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-700">{bulletLabel}</span><button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700" onClick={() => onChange([...bullets, { id: id('bullet'), text: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add bullet</button></div>{bullets.map((bullet, index) => <div key={bullet.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><textarea aria-label={`${bulletLabel} ${index + 1}`} className="input min-h-20 resize-y" value={bullet.text} onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))} /><div className="flex flex-wrap gap-1">{flexible && <><IconButton label={`Move ${bulletLabel} ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(bullets, index, -1))}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move ${bulletLabel} ${index + 1} later`} disabled={index === bullets.length - 1} onClick={() => onChange(moveItem(bullets, index, 1))}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate ${bulletLabel} ${index + 1}`} onClick={() => { const next = [...bullets]; next.splice(index + 1, 0, { ...bullet, id: id('bullet') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}<RemoveButton label={`Remove ${bulletLabel} ${index + 1}`} onClick={() => onChange(bullets.filter((item) => item.id !== bullet.id))} compact={flexible} /></div></div>)}</div>
 }
 
-function RemoveButton({ onClick }: { onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="inline-flex min-h-11 items-center gap-2 self-start rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" aria-hidden="true" /> Remove</button>
+function LinkEditor({ label: linkLabel, links, onChange }: { label: string; links: Array<{ id: string; label: string; url: string }>; onChange: (links: Array<{ id: string; label: string; url: string }>) => void }) {
+  return <div className="grid gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-700">{linkLabel}</span><button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700" onClick={() => onChange([...links, { id: id('education-link'), label: '', url: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button></div>{links.map((link, index) => <div key={link.id} className="grid gap-2 sm:grid-cols-[10rem_1fr_auto]"><input aria-label={`${linkLabel} ${index + 1} label`} className={fieldClass} value={link.label} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, label: event.target.value } : item))} /><input aria-label={`${linkLabel} ${index + 1} URL`} type="url" className={fieldClass} value={link.url} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, url: event.target.value } : item))} /><RemoveButton compact label={`Remove ${linkLabel} ${index + 1}`} onClick={() => onChange(links.filter((item) => item.id !== link.id))} /></div>)}</div>
+}
+
+function IconButton({ label, disabled = false, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="grid h-11 w-11 place-items-center rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30">{children}</button>
+}
+
+function RemoveButton({ onClick, compact = false, label: accessibleLabel = 'Remove' }: { onClick: () => void; compact?: boolean; label?: string }) {
+  return <button type="button" aria-label={compact ? accessibleLabel : undefined} title={compact ? accessibleLabel : undefined} onClick={onClick} className={`${compact ? 'grid h-11 w-11 place-items-center' : 'inline-flex min-h-11 items-center gap-2 px-3 py-2'} self-start rounded-lg border border-slate-300 text-sm font-medium text-rose-700 hover:bg-rose-50`}><Trash2 className="h-4 w-4" aria-hidden="true" />{!compact && ' Remove'}</button>
 }
 
 function label(value: string): string {
@@ -369,8 +440,22 @@ function fieldPlaceholder(field: string): string | undefined {
     title: 'Software Engineering Intern',
     institution: 'Example University',
     credential: 'B.S. Computer Science',
+    subtitle: 'Independent project',
     location: 'Austin, TX',
     start_date: 'Aug 2023',
     end_date: 'May 2027 or Present',
   }[field]
+}
+
+function commaList(value: string): string[] {
+  return value.split(',').map((item) => item.trim()).filter(Boolean)
+}
+
+function moveItem<T>(items: T[], index: number, offset: -1 | 1): T[] {
+  const destination = index + offset
+  if (destination < 0 || destination >= items.length) return items
+  const next = [...items]
+  const [moved] = next.splice(index, 1)
+  next.splice(destination, 0, moved)
+  return next
 }

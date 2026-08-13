@@ -18,6 +18,7 @@ from app.services.analysis_service import run_analysis_artifacts
 from app.services.jd_parser import JobDescriptionError, get_jd_text
 from app.services.ratelimit import rate_limit_analyze
 from app.services.report_ttl import purge_expired
+from app.services.resume_document_service import new_resume_document_defaults
 from app.services.resume_parser import UnsupportedResumeError, extract_text
 from app.services.user_analytics import track_report_created, track_report_analyzed
 
@@ -100,13 +101,24 @@ async def analyze_resume(
     db.add(record)
     db.flush()
     if artifacts.structured_resume is not None:
+        defaults = new_resume_document_defaults(
+            artifacts.structured_resume,
+            flexible_enabled=settings.flexible_resume_builder_enabled,
+        )
         db.add(
             ResumeDocument(
                 id=uuid.uuid4().hex,
                 analysis_id=record.id,
                 user_id=auth_context.user.id,
-                source_data=artifacts.structured_resume.model_dump(mode="json"),
+                source_data=defaults.document.model_dump(mode="json"),
                 proposals=[proposal.model_dump(mode="json") for proposal in artifacts.proposals],
+                template_version=defaults.template_version,
+                template_id=(defaults.presentation.template_id if defaults.presentation else None),
+                style_options=(
+                    defaults.presentation.style_options.model_dump(mode="json")
+                    if defaults.presentation
+                    else None
+                ),
             )
         )
     db.commit()

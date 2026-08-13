@@ -13,9 +13,11 @@ import {
   previewResumePdf,
   saveManualResume,
   saveResumeDocument,
+  upgradeResumeToFlexible,
   uploadResumeSource,
 } from '../api/client'
 import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
+import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
 import type { EditorTab } from '../components/ResumeEditor/types'
@@ -29,10 +31,11 @@ import type {
   AnalysisResult,
   ResumeEditorDocument,
   ResumeProposalDecision,
+  ResumeSection,
   StructuredResume,
 } from '../types'
 
-const TABS: Array<{ id: EditorTab; label: string }> = [
+const BASE_TABS: Array<{ id: EditorTab; label: string }> = [
   { id: 'contact', label: 'Contact' },
   { id: 'education', label: 'Education' },
   { id: 'experience', label: 'Experience' },
@@ -71,6 +74,10 @@ const SECTION_GUIDANCE: Record<EditorTab, { description: string; example: string
     description: 'Write this last, after the evidence sections are complete. Keep it to two or three specific sentences, or skip it when it would only repeat the page.',
     example: 'State your current level, target area, and strongest relevant evidence. Avoid generic objectives and unsupported claims.',
   },
+  sections: {
+    description: 'Control the structure of the finished PDF without deleting hidden content. Add custom sections for certifications, leadership, volunteering, research, publications, coursework, languages, or other relevant evidence.',
+    example: 'Use familiar, specific section names. Keep the strongest evidence near the top and hide sections that do not help this version of the resume.',
+  },
 }
 
 export default function ResumeEditorPage() {
@@ -87,6 +94,7 @@ export default function ResumeEditorPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [upgradeStatus, setUpgradeStatus] = useState<'idle' | 'upgrading'>('idle')
   const [attested, setAttested] = useState(false)
   const [downloaded, setDownloaded] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -156,7 +164,7 @@ export default function ResumeEditorPage() {
       setPreviewStatus('updating')
       setPreviewError(null)
       const updatePreview = standalone ? previewManualResumePdf : previewResumePdf
-      updatePreview(id, previewDocument, decisions, controller.signal)
+      updatePreview(id, previewDocument, decisions, editor.presentation, controller.signal)
         .then((result) => {
           const nextUrl = URL.createObjectURL(result.blob)
           setPreviewUrl((current) => {
@@ -185,9 +193,15 @@ export default function ResumeEditorPage() {
 
   const currentSignature = draft ? signature(draft, decisions) : ''
   const dirty = Boolean(draft && currentSignature !== savedSignature)
-  const activeTabIndex = TABS.findIndex((tab) => tab.id === activeTab)
-  const previousTab = activeTabIndex > 0 ? TABS[activeTabIndex - 1] : null
-  const nextTab = activeTabIndex < TABS.length - 1 ? TABS[activeTabIndex + 1] : null
+  const flexibleControlsEnabled = Boolean(
+    status?.flexible_resume_builder_available && draft?.schema_version === '2',
+  )
+  const tabs = flexibleControlsEnabled
+    ? [...BASE_TABS, { id: 'sections' as const, label: 'Sections' }]
+    : BASE_TABS
+  const activeTabIndex = tabs.findIndex((tab) => tab.id === activeTab)
+  const previousTab = activeTabIndex > 0 ? tabs[activeTabIndex - 1] : null
+  const nextTab = activeTabIndex < tabs.length - 1 ? tabs[activeTabIndex + 1] : null
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -276,7 +290,13 @@ export default function ResumeEditorPage() {
     setError(null)
     try {
       const saveDocument = standalone ? saveManualResume : saveResumeDocument
-      const saved = await saveDocument(id, prepared.document, decisions, editor.version)
+      const saved = await saveDocument(
+        id,
+        prepared.document,
+        decisions,
+        editor.version,
+        editor.presentation,
+      )
       setEditor(saved)
       if (saved.document) setDraft(saved.document)
       setDecisions(saved.decisions)
@@ -299,7 +319,7 @@ export default function ResumeEditorPage() {
     setError(null)
     try {
       const generatePdf = standalone ? downloadManualResumePdf : downloadResumePdf
-      const result = await generatePdf(id, prepared.document, decisions)
+      const result = await generatePdf(id, prepared.document, decisions, editor?.presentation)
       const url = URL.createObjectURL(result.blob)
       const anchor = document.createElement('a')
       anchor.href = url
@@ -354,6 +374,26 @@ export default function ResumeEditorPage() {
     setAttested(false)
   }
 
+  async function enableFlexibleEditing() {
+    if (!editor?.resume_id || upgradeStatus === 'upgrading') return
+    setUpgradeStatus('upgrading')
+    setError(null)
+    try {
+      const upgraded = await upgradeResumeToFlexible(editor.resume_id, editor.version)
+      setEditor(upgraded)
+      if (upgraded.document) {
+        setDraft(upgraded.document)
+        setSavedSignature(signature(upgraded.document, upgraded.decisions))
+      }
+      setDecisions(upgraded.decisions)
+      setSaveStatus('saved')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not enable flexible editing.')
+    } finally {
+      setUpgradeStatus('idle')
+    }
+  }
+
   return (
     <div className="grid gap-5">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
@@ -382,6 +422,25 @@ export default function ResumeEditorPage() {
         </div>
       </header>
 
+      {status?.flexible_resume_builder_available && draft.schema_version === '1' && (
+        <section className="border-y border-brand-200 bg-brand-50 px-4 py-4 sm:flex sm:items-center sm:justify-between sm:gap-5">
+          <div>
+            <h2 className="font-semibold text-slate-900">Flexible resume editing</h2>
+            <p className="mt-1 text-sm leading-6 text-slate-700">
+              Enable custom sections, section visibility, and richer project and education fields. Your content is preserved and the resume moves to the Professional format.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="mt-3 min-h-11 shrink-0 rounded-lg border border-brand-300 bg-white px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-60 sm:mt-0"
+            disabled={upgradeStatus === 'upgrading'}
+            onClick={() => void enableFlexibleEditing()}
+          >
+            {upgradeStatus === 'upgrading' ? 'Enabling...' : 'Enable flexible editing'}
+          </button>
+        </section>
+      )}
+
       {error && <p className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{error}</p>}
       {downloaded && dirty && (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
@@ -409,10 +468,10 @@ export default function ResumeEditorPage() {
         <section className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-5 lg:grid`}>
           <div className="flex items-center justify-between gap-4 text-sm">
             <span className="font-semibold text-slate-900">Guided resume setup</span>
-            <span className="text-slate-500">Step {activeTabIndex + 1} of {TABS.length}</span>
+            <span className="text-slate-500">Step {activeTabIndex + 1} of {tabs.length}</span>
           </div>
           <nav className="flex overflow-x-auto border-b border-slate-200 bg-white" aria-label="Resume sections">
-            {TABS.map((tab) => (
+            {tabs.map((tab) => (
               <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} className={`whitespace-nowrap px-3 py-3 text-sm font-medium ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500 hover:text-slate-800'}`}>{tab.label}</button>
             ))}
           </nav>
@@ -424,8 +483,12 @@ export default function ResumeEditorPage() {
                 <p className="mt-2 leading-6 text-slate-600">{SECTION_GUIDANCE[activeTab].example}</p>
               </details>
             </div>
-            <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={changeDraft} guidance={guidance} />
-            {activeTab === 'summary' && (
+            {activeTab === 'sections' ? (
+              <FlexibleSectionsEditor document={draft} onChange={changeDraft} />
+            ) : (
+              <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={changeDraft} guidance={guidance} flexible={flexibleControlsEnabled} />
+            )}
+            {activeTab === 'summary' && draft.schema_version === '1' && (
               <details className="border-t border-slate-200 pt-5">
                 <summary className="cursor-pointer text-sm font-semibold text-brand-700">Arrange PDF sections</summary>
                 <p className="mt-2 text-sm leading-6 text-slate-600">Optional. Keep the most relevant evidence near the top of the finished resume.</p>
@@ -496,7 +559,7 @@ function canonicalize(value: unknown): unknown {
   return value
 }
 
-function moveSection(document: StructuredResume, section: Exclude<EditorTab, 'contact'>, offset: -1 | 1): StructuredResume {
+function moveSection(document: StructuredResume, section: ResumeSection, offset: -1 | 1): StructuredResume {
   const next = structuredClone(document)
   const index = next.section_order.indexOf(section)
   const destination = index + offset
@@ -506,8 +569,8 @@ function moveSection(document: StructuredResume, section: Exclude<EditorTab, 'co
   return next
 }
 
-function sectionLabel(section: Exclude<EditorTab, 'contact'>): string {
-  return TABS.find((tab) => tab.id === section)?.label ?? section
+function sectionLabel(section: ResumeSection): string {
+  return BASE_TABS.find((tab) => tab.id === section)?.label ?? section
 }
 
 function StatePanel({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {

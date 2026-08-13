@@ -14,11 +14,15 @@ from app.schemas.resume import (
     ProposalGrounding,
     ResumeDocumentSaveRequest,
     ResumeEditorDocument,
+    ResumeFlexibleUpgradeRequest,
     ResumePreviewRequest,
     ResumePresentation,
     ResumeProposal,
     ResumeProposalDecision,
     ResumeRenderRequest,
+    ResumeSection,
+    ResumeSectionLayout,
+    ResumeSectionType,
     ResumeTemplateVersion,
     StructuredResume,
 )
@@ -49,6 +53,42 @@ class ValidatedResumeRender:
     document: StructuredResume
     template_version: ResumeTemplateVersion
     presentation: ResumePresentation | None
+
+
+@dataclass(frozen=True)
+class NewResumeDocumentDefaults:
+    document: StructuredResume
+    template_version: ResumeTemplateVersion
+    presentation: ResumePresentation | None
+
+
+_SECTION_TITLES = {
+    ResumeSection.SUMMARY: "Summary",
+    ResumeSection.EDUCATION: "Education",
+    ResumeSection.EXPERIENCE: "Experience",
+    ResumeSection.PROJECTS: "Projects",
+    ResumeSection.ACHIEVEMENTS: "Achievements",
+    ResumeSection.SKILLS: "Skills",
+}
+
+
+def new_resume_document_defaults(
+    document: StructuredResume,
+    *,
+    flexible_enabled: bool,
+) -> NewResumeDocumentDefaults:
+    if not flexible_enabled:
+        return NewResumeDocumentDefaults(
+            document=document,
+            template_version="standard-v2",
+            presentation=None,
+        )
+    presentation = ResumePresentation(template_id="professional")
+    return NewResumeDocumentDefaults(
+        document=_upgrade_document_to_v2(document),
+        template_version=_resolve_presentation(presentation),
+        presentation=presentation,
+    )
 
 
 def editor_document_response(
@@ -97,6 +137,7 @@ def save_resume_document(
         raise ResumeSourceRequiredError("Upload the source resume before saving edits.")
     if payload.base_version != document.version:
         raise ResumeDocumentConflictError("The resume changed in another session.")
+    _validate_saved_flexible_document(payload.document)
 
     proposals = {
         proposal.id: proposal
@@ -145,6 +186,89 @@ def save_resume_document(
     db.flush()
     refreshed = db.query(ResumeDocument).filter(ResumeDocument.id == document.id).one()
     return refreshed
+
+
+def _validate_saved_flexible_document(document: StructuredResume) -> None:
+    if document.schema_version != "2":
+        return
+    if any(not item.title.strip() for item in document.section_layout):
+        raise ResumeDocumentError("Every resume section needs a title.")
+    custom_titles = {
+        item.section_id: item.title
+        for item in document.section_layout
+        if item.section_type == ResumeSectionType.CUSTOM
+    }
+    for section in document.custom_sections:
+        if not section.entries:
+            raise ResumeDocumentError(
+                f"Add an entry to {custom_titles.get(section.id, 'the custom section')}, or remove it."
+            )
+
+
+def upgrade_resume_document(
+    db: Session,
+    document: ResumeDocument,
+    payload: ResumeFlexibleUpgradeRequest,
+) -> ResumeDocument:
+    if payload.base_version != document.version:
+        raise ResumeDocumentConflictError("The resume changed in another session.")
+
+    current = StructuredResume.model_validate(document.saved_data or document.source_data)
+    if current.schema_version == "2":
+        if _stored_presentation(document) is None:
+            raise ResumePresentationError("This flexible resume has no presentation metadata.")
+        return document
+
+    flexible = _upgrade_document_to_v2(current)
+    presentation = ResumePresentation(template_id="professional")
+    template_version = _resolve_presentation(presentation)
+    next_version = document.version + 1
+    updated = (
+        db.query(ResumeDocument)
+        .filter(
+            ResumeDocument.id == document.id,
+            ResumeDocument.version == payload.base_version,
+        )
+        .update(
+            {
+                ResumeDocument.saved_data: flexible.model_dump(mode="json"),
+                ResumeDocument.template_id: presentation.template_id,
+                ResumeDocument.style_options: presentation.style_options.model_dump(mode="json"),
+                ResumeDocument.template_version: template_version,
+                ResumeDocument.version: next_version,
+                ResumeDocument.updated_at: datetime.now(timezone.utc),
+            },
+            synchronize_session=False,
+        )
+    )
+    if updated != 1:
+        raise ResumeDocumentConflictError("The resume changed in another session.")
+
+    db.flush()
+    return db.query(ResumeDocument).filter(ResumeDocument.id == document.id).one()
+
+
+def _upgrade_document_to_v2(document: StructuredResume) -> StructuredResume:
+    ordered_sections = list(document.section_order)
+    ordered_sections.extend(
+        section for section in ResumeSection if section not in ordered_sections
+    )
+    payload = document.model_dump(mode="json")
+    payload.update(
+        {
+            "schema_version": "2",
+            "custom_sections": [],
+            "section_layout": [
+                ResumeSectionLayout(
+                    section_id=section.value,
+                    section_type=ResumeSectionType(section.value),
+                    title=_SECTION_TITLES[section],
+                ).model_dump(mode="json")
+                for section in ordered_sections
+            ],
+        }
+    )
+    return StructuredResume.model_validate(payload)
 
 
 def validate_render_request(
