@@ -5,7 +5,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Annotated, Literal, TypeAlias
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_serializer, model_validator
 
 
 StableId = Annotated[
@@ -23,8 +23,12 @@ ResumeTemplateVersion: TypeAlias = Literal[
     "standard-v2",
     "compact-v1",
     "student-v1",
+    "professional-style-v1",
+    "compact-style-v1",
+    "student-style-v1",
 ]
 ResumeTemplateId: TypeAlias = Literal["professional", "compact", "student"]
+ResumeStyleRevision: TypeAlias = Literal["style-v1"]
 ResumeFontFamily: TypeAlias = Literal["lato", "source-sans", "libertinus"]
 ResumeDensity: TypeAlias = Literal["compact", "balanced", "spacious"]
 ResumeMargin: TypeAlias = Literal["narrow", "standard"]
@@ -37,12 +41,20 @@ class StrictResumeModel(BaseModel):
 
 
 class ResumeStyleOptions(StrictResumeModel):
+    style_revision: ResumeStyleRevision | None = None
     font_family: ResumeFontFamily = "lato"
     density: ResumeDensity = "balanced"
     margin: ResumeMargin = "standard"
     heading_style: ResumeHeadingStyle = "ruled"
     accent_color: ResumeAccentColor = "black"
     contact_icons: bool = True
+
+    @model_serializer(mode="wrap")
+    def serialize_active_revision(self, handler):
+        data = handler(self)
+        if self.style_revision is None:
+            data.pop("style_revision", None)
+        return data
 
 
 class ResumePresentation(StrictResumeModel):

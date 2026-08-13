@@ -35,6 +35,9 @@
     "resumeTemplateGalleryEnabled": {
       "value": false
     },
+    "resumeStylePanelEnabled": {
+      "value": false
+    },
     "openAiAccountName": {
       "value": "resumeiq-openai-deimsjt33chvi"
     },

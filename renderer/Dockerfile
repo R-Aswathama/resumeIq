@@ -63,7 +63,11 @@ RUN mkdir -p /tmp/tectonic-warm \
             tectonic --untrusted --only-cached --outdir "/tmp/tectonic-flexible/$template" "/tmp/tectonic-flexible/$template/resume.tex" || exit 1; \
             test -s "/tmp/tectonic-flexible/$template/resume.pdf" || exit 1; \
              done \
-    && rm -rf /tmp/tectonic-flexible
+    && rm -rf /tmp/tectonic-flexible \
+    && python scripts/generate_style_matrix.py \
+    && python scripts/compile_style_matrix.py warm \
+    && python scripts/compile_style_matrix.py offline \
+    && rm -rf /tmp/tectonic-style-matrix
 
 EXPOSE 8080
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log"]

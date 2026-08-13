@@ -131,6 +131,11 @@ template gallery only after rolling the matching immutable renderer image.
 Disabling the gallery hides new selections but does not lock owners out of a
 previously saved Compact or Student resume.
 
+`RESUME_STYLE_PANEL_ENABLED` depends on the template gallery and also defaults
+to `false`. The Phase 4 style-foundation rollout updates renderer/backend
+compatibility while keeping this flag disabled. Enable it only in the later
+style-panel change after the styled revisions are already accepted everywhere.
+
 ## Temporary Test Container
 
 The test environment creates `resumeiq-test-app` and, when enabled, its separate

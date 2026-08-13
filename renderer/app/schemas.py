@@ -4,7 +4,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Annotated, Literal, TypeAlias
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_serializer, model_validator
 
 
 StableId = Annotated[
@@ -22,8 +22,12 @@ TemplateVersion: TypeAlias = Literal[
     "standard-v2",
     "compact-v1",
     "student-v1",
+    "professional-style-v1",
+    "compact-style-v1",
+    "student-style-v1",
 ]
 TemplateId: TypeAlias = Literal["professional", "compact", "student"]
+StyleRevision: TypeAlias = Literal["style-v1"]
 
 
 class StrictRendererModel(BaseModel):
@@ -31,12 +35,20 @@ class StrictRendererModel(BaseModel):
 
 
 class ResumeStyleOptions(StrictRendererModel):
+    style_revision: StyleRevision | None = None
     font_family: Literal["lato", "source-sans", "libertinus"] = "lato"
     density: Literal["compact", "balanced", "spacious"] = "balanced"
     margin: Literal["narrow", "standard"] = "standard"
     heading_style: Literal["ruled", "clean"] = "ruled"
     accent_color: Literal["black", "navy", "teal"] = "black"
     contact_icons: bool = True
+
+    @model_serializer(mode="wrap")
+    def serialize_active_revision(self, handler):
+        data = handler(self)
+        if self.style_revision is None:
+            data.pop("style_revision", None)
+        return data
 
 
 class ResumePresentation(StrictRendererModel):
@@ -276,15 +288,22 @@ class RenderRequest(StrictRendererModel):
             if self.template_version not in ("standard-v1", "standard-v2"):
                 raise ValueError("unsupported resume presentation")
             return self
-        default = ResumePresentation(template_id="professional")
-        expected_version = {
-            "professional": "standard-v2",
-            "compact": "compact-v1",
-            "student": "student-v1",
-        }[self.presentation.template_id]
-        if (
-            self.presentation.style_options != default.style_options
-            or self.template_version != expected_version
-        ):
+        default_styles = ResumePresentation(template_id="professional").style_options
+        styles = self.presentation.style_options
+        if styles.style_revision is None:
+            expected_version = {
+                "professional": "standard-v2",
+                "compact": "compact-v1",
+                "student": "student-v1",
+            }[self.presentation.template_id]
+            supported = styles == default_styles
+        else:
+            expected_version = {
+                "professional": "professional-style-v1",
+                "compact": "compact-style-v1",
+                "student": "student-style-v1",
+            }[self.presentation.template_id]
+            supported = True
+        if not supported or self.template_version != expected_version:
             raise ValueError("unsupported resume presentation")
         return self

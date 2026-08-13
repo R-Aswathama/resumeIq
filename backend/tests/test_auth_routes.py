@@ -45,6 +45,7 @@ def test_auth_status_does_not_expose_provider_secrets():
         "resume_editor_available": False,
         "flexible_resume_builder_available": False,
         "resume_template_gallery_available": False,
+        "resume_style_panel_available": False,
     }
 
 
@@ -75,6 +76,22 @@ def test_template_gallery_status_requires_the_flexible_builder(monkeypatch):
 
     assert available.json()["resume_template_gallery_available"] is True
     assert unavailable.json()["resume_template_gallery_available"] is False
+
+
+def test_style_panel_status_requires_the_template_gallery(monkeypatch):
+    monkeypatch.setattr(settings, "resume_editor_enabled", True)
+    monkeypatch.setattr(settings, "resume_renderer_url", "http://localhost:8081")
+    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+    monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
+    monkeypatch.setattr(settings, "resume_style_panel_enabled", True)
+
+    with TestClient(app) as client:
+        available = client.get("/api/auth/status")
+        monkeypatch.setattr(settings, "resume_template_gallery_enabled", False)
+        unavailable = client.get("/api/auth/status")
+
+    assert available.json()["resume_style_panel_available"] is True
+    assert unavailable.json()["resume_style_panel_available"] is False
 
 
 def test_me_resolves_the_server_side_session_user():

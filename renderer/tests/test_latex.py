@@ -1,6 +1,7 @@
 """Fixed-template generation and injection-resistance tests."""
 from __future__ import annotations
 
+from itertools import product
 from pathlib import Path
 
 import pytest
@@ -290,6 +291,123 @@ def test_template_families_select_application_owned_latex(
     assert "%%RESUME_SECTIONS%%" not in latex
 
 
+@pytest.mark.parametrize(
+    ("template_id", "template_version"),
+    [
+        ("professional", "professional-style-v1"),
+        ("compact", "compact-style-v1"),
+        ("student", "student-style-v1"),
+    ],
+)
+def test_every_bounded_style_combination_generates_owned_latex(template_id, template_version):
+    document = StructuredResume.model_validate(_flexible_document())
+    combinations = product(
+        ("lato", "source-sans", "libertinus"),
+        ("compact", "balanced", "spacious"),
+        ("narrow", "standard"),
+        ("ruled", "clean"),
+        ("black", "navy", "teal"),
+        (True, False),
+    )
+    rendered = 0
+
+    for font_family, density, margin, heading_style, accent_color, contact_icons in combinations:
+        presentation = ResumePresentation.model_validate(
+            {
+                "template_id": template_id,
+                "style_options": {
+                    "style_revision": "style-v1",
+                    "font_family": font_family,
+                    "density": density,
+                    "margin": margin,
+                    "heading_style": heading_style,
+                    "accent_color": accent_color,
+                    "contact_icons": contact_icons,
+                },
+            }
+        )
+        request = RenderRequest.model_validate(
+            {
+                "template_version": template_version,
+                "presentation": presentation.model_dump(mode="json"),
+                "document": _flexible_document(),
+            }
+        )
+        latex = build_latex(request.document, request.template_version, request.presentation)
+
+        assert "% ResumeIQ style-v1" in latex
+        assert "%%RESUME_HEADER%%" not in latex
+        assert "%%RESUME_SECTIONS%%" not in latex
+        rendered += 1
+
+    assert rendered == 216
+
+
+@pytest.mark.parametrize(
+    ("style_overrides", "expected"),
+    [
+        ({"font_family": "lato"}, r"\usepackage[default]{lato}"),
+        ({"font_family": "source-sans"}, r"\usepackage[default]{sourcesanspro}"),
+        ({"font_family": "libertinus"}, r"\usepackage{libertinus}"),
+        ({"margin": "narrow"}, r"\usepackage[letterpaper,margin=0.48in]{geometry}"),
+        ({"margin": "standard"}, r"\usepackage[letterpaper,margin=0.65in]{geometry}"),
+        ({"density": "compact"}, r"\titlespacing*{\section}{0pt}{5pt}{2pt}"),
+        ({"density": "spacious"}, r"\titlespacing*{\section}{0pt}{11pt}{6pt}"),
+        ({"accent_color": "navy"}, r"\definecolor{ResumeAccent}{rgb}{0.122,0.227,0.373}"),
+        ({"accent_color": "teal"}, r"\definecolor{ResumeAccent}{rgb}{0.059,0.384,0.400}"),
+        ({"heading_style": "clean"}, r"\color{ResumeAccent}\bfseries"),
+        ({"heading_style": "ruled"}, r"[\color{ResumeAccent}\titlerule]"),
+    ],
+)
+def test_styled_latex_uses_only_selected_owned_fragments(style_overrides, expected):
+    document = StructuredResume.model_validate(_flexible_document())
+    style_options = {"style_revision": "style-v1", **style_overrides}
+    presentation = ResumePresentation.model_validate(
+        {"template_id": "professional", "style_options": style_options}
+    )
+
+    latex = build_latex(document, "professional-style-v1", presentation)
+
+    assert expected in latex
+
+
+def test_contact_icons_can_be_disabled_without_removing_contact_links():
+    document = StructuredResume.model_validate(_flexible_document())
+    presentation = ResumePresentation.model_validate(
+        {
+            "template_id": "professional",
+            "style_options": {"style_revision": "style-v1", "contact_icons": False},
+        }
+    )
+
+    latex = build_latex(document, "professional-style-v1", presentation)
+    header_start = latex.index(r"\begin{center}")
+    header = latex[header_start:latex.index(r"\section", header_start)]
+
+    assert r"\faIcon" not in header
+    assert r"\href{mailto:" in header
+    assert r"\href{https://" in header
+
+
+def test_styled_header_and_headings_use_the_selected_font_family():
+    document = StructuredResume.model_validate(_flexible_document())
+    presentation = ResumePresentation.model_validate(
+        {
+            "template_id": "professional",
+            "style_options": {"style_revision": "style-v1", "font_family": "lato"},
+        }
+    )
+
+    latex = build_latex(document, "professional-style-v1", presentation)
+    header_start = latex.index(r"\begin{center}")
+    header = latex[header_start:latex.index(r"\section", header_start)]
+    style_preamble = latex[latex.index("% ResumeIQ style-v1"):latex.index(r"\begin{document}")]
+
+    assert r"\Huge\bfseries" in header
+    assert r"\scshape" not in style_preamble
+    assert r"\color{ResumeAccent}\bfseries" in style_preamble
+
+
 def test_student_fixture_renders_v2_in_configured_section_order():
     document = StructuredResume.model_validate_json(FIXTURE_PATH.read_text(encoding="utf-8"))
 
@@ -367,6 +485,7 @@ def test_renderer_accepts_available_template_families(template_id, template_vers
         }
     )
     assert accepted.presentation.template_id == template_id
+    assert "style_revision" not in accepted.presentation.model_dump(mode="json")["style_options"]
 
     with pytest.raises(ValidationError, match="require a presentation"):
         RenderRequest.model_validate(
@@ -387,6 +506,39 @@ def test_renderer_accepts_available_template_families(template_id, template_vers
                 "document": _flexible_document(),
             }
         )
+
+
+@pytest.mark.parametrize(
+    ("template_id", "template_version"),
+    [
+        ("professional", "professional-style-v1"),
+        ("compact", "compact-style-v1"),
+        ("student", "student-style-v1"),
+    ],
+)
+def test_renderer_accepts_explicit_bounded_styles(template_id, template_version):
+    request = RenderRequest.model_validate(
+        {
+            "template_version": template_version,
+            "presentation": {
+                "template_id": template_id,
+                "style_options": {
+                    "style_revision": "style-v1",
+                    "font_family": "source-sans",
+                    "density": "spacious",
+                    "margin": "narrow",
+                    "heading_style": "clean",
+                    "accent_color": "navy",
+                    "contact_icons": False,
+                },
+            },
+            "document": _flexible_document(),
+        }
+    )
+
+    assert request.template_version == template_version
+    assert request.presentation.style_options.style_revision == "style-v1"
+    assert request.presentation.model_dump(mode="json")["style_options"]["style_revision"] == "style-v1"
 
 
 @pytest.mark.parametrize(

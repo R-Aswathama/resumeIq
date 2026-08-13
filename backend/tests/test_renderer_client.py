@@ -54,20 +54,33 @@ def test_renderer_client_returns_pdf_metadata(monkeypatch, template_version):
 
 
 @pytest.mark.parametrize(
-    ("template_id", "template_version"),
+    ("template_id", "template_version", "styled"),
     [
-        ("professional", "standard-v2"),
-        ("compact", "compact-v1"),
-        ("student", "student-v1"),
+        ("professional", "standard-v2", False),
+        ("compact", "compact-v1", False),
+        ("student", "student-v1", False),
+        ("professional", "professional-style-v1", True),
+        ("compact", "compact-style-v1", True),
+        ("student", "student-style-v1", True),
     ],
 )
 def test_renderer_client_forwards_and_verifies_presentation(
     monkeypatch,
     template_id,
     template_version,
+    styled,
 ):
     monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
-    presentation = ResumePresentation(template_id=template_id)
+    presentation = ResumePresentation.model_validate(
+        {
+            "template_id": template_id,
+            "style_options": {
+                "style_revision": "style-v1",
+                "font_family": "source-sans",
+                "accent_color": "navy",
+            } if styled else {},
+        }
+    )
 
     async def handler(request: httpx.Request) -> httpx.Response:
         payload = __import__("json").loads(request.content)

@@ -317,14 +317,21 @@ def _stored_presentation(document: ResumeDocument) -> ResumePresentation | None:
 
 
 def _resolve_presentation(presentation: ResumePresentation) -> ResumeTemplateVersion:
-    default = ResumePresentation(template_id="professional")
-    if presentation.style_options != default.style_options:
-        raise ResumePresentationError("This template or style combination is not available yet.")
+    default_styles = ResumePresentation(template_id="professional").style_options
+    styles = presentation.style_options
+    if styles.style_revision is None:
+        if styles != default_styles:
+            raise ResumePresentationError("This template or style combination is not available yet.")
+        if presentation.template_id == "professional":
+            return "standard-v2"
+        if presentation.template_id == "compact":
+            return "compact-v1"
+        return "student-v1"
     if presentation.template_id == "professional":
-        return "standard-v2"
+        return "professional-style-v1"
     if presentation.template_id == "compact":
-        return "compact-v1"
-    return "student-v1"
+        return "compact-style-v1"
+    return "student-style-v1"
 
 
 def resume_pdf_filename(full_name: str) -> str:

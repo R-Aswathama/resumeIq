@@ -26,6 +26,7 @@ from app.schemas.resume import (
     ResumeJobGuidanceRequest,
     ResumePreviewRequest,
     ResumeRenderRequest,
+    ResumeStyleOptions,
     ResumeTemplateVersion,
     StructuredResume,
 )
@@ -90,6 +91,36 @@ def _require_resume_template_gallery(
         or presentation.template_id == "professional"
         or settings.resume_template_gallery_enabled
         or (stored is not None and stored.template_id == presentation.template_id)
+    ):
+        return
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+
+
+def _require_resume_style_panel(
+    payload: ResumeDocumentSaveRequest | ResumePreviewRequest | ResumeRenderRequest,
+    stored: ResumeDocument | None,
+) -> None:
+    presentation = payload.presentation
+    style_panel_available = (
+        settings.flexible_resume_builder_enabled
+        and settings.resume_template_gallery_enabled
+        and settings.resume_style_panel_enabled
+    )
+    if (
+        presentation is None
+        or presentation.style_options.style_revision is None
+        or style_panel_available
+    ):
+        return
+    try:
+        stored_styles = ResumeStyleOptions.model_validate(stored.style_options or {}) if stored else None
+    except (TypeError, ValueError):
+        stored_styles = None
+    # Model validation normalizes omitted defaults and JSON key order before this rollback check.
+    if (
+        stored is not None
+        and stored.template_id == presentation.template_id
+        and stored_styles == presentation.style_options
     ):
         return
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
@@ -594,6 +625,7 @@ def _save_or_http_error(
 ) -> ResumeDocument:
     _require_flexible_resume_builder(payload, stored)
     _require_resume_template_gallery(payload, stored)
+    _require_resume_style_panel(payload, stored)
     try:
         updated = save_resume_document(db, stored, payload)
         db.commit()
@@ -687,6 +719,7 @@ def _validated_render_document(
     stored = _resume_document(db, report_id, context.user.id)
     _require_flexible_resume_builder(payload, stored)
     _require_resume_template_gallery(payload, stored)
+    _require_resume_style_panel(payload, stored)
     try:
         return validate_render_request(stored, payload)
     except ResumeSourceRequiredError as exc:
@@ -717,6 +750,7 @@ def _validated_standalone_render_document(
     stored = _standalone_resume_or_404(db, resume_id, context.user.id)
     _require_flexible_resume_builder(payload, stored)
     _require_resume_template_gallery(payload, stored)
+    _require_resume_style_panel(payload, stored)
     try:
         return validate_render_request(stored, payload)
     except ResumeProposalDecisionError as exc:

@@ -217,6 +217,7 @@ export interface StructuredResumeSectionLayout {
 }
 
 export interface ResumeStyleOptions {
+  style_revision?: 'style-v1' | null
   font_family: 'lato' | 'source-sans' | 'libertinus'
   density: 'compact' | 'balanced' | 'spacious'
   margin: 'narrow' | 'standard'
