@@ -10,6 +10,15 @@ export interface ResumeAddition {
   reason: string
 }
 
+export interface PlacementSuggestion {
+  source_section: string
+  target_section: string
+  source_text: string
+  action: 'move' | 'expand'
+  recommendation: string
+  reason: string
+}
+
 export interface RoadmapItem {
   skill: string
   match_gain: number
@@ -74,6 +83,7 @@ export interface AnalysisResult {
   missing_projects: string[]
   bullet_improvements: BulletImprovement[]
   resume_additions: ResumeAddition[]
+  placement_suggestions?: PlacementSuggestion[]
   roadmap: RoadmapItem[]
   interview_questions: InterviewQuestion[]
   company_scoring?: CompanyScoring | null
