@@ -147,6 +147,7 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
                   </summary>
                   <CustomEntries
                     entries={customSection.entries}
+                    sectionTitle={item.title}
                     onChange={(entries) => updateCustomEntries(customSection.id, entries)}
                   />
                 </details>
@@ -159,7 +160,9 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
   )
 }
 
-function CustomEntries({ entries, onChange }: { entries: StructuredResumeCustomEntry[]; onChange: (entries: StructuredResumeCustomEntry[]) => void }) {
+function CustomEntries({ entries, sectionTitle, onChange }: { entries: StructuredResumeCustomEntry[]; sectionTitle: string; onChange: (entries: StructuredResumeCustomEntry[]) => void }) {
+  const entryLabel = sectionTitle.trim() || 'Custom'
+
   function update(index: number, updates: Partial<StructuredResumeCustomEntry>) {
     onChange(entries.map((entry, entryIndex) => entryIndex === index ? { ...entry, ...updates } : entry))
   }
@@ -206,37 +209,37 @@ function CustomEntries({ entries, onChange }: { entries: StructuredResumeCustomE
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-900">Entry {index + 1}</h3>
             <div className="flex gap-1">
-              <IconButton label={`Move custom entry ${index + 1} earlier`} disabled={index === 0} onClick={() => move(index, -1)}>
+              <IconButton label={`Move ${entryLabel} entry ${index + 1} earlier`} disabled={index === 0} onClick={() => move(index, -1)}>
                 <ArrowUp className="h-4 w-4" aria-hidden="true" />
               </IconButton>
-              <IconButton label={`Move custom entry ${index + 1} later`} disabled={index === entries.length - 1} onClick={() => move(index, 1)}>
+              <IconButton label={`Move ${entryLabel} entry ${index + 1} later`} disabled={index === entries.length - 1} onClick={() => move(index, 1)}>
                 <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </IconButton>
-              <IconButton label={`Duplicate custom entry ${index + 1}`} onClick={() => duplicate(index)}>
+              <IconButton label={`Duplicate ${entryLabel} entry ${index + 1}`} onClick={() => duplicate(index)}>
                 <Copy className="h-4 w-4" aria-hidden="true" />
               </IconButton>
-              <IconButton label={`Remove custom entry ${index + 1}`} tone="danger" onClick={() => onChange(entries.filter((_, entryIndex) => entryIndex !== index))}>
+              <IconButton label={`Remove ${entryLabel} entry ${index + 1}`} tone="danger" onClick={() => onChange(entries.filter((_, entryIndex) => entryIndex !== index))}>
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </IconButton>
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={`Custom entry ${index + 1} heading`} value={text(entry.heading)} onChange={(value) => update(index, { heading: value })} />
-            <Field label={`Custom entry ${index + 1} subheading`} value={text(entry.subheading)} onChange={(value) => update(index, { subheading: value })} />
-            <Field label={`Custom entry ${index + 1} location`} value={text(entry.location)} onChange={(value) => update(index, { location: value })} />
-            <Field label={`Custom entry ${index + 1} start date`} value={text(entry.start_date)} onChange={(value) => update(index, { start_date: value })} />
-            <Field label={`Custom entry ${index + 1} end date`} value={text(entry.end_date)} onChange={(value) => update(index, { end_date: value })} />
+            <Field label={`${entryLabel} entry ${index + 1} heading`} value={text(entry.heading)} onChange={(value) => update(index, { heading: value })} />
+            <Field label={`${entryLabel} entry ${index + 1} subheading`} value={text(entry.subheading)} onChange={(value) => update(index, { subheading: value })} />
+            <Field label={`${entryLabel} entry ${index + 1} location`} value={text(entry.location)} onChange={(value) => update(index, { location: value })} />
+            <Field label={`${entryLabel} entry ${index + 1} start date`} value={text(entry.start_date)} onChange={(value) => update(index, { start_date: value })} />
+            <Field label={`${entryLabel} entry ${index + 1} end date`} value={text(entry.end_date)} onChange={(value) => update(index, { end_date: value })} />
           </div>
           <label className="mt-3 block">
-            <span className="label">Custom entry {index + 1} description</span>
+            <span className="label">{entryLabel} entry {index + 1} description</span>
             <textarea
               className="input min-h-24 resize-y"
               value={text(entry.description)}
               onChange={(event) => update(index, { description: event.target.value })}
             />
           </label>
-          <CustomLinks links={entry.links} onChange={(links) => update(index, { links })} label={`Custom entry ${index + 1}`} />
-          <CustomBullets bullets={entry.bullets} onChange={(bullets) => update(index, { bullets })} label={`Custom entry ${index + 1}`} />
+          <CustomLinks links={entry.links} onChange={(links) => update(index, { links })} label={`${entryLabel} entry ${index + 1}`} />
+          <CustomBullets bullets={entry.bullets} onChange={(bullets) => update(index, { bullets })} label={`${entryLabel} entry ${index + 1}`} />
         </section>
       ))}
     </div>

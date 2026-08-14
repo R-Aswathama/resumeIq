@@ -64,14 +64,14 @@ describe('FlexibleSectionsEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add custom section' }))
     fireEvent.change(screen.getByLabelText('Section title 7'), { target: { value: 'Certifications' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add entry' }))
-    fireEvent.change(screen.getByLabelText('Custom entry 1 heading'), {
+    fireEvent.change(screen.getByLabelText('Certifications entry 1 heading'), {
       target: { value: 'Cloud Developer Certification' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Add bullet' }))
-    fireEvent.change(screen.getByLabelText('Custom entry 1 bullet 1'), {
+    fireEvent.change(screen.getByLabelText('Certifications entry 1 bullet 1'), {
       target: { value: 'Validated cloud application development skills.' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Duplicate custom entry 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate Certifications entry 1' }))
 
     const custom = state().custom_sections?.[0]
     expect(state().section_layout?.[6]).toMatchObject({
@@ -84,5 +84,16 @@ describe('FlexibleSectionsEditor', () => {
     expect(custom?.entries[0].bullets[0].text).toBe('Validated cloud application development skills.')
     expect(custom?.entries[1].id).not.toBe(custom?.entries[0].id)
     expect(custom?.entries[1].bullets[0].id).not.toBe(custom?.entries[0].bullets[0].id)
+  })
+
+  it('labels custom entry fields with the section name', () => {
+    render(<Harness />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add custom section' }))
+    fireEvent.change(screen.getByLabelText('Section title 7'), { target: { value: 'ChildHood' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add entry' }))
+
+    expect(screen.getByLabelText('ChildHood entry 1 heading')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Custom entry 1 heading')).not.toBeInTheDocument()
   })
 })

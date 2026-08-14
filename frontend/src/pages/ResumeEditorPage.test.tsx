@@ -467,7 +467,7 @@ describe('ResumeEditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add custom section' }))
     fireEvent.change(screen.getByLabelText('Section title 7'), { target: { value: 'Certifications' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add entry' }))
-    fireEvent.change(screen.getByLabelText('Custom entry 1 heading'), {
+    fireEvent.change(screen.getByLabelText('Certifications entry 1 heading'), {
       target: { value: 'Cloud Developer Certification' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
