@@ -125,16 +125,22 @@ deletion all pass. A full Bicep deployment still rebinds production custom
 domains through `infra/rebind-domains.sh`.
 
 `FLEXIBLE_RESUME_BUILDER_ENABLED` depends on the editor, and
-`RESUME_TEMPLATE_GALLERY_ENABLED` depends on both. Production defaults every
-flag to `false`. Pull-request deployments may enable the flexible builder and
-template gallery only after rolling the matching immutable renderer image.
-Disabling the gallery hides new selections but does not lock owners out of a
-previously saved Compact or Student resume.
+`RESUME_TEMPLATE_GALLERY_ENABLED` depends on both. The Bicep template defaults
+every flag to `false`, but `infra/deploy-app.sh` preserves whatever each flag is
+already set to on the running production app (the same way it preserves
+`RESUME_EDITOR_ENABLED`), so a full Bicep redeploy never silently disables a
+feature that is already live. Export a flag to override it for a run, for example
+`RESUME_TEMPLATE_GALLERY_ENABLED=false ./infra/deploy-app.sh`. Pull-request
+deployments may enable the flexible builder and template gallery only after
+rolling the matching immutable renderer image. Disabling the gallery hides new
+selections but does not lock owners out of a previously saved Compact or Student
+resume.
 
-`RESUME_STYLE_PANEL_ENABLED` depends on the template gallery and also defaults
-to `false`. The Phase 4 style-foundation rollout updates renderer/backend
-compatibility while keeping this flag disabled. Enable it only in the later
-style-panel change after the styled revisions are already accepted everywhere.
+`RESUME_STYLE_PANEL_ENABLED` depends on the template gallery and follows the same
+preserve-on-redeploy behavior. The Phase 4 style-foundation rollout updated
+renderer/backend compatibility first; the style panel then shipped once the
+styled revisions were accepted everywhere. A brand-new environment starts every
+flag `false` until you pass them explicitly.
 
 ## Temporary Test Container
 
