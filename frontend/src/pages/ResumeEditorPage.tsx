@@ -496,15 +496,15 @@ export default function ResumeEditorPage() {
         />
       )}
 
-      <div className="flex gap-1 border-b border-slate-200 lg:hidden" role="tablist" aria-label="Editor view">
+      <div className="flex gap-1 border-b border-slate-200 min-[1080px]:hidden" role="tablist" aria-label="Editor view">
         {(['edit', 'preview'] as const).map((view) => <button key={view} type="button" role="tab" aria-selected={mobileView === view} onClick={() => setMobileView(view)} className={`min-h-11 flex-1 px-4 py-2 text-sm font-semibold capitalize ${mobileView === view ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500'}`}>{view}</button>)}
       </div>
 
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(30rem,0.9fr)_minmax(34rem,1.1fr)]">
-        <div className={`${mobileView === 'preview' ? 'block' : 'hidden'} min-w-0 lg:block`}>
+      <div data-testid="resume-editor-columns" className="grid min-w-0 gap-5 min-[1080px]:grid-cols-[minmax(30rem,0.9fr)_minmax(34rem,1.1fr)]">
+        <div data-testid="resume-preview-pane" className={`${mobileView === 'preview' ? 'block' : 'hidden'} min-w-0 min-[1080px]:block`}>
           <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
         </div>
-        <section className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-5 lg:grid`}>
+        <section data-testid="resume-edit-pane" className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-5 min-[1080px]:grid`}>
           {templateGalleryEnabled && editor.presentation && (
             <ResumeDesignPanel
               presentation={editor.presentation}
