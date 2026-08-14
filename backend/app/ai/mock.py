@@ -401,6 +401,76 @@ def _resume_additions(
     return adds[:5]
 
 
+_INTERN_WORD_RE = re.compile(r"\b(intern|interns|interned|internship|internships)\b", re.I)
+
+_PLACEMENT_SECTION_HEADERS = {
+    "summary": "Summary",
+    "objective": "Summary",
+    "experience": "Experience",
+    "work experience": "Experience",
+    "professional experience": "Experience",
+    "employment": "Experience",
+    "employment history": "Experience",
+    "projects": "Projects",
+    "personal projects": "Projects",
+    "education": "Education",
+    "skills": "Skills",
+    "technical skills": "Skills",
+    "achievements": "Achievements",
+    "accomplishments": "Achievements",
+    "awards": "Achievements",
+    "honors": "Achievements",
+    "awards & honors": "Achievements",
+}
+
+
+def _placement_section_header(line: str) -> str | None:
+    key = line.strip().rstrip(":").lower()
+    if len(key) > 32:
+        return None
+    return _PLACEMENT_SECTION_HEADERS.get(key)
+
+
+def _placement_suggestions(resume_text: str) -> list[dict]:
+    """Detect high-confidence misplaced evidence from the raw resume text.
+
+    Deterministic and conservative: flags an internship that appears under
+    Achievements and belongs under Experience. Nothing is moved automatically.
+    """
+    section: str | None = None
+    seen: set[str] = set()
+    suggestions: list[dict] = []
+    for raw in resume_text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        header = _placement_section_header(line)
+        if header:
+            section = header
+            continue
+        if section == "Achievements" and _INTERN_WORD_RE.search(line):
+            evidence = line.lstrip("-\u2022*\u25aa\u2023\u25e6 ").strip()
+            key = evidence.lower()
+            if evidence and key not in seen:
+                seen.add(key)
+                suggestions.append({
+                    "source_section": "Achievements",
+                    "target_section": "Experience",
+                    "source_text": evidence,
+                    "action": "expand",
+                    "recommendation": (
+                        "Create a dedicated Experience entry for this internship with the organization, "
+                        "role, dates, and 2-4 verified contribution bullets, then remove it from "
+                        "Achievements once it is represented there."
+                    ),
+                    "reason": (
+                        "An internship is professional work experience; recruiters expect it under "
+                        "Experience with enough structure to judge its scope and impact."
+                    ),
+                })
+    return suggestions[:3]
+
+
 def analyze(data: AnalysisInput) -> dict:
     resume_text = data.resume_text or ""
     jd_text = data.jd_text or ""
@@ -647,6 +717,7 @@ def analyze(data: AnalysisInput) -> dict:
         "missing_projects": missing_projects,
         "bullet_improvements": bullet_improvements,
         "resume_additions": resume_additions,
+        "placement_suggestions": _placement_suggestions(resume_text),
         "roadmap": roadmap,
         "interview_questions": questions,
         "company_scoring": company_scoring,

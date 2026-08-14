@@ -1,6 +1,7 @@
 import type {
   AnalysisResult,
   BulletImprovement,
+  PlacementSuggestion,
   ResumeAddition,
   StructuredResume,
 } from '../../types'
@@ -11,6 +12,7 @@ export interface ResumeSectionGuidance {
   bulletImprovements: BulletImprovement[]
   missingSkills: string[]
   missingProjects: string[]
+  placementSuggestions: PlacementSuggestion[]
   count: number
 }
 
@@ -40,13 +42,17 @@ export function getResumeSectionGuidance(
   )
   const missingSkills = section === 'skills' ? guidance.missing_skills ?? [] : []
   const missingProjects = section === 'projects' ? guidance.missing_projects ?? [] : []
+  const placementSuggestions = (guidance.placement_suggestions ?? []).filter(
+    (suggestion) => suggestion.target_section.trim().toLowerCase() === SECTION_NAMES[section],
+  )
 
   return {
     additions,
     bulletImprovements,
     missingSkills,
     missingProjects,
-    count: additions.length + bulletImprovements.length + missingSkills.length + missingProjects.length,
+    placementSuggestions,
+    count: additions.length + bulletImprovements.length + missingSkills.length + missingProjects.length + placementSuggestions.length,
   }
 }
 
@@ -56,6 +62,7 @@ function emptySectionGuidance(): ResumeSectionGuidance {
     bulletImprovements: [],
     missingSkills: [],
     missingProjects: [],
+    placementSuggestions: [],
     count: 0,
   }
 }
