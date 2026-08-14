@@ -25,6 +25,7 @@ describe('CoverLetterModal', () => {
     expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download .txt' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download .md' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download .docx' })).toBeInTheDocument()
   })
 
   it('copies the letter to the clipboard', async () => {
