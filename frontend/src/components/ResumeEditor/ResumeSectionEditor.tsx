@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Bold, Copy, Lightbulb, Plus, Trash2 } from 'lucide-react'
 import type { BuiltInEditorTab } from './types'
 import type { StructuredResume, StructuredResumeBullet, AnalysisResult } from '../../types'
@@ -192,12 +192,12 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
                   <Field label="GPA (optional)" value={text(entry.gpa)} placeholder="3.8/4.0" onChange={(value) => {
                     const next = copy(document); next.education[index].gpa = value || null; onChange(next)
                   }} />
-                  <Field label="Honors (comma separated)" value={(entry.honors ?? []).join(', ')} placeholder="Dean's List" onChange={(value) => {
-                    const next = copy(document); next.education[index].honors = commaList(value); onChange(next)
+                  <CommaListField label="Honors (comma separated)" values={entry.honors ?? []} placeholder="Dean's List" onChange={(values) => {
+                    const next = copy(document); next.education[index].honors = values; onChange(next)
                   }} />
                 </div>
-                <Field label="Relevant coursework (comma separated)" value={(entry.coursework ?? []).join(', ')} placeholder="Distributed Systems, Databases" onChange={(value) => {
-                  const next = copy(document); next.education[index].coursework = commaList(value); onChange(next)
+                <CommaListField label="Relevant coursework (comma separated)" values={entry.coursework ?? []} placeholder="Distributed Systems, Databases" onChange={(values) => {
+                  const next = copy(document); next.education[index].coursework = values; onChange(next)
                 }} />
                 <LinkEditor label="Education links" links={entry.links ?? []} onChange={(links) => {
                   const next = copy(document); next.education[index].links = links; onChange(next)
@@ -255,10 +255,8 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
                 const next = copy(document); next.projects[index].summary = event.target.value || null; onChange(next)
               }} />
             </label>
-            <Field label="Technologies (comma separated)" placeholder="React, Python, PostgreSQL" value={entry.technologies.join(', ')} onChange={(value) => {
-              const next = copy(document)
-              next.projects[index].technologies = value.split(',').map((item) => item.trim()).filter(Boolean)
-              onChange(next)
+            <CommaListField label="Technologies (comma separated)" placeholder="React, Python, PostgreSQL" values={entry.technologies} onChange={(values) => {
+              const next = copy(document); next.projects[index].technologies = values; onChange(next)
             }} />
             <div className="grid gap-2">
               <div className="flex items-center justify-between">
@@ -332,10 +330,8 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
           <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
             const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
           }} />
-          <input aria-label="Skills" className={fieldClass} value={group.skills.join(', ')} placeholder="Python, Java, TypeScript" onChange={(event) => {
-            const next = copy(document)
-            next.skills[index].skills = event.target.value.split(',').map((item) => item.trim()).filter(Boolean)
-            onChange(next)
+          <CommaListField ariaLabel="Skills" placeholder="Python, Java, TypeScript" values={group.skills} onChange={(values) => {
+            const next = copy(document); next.skills[index].skills = values; onChange(next)
           }} />
           <div className="flex flex-wrap gap-1">
             {flexible && <><IconButton label={`Move Skill group ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, -1); onChange(next) }}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move Skill group ${index + 1} later`} disabled={index === document.skills.length - 1} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, 1); onChange(next) }}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Skill group ${index + 1}`} onClick={() => { const next = copy(document); next.skills.splice(index + 1, 0, { ...structuredClone(group), id: id('skill-group') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}
@@ -403,6 +399,35 @@ function SectionSuggestions({ additions, bulletImprovements, missingSkills, miss
 
 function Field({ label: fieldLabel, value, onChange, type = 'text', placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string }) {
   return <label><span className="label">{fieldLabel}</span><input type={type} className={fieldClass} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>
+}
+
+function CommaListField({ label: fieldLabel, ariaLabel, values, placeholder, onChange }: { label?: string; ariaLabel?: string; values: string[]; placeholder?: string; onChange: (values: string[]) => void }) {
+  const canonical = values.join(', ')
+  const [draft, setDraft] = useState(canonical)
+
+  // Keep what the user is typing (including trailing spaces/commas); only adopt
+  // outside edits such as applied AI proposals, entry switches, or a fresh load.
+  useEffect(() => {
+    setDraft((current) => (commaList(current).join(', ') === canonical ? current : canonical))
+  }, [canonical])
+
+  const control = (
+    <input
+      type="text"
+      aria-label={fieldLabel ? undefined : ariaLabel}
+      className={fieldClass}
+      value={draft}
+      placeholder={placeholder}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        onChange(commaList(event.target.value))
+      }}
+      onBlur={() => setDraft(commaList(draft).join(', '))}
+    />
+  )
+
+  if (!fieldLabel) return control
+  return <label><span className="label">{fieldLabel}</span>{control}</label>
 }
 
 function RoleTitleField({ entryId, value, bold, onChange, onBoldChange }: { entryId: string; value: string; bold: boolean; onChange: (value: string) => void; onBoldChange: (value: boolean) => void }) {
