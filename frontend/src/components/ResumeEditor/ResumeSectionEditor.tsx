@@ -346,7 +346,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
   )
 }
 
-function SectionSuggestions({ additions, bulletImprovements, missingSkills, missingProjects, count }: ReturnType<typeof getResumeSectionGuidance>) {
+function SectionSuggestions({ additions, bulletImprovements, missingSkills, missingProjects, placementSuggestions, count }: ReturnType<typeof getResumeSectionGuidance>) {
   const [open, setOpen] = useState(true)
 
   return (
@@ -358,6 +358,15 @@ function SectionSuggestions({ additions, bulletImprovements, missingSkills, miss
       </summary>
       <div className="mt-3 space-y-3 border-t border-amber-200 pt-3">
         <p className="text-xs leading-5 text-amber-800">Review these ideas, then edit the fields below only when the details are accurate.</p>
+        {placementSuggestions.map((suggestion, idx) => (
+          <div key={`placement-${idx}`} className="rounded-md border border-amber-300 bg-white/70 p-3 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Bring here from {suggestion.source_section}</p>
+            <p className="mt-2 italic text-amber-900">“{suggestion.source_text}”</p>
+            <p className="mt-2 text-amber-900">{suggestion.recommendation}</p>
+            {suggestion.reason && <p className="mt-1 text-amber-800">{suggestion.reason}</p>}
+            <p className="mt-2 text-xs text-amber-700">Remove the original from {suggestion.source_section} only after you have recreated it here.</p>
+          </div>
+        ))}
         {additions.map((suggestion, idx) => (
           <div key={idx} className="text-sm">
             <p className="font-medium text-amber-900">{suggestion.add}</p>

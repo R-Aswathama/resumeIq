@@ -127,4 +127,26 @@ describe('resume section guidance', () => {
     })
     expect(getResumeSectionGuidance(result, resume, 'experience').missingSkills).toEqual([])
   })
+
+  it('surfaces placement suggestions in the target section only', () => {
+    const result: AnalysisResult = {
+      ...guidance(),
+      placement_suggestions: [{
+        source_section: 'Achievements',
+        target_section: 'Experience',
+        source_text: 'Completed a software engineering internship at Microsoft.',
+        action: 'expand',
+        recommendation: 'Create an Experience entry with role, dates, and bullets.',
+        reason: 'An internship is work experience.',
+      }],
+    }
+    const resume = document()
+
+    const experience = getResumeSectionGuidance(result, resume, 'experience')
+    expect(experience.placementSuggestions).toHaveLength(1)
+    expect(experience.placementSuggestions[0].source_section).toBe('Achievements')
+    expect(experience.count).toBe(2)
+
+    expect(getResumeSectionGuidance(result, resume, 'achievements').placementSuggestions).toEqual([])
+  })
 })
