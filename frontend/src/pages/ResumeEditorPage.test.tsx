@@ -890,10 +890,10 @@ describe('ResumeEditorPage', () => {
 
     expect(screen.getByText('Built backend services supporting 20,000 monthly requests.')).toBeInTheDocument()
     expect(screen.getByText('Add measurable scope only after verifying the number.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Experience, 1 ATS suggestion' })).toHaveTextContent('1')
-    expect(screen.getByRole('button', { name: 'Skills, 3 ATS suggestions' })).toHaveTextContent('3')
+    expect(screen.getByRole('button', { name: 'Experience, 1 suggestion' })).toHaveTextContent('1')
+    expect(screen.getByRole('button', { name: 'Skills, 3 suggestions' })).toHaveTextContent('3')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Skills, 3 ATS suggestions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skills, 3 suggestions' }))
     expect(screen.getByText('Add Kubernetes only if you have used it.')).toBeInTheDocument()
     expect(screen.getByText('Skills to add if truthful:')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Skills' })).toBeInTheDocument()

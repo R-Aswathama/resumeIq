@@ -219,15 +219,17 @@ export default function ResumeEditorPage() {
   const tabs = flexibleControlsEnabled
     ? [...BASE_TABS, { id: 'sections' as const, label: 'Sections' }]
     : BASE_TABS
-  const sectionSuggestionCounts = draft && guidance
+  const sectionSuggestionCounts = draft && (guidance || review)
     ? Object.fromEntries(
-        BASE_TABS.map((tab) => [tab.id, getResumeSectionGuidance(guidance, draft, tab.id).count]),
+        BASE_TABS.map((tab) => [tab.id, getResumeSectionGuidance(guidance, draft, tab.id, review).count]),
       ) as Record<BuiltInEditorTab, number>
     : {} as Partial<Record<BuiltInEditorTab, number>>
-  const guidanceSections = BASE_TABS.flatMap((tab) => {
-    const count = sectionSuggestionCounts[tab.id] ?? 0
-    return count > 0 ? [{ ...tab, count }] : []
-  })
+  const guidanceSections = draft && guidance
+    ? BASE_TABS.flatMap((tab) => {
+        const count = getResumeSectionGuidance(guidance, draft, tab.id).count
+        return count > 0 ? [{ ...tab, count }] : []
+      })
+    : []
   const activeTabIndex = tabs.findIndex((tab) => tab.id === activeTab)
   const previousTab = activeTabIndex > 0 ? tabs[activeTabIndex - 1] : null
   const nextTab = activeTabIndex < tabs.length - 1 ? tabs[activeTabIndex + 1] : null
@@ -570,8 +572,8 @@ export default function ResumeEditorPage() {
                 <button
                   key={tab.id}
                   type="button"
-                  aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} ATS suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
-                  title={suggestionCount > 0 ? `${suggestionCount} ATS suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
+                  aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
+                  title={suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm font-medium ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500 hover:text-slate-800'}`}
                 >
@@ -594,7 +596,7 @@ export default function ResumeEditorPage() {
             {activeTab === 'sections' ? (
               <FlexibleSectionsEditor document={draft} onChange={changeDraft} />
             ) : (
-              <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={changeDraft} guidance={guidance} flexible={flexibleControlsEnabled} />
+              <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={changeDraft} guidance={guidance} review={review} flexible={flexibleControlsEnabled} />
             )}
             {activeTab === 'summary' && draft.schema_version === '1' && (
               <details className="border-t border-slate-200 pt-5">
