@@ -54,6 +54,7 @@ from app.services.user_analytics import (
     track_job_guidance,
     track_pdf_generated,
     track_resume_editor_opened,
+    track_resume_presentation,
     track_resume_saved,
 )
 
@@ -311,6 +312,7 @@ def put_standalone_resume(
         track_resume_saved(context.user.id, resume_id, len(payload.decisions))
     except Exception:  # pragma: no cover - non-fatal telemetry
         pass
+    _track_presentation_saved(context.user.id, updated.id, payload)
     return editor_document_response(None, updated)
 
 
@@ -615,7 +617,35 @@ def put_resume_document(
     _owned_report_or_404(db, report_id, context.user.id)
     stored = _resume_document(db, report_id, context.user.id)
     updated = _save_or_http_error(db, stored, payload)
+    _track_presentation_saved(context.user.id, updated.id, payload)
     return editor_document_response(report_id, updated)
+
+
+def _track_presentation_saved(
+    user_id: str,
+    resume_id: str,
+    payload: ResumeDocumentSaveRequest,
+) -> None:
+    presentation = payload.presentation
+    if presentation is None:
+        return
+    styles = presentation.style_options
+    customized = styles.style_revision == "style-v1"
+    try:
+        track_resume_presentation(
+            user_id,
+            resume_id,
+            presentation.template_id,
+            customized,
+            font_family=styles.font_family if customized else None,
+            density=styles.density if customized else None,
+            margin=styles.margin if customized else None,
+            heading_style=styles.heading_style if customized else None,
+            accent_color=styles.accent_color if customized else None,
+            contact_icons=styles.contact_icons if customized else None,
+        )
+    except Exception:  # pragma: no cover - non-fatal telemetry
+        pass
 
 
 def _save_or_http_error(

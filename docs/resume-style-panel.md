@@ -54,8 +54,16 @@ PRs and production deployments reuse the already-deployed renderer when its
 source is unchanged. This preserves the complete validation gate without
 repeating the approximately 40-minute ACR matrix build for every app deployment.
 
+## Adoption telemetry
+
+Saving a resume with a presentation emits a `resume_presentation_saved` activity
+event with the selected `template_id`, a `customized` flag, and, when custom
+styling is active, the bounded font, density, margin, heading, accent, and
+contact-icon enums. The event carries no resume content, names, emails, links,
+or section titles, and it fires only after a successful save.
+
 ## Deferred
 
-Builder-first homepage discovery, adoption telemetry, and production enablement
-remain Phase 5 work. Per-role title bolding remains the existing content-level
-control rather than a global style option.
+Builder-first homepage discovery and production enablement remain Phase 5 work.
+Per-role title bolding remains the existing content-level control rather than a
+global style option.
