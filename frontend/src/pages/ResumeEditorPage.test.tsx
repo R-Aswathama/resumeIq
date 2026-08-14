@@ -26,6 +26,7 @@ const auth = vi.hoisted(() => ({
     resume_editor_available: true,
     flexible_resume_builder_available: false,
     resume_template_gallery_available: false,
+    resume_style_panel_available: false,
   },
   loading: false,
 }))
@@ -115,6 +116,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   auth.status.flexible_resume_builder_available = false
   auth.status.resume_template_gallery_available = false
+  auth.status.resume_style_panel_available = false
   window.localStorage.clear()
   window.sessionStorage.clear()
   vi.stubGlobal('URL', {
@@ -513,12 +515,19 @@ describe('ResumeEditorPage', () => {
     )
     renderPage('/resume/resume-1')
 
-    const professional = await screen.findByRole('button', { name: 'Professional template' })
-    const compact = screen.getByRole('button', { name: 'Compact template' })
-    expect(professional).toHaveAttribute('aria-pressed', 'true')
-    expect(compact).toHaveAttribute('aria-pressed', 'false')
+    expect(await screen.findByText('Classic')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Classic layout' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
+    const classic = await screen.findByRole('button', { name: 'Classic layout' })
+    const condensed = screen.getByRole('button', { name: 'Condensed layout' })
+    const bold = screen.getByRole('button', { name: 'Bold layout' })
+    expect(classic).toHaveAttribute('aria-pressed', 'true')
+    expect(condensed).toHaveAttribute('aria-pressed', 'false')
+    expect(bold).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('button', { name: 'Professional template' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Student template' })).not.toBeInTheDocument()
 
-    fireEvent.click(compact)
+    fireEvent.click(condensed)
 
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeEnabled()
@@ -541,6 +550,142 @@ describe('ResumeEditorPage', () => {
     )
     expect(await screen.findByText('Saved')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
+  })
+
+  it('opts into bounded styles and preserves them when switching templates', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = true
+    const resume = flexibleDocument()
+    const presentation = professionalPresentation()
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation,
+      source_data: resume,
+      document: resume,
+    }))
+    mocks.saveManualResume.mockImplementation(
+      async (_resumeId, savedDocument, decisions, _version, savedPresentation) => editor({
+        version: 2,
+        template_version: 'compact-style-v1',
+        presentation: savedPresentation,
+        source_data: resume,
+        document: savedDocument,
+        decisions,
+      }),
+    )
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByText('Classic · Default styling')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
+    expect(await screen.findByText('Using layout defaults. Change any setting to customize.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Font family')).toHaveValue('lato')
+    expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'source-sans' } })
+    expect(screen.getByText('Custom styling is active.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Restore layout defaults' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Tight' })).toHaveValue('compact')
+    expect(screen.getByRole('option', { name: 'Relaxed' })).toHaveValue('spacious')
+    fireEvent.change(screen.getByLabelText('Spacing'), { target: { value: 'spacious' } })
+    fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'narrow' } })
+    fireEvent.change(screen.getByLabelText('Heading treatment'), { target: { value: 'clean' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show contact icons' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Condensed layout' }))
+
+    const expectedPresentation = {
+      template_id: 'compact',
+      style_options: {
+        style_revision: 'style-v1',
+        font_family: 'source-sans',
+        density: 'spacious',
+        margin: 'narrow',
+        heading_style: 'clean',
+        accent_color: 'teal',
+        contact_icons: false,
+      },
+    }
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
+      'resume-1',
+      expect.objectContaining({ schema_version: '2' }),
+      [],
+      expectedPresentation,
+      expect.any(AbortSignal),
+    ), { timeout: 2000 })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+
+    await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledOnce())
+    expect(mocks.saveManualResume.mock.calls[0][1]).toMatchObject(resume)
+    expect(mocks.saveManualResume.mock.calls[0][4]).toEqual(expectedPresentation)
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
+    expect(screen.getByText('Condensed · Source Sans · Relaxed · Teal')).toBeInTheDocument()
+  })
+
+  it('resets a customized presentation to the immutable layout default', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = true
+    const resume = flexibleDocument()
+    const presentation = professionalPresentation()
+    presentation.style_options = {
+      ...presentation.style_options,
+      style_revision: 'style-v1',
+      font_family: 'libertinus',
+      accent_color: 'navy',
+      contact_icons: false,
+    }
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'professional-style-v1',
+      presentation,
+      source_data: resume,
+      document: resume,
+    }))
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByText('Classic · Libertinus · Balanced · Navy')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
+    expect(screen.getByText('Custom styling is active.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
+
+    expect(screen.getByText('Using layout defaults. Change any setting to customize.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Font family')).toHaveValue('lato')
+    expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
+      'resume-1',
+      expect.objectContaining({ schema_version: '2' }),
+      [],
+      professionalPresentation(),
+      expect.any(AbortSignal),
+    ), { timeout: 2000 })
+  })
+
+  it('keeps style controls hidden until the style rollout is enabled', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = false
+    const resume = flexibleDocument()
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    }))
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByText('Classic')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
+    expect(await screen.findByRole('button', { name: 'Classic layout' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Font family')).not.toBeInTheDocument()
   })
 
   it('keeps Phase 2 controls hidden for an existing v2 resume when rollout is off', async () => {

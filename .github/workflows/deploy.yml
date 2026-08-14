@@ -37,6 +37,10 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      renderer_changed: ${{ steps.renderer_changes.outputs.changed }}
     services:
       postgres:
         image: postgres:16
@@ -54,6 +58,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect renderer changes
+        id: renderer_changes
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BEFORE_SHA" "$GITHUB_SHA" -- renderer/; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -98,6 +117,9 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -118,23 +140,29 @@ jobs:
             --file Dockerfile .
 
       - name: Build & push renderer image when provisioned
+        env:
+          RENDERER_CHANGED: ${{ needs.test.outputs.renderer_changed }}
         run: |
-          if az containerapp show --name "$RENDERER_CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --only-show-errors >/dev/null 2>&1; then
+          if [ "$RENDERER_CHANGED" != "true" ]; then
+            echo "Renderer source is unchanged; reusing the deployed renderer."
+            echo "RENDERER_UPDATED=false" >> "$GITHUB_ENV"
+          elif az containerapp show --name "$RENDERER_CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --only-show-errors >/dev/null 2>&1; then
             az acr build \
               --registry "$ACR_NAME" \
               --image "$RENDERER_IMAGE_NAME:${{ github.sha }}" \
               --file renderer/Dockerfile \
               --build-arg TARGETARCH=amd64 \
+              --build-arg VALIDATE_STYLE_MATRIX=false \
               .
-            echo "RENDERER_PROVISIONED=true" >> "$GITHUB_ENV"
+            echo "RENDERER_UPDATED=true" >> "$GITHUB_ENV"
           else
             echo "Renderer infrastructure is not provisioned; skipping its image rollout."
-            echo "RENDERER_PROVISIONED=false" >> "$GITHUB_ENV"
+            echo "RENDERER_UPDATED=false" >> "$GITHUB_ENV"
           fi
 
       - name: Roll the internal renderer to the new image
         run: |
-          if [ "$RENDERER_PROVISIONED" = "true" ]; then
+          if [ "$RENDERER_UPDATED" = "true" ]; then
             az extension add --name containerapp --upgrade --only-show-errors
             az containerapp update \
               --name "$RENDERER_CONTAINERAPP_NAME" \
@@ -162,6 +190,6 @@ jobs:
               echo ""
               echo "- URL: https://$FQDN"
               echo "- Image tag: \`${{ github.sha }}\`"
-              echo "- Renderer updated: \`${RENDERER_PROVISIONED:-false}\`"
+              echo "- Renderer updated: \`${RENDERER_UPDATED:-false}\`"
             } >> "$GITHUB_STEP_SUMMARY"
           fi

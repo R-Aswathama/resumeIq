@@ -13,8 +13,6 @@ concurrency:
 
 permissions:
   contents: read
-  id-token: write
-  pull-requests: write
 
 env:
   AZURE_RESOURCE_GROUP: resumeiq-rg
@@ -25,6 +23,25 @@ env:
   RENDERER_IMAGE_NAME: resumeiq-renderer
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      renderer_changed: ${{ steps.renderer_changes.outputs.changed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect renderer changes
+        id: renderer_changes
+        run: |
+          if git diff --quiet "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" -- renderer/; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     runs-on: ubuntu-latest
     services:
@@ -85,11 +102,37 @@ jobs:
           npm test --prefix frontend
           npm run build --prefix frontend
 
+  style-matrix:
+    if: needs.changes.outputs.renderer_changed == 'true'
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate complete resume style matrix
+        run: |
+          docker build \
+            --file renderer/Dockerfile \
+            --tag resumeiq-renderer:style-matrix-${{ github.sha }} \
+            --build-arg TARGETARCH=amd64 \
+            --build-arg VALIDATE_STYLE_MATRIX=true \
+            .
+
   deploy-test:
     # Do not expose Azure credentials to code contributed by a fork.
-    if: github.event.pull_request.head.repo.full_name == github.repository
-    needs: test
+    if: >-
+      always() &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.changes.result == 'success' &&
+      needs.test.result == 'success' &&
+      (needs.style-matrix.result == 'success' || needs.style-matrix.result == 'skipped')
+    needs: [changes, test, style-matrix]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -104,22 +147,27 @@ jobs:
       - name: Build and push PR image
         env:
           IMAGE_TAG: pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+          RENDERER_CHANGED: ${{ needs.changes.outputs.renderer_changed }}
         run: |
           az acr build \
             --registry "$ACR_NAME" \
             --image "$IMAGE_NAME:$IMAGE_TAG" \
             --file Dockerfile .
-          if az containerapp show --name "$RENDERER_CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --only-show-errors >/dev/null 2>&1; then
+          if [ "$RENDERER_CHANGED" != "true" ]; then
+            echo "Renderer source is unchanged; reusing the deployed renderer."
+            echo "RENDERER_UPDATED=false" >> "$GITHUB_ENV"
+          elif az containerapp show --name "$RENDERER_CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --only-show-errors >/dev/null 2>&1; then
             az acr build \
               --registry "$ACR_NAME" \
               --image "$RENDERER_IMAGE_NAME:$IMAGE_TAG" \
               --file renderer/Dockerfile \
               --build-arg TARGETARCH=amd64 \
+              --build-arg VALIDATE_STYLE_MATRIX=false \
               .
-            echo "RENDERER_PROVISIONED=true" >> "$GITHUB_ENV"
+            echo "RENDERER_UPDATED=true" >> "$GITHUB_ENV"
           else
             echo "Renderer infrastructure is not provisioned; skipping its image rollout."
-            echo "RENDERER_PROVISIONED=false" >> "$GITHUB_ENV"
+            echo "RENDERER_UPDATED=false" >> "$GITHUB_ENV"
           fi
 
       - name: Roll only the test Container App
@@ -127,7 +175,7 @@ jobs:
           IMAGE_TAG: pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
         run: |
           az extension add --name containerapp --upgrade --only-show-errors
-          if [ "$RENDERER_PROVISIONED" = "true" ]; then
+          if [ "$RENDERER_UPDATED" = "true" ]; then
             az containerapp update \
               --name "$RENDERER_CONTAINERAPP_NAME" \
               --resource-group "$AZURE_RESOURCE_GROUP" \
@@ -138,7 +186,7 @@ jobs:
             --name "$CONTAINERAPP_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --image "$ACR_NAME.azurecr.io/$IMAGE_NAME:$IMAGE_TAG" \
-            --set-env-vars FLEXIBLE_RESUME_BUILDER_ENABLED=true RESUME_TEMPLATE_GALLERY_ENABLED=true RESUME_STYLE_PANEL_ENABLED=false \
+            --set-env-vars FLEXIBLE_RESUME_BUILDER_ENABLED=true RESUME_TEMPLATE_GALLERY_ENABLED=true RESUME_STYLE_PANEL_ENABLED=true \
             --only-show-errors
           TEST_URL="https://$(az containerapp show --name "$CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv)"
           curl --fail --show-error --silent "$TEST_URL/api/health"
@@ -157,7 +205,7 @@ jobs:
             Test this pull request at: ${process.env.TEST_URL}
 
             Image: \`${process.env.IMAGE_TAG}\`
-            Renderer updated: \`${process.env.RENDERER_PROVISIONED || 'false'}\`
+            Renderer updated: \`${process.env.RENDERER_UPDATED || 'false'}\`
             Environment: \`observe\` authentication mode with transient test data.`;
             const comments = await github.paginate(github.rest.issues.listComments, {
               owner: context.repo.owner,
@@ -191,5 +239,6 @@ jobs:
             echo
             echo "- URL: $TEST_URL"
             echo "- Image: \`$IMAGE_TAG\`"
+            echo "- Renderer updated: \`${RENDERER_UPDATED:-false}\`"
             echo "- Target: \`$CONTAINERAPP_NAME\`"
           } >> "$GITHUB_STEP_SUMMARY"

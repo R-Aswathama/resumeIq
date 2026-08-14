@@ -18,9 +18,9 @@ import {
 } from '../api/client'
 import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
+import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
-import ResumeTemplateGallery from '../components/ResumeEditor/ResumeTemplateGallery'
 import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuidance'
 import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/types'
 import { safeLocalFilename } from '../components/ResumeEditor/editorUtils'
@@ -202,6 +202,11 @@ export default function ResumeEditorPage() {
   const templateGalleryEnabled = Boolean(
     status?.resume_template_gallery_available
     && draft?.schema_version === '2'
+    && editor?.presentation,
+  )
+  const stylePanelEnabled = Boolean(
+    status?.resume_style_panel_available
+    && templateGalleryEnabled
     && editor?.presentation,
   )
   const tabs = flexibleControlsEnabled
@@ -394,13 +399,12 @@ export default function ResumeEditorPage() {
   }
 
   function changeTemplate(templateId: ResumePresentation['template_id']) {
-    setEditor((current) => {
-      if (!current?.presentation || current.presentation.template_id === templateId) return current
-      return {
-        ...current,
-        presentation: { ...current.presentation, template_id: templateId },
-      }
-    })
+    if (!editor?.presentation || editor.presentation.template_id === templateId) return
+    changePresentation({ ...editor.presentation, template_id: templateId })
+  }
+
+  function changePresentation(presentation: ResumePresentation) {
+    setEditor((current) => current ? { ...current, presentation } : current)
     setError(null)
     setSaveStatus('idle')
     setDownloaded(false)
@@ -460,7 +464,7 @@ export default function ResumeEditorPage() {
           <div>
             <h2 className="font-semibold text-slate-900">Flexible resume editing</h2>
             <p className="mt-1 text-sm leading-6 text-slate-700">
-              Enable custom sections, section visibility, and richer project and education fields. Your content is preserved and the resume moves to the Professional format.
+              Enable custom sections, section visibility, and richer project and education fields. Your content is preserved and the resume moves to the Classic layout.
             </p>
           </div>
           <button
@@ -502,9 +506,11 @@ export default function ResumeEditorPage() {
         </div>
         <section className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-5 lg:grid`}>
           {templateGalleryEnabled && editor.presentation && (
-            <ResumeTemplateGallery
-              selected={editor.presentation.template_id}
-              onSelect={changeTemplate}
+            <ResumeDesignPanel
+              presentation={editor.presentation}
+              stylePanelEnabled={stylePanelEnabled}
+              onSelectLayout={changeTemplate}
+              onChange={changePresentation}
             />
           )}
           <div className="flex items-center justify-between gap-4 text-sm">
