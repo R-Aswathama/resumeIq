@@ -48,6 +48,7 @@ Return ONLY a single JSON object (no markdown, no commentary) with the following
   "missing_projects": [string],
   "bullet_improvements": [{"original": string, "improved": string, "reason": string}],
   "resume_additions": [{"section": string, "add": string, "reason": string}],
+  "placement_suggestions": [{"source_section": "Summary"|"Experience"|"Projects"|"Education"|"Skills"|"Achievements", "target_section": "Summary"|"Experience"|"Projects"|"Education"|"Skills"|"Achievements", "source_text": string, "action": "move"|"expand", "recommendation": string, "reason": string}],
   "roadmap": [{"skill": string, "match_gain": integer, "resource": string, "resource_url": string, "hours": number, "provider": string}],
   "interview_questions": [{"question": string, "category": "Coding"|"System Design"|"Behavioral"|"Project Deep-Dive", "based_on": string, "hint": string}],
   "company_scoring": {"company": string, "fit_score": integer 0-100, "dimensions": [{"name": string, "score": "Excellent"|"Strong"|"Medium"|"Weak", "note": string}], "notes": [string]} | null,
@@ -141,6 +142,19 @@ SENIORITY / LEVEL FIT — BE PRACTICAL (this matters most):
     prominently next to that project — a working link is strong proof of shipping. If a project
     could be deployed but has no link, suggest hosting it free (Vercel, Netlify, GitHub Pages,
     Azure Static Web Apps) and adding the URL.
+- placement_suggestions: 0-4 items flagging existing, high-value evidence that sits in the WRONG
+  section and would be stronger elsewhere. ONLY use when the resume text supports it — quote the
+  exact existing text in source_text (verbatim from the resume). source_section and target_section
+  must each be one of Summary|Experience|Projects|Education|Skills|Achievements, and must differ.
+  action = "move" to relocate as-is, or "expand" to rebuild it as a fuller structured entry.
+  Typical high-confidence cases: an internship/employment buried under Achievements -> Experience;
+  a substantial application/product under Achievements -> Projects; a certification under Skills ->
+  Achievements or Education; a research role shown only as a project -> Experience. NEVER invent
+  role names, dates, employers, metrics, or technologies — if facts are missing, say so in
+  recommendation and ask the owner to supply them. Do NOT suggest a move when equivalent structured
+  evidence already exists in the target section, and never recommend BOTH an addition and a move for
+  the same evidence. Return an empty list when nothing is clearly misplaced; nothing is moved
+  automatically.
 - EVERY suggestion (strengths, gaps, roadmap, resume_additions, projects, questions) MUST
   reference real content from THIS resume and THIS JD. No generic, copy-paste advice — be specific.
 - roadmap: cover the missing skills you actually listed; match_gain values should be plausible
