@@ -7,8 +7,10 @@ from app.schemas.analysis import (
     FocusTopic,
     InterviewPrep,
     InterviewQuestion,
+    PlacementSuggestion,
     ReportSummary,
     ResumeAddition,
+    ResumeReview,
     RoadmapItem,
 )
 from app.schemas.auth import (
@@ -46,6 +48,7 @@ from app.schemas.resume import (
     ResumePresentation,
     ResumeRenderMetadata,
     ResumeRenderRequest,
+    ResumeReviewRequest,
     ResumeSection,
     ResumeSectionLayout,
     ResumeSectionType,
@@ -73,6 +76,9 @@ __all__ = [
     "ReportSummary",
     "ReportShareLinkResponse",
     "ResumeAddition",
+    "ResumeReview",
+    "ResumeReviewRequest",
+    "PlacementSuggestion",
     "ManualResumeCreateRequest",
     "ManualResumeSummary",
     "ProposalDecisionState",

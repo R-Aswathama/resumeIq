@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Bold, Copy, Lightbulb, Plus, Trash2 } from 'lucide-react'
 import type { BuiltInEditorTab } from './types'
-import type { StructuredResume, StructuredResumeBullet, AnalysisResult } from '../../types'
+import type { StructuredResume, StructuredResumeBullet, AnalysisResult, ResumeReview } from '../../types'
 import { normalizeResumeUrl } from './resumeDraft'
 import { getResumeSectionGuidance } from './resumeGuidance'
 
@@ -10,6 +10,7 @@ interface ResumeSectionEditorProps {
   document: StructuredResume
   onChange: (document: StructuredResume) => void
   guidance?: AnalysisResult | null
+  review?: ResumeReview | null
   flexible?: boolean
 }
 
@@ -28,8 +29,8 @@ function text(value: string | null | undefined): string {
 
 const fieldClass = 'input'
 
-export default function ResumeSectionEditor({ activeTab, document, onChange, guidance, flexible = false }: ResumeSectionEditorProps) {
-  const sectionGuidance = getResumeSectionGuidance(guidance, document, activeTab)
+export default function ResumeSectionEditor({ activeTab, document, onChange, guidance, review, flexible = false }: ResumeSectionEditorProps) {
+  const sectionGuidance = getResumeSectionGuidance(guidance, document, activeTab, review)
   const suggestionPanel = sectionGuidance.count > 0 ? (
     <SectionSuggestions {...sectionGuidance} />
   ) : null
@@ -354,7 +355,7 @@ function SectionSuggestions({ additions, bulletImprovements, missingSkills, miss
       <summary
         className="cursor-pointer select-none font-semibold text-amber-900 hover:text-amber-950"
       >
-        <span className="inline-flex items-center gap-2"><Lightbulb className="h-4 w-4" aria-hidden="true" /> {count} ATS suggestion{count === 1 ? '' : 's'} for this section</span>
+        <span className="inline-flex items-center gap-2"><Lightbulb className="h-4 w-4" aria-hidden="true" /> {count} suggestion{count === 1 ? '' : 's'} for this section</span>
       </summary>
       <div className="mt-3 space-y-3 border-t border-amber-200 pt-3">
         <p className="text-xs leading-5 text-amber-800">Review these ideas, then edit the fields below only when the details are accurate.</p>

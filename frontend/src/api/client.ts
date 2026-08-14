@@ -11,6 +11,7 @@ import type {
   ResumePdfResult,
   ResumePresentation,
   ResumeProposalDecision,
+  ResumeReview,
   StructuredResume,
 } from '../types'
 
@@ -288,6 +289,18 @@ export async function getManualResumeJobGuidance(
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Could not analyze this job right now.'))
+  }
+}
+
+export async function reviewManualResume(
+  resumeId: string,
+  document: StructuredResume,
+): Promise<ResumeReview> {
+  try {
+    const { data } = await api.post<ResumeReview>(`/resumes/${resumeId}/review`, { document })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not review this resume right now.'))
   }
 }
 

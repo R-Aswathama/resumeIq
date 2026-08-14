@@ -85,6 +85,43 @@ class PlacementSuggestion(BaseModel):
     reason: str = Field(..., description="Why the destination section is more appropriate")
 
 
+def _normalize_placement_suggestions(value: object) -> list:
+    # Model output can be noisy: normalise section casing and drop malformed,
+    # duplicate, or no-op suggestions instead of failing the whole report.
+    if not isinstance(value, list):
+        return []
+    cleaned: list = []
+    seen: set = set()
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        source = _PLACEMENT_SECTION_BY_KEY.get(str(item.get("source_section", "")).strip().lower())
+        target = _PLACEMENT_SECTION_BY_KEY.get(str(item.get("target_section", "")).strip().lower())
+        action = str(item.get("action", "")).strip().lower()
+        source_text = str(item.get("source_text", "")).strip()
+        recommendation = str(item.get("recommendation", "")).strip()
+        reason = str(item.get("reason", "")).strip()
+        if not source or not target or source == target:
+            continue
+        if action not in ("move", "expand"):
+            continue
+        if not source_text or not recommendation or not reason:
+            continue
+        key = (source, target, source_text.lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        cleaned.append({
+            "source_section": source,
+            "target_section": target,
+            "source_text": source_text,
+            "action": action,
+            "recommendation": recommendation,
+            "reason": reason,
+        })
+    return cleaned
+
+
 class AnalysisResult(BaseModel):
     candidate_name: str | None = None
     target_company: str | None = None
@@ -125,40 +162,28 @@ class AnalysisResult(BaseModel):
     @field_validator("placement_suggestions", mode="before")
     @classmethod
     def _clean_placement_suggestions(cls, value: object) -> list:
-        # Model output can be noisy: normalise section casing and drop malformed,
-        # duplicate, or no-op suggestions instead of failing the whole report.
-        if not isinstance(value, list):
-            return []
-        cleaned: list = []
-        seen: set = set()
-        for item in value:
-            if not isinstance(item, dict):
-                continue
-            source = _PLACEMENT_SECTION_BY_KEY.get(str(item.get("source_section", "")).strip().lower())
-            target = _PLACEMENT_SECTION_BY_KEY.get(str(item.get("target_section", "")).strip().lower())
-            action = str(item.get("action", "")).strip().lower()
-            source_text = str(item.get("source_text", "")).strip()
-            recommendation = str(item.get("recommendation", "")).strip()
-            reason = str(item.get("reason", "")).strip()
-            if not source or not target or source == target:
-                continue
-            if action not in ("move", "expand"):
-                continue
-            if not source_text or not recommendation or not reason:
-                continue
-            key = (source, target, source_text.lower())
-            if key in seen:
-                continue
-            seen.add(key)
-            cleaned.append({
-                "source_section": source,
-                "target_section": target,
-                "source_text": source_text,
-                "action": action,
-                "recommendation": recommendation,
-                "reason": reason,
-            })
-        return cleaned
+        return _normalize_placement_suggestions(value)
+
+
+class ResumeReview(BaseModel):
+    """Job-agnostic resume quality and structure review (no numeric scores)."""
+
+    strengths: list[str] = Field(default_factory=list, description="A few things the resume already does well")
+    fixes: list[ResumeAddition] = Field(
+        default_factory=list,
+        description="Concrete quality/structure fixes by section (add or rewrite), not tied to any job",
+    )
+    bullet_improvements: list[BulletImprovement] = Field(default_factory=list)
+    placement_suggestions: list[PlacementSuggestion] = Field(
+        default_factory=list,
+        description="Suggestions to relocate existing evidence to a better section; nothing moves automatically",
+    )
+    summary: str
+
+    @field_validator("placement_suggestions", mode="before")
+    @classmethod
+    def _clean_placement_suggestions(cls, value: object) -> list:
+        return _normalize_placement_suggestions(value)
 
 
 class ReportSummary(BaseModel):

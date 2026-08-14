@@ -3,6 +3,7 @@ import type {
   BulletImprovement,
   PlacementSuggestion,
   ResumeAddition,
+  ResumeReview,
   StructuredResume,
 } from '../../types'
 import type { BuiltInEditorTab } from './types'
@@ -30,21 +31,46 @@ export function getResumeSectionGuidance(
   guidance: AnalysisResult | null | undefined,
   document: StructuredResume,
   section: BuiltInEditorTab,
+  review?: ResumeReview | null,
 ): ResumeSectionGuidance {
-  if (!guidance) return emptySectionGuidance()
-
-  const additions = (guidance.resume_additions ?? []).filter(
-    (addition) => addition.section.trim().toLowerCase() === SECTION_NAMES[section],
-  )
+  const sectionName = SECTION_NAMES[section]
   const sectionText = new Set(sectionEvidence(document, section).map(normalizeEvidence))
-  const bulletImprovements = (guidance.bullet_improvements ?? []).filter(
+
+  const additions = (guidance?.resume_additions ?? []).filter(
+    (addition) => addition.section.trim().toLowerCase() === sectionName,
+  )
+  const bulletImprovements = (guidance?.bullet_improvements ?? []).filter(
     (improvement) => sectionText.has(normalizeEvidence(improvement.original)),
   )
-  const missingSkills = section === 'skills' ? guidance.missing_skills ?? [] : []
-  const missingProjects = section === 'projects' ? guidance.missing_projects ?? [] : []
-  const placementSuggestions = (guidance.placement_suggestions ?? []).filter(
-    (suggestion) => suggestion.target_section.trim().toLowerCase() === SECTION_NAMES[section],
+  const missingSkills = section === 'skills' ? guidance?.missing_skills ?? [] : []
+  const missingProjects = section === 'projects' ? guidance?.missing_projects ?? [] : []
+  const placementSuggestions = (guidance?.placement_suggestions ?? []).filter(
+    (suggestion) => suggestion.target_section.trim().toLowerCase() === sectionName,
   )
+
+  // Fold in the job-agnostic review, de-duplicated against the job-tailoring items.
+  if (review) {
+    for (const fix of review.fixes ?? []) {
+      if (fix.section.trim().toLowerCase() !== sectionName) continue
+      if (!additions.some((addition) => addition.add === fix.add)) additions.push(fix)
+    }
+    for (const improvement of review.bullet_improvements ?? []) {
+      if (!sectionText.has(normalizeEvidence(improvement.original))) continue
+      if (!bulletImprovements.some((existing) => existing.original === improvement.original && existing.improved === improvement.improved)) {
+        bulletImprovements.push(improvement)
+      }
+    }
+    for (const suggestion of review.placement_suggestions ?? []) {
+      if (suggestion.target_section.trim().toLowerCase() !== sectionName) continue
+      const duplicate = placementSuggestions.some(
+        (existing) =>
+          existing.source_section === suggestion.source_section &&
+          existing.target_section === suggestion.target_section &&
+          existing.source_text === suggestion.source_text,
+      )
+      if (!duplicate) placementSuggestions.push(suggestion)
+    }
+  }
 
   return {
     additions,
@@ -53,17 +79,6 @@ export function getResumeSectionGuidance(
     missingProjects,
     placementSuggestions,
     count: additions.length + bulletImprovements.length + missingSkills.length + missingProjects.length + placementSuggestions.length,
-  }
-}
-
-function emptySectionGuidance(): ResumeSectionGuidance {
-  return {
-    additions: [],
-    bulletImprovements: [],
-    missingSkills: [],
-    missingProjects: [],
-    placementSuggestions: [],
-    count: 0,
   }
 }
 

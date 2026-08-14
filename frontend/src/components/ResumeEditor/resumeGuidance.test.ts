@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AnalysisResult, StructuredResume } from '../../types'
+import type { AnalysisResult, PlacementSuggestion, ResumeReview, StructuredResume } from '../../types'
 import { getResumeSectionGuidance } from './resumeGuidance'
 
 function document(): StructuredResume {
@@ -148,5 +148,51 @@ describe('resume section guidance', () => {
     expect(experience.count).toBe(2)
 
     expect(getResumeSectionGuidance(result, resume, 'achievements').placementSuggestions).toEqual([])
+  })
+
+  it('folds review suggestions into the matching section without a job description', () => {
+    const resume = document()
+    const review: ResumeReview = {
+      strengths: [],
+      fixes: [{ section: 'Summary', add: 'Add a 1-2 line summary.', reason: 'Orients the reader.' }],
+      bullet_improvements: [{ original: 'Built backend services.', improved: 'Built backend services handling <X> req/s.', reason: 'Quantify.' }],
+      placement_suggestions: [{
+        source_section: 'Achievements',
+        target_section: 'Experience',
+        source_text: 'Interned at Microsoft.',
+        action: 'expand',
+        recommendation: 'Create an Experience entry.',
+        reason: 'It is work experience.',
+      }],
+      summary: 'Solid.',
+    }
+
+    const summary = getResumeSectionGuidance(null, resume, 'summary', review)
+    expect(summary.additions).toEqual([expect.objectContaining({ add: 'Add a 1-2 line summary.' })])
+
+    const experience = getResumeSectionGuidance(null, resume, 'experience', review)
+    expect(experience.placementSuggestions).toHaveLength(1)
+    expect(experience.bulletImprovements).toEqual([expect.objectContaining({ original: 'Built backend services.' })])
+    expect(experience.count).toBe(2)
+  })
+
+  it('does not duplicate a suggestion present in both guidance and review', () => {
+    const resume = document()
+    const placement: PlacementSuggestion = {
+      source_section: 'Achievements',
+      target_section: 'Experience',
+      source_text: 'Interned at Microsoft.',
+      action: 'expand',
+      recommendation: 'Create an Experience entry.',
+      reason: 'It is work experience.',
+    }
+    const withGuidance: AnalysisResult = { ...guidance(), placement_suggestions: [placement] }
+    const review: ResumeReview = {
+      strengths: [], fixes: [], bullet_improvements: [], placement_suggestions: [placement], summary: 'x',
+    }
+
+    const experience = getResumeSectionGuidance(withGuidance, resume, 'experience', review)
+    const matches = experience.placementSuggestions.filter((suggestion) => suggestion.source_text === 'Interned at Microsoft.')
+    expect(matches).toHaveLength(1)
   })
 })

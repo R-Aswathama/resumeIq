@@ -11,12 +11,14 @@ import {
   getResumeDocument,
   previewManualResumePdf,
   previewResumePdf,
+  reviewManualResume,
   saveManualResume,
   saveResumeDocument,
   upgradeResumeToFlexible,
   uploadResumeSource,
 } from '../api/client'
 import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
+import ResumeReviewModal from '../components/ResumeEditor/ResumeReviewModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
@@ -34,6 +36,7 @@ import type {
   ResumeEditorDocument,
   ResumePresentation,
   ResumeProposalDecision,
+  ResumeReview,
   ResumeSection,
   StructuredResume,
 } from '../types'
@@ -114,6 +117,10 @@ export default function ResumeEditorPage() {
   const [guidanceLoading, setGuidanceLoading] = useState(false)
   const [guidanceError, setGuidanceError] = useState<string | null>(null)
   const [guidanceSignature, setGuidanceSignature] = useState('')
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [review, setReview] = useState<ResumeReview | null>(null)
+  const [reviewLoading, setReviewLoading] = useState(false)
+  const [reviewError, setReviewError] = useState<string | null>(null)
 
   useEffect(() => {
     if (authLoading || !id || !user || !status?.resume_editor_available) {
@@ -212,15 +219,17 @@ export default function ResumeEditorPage() {
   const tabs = flexibleControlsEnabled
     ? [...BASE_TABS, { id: 'sections' as const, label: 'Sections' }]
     : BASE_TABS
-  const sectionSuggestionCounts = draft && guidance
+  const sectionSuggestionCounts = draft && (guidance || review)
     ? Object.fromEntries(
-        BASE_TABS.map((tab) => [tab.id, getResumeSectionGuidance(guidance, draft, tab.id).count]),
+        BASE_TABS.map((tab) => [tab.id, getResumeSectionGuidance(guidance, draft, tab.id, review).count]),
       ) as Record<BuiltInEditorTab, number>
     : {} as Partial<Record<BuiltInEditorTab, number>>
-  const guidanceSections = BASE_TABS.flatMap((tab) => {
-    const count = sectionSuggestionCounts[tab.id] ?? 0
-    return count > 0 ? [{ ...tab, count }] : []
-  })
+  const guidanceSections = draft && guidance
+    ? BASE_TABS.flatMap((tab) => {
+        const count = getResumeSectionGuidance(guidance, draft, tab.id).count
+        return count > 0 ? [{ ...tab, count }] : []
+      })
+    : []
   const activeTabIndex = tabs.findIndex((tab) => tab.id === activeTab)
   const previousTab = activeTabIndex > 0 ? tabs[activeTabIndex - 1] : null
   const nextTab = activeTabIndex < tabs.length - 1 ? tabs[activeTabIndex + 1] : null
@@ -383,6 +392,32 @@ export default function ResumeEditorPage() {
     setTailoringOpen(false)
   }
 
+  async function reviewResume() {
+    if (!editor?.resume_id || !draft || reviewLoading) return
+    const prepared = prepareResumeForSubmission(draft)
+    if (!prepared.document) {
+      showDraftIssue(prepared.issue)
+      setReviewOpen(false)
+      return
+    }
+    setReviewLoading(true)
+    setReviewError(null)
+    try {
+      const result = await reviewManualResume(editor.resume_id, prepared.document)
+      setReview(result)
+    } catch (caught) {
+      setReviewError(caught instanceof Error ? caught.message : 'Could not review this resume right now.')
+    } finally {
+      setReviewLoading(false)
+    }
+  }
+
+  function editReviewSection(section: EditorTab) {
+    setActiveTab(section)
+    setMobileView('edit')
+    setReviewOpen(false)
+  }
+
   function showDraftIssue(issue: { section: EditorTab; message: string }) {
     setActiveTab(issue.section)
     setMobileView('edit')
@@ -450,6 +485,9 @@ export default function ResumeEditorPage() {
           <button type="button" onClick={() => setTailoringOpen(true)} className="min-h-11 rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
             {guidance ? 'View ATS guidance' : 'Tailor to a job'}
           </button>
+          <button type="button" onClick={() => { setReviewOpen(true); if (!review) void reviewResume() }} className="min-h-11 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
+            Review my resume
+          </button>
           <button type="button" onClick={() => void save()} disabled={!dirty || saveStatus === 'saving'} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
             {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
           </button>
@@ -495,6 +533,16 @@ export default function ResumeEditorPage() {
           onClose={() => setTailoringOpen(false)}
         />
       )}
+      {reviewOpen && (
+        <ResumeReviewModal
+          loading={reviewLoading}
+          review={review}
+          error={reviewError}
+          onReview={() => void reviewResume()}
+          onEditSection={editReviewSection}
+          onClose={() => setReviewOpen(false)}
+        />
+      )}
 
       <div className="flex gap-1 border-b border-slate-200 min-[1080px]:hidden" role="tablist" aria-label="Editor view">
         {(['edit', 'preview'] as const).map((view) => <button key={view} type="button" role="tab" aria-selected={mobileView === view} onClick={() => setMobileView(view)} className={`min-h-11 flex-1 px-4 py-2 text-sm font-semibold capitalize ${mobileView === view ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500'}`}>{view}</button>)}
@@ -524,8 +572,8 @@ export default function ResumeEditorPage() {
                 <button
                   key={tab.id}
                   type="button"
-                  aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} ATS suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
-                  title={suggestionCount > 0 ? `${suggestionCount} ATS suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
+                  aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
+                  title={suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm font-medium ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500 hover:text-slate-800'}`}
                 >
@@ -548,7 +596,7 @@ export default function ResumeEditorPage() {
             {activeTab === 'sections' ? (
               <FlexibleSectionsEditor document={draft} onChange={changeDraft} />
             ) : (
-              <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={changeDraft} guidance={guidance} flexible={flexibleControlsEnabled} />
+              <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={changeDraft} guidance={guidance} review={review} flexible={flexibleControlsEnabled} />
             )}
             {activeTab === 'summary' && draft.schema_version === '1' && (
               <details className="border-t border-slate-200 pt-5">
