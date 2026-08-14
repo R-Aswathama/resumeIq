@@ -23,9 +23,11 @@ const ACCENTS = [
 export default function ResumeStylePanel({
   presentation,
   onChange,
+  embedded = false,
 }: {
   presentation: ResumePresentation
   onChange: (presentation: ResumePresentation) => void
+  embedded?: boolean
 }) {
   const customized = presentation.style_options.style_revision === 'style-v1'
 
@@ -57,8 +59,8 @@ export default function ResumeStylePanel({
   }
 
   return (
-    <fieldset className="border-y border-slate-200 py-4">
-      <legend className="px-1 text-sm font-semibold text-slate-900">Style</legend>
+    <fieldset className={`min-w-0 ${embedded ? 'border-t border-slate-200 pt-4' : 'border-y border-slate-200 py-4'}`}>
+      <legend className="px-1 text-sm font-semibold text-slate-900">Styling</legend>
       <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1" role="group" aria-label="Style mode">
         <button
           type="button"
@@ -66,7 +68,7 @@ export default function ResumeStylePanel({
           onClick={() => setCustomized(false)}
           className={`min-h-11 rounded-md px-3 py-2 text-sm font-semibold ${!customized ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
         >
-          Layout default
+          Default styling
         </button>
         <button
           type="button"
@@ -74,7 +76,7 @@ export default function ResumeStylePanel({
           onClick={() => setCustomized(true)}
           className={`min-h-11 rounded-md px-3 py-2 text-sm font-semibold ${customized ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
         >
-          Customize style
+          Custom styling
         </button>
       </div>
 
@@ -159,7 +161,7 @@ export default function ResumeStylePanel({
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:justify-self-start"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Reset to layout default
+            Reset styling
           </button>
         </div>
       )}

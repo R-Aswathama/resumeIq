@@ -6,11 +6,13 @@ The panel is available only for flexible schema-v2 resumes when
 
 ## Owner Workflow
 
-Every existing resume starts in **Layout default** mode. Its saved presentation
-has no `style_revision`, so Classic, Condensed, and Bold continue using their
-immutable Phase 3 renderer revisions.
+Every existing resume opens with **Design** collapsed so content remains the
+primary workflow. Its summary shows the selected layout and either default
+styling or the active custom font, spacing, and accent. An uncustomized saved
+presentation has no `style_revision`, so Classic, Condensed, and Bold continue
+using their immutable Phase 3 renderer revisions.
 
-Selecting **Customize style** explicitly adds `style_revision: "style-v1"` and
+Selecting **Custom styling** explicitly adds `style_revision: "style-v1"` and
 makes the presentation part of the unsaved editor state. Owners can choose:
 
 - Lato, Source Sans, or Libertinus
@@ -20,9 +22,9 @@ makes the presentation part of the unsaved editor state. Owners can choose:
 - Black, Navy, or Teal accent
 - Contact icons on or off
 
-Style choices are preserved when switching layouts. **Reset to layout default**
-removes the activation marker and restores the selected layout's immutable
-Phase 3 output.
+Style choices are preserved when switching layouts. **Reset styling** removes
+the activation marker and restores the selected layout's immutable Phase 3
+output. Closing Design returns the editor to a compact one-line summary.
 
 ## Save And Preview
 

@@ -26,14 +26,16 @@ const TEMPLATE_OPTIONS = [
 export default function ResumeTemplateGallery({
   selected,
   onSelect,
+  embedded = false,
 }: {
   selected: ResumeTemplateId
   onSelect: (templateId: ResumeTemplateId) => void
+  embedded?: boolean
 }) {
   return (
-    <fieldset className="border-y border-slate-200 py-4">
+    <fieldset className={`min-w-0 ${embedded ? '' : 'border-y border-slate-200 py-4'}`}>
       <legend className="px-1 text-sm font-semibold text-slate-900">Layout</legend>
-      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+      <div className="mt-2 grid min-w-0 gap-2 sm:grid-cols-3">
         {TEMPLATE_OPTIONS.map((option) => {
           const active = option.id === selected
           return (
@@ -43,7 +45,7 @@ export default function ResumeTemplateGallery({
               aria-label={`${option.name} layout`}
               aria-pressed={active}
               onClick={() => onSelect(option.id)}
-              className={`grid min-h-20 grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 ${active ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-400'}`}
+              className={`grid min-h-20 min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 ${active ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-400'}`}
             >
               <TemplatePreview templateId={option.id} />
               <span className="min-w-0">

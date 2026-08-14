@@ -24,11 +24,13 @@ or reorders content.
 
 ## Editor Behavior
 
-The gallery is available only for flexible resumes when
-`RESUME_TEMPLATE_GALLERY_ENABLED=true`. Each option includes a representative
-thumbnail. Selecting an option updates the exact current-resume preview and marks
-the editor as having unsaved changes. The selected presentation participates in
-Save, reload, navigation protection, preview, and PDF download.
+The layout chooser is available only for flexible resumes when
+`RESUME_TEMPLATE_GALLERY_ENABLED=true`. It lives inside a collapsed **Design**
+control so the content workflow remains prominent. Expanding Design shows a
+representative thumbnail for each option. Selecting an option updates the exact
+current-resume preview and marks the editor as having unsaved changes. The
+selected presentation participates in Save, reload, navigation protection,
+preview, and PDF download.
 
 Classic remains the default for new and upgraded resumes. The Phase 4A
 renderer understands explicitly marked bounded styles, but the owner-facing

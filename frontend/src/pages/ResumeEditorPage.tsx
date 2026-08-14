@@ -18,10 +18,9 @@ import {
 } from '../api/client'
 import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
+import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
-import ResumeStylePanel from '../components/ResumeEditor/ResumeStylePanel'
-import ResumeTemplateGallery from '../components/ResumeEditor/ResumeTemplateGallery'
 import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuidance'
 import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/types'
 import { safeLocalFilename } from '../components/ResumeEditor/editorUtils'
@@ -507,14 +506,10 @@ export default function ResumeEditorPage() {
         </div>
         <section className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-5 lg:grid`}>
           {templateGalleryEnabled && editor.presentation && (
-            <ResumeTemplateGallery
-              selected={editor.presentation.template_id}
-              onSelect={changeTemplate}
-            />
-          )}
-          {stylePanelEnabled && editor.presentation && (
-            <ResumeStylePanel
+            <ResumeDesignPanel
               presentation={editor.presentation}
+              stylePanelEnabled={stylePanelEnabled}
+              onSelectLayout={changeTemplate}
               onChange={changePresentation}
             />
           )}
