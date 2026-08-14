@@ -78,14 +78,14 @@ export default function Nav() {
             <details className="relative sm:hidden">
               <summary
                 aria-label="Account menu"
-                className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-lg border border-slate-200 text-xl leading-none text-slate-700 [&::-webkit-details-marker]:hidden"
+                className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-slate-200 text-xl leading-none text-slate-700 [&::-webkit-details-marker]:hidden"
               >
                 <span aria-hidden="true">⋮</span>
               </summary>
               <div className="absolute right-0 mt-2 grid w-40 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg">
-                <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`px-4 py-2 hover:bg-slate-50 ${reportsActive ? 'bg-brand-50 font-semibold text-brand-700' : 'text-slate-700'}`}>My reports</Link>
-                <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`px-4 py-2 hover:bg-slate-50 ${accountActive ? 'bg-brand-50 font-semibold text-brand-700' : 'text-slate-700'}`}>Account</Link>
-                <button type="button" onClick={() => void handleLogout()} disabled={signingOut} className="px-4 py-2 text-left text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60">
+                <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 ${reportsActive ? 'bg-brand-50 font-semibold text-brand-700' : 'text-slate-700'}`}>My reports</Link>
+                <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 ${accountActive ? 'bg-brand-50 font-semibold text-brand-700' : 'text-slate-700'}`}>Account</Link>
+                <button type="button" onClick={() => void handleLogout()} disabled={signingOut} className="flex min-h-11 items-center px-4 py-2 text-left text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60">
                   {signingOut ? 'Signing out...' : 'Sign out'}
                 </button>
               </div>

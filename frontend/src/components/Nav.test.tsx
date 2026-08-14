@@ -73,4 +73,15 @@ describe('Nav', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out.')
     expect(screen.getByTestId('location')).toHaveTextContent('/reports')
   })
+
+  it('keeps 44px touch targets in the mobile account menu', () => {
+    auth.user = { id: 'user-1' }
+    renderNav('/reports')
+
+    expect(screen.getByLabelText('Account menu')).toHaveClass('h-11', 'w-11')
+
+    expect(screen.getAllByRole('button', { name: 'Sign out' })[1]).toHaveClass('min-h-11')
+    expect(screen.getAllByRole('link', { name: 'My reports' })[1]).toHaveClass('min-h-11')
+    expect(screen.getAllByRole('link', { name: 'Account' })[1]).toHaveClass('min-h-11')
+  })
 })
