@@ -11,7 +11,7 @@ from app.ai import (
     get_provider,
 )
 from app.ai.mock import MockProvider
-from app.schemas import AnalysisResult, ResumeReview
+from app.schemas import AnalysisResult, CoverLetter, ResumeReview
 from app.schemas.resume import ResumeProposal, StructuredResume
 from app.services import knowledge
 from app.services.knowledge import find_company_profile
@@ -81,6 +81,42 @@ async def run_review(
             "to the AI; it was treated as data only and ignored. " + result.summary
         )
     return result, provider_name
+
+
+async def run_cover_letter(
+    *,
+    resume_text: str,
+    jd_text: str,
+    company: str | None = None,
+    role: str | None = None,
+    candidate_name: str | None = None,
+    tone: str = "formal",
+    length: str = "medium",
+) -> tuple[CoverLetter, str]:
+    """Generate a tailored, job-specific cover letter."""
+    resolved_company = company or knowledge.extract_company_from_jd(jd_text)
+    resolved_role = role or knowledge.extract_role_from_jd(jd_text)
+
+    injection_flags = scan_for_injection(resume_text) + scan_for_injection(jd_text)
+    if injection_flags:
+        logger.warning("Ignoring possible prompt-injection content in cover letter: %s", injection_flags[:5])
+
+    provider = get_provider()
+    payload = AnalysisInput(
+        resume_text=sanitize_for_prompt(resume_text),
+        jd_text=sanitize_for_prompt(jd_text),
+        company=resolved_company,
+        role=resolved_role,
+        candidate_name=candidate_name,
+    )
+    try:
+        raw = await provider.generate_cover_letter(payload, tone=tone, length=length)
+        provider_name = provider.name
+    except (ProviderRateLimitError, ProviderContentFilterError, NotImplementedError):
+        raw = await MockProvider().generate_cover_letter(payload, tone=tone, length=length)
+        provider_name = f"{provider.name} (heuristic cover letter)"
+
+    return CoverLetter.model_validate(raw), provider_name
 
 
 async def run_analysis_artifacts(

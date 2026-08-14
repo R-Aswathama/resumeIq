@@ -99,6 +99,10 @@ export interface ResumeReview {
   summary: string
 }
 
+export interface CoverLetter {
+  body: string
+}
+
 export interface AnalysisResponse {
   id?: string | null
   created_at: string

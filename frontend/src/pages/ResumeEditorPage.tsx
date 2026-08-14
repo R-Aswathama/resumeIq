@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import {
   downloadResumePdf,
   downloadManualResumePdf,
+  generateCoverLetter,
   getManualResume,
   getManualResumeJobGuidance,
   getResumeDocument,
@@ -19,6 +20,7 @@ import {
 } from '../api/client'
 import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import ResumeReviewModal from '../components/ResumeEditor/ResumeReviewModal'
+import CoverLetterModal from '../components/ResumeEditor/CoverLetterModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
@@ -33,6 +35,7 @@ import {
 } from '../components/ResumeEditor/resumeDraft'
 import type {
   AnalysisResult,
+  CoverLetter,
   ResumeEditorDocument,
   ResumePresentation,
   ResumeProposalDecision,
@@ -121,6 +124,10 @@ export default function ResumeEditorPage() {
   const [review, setReview] = useState<ResumeReview | null>(null)
   const [reviewLoading, setReviewLoading] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
+  const [coverLetterOpen, setCoverLetterOpen] = useState(false)
+  const [coverLetter, setCoverLetter] = useState<CoverLetter | null>(null)
+  const [coverLetterLoading, setCoverLetterLoading] = useState(false)
+  const [coverLetterError, setCoverLetterError] = useState<string | null>(null)
 
   useEffect(() => {
     if (authLoading || !id || !user || !status?.resume_editor_available) {
@@ -418,6 +425,26 @@ export default function ResumeEditorPage() {
     setReviewOpen(false)
   }
 
+  async function generateCoverLetterFor(options: { jdText?: string; jdUrl?: string; tone: 'formal' | 'conversational'; length: 'short' | 'medium' | 'long' }) {
+    if (!editor?.resume_id || !draft || coverLetterLoading) return
+    const prepared = prepareResumeForSubmission(draft)
+    if (!prepared.document) {
+      showDraftIssue(prepared.issue)
+      setCoverLetterOpen(false)
+      return
+    }
+    setCoverLetterLoading(true)
+    setCoverLetterError(null)
+    try {
+      const result = await generateCoverLetter(editor.resume_id, prepared.document, options)
+      setCoverLetter(result)
+    } catch (caught) {
+      setCoverLetterError(caught instanceof Error ? caught.message : 'Could not generate a cover letter right now.')
+    } finally {
+      setCoverLetterLoading(false)
+    }
+  }
+
   function showDraftIssue(issue: { section: EditorTab; message: string }) {
     setActiveTab(issue.section)
     setMobileView('edit')
@@ -488,6 +515,9 @@ export default function ResumeEditorPage() {
           <button type="button" onClick={() => { setReviewOpen(true); if (!review) void reviewResume() }} className="min-h-11 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
             Review my resume
           </button>
+          <button type="button" onClick={() => setCoverLetterOpen(true)} className="min-h-11 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">
+            Cover letter
+          </button>
           <button type="button" onClick={() => void save()} disabled={!dirty || saveStatus === 'saving'} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
             {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
           </button>
@@ -541,6 +571,15 @@ export default function ResumeEditorPage() {
           onReview={() => void reviewResume()}
           onEditSection={editReviewSection}
           onClose={() => setReviewOpen(false)}
+        />
+      )}
+      {coverLetterOpen && (
+        <CoverLetterModal
+          loading={coverLetterLoading}
+          letter={coverLetter}
+          error={coverLetterError}
+          onGenerate={(options) => void generateCoverLetterFor(options)}
+          onClose={() => setCoverLetterOpen(false)}
         />
       )}
 

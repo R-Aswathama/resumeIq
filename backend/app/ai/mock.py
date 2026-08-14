@@ -814,6 +814,54 @@ def review(data: AnalysisInput) -> dict:
     }
 
 
+def cover_letter(data: AnalysisInput, *, tone: str, length: str) -> dict:
+    """Heuristic, deterministic cover letter from the resume + JD (fallback)."""
+    resume_text = data.resume_text or ""
+    jd_text = data.jd_text or ""
+    name = data.candidate_name or _guess_name(resume_text) or "Candidate"
+    company = data.company or "your team"
+    role = data.role or "this role"
+
+    resume_skills = knowledge.extract_skills(resume_text)
+    jd_skills = knowledge.extract_skills(jd_text)
+    top = (sorted(resume_skills & jd_skills) or sorted(resume_skills))[:4]
+
+    greeting = "Dear Hiring Manager," if tone == "formal" else "Hi there,"
+    closing = "Sincerely," if tone == "formal" else "Best,"
+
+    opening = f"I'm excited to apply for {role}" + (f" at {company}" if data.company else "") + "."
+    if len(top) >= 2:
+        skills_line = "My experience with " + ", ".join(top[:-1]) + " and " + top[-1] + " lines up closely with what the role needs."
+    elif top:
+        skills_line = f"My experience with {top[0]} lines up closely with what the role needs."
+    else:
+        skills_line = "My background lines up well with the responsibilities described."
+
+    bullets = _extract_bullets(resume_text)
+    evidence = bullets[0].lstrip("-\u2022*\u25aa\u2023\u25e6 ").strip() if bullets else ""
+    if evidence:
+        evidence_line = "For example, " + evidence[:1].lower() + evidence[1:]
+        if not evidence_line.endswith("."):
+            evidence_line += "."
+    else:
+        evidence_line = "I've consistently delivered practical, production-ready work."
+
+    closing_para = f"I'd welcome the chance to discuss how I can contribute to {company}."
+
+    paragraphs = [f"{opening} {skills_line}"]
+    if length != "short":
+        paragraphs.append(evidence_line)
+    if length == "long":
+        paragraphs.append(
+            "Beyond the specific tools, I care about writing clear, maintainable code and shipping "
+            "work that holds up in production."
+        )
+    paragraphs.append(closing_para)
+
+    body = greeting + "\n\n" + "\n\n".join(paragraphs) + "\n\n" + closing + "\n" + name
+    return {"body": body}
+
+
 class MockProvider(LLMProvider):
     name = "mock"
 
@@ -822,3 +870,6 @@ class MockProvider(LLMProvider):
 
     async def review_resume(self, data: AnalysisInput) -> dict:
         return review(data)
+
+    async def generate_cover_letter(self, data: AnalysisInput, *, tone: str, length: str) -> dict:
+        return cover_letter(data, tone=tone, length=length)
