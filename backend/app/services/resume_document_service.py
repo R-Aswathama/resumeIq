@@ -125,6 +125,7 @@ def editor_document_response(
         document=saved_data,
         proposals=proposals,
         decisions=decisions,
+        cover_letter=document.cover_letter,
     )
 
 

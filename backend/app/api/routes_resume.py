@@ -15,8 +15,10 @@ from app.auth import CurrentAuthContext, require_csrf, require_current_auth_cont
 from app.config import settings
 from app.database import get_db
 from app.models import ResumeDocument
-from app.schemas.analysis import AnalysisResult, ResumeReview
+from app.schemas.analysis import AnalysisResult, CoverLetter, ResumeReview
 from app.schemas.resume import (
+    CoverLetterRequest,
+    CoverLetterSaveRequest,
     ManualResumeCreateRequest,
     ManualResumeSummary,
     ResumeContact,
@@ -32,7 +34,7 @@ from app.schemas.resume import (
     StructuredResume,
 )
 from app.ai import AnalysisInput, get_provider
-from app.services.analysis_service import run_analysis, run_review
+from app.services.analysis_service import run_analysis, run_cover_letter, run_review
 from app.services.jd_parser import JobDescriptionError, get_jd_text
 from app.services.renderer_client import RendererClientError, render_resume_pdf
 from app.services.ratelimit import rate_limit_analyze, rate_limit_resume_render
@@ -70,6 +72,11 @@ def require_resume_editor_enabled() -> None:
 
 def require_flexible_resume_builder_enabled() -> None:
     if not settings.flexible_resume_builder_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+
+
+def require_cover_letter_enabled() -> None:
+    if not settings.cover_letter_enabled:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
 
 
@@ -418,6 +425,65 @@ async def get_standalone_resume_review(
             detail="Could not review this resume right now. Please try again.",
         ) from exc
     return result
+
+
+@router.post(
+    "/resumes/{resume_id}/cover-letter",
+    response_model=CoverLetter,
+)
+async def generate_standalone_resume_cover_letter(
+    resume_id: str,
+    payload: CoverLetterRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _cover_letter_enabled: None = Depends(require_cover_letter_enabled),
+    _rate_limited: None = Depends(rate_limit_analyze),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> CoverLetter:
+    require_csrf(request, context)
+    _any_resume_or_404(db, resume_id, context.user.id)
+    try:
+        job_description = get_jd_text(
+            payload.jd_text,
+            str(payload.jd_url) if payload.jd_url is not None else None,
+        )
+        result, _provider = await run_cover_letter(
+            resume_text=_resume_text_for_analysis(payload.document),
+            jd_text=job_description,
+            candidate_name=payload.document.contact.full_name,
+            tone=payload.tone,
+            length=payload.length,
+        )
+    except JobDescriptionError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Cover letter generation failed resume_id=%s", resume_id)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not generate a cover letter right now. Please try again.",
+        ) from exc
+    return result
+
+
+@router.put(
+    "/resumes/{resume_id}/cover-letter",
+    response_model=CoverLetter,
+)
+async def save_standalone_resume_cover_letter(
+    resume_id: str,
+    payload: CoverLetterSaveRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _cover_letter_enabled: None = Depends(require_cover_letter_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> CoverLetter:
+    require_csrf(request, context)
+    stored = _any_resume_or_404(db, resume_id, context.user.id)
+    stored.cover_letter = payload.body.strip() or None
+    db.commit()
+    return CoverLetter(body=stored.cover_letter or "")
 
 
 def _resume_text_for_analysis(document: StructuredResume) -> str:

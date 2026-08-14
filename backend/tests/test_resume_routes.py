@@ -249,7 +249,69 @@ def test_legacy_report_returns_source_required(client, session_factory):
         "document": None,
         "proposals": [],
         "decisions": [],
+        "cover_letter": None,
     }
+
+
+def test_owner_can_save_and_load_cover_letter(monkeypatch, client, session_factory):
+    monkeypatch.setattr(settings, "cover_letter_enabled", True)
+    _, owner_token, csrf_token = _create_owner_data(
+        session_factory,
+        "cover-letter-owner",
+        email="cover@example.test",
+    )
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    headers = _csrf_headers(csrf_token)
+
+    created = client.post(
+        "/api/resumes",
+        json={"full_name": "Cover Candidate"},
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    resume_id = created.json()["resume_id"]
+
+    letter = "Dear Hiring Manager,\n\nPlease consider me for this role.\n\nSincerely,\nCover Candidate"
+    saved = client.put(
+        f"/api/resumes/{resume_id}/cover-letter",
+        json={"body": letter},
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["body"].startswith("Dear Hiring Manager,")
+
+    loaded = client.get(f"/api/resumes/{resume_id}")
+    assert loaded.status_code == 200
+    assert loaded.json()["cover_letter"].startswith("Dear Hiring Manager,")
+
+    cleared = client.put(
+        f"/api/resumes/{resume_id}/cover-letter",
+        json={"body": "   "},
+        headers=headers,
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["body"] == ""
+    reloaded = client.get(f"/api/resumes/{resume_id}")
+    assert reloaded.json()["cover_letter"] is None
+
+
+def test_cover_letter_save_requires_rollout_flag(client, session_factory):
+    _, owner_token, csrf_token = _create_owner_data(
+        session_factory,
+        "cover-flag-owner",
+        email="coverflag@example.test",
+    )
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    headers = _csrf_headers(csrf_token)
+    created = client.post("/api/resumes", json={"full_name": "Flag Candidate"}, headers=headers)
+    resume_id = created.json()["resume_id"]
+
+    blocked = client.put(
+        f"/api/resumes/{resume_id}/cover-letter",
+        json={"body": "hello"},
+        headers=headers,
+    )
+    assert blocked.status_code == 404
 
 
 def test_owner_can_create_save_and_render_standalone_resume_without_report(

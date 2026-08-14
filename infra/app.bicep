@@ -36,6 +36,9 @@ param resumeTemplateGalleryEnabled bool = false
 @description('Expose bounded resume style controls after renderer compatibility is deployed.')
 param resumeStylePanelEnabled bool = false
 
+@description('Expose the AI cover letter generator after the resume editor is generally available.')
+param coverLetterEnabled bool = false
+
 @description('Name of the EXISTING Azure OpenAI account to grant access to.')
 param openAiAccountName string
 
@@ -359,6 +362,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'FLEXIBLE_RESUME_BUILDER_ENABLED', value: string(effectiveResumeEditorEnabled && flexibleResumeBuilderEnabled) }
             { name: 'RESUME_TEMPLATE_GALLERY_ENABLED', value: string(effectiveResumeEditorEnabled && flexibleResumeBuilderEnabled && resumeTemplateGalleryEnabled) }
             { name: 'RESUME_STYLE_PANEL_ENABLED', value: string(effectiveResumeEditorEnabled && flexibleResumeBuilderEnabled && resumeTemplateGalleryEnabled && resumeStylePanelEnabled) }
+            { name: 'COVER_LETTER_ENABLED', value: string(effectiveResumeEditorEnabled && coverLetterEnabled) }
             { name: 'RESUME_RENDERER_URL', value: resumeRendererEnabled ? 'https://${rendererName}.internal.${managedEnv.properties.defaultDomain}' : '' }
             { name: 'RESUME_RENDERER_TIMEOUT_SECONDS', value: '25' }
             ...databaseEnvironment

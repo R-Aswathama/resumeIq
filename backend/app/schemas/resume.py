@@ -351,6 +351,7 @@ class ResumeEditorDocument(StrictResumeModel):
     document: StructuredResume | None = None
     proposals: list[ResumeProposal] = Field(default_factory=list, max_length=200)
     decisions: list[ResumeProposalDecision] = Field(default_factory=list, max_length=200)
+    cover_letter: str | None = None
 
     @model_validator(mode="after")
     def validate_status_payload(self) -> "ResumeEditorDocument":
@@ -404,6 +405,26 @@ class ResumeJobGuidanceRequest(StrictResumeModel):
 
 class ResumeReviewRequest(StrictResumeModel):
     document: StructuredResume
+
+
+class CoverLetterRequest(StrictResumeModel):
+    document: StructuredResume
+    jd_text: Annotated[str, Field(min_length=30, max_length=50_000)] | None = None
+    jd_url: HttpUrl | None = None
+    tone: Literal["formal", "conversational"] = "formal"
+    length: Literal["short", "medium", "long"] = "medium"
+
+    @model_validator(mode="after")
+    def require_one_job_source(self) -> "CoverLetterRequest":
+        if self.jd_text is not None:
+            self.jd_text = self.jd_text.strip() or None
+        if (self.jd_text is None) == (self.jd_url is None):
+            raise ValueError("Provide exactly one job description source")
+        return self
+
+
+class CoverLetterSaveRequest(StrictResumeModel):
+    body: Annotated[str, Field(max_length=20_000)] = ""
 
 
 class ResumeDocumentSaveRequest(StrictResumeModel):

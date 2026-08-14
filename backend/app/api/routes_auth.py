@@ -59,6 +59,7 @@ def auth_status() -> AuthStatusResponse:
             and settings.resume_template_gallery_enabled
             and settings.resume_style_panel_enabled
         ),
+        cover_letter_available=(resume_editor_available and settings.cover_letter_enabled),
     )
 
 
