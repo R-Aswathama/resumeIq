@@ -32,6 +32,7 @@ export interface AuthStatus {
   flexible_resume_builder_available?: boolean
   resume_template_gallery_available?: boolean
   resume_style_panel_available?: boolean
+  cover_letter_available?: boolean
 }
 
 export interface FeedbackSubmission {
@@ -321,6 +322,15 @@ export async function generateCoverLetter(
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Could not generate a cover letter right now.'))
+  }
+}
+
+export async function saveCoverLetter(resumeId: string, body: string): Promise<CoverLetter> {
+  try {
+    const { data } = await api.put<CoverLetter>(`/resumes/${resumeId}/cover-letter`, { body })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not save this cover letter right now.'))
   }
 }
 

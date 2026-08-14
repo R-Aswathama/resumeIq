@@ -13,6 +13,7 @@ import {
   previewManualResumePdf,
   previewResumePdf,
   reviewManualResume,
+  saveCoverLetter,
   saveManualResume,
   saveResumeDocument,
   upgradeResumeToFlexible,
@@ -139,6 +140,7 @@ export default function ResumeEditorPage() {
     loadDocument(id)
       .then((loaded) => {
         setEditor(loaded)
+        if (loaded.cover_letter) setCoverLetter({ body: loaded.cover_letter })
         if (loaded.document) {
           const synchronized = synchronizeResumeSectionOrder(loaded.document)
           setDraft(synchronized)
@@ -445,6 +447,13 @@ export default function ResumeEditorPage() {
     }
   }
 
+  async function saveCoverLetterFor(body: string) {
+    if (!editor?.resume_id) return
+    const stored = await saveCoverLetter(editor.resume_id, body)
+    setCoverLetter(stored.body ? stored : null)
+    setEditor((current) => (current ? { ...current, cover_letter: stored.body || null } : current))
+  }
+
   function showDraftIssue(issue: { section: EditorTab; message: string }) {
     setActiveTab(issue.section)
     setMobileView('edit')
@@ -515,9 +524,11 @@ export default function ResumeEditorPage() {
           <button type="button" onClick={() => { setReviewOpen(true); if (!review) void reviewResume() }} className="min-h-11 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
             Review my resume
           </button>
-          <button type="button" onClick={() => setCoverLetterOpen(true)} className="min-h-11 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">
-            Cover letter
-          </button>
+          {status?.cover_letter_available && (
+            <button type="button" onClick={() => setCoverLetterOpen(true)} className="min-h-11 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">
+              Cover letter
+            </button>
+          )}
           <button type="button" onClick={() => void save()} disabled={!dirty || saveStatus === 'saving'} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
             {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
           </button>
@@ -579,6 +590,7 @@ export default function ResumeEditorPage() {
           letter={coverLetter}
           error={coverLetterError}
           onGenerate={(options) => void generateCoverLetterFor(options)}
+          onSave={saveCoverLetterFor}
           onClose={() => setCoverLetterOpen(false)}
         />
       )}

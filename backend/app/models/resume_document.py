@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -34,6 +34,7 @@ class ResumeDocument(Base):
     proposals: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     saved_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     saved_decisions: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    cover_letter: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     template_version: Mapped[str] = mapped_column(
         String(40),

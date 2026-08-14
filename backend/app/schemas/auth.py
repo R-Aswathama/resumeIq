@@ -19,6 +19,7 @@ class AuthStatusResponse(BaseModel):
     flexible_resume_builder_available: bool = False
     resume_template_gallery_available: bool = False
     resume_style_panel_available: bool = False
+    cover_letter_available: bool = False
 
 
 class BrowserLoginCompletionRequest(BaseModel):

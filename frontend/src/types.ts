@@ -307,6 +307,7 @@ export interface ResumeEditorDocument {
   document?: StructuredResume | null
   proposals: ResumeProposal[]
   decisions: ResumeProposalDecision[]
+  cover_letter?: string | null
 }
 
 export interface ManualResumeSummary {

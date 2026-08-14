@@ -18,6 +18,7 @@ from app.models import ResumeDocument
 from app.schemas.analysis import AnalysisResult, CoverLetter, ResumeReview
 from app.schemas.resume import (
     CoverLetterRequest,
+    CoverLetterSaveRequest,
     ManualResumeCreateRequest,
     ManualResumeSummary,
     ResumeContact,
@@ -71,6 +72,11 @@ def require_resume_editor_enabled() -> None:
 
 def require_flexible_resume_builder_enabled() -> None:
     if not settings.flexible_resume_builder_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+
+
+def require_cover_letter_enabled() -> None:
+    if not settings.cover_letter_enabled:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
 
 
@@ -430,6 +436,7 @@ async def generate_standalone_resume_cover_letter(
     payload: CoverLetterRequest,
     request: Request,
     _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _cover_letter_enabled: None = Depends(require_cover_letter_enabled),
     _rate_limited: None = Depends(rate_limit_analyze),
     context: CurrentAuthContext = Depends(require_current_auth_context),
     db: Session = Depends(get_db),
@@ -457,6 +464,26 @@ async def generate_standalone_resume_cover_letter(
             detail="Could not generate a cover letter right now. Please try again.",
         ) from exc
     return result
+
+
+@router.put(
+    "/resumes/{resume_id}/cover-letter",
+    response_model=CoverLetter,
+)
+async def save_standalone_resume_cover_letter(
+    resume_id: str,
+    payload: CoverLetterSaveRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _cover_letter_enabled: None = Depends(require_cover_letter_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> CoverLetter:
+    require_csrf(request, context)
+    stored = _any_resume_or_404(db, resume_id, context.user.id)
+    stored.cover_letter = payload.body.strip() or None
+    db.commit()
+    return CoverLetter(body=stored.cover_letter or "")
 
 
 def _resume_text_for_analysis(document: StructuredResume) -> str:

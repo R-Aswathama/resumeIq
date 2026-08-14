@@ -14,16 +14,19 @@ interface CoverLetterModalProps {
   letter: CoverLetter | null
   error: string | null
   onGenerate: (options: CoverLetterOptions) => void
+  onSave?: (body: string) => Promise<void>
   onClose: () => void
 }
 
-export default function CoverLetterModal({ loading, letter, error, onGenerate, onClose }: CoverLetterModalProps) {
+export default function CoverLetterModal({ loading, letter, error, onGenerate, onSave, onClose }: CoverLetterModalProps) {
   const [mode, setMode] = useState<'url' | 'text'>('url')
   const [jobUrl, setJobUrl] = useState('')
   const [jobText, setJobText] = useState('')
   const [tone, setTone] = useState<'formal' | 'conversational'>('formal')
   const [length, setLength] = useState<'short' | 'medium' | 'long'>('medium')
   const [copied, setCopied] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
   const ready = mode === 'url' ? jobUrl.trim().length > 5 : jobText.trim().length >= 30
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -40,6 +43,20 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
       setTimeout(() => setCopied(false), 2000)
     } catch {
       setCopied(false)
+    }
+  }
+
+  async function save() {
+    if (!letter || !onSave || saving) return
+    setSaving(true)
+    try {
+      await onSave(letter.body)
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+    } catch {
+      setSaved(false)
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -131,6 +148,9 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900">Your cover letter</h3>
               <div className="flex flex-wrap gap-2">
+                {onSave && (
+                  <button type="button" onClick={() => void save()} className="inline-flex min-h-11 items-center rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">{saving ? 'Saving...' : saved ? 'Saved' : 'Save to resume'}</button>
+                )}
                 <button type="button" onClick={() => void copy()} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">{copied ? 'Copied' : 'Copy'}</button>
                 <button type="button" onClick={() => download('txt')} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Download .txt</button>
                 <button type="button" onClick={() => download('md')} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Download .md</button>
