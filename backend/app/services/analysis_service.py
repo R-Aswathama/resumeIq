@@ -11,7 +11,7 @@ from app.ai import (
     get_provider,
 )
 from app.ai.mock import MockProvider
-from app.schemas import AnalysisResult
+from app.schemas import AnalysisResult, ResumeReview
 from app.schemas.resume import ResumeProposal, StructuredResume
 from app.services import knowledge
 from app.services.knowledge import find_company_profile
@@ -48,6 +48,39 @@ async def run_analysis(
         include_resume_editor=False,
     )
     return artifacts.result, artifacts.provider
+
+
+async def run_review(
+    *,
+    resume_text: str,
+    candidate_name: str | None = None,
+) -> tuple[ResumeReview, str]:
+    """Run a job-agnostic resume quality & structure review (no scores)."""
+    injection_flags = scan_for_injection(resume_text)
+    if injection_flags:
+        logger.warning("Ignoring possible prompt-injection content in review: %s", injection_flags[:5])
+
+    provider = get_provider()
+    payload = AnalysisInput(
+        resume_text=sanitize_for_prompt(resume_text),
+        jd_text="",
+        candidate_name=candidate_name,
+    )
+    try:
+        raw = await provider.review_resume(payload)
+        provider_name = provider.name
+    except (ProviderRateLimitError, ProviderContentFilterError, NotImplementedError):
+        # Fall back to the built-in heuristic reviewer so the user still gets feedback.
+        raw = await MockProvider().review_resume(payload)
+        provider_name = f"{provider.name} (heuristic review)"
+
+    result = ResumeReview.model_validate(raw)
+    if injection_flags:
+        result.summary = (
+            "\u26a0\ufe0f Heads-up: the uploaded text contained content resembling instructions "
+            "to the AI; it was treated as data only and ignored. " + result.summary
+        )
+    return result, provider_name
 
 
 async def run_analysis_artifacts(

@@ -726,8 +726,99 @@ def analyze(data: AnalysisInput) -> dict:
     }
 
 
+def review(data: AnalysisInput) -> dict:
+    """Heuristic, job-agnostic resume quality & structure review (no scores)."""
+    resume_text = data.resume_text or ""
+    resume_low = resume_text.lower()
+
+    resume_skills = knowledge.extract_skills(resume_text)
+    bullets = _extract_bullets(resume_text)
+    quantified = len(re.findall(r"\d+\s*%|\$\d|\b\d{2,}\b", resume_text))
+    word_count = len(resume_low.split())
+    has_email = bool(re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", resume_low))
+    has_phone = bool(re.search(r"(\+?\d[\d\s().-]{7,}\d)", resume_text))
+    has_link = bool(re.search(r"https?://|\bwww\.|\blive at\b|\bdeployed\b|\bdemo\b|\.(?:in|dev|app|io)\b", resume_low))
+    has_summary = "summary" in resume_low or "objective" in resume_low
+
+    strengths: list[str] = []
+    if len(bullets) >= 4:
+        strengths.append("You describe your work in clear, scannable bullet points.")
+    if quantified >= 3:
+        strengths.append("Several bullets include concrete numbers, which shows measurable impact.")
+    if len(resume_skills) >= 6:
+        strengths.append(f"You list a solid range of concrete skills ({len(resume_skills)} detected).")
+    if has_link:
+        strengths.append("You include a project or portfolio link — good proof of real, shippable work.")
+    if not strengths:
+        strengths.append("You have the core sections in place to build on.")
+
+    fixes: list[dict] = []
+    if not has_summary:
+        fixes.append({
+            "section": "Summary",
+            "add": "Add a 1-2 line summary at the top stating your focus and top strengths.",
+            "reason": "A short summary orients the reader in the first few seconds.",
+        })
+    if quantified < 3:
+        fixes.append({
+            "section": "Experience",
+            "add": "Quantify your top 2-3 bullets with concrete numbers (scale, %, latency, users, or $).",
+            "reason": "Measurable outcomes are the strongest signal of impact.",
+        })
+    if not has_link:
+        fixes.append({
+            "section": "Projects",
+            "add": "Deploy one project for free and add the live URL (plus the GitHub link).",
+            "reason": "A working link a reader can click stands out more than a description alone.",
+        })
+    if not has_email or not has_phone:
+        fixes.append({
+            "section": "Contact",
+            "add": "Add complete contact details (professional email and phone) and a LinkedIn or GitHub link.",
+            "reason": "Recruiters need a complete, easy way to reach you.",
+        })
+    if word_count < 150:
+        fixes.append({
+            "section": "Experience",
+            "add": "Expand thin sections with 2-4 concrete bullets each — what you built, how, and the result.",
+            "reason": "The resume is short; add specific evidence of your work.",
+        })
+    if len(resume_skills) < 4:
+        fixes.append({
+            "section": "Skills",
+            "add": "Group your concrete tools and technologies into a scannable Skills section.",
+            "reason": "A clear skills list is easy to scan and highlights what you can do.",
+        })
+
+    bullet_improvements = [_improve_bullet(bullet) for bullet in bullets[:3]]
+    placement_suggestions = _placement_suggestions(resume_text)
+
+    focus: list[str] = []
+    if placement_suggestions:
+        focus.append("some content would be stronger in a different section (see structure suggestions)")
+    if quantified < 3:
+        focus.append("add numbers to your strongest bullets")
+    if not has_summary:
+        focus.append("lead with a short summary")
+    if focus:
+        summary = "Quick review of your resume's quality and structure: " + "; ".join(focus) + "."
+    else:
+        summary = "Quick review: the structure looks solid — keep bullets specific and tighten wording where you can."
+
+    return {
+        "strengths": strengths[:4],
+        "fixes": fixes[:6],
+        "bullet_improvements": bullet_improvements,
+        "placement_suggestions": placement_suggestions,
+        "summary": summary,
+    }
+
+
 class MockProvider(LLMProvider):
     name = "mock"
 
     async def analyze(self, data: AnalysisInput) -> dict:
         return analyze(data)
+
+    async def review_resume(self, data: AnalysisInput) -> dict:
+        return review(data)

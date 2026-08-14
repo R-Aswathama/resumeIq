@@ -11,12 +11,14 @@ import {
   getResumeDocument,
   previewManualResumePdf,
   previewResumePdf,
+  reviewManualResume,
   saveManualResume,
   saveResumeDocument,
   upgradeResumeToFlexible,
   uploadResumeSource,
 } from '../api/client'
 import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
+import ResumeReviewModal from '../components/ResumeEditor/ResumeReviewModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
@@ -34,6 +36,7 @@ import type {
   ResumeEditorDocument,
   ResumePresentation,
   ResumeProposalDecision,
+  ResumeReview,
   ResumeSection,
   StructuredResume,
 } from '../types'
@@ -114,6 +117,10 @@ export default function ResumeEditorPage() {
   const [guidanceLoading, setGuidanceLoading] = useState(false)
   const [guidanceError, setGuidanceError] = useState<string | null>(null)
   const [guidanceSignature, setGuidanceSignature] = useState('')
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [review, setReview] = useState<ResumeReview | null>(null)
+  const [reviewLoading, setReviewLoading] = useState(false)
+  const [reviewError, setReviewError] = useState<string | null>(null)
 
   useEffect(() => {
     if (authLoading || !id || !user || !status?.resume_editor_available) {
@@ -383,6 +390,32 @@ export default function ResumeEditorPage() {
     setTailoringOpen(false)
   }
 
+  async function reviewResume() {
+    if (!editor?.resume_id || !draft || reviewLoading) return
+    const prepared = prepareResumeForSubmission(draft)
+    if (!prepared.document) {
+      showDraftIssue(prepared.issue)
+      setReviewOpen(false)
+      return
+    }
+    setReviewLoading(true)
+    setReviewError(null)
+    try {
+      const result = await reviewManualResume(editor.resume_id, prepared.document)
+      setReview(result)
+    } catch (caught) {
+      setReviewError(caught instanceof Error ? caught.message : 'Could not review this resume right now.')
+    } finally {
+      setReviewLoading(false)
+    }
+  }
+
+  function editReviewSection(section: EditorTab) {
+    setActiveTab(section)
+    setMobileView('edit')
+    setReviewOpen(false)
+  }
+
   function showDraftIssue(issue: { section: EditorTab; message: string }) {
     setActiveTab(issue.section)
     setMobileView('edit')
@@ -450,6 +483,9 @@ export default function ResumeEditorPage() {
           <button type="button" onClick={() => setTailoringOpen(true)} className="min-h-11 rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
             {guidance ? 'View ATS guidance' : 'Tailor to a job'}
           </button>
+          <button type="button" onClick={() => { setReviewOpen(true); if (!review) void reviewResume() }} className="min-h-11 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
+            Review my resume
+          </button>
           <button type="button" onClick={() => void save()} disabled={!dirty || saveStatus === 'saving'} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
             {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
           </button>
@@ -493,6 +529,16 @@ export default function ResumeEditorPage() {
           onAnalyze={(source) => void analyzeJob(source)}
           onEditSection={editGuidanceSection}
           onClose={() => setTailoringOpen(false)}
+        />
+      )}
+      {reviewOpen && (
+        <ResumeReviewModal
+          loading={reviewLoading}
+          review={review}
+          error={reviewError}
+          onReview={() => void reviewResume()}
+          onEditSection={editReviewSection}
+          onClose={() => setReviewOpen(false)}
         />
       )}
 

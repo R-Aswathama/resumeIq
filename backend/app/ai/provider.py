@@ -42,6 +42,10 @@ class LLMProvider(ABC):
         """Produce an analysis dict matching the AnalysisResult schema."""
         raise NotImplementedError
 
+    async def review_resume(self, data: AnalysisInput) -> dict:
+        """Produce a job-agnostic resume review dict matching ResumeReview. Optional."""
+        raise NotImplementedError
+
     async def extract_resume_source(self, data: AnalysisInput) -> dict | None:
         """Optionally transcribe only the private structured source resume."""
         return None

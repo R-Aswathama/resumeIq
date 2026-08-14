@@ -91,6 +91,14 @@ export interface AnalysisResult {
   summary: string
 }
 
+export interface ResumeReview {
+  strengths: string[]
+  fixes: ResumeAddition[]
+  bullet_improvements: BulletImprovement[]
+  placement_suggestions: PlacementSuggestion[]
+  summary: string
+}
+
 export interface AnalysisResponse {
   id?: string | null
   created_at: string

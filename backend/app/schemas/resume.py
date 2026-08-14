@@ -402,6 +402,10 @@ class ResumeJobGuidanceRequest(StrictResumeModel):
         return self
 
 
+class ResumeReviewRequest(StrictResumeModel):
+    document: StructuredResume
+
+
 class ResumeDocumentSaveRequest(StrictResumeModel):
     document: StructuredResume
     presentation: ResumePresentation | None = None
