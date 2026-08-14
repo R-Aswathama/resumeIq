@@ -66,7 +66,7 @@ export default function ResumeStylePanel({
           onClick={() => setCustomized(false)}
           className={`min-h-11 rounded-md px-3 py-2 text-sm font-semibold ${!customized ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
         >
-          Template default
+          Layout default
         </button>
         <button
           type="button"
@@ -92,12 +92,12 @@ export default function ResumeStylePanel({
               onChange={(value) => updateStyle('font_family', value as ResumeStyleOptions['font_family'])}
             />
             <SelectField
-              label="Density"
+              label="Spacing"
               value={presentation.style_options.density}
               options={[
-                ['compact', 'Compact'],
+                ['compact', 'Tight'],
                 ['balanced', 'Balanced'],
-                ['spacious', 'Spacious'],
+                ['spacious', 'Relaxed'],
               ]}
               onChange={(value) => updateStyle('density', value as ResumeStyleOptions['density'])}
             />
@@ -159,7 +159,7 @@ export default function ResumeStylePanel({
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:justify-self-start"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Reset to template default
+            Reset to layout default
           </button>
         </div>
       )}

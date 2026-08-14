@@ -515,12 +515,16 @@ describe('ResumeEditorPage', () => {
     )
     renderPage('/resume/resume-1')
 
-    const professional = await screen.findByRole('button', { name: 'Professional template' })
-    const compact = screen.getByRole('button', { name: 'Compact template' })
-    expect(professional).toHaveAttribute('aria-pressed', 'true')
-    expect(compact).toHaveAttribute('aria-pressed', 'false')
+    const classic = await screen.findByRole('button', { name: 'Classic layout' })
+    const condensed = screen.getByRole('button', { name: 'Condensed layout' })
+    const bold = screen.getByRole('button', { name: 'Bold layout' })
+    expect(classic).toHaveAttribute('aria-pressed', 'true')
+    expect(condensed).toHaveAttribute('aria-pressed', 'false')
+    expect(bold).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('button', { name: 'Professional template' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Student template' })).not.toBeInTheDocument()
 
-    fireEvent.click(compact)
+    fireEvent.click(condensed)
 
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeEnabled()
@@ -573,7 +577,7 @@ describe('ResumeEditorPage', () => {
     )
     renderPage('/resume/resume-1')
 
-    const defaultMode = await screen.findByRole('button', { name: 'Template default' })
+    const defaultMode = await screen.findByRole('button', { name: 'Layout default' })
     const customMode = screen.getByRole('button', { name: 'Customize style' })
     expect(defaultMode).toHaveAttribute('aria-pressed', 'true')
     expect(customMode).toHaveAttribute('aria-pressed', 'false')
@@ -581,12 +585,14 @@ describe('ResumeEditorPage', () => {
 
     fireEvent.click(customMode)
     fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'source-sans' } })
-    fireEvent.change(screen.getByLabelText('Density'), { target: { value: 'spacious' } })
+    expect(screen.getByRole('option', { name: 'Tight' })).toHaveValue('compact')
+    expect(screen.getByRole('option', { name: 'Relaxed' })).toHaveValue('spacious')
+    fireEvent.change(screen.getByLabelText('Spacing'), { target: { value: 'spacious' } })
     fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'narrow' } })
     fireEvent.change(screen.getByLabelText('Heading treatment'), { target: { value: 'clean' } })
     fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Show contact icons' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Compact template' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Condensed layout' }))
 
     const expectedPresentation = {
       template_id: 'compact',
@@ -618,7 +624,7 @@ describe('ResumeEditorPage', () => {
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
   })
 
-  it('resets a customized presentation to the immutable template default', async () => {
+  it('resets a customized presentation to the immutable layout default', async () => {
     auth.status.flexible_resume_builder_available = true
     auth.status.resume_template_gallery_available = true
     auth.status.resume_style_panel_available = true
@@ -642,9 +648,9 @@ describe('ResumeEditorPage', () => {
     renderPage('/resume/resume-1')
 
     expect(await screen.findByRole('button', { name: 'Customize style' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to template default' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to layout default' }))
 
-    expect(screen.getByRole('button', { name: 'Template default' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Layout default' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByLabelText('Font family')).not.toBeInTheDocument()
     await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
       'resume-1',
@@ -670,7 +676,7 @@ describe('ResumeEditorPage', () => {
     }))
     renderPage('/resume/resume-1')
 
-    expect(await screen.findByRole('button', { name: 'Professional template' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Classic layout' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Customize style' })).not.toBeInTheDocument()
   })
 

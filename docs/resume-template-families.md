@@ -5,9 +5,16 @@ schema-v2 resumes. It does not add unrestricted styling or change resume content
 
 ## Template Families
 
-- **Professional** uses the existing balanced `standard-v2` renderer revision.
-- **Compact** uses the denser immutable `compact-v1` renderer revision.
-- **Student** uses the more open, bold-heading `student-v1` renderer revision.
+- **Classic** uses the existing balanced `standard-v2` renderer revision
+  (`professional` internally).
+- **Condensed** uses the denser immutable `compact-v1` renderer revision
+  (`compact` internally).
+- **Bold** uses the more open, bold-heading `student-v1` renderer revision
+  (`student` internally).
+
+The editor uses neutral visual names rather than career-stage labels. This lets
+owners compare all layouts without implying that one is intended for a
+particular level of experience. Persisted IDs remain unchanged for compatibility.
 
 All families are single-column, use semantic section headings and selectable
 text, support every built-in and custom section, compile in the isolated offline
@@ -23,7 +30,7 @@ thumbnail. Selecting an option updates the exact current-resume preview and mark
 the editor as having unsaved changes. The selected presentation participates in
 Save, reload, navigation protection, preview, and PDF download.
 
-Professional remains the default for new and upgraded resumes. The Phase 4A
+Classic remains the default for new and upgraded resumes. The Phase 4A
 renderer understands explicitly marked bounded styles, but the owner-facing
 style panel remains unavailable until its separate rollout. Unmarked
 presentations continue using the Phase 3 immutable revisions.
@@ -38,9 +45,9 @@ presentations continue using the Phase 3 immutable revisions.
 - Production Bicep defaults `resumeTemplateGalleryEnabled` to `false`.
 - Pull-request deployment enables the gallery only on the isolated test app and
   rolls the renderer image before the app image.
-- If the gallery flag is disabled, new Compact/Student selections are hidden and
-  rejected, but an already-saved Compact or Student resume remains saveable,
-  previewable, and downloadable.
+- If the gallery flag is disabled, new Condensed/Bold selections are hidden and
+  rejected, but an already-saved layout remains saveable, previewable, and
+  downloadable.
 
 ## Validation
 

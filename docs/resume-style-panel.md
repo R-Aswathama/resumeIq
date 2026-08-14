@@ -6,23 +6,23 @@ The panel is available only for flexible schema-v2 resumes when
 
 ## Owner Workflow
 
-Every existing resume starts in **Template default** mode. Its saved presentation
-has no `style_revision`, so Professional, Compact, and Student continue using
-their immutable Phase 3 renderer revisions.
+Every existing resume starts in **Layout default** mode. Its saved presentation
+has no `style_revision`, so Classic, Condensed, and Bold continue using their
+immutable Phase 3 renderer revisions.
 
 Selecting **Customize style** explicitly adds `style_revision: "style-v1"` and
 makes the presentation part of the unsaved editor state. Owners can choose:
 
 - Lato, Source Sans, or Libertinus
-- Compact, Balanced, or Spacious density
+- Tight, Balanced, or Relaxed spacing
 - Narrow or Standard margins
 - Ruled or Clean headings
 - Black, Navy, or Teal accent
 - Contact icons on or off
 
-Style choices are preserved when switching template families. **Reset to
-template default** removes the activation marker and restores the selected
-family's immutable Phase 3 output.
+Style choices are preserved when switching layouts. **Reset to layout default**
+removes the activation marker and restores the selected layout's immutable
+Phase 3 output.
 
 ## Save And Preview
 

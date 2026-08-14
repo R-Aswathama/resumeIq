@@ -465,7 +465,7 @@ export default function ResumeEditorPage() {
           <div>
             <h2 className="font-semibold text-slate-900">Flexible resume editing</h2>
             <p className="mt-1 text-sm leading-6 text-slate-700">
-              Enable custom sections, section visibility, and richer project and education fields. Your content is preserved and the resume moves to the Professional format.
+              Enable custom sections, section visibility, and richer project and education fields. Your content is preserved and the resume moves to the Classic layout.
             </p>
           </div>
           <button
