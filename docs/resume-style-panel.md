@@ -12,8 +12,9 @@ styling or the active custom font, spacing, and accent. An uncustomized saved
 presentation has no `style_revision`, so Classic, Condensed, and Bold continue
 using their immutable Phase 3 renderer revisions.
 
-Selecting **Custom styling** explicitly adds `style_revision: "style-v1"` and
-makes the presentation part of the unsaved editor state. Owners can choose:
+The styling controls appear directly when Design is expanded. Changing any
+setting explicitly adds `style_revision: "style-v1"` and makes the presentation
+part of the unsaved editor state. Owners can choose:
 
 - Lato, Source Sans, or Libertinus
 - Tight, Balanced, or Relaxed spacing
@@ -22,9 +23,10 @@ makes the presentation part of the unsaved editor state. Owners can choose:
 - Black, Navy, or Teal accent
 - Contact icons on or off
 
-Style choices are preserved when switching layouts. **Reset styling** removes
-the activation marker and restores the selected layout's immutable Phase 3
-output. Closing Design returns the editor to a compact one-line summary.
+Style choices are preserved when switching layouts. **Restore layout defaults**
+appears only while custom styling is active; it removes the activation marker
+and restores the selected layout's immutable Phase 3 output. Closing Design
+returns the editor to a compact one-line summary.
 
 ## Save And Preview
 

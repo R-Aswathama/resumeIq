@@ -580,14 +580,13 @@ describe('ResumeEditorPage', () => {
 
     expect(await screen.findByText('Classic · Default styling')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    const defaultMode = await screen.findByRole('button', { name: 'Default styling' })
-    const customMode = screen.getByRole('button', { name: 'Custom styling' })
-    expect(defaultMode).toHaveAttribute('aria-pressed', 'true')
-    expect(customMode).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.queryByLabelText('Font family')).not.toBeInTheDocument()
+    expect(await screen.findByText('Using layout defaults. Change any setting to customize.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Font family')).toHaveValue('lato')
+    expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
 
-    fireEvent.click(customMode)
     fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'source-sans' } })
+    expect(screen.getByText('Custom styling is active.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Restore layout defaults' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Tight' })).toHaveValue('compact')
     expect(screen.getByRole('option', { name: 'Relaxed' })).toHaveValue('spacious')
     fireEvent.change(screen.getByLabelText('Spacing'), { target: { value: 'spacious' } })
@@ -653,11 +652,12 @@ describe('ResumeEditorPage', () => {
 
     expect(await screen.findByText('Classic · Libertinus · Balanced · Navy')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    expect(screen.getByRole('button', { name: 'Custom styling' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'Reset styling' }))
+    expect(screen.getByText('Custom styling is active.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
 
-    expect(screen.getByRole('button', { name: 'Default styling' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByLabelText('Font family')).not.toBeInTheDocument()
+    expect(screen.getByText('Using layout defaults. Change any setting to customize.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Font family')).toHaveValue('lato')
+    expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
     await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
       'resume-1',
       expect.objectContaining({ schema_version: '2' }),
@@ -685,7 +685,7 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByText('Classic')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
     expect(await screen.findByRole('button', { name: 'Classic layout' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Custom styling' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Font family')).not.toBeInTheDocument()
   })
 
   it('keeps Phase 2 controls hidden for an existing v2 resume when rollout is off', async () => {
