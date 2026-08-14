@@ -82,6 +82,38 @@ class UserActivityTracker:
         )
 
     @staticmethod
+    def log_resume_presentation_saved(
+        user_id: str,
+        resume_id: str,
+        template_id: str,
+        customized: bool,
+        *,
+        font_family: str | None = None,
+        density: str | None = None,
+        margin: str | None = None,
+        heading_style: str | None = None,
+        accent_color: str | None = None,
+        contact_icons: bool | None = None,
+    ) -> None:
+        """Log the bounded layout/style saved with a resume. Fields are fixed enums only."""
+        logger.info(
+            "user_event event=resume_presentation_saved user_id=%s resume_id=%s "
+            "template_id=%s customized=%s font_family=%s density=%s margin=%s "
+            "heading_style=%s accent_color=%s contact_icons=%s timestamp=%s",
+            user_id,
+            resume_id,
+            template_id,
+            customized,
+            font_family or "-",
+            density or "-",
+            margin or "-",
+            heading_style or "-",
+            accent_color or "-",
+            "-" if contact_icons is None else contact_icons,
+            datetime.now(timezone.utc).isoformat(),
+        )
+
+    @staticmethod
     def log_job_guidance_requested(
         user_id: str,
         resume_id: str,
@@ -190,6 +222,34 @@ def track_resume_editor_opened(user_id: str, resume_id: str, source: Literal["st
 def track_resume_saved(user_id: str, resume_id: str, sections_modified: int) -> None:
     """Track resume save."""
     UserActivityTracker.log_resume_saved(user_id, resume_id, sections_modified)
+
+
+def track_resume_presentation(
+    user_id: str,
+    resume_id: str,
+    template_id: str,
+    customized: bool,
+    *,
+    font_family: str | None = None,
+    density: str | None = None,
+    margin: str | None = None,
+    heading_style: str | None = None,
+    accent_color: str | None = None,
+    contact_icons: bool | None = None,
+) -> None:
+    """Track the bounded resume layout/style an owner saved."""
+    UserActivityTracker.log_resume_presentation_saved(
+        user_id,
+        resume_id,
+        template_id,
+        customized,
+        font_family=font_family,
+        density=density,
+        margin=margin,
+        heading_style=heading_style,
+        accent_color=accent_color,
+        contact_icons=contact_icons,
+    )
 
 
 def track_job_guidance(user_id: str, resume_id: str, job_source: Literal["url", "text"], ats_score: float) -> None:

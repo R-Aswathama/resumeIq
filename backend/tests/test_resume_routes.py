@@ -1,6 +1,7 @@
 """Owner-only resume editor bootstrap and explicit save authorization."""
 from __future__ import annotations
 
+import logging
 from collections.abc import Generator
 
 import pytest
@@ -1398,6 +1399,62 @@ def test_existing_styled_resume_remains_usable_when_style_flag_is_off(
     )
     assert preview.status_code == 200, preview.text
     assert preview.headers["x-resume-template-version"] == "compact-style-v1"
+
+
+def test_saving_custom_style_emits_bounded_presentation_event(
+    monkeypatch,
+    client,
+    session_factory,
+    caplog,
+):
+    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+    monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
+    monkeypatch.setattr(settings, "resume_style_panel_enabled", True)
+    analytics_logger = logging.getLogger("resumeiq.analytics")
+    monkeypatch.setattr(analytics_logger, "disabled", False)
+    monkeypatch.setattr(analytics_logger, "propagate", True)
+    report_id, owner_token, csrf_token = _create_owner_data(
+        session_factory,
+        "presentation-telemetry-owner",
+    )
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    headers = _csrf_headers(csrf_token)
+
+    with caplog.at_level(logging.INFO, logger="resumeiq.analytics"):
+        saved = client.put(
+            f"/api/reports/{report_id}/resume",
+            json={
+                "document": _flexible_document(),
+                "presentation": {
+                    "template_id": "compact",
+                    "style_options": {
+                        "style_revision": "style-v1",
+                        "font_family": "source-sans",
+                        "density": "spacious",
+                        "margin": "narrow",
+                        "heading_style": "clean",
+                        "accent_color": "teal",
+                        "contact_icons": False,
+                    },
+                },
+                "decisions": [],
+                "base_version": 1,
+            },
+            headers=headers,
+        )
+
+    assert saved.status_code == 200, saved.text
+    messages = "\n".join(
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "resumeiq.analytics"
+    )
+    assert "event=resume_presentation_saved" in messages
+    assert "template_id=compact customized=True" in messages
+    assert "font_family=source-sans density=spacious margin=narrow" in messages
+    assert "heading_style=clean accent_color=teal contact_icons=False" in messages
+    for content in ("Flexible Candidate", "Cloud Certification", "Certifications", "Profile"):
+        assert content not in messages
 
 
 def test_stale_save_returns_409_without_overwriting(client, session_factory):

@@ -6,7 +6,11 @@ from types import SimpleNamespace
 from typing import cast
 
 from app.auth import CurrentAuthContext
-from app.services.user_analytics import track_report_created, track_signin
+from app.services.user_analytics import (
+    track_report_created,
+    track_resume_presentation,
+    track_signin,
+)
 
 
 def test_activity_logs_exclude_email_and_candidate_name(caplog, monkeypatch):
@@ -29,3 +33,46 @@ def test_activity_logs_exclude_email_and_candidate_name(caplog, monkeypatch):
     assert sensitive_email not in messages
     assert "email=" not in messages
     assert "candidate=" not in messages
+
+
+def test_presentation_event_logs_bounded_custom_style(caplog, monkeypatch):
+    analytics_logger = logging.getLogger("resumeiq.analytics")
+    monkeypatch.setattr(analytics_logger, "disabled", False)
+    monkeypatch.setattr(analytics_logger, "propagate", True)
+
+    with caplog.at_level(logging.INFO, logger="resumeiq.analytics"):
+        track_resume_presentation(
+            "user-123",
+            "resume-789",
+            "compact",
+            True,
+            font_family="source-sans",
+            density="spacious",
+            margin="narrow",
+            heading_style="clean",
+            accent_color="teal",
+            contact_icons=False,
+        )
+
+    messages = "\n".join(record.getMessage() for record in caplog.records)
+    assert (
+        "event=resume_presentation_saved user_id=user-123 resume_id=resume-789 "
+        "template_id=compact customized=True font_family=source-sans density=spacious "
+        "margin=narrow heading_style=clean accent_color=teal contact_icons=False"
+    ) in messages
+
+
+def test_presentation_event_omits_style_fields_for_layout_default(caplog, monkeypatch):
+    analytics_logger = logging.getLogger("resumeiq.analytics")
+    monkeypatch.setattr(analytics_logger, "disabled", False)
+    monkeypatch.setattr(analytics_logger, "propagate", True)
+
+    with caplog.at_level(logging.INFO, logger="resumeiq.analytics"):
+        track_resume_presentation("user-123", "resume-789", "professional", False)
+
+    messages = "\n".join(record.getMessage() for record in caplog.records)
+    assert (
+        "event=resume_presentation_saved user_id=user-123 resume_id=resume-789 "
+        "template_id=professional customized=False font_family=- density=- margin=- "
+        "heading_style=- accent_color=- contact_icons=-"
+    ) in messages
