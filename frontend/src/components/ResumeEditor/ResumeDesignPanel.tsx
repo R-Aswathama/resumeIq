@@ -9,6 +9,8 @@ const LAYOUT_LABELS: Record<ResumePresentation['template_id'], string> = {
   compact: 'Condensed',
   student: 'Bold',
   modern: 'Modern',
+  minimal: 'Minimal',
+  executive: 'Executive',
 }
 
 const FONT_LABELS = {

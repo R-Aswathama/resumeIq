@@ -92,10 +92,14 @@ def test_render_returns_pdf_and_safe_metadata(monkeypatch):
         ("compact", "compact-v1", {}),
         ("student", "student-v1", {}),
         ("modern", "modern-v1", {}),
+        ("minimal", "minimal-v1", {}),
+        ("executive", "executive-v1", {}),
         ("professional", "professional-style-v1", {"style_revision": "style-v1"}),
         ("compact", "compact-style-v1", {"style_revision": "style-v1"}),
         ("student", "student-style-v1", {"style_revision": "style-v1"}),
         ("modern", "modern-style-v1", {"style_revision": "style-v1"}),
+        ("minimal", "minimal-style-v1", {"style_revision": "style-v1"}),
+        ("executive", "executive-style-v1", {"style_revision": "style-v1"}),
     ],
 )
 def test_render_returns_validated_presentation_metadata(
