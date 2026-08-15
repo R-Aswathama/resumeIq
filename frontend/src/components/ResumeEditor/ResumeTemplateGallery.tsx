@@ -17,21 +17,6 @@ const TEMPLATE_OPTIONS = [
     name: 'Bold',
     description: 'Open, strong headings',
   },
-  {
-    id: 'modern',
-    name: 'Modern',
-    description: 'Left header, ruled',
-  },
-  {
-    id: 'minimal',
-    name: 'Minimal',
-    description: 'Left header, no rules',
-  },
-  {
-    id: 'executive',
-    name: 'Executive',
-    description: 'Bold centered headings',
-  },
 ] satisfies Array<{
   id: ResumeTemplateId
   name: string
@@ -79,20 +64,13 @@ export default function ResumeTemplateGallery({
 export function TemplatePreview({ templateId, size = 'lg' }: { templateId: ResumeTemplateId; size?: 'sm' | 'lg' }) {
   const compact = templateId === 'compact'
   const bold = templateId === 'student'
-  const modern = templateId === 'modern'
-  const minimal = templateId === 'minimal'
-  const executive = templateId === 'executive'
-  const leftHeader = minimal || modern
-  const ruledHeader = modern || executive
-  const thickHeading = bold || executive
   const lg = size === 'lg'
-  const bodyRows = compact ? 4 : thickHeading ? 2 : 3
-  const rowGap = compact ? 'mt-0.5' : thickHeading ? (lg ? 'mt-1.5' : 'mt-1') : 'mt-1'
-  const sectionGap = compact ? (lg ? 'mt-1.5' : 'mt-1') : thickHeading ? (lg ? 'mt-2.5' : 'mt-1.5') : (lg ? 'mt-2' : 'mt-1')
+  const bodyRows = compact ? 4 : bold ? 2 : 3
+  const rowGap = compact ? 'mt-0.5' : bold ? (lg ? 'mt-1.5' : 'mt-1') : 'mt-1'
+  const sectionGap = compact ? (lg ? 'mt-1.5' : 'mt-1') : bold ? (lg ? 'mt-2.5' : 'mt-1.5') : (lg ? 'mt-2' : 'mt-1')
   const line = lg ? 'h-0.5' : 'h-px'
-  const headingHeight = thickHeading ? (lg ? 'h-1.5' : 'h-1') : minimal ? (lg ? 'h-0.5' : 'h-px') : lg ? 'h-1' : 'h-0.5'
-  const heading = `${headingHeight} rounded-[1px] ${minimal ? 'bg-slate-400' : 'bg-brand-600'}`
-  const name = `${thickHeading ? (lg ? 'h-1.5 w-9' : 'h-1 w-5') : lg ? 'h-1 w-8' : 'h-0.5 w-5'} rounded-[1px] bg-slate-700`
+  const heading = `${bold ? (lg ? 'h-1.5' : 'h-1') : lg ? 'h-1' : 'h-0.5'} rounded-[1px] bg-brand-600`
+  const name = `${bold ? (lg ? 'h-1.5 w-9' : 'h-1 w-5') : lg ? 'h-1 w-8' : 'h-0.5 w-5'} rounded-[1px] bg-slate-700`
 
   function section(headingWidth: string, lastWidth: string) {
     return (
@@ -113,11 +91,10 @@ export function TemplatePreview({ templateId, size = 'lg' }: { templateId: Resum
       className={`block shrink-0 overflow-hidden rounded-sm border border-slate-300 bg-white shadow-sm ${lg ? 'h-24 w-[4.5rem] p-1.5' : 'h-11 w-8 p-1'}`}
       aria-hidden="true"
     >
-      <span className={`block ${name} ${leftHeader ? '' : 'mx-auto'}`} />
-      <span className={`mt-0.5 block rounded-[1px] bg-slate-300 ${line} ${lg ? 'w-11' : 'w-6'} ${leftHeader ? '' : 'mx-auto'}`} />
-      {ruledHeader && <span className={`mt-1 block w-full rounded-[1px] bg-slate-300 ${line}`} />}
-      {section(executive ? (lg ? 'w-8' : 'w-5') : lg ? 'w-6' : 'w-4', lg ? 'w-9' : 'w-6')}
-      {section(executive ? (lg ? 'w-7' : 'w-4') : lg ? 'w-5' : 'w-3.5', lg ? 'w-8' : 'w-5')}
+      <span className={`block ${name}`} />
+      <span className={`mt-0.5 block rounded-[1px] bg-slate-300 ${line} ${lg ? 'w-11' : 'w-6'}`} />
+      {section(lg ? 'w-6' : 'w-4', lg ? 'w-9' : 'w-6')}
+      {section(lg ? 'w-5' : 'w-3.5', lg ? 'w-8' : 'w-5')}
     </span>
   )
 }

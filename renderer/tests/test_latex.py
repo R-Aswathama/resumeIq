@@ -271,9 +271,6 @@ def test_explicit_professional_presentation_preserves_standard_v2_latex():
     [
         ("compact", "compact-v1", r"\documentclass[letterpaper,10pt]{article}"),
         ("student", "student-v1", r"\newcommand{\resumeStudentTemplate}{}"),
-        ("modern", "modern-v1", r"\newcommand{\resumeModernTemplate}{}"),
-        ("minimal", "minimal-v1", r"\newcommand{\resumeMinimalTemplate}{}"),
-        ("executive", "executive-v1", r"\newcommand{\resumeExecutiveTemplate}{}"),
     ],
 )
 def test_template_families_select_application_owned_latex(
@@ -295,34 +292,11 @@ def test_template_families_select_application_owned_latex(
 
 
 @pytest.mark.parametrize(
-    ("template_version", "template_id", "left_aligned", "ruled"),
-    [
-        ("standard-v2", "professional", False, False),
-        ("compact-v1", "compact", False, False),
-        ("student-v1", "student", False, False),
-        ("modern-v1", "modern", True, True),
-        ("minimal-v1", "minimal", True, False),
-        ("executive-v1", "executive", False, True),
-    ],
-)
-def test_header_layout_varies_by_template_family(template_version, template_id, left_aligned, ruled):
-    document = StructuredResume.model_validate(_flexible_document())
-
-    latex = build_latex(document, template_version, ResumePresentation(template_id=template_id))
-
-    assert (r"\begin{flushleft}" in latex) is left_aligned
-    assert (r"\rule{\linewidth}" in latex) is ruled
-
-
-@pytest.mark.parametrize(
     ("template_id", "template_version"),
     [
         ("professional", "professional-style-v1"),
         ("compact", "compact-style-v1"),
         ("student", "student-style-v1"),
-        ("modern", "modern-style-v1"),
-        ("minimal", "minimal-style-v1"),
-        ("executive", "executive-style-v1"),
     ],
 )
 def test_every_bounded_style_combination_generates_owned_latex(template_id, template_version):

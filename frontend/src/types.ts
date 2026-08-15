@@ -248,7 +248,7 @@ export interface ResumeStyleOptions {
   contact_icons: boolean
 }
 
-export type ResumeTemplateId = 'professional' | 'compact' | 'student' | 'modern' | 'minimal' | 'executive'
+export type ResumeTemplateId = 'professional' | 'compact' | 'student'
 
 export interface ResumePresentation {
   template_id: ResumeTemplateId

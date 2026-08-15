@@ -329,23 +329,11 @@ def _resolve_presentation(presentation: ResumePresentation) -> ResumeTemplateVer
             return "standard-v2"
         if presentation.template_id == "compact":
             return "compact-v1"
-        if presentation.template_id == "modern":
-            return "modern-v1"
-        if presentation.template_id == "minimal":
-            return "minimal-v1"
-        if presentation.template_id == "executive":
-            return "executive-v1"
         return "student-v1"
     if presentation.template_id == "professional":
         return "professional-style-v1"
     if presentation.template_id == "compact":
         return "compact-style-v1"
-    if presentation.template_id == "modern":
-        return "modern-style-v1"
-    if presentation.template_id == "minimal":
-        return "minimal-style-v1"
-    if presentation.template_id == "executive":
-        return "executive-style-v1"
     return "student-style-v1"
 
 

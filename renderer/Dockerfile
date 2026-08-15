@@ -56,11 +56,11 @@ RUN mkdir -p /tmp/tectonic-warm \
     && test -s /tmp/tectonic-v2/resume.pdf \
     && rm -rf /tmp/tectonic-v2 \
     && python scripts/generate_flexible_fixture.py \
-        && for template in professional compact student modern minimal executive; do \
+        && for template in professional compact student; do \
             tectonic --untrusted --outdir "/tmp/tectonic-flexible/$template" "/tmp/tectonic-flexible/$template/resume.tex" || exit 1; \
           done \
         && find /tmp/tectonic-flexible -type f ! -name resume.tex -delete \
-        && for template in professional compact student modern minimal executive; do \
+        && for template in professional compact student; do \
             tectonic --untrusted --only-cached --outdir "/tmp/tectonic-flexible/$template" "/tmp/tectonic-flexible/$template/resume.tex" || exit 1; \
             test -s "/tmp/tectonic-flexible/$template/resume.pdf" || exit 1; \
              done \

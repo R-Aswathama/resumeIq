@@ -9,9 +9,6 @@ describe('ResumeTemplateGallery', () => {
     expect(screen.getByRole('button', { name: 'Classic layout' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Condensed layout' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: 'Bold layout' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('button', { name: 'Modern layout' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('button', { name: 'Minimal layout' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('button', { name: 'Executive layout' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByText('Fits more content')).toBeInTheDocument()
   })
 
