@@ -42,7 +42,7 @@ describe('CoverLetterModal', () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     render(<CoverLetterModal loading={false} letter={letter} error={null} onGenerate={vi.fn()} onSave={onSave} onClose={vi.fn()} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save to resume' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save cover letter' }))
 
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(letter.body))
     expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument()
@@ -51,6 +51,6 @@ describe('CoverLetterModal', () => {
   it('hides the save action when onSave is not provided', () => {
     render(<CoverLetterModal loading={false} letter={letter} error={null} onGenerate={vi.fn()} onClose={vi.fn()} />)
 
-    expect(screen.queryByRole('button', { name: 'Save to resume' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save cover letter' })).not.toBeInTheDocument()
   })
 })

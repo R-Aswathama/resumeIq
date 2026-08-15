@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2 } from 'lucide-react'
 import { Link, useMatch, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -527,6 +527,11 @@ export default function ResumeEditorPage() {
           {status?.cover_letter_available && (
             <button type="button" onClick={() => setCoverLetterOpen(true)} className="min-h-11 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">
               Cover letter
+            </button>
+          )}
+          {status?.cover_letter_available && editor?.cover_letter && (
+            <button type="button" onClick={() => setCoverLetterOpen(true)} title="View your saved cover letter" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-400 bg-white px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Saved cover letter
             </button>
           )}
           <button type="button" onClick={() => void save()} disabled={!dirty || saveStatus === 'saving'} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">

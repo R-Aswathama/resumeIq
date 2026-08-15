@@ -27,6 +27,7 @@ const auth = vi.hoisted(() => ({
     flexible_resume_builder_available: false,
     resume_template_gallery_available: false,
     resume_style_panel_available: false,
+    cover_letter_available: false,
   },
   loading: false,
 }))
@@ -117,6 +118,7 @@ beforeEach(() => {
   auth.status.flexible_resume_builder_available = false
   auth.status.resume_template_gallery_available = false
   auth.status.resume_style_panel_available = false
+  auth.status.cover_letter_available = false
   window.localStorage.clear()
   window.sessionStorage.clear()
   vi.stubGlobal('URL', {
@@ -167,6 +169,16 @@ describe('ResumeEditorPage', () => {
     await waitFor(() => expect(mocks.getResumeDocument).toHaveBeenCalledWith('report-1'))
     await waitFor(() => expect(window.sessionStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull())
     expect(window.localStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
+  })
+
+  it('surfaces a saved cover letter badge that opens the modal', async () => {
+    auth.status.cover_letter_available = true
+    mocks.getResumeDocument.mockResolvedValue(editor({ cover_letter: 'Dear Hiring Manager,\n\nPlease consider me for this role.\n\nSincerely,\nJane' }))
+    renderPage()
+
+    const badge = await screen.findByRole('button', { name: /Saved cover letter/ })
+    fireEvent.click(badge)
+    expect(await screen.findByRole('heading', { name: 'Your cover letter' })).toBeInTheDocument()
   })
 
   it('saves drafts without download confirmation and keeps PDF download gated', async () => {
