@@ -99,6 +99,10 @@ export interface ResumeReview {
   summary: string
 }
 
+export interface CoverLetter {
+  body: string
+}
+
 export interface AnalysisResponse {
   id?: string | null
   created_at: string
@@ -303,6 +307,7 @@ export interface ResumeEditorDocument {
   document?: StructuredResume | null
   proposals: ResumeProposal[]
   decisions: ResumeProposalDecision[]
+  cover_letter?: string | null
 }
 
 export interface ManualResumeSummary {

@@ -186,6 +186,12 @@ class ResumeReview(BaseModel):
         return _normalize_placement_suggestions(value)
 
 
+class CoverLetter(BaseModel):
+    """A generated cover letter body: plain text with blank-line-separated paragraphs."""
+
+    body: str
+
+
 class ReportSummary(BaseModel):
     """Lightweight record used for listings."""
 

@@ -3,6 +3,7 @@ import type {
   AnalysisResult,
   AnalysisResponse,
   CompanyProfile,
+  CoverLetter,
   CreatedReportShareLink,
   ReportSummary,
   ReportShareLink,
@@ -302,6 +303,34 @@ export async function reviewManualResume(
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Could not review this resume right now.'))
+  }
+}
+
+export async function generateCoverLetter(
+  resumeId: string,
+  document: StructuredResume,
+  options: { jdText?: string; jdUrl?: string; tone: 'formal' | 'conversational'; length: 'short' | 'medium' | 'long' },
+): Promise<CoverLetter> {
+  try {
+    const { data } = await api.post<CoverLetter>(`/resumes/${resumeId}/cover-letter`, {
+      document,
+      jd_text: options.jdText,
+      jd_url: options.jdUrl,
+      tone: options.tone,
+      length: options.length,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not generate a cover letter right now.'))
+  }
+}
+
+export async function saveCoverLetter(resumeId: string, body: string): Promise<CoverLetter> {
+  try {
+    const { data } = await api.put<CoverLetter>(`/resumes/${resumeId}/cover-letter`, { body })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not save this cover letter right now.'))
   }
 }
 

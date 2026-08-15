@@ -46,6 +46,10 @@ class LLMProvider(ABC):
         """Produce a job-agnostic resume review dict matching ResumeReview. Optional."""
         raise NotImplementedError
 
+    async def generate_cover_letter(self, data: AnalysisInput, *, tone: str, length: str) -> dict:
+        """Produce a cover letter dict matching CoverLetter. Optional."""
+        raise NotImplementedError
+
     async def extract_resume_source(self, data: AnalysisInput) -> dict | None:
         """Optionally transcribe only the private structured source resume."""
         return None

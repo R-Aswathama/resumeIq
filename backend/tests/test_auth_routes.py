@@ -46,7 +46,22 @@ def test_auth_status_does_not_expose_provider_secrets():
         "flexible_resume_builder_available": False,
         "resume_template_gallery_available": False,
         "resume_style_panel_available": False,
+        "cover_letter_available": False,
     }
+
+
+def test_cover_letter_status_requires_the_resume_editor(monkeypatch):
+    monkeypatch.setattr(settings, "resume_editor_enabled", True)
+    monkeypatch.setattr(settings, "resume_renderer_url", "http://localhost:8081")
+    monkeypatch.setattr(settings, "cover_letter_enabled", True)
+
+    with TestClient(app) as client:
+        available = client.get("/api/auth/status")
+        monkeypatch.setattr(settings, "resume_editor_enabled", False)
+        unavailable = client.get("/api/auth/status")
+
+    assert available.json()["cover_letter_available"] is True
+    assert unavailable.json()["cover_letter_available"] is False
 
 
 def test_flexible_builder_status_requires_the_resume_editor(monkeypatch):

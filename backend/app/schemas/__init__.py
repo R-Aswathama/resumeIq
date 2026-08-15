@@ -4,6 +4,7 @@ from app.schemas.analysis import (
     BulletImprovement,
     CompanyDimension,
     CompanyScoring,
+    CoverLetter,
     FocusTopic,
     InterviewPrep,
     InterviewQuestion,
@@ -23,6 +24,7 @@ from app.schemas.auth import (
 )
 from app.schemas.feedback import FeedbackCreateRequest, FeedbackSubmissionResponse
 from app.schemas.resume import (
+    CoverLetterRequest,
     ManualResumeCreateRequest,
     ManualResumeSummary,
     ProposalDecisionState,
@@ -70,6 +72,8 @@ __all__ = [
     "BulletImprovement",
     "CompanyDimension",
     "CompanyScoring",
+    "CoverLetter",
+    "CoverLetterRequest",
     "FocusTopic",
     "InterviewPrep",
     "InterviewQuestion",
