@@ -21,6 +21,7 @@ TEMPLATE_PATHS: dict[TemplateVersion, Path] = {
     "standard-v2": TEMPLATE_DIR / "standard-v2.tex",
     "compact-v1": TEMPLATE_DIR / "compact-v1.tex",
     "student-v1": TEMPLATE_DIR / "student-v1.tex",
+    "modern-v1": TEMPLATE_DIR / "modern-v1.tex",
 }
 PRESENTATION_TEMPLATE_PATHS: dict[tuple[TemplateVersion, str], Path] = {
     ("standard-v2", "professional"): TEMPLATE_DIR / "standard-v2.tex",
@@ -29,6 +30,8 @@ PRESENTATION_TEMPLATE_PATHS: dict[tuple[TemplateVersion, str], Path] = {
     ("professional-style-v1", "professional"): TEMPLATE_DIR / "standard-v2.tex",
     ("compact-style-v1", "compact"): TEMPLATE_DIR / "compact-v1.tex",
     ("student-style-v1", "student"): TEMPLATE_DIR / "student-v1.tex",
+    ("modern-v1", "modern"): TEMPLATE_DIR / "modern-v1.tex",
+    ("modern-style-v1", "modern"): TEMPLATE_DIR / "modern-v1.tex",
 }
 
 _FONT_PREAMBLES = {

@@ -26,8 +26,10 @@ ResumeTemplateVersion: TypeAlias = Literal[
     "professional-style-v1",
     "compact-style-v1",
     "student-style-v1",
+    "modern-v1",
+    "modern-style-v1",
 ]
-ResumeTemplateId: TypeAlias = Literal["professional", "compact", "student"]
+ResumeTemplateId: TypeAlias = Literal["professional", "compact", "student", "modern"]
 ResumeStyleRevision: TypeAlias = Literal["style-v1"]
 ResumeFontFamily: TypeAlias = Literal["lato", "source-sans", "libertinus"]
 ResumeDensity: TypeAlias = Literal["compact", "balanced", "spacious"]

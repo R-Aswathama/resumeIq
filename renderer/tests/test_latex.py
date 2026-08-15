@@ -271,6 +271,7 @@ def test_explicit_professional_presentation_preserves_standard_v2_latex():
     [
         ("compact", "compact-v1", r"\documentclass[letterpaper,10pt]{article}"),
         ("student", "student-v1", r"\newcommand{\resumeStudentTemplate}{}"),
+        ("modern", "modern-v1", r"\newcommand{\resumeModernTemplate}{}"),
     ],
 )
 def test_template_families_select_application_owned_latex(
@@ -297,6 +298,7 @@ def test_template_families_select_application_owned_latex(
         ("professional", "professional-style-v1"),
         ("compact", "compact-style-v1"),
         ("student", "student-style-v1"),
+        ("modern", "modern-style-v1"),
     ],
 )
 def test_every_bounded_style_combination_generates_owned_latex(template_id, template_version):

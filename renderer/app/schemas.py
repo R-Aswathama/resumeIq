@@ -25,8 +25,10 @@ TemplateVersion: TypeAlias = Literal[
     "professional-style-v1",
     "compact-style-v1",
     "student-style-v1",
+    "modern-v1",
+    "modern-style-v1",
 ]
-TemplateId: TypeAlias = Literal["professional", "compact", "student"]
+TemplateId: TypeAlias = Literal["professional", "compact", "student", "modern"]
 StyleRevision: TypeAlias = Literal["style-v1"]
 
 
@@ -295,6 +297,7 @@ class RenderRequest(StrictRendererModel):
                 "professional": "standard-v2",
                 "compact": "compact-v1",
                 "student": "student-v1",
+                "modern": "modern-v1",
             }[self.presentation.template_id]
             supported = styles == default_styles
         else:
@@ -302,6 +305,7 @@ class RenderRequest(StrictRendererModel):
                 "professional": "professional-style-v1",
                 "compact": "compact-style-v1",
                 "student": "student-style-v1",
+                "modern": "modern-style-v1",
             }[self.presentation.template_id]
             supported = True
         if not supported or self.template_version != expected_version:

@@ -24,6 +24,7 @@ def main() -> None:
         "professional": "standard-v2",
         "compact": "compact-v1",
         "student": "student-v1",
+        "modern": "modern-v1",
     }
     for template_id, template_version in template_versions.items():
         output_path = OUTPUT_ROOT / template_id / "resume.tex"
