@@ -9,6 +9,7 @@ const auth = vi.hoisted(() => ({
     sign_in_available: true,
     enforcement_mode: 'observe' as const,
     resume_editor_available: true,
+    cover_letter_available: false,
   },
 }))
 const api = vi.hoisted(() => ({
@@ -101,5 +102,39 @@ describe('HomePage resume editor discovery', () => {
     api.getManualResumes.mockResolvedValue([])
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(api.getManualResumes).toHaveBeenCalledTimes(2))
+  })
+
+  it('surfaces a flag-gated toolkit to signed-out visitors', () => {
+    auth.user = null
+    auth.status.cover_letter_available = false
+    renderPage()
+
+    expect(screen.getByRole('heading', { name: 'Your resume toolkit' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Analyze a resume/ })).toHaveAttribute('href', '#analyze')
+    expect(screen.getByRole('link', { name: /Start building/ })).toHaveAttribute('href', '/login?next=%2Fresume-editor%2Fnew')
+    expect(screen.getByRole('link', { name: /Tailor a resume/ })).toHaveAttribute('href', '/login?next=%2Fresume-editor')
+    expect(screen.queryByRole('link', { name: /Write a cover letter/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Browse templates/ })).not.toBeInTheDocument()
+  })
+
+  it('reveals the cover letter tool when its rollout flag is on', () => {
+    auth.user = null
+    auth.status.cover_letter_available = true
+    try {
+      renderPage()
+      expect(screen.getByRole('link', { name: /Write a cover letter/ })).toHaveAttribute('href', '/login?next=%2Fresume-editor')
+    } finally {
+      auth.status.cover_letter_available = false
+    }
+  })
+
+  it('shows signed-in users the toolkit with direct tool links', async () => {
+    auth.user = { id: 'user-1', display_name: 'Jane Doe' }
+    renderPage()
+
+    expect(screen.getByRole('heading', { name: 'Your resume toolkit' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Start building/ })).toHaveAttribute('href', '/resume-editor/new')
+    expect(screen.getByRole('link', { name: /Review a resume/ })).toHaveAttribute('href', '/resume-editor')
+    await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalled())
   })
 })
