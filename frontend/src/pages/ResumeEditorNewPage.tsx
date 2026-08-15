@@ -3,6 +3,8 @@ import { ArrowLeft, FileText, Upload } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createManualResume, importManualResume } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import ResumeTemplateGallery from '../components/ResumeEditor/ResumeTemplateGallery'
+import type { ResumeTemplateId } from '../types'
 
 type StartMethod = 'upload' | 'scratch'
 
@@ -17,6 +19,7 @@ export default function ResumeEditorNewPage() {
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [templateId, setTemplateId] = useState<ResumeTemplateId>('professional')
 
   useEffect(() => {
     if (!user || fullName) return
@@ -80,6 +83,8 @@ export default function ResumeEditorNewPage() {
     setSourceFile(file)
   }
 
+  const templateGalleryAvailable = Boolean(status?.resume_template_gallery_available)
+
   return (
     <section className="mx-auto max-w-4xl py-4">
       <Link to="/resume-editor" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800">
@@ -120,7 +125,7 @@ export default function ResumeEditorNewPage() {
       {method === 'upload' && (
         <form className="mt-6 border border-slate-200 bg-white p-5 sm:p-6" onSubmit={(event) => {
           event.preventDefault()
-          if (sourceFile) void openCreatedResume(() => importManualResume(sourceFile))
+          if (sourceFile) void openCreatedResume(() => importManualResume(sourceFile, templateId))
         }}>
           <h2 className="text-lg font-semibold text-slate-900">Upload your current resume</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">We will use the file to prefill your resume. Review each field, especially if the original uses columns, tables, or unusual formatting.</p>
@@ -135,6 +140,12 @@ export default function ResumeEditorNewPage() {
             />
           </label>
           <p id="resume-import-help" className="mt-2 text-xs text-slate-500">PDF, DOCX, TXT, or MD. Maximum 10 MB. The original file is not retained.</p>
+          {templateGalleryAvailable && (
+            <div className="mt-6">
+              <span className="label">Choose a template</span>
+              <ResumeTemplateGallery embedded selected={templateId} onSelect={setTemplateId} />
+            </div>
+          )}
           {error && <p className="mt-4 text-sm text-rose-700" role="alert">{error}</p>}
           <button type="submit" className="btn-primary mt-5" disabled={!sourceFile || working}>
             {working ? 'Importing resume...' : 'Import and continue'}
@@ -146,7 +157,7 @@ export default function ResumeEditorNewPage() {
         <form className="mt-6 border border-slate-200 bg-white p-5 sm:p-6" onSubmit={(event) => {
           event.preventDefault()
           const candidateName = fullName.trim()
-          if (candidateName) void openCreatedResume(() => createManualResume(candidateName))
+          if (candidateName) void openCreatedResume(() => createManualResume(candidateName, templateId))
         }}>
           <h2 className="text-lg font-semibold text-slate-900">Start with your name</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">Use the name you want employers to see. You will add the rest one section at a time.</p>
@@ -161,6 +172,12 @@ export default function ResumeEditorNewPage() {
               onChange={(event) => setFullName(event.target.value)}
             />
           </label>
+          {templateGalleryAvailable && (
+            <div className="mt-6">
+              <span className="label">Choose a template</span>
+              <ResumeTemplateGallery embedded selected={templateId} onSelect={setTemplateId} />
+            </div>
+          )}
           {error && <p className="mt-4 text-sm text-rose-700" role="alert">{error}</p>}
           <button type="submit" className="btn-primary mt-5" disabled={!fullName.trim() || working}>
             {working ? 'Creating resume...' : 'Create resume and continue'}

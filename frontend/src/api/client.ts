@@ -13,6 +13,7 @@ import type {
   ResumePresentation,
   ResumeProposalDecision,
   ResumeReview,
+  ResumeTemplateId,
   StructuredResume,
 } from '../types'
 
@@ -234,18 +235,19 @@ export async function getManualResumes(): Promise<ManualResumeSummary[]> {
   }
 }
 
-export async function createManualResume(fullName: string): Promise<ResumeEditorDocument> {
+export async function createManualResume(fullName: string, templateId?: ResumeTemplateId): Promise<ResumeEditorDocument> {
   try {
-    const { data } = await api.post<ResumeEditorDocument>('/resumes', { full_name: fullName })
+    const { data } = await api.post<ResumeEditorDocument>('/resumes', { full_name: fullName, template_id: templateId })
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Could not create a blank resume.'))
   }
 }
 
-export async function importManualResume(resume: File): Promise<ResumeEditorDocument> {
+export async function importManualResume(resume: File, templateId?: ResumeTemplateId): Promise<ResumeEditorDocument> {
   const form = new FormData()
   form.append('resume', resume)
+  if (templateId) form.append('template_id', templateId)
   try {
     const { data } = await api.post<ResumeEditorDocument>('/resumes/import', form)
     return data

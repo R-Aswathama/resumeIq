@@ -6,7 +6,7 @@ import logging
 import uuid
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -30,6 +30,7 @@ from app.schemas.resume import (
     ResumeRenderRequest,
     ResumeReviewRequest,
     ResumeStyleOptions,
+    ResumeTemplateId,
     ResumeTemplateVersion,
     StructuredResume,
 )
@@ -226,6 +227,7 @@ def create_standalone_resume(
     defaults = new_resume_document_defaults(
         structured_resume,
         flexible_enabled=settings.flexible_resume_builder_enabled,
+        template_id=payload.template_id,
     )
     document = ResumeDocument(
         id=uuid.uuid4().hex,
@@ -255,6 +257,7 @@ def create_standalone_resume(
 async def import_standalone_resume(
     request: Request,
     resume: UploadFile = File(...),
+    template_id: ResumeTemplateId | None = Form(None),
     _editor_enabled: None = Depends(require_resume_editor_enabled),
     _rate_limited: None = Depends(rate_limit_analyze),
     context: CurrentAuthContext = Depends(require_current_auth_context),
@@ -265,6 +268,7 @@ async def import_standalone_resume(
     defaults = new_resume_document_defaults(
         structured_resume,
         flexible_enabled=settings.flexible_resume_builder_enabled,
+        template_id=template_id,
     )
     document = ResumeDocument(
         id=uuid.uuid4().hex,

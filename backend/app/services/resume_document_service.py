@@ -23,6 +23,7 @@ from app.schemas.resume import (
     ResumeSection,
     ResumeSectionLayout,
     ResumeSectionType,
+    ResumeTemplateId,
     ResumeTemplateVersion,
     StructuredResume,
 )
@@ -76,6 +77,7 @@ def new_resume_document_defaults(
     document: StructuredResume,
     *,
     flexible_enabled: bool,
+    template_id: ResumeTemplateId | None = None,
 ) -> NewResumeDocumentDefaults:
     if not flexible_enabled:
         return NewResumeDocumentDefaults(
@@ -83,7 +85,7 @@ def new_resume_document_defaults(
             template_version="standard-v2",
             presentation=None,
         )
-    presentation = ResumePresentation(template_id="professional")
+    presentation = ResumePresentation(template_id=template_id or "professional")
     return NewResumeDocumentDefaults(
         document=_upgrade_document_to_v2(document),
         template_version=_resolve_presentation(presentation),

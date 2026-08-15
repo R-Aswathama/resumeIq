@@ -369,6 +369,7 @@ class ResumeEditorDocument(StrictResumeModel):
 
 class ManualResumeCreateRequest(StrictResumeModel):
     full_name: ShortText
+    template_id: ResumeTemplateId | None = None
 
     @field_validator("full_name")
     @classmethod

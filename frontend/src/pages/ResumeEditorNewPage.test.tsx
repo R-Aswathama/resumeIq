@@ -14,6 +14,7 @@ const auth = vi.hoisted(() => ({
     sign_in_available: true,
     enforcement_mode: 'observe' as const,
     resume_editor_available: true,
+    resume_template_gallery_available: false,
   },
   loading: false,
   signIn: mocks.signIn,
@@ -39,6 +40,7 @@ function renderPage() {
 beforeEach(() => {
   vi.clearAllMocks()
   auth.user = { id: 'user-1', display_name: 'Jane Candidate' }
+  auth.status.resume_template_gallery_available = false
 })
 
 describe('ResumeEditorNewPage', () => {
@@ -50,8 +52,20 @@ describe('ResumeEditorNewPage', () => {
     expect(screen.getByLabelText('Full name')).toHaveValue('Jane Candidate')
     fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
 
-    await waitFor(() => expect(mocks.createManualResume).toHaveBeenCalledWith('Jane Candidate'))
+    await waitFor(() => expect(mocks.createManualResume).toHaveBeenCalledWith('Jane Candidate', 'professional'))
     expect(await screen.findByText('Resume editor')).toBeInTheDocument()
+  })
+
+  it('creates a scratch resume with the chosen template when the gallery is available', async () => {
+    auth.status.resume_template_gallery_available = true
+    mocks.createManualResume.mockResolvedValue({ resume_id: 'resume-3' })
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bold layout' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
+
+    await waitFor(() => expect(mocks.createManualResume).toHaveBeenCalledWith('Jane Candidate', 'student'))
   })
 
   it('imports an existing resume and opens it in the same editor', async () => {
@@ -63,7 +77,7 @@ describe('ResumeEditorNewPage', () => {
     fireEvent.change(screen.getByLabelText('Resume file'), { target: { files: [source] } })
     fireEvent.click(screen.getByRole('button', { name: 'Import and continue' }))
 
-    await waitFor(() => expect(mocks.importManualResume).toHaveBeenCalledWith(source))
+    await waitFor(() => expect(mocks.importManualResume).toHaveBeenCalledWith(source, 'professional'))
     expect(await screen.findByText('Resume editor')).toBeInTheDocument()
   })
 

@@ -314,6 +314,27 @@ def test_cover_letter_save_requires_rollout_flag(client, session_factory):
     assert blocked.status_code == 404
 
 
+def test_create_resume_applies_selected_template(monkeypatch, client, session_factory):
+    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+    _, owner_token, csrf_token = _create_owner_data(
+        session_factory,
+        "template-picker-owner",
+        email="template@example.test",
+    )
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    headers = _csrf_headers(csrf_token)
+
+    created = client.post(
+        "/api/resumes",
+        json={"full_name": "Template Candidate", "template_id": "compact"},
+        headers=headers,
+    )
+
+    assert created.status_code == 201, created.text
+    assert created.json()["template_version"] == "compact-v1"
+    assert created.json()["presentation"]["template_id"] == "compact"
+
+
 def test_owner_can_create_save_and_render_standalone_resume_without_report(
     monkeypatch,
     client,
