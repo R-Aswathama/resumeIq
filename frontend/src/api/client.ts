@@ -31,6 +31,7 @@ export interface AuthStatus {
   flexible_resume_builder_available?: boolean
   resume_template_gallery_available?: boolean
   resume_style_panel_available?: boolean
+  cover_letter_available?: boolean
 }
 
 export interface FeedbackSubmission {
