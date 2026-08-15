@@ -152,13 +152,15 @@ def build_latex(
             _style_preamble(styled_options, presentation.template_id) + "\n\n" + r"\begin{document}",
             1,
         )
+    family = _family(template_version)
     header = (
-        _header(document)
+        _header(document, family=family)
         if styled_options is None
         else _header(
             document,
             contact_icons=styled_options.contact_icons,
             styled=True,
+            family=family,
         )
     )
     if document.schema_version == "2":
@@ -230,11 +232,35 @@ def _flexible_sections(document: StructuredResume) -> str:
     return "\n\n".join(rendered)
 
 
+_TEMPLATE_FAMILIES = {
+    "standard-v1": "professional",
+    "standard-v2": "professional",
+    "professional-style-v1": "professional",
+    "compact-v1": "compact",
+    "compact-style-v1": "compact",
+    "student-v1": "student",
+    "student-style-v1": "student",
+    "modern-v1": "modern",
+    "modern-style-v1": "modern",
+    "minimal-v1": "minimal",
+    "minimal-style-v1": "minimal",
+    "executive-v1": "executive",
+    "executive-style-v1": "executive",
+}
+_LEFT_HEADER_FAMILIES = frozenset({"modern", "minimal"})
+_RULED_HEADER_FAMILIES = frozenset({"modern", "executive"})
+
+
+def _family(template_version: str) -> str:
+    return _TEMPLATE_FAMILIES.get(template_version, "professional")
+
+
 def _header(
     document: StructuredResume,
     *,
     contact_icons: bool = True,
     styled: bool = False,
+    family: str = "professional",
 ) -> str:
     contact = document.contact
     details: list[str] = []
@@ -256,12 +282,15 @@ def _header(
     if detail_line:
         detail_line = rf"\small {detail_line}"
     name_style = r"\Huge\bfseries" if styled else r"\Huge \scshape"
+    environment = "flushleft" if family in _LEFT_HEADER_FAMILIES else "center"
+    rule = "\n    \\\\ \\vspace{4pt}\\rule{\\linewidth}{0.4pt}" if family in _RULED_HEADER_FAMILIES else ""
     return (
-        "\\begin{center}\n"
+        f"\\begin{{{environment}}}\n"
         rf"    {{{name_style} {escape_latex(contact.full_name)}}} \\ \vspace{{4pt}}"
         "\n"
         rf"    {detail_line}"
-        "\n\\end{center}\\resumeHeaderEndSpacing"
+        f"{rule}"
+        f"\n\\end{{{environment}}}\\resumeHeaderEndSpacing"
     )
 
 

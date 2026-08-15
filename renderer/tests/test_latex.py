@@ -295,6 +295,26 @@ def test_template_families_select_application_owned_latex(
 
 
 @pytest.mark.parametrize(
+    ("template_version", "template_id", "left_aligned", "ruled"),
+    [
+        ("standard-v2", "professional", False, False),
+        ("compact-v1", "compact", False, False),
+        ("student-v1", "student", False, False),
+        ("modern-v1", "modern", True, True),
+        ("minimal-v1", "minimal", True, False),
+        ("executive-v1", "executive", False, True),
+    ],
+)
+def test_header_layout_varies_by_template_family(template_version, template_id, left_aligned, ruled):
+    document = StructuredResume.model_validate(_flexible_document())
+
+    latex = build_latex(document, template_version, ResumePresentation(template_id=template_id))
+
+    assert (r"\begin{flushleft}" in latex) is left_aligned
+    assert (r"\rule{\linewidth}" in latex) is ruled
+
+
+@pytest.mark.parametrize(
     ("template_id", "template_version"),
     [
         ("professional", "professional-style-v1"),

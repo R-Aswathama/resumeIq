@@ -20,17 +20,17 @@ const TEMPLATE_OPTIONS = [
   {
     id: 'modern',
     name: 'Modern',
-    description: 'Clean banner headings',
+    description: 'Left header, ruled',
   },
   {
     id: 'minimal',
     name: 'Minimal',
-    description: 'Understated, no rules',
+    description: 'Left header, no rules',
   },
   {
     id: 'executive',
     name: 'Executive',
-    description: 'Large, prominent headings',
+    description: 'Bold centered headings',
   },
 ] satisfies Array<{
   id: ResumeTemplateId
@@ -82,6 +82,8 @@ export function TemplatePreview({ templateId, size = 'lg' }: { templateId: Resum
   const modern = templateId === 'modern'
   const minimal = templateId === 'minimal'
   const executive = templateId === 'executive'
+  const leftHeader = minimal || modern
+  const ruledHeader = modern || executive
   const thickHeading = bold || executive
   const lg = size === 'lg'
   const bodyRows = compact ? 4 : thickHeading ? 2 : 3
@@ -111,10 +113,11 @@ export function TemplatePreview({ templateId, size = 'lg' }: { templateId: Resum
       className={`block shrink-0 overflow-hidden rounded-sm border border-slate-300 bg-white shadow-sm ${lg ? 'h-24 w-[4.5rem] p-1.5' : 'h-11 w-8 p-1'}`}
       aria-hidden="true"
     >
-      <span className={`block ${name}`} />
-      <span className={`mt-0.5 block rounded-[1px] bg-slate-300 ${line} ${lg ? 'w-11' : 'w-6'}`} />
-      {section(modern ? 'w-full' : executive ? (lg ? 'w-8' : 'w-5') : lg ? 'w-6' : 'w-4', lg ? 'w-9' : 'w-6')}
-      {section(modern ? 'w-full' : executive ? (lg ? 'w-7' : 'w-4') : lg ? 'w-5' : 'w-3.5', lg ? 'w-8' : 'w-5')}
+      <span className={`block ${name} ${leftHeader ? '' : 'mx-auto'}`} />
+      <span className={`mt-0.5 block rounded-[1px] bg-slate-300 ${line} ${lg ? 'w-11' : 'w-6'} ${leftHeader ? '' : 'mx-auto'}`} />
+      {ruledHeader && <span className={`mt-1 block w-full rounded-[1px] bg-slate-300 ${line}`} />}
+      {section(executive ? (lg ? 'w-8' : 'w-5') : lg ? 'w-6' : 'w-4', lg ? 'w-9' : 'w-6')}
+      {section(executive ? (lg ? 'w-7' : 'w-4') : lg ? 'w-5' : 'w-3.5', lg ? 'w-8' : 'w-5')}
     </span>
   )
 }
