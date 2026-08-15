@@ -1,8 +1,8 @@
-import { ChevronDown, Palette } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import type { ResumePresentation } from '../../types'
 import ResumeStylePanel from './ResumeStylePanel'
-import ResumeTemplateGallery from './ResumeTemplateGallery'
+import ResumeTemplateGallery, { TemplatePreview } from './ResumeTemplateGallery'
 
 const LAYOUT_LABELS: Record<ResumePresentation['template_id'], string> = {
   professional: 'Classic',
@@ -52,9 +52,9 @@ export default function ResumeDesignPanel({
         onClick={() => setOpen((current) => !current)}
         className="flex min-h-14 min-w-0 w-full items-center gap-3 py-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2"
       >
-        <Palette className="h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" />
+        <TemplatePreview templateId={presentation.template_id} size="sm" />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-slate-900">Design</span>
+          <span className="block text-sm font-semibold text-slate-900">Template &amp; design</span>
           <span className="mt-0.5 block truncate text-xs text-slate-600">{summary}</span>
         </span>
         <span className="shrink-0 text-sm font-semibold text-brand-700">{open ? 'Close' : 'Change'}</span>
