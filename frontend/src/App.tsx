@@ -39,7 +39,7 @@ function AppLayout() {
   return (
     <div className="flex min-h-screen flex-col">
       <Nav />
-      <main className={`mx-auto w-full flex-1 px-4 py-8 ${isResumeEditorPage ? 'max-w-[1500px]' : 'max-w-6xl'}`}>
+      <main className={`mx-auto w-full flex-1 py-8 ${isResumeEditorPage ? 'max-w-[1920px] px-4 sm:px-6 lg:px-8' : 'max-w-6xl px-4'}`}>
         <Suspense
           fallback={
             <div className="grid place-items-center py-24">
