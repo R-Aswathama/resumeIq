@@ -649,7 +649,7 @@ export default function ResumeEditorPage() {
       </div>
 
       <div data-testid="resume-editor-columns" className={`grid min-w-0 gap-5 ${sidebarCollapsed ? 'min-[1280px]:grid-cols-[4rem_minmax(26rem,1fr)_minmax(26rem,1fr)]' : 'min-[1280px]:grid-cols-[14rem_minmax(26rem,1fr)_minmax(26rem,1fr)]'}`}>
-        <aside data-testid="resume-section-nav" className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-3 min-[1280px]:grid`}>
+        <aside data-testid="resume-section-nav" className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-3 min-[1280px]:grid min-[1280px]:sticky min-[1280px]:top-20`}>
           <div className={`flex items-center justify-between gap-4 text-sm min-[1280px]:border min-[1280px]:border-slate-200 min-[1280px]:bg-white min-[1280px]:p-4 ${sidebarCollapsed ? 'min-[1280px]:flex min-[1280px]:justify-center' : 'min-[1280px]:block'}`}>
             <div className={sidebarCollapsed ? 'min-[1280px]:hidden' : ''}>
               <span className="font-semibold text-slate-900">Guided resume setup</span>
