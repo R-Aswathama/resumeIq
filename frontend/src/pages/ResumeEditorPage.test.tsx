@@ -217,6 +217,33 @@ describe('ResumeEditorPage', () => {
     expect(download).toBeEnabled()
   })
 
+  it('shows a downloading state on the button while the PDF renders', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    let resolveDownload!: (value: { blob: Blob; pageCount: number; warning: null; filename: string }) => void
+    mocks.downloadResumePdf.mockImplementation(
+      () => new Promise((resolve) => {
+        resolveDownload = resolve
+      }),
+    )
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
+
+    const downloading = await screen.findByRole('button', { name: /Downloading/i })
+    expect(downloading).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Download PDF' })).not.toBeInTheDocument()
+
+    resolveDownload({
+      blob: new Blob(['%PDF-test'], { type: 'application/pdf' }),
+      pageCount: 1,
+      warning: null,
+      filename: 'Jane Doe.pdf',
+    })
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Download PDF' })).toBeEnabled())
+  })
+
   it('normalizes a bare contact link when the field loses focus', async () => {
     const resume = document()
     resume.contact.links = [
