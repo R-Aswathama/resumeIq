@@ -670,25 +670,36 @@ export default function ResumeEditorPage() {
               const suggestionCount = tab.id === 'sections' ? 0 : sectionSuggestionCounts[tab.id] ?? 0
               const Icon = TAB_ICONS[tab.id]
               return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
-                  title={sidebarCollapsed ? tab.label : (suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined)}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm font-medium min-[1280px]:w-full min-[1280px]:whitespace-normal min-[1280px]:bg-white ${sidebarCollapsed ? 'min-[1280px]:justify-center' : 'min-[1280px]:justify-between'} ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700 min-[1280px]:border-b-0 min-[1280px]:border-l-2 min-[1280px]:border-l-brand-600 min-[1280px]:bg-brand-50' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                  <span className="relative inline-flex">
-                    <Icon className="hidden h-5 w-5 shrink-0 min-[1280px]:block" aria-hidden="true" />
-                    {sidebarCollapsed && suggestionCount > 0 && (
-                      <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 hidden h-2 w-2 rounded-full bg-amber-500 min-[1280px]:block" />
+                <div key={tab.id} className="group relative min-[1280px]:w-full">
+                  <button
+                    type="button"
+                    aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
+                    title={suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex min-h-11 w-full items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm font-medium min-[1280px]:whitespace-normal min-[1280px]:bg-white ${sidebarCollapsed ? 'min-[1280px]:justify-center' : 'min-[1280px]:justify-between'} ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700 min-[1280px]:border-b-0 min-[1280px]:border-l-2 min-[1280px]:border-l-brand-600 min-[1280px]:bg-brand-50' : 'text-slate-500 hover:text-slate-800'}`}
+                  >
+                    <span className="relative inline-flex">
+                      <Icon className="hidden h-5 w-5 shrink-0 min-[1280px]:block" aria-hidden="true" />
+                      {sidebarCollapsed && suggestionCount > 0 && (
+                        <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 hidden h-2 w-2 rounded-full bg-amber-500 min-[1280px]:block" />
+                      )}
+                    </span>
+                    <span className={sidebarCollapsed ? 'min-[1280px]:hidden' : ''}>{tab.label}</span>
+                    {!sidebarCollapsed && suggestionCount > 0 && (
+                      <span aria-hidden="true" className="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900 min-[1280px]:inline-block">{suggestionCount}</span>
                     )}
-                  </span>
-                  <span className={sidebarCollapsed ? 'min-[1280px]:hidden' : ''}>{tab.label}</span>
-                  {!sidebarCollapsed && suggestionCount > 0 && (
-                    <span aria-hidden="true" className="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900 min-[1280px]:inline-block">{suggestionCount}</span>
+                  </button>
+                  {sidebarCollapsed && (
+                    <span
+                      role="tooltip"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-full top-1/2 z-10 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 min-[1280px]:block"
+                    >
+                      <span aria-hidden="true" className="absolute left-0 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-slate-900" />
+                      {tab.label}
+                    </span>
                   )}
-                </button>
+                </div>
               )
             })}
           </nav>

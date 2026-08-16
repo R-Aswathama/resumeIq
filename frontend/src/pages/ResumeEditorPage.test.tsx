@@ -413,6 +413,7 @@ describe('ResumeEditorPage', () => {
     expect(window.localStorage.getItem('resume-editor-sidebar-collapsed')).toBe('1')
     const expand = screen.getByRole('button', { name: 'Expand section navigation' })
     expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Contact' })).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getAllByRole('tooltip', { hidden: true }).map((node) => node.textContent)).toContain('Contact')
 
     fireEvent.click(expand)
     expect(columns).toHaveClass('min-[1280px]:grid-cols-[14rem_minmax(26rem,1fr)_minmax(26rem,1fr)]')
