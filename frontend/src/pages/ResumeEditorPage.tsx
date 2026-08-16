@@ -105,8 +105,8 @@ export default function ResumeEditorPage() {
   const [error, setError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [upgradeStatus, setUpgradeStatus] = useState<'idle' | 'upgrading'>('idle')
-  const [attested, setAttested] = useState(false)
   const [downloaded, setDownloaded] = useState(false)
+  const [downloading, setDownloading] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [previewStatus, setPreviewStatus] = useState<'idle' | 'updating' | 'current' | 'error'>('idle')
   const [previewError, setPreviewError] = useState<string | null>(null)
@@ -352,13 +352,14 @@ export default function ResumeEditorPage() {
   }
 
   async function download() {
-    if (!id || !draft || !attested) return
+    if (!id || !draft || downloading) return
     const prepared = prepareResumeForSubmission(draft)
     if (!prepared.document) {
       showDraftIssue(prepared.issue)
       return
     }
     setError(null)
+    setDownloading(true)
     try {
       const generatePdf = standalone ? downloadManualResumePdf : downloadResumePdf
       const result = await generatePdf(id, prepared.document, decisions, editor?.presentation)
@@ -371,6 +372,8 @@ export default function ResumeEditorPage() {
       setDownloaded(true)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not download the PDF.')
+    } finally {
+      setDownloading(false)
     }
   }
 
@@ -466,7 +469,6 @@ export default function ResumeEditorPage() {
     setError(null)
     setSaveStatus('idle')
     setDownloaded(false)
-    setAttested(false)
   }
 
   function changeTemplate(templateId: ResumePresentation['template_id']) {
@@ -479,7 +481,6 @@ export default function ResumeEditorPage() {
     setError(null)
     setSaveStatus('idle')
     setDownloaded(false)
-    setAttested(false)
   }
 
   async function enableFlexibleEditing() {
@@ -537,8 +538,15 @@ export default function ResumeEditorPage() {
           <button type="button" onClick={() => void save()} disabled={!dirty || saveStatus === 'saving'} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
             {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
           </button>
-          <button type="button" onClick={() => void download()} disabled={!attested} className="btn-primary min-h-11 px-4 py-2 text-sm">
-            Download PDF
+          <button type="button" onClick={() => void download()} disabled={downloading} aria-busy={downloading} className="btn-primary min-h-11 px-4 py-2 text-sm">
+            {downloading ? (
+              <>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />
+                Downloading...
+              </>
+            ) : (
+              'Download PDF'
+            )}
           </button>
         </div>
       </header>
@@ -691,14 +699,6 @@ export default function ResumeEditorPage() {
               )}
             </div>
           </div>
-          <label className="flex items-start gap-3 border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
-            <input type="checkbox" className="mt-1 h-4 w-4" checked={attested} onChange={(event) => setAttested(event.target.checked)} />
-            <span>
-              {standalone
-                ? 'Before downloading, I confirm that this resume accurately reflects my real experience.'
-                : 'Before downloading, I confirm that the resume content and every applied claim are accurate and based on my real experience.'}
-            </span>
-          </label>
         </section>
       </div>
     </div>

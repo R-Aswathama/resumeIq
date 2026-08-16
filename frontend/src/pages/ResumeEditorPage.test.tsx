@@ -181,7 +181,7 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByRole('heading', { name: 'Your cover letter' })).toBeInTheDocument()
   })
 
-  it('saves drafts without download confirmation and keeps PDF download gated', async () => {
+  it('saves drafts and allows PDF download without confirmation', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     mocks.saveResumeDocument.mockImplementation(
       async (_reportId, savedDocument, decisions) => editor({
@@ -197,11 +197,11 @@ describe('ResumeEditorPage', () => {
     const save = screen.getByRole('button', { name: 'Save to account' })
     const download = screen.getByRole('button', { name: 'Download PDF' })
     expect(save).toBeDisabled()
-    expect(download).toBeDisabled()
+    expect(download).toBeEnabled()
 
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Q. Doe' } })
     expect(save).toBeEnabled()
-    expect(download).toBeDisabled()
+    expect(download).toBeEnabled()
     fireEvent.click(save)
 
     await waitFor(() => expect(mocks.saveResumeDocument).toHaveBeenCalledOnce())
@@ -213,10 +213,35 @@ describe('ResumeEditorPage', () => {
       undefined,
     )
 
-    fireEvent.click(screen.getByLabelText(/Before downloading, I confirm/i))
-    expect(download).toBeEnabled()
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane R. Doe' } })
-    expect(download).toBeDisabled()
+    expect(download).toBeEnabled()
+  })
+
+  it('shows a downloading state on the button while the PDF renders', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    let resolveDownload!: (value: { blob: Blob; pageCount: number; warning: null; filename: string }) => void
+    mocks.downloadResumePdf.mockImplementation(
+      () => new Promise((resolve) => {
+        resolveDownload = resolve
+      }),
+    )
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
+
+    const downloading = await screen.findByRole('button', { name: /Downloading/i })
+    expect(downloading).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Download PDF' })).not.toBeInTheDocument()
+
+    resolveDownload({
+      blob: new Blob(['%PDF-test'], { type: 'application/pdf' }),
+      pageCount: 1,
+      warning: null,
+      filename: 'Jane Doe.pdf',
+    })
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Download PDF' })).toBeEnabled())
   })
 
   it('normalizes a bare contact link when the field loses focus', async () => {
@@ -809,7 +834,6 @@ describe('ResumeEditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Summary' }))
     expect(screen.queryByRole('heading', { name: 'Suggestions for this section' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
-    fireEvent.click(screen.getByLabelText(/Before downloading, I confirm/i))
     fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
 
     await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledWith(
