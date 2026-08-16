@@ -181,7 +181,7 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByRole('heading', { name: 'Your cover letter' })).toBeInTheDocument()
   })
 
-  it('saves drafts without download confirmation and keeps PDF download gated', async () => {
+  it('saves drafts and allows PDF download without confirmation', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     mocks.saveResumeDocument.mockImplementation(
       async (_reportId, savedDocument, decisions) => editor({
@@ -197,11 +197,11 @@ describe('ResumeEditorPage', () => {
     const save = screen.getByRole('button', { name: 'Save to account' })
     const download = screen.getByRole('button', { name: 'Download PDF' })
     expect(save).toBeDisabled()
-    expect(download).toBeDisabled()
+    expect(download).toBeEnabled()
 
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Q. Doe' } })
     expect(save).toBeEnabled()
-    expect(download).toBeDisabled()
+    expect(download).toBeEnabled()
     fireEvent.click(save)
 
     await waitFor(() => expect(mocks.saveResumeDocument).toHaveBeenCalledOnce())
@@ -213,10 +213,8 @@ describe('ResumeEditorPage', () => {
       undefined,
     )
 
-    fireEvent.click(screen.getByLabelText(/Before downloading, I confirm/i))
-    expect(download).toBeEnabled()
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane R. Doe' } })
-    expect(download).toBeDisabled()
+    expect(download).toBeEnabled()
   })
 
   it('normalizes a bare contact link when the field loses focus', async () => {
@@ -809,7 +807,6 @@ describe('ResumeEditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Summary' }))
     expect(screen.queryByRole('heading', { name: 'Suggestions for this section' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
-    fireEvent.click(screen.getByLabelText(/Before downloading, I confirm/i))
     fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
 
     await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledWith(

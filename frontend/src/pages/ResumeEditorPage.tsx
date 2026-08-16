@@ -105,7 +105,6 @@ export default function ResumeEditorPage() {
   const [error, setError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [upgradeStatus, setUpgradeStatus] = useState<'idle' | 'upgrading'>('idle')
-  const [attested, setAttested] = useState(false)
   const [downloaded, setDownloaded] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [previewStatus, setPreviewStatus] = useState<'idle' | 'updating' | 'current' | 'error'>('idle')
@@ -352,7 +351,7 @@ export default function ResumeEditorPage() {
   }
 
   async function download() {
-    if (!id || !draft || !attested) return
+    if (!id || !draft) return
     const prepared = prepareResumeForSubmission(draft)
     if (!prepared.document) {
       showDraftIssue(prepared.issue)
@@ -466,7 +465,6 @@ export default function ResumeEditorPage() {
     setError(null)
     setSaveStatus('idle')
     setDownloaded(false)
-    setAttested(false)
   }
 
   function changeTemplate(templateId: ResumePresentation['template_id']) {
@@ -479,7 +477,6 @@ export default function ResumeEditorPage() {
     setError(null)
     setSaveStatus('idle')
     setDownloaded(false)
-    setAttested(false)
   }
 
   async function enableFlexibleEditing() {
@@ -537,7 +534,7 @@ export default function ResumeEditorPage() {
           <button type="button" onClick={() => void save()} disabled={!dirty || saveStatus === 'saving'} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
             {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
           </button>
-          <button type="button" onClick={() => void download()} disabled={!attested} className="btn-primary min-h-11 px-4 py-2 text-sm">
+          <button type="button" onClick={() => void download()} className="btn-primary min-h-11 px-4 py-2 text-sm">
             Download PDF
           </button>
         </div>
@@ -691,14 +688,6 @@ export default function ResumeEditorPage() {
               )}
             </div>
           </div>
-          <label className="flex items-start gap-3 border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
-            <input type="checkbox" className="mt-1 h-4 w-4" checked={attested} onChange={(event) => setAttested(event.target.checked)} />
-            <span>
-              {standalone
-                ? 'Before downloading, I confirm that this resume accurately reflects my real experience.'
-                : 'Before downloading, I confirm that the resume content and every applied claim are accurate and based on my real experience.'}
-            </span>
-          </label>
         </section>
       </div>
     </div>
