@@ -391,8 +391,8 @@ describe('ResumeEditorPage', () => {
     expect(viewTabs).not.toHaveClass('lg:hidden')
 
     const columns = screen.getByTestId('resume-editor-columns')
-    expect(columns).toHaveClass('min-[1280px]:grid-cols-[14rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]')
-    expect(columns).not.toHaveClass('lg:grid-cols-[14rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]')
+    expect(columns).toHaveClass('min-[1280px]:grid-cols-[14rem_minmax(26rem,1fr)_minmax(26rem,1fr)]')
+    expect(columns).not.toHaveClass('lg:grid-cols-[14rem_minmax(26rem,1fr)_minmax(26rem,1fr)]')
     expect(screen.getByTestId('resume-section-nav')).toHaveClass('min-[1280px]:grid')
     expect(screen.getByTestId('resume-edit-pane')).toHaveClass('min-[1280px]:grid')
     expect(screen.getByTestId('resume-preview-pane')).toHaveClass('min-[1280px]:block')
@@ -404,18 +404,18 @@ describe('ResumeEditorPage', () => {
 
     expect(await screen.findByText('Guided resume setup')).toBeInTheDocument()
     const columns = screen.getByTestId('resume-editor-columns')
-    expect(columns).toHaveClass('min-[1280px]:grid-cols-[14rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]')
+    expect(columns).toHaveClass('min-[1280px]:grid-cols-[14rem_minmax(26rem,1fr)_minmax(26rem,1fr)]')
 
     const collapse = screen.getByRole('button', { name: 'Collapse section navigation' })
     fireEvent.click(collapse)
 
-    expect(columns).toHaveClass('min-[1280px]:grid-cols-[4rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]')
+    expect(columns).toHaveClass('min-[1280px]:grid-cols-[4rem_minmax(26rem,1fr)_minmax(26rem,1fr)]')
     expect(window.localStorage.getItem('resume-editor-sidebar-collapsed')).toBe('1')
     const expand = screen.getByRole('button', { name: 'Expand section navigation' })
     expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Contact' })).toBeInTheDocument()
 
     fireEvent.click(expand)
-    expect(columns).toHaveClass('min-[1280px]:grid-cols-[14rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]')
+    expect(columns).toHaveClass('min-[1280px]:grid-cols-[14rem_minmax(26rem,1fr)_minmax(26rem,1fr)]')
     expect(window.localStorage.getItem('resume-editor-sidebar-collapsed')).toBe('0')
   })
 

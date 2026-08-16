@@ -648,7 +648,7 @@ export default function ResumeEditorPage() {
         {(['edit', 'preview'] as const).map((view) => <button key={view} type="button" role="tab" aria-selected={mobileView === view} onClick={() => setMobileView(view)} className={`min-h-11 flex-1 px-4 py-2 text-sm font-semibold capitalize ${mobileView === view ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500'}`}>{view}</button>)}
       </div>
 
-      <div data-testid="resume-editor-columns" className={`grid min-w-0 gap-5 min-[1280px]:items-start ${sidebarCollapsed ? 'min-[1280px]:grid-cols-[4rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]' : 'min-[1280px]:grid-cols-[14rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]'}`}>
+      <div data-testid="resume-editor-columns" className={`grid min-w-0 gap-5 min-[1280px]:items-start ${sidebarCollapsed ? 'min-[1280px]:grid-cols-[4rem_minmax(26rem,1fr)_minmax(26rem,1fr)]' : 'min-[1280px]:grid-cols-[14rem_minmax(26rem,1fr)_minmax(26rem,1fr)]'}`}>
         <aside data-testid="resume-section-nav" className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-3 min-[1280px]:grid`}>
           <div className={`flex items-center justify-between gap-4 text-sm min-[1280px]:border min-[1280px]:border-slate-200 min-[1280px]:bg-white min-[1280px]:p-4 ${sidebarCollapsed ? 'min-[1280px]:flex min-[1280px]:justify-center' : 'min-[1280px]:block'}`}>
             <div className={sidebarCollapsed ? 'min-[1280px]:hidden' : ''}>
