@@ -608,28 +608,17 @@ export default function ResumeEditorPage() {
         />
       )}
 
-      <div className="flex gap-1 border-b border-slate-200 min-[1080px]:hidden" role="tablist" aria-label="Editor view">
+      <div className="flex gap-1 border-b border-slate-200 min-[1280px]:hidden" role="tablist" aria-label="Editor view">
         {(['edit', 'preview'] as const).map((view) => <button key={view} type="button" role="tab" aria-selected={mobileView === view} onClick={() => setMobileView(view)} className={`min-h-11 flex-1 px-4 py-2 text-sm font-semibold capitalize ${mobileView === view ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500'}`}>{view}</button>)}
       </div>
 
-      <div data-testid="resume-editor-columns" className="grid min-w-0 gap-5 min-[1080px]:grid-cols-[minmax(30rem,0.9fr)_minmax(34rem,1.1fr)]">
-        <div data-testid="resume-preview-pane" className={`${mobileView === 'preview' ? 'block' : 'hidden'} min-w-0 min-[1080px]:block`}>
-          <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
-        </div>
-        <section data-testid="resume-edit-pane" className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-5 min-[1080px]:grid`}>
-          {templateGalleryEnabled && editor.presentation && (
-            <ResumeDesignPanel
-              presentation={editor.presentation}
-              stylePanelEnabled={stylePanelEnabled}
-              onSelectLayout={changeTemplate}
-              onChange={changePresentation}
-            />
-          )}
-          <div className="flex items-center justify-between gap-4 text-sm">
+      <div data-testid="resume-editor-columns" className="grid min-w-0 gap-5 min-[1280px]:grid-cols-[14rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)] min-[1280px]:items-start">
+        <aside data-testid="resume-section-nav" className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-3 min-[1280px]:grid`}>
+          <div className="flex items-center justify-between gap-4 text-sm min-[1280px]:block min-[1280px]:border min-[1280px]:border-slate-200 min-[1280px]:bg-white min-[1280px]:p-4">
             <span className="font-semibold text-slate-900">Guided resume setup</span>
-            <span className="text-slate-500">Step {activeTabIndex + 1} of {tabs.length}</span>
+            <span className="text-slate-500 min-[1280px]:mt-1 min-[1280px]:block min-[1280px]:text-xs">Step {activeTabIndex + 1} of {tabs.length}</span>
           </div>
-          <nav className="flex overflow-x-auto border-b border-slate-200 bg-white" aria-label="Resume sections">
+          <nav className="flex overflow-x-auto border-b border-slate-200 bg-white min-[1280px]:flex-col min-[1280px]:divide-y min-[1280px]:divide-slate-200 min-[1280px]:overflow-visible min-[1280px]:border min-[1280px]:border-slate-200" aria-label="Resume sections">
             {tabs.map((tab) => {
               const suggestionCount = tab.id === 'sections' ? 0 : sectionSuggestionCounts[tab.id] ?? 0
               return (
@@ -639,7 +628,7 @@ export default function ResumeEditorPage() {
                   aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
                   title={suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm font-medium ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500 hover:text-slate-800'}`}
+                  className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm font-medium min-[1280px]:w-full min-[1280px]:justify-between min-[1280px]:whitespace-normal min-[1280px]:bg-white ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700 min-[1280px]:border-b-0 min-[1280px]:border-l-2 min-[1280px]:border-l-brand-600 min-[1280px]:bg-brand-50' : 'text-slate-500 hover:text-slate-800'}`}
                 >
                   <span>{tab.label}</span>
                   {suggestionCount > 0 && (
@@ -649,6 +638,16 @@ export default function ResumeEditorPage() {
               )
             })}
           </nav>
+        </aside>
+        <section data-testid="resume-edit-pane" className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-5 min-[1280px]:grid`}>
+          {templateGalleryEnabled && editor.presentation && (
+            <ResumeDesignPanel
+              presentation={editor.presentation}
+              stylePanelEnabled={stylePanelEnabled}
+              onSelectLayout={changeTemplate}
+              onChange={changePresentation}
+            />
+          )}
           <div className="grid gap-6 border border-slate-200 bg-white p-5 sm:p-6">
             <div className="border-b border-slate-200 pb-5">
               <p className="text-sm leading-6 text-slate-700">{SECTION_GUIDANCE[activeTab].description}</p>
@@ -700,6 +699,9 @@ export default function ResumeEditorPage() {
             </div>
           </div>
         </section>
+        <div data-testid="resume-preview-pane" className={`${mobileView === 'preview' ? 'block' : 'hidden'} min-w-0 min-[1280px]:block`}>
+          <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
+        </div>
       </div>
     </div>
   )

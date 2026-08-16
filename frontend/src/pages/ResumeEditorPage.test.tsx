@@ -382,19 +382,20 @@ describe('ResumeEditorPage', () => {
     expect(screen.getByRole('button', { name: 'Next: Experience' })).toBeInTheDocument()
   })
 
-  it('keeps the segmented editor layout until both desktop columns fit', async () => {
+  it('keeps the segmented editor layout until all three desktop columns fit', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
 
     const viewTabs = await screen.findByRole('tablist', { name: 'Editor view' })
-    expect(viewTabs).toHaveClass('min-[1080px]:hidden')
+    expect(viewTabs).toHaveClass('min-[1280px]:hidden')
     expect(viewTabs).not.toHaveClass('lg:hidden')
 
     const columns = screen.getByTestId('resume-editor-columns')
-    expect(columns).toHaveClass('min-[1080px]:grid-cols-[minmax(30rem,0.9fr)_minmax(34rem,1.1fr)]')
-    expect(columns).not.toHaveClass('lg:grid-cols-[minmax(30rem,0.9fr)_minmax(34rem,1.1fr)]')
-    expect(screen.getByTestId('resume-preview-pane')).toHaveClass('min-[1080px]:block')
-    expect(screen.getByTestId('resume-edit-pane')).toHaveClass('min-[1080px]:grid')
+    expect(columns).toHaveClass('min-[1280px]:grid-cols-[14rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]')
+    expect(columns).not.toHaveClass('lg:grid-cols-[14rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]')
+    expect(screen.getByTestId('resume-section-nav')).toHaveClass('min-[1280px]:grid')
+    expect(screen.getByTestId('resume-edit-pane')).toHaveClass('min-[1280px]:grid')
+    expect(screen.getByTestId('resume-preview-pane')).toHaveClass('min-[1280px]:block')
   })
 
   it('explicitly upgrades a legacy resume before exposing flexible editing', async () => {
