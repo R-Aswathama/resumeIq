@@ -398,6 +398,27 @@ describe('ResumeEditorPage', () => {
     expect(screen.getByTestId('resume-preview-pane')).toHaveClass('min-[1280px]:block')
   })
 
+  it('collapses the section sidebar to icons only and remembers the preference', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    renderPage()
+
+    expect(await screen.findByText('Guided resume setup')).toBeInTheDocument()
+    const columns = screen.getByTestId('resume-editor-columns')
+    expect(columns).toHaveClass('min-[1280px]:grid-cols-[14rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]')
+
+    const collapse = screen.getByRole('button', { name: 'Collapse section navigation' })
+    fireEvent.click(collapse)
+
+    expect(columns).toHaveClass('min-[1280px]:grid-cols-[4rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]')
+    expect(window.localStorage.getItem('resume-editor-sidebar-collapsed')).toBe('1')
+    const expand = screen.getByRole('button', { name: 'Expand section navigation' })
+    expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Contact' })).toBeInTheDocument()
+
+    fireEvent.click(expand)
+    expect(columns).toHaveClass('min-[1280px]:grid-cols-[14rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]')
+    expect(window.localStorage.getItem('resume-editor-sidebar-collapsed')).toBe('0')
+  })
+
   it('explicitly upgrades a legacy resume before exposing flexible editing', async () => {
     auth.status.flexible_resume_builder_available = true
     const flexible = document()

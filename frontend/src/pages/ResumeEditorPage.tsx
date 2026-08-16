@@ -1,6 +1,22 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2 } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Award,
+  Briefcase,
+  CheckCircle2,
+  FileText,
+  FolderKanban,
+  GraduationCap,
+  LayoutGrid,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sparkles,
+  User,
+} from 'lucide-react'
 import { Link, useMatch, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -55,6 +71,19 @@ const BASE_TABS: Array<{ id: BuiltInEditorTab; label: string }> = [
   { id: 'summary', label: 'Summary' },
 ]
 
+const TAB_ICONS: Record<EditorTab, typeof User> = {
+  contact: User,
+  education: GraduationCap,
+  experience: Briefcase,
+  projects: FolderKanban,
+  skills: Sparkles,
+  achievements: Award,
+  summary: FileText,
+  sections: LayoutGrid,
+}
+
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'resume-editor-sidebar-collapsed'
+
 const SECTION_GUIDANCE: Record<EditorTab, { description: string; example: string }> = {
   contact: {
     description: 'Add the details a recruiter can use to identify and contact you. A city or region is enough; do not include a full street address.',
@@ -107,6 +136,9 @@ export default function ResumeEditorPage() {
   const [upgradeStatus, setUpgradeStatus] = useState<'idle' | 'upgrading'>('idle')
   const [downloaded, setDownloaded] = useState(false)
   const [downloading, setDownloading] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === '1',
+  )
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [previewStatus, setPreviewStatus] = useState<'idle' | 'updating' | 'current' | 'error'>('idle')
   const [previewError, setPreviewError] = useState<string | null>(null)
@@ -169,6 +201,10 @@ export default function ResumeEditorPage() {
       console.warn('Could not load pre-loaded guidance:', e)
     }
   }, [draft])
+
+  useEffect(() => {
+    window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, sidebarCollapsed ? '1' : '0')
+  }, [sidebarCollapsed])
 
   useEffect(() => {
     if (!id || !draft || !editor || editor.status !== 'ready') return
@@ -612,27 +648,45 @@ export default function ResumeEditorPage() {
         {(['edit', 'preview'] as const).map((view) => <button key={view} type="button" role="tab" aria-selected={mobileView === view} onClick={() => setMobileView(view)} className={`min-h-11 flex-1 px-4 py-2 text-sm font-semibold capitalize ${mobileView === view ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500'}`}>{view}</button>)}
       </div>
 
-      <div data-testid="resume-editor-columns" className="grid min-w-0 gap-5 min-[1280px]:grid-cols-[14rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)] min-[1280px]:items-start">
+      <div data-testid="resume-editor-columns" className={`grid min-w-0 gap-5 min-[1280px]:items-start ${sidebarCollapsed ? 'min-[1280px]:grid-cols-[4rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]' : 'min-[1280px]:grid-cols-[14rem_minmax(24rem,1fr)_minmax(34rem,1.3fr)]'}`}>
         <aside data-testid="resume-section-nav" className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-3 min-[1280px]:grid`}>
-          <div className="flex items-center justify-between gap-4 text-sm min-[1280px]:block min-[1280px]:border min-[1280px]:border-slate-200 min-[1280px]:bg-white min-[1280px]:p-4">
-            <span className="font-semibold text-slate-900">Guided resume setup</span>
-            <span className="text-slate-500 min-[1280px]:mt-1 min-[1280px]:block min-[1280px]:text-xs">Step {activeTabIndex + 1} of {tabs.length}</span>
+          <div className={`flex items-center justify-between gap-4 text-sm min-[1280px]:border min-[1280px]:border-slate-200 min-[1280px]:bg-white min-[1280px]:p-4 ${sidebarCollapsed ? 'min-[1280px]:flex min-[1280px]:justify-center' : 'min-[1280px]:block'}`}>
+            <div className={sidebarCollapsed ? 'min-[1280px]:hidden' : ''}>
+              <span className="font-semibold text-slate-900">Guided resume setup</span>
+              <span className="text-slate-500 min-[1280px]:mt-1 min-[1280px]:block min-[1280px]:text-xs">Step {activeTabIndex + 1} of {tabs.length}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((value) => !value)}
+              title={sidebarCollapsed ? 'Expand section navigation' : 'Collapse section navigation'}
+              aria-label={sidebarCollapsed ? 'Expand section navigation' : 'Collapse section navigation'}
+              className="hidden min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 min-[1280px]:inline-flex"
+            >
+              {sidebarCollapsed ? <PanelLeftOpen className="h-5 w-5" aria-hidden="true" /> : <PanelLeftClose className="h-5 w-5" aria-hidden="true" />}
+            </button>
           </div>
           <nav className="flex overflow-x-auto border-b border-slate-200 bg-white min-[1280px]:flex-col min-[1280px]:divide-y min-[1280px]:divide-slate-200 min-[1280px]:overflow-visible min-[1280px]:border min-[1280px]:border-slate-200" aria-label="Resume sections">
             {tabs.map((tab) => {
               const suggestionCount = tab.id === 'sections' ? 0 : sectionSuggestionCounts[tab.id] ?? 0
+              const Icon = TAB_ICONS[tab.id]
               return (
                 <button
                   key={tab.id}
                   type="button"
                   aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
-                  title={suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
+                  title={sidebarCollapsed ? tab.label : (suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined)}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm font-medium min-[1280px]:w-full min-[1280px]:justify-between min-[1280px]:whitespace-normal min-[1280px]:bg-white ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700 min-[1280px]:border-b-0 min-[1280px]:border-l-2 min-[1280px]:border-l-brand-600 min-[1280px]:bg-brand-50' : 'text-slate-500 hover:text-slate-800'}`}
+                  className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm font-medium min-[1280px]:w-full min-[1280px]:whitespace-normal min-[1280px]:bg-white ${sidebarCollapsed ? 'min-[1280px]:justify-center' : 'min-[1280px]:justify-between'} ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700 min-[1280px]:border-b-0 min-[1280px]:border-l-2 min-[1280px]:border-l-brand-600 min-[1280px]:bg-brand-50' : 'text-slate-500 hover:text-slate-800'}`}
                 >
-                  <span>{tab.label}</span>
-                  {suggestionCount > 0 && (
-                    <span aria-hidden="true" className="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">{suggestionCount}</span>
+                  <span className="relative inline-flex">
+                    <Icon className="hidden h-5 w-5 shrink-0 min-[1280px]:block" aria-hidden="true" />
+                    {sidebarCollapsed && suggestionCount > 0 && (
+                      <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 hidden h-2 w-2 rounded-full bg-amber-500 min-[1280px]:block" />
+                    )}
+                  </span>
+                  <span className={sidebarCollapsed ? 'min-[1280px]:hidden' : ''}>{tab.label}</span>
+                  {!sidebarCollapsed && suggestionCount > 0 && (
+                    <span aria-hidden="true" className="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900 min-[1280px]:inline-block">{suggestionCount}</span>
                   )}
                 </button>
               )
