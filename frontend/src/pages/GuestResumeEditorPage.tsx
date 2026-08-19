@@ -306,7 +306,10 @@ export default function GuestResumeEditorPage() {
         ))}
       </div>
 
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(24rem,1fr)_minmax(26rem,1fr)]">
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(26rem,1fr)_minmax(24rem,1fr)]">
+        <div className={`${mobileView === 'preview' ? 'block' : 'hidden'} min-w-0 lg:block`}>
+          <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
+        </div>
         <section className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-5 lg:grid`}>
           <nav className="flex overflow-x-auto border-b border-slate-200 bg-white" aria-label="Resume sections">
             {TABS.map((tab) => (
@@ -340,9 +343,6 @@ export default function GuestResumeEditorPage() {
             </div>
           </div>
         </section>
-        <div className={`${mobileView === 'preview' ? 'block' : 'hidden'} min-w-0 lg:block`}>
-          <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
-        </div>
       </div>
     </div>
   )
