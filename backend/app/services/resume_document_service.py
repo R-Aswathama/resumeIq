@@ -272,6 +272,26 @@ def _upgrade_document_to_v2(document: StructuredResume) -> StructuredResume:
     return StructuredResume.model_validate(payload)
 
 
+def validate_guest_render_request(
+    payload: ResumePreviewRequest | ResumeRenderRequest,
+) -> ValidatedResumeRender:
+    """Validate a render request for an unauthenticated caller.
+
+    Guest resumes are always the classic (schema v1) layout with no saved
+    presentation and no tailoring proposals, so this skips every DB-backed
+    lookup that ``validate_render_request`` needs for an owned resume.
+    """
+    if payload.decisions:
+        raise ResumeProposalDecisionError("Guest resumes do not support tailoring proposals.")
+    if payload.document.schema_version != "1" or payload.presentation is not None:
+        raise ResumePresentationError("Sign in to unlock additional resume templates.")
+    return ValidatedResumeRender(
+        document=payload.document,
+        template_version="standard-v2",
+        presentation=None,
+    )
+
+
 def validate_render_request(
     document: ResumeDocument | None,
     payload: ResumePreviewRequest | ResumeRenderRequest,

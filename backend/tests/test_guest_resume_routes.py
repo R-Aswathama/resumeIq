@@ -1,0 +1,214 @@
+"""Unauthenticated resume creation, upload, and PDF rendering: never persisted."""
+from __future__ import annotations
+
+from collections.abc import Generator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app import models  # noqa: F401 - register all model metadata
+from app.config import settings
+from app.database import Base, get_db
+from app.main import app
+from app.models import Analysis, ResumeDocument
+from app.services.renderer_client import RenderedResumePdf
+from app.services.ratelimit import SlidingWindowRateLimiter
+import app.api.routes_resume as routes_resume
+import app.services.ratelimit as ratelimit
+
+
+@pytest.fixture
+def session_factory(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'guest-resume-routes.db'}")
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+    try:
+        yield factory
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture
+def client(session_factory) -> Generator[TestClient, None, None]:
+    def override_get_db() -> Generator[Session, None, None]:
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.pop(get_db, None)
+
+
+@pytest.fixture(autouse=True)
+def enable_resume_editor(monkeypatch):
+    monkeypatch.setattr(settings, "resume_editor_enabled", True)
+    monkeypatch.setattr(
+        ratelimit,
+        "_analyze_limiter",
+        SlidingWindowRateLimiter(settings.rate_limit_max, settings.rate_limit_window_seconds),
+    )
+    monkeypatch.setattr(
+        ratelimit,
+        "_resume_render_limiter",
+        SlidingWindowRateLimiter(
+            settings.resume_render_rate_limit_max,
+            settings.resume_render_rate_limit_window_seconds,
+        ),
+    )
+
+
+def _guest_document(name: str = "Guest Candidate") -> dict:
+    return {
+        "schema_version": "1",
+        "contact": {"full_name": name, "email": None, "phone": None, "location": None, "links": []},
+        "summary": "Backend engineer.",
+        "education": [],
+        "experience": [],
+        "projects": [],
+        "achievements": [],
+        "skills": [{"id": "skills-1", "label": "Languages", "skills": ["Python"]}],
+        "section_order": ["skills", "summary"],
+    }
+
+
+def test_guest_can_create_resume_from_scratch_without_persisting(client, session_factory):
+    response = client.post("/api/guest-resumes", json={"full_name": "Guest Candidate"})
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert "resume_id" not in body
+    assert body["template_version"] == "standard-v2"
+    assert body["document"]["contact"]["full_name"] == "Guest Candidate"
+
+    with session_factory() as db:
+        assert db.query(ResumeDocument).count() == 0
+        assert db.query(Analysis).count() == 0
+
+
+def test_guest_create_rejects_blank_name(client):
+    response = client.post("/api/guest-resumes", json={"full_name": "   "})
+    assert response.status_code == 422
+
+
+def test_guest_can_import_resume_without_persisting(monkeypatch, client, session_factory):
+    class SourceProvider:
+        async def extract_resume_source(self, payload):
+            assert "Guest Imported" in payload.resume_text
+            assert payload.include_resume_editor is False
+            return {
+                "schema_version": "1",
+                "contact": {
+                    "full_name": "Guest Imported",
+                    "email": None,
+                    "phone": None,
+                    "location": None,
+                    "links": [],
+                },
+                "summary": None,
+                "education": [],
+                "experience": [],
+                "projects": [],
+                "achievements": [],
+                "skills": [{"label": "Languages", "skills": ["Python"]}],
+                "section_order": ["skills"],
+            }
+
+    monkeypatch.setattr(routes_resume, "get_provider", lambda: SourceProvider())
+    files = {"resume": ("resume.txt", b"Guest Imported\nSoftware Engineer", "text/plain")}
+
+    response = client.post("/api/guest-resumes/import", files=files)
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["document"]["contact"]["full_name"] == "Guest Imported"
+
+    with session_factory() as db:
+        assert db.query(ResumeDocument).count() == 0
+
+
+def test_guest_import_rejects_empty_file(client):
+    files = {"resume": ("resume.txt", b"", "text/plain")}
+    response = client.post("/api/guest-resumes/import", files=files)
+    assert response.status_code == 400
+
+
+def test_guest_can_preview_and_download_pdf(monkeypatch, client):
+    async def fake_render(document, request_id, *, template_version, presentation=None):
+        assert document.contact.full_name == "Guest Candidate"
+        assert template_version == "standard-v2"
+        assert presentation is None
+        return RenderedResumePdf(
+            content=b"%PDF-guest",
+            page_count=1,
+            template_version="standard-v2",
+            warning=None,
+        )
+
+    monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
+    document = _guest_document()
+
+    preview = client.post("/api/guest-resumes/preview", json={"document": document, "decisions": []})
+    assert preview.status_code == 200, preview.text
+    assert preview.content == b"%PDF-guest"
+    assert preview.headers["x-resume-template-version"] == "standard-v2"
+    assert "x-resume-template-id" not in {k.lower() for k in preview.headers}
+
+    download = client.post(
+        "/api/guest-resumes/pdf",
+        json={"document": document, "decisions": [], "truthfulness_confirmed": True},
+    )
+    assert download.status_code == 200
+    assert download.content == b"%PDF-guest"
+    assert "Guest Candidate.pdf" in download.headers["content-disposition"]
+
+
+def test_guest_render_rejects_tailoring_decisions(client):
+    document = _guest_document()
+    response = client.post(
+        "/api/guest-resumes/pdf",
+        json={
+            "document": document,
+            "decisions": [
+                {"proposal_id": "proposal-1", "state": "applied"},
+            ],
+            "truthfulness_confirmed": True,
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "invalid_proposal_decision"
+
+
+def test_guest_render_rejects_flexible_schema_and_presentation(client):
+    document = _guest_document()
+    response = client.post(
+        "/api/guest-resumes/preview",
+        json={
+            "document": document,
+            "decisions": [],
+            "presentation": {"template_id": "compact"},
+        },
+    )
+    # Guests are limited to the classic schema/template; either the request
+    # schema itself or the guest render validator rejects a presentation.
+    assert response.status_code == 422
+
+
+def test_guest_download_requires_truthfulness_confirmation(client):
+    document = _guest_document()
+    response = client.post(
+        "/api/guest-resumes/pdf",
+        json={"document": document, "decisions": []},
+    )
+    assert response.status_code == 422
+
+
+def test_guest_endpoints_are_hidden_when_rollout_flag_is_off(monkeypatch, client):
+    monkeypatch.setattr(settings, "resume_editor_enabled", False)
+    assert client.post("/api/guest-resumes", json={"full_name": "Guest"}).status_code == 404
+    assert client.post(
+        "/api/guest-resumes/preview", json={"document": _guest_document(), "decisions": []}
+    ).status_code == 404

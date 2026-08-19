@@ -79,6 +79,17 @@ def rate_limit_resume_render(user_id: str) -> None:
         )
 
 
+def rate_limit_guest_resume_render(request: Request) -> None:
+    """Throttle exact PDF work per guest client IP (same budget as authenticated callers)."""
+    allowed, retry_after = _resume_render_limiter.check(_client_key(request))
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many PDF preview requests. Pause briefly before trying again.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 def rate_limit_feedback(request: Request) -> None:
     """Throttle public feedback submissions per client IP."""
     allowed, retry_after = _feedback_limiter.check(_client_key(request))

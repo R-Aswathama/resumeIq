@@ -78,6 +78,12 @@ export default function ResumeEditorStartPage() {
         <button type="button" className="btn-primary mt-7" onClick={() => signIn('/resume-editor')}>
           Continue to sign in
         </button>
+        <p className="mt-4 text-sm text-slate-600">
+          Just want a quick PDF?{' '}
+          <Link to="/resume-editor/guest" className="font-semibold text-brand-700 hover:text-brand-800">
+            Try it without an account
+          </Link>
+        </p>
       </section>
     )
   }
