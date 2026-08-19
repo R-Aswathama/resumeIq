@@ -103,7 +103,10 @@ describe('GuestResumeEditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
 
     expect(await screen.findByText("Jane Doe's resume")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Sign in to save/ }))
+    for (const label of ['Tailor to a job', 'Review my resume', 'Cover letter', 'Save to account']) {
+      expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
     expect(mocks.signIn).toHaveBeenCalledWith('/resume-editor/new')
   })
 })

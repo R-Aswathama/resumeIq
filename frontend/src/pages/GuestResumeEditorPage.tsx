@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, FileText, Upload } from 'lucide-react'
+import { ArrowLeft, FileText, Lock, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
   createGuestResume,
@@ -269,8 +269,17 @@ export default function GuestResumeEditorPage() {
           <p className="mt-1 text-sm text-slate-500">Add your information, review the PDF, then download it.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => signIn('/resume-editor/new')} className="min-h-11 rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
-            Sign in to save &amp; tailor
+          <button type="button" onClick={() => signIn('/resume-editor/new')} title="Sign in to tailor this resume to a job" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 opacity-60 transition hover:opacity-100">
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Tailor to a job
+          </button>
+          <button type="button" onClick={() => signIn('/resume-editor/new')} title="Sign in to review this resume" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 opacity-60 transition hover:opacity-100">
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Review my resume
+          </button>
+          <button type="button" onClick={() => signIn('/resume-editor/new')} title="Sign in to generate a cover letter" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 opacity-60 transition hover:opacity-100">
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Cover letter
+          </button>
+          <button type="button" onClick={() => signIn('/resume-editor/new')} title="Sign in to save this resume to your account" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 opacity-60 transition hover:opacity-100">
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Save to account
           </button>
           <button type="button" onClick={() => void download()} disabled={downloading} aria-busy={downloading} className="btn-primary min-h-11 px-4 py-2 text-sm">
             {downloading ? (
