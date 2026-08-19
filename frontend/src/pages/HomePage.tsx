@@ -178,6 +178,40 @@ export default function HomePage() {
         </div>
       </section>
 
+      {!user && status?.resume_editor_available && (
+        <section aria-labelledby="guest-builder-heading" className="grid items-center gap-8 rounded-2xl border border-brand-100 bg-brand-50/40 p-6 lg:grid-cols-2 lg:p-10">
+          <div className="grid gap-4">
+            <span className="w-fit rounded-full border border-brand-200 bg-white px-3 py-1 text-sm text-brand-700">NO ACCOUNT NEEDED</span>
+            <h2 id="guest-builder-heading" className="text-3xl font-bold leading-tight text-slate-900">
+              Build and download a resume, free, no sign-in required
+            </h2>
+            <p className="leading-7 text-slate-600">
+              Start from scratch or upload what you already have, edit it section by section beside an exact PDF preview,
+              then download it. Sign in only if you want to save it, tailor it to a job, or unlock more templates.
+            </p>
+            <ul className="grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
+              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Guided, section-by-section editor</li>
+              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Exact PDF preview as you type</li>
+              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Nothing saved unless you sign in</li>
+              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Free, unlimited downloads</li>
+            </ul>
+          </div>
+          <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-6">
+            <span className="grid h-11 w-11 place-items-center rounded-lg bg-brand-50 text-brand-600">
+              <FilePlus2 className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h3 className="text-lg font-semibold text-slate-900">Try the resume builder</h3>
+            <p className="text-sm leading-6 text-slate-600">Enter your details or upload an existing resume, then download a polished PDF in minutes.</p>
+            <Link to="/resume-editor/guest" className="btn-primary mt-2 inline-flex items-center justify-center gap-2">
+              <FilePlus2 className="h-4 w-4" aria-hidden="true" /> Build my resume
+            </Link>
+            <Link to={newResumePath} className="text-center text-sm font-semibold text-brand-700 hover:text-brand-800">
+              Sign in to save, tailor, and unlock more templates
+            </Link>
+          </div>
+        </section>
+      )}
+
       {!user && toolkit}
 
       {!user && (

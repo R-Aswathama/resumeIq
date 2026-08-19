@@ -41,6 +41,8 @@ describe('HomePage resume editor discovery', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: 'Know what to improve before you apply.' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Build and download a resume, free, no sign-in required' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Build my resume/ })).toHaveAttribute('href', '/resume-editor/guest')
     expect(screen.getByRole('heading', { name: 'One report, four useful outcomes' })).toBeInTheDocument()
     expect(screen.getByText('Guest data not retained')).toBeInTheDocument()
     expect(screen.queryByText('5 company profiles')).not.toBeInTheDocument()
@@ -62,6 +64,7 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getByRole('link', { name: 'Create new resume' })).toHaveAttribute('href', '/resume-editor/new')
     expect(screen.getByRole('link', { name: 'My resumes' })).toHaveAttribute('href', '/resume-editor')
     expect(screen.queryByRole('heading', { name: 'Build with a clear, conventional structure.' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Build and download a resume, free, no sign-in required' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'One report, four useful outcomes' })).not.toBeInTheDocument()
     await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalledOnce())
   })
