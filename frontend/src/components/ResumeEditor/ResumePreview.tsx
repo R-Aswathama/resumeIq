@@ -35,7 +35,13 @@ export default function ResumePreview({ url, status, pageCount, warning, error, 
         </div>
       )}
       {url ? (
-        <iframe title="Resume PDF preview" src={url} className="min-h-0 flex-1 bg-slate-200" />
+        <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-slate-200 p-3">
+          <iframe
+            title="Resume PDF preview"
+            src={url}
+            className="aspect-[17/22] h-full max-w-full border border-slate-300 bg-white shadow-sm"
+          />
+        </div>
       ) : (
         <div className="grid flex-1 place-items-center px-6 text-center text-sm text-slate-500">
           The exact preview will appear after the first render completes.
