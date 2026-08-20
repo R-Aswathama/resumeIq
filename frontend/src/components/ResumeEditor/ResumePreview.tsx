@@ -38,7 +38,7 @@ export default function ResumePreview({ url, status, pageCount, warning, error, 
         <div className="bg-slate-200 p-3">
           <iframe
             title="Resume PDF preview"
-            src={url}
+            src={`${url}#zoom=page-fit`}
             className="aspect-[17/22] w-full border border-slate-300 bg-white shadow-sm"
           />
         </div>

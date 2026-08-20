@@ -296,6 +296,7 @@ async def import_standalone_resume(
 def create_guest_resume(
     payload: ManualResumeCreateRequest,
     _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _rate_limited: None = Depends(rate_limit_analyze),
 ) -> GuestResumeDocument:
     """Create a resume without an account. Nothing is persisted server-side."""
     structured_resume = StructuredResume(contact=ResumeContact(full_name=payload.full_name))
