@@ -36,7 +36,7 @@ describe('HomePage resume editor discovery', () => {
     api.getOwnedReports.mockResolvedValue([])
   })
 
-  it('shows signed-out visitors a prominent editor feature and sign-in path', () => {
+  it('shows signed-out visitors the guest resume builder', () => {
     auth.user = null
     renderPage()
 
@@ -46,14 +46,8 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getByRole('heading', { name: 'One report, four useful outcomes' })).toBeInTheDocument()
     expect(screen.getByText('Guest data not retained')).toBeInTheDocument()
     expect(screen.queryByText('5 company profiles')).not.toBeInTheDocument()
-    expect(screen.getByText('CONTROLLED RESUME TEMPLATE')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Build with a clear, conventional structure.' })).toBeInTheDocument()
-    expect(screen.getByText(/single-column layout/)).toBeInTheDocument()
-    expect(screen.getByText(/without promising compatibility/)).toBeInTheDocument()
-    expect(screen.getByText('Standard structure')).toBeInTheDocument()
-    expect(screen.getByText('Exact PDF preview')).toBeInTheDocument()
-    const featureCta = screen.getByRole('link', { name: /Use the controlled template/ })
-    expect(featureCta).toHaveAttribute('href', '/login?next=%2Fresume-editor%2Fnew')
+    expect(screen.getByText('Guided, section-by-section editor')).toBeInTheDocument()
+    expect(screen.getByText('Exact PDF preview as you type')).toBeInTheDocument()
   })
 
   it('gives signed-in users a direct new-resume action', async () => {
@@ -63,7 +57,6 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getByRole('heading', { name: 'Welcome back, Jane.' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Create new resume' })).toHaveAttribute('href', '/resume-editor/new')
     expect(screen.getByRole('link', { name: 'My resumes' })).toHaveAttribute('href', '/resume-editor')
-    expect(screen.queryByRole('heading', { name: 'Build with a clear, conventional structure.' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Build and download a resume, free, no sign-in required' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'One report, four useful outcomes' })).not.toBeInTheDocument()
     await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalledOnce())
@@ -114,7 +107,7 @@ describe('HomePage resume editor discovery', () => {
 
     expect(screen.getByRole('heading', { name: 'Your resume toolkit' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Analyze a resume/ })).toHaveAttribute('href', '#analyze')
-    expect(screen.getByRole('link', { name: /Start building/ })).toHaveAttribute('href', '/login?next=%2Fresume-editor%2Fnew')
+    expect(screen.getByRole('link', { name: /Start building/ })).toHaveAttribute('href', '/resume-editor/guest')
     expect(screen.getByRole('link', { name: /Tailor a resume/ })).toHaveAttribute('href', '/login?next=%2Fresume-editor')
     expect(screen.queryByRole('link', { name: /Write a cover letter/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Browse templates/ })).not.toBeInTheDocument()
