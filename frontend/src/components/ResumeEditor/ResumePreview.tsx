@@ -9,7 +9,7 @@ interface ResumePreviewProps {
 
 export default function ResumePreview({ url, status, pageCount, warning, error, onRetry }: ResumePreviewProps) {
   return (
-    <section className="flex min-h-[38rem] flex-col border border-slate-200 bg-slate-100 lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
+    <section className="flex flex-col border border-slate-200 bg-slate-100 lg:sticky lg:top-20">
       <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">Exact PDF preview</h2>
@@ -35,15 +35,15 @@ export default function ResumePreview({ url, status, pageCount, warning, error, 
         </div>
       )}
       {url ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-slate-200 p-3">
+        <div className="bg-slate-200 p-3">
           <iframe
             title="Resume PDF preview"
             src={url}
-            className="aspect-[17/22] h-full max-w-full border border-slate-300 bg-white shadow-sm"
+            className="aspect-[17/22] w-full border border-slate-300 bg-white shadow-sm"
           />
         </div>
       ) : (
-        <div className="grid flex-1 place-items-center px-6 text-center text-sm text-slate-500">
+        <div className="grid min-h-[26rem] place-items-center px-6 text-center text-sm text-slate-500">
           The exact preview will appear after the first render completes.
         </div>
       )}
