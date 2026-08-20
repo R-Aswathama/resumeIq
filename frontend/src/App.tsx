@@ -15,7 +15,6 @@ const ReportPage = lazy(() => import('./pages/ReportPage'))
 const ResumeEditorStartPage = lazy(() => import('./pages/ResumeEditorStartPage'))
 const ResumeEditorNewPage = lazy(() => import('./pages/ResumeEditorNewPage'))
 const ResumeEditorPage = lazy(() => import('./pages/ResumeEditorPage'))
-const GuestResumeEditorPage = lazy(() => import('./pages/GuestResumeEditorPage'))
 const SharedReportPage = lazy(() => import('./pages/SharedReportPage'))
 const TransientReviewPage = lazy(() => import('./pages/TransientReviewPage'))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
@@ -58,7 +57,7 @@ function AppLayout() {
             <Route path="/report/:id" element={<ReportPage />} />
             <Route path="/resume-editor" element={<ResumeEditorStartPage />} />
             <Route path="/resume-editor/new" element={<ResumeEditorNewPage />} />
-            <Route path="/resume-editor/guest" element={<GuestResumeEditorPage />} />
+            <Route path="/resume-editor/guest" element={<ResumeEditorPage />} />
             <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
             <Route path="/resume/:id" element={<ResumeEditorPage />} />
             <Route path="/share/:token" element={<SharedReportPage />} />

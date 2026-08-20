@@ -212,3 +212,74 @@ def test_guest_endpoints_are_hidden_when_rollout_flag_is_off(monkeypatch, client
     assert client.post(
         "/api/guest-resumes/preview", json={"document": _guest_document(), "decisions": []}
     ).status_code == 404
+
+
+def _guest_flexible_document(name: str = "Guest Candidate") -> dict:
+    document = _guest_document(name)
+    document.update(
+        {
+            "schema_version": "2",
+            "custom_sections": [],
+            "section_layout": [
+                {"section_id": "summary", "section_type": "summary", "title": "Summary"},
+                {"section_id": "experience", "section_type": "experience", "title": "Experience"},
+                {"section_id": "projects", "section_type": "projects", "title": "Projects"},
+                {"section_id": "education", "section_type": "education", "title": "Education"},
+                {"section_id": "skills", "section_type": "skills", "title": "Skills"},
+                {"section_id": "achievements", "section_type": "achievements", "title": "Achievements"},
+            ],
+        }
+    )
+    return document
+
+
+def test_guest_create_uses_flexible_layout_when_enabled(monkeypatch, client):
+    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+    response = client.post("/api/guest-resumes", json={"full_name": "Guest Candidate"})
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["document"]["schema_version"] == "2"
+    assert body["presentation"] is not None
+    assert body["presentation"]["template_id"] == "professional"
+
+
+def test_guest_create_stays_classic_when_flexible_disabled(client):
+    response = client.post("/api/guest-resumes", json={"full_name": "Guest Candidate"})
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["document"]["schema_version"] == "1"
+    assert body["presentation"] is None
+
+
+def test_guest_can_preview_flexible_pdf_when_enabled(monkeypatch, client):
+    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+    monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
+
+    async def fake_render(document, request_id, *, template_version, presentation=None):
+        assert template_version == "compact-v1"
+        assert presentation is not None and presentation.template_id == "compact"
+        return RenderedResumePdf(
+            content=b"%PDF-guest-flex",
+            page_count=1,
+            template_version=template_version,
+            warning=None,
+        )
+
+    monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
+    document = _guest_flexible_document()
+
+    preview = client.post(
+        "/api/guest-resumes/preview",
+        json={"document": document, "decisions": [], "presentation": {"template_id": "compact"}},
+    )
+    assert preview.status_code == 200, preview.text
+    assert preview.content == b"%PDF-guest-flex"
+
+
+def test_guest_render_rejects_flexible_layout_when_disabled(client):
+    document = _guest_flexible_document()
+    response = client.post(
+        "/api/guest-resumes/preview",
+        json={"document": document, "decisions": []},
+    )
+    assert response.status_code == 404

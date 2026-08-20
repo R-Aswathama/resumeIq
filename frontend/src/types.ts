@@ -319,6 +319,7 @@ export interface ManualResumeSummary {
 export interface GuestResumeDocument {
   template_version: string
   document: StructuredResume
+  presentation?: ResumePresentation | null
 }
 
 export interface ResumePdfResult {

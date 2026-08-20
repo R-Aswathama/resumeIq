@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2 } from 'lucide-react'
-import { Link, useMatch, useParams } from 'react-router-dom'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, FileText, Lock, Upload } from 'lucide-react'
+import { Link, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
+  createGuestResume,
+  createManualResume,
+  downloadGuestResumePdf,
   downloadResumePdf,
   downloadManualResumePdf,
   generateCoverLetter,
   getManualResume,
   getManualResumeJobGuidance,
   getResumeDocument,
+  importGuestResume,
+  previewGuestResumePdf,
   previewManualResumePdf,
   previewResumePdf,
   reviewManualResume,
@@ -37,6 +42,7 @@ import {
 import type {
   AnalysisResult,
   CoverLetter,
+  GuestResumeDocument,
   ResumeEditorDocument,
   ResumePresentation,
   ResumeProposalDecision,
@@ -44,6 +50,9 @@ import type {
   ResumeSection,
   StructuredResume,
 } from '../types'
+
+const MAX_RESUME_BYTES = 10 * 1024 * 1024
+const SUPPORTED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md']
 
 const BASE_TABS: Array<{ id: BuiltInEditorTab; label: string }> = [
   { id: 'contact', label: 'Contact' },
@@ -93,6 +102,8 @@ const SECTION_GUIDANCE: Record<EditorTab, { description: string; example: string
 export default function ResumeEditorPage() {
   const { id } = useParams<{ id: string }>()
   const standalone = useMatch('/resume/:id') !== null
+  const guestMode = useMatch('/resume-editor/guest') !== null
+  const navigate = useNavigate()
   const { user, status, loading: authLoading, signIn } = useAuth()
   const [editor, setEditor] = useState<ResumeEditorDocument | null>(null)
   const [draft, setDraft] = useState<StructuredResume | null>(null)
@@ -131,12 +142,12 @@ export default function ResumeEditorPage() {
   const [coverLetterError, setCoverLetterError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (authLoading || !id || !status?.resume_editor_available) {
-      if (!authLoading && !id) setLoading(false)
+    if (guestMode) {
+      setLoading(false)
       return
     }
-    if (!user && !standalone) {
-      setLoading(false)
+    if (authLoading || !id || !user || !status?.resume_editor_available) {
+      if (!authLoading) setLoading(false)
       return
     }
     setLoading(true)
@@ -149,7 +160,7 @@ export default function ResumeEditorPage() {
           const synchronized = synchronizeResumeSectionOrder(loaded.document)
           const pendingDraft = sessionStorage.getItem('resumeEditor_pendingDraft')
           const pendingDecisions = sessionStorage.getItem('resumeEditor_pendingDecisions')
-          if (pendingDraft && user) {
+          if (pendingDraft) {
             try {
               const restored = JSON.parse(pendingDraft) as StructuredResume
               const restoredDecisions = pendingDecisions ? JSON.parse(pendingDecisions) as ResumeProposalDecision[] : []
@@ -173,9 +184,9 @@ export default function ResumeEditorPage() {
       })
       .catch((caught: Error) => setLoadError(caught.message))
       .finally(() => setLoading(false))
-  }, [authLoading, id, standalone, status?.resume_editor_available, user])
+  }, [authLoading, guestMode, id, standalone, status?.resume_editor_available, user])
 
-  function requireAuthForAction(action: 'save' | 'analyze' | 'cover-letter', callback: () => void) {
+  function requireAuthForAction(action: 'save' | 'analyze' | 'review' | 'cover-letter', callback: () => void) {
     if (user) {
       callback()
       return
@@ -212,11 +223,46 @@ export default function ResumeEditorPage() {
       setCoverLetterOpen(true)
     } else if (action === 'analyze') {
       setTailoringOpen(true)
+    } else if (action === 'review') {
+      setReviewOpen(true)
+      if (!review) void reviewResume()
     }
     sessionStorage.removeItem('resumeEditor_pendingDraft')
     sessionStorage.removeItem('resumeEditor_pendingDecisions')
     sessionStorage.removeItem('resumeEditor_pendingAction')
   }, [editor?.presentation, user])
+
+  // A guest who chose a locked action was redirected to sign in and returns to this same guest route.
+  // Turn the pending local draft into a real account resume, then continue on its own editor page.
+  useEffect(() => {
+    if (!guestMode || !user) return
+    const pendingDraft = sessionStorage.getItem('resumeEditor_pendingDraft')
+    if (!pendingDraft) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const restored = JSON.parse(pendingDraft) as StructuredResume
+        const created = await createManualResume(restored.contact.full_name)
+        if (!created.resume_id) throw new Error('Could not continue with this resume.')
+        const pendingDecisions = sessionStorage.getItem('resumeEditor_pendingDecisions')
+        const restoredDecisions = pendingDecisions ? JSON.parse(pendingDecisions) as ResumeProposalDecision[] : []
+        await saveManualResume(created.resume_id, restored, restoredDecisions, created.version, created.presentation)
+        if (!cancelled) navigate(`/resume/${created.resume_id}`, { replace: true })
+      } catch {
+        sessionStorage.removeItem('resumeEditor_pendingDraft')
+        sessionStorage.removeItem('resumeEditor_pendingDecisions')
+        sessionStorage.removeItem('resumeEditor_pendingAction')
+      }
+    })()
+    return () => { cancelled = true }
+  }, [guestMode, navigate, user])
+
+  // A signed-in user who lands directly on the guest route (no draft in progress) belongs on the account creation flow.
+  useEffect(() => {
+    if (guestMode && user && !editor && !sessionStorage.getItem('resumeEditor_pendingDraft')) {
+      navigate('/resume-editor/new', { replace: true })
+    }
+  }, [editor, guestMode, navigate, user])
 
   // Load the one-time guidance handoff from the current browser tab.
   useEffect(() => {
@@ -237,7 +283,8 @@ export default function ResumeEditorPage() {
   }, [draft])
 
   useEffect(() => {
-    if (!id || !draft || !editor || editor.status !== 'ready') return
+    if (!draft || !editor || editor.status !== 'ready') return
+    if (!guestMode && !id) return
     const previewDocument = prepareResumeForPreview(draft)
     if (!previewDocument) {
       setPreviewStatus('idle')
@@ -248,8 +295,10 @@ export default function ResumeEditorPage() {
     const timeout = window.setTimeout(() => {
       setPreviewStatus('updating')
       setPreviewError(null)
-      const updatePreview = standalone ? previewManualResumePdf : previewResumePdf
-      updatePreview(id, previewDocument, decisions, editor.presentation, controller.signal)
+      const request = guestMode
+        ? previewGuestResumePdf(previewDocument, editor.presentation, controller.signal)
+        : (standalone ? previewManualResumePdf : previewResumePdf)(id as string, previewDocument, decisions, editor.presentation, controller.signal)
+      request
         .then((result) => {
           const nextUrl = URL.createObjectURL(result.blob)
           setPreviewUrl((current) => {
@@ -270,14 +319,14 @@ export default function ResumeEditorPage() {
       window.clearTimeout(timeout)
       controller.abort()
     }
-  }, [decisions, draft, editor, id, previewNonce, standalone])
+  }, [decisions, draft, editor, guestMode, id, previewNonce, standalone])
 
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
   const currentSignature = draft ? signature(draft, decisions, editor?.presentation) : ''
-  const dirty = Boolean(draft && currentSignature !== savedSignature)
+  const dirty = guestMode ? Boolean(draft) : Boolean(draft && currentSignature !== savedSignature)
   const flexibleControlsEnabled = Boolean(
     status?.flexible_resume_builder_available && draft?.schema_version === '2',
   )
@@ -319,12 +368,36 @@ export default function ResumeEditorPage() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  if (authLoading || loading) {
+  const resumingGuestDraft = guestMode && Boolean(user) && Boolean(sessionStorage.getItem('resumeEditor_pendingDraft'))
+  if (authLoading || loading || resumingGuestDraft) {
     return <div className="grid place-items-center py-24 text-slate-500">Loading resume editor...</div>
   }
   if (!status?.resume_editor_available) {
-    const backPath = standalone ? '/resume-editor' : `/report/${id ?? ''}`
+    const backPath = guestMode ? '/' : standalone ? '/resume-editor' : `/report/${id ?? ''}`
     return <StatePanel title="Resume Builder is temporarily unavailable" body="Please try again later."><Link className="btn-primary mt-6" to={backPath}>Go back</Link></StatePanel>
+  }
+  if (guestMode && !editor) {
+    return (
+      <GuestStartPanel
+        onReady={(created) => {
+          const synchronized = synchronizeResumeSectionOrder(created.document)
+          const presentation = created.presentation ?? null
+          setEditor({
+            status: 'ready',
+            template_version: created.template_version,
+            version: 1,
+            source_data: created.document,
+            document: created.document,
+            presentation,
+            proposals: [],
+            decisions: [],
+          })
+          setDraft(synchronized)
+          setDecisions([])
+          setSavedSignature(signature(synchronized, [], presentation))
+        }}
+      />
+    )
   }
   if (loadError || !editor) {
     return <StatePanel title="Could not open the resume editor" body={loadError ?? 'This resume may not exist or may belong to another account.'}><Link className="btn-primary mt-6" to="/resume-editor">My resumes</Link></StatePanel>
@@ -414,7 +487,8 @@ export default function ResumeEditorPage() {
   }
 
   async function download() {
-    if (!id || !draft || downloading) return
+    if (!draft || downloading) return
+    if (!guestMode && !id) return
     const prepared = prepareResumeForSubmission(draft)
     if (!prepared.document) {
       showDraftIssue(prepared.issue)
@@ -423,8 +497,9 @@ export default function ResumeEditorPage() {
     setError(null)
     setDownloading(true)
     try {
-      const generatePdf = standalone ? downloadManualResumePdf : downloadResumePdf
-      const result = await generatePdf(id, prepared.document, decisions, editor?.presentation)
+      const result = guestMode
+        ? await downloadGuestResumePdf(prepared.document, editor?.presentation)
+        : await (standalone ? downloadManualResumePdf : downloadResumePdf)(id as string, prepared.document, decisions, editor?.presentation)
       const url = URL.createObjectURL(result.blob)
       const anchor = document.createElement('a')
       anchor.href = url
@@ -569,27 +644,29 @@ export default function ResumeEditorPage() {
     <div className="grid gap-5">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <Link to={standalone ? '/resume-editor' : `/report/${id}`} className="text-sm font-medium text-brand-700">
-            {standalone ? 'Back to my resumes' : 'Back to report'}
+          <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="text-sm font-medium text-brand-700">
+            {guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
           </Link>
           <h1 className="mt-2 text-2xl font-bold text-slate-900">{draft.contact.full_name}&apos;s resume</h1>
           <p className="mt-1 text-sm text-slate-500">
-            {standalone
-              ? 'Add your information, review the PDF, then save or download.'
-              : 'Review every claim and the PDF before saving or downloading.'}
+            {guestMode
+              ? 'Add your information, review the PDF, then download it.'
+              : standalone
+                ? 'Add your information, review the PDF, then save or download.'
+                : 'Review every claim and the PDF before saving or downloading.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-slate-500">{dirty ? 'Unsaved changes' : saveStatus === 'saved' ? 'Saved' : 'No unsaved changes'}</span>
-          <button type="button" onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))} className="min-h-11 rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
-            {guidance ? 'View ATS guidance' : 'Tailor to a job'}
+          {!guestMode && <span className="text-sm text-slate-500">{dirty ? 'Unsaved changes' : saveStatus === 'saved' ? 'Saved' : 'No unsaved changes'}</span>}
+          <button type="button" onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
+            {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {guidance ? 'View ATS guidance' : 'Tailor to a job'}
           </button>
-          <button type="button" onClick={() => { setReviewOpen(true); if (!review) void reviewResume() }} className="min-h-11 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
-            Review my resume
+          <button type="button" onClick={() => requireAuthForAction('review', () => { setReviewOpen(true); if (!review) void reviewResume() })} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
+            {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} Review my resume
           </button>
           {status?.cover_letter_available && (
-            <button type="button" onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} className="min-h-11 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">
-              Cover letter
+            <button type="button" onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">
+              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} Cover letter
             </button>
           )}
           {status?.cover_letter_available && editor?.cover_letter && (
@@ -597,8 +674,8 @@ export default function ResumeEditorPage() {
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Saved cover letter
             </button>
           )}
-          <button type="button" onClick={() => requireAuthForAction('save', () => { void save() })} disabled={(!user && !draft) || !dirty || saveStatus === 'saving'} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
-            {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
+          <button type="button" onClick={() => requireAuthForAction('save', () => { void save() })} disabled={!dirty || saveStatus === 'saving'} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
+            {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
           </button>
           <button type="button" onClick={() => void download()} disabled={downloading} aria-busy={downloading} className="btn-primary min-h-11 px-4 py-2 text-sm">
             {downloading ? (
@@ -612,6 +689,12 @@ export default function ResumeEditorPage() {
           </button>
         </div>
       </header>
+
+      {guestMode && !user && (
+        <div className="border-y border-brand-200 bg-brand-50 px-4 py-3 text-sm leading-6 text-brand-900">
+          This resume is not saved. Sign in to keep it, tailor it to a job description, or generate a cover letter.
+        </div>
+      )}
 
       {status?.flexible_resume_builder_available && draft.schema_version === '1' && (
         <section className="border-y border-brand-200 bg-brand-50 px-4 py-4 sm:flex sm:items-center sm:justify-between sm:gap-5">
@@ -807,4 +890,139 @@ function sectionLabel(section: ResumeSection): string {
 
 function StatePanel({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   return <section className="mx-auto max-w-lg py-16 text-center"><h1 className="text-2xl font-semibold text-slate-900">{title}</h1><p className="mt-3 text-slate-600">{body}</p>{children}</section>
+}
+
+function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) => void }) {
+  const [method, setMethod] = useState<'upload' | 'scratch' | null>(null)
+  const [fullName, setFullName] = useState('')
+  const [sourceFile, setSourceFile] = useState<File | null>(null)
+  const [working, setWorking] = useState(false)
+  const [startError, setStartError] = useState<string | null>(null)
+
+  function selectFile(file: File | null) {
+    setSourceFile(null)
+    setStartError(null)
+    if (!file) return
+    const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
+    if (!SUPPORTED_EXTENSIONS.includes(extension)) {
+      setStartError('Choose a PDF, DOCX, TXT, or MD resume.')
+      return
+    }
+    if (file.size > MAX_RESUME_BYTES) {
+      setStartError('Resume files must be 10 MB or smaller.')
+      return
+    }
+    setSourceFile(file)
+  }
+
+  async function startFromScratch() {
+    const candidateName = fullName.trim()
+    if (!candidateName || working) return
+    setWorking(true)
+    setStartError(null)
+    try {
+      onReady(await createGuestResume(candidateName))
+    } catch (caught) {
+      setStartError(caught instanceof Error ? caught.message : 'Could not create this resume.')
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  async function startFromUpload() {
+    if (!sourceFile || working) return
+    setWorking(true)
+    setStartError(null)
+    try {
+      onReady(await importGuestResume(sourceFile))
+    } catch (caught) {
+      setStartError(caught instanceof Error ? caught.message : 'Could not import this resume.')
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return (
+    <section className="mx-auto max-w-4xl py-4">
+      <Link to="/resume-editor" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My resumes
+      </Link>
+
+      <header className="mt-2 border-b border-slate-200 pb-6">
+        <div className="text-sm font-semibold text-brand-700">TRY WITHOUT AN ACCOUNT</div>
+        <h1 className="mt-1 text-3xl font-bold text-slate-900">Build and download a resume, no sign-in required</h1>
+        <p className="mt-2 max-w-2xl leading-7 text-slate-600">
+          Import what you already have or begin with a guided blank resume, then download the finished PDF for free.
+          Sign in only if you want to save it, tailor it to a job, or generate a cover letter.
+        </p>
+      </header>
+
+      <div className="mt-7 grid gap-4 sm:grid-cols-2" role="group" aria-label="Resume starting method">
+        <button
+          type="button"
+          aria-pressed={method === 'upload'}
+          onClick={() => { setMethod('upload'); setStartError(null) }}
+          className={`min-h-40 border p-5 text-left transition ${method === 'upload' ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300'}`}
+        >
+          <Upload className="h-6 w-6 text-brand-600" aria-hidden="true" />
+          <span className="mt-4 block text-lg font-semibold text-slate-900">Use an existing resume</span>
+          <span className="mt-2 block text-sm leading-6 text-slate-600">Upload a file, then review and update the information before downloading.</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={method === 'scratch'}
+          onClick={() => { setMethod('scratch'); setStartError(null) }}
+          className={`min-h-40 border p-5 text-left transition ${method === 'scratch' ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300'}`}
+        >
+          <FileText className="h-6 w-6 text-brand-600" aria-hidden="true" />
+          <span className="mt-4 block text-lg font-semibold text-slate-900">Start from scratch</span>
+          <span className="mt-2 block text-sm leading-6 text-slate-600">Enter your contact details, education, projects, skills, and experience one section at a time.</span>
+        </button>
+      </div>
+
+      {method === 'upload' && (
+        <form className="mt-6 border border-slate-200 bg-white p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); void startFromUpload() }}>
+          <h2 className="text-lg font-semibold text-slate-900">Upload your current resume</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">We will use the file to prefill your resume. Review each field, especially if the original uses columns, tables, or unusual formatting.</p>
+          <label className="mt-5 block">
+            <span className="label">Resume file</span>
+            <input
+              type="file"
+              accept=".pdf,.docx,.txt,.md"
+              className="input"
+              aria-describedby="guest-resume-import-help"
+              onChange={(event) => selectFile(event.target.files?.[0] ?? null)}
+            />
+          </label>
+          <p id="guest-resume-import-help" className="mt-2 text-xs text-slate-500">PDF, DOCX, TXT, or MD. Maximum 10 MB. Nothing is saved unless you sign in.</p>
+          {startError && <p className="mt-4 text-sm text-rose-700" role="alert">{startError}</p>}
+          <button type="submit" className="btn-primary mt-5" disabled={!sourceFile || working}>
+            {working ? 'Importing resume...' : 'Import and continue'}
+          </button>
+        </form>
+      )}
+
+      {method === 'scratch' && (
+        <form className="mt-6 border border-slate-200 bg-white p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); void startFromScratch() }}>
+          <h2 className="text-lg font-semibold text-slate-900">Start with your name</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">Use the name you want employers to see. You will add the rest one section at a time.</p>
+          <label className="mt-5 block max-w-lg">
+            <span className="label">Full name</span>
+            <input
+              className="input"
+              value={fullName}
+              maxLength={200}
+              autoComplete="name"
+              required
+              onChange={(event) => setFullName(event.target.value)}
+            />
+          </label>
+          {startError && <p className="mt-4 text-sm text-rose-700" role="alert">{startError}</p>}
+          <button type="submit" className="btn-primary mt-5" disabled={!fullName.trim() || working}>
+            {working ? 'Creating resume...' : 'Create resume and continue'}
+          </button>
+        </form>
+      )}
+    </section>
+  )
 }

@@ -277,18 +277,21 @@ def validate_guest_render_request(
 ) -> ValidatedResumeRender:
     """Validate a render request for an unauthenticated caller.
 
-    Guest resumes are always the classic (schema v1) layout with no saved
-    presentation and no tailoring proposals, so this skips every DB-backed
-    lookup that ``validate_render_request`` needs for an owned resume.
+    Guest resumes are never persisted, so this skips every DB-backed lookup
+    that ``validate_render_request`` needs for an owned resume.
     """
     if payload.decisions:
         raise ResumeProposalDecisionError("Guest resumes do not support tailoring proposals.")
-    if payload.document.schema_version != "1" or payload.presentation is not None:
-        raise ResumePresentationError("Sign in to unlock additional resume templates.")
+    presentation = payload.presentation
+    if payload.document.schema_version == "2" and presentation is None:
+        raise ResumePresentationError(
+            "Flexible resume documents require an explicit supported presentation."
+        )
+    template_version = _resolve_presentation(presentation) if presentation is not None else "standard-v2"
     return ValidatedResumeRender(
         document=payload.document,
-        template_version="standard-v2",
-        presentation=None,
+        template_version=template_version,
+        presentation=presentation,
     )
 
 

@@ -277,13 +277,17 @@ export async function importGuestResume(resume: File): Promise<GuestResumeDocume
 
 export async function previewGuestResumePdf(
   document: StructuredResume,
+  presentation?: ResumePresentation | null,
   signal?: AbortSignal,
 ): Promise<ResumePdfResult> {
-  return renderResumePdf('/guest-resumes', 'preview', document, [], null, false, signal)
+  return renderResumePdf('/guest-resumes', 'preview', document, [], presentation, false, signal)
 }
 
-export async function downloadGuestResumePdf(document: StructuredResume): Promise<ResumePdfResult> {
-  return renderResumePdf('/guest-resumes', 'pdf', document, [], null, true)
+export async function downloadGuestResumePdf(
+  document: StructuredResume,
+  presentation?: ResumePresentation | null,
+): Promise<ResumePdfResult> {
+  return renderResumePdf('/guest-resumes', 'pdf', document, [], presentation, true)
 }
 
 export async function getManualResume(resumeId: string): Promise<ResumeEditorDocument> {

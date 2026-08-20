@@ -384,6 +384,7 @@ class GuestResumeDocument(StrictResumeModel):
 
     template_version: ResumeTemplateVersion = "standard-v2"
     document: StructuredResume
+    presentation: ResumePresentation | None = None
 
 
 class ResumeFlexibleUpgradeRequest(StrictResumeModel):

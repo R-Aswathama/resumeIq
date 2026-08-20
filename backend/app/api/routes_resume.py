@@ -299,8 +299,14 @@ def create_guest_resume(
 ) -> GuestResumeDocument:
     """Create a resume without an account. Nothing is persisted server-side."""
     structured_resume = StructuredResume(contact=ResumeContact(full_name=payload.full_name))
-    defaults = new_resume_document_defaults(structured_resume, flexible_enabled=False)
-    return GuestResumeDocument(template_version=defaults.template_version, document=defaults.document)
+    defaults = new_resume_document_defaults(
+        structured_resume, flexible_enabled=settings.flexible_resume_builder_enabled
+    )
+    return GuestResumeDocument(
+        template_version=defaults.template_version,
+        document=defaults.document,
+        presentation=defaults.presentation,
+    )
 
 
 @router.post(
@@ -315,8 +321,14 @@ async def import_guest_resume(
 ) -> GuestResumeDocument:
     """Import a resume file without an account. Nothing is persisted server-side."""
     structured_resume = await _extract_uploaded_resume(resume)
-    defaults = new_resume_document_defaults(structured_resume, flexible_enabled=False)
-    return GuestResumeDocument(template_version=defaults.template_version, document=defaults.document)
+    defaults = new_resume_document_defaults(
+        structured_resume, flexible_enabled=settings.flexible_resume_builder_enabled
+    )
+    return GuestResumeDocument(
+        template_version=defaults.template_version,
+        document=defaults.document,
+        presentation=defaults.presentation,
+    )
 
 
 @router.post("/guest-resumes/preview", response_class=Response)
@@ -945,6 +957,9 @@ def _validated_render_document(
 def _validated_guest_render_document(
     payload: ResumePreviewRequest | ResumeRenderRequest,
 ) -> ValidatedResumeRender:
+    _require_flexible_resume_builder(payload, None)
+    _require_resume_template_gallery(payload, None)
+    _require_resume_style_panel(payload, None)
     try:
         return validate_guest_render_request(payload)
     except ResumeProposalDecisionError as exc:

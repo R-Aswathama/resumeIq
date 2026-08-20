@@ -16,10 +16,15 @@ const mocks = vi.hoisted(() => ({
   upgradeResumeToFlexible: vi.fn(),
   previewManualResumePdf: vi.fn(),
   saveManualResume: vi.fn(),
+  createManualResume: vi.fn(),
+  createGuestResume: vi.fn(),
+  importGuestResume: vi.fn(),
+  previewGuestResumePdf: vi.fn(),
+  downloadGuestResumePdf: vi.fn(),
 }))
 
 const auth = vi.hoisted(() => ({
-  user: { id: 'user-1', email: 'jane@example.com', display_name: 'Jane Doe' },
+  user: { id: 'user-1', email: 'jane@example.com', display_name: 'Jane Doe' } as { id: string; email: string; display_name: string } | null,
   status: {
     sign_in_available: true,
     enforcement_mode: 'observe' as const,
@@ -30,6 +35,7 @@ const auth = vi.hoisted(() => ({
     cover_letter_available: false,
   },
   loading: false,
+  signIn: vi.fn(),
 }))
 
 vi.mock('../auth/AuthContext', () => ({
@@ -105,6 +111,8 @@ function renderPage(path = '/report/report-1/resume') {
       <Routes>
         <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
         <Route path="/resume/:id" element={<ResumeEditorPage />} />
+        <Route path="/resume-editor/guest" element={<ResumeEditorPage />} />
+        <Route path="/resume-editor/new" element={<div>New resume</div>} />
         <Route path="/resume-editor" element={<div>Resume list</div>} />
         <Route path="/report/:id" element={<div>Report page</div>} />
         <Route path="/reports" element={<div>Reports page</div>} />
@@ -115,6 +123,7 @@ function renderPage(path = '/report/report-1/resume') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  auth.user = { id: 'user-1', email: 'jane@example.com', display_name: 'Jane Doe' }
   auth.status.flexible_resume_builder_available = false
   auth.status.resume_template_gallery_available = false
   auth.status.resume_style_panel_available = false
@@ -143,6 +152,17 @@ beforeEach(() => {
     warning: null,
   })
   mocks.downloadManualResumePdf.mockResolvedValue({
+    blob: new Blob(['%PDF-test'], { type: 'application/pdf' }),
+    pageCount: 1,
+    warning: null,
+    filename: 'Jane Doe.pdf',
+  })
+  mocks.previewGuestResumePdf.mockResolvedValue({
+    blob: new Blob(['%PDF-test'], { type: 'application/pdf' }),
+    pageCount: 1,
+    warning: null,
+  })
+  mocks.downloadGuestResumePdf.mockResolvedValue({
     blob: new Blob(['%PDF-test'], { type: 'application/pdf' }),
     pageCount: 1,
     warning: null,
@@ -934,5 +954,53 @@ describe('ResumeEditorPage', () => {
     expect(screen.getByText('Skills to add if truthful:')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Skills' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Tailor resume to a job' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ResumeEditorPage guest mode', () => {
+  it('lets a guest build and download a resume through the same editor, without signing in', async () => {
+    auth.user = null
+    mocks.createGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
+    renderPage('/resume-editor/guest')
+
+    fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
+
+    expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Education' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Skills' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
+    await waitFor(() => expect(mocks.downloadGuestResumePdf).toHaveBeenCalled())
+    expect(auth.signIn).not.toHaveBeenCalled()
+  })
+
+  it('sends a guest to sign in when choosing an account-only action and preserves the draft', async () => {
+    auth.user = null
+    window.history.pushState({}, '', '/resume-editor/guest')
+    mocks.createGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
+    renderPage('/resume-editor/guest')
+
+    fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
+    expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Save to account/ }))
+
+    expect(auth.signIn).toHaveBeenCalledWith('/resume-editor/guest')
+    expect(mocks.saveManualResume).not.toHaveBeenCalled()
+    expect(JSON.parse(window.sessionStorage.getItem('resumeEditor_pendingDraft') ?? 'null')).toMatchObject({
+      contact: { full_name: 'Jane Doe' },
+    })
+    expect(window.sessionStorage.getItem('resumeEditor_pendingAction')).toBe('save')
+  })
+
+  it('sends a signed-in visitor on the guest route straight to the account creation flow', async () => {
+    renderPage('/resume-editor/guest')
+
+    expect(await screen.findByText('New resume')).toBeInTheDocument()
+    expect(mocks.createGuestResume).not.toHaveBeenCalled()
   })
 })
