@@ -47,7 +47,7 @@ export default function Nav() {
           )}
           {!loading && status?.resume_editor_available && (
             <Link
-              to={user ? '/resume-editor' : `/login?next=${encodeURIComponent('/resume-editor')}`}
+              to={user ? '/resume-editor' : '/resume-editor/guest'}
               aria-current={user && resumeActive ? 'page' : undefined}
               className={`text-xs font-semibold sm:text-sm ${!user || resumeActive ? 'text-brand-700' : 'text-slate-600 hover:text-slate-900'}`}
             >

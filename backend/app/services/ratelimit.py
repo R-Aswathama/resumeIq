@@ -50,10 +50,13 @@ _feedback_limiter = SlidingWindowRateLimiter(
 
 
 def _client_key(request: Request) -> str:
-    # Behind a proxy/CDN the real client is the first hop of X-Forwarded-For.
+    # The first hop is whatever the client sent and is trivially spoofable; only the
+    # last hop is the peer IP our own reverse proxy appended, so trust that one.
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+        if hops:
+            return hops[-1]
     return request.client.host if request.client else "unknown"
 
 
@@ -71,6 +74,17 @@ def rate_limit_analyze(request: Request) -> None:
 def rate_limit_resume_render(user_id: str) -> None:
     """Throttle exact PDF work per authenticated account."""
     allowed, retry_after = _resume_render_limiter.check(user_id)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many PDF preview requests. Pause briefly before trying again.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def rate_limit_guest_resume_render(request: Request) -> None:
+    """Throttle exact PDF work per guest client IP (same budget as authenticated callers)."""
+    allowed, retry_after = _resume_render_limiter.check(_client_key(request))
     if not allowed:
         raise HTTPException(
             status_code=429,

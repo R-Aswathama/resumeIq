@@ -55,11 +55,12 @@ export default function HomePage() {
   const newResumePath = user
     ? '/resume-editor/new'
     : `/login?next=${encodeURIComponent('/resume-editor/new')}`
+  const builderPath = user ? newResumePath : '/resume-editor/guest'
 
   const authPath = (path: string) => (user ? path : `/login?next=${encodeURIComponent(path)}`)
   const toolkitCards = [
     { key: 'analyze', show: true, Icon: ScanSearch, title: 'Job-fit analysis', body: 'Score your resume against a real job description and see ATS fit, missing skills, and next steps.', href: '#analyze', cta: 'Analyze a resume' },
-    { key: 'build', show: !!status?.resume_editor_available, Icon: FilePlus2, title: 'Guided resume builder', body: 'Write a clean, conventional resume section by section, with an exact one- or two-page PDF preview.', href: authPath('/resume-editor/new'), cta: 'Start building' },
+    { key: 'build', show: !!status?.resume_editor_available, Icon: FilePlus2, title: 'Guided resume builder', body: 'Write a clean, conventional resume section by section, with an exact one- or two-page PDF preview.', href: builderPath, cta: 'Start building' },
     { key: 'tailor', show: !!status?.resume_editor_available, Icon: Target, title: 'Tailor to a job', body: 'Paste a job link to get ATS keyword guidance and section-by-section placement tips.', href: authPath('/resume-editor'), cta: 'Tailor a resume' },
     { key: 'review', show: !!status?.resume_editor_available, Icon: ClipboardCheck, title: 'Review my resume', body: 'Get a job-agnostic quality and structure review, with fixes you can apply inline.', href: authPath('/resume-editor'), cta: 'Review a resume' },
     { key: 'cover-letter', show: !!status?.cover_letter_available, Icon: Mail, title: 'Cover letter', body: 'Generate a tailored cover letter from your resume and a job description in seconds.', href: authPath('/resume-editor'), cta: 'Write a cover letter' },
@@ -177,6 +178,40 @@ export default function HomePage() {
           )}
         </div>
       </section>
+
+      {!user && status?.resume_editor_available && (
+        <section aria-labelledby="guest-builder-heading" className="grid items-center gap-8 rounded-2xl border border-brand-100 bg-brand-50/40 p-6 lg:grid-cols-2 lg:p-10">
+          <div className="grid gap-4">
+            <span className="w-fit rounded-full border border-brand-200 bg-white px-3 py-1 text-sm text-brand-700">NO ACCOUNT NEEDED</span>
+            <h2 id="guest-builder-heading" className="text-3xl font-bold leading-tight text-slate-900">
+              Build and download a resume, free, no sign-in required
+            </h2>
+            <p className="leading-7 text-slate-600">
+              Start from scratch or upload what you already have, edit it section by section beside an exact PDF preview,
+              then download it. Sign in only if you want to save it, tailor it to a job, or unlock more templates.
+            </p>
+            <ul className="grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
+              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Guided, section-by-section editor</li>
+              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Exact PDF preview as you type</li>
+              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Nothing saved unless you sign in</li>
+              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Free, unlimited downloads</li>
+            </ul>
+          </div>
+          <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-6">
+            <span className="grid h-11 w-11 place-items-center rounded-lg bg-brand-50 text-brand-600">
+              <FilePlus2 className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h3 className="text-lg font-semibold text-slate-900">Try the resume builder</h3>
+            <p className="text-sm leading-6 text-slate-600">Enter your details or upload an existing resume, then download a polished PDF in minutes.</p>
+            <Link to="/resume-editor/guest" className="btn-primary mt-2 inline-flex items-center justify-center gap-2">
+              <FilePlus2 className="h-4 w-4" aria-hidden="true" /> Build my resume
+            </Link>
+            <Link to={newResumePath} className="text-center text-sm font-semibold text-brand-700 hover:text-brand-800">
+              Sign in to save, tailor, and unlock more templates
+            </Link>
+          </div>
+        </section>
+      )}
 
       {!user && toolkit}
 
@@ -318,41 +353,6 @@ export default function HomePage() {
 
           {toolkit}
         </>
-      )}
-
-      {!user && status?.resume_editor_available && (
-        <section id="resume-editor" className="border-y border-slate-200 bg-white/60 py-10">
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(28rem,1.1fr)] lg:items-center">
-            <div>
-              <div className="text-sm font-semibold text-brand-700">CONTROLLED RESUME TEMPLATE</div>
-              <h2 className="mt-2 text-2xl font-semibold leading-tight text-slate-900 sm:text-3xl">
-                Build with a clear, conventional structure.
-              </h2>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-slate-600">
-                Use standard section headings, consistent contact placement, a single-column layout, and an exact one-
-                or two-page PDF preview. The template reduces common formatting risks without promising compatibility
-                with every employer&apos;s ATS.
-              </p>
-              <Link to={newResumePath} className="btn-primary mt-6">
-                Use the controlled template <span aria-hidden="true">→</span>
-              </Link>
-              <p className="mt-2 text-xs text-slate-500">Sign in to build, save, and download privately.</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {[
-                ['01', 'Standard structure', 'Use familiar headings and a single-column reading order.'],
-                ['02', 'Exact PDF preview', 'Review the final one- or two-page output before download.'],
-                ['03', 'Private and truthful', 'Save privately and apply only suggestions you approve.'],
-              ].map(([number, title, body]) => (
-                <div key={title} className="border-l-2 border-brand-200 pl-4">
-                  <div className="text-xs font-bold text-brand-600">{number}</div>
-                  <h3 className="mt-1 text-sm font-semibold text-slate-900">{title}</h3>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">{body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
       )}
 
     </div>

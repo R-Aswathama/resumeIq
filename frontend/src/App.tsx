@@ -57,6 +57,7 @@ function AppLayout() {
             <Route path="/report/:id" element={<ReportPage />} />
             <Route path="/resume-editor" element={<ResumeEditorStartPage />} />
             <Route path="/resume-editor/new" element={<ResumeEditorNewPage />} />
+            <Route path="/resume-editor/guest" element={<ResumeEditorPage />} />
             <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
             <Route path="/resume/:id" element={<ResumeEditorPage />} />
             <Route path="/share/:token" element={<SharedReportPage />} />

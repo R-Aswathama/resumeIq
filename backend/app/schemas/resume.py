@@ -379,6 +379,14 @@ class ManualResumeCreateRequest(StrictResumeModel):
         return value
 
 
+class GuestResumeDocument(StrictResumeModel):
+    """Response for the unauthenticated create/import flow: never persisted."""
+
+    template_version: ResumeTemplateVersion = "standard-v2"
+    document: StructuredResume
+    presentation: ResumePresentation | None = None
+
+
 class ResumeFlexibleUpgradeRequest(StrictResumeModel):
     base_version: int = Field(ge=1)
 

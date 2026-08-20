@@ -7,6 +7,7 @@ import type {
   CreatedReportShareLink,
   ReportSummary,
   ReportShareLink,
+  GuestResumeDocument,
   ManualResumeSummary,
   ResumeEditorDocument,
   ResumePdfResult,
@@ -252,6 +253,41 @@ export async function importManualResume(resume: File): Promise<ResumeEditorDocu
   } catch (err) {
     throw new Error(extractError(err, 'Could not import this resume.'))
   }
+}
+
+export async function createGuestResume(fullName: string): Promise<GuestResumeDocument> {
+  try {
+    const { data } = await api.post<GuestResumeDocument>('/guest-resumes', { full_name: fullName })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not create a blank resume.'))
+  }
+}
+
+export async function importGuestResume(resume: File): Promise<GuestResumeDocument> {
+  const form = new FormData()
+  form.append('resume', resume)
+  try {
+    const { data } = await api.post<GuestResumeDocument>('/guest-resumes/import', form)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not import this resume.'))
+  }
+}
+
+export async function previewGuestResumePdf(
+  document: StructuredResume,
+  presentation?: ResumePresentation | null,
+  signal?: AbortSignal,
+): Promise<ResumePdfResult> {
+  return renderResumePdf('/guest-resumes', 'preview', document, [], presentation, false, signal)
+}
+
+export async function downloadGuestResumePdf(
+  document: StructuredResume,
+  presentation?: ResumePresentation | null,
+): Promise<ResumePdfResult> {
+  return renderResumePdf('/guest-resumes', 'pdf', document, [], presentation, true)
 }
 
 export async function getManualResume(resumeId: string): Promise<ResumeEditorDocument> {

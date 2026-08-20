@@ -316,6 +316,12 @@ export interface ManualResumeSummary {
   updated_at: string
 }
 
+export interface GuestResumeDocument {
+  template_version: string
+  document: StructuredResume
+  presentation?: ResumePresentation | null
+}
+
 export interface ResumePdfResult {
   blob: Blob
   pageCount: 1 | 2

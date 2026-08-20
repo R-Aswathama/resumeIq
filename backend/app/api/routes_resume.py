@@ -19,6 +19,7 @@ from app.schemas.analysis import AnalysisResult, CoverLetter, ResumeReview
 from app.schemas.resume import (
     CoverLetterRequest,
     CoverLetterSaveRequest,
+    GuestResumeDocument,
     ManualResumeCreateRequest,
     ManualResumeSummary,
     ResumeContact,
@@ -37,7 +38,7 @@ from app.ai import AnalysisInput, get_provider
 from app.services.analysis_service import run_analysis, run_cover_letter, run_review
 from app.services.jd_parser import JobDescriptionError, get_jd_text
 from app.services.renderer_client import RendererClientError, render_resume_pdf
-from app.services.ratelimit import rate_limit_analyze, rate_limit_resume_render
+from app.services.ratelimit import rate_limit_analyze, rate_limit_guest_resume_render, rate_limit_resume_render
 from app.services.resume_document_service import (
     ResumeDocumentConflictError,
     ResumeDocumentError,
@@ -49,6 +50,7 @@ from app.services.resume_document_service import (
     resume_pdf_filename,
     save_resume_document,
     upgrade_resume_document,
+    validate_guest_render_request,
     validate_render_request,
 )
 from app.services.resume_extraction import normalize_structured_resume
@@ -284,6 +286,94 @@ async def import_standalone_resume(
     db.commit()
     db.refresh(document)
     return editor_document_response(None, document)
+
+
+@router.post(
+    "/guest-resumes",
+    response_model=GuestResumeDocument,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_guest_resume(
+    payload: ManualResumeCreateRequest,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _rate_limited: None = Depends(rate_limit_analyze),
+) -> GuestResumeDocument:
+    """Create a resume without an account. Nothing is persisted server-side."""
+    structured_resume = StructuredResume(contact=ResumeContact(full_name=payload.full_name))
+    defaults = new_resume_document_defaults(
+        structured_resume, flexible_enabled=settings.flexible_resume_builder_enabled
+    )
+    return GuestResumeDocument(
+        template_version=defaults.template_version,
+        document=defaults.document,
+        presentation=defaults.presentation,
+    )
+
+
+@router.post(
+    "/guest-resumes/import",
+    response_model=GuestResumeDocument,
+    status_code=status.HTTP_201_CREATED,
+)
+async def import_guest_resume(
+    resume: UploadFile = File(...),
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _rate_limited: None = Depends(rate_limit_analyze),
+) -> GuestResumeDocument:
+    """Import a resume file without an account. Nothing is persisted server-side."""
+    structured_resume = await _extract_uploaded_resume(resume)
+    defaults = new_resume_document_defaults(
+        structured_resume, flexible_enabled=settings.flexible_resume_builder_enabled
+    )
+    return GuestResumeDocument(
+        template_version=defaults.template_version,
+        document=defaults.document,
+        presentation=defaults.presentation,
+    )
+
+
+@router.post("/guest-resumes/preview", response_class=Response)
+async def preview_guest_resume_pdf(
+    payload: ResumePreviewRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _rate_limited: None = Depends(rate_limit_guest_resume_render),
+) -> Response:
+    validated = _validated_guest_render_document(payload)
+    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None))
+    return _pdf_response(
+        rendered.content,
+        rendered.page_count,
+        rendered.warning,
+        template_version=rendered.template_version,
+        template_id=None,
+        disposition="inline",
+    )
+
+
+@router.post("/guest-resumes/pdf", response_class=Response)
+async def download_guest_resume_pdf(
+    payload: ResumeRenderRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    _rate_limited: None = Depends(rate_limit_guest_resume_render),
+) -> Response:
+    validated = _validated_guest_render_document(payload)
+    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None))
+    filename = resume_pdf_filename(validated.document.contact.full_name)
+    ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").strip() or "TryResumeIQ Resume.pdf"
+    disposition = (
+        f'attachment; filename="{ascii_fallback}"; '
+        f"filename*=UTF-8''{quote(filename, safe='')}"
+    )
+    return _pdf_response(
+        rendered.content,
+        rendered.page_count,
+        rendered.warning,
+        template_version=rendered.template_version,
+        template_id=None,
+        disposition=disposition,
+    )
 
 
 @router.get("/resumes/{resume_id}", response_model=ResumeEditorDocument)
@@ -853,6 +943,26 @@ def _validated_render_document(
             status_code=status.HTTP_409_CONFLICT,
             detail={"code": exc.code, "message": str(exc)},
         ) from exc
+    except ResumeProposalDecisionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+    except ResumeDocumentError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+
+
+def _validated_guest_render_document(
+    payload: ResumePreviewRequest | ResumeRenderRequest,
+) -> ValidatedResumeRender:
+    _require_flexible_resume_builder(payload, None)
+    _require_resume_template_gallery(payload, None)
+    _require_resume_style_panel(payload, None)
+    try:
+        return validate_guest_render_request(payload)
     except ResumeProposalDecisionError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
