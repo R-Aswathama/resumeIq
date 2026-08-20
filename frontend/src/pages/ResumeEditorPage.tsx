@@ -93,7 +93,7 @@ const SECTION_GUIDANCE: Record<EditorTab, { description: string; example: string
 export default function ResumeEditorPage() {
   const { id } = useParams<{ id: string }>()
   const standalone = useMatch('/resume/:id') !== null
-  const { user, status, loading: authLoading } = useAuth()
+  const { user, status, loading: authLoading, signIn } = useAuth()
   const [editor, setEditor] = useState<ResumeEditorDocument | null>(null)
   const [draft, setDraft] = useState<StructuredResume | null>(null)
   const [decisions, setDecisions] = useState<ResumeProposalDecision[]>([])
@@ -131,8 +131,12 @@ export default function ResumeEditorPage() {
   const [coverLetterError, setCoverLetterError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (authLoading || !id || !user || !status?.resume_editor_available) {
-      if (!authLoading) setLoading(false)
+    if (authLoading || !id || !status?.resume_editor_available) {
+      if (!authLoading && !id) setLoading(false)
+      return
+    }
+    if (!user && !standalone) {
+      setLoading(false)
       return
     }
     setLoading(true)
@@ -143,6 +147,25 @@ export default function ResumeEditorPage() {
         if (loaded.cover_letter) setCoverLetter({ body: loaded.cover_letter })
         if (loaded.document) {
           const synchronized = synchronizeResumeSectionOrder(loaded.document)
+          const pendingDraft = sessionStorage.getItem('resumeEditor_pendingDraft')
+          const pendingDecisions = sessionStorage.getItem('resumeEditor_pendingDecisions')
+          if (pendingDraft && user) {
+            try {
+              const restored = JSON.parse(pendingDraft) as StructuredResume
+              const restoredDecisions = pendingDecisions ? JSON.parse(pendingDecisions) as ResumeProposalDecision[] : []
+              setDraft(synchronizeResumeSectionOrder(restored))
+              setDecisions(restoredDecisions)
+              setSavedSignature(signature(synchronizeResumeSectionOrder(restored), restoredDecisions, loaded.presentation))
+              sessionStorage.removeItem('resumeEditor_pendingDraft')
+              sessionStorage.removeItem('resumeEditor_pendingDecisions')
+              sessionStorage.removeItem('resumeEditor_pendingAction')
+              return
+            } catch {
+              sessionStorage.removeItem('resumeEditor_pendingDraft')
+              sessionStorage.removeItem('resumeEditor_pendingDecisions')
+              sessionStorage.removeItem('resumeEditor_pendingAction')
+            }
+          }
           setDraft(synchronized)
           setDecisions(loaded.decisions)
           setSavedSignature(signature(synchronized, loaded.decisions, loaded.presentation))
@@ -151,6 +174,49 @@ export default function ResumeEditorPage() {
       .catch((caught: Error) => setLoadError(caught.message))
       .finally(() => setLoading(false))
   }, [authLoading, id, standalone, status?.resume_editor_available, user])
+
+  function requireAuthForAction(action: 'save' | 'analyze' | 'cover-letter', callback: () => void) {
+    if (user) {
+      callback()
+      return
+    }
+    if (draft) {
+      sessionStorage.setItem('resumeEditor_pendingDraft', JSON.stringify(draft))
+      sessionStorage.setItem('resumeEditor_pendingDecisions', JSON.stringify(decisions))
+      sessionStorage.setItem('resumeEditor_pendingAction', action)
+    }
+    const nextPath = window.location.pathname + window.location.search
+    signIn(nextPath)
+  }
+
+  useEffect(() => {
+    if (!user) return
+    const action = sessionStorage.getItem('resumeEditor_pendingAction')
+    if (!action) return
+    const pendingDraft = sessionStorage.getItem('resumeEditor_pendingDraft')
+    if (pendingDraft) {
+      try {
+        const restored = JSON.parse(pendingDraft) as StructuredResume
+        const pendingDecisions = sessionStorage.getItem('resumeEditor_pendingDecisions')
+        const restoredDecisions = pendingDecisions ? JSON.parse(pendingDecisions) as ResumeProposalDecision[] : []
+        setDraft(synchronizeResumeSectionOrder(restored))
+        setDecisions(restoredDecisions)
+        setSavedSignature(signature(synchronizeResumeSectionOrder(restored), restoredDecisions, editor?.presentation))
+      } catch {
+        // Ignore malformed persisted draft and continue with the saved server copy.
+      }
+    }
+    if (action === 'save') {
+      void save()
+    } else if (action === 'cover-letter') {
+      setCoverLetterOpen(true)
+    } else if (action === 'analyze') {
+      setTailoringOpen(true)
+    }
+    sessionStorage.removeItem('resumeEditor_pendingDraft')
+    sessionStorage.removeItem('resumeEditor_pendingDecisions')
+    sessionStorage.removeItem('resumeEditor_pendingAction')
+  }, [editor?.presentation, user])
 
   // Load the one-time guidance handoff from the current browser tab.
   useEffect(() => {
@@ -255,10 +321,6 @@ export default function ResumeEditorPage() {
 
   if (authLoading || loading) {
     return <div className="grid place-items-center py-24 text-slate-500">Loading resume editor...</div>
-  }
-  if (!user) {
-    const editorPath = standalone ? `/resume/${id ?? ''}` : `/report/${id ?? ''}/resume`
-    return <StatePanel title="Sign in to edit your resume" body="Resume editing and PDF generation are private account features."><Link className="btn-primary mt-6" to={`/login?next=${encodeURIComponent(editorPath)}`}>Sign in</Link></StatePanel>
   }
   if (!status?.resume_editor_available) {
     const backPath = standalone ? '/resume-editor' : `/report/${id ?? ''}`
@@ -519,23 +581,23 @@ export default function ResumeEditorPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-slate-500">{dirty ? 'Unsaved changes' : saveStatus === 'saved' ? 'Saved' : 'No unsaved changes'}</span>
-          <button type="button" onClick={() => setTailoringOpen(true)} className="min-h-11 rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
+          <button type="button" onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))} className="min-h-11 rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
             {guidance ? 'View ATS guidance' : 'Tailor to a job'}
           </button>
           <button type="button" onClick={() => { setReviewOpen(true); if (!review) void reviewResume() }} className="min-h-11 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
             Review my resume
           </button>
           {status?.cover_letter_available && (
-            <button type="button" onClick={() => setCoverLetterOpen(true)} className="min-h-11 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">
+            <button type="button" onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} className="min-h-11 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">
               Cover letter
             </button>
           )}
           {status?.cover_letter_available && editor?.cover_letter && (
-            <button type="button" onClick={() => setCoverLetterOpen(true)} title="View your saved cover letter" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-400 bg-white px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">
+            <button type="button" onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} title="View your saved cover letter" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-400 bg-white px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Saved cover letter
             </button>
           )}
-          <button type="button" onClick={() => void save()} disabled={!dirty || saveStatus === 'saving'} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" onClick={() => requireAuthForAction('save', () => { void save() })} disabled={(!user && !draft) || !dirty || saveStatus === 'saving'} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
             {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
           </button>
           <button type="button" onClick={() => void download()} disabled={downloading} aria-busy={downloading} className="btn-primary min-h-11 px-4 py-2 text-sm">
@@ -574,7 +636,7 @@ export default function ResumeEditorPage() {
       {downloaded && dirty && (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           <span>PDF downloaded. Save this version to your account?</span>
-          <button type="button" onClick={() => void save()} className="font-semibold underline">Save this version</button>
+          <button type="button" onClick={() => requireAuthForAction('save', () => { void save() })} className="font-semibold underline">Save this version</button>
         </div>
       )}
       {tailoringOpen && (
