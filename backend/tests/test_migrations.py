@@ -27,6 +27,27 @@ def test_alembic_fileconfig_preserves_application_loggers():
     assert probe.disabled is False
 
 
+def test_restoring_app_logger_level_does_not_affect_third_party_loggers():
+    root = logging.getLogger()
+    sqlalchemy_logger = logging.getLogger("sqlalchemy.engine")
+    original_root_level, original_sqlalchemy_level = root.level, sqlalchemy_logger.level
+    try:
+        # Mirror alembic.ini's [logger_root] level = WARN, applied when migrations run.
+        root.setLevel(logging.WARNING)
+
+        # Mirror app.main's post-migration fix.
+        app_logger = logging.getLogger("resumeiq")
+        app_logger.disabled = False
+        app_logger.setLevel(logging.INFO)
+
+        assert root.level == logging.WARNING
+        assert sqlalchemy_logger.getEffectiveLevel() == logging.WARNING
+        assert logging.getLogger("resumeiq.request").getEffectiveLevel() == logging.INFO
+    finally:
+        root.setLevel(original_root_level)
+        sqlalchemy_logger.setLevel(original_sqlalchemy_level)
+
+
 def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
     database_path = tmp_path / "migration.db"
     environment = os.environ.copy()
