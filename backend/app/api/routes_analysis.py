@@ -20,7 +20,7 @@ from app.services.ratelimit import rate_limit_analyze
 from app.services.report_ttl import purge_expired
 from app.services.resume_document_service import new_resume_document_defaults
 from app.services.resume_parser import UnsupportedResumeError, extract_text
-from app.services.user_analytics import track_report_created, track_report_analyzed
+from app.services.user_analytics import track_report_created, track_report_analyzed, track_guest_report_analyzed
 
 logger = logging.getLogger("resumeiq.api")
 
@@ -78,6 +78,10 @@ async def analyze_resume(
     # Guests receive a free browser-session-only review. Do not retain the
     # result or create a bearer-style report URL without an account.
     if auth_context is None:
+        try:
+            track_guest_report_analyzed(provider, result.ats_score)
+        except Exception:  # pragma: no cover - non-fatal telemetry
+            pass
         return AnalysisResponse(
             created_at=datetime.now(timezone.utc),
             provider=provider,

@@ -24,6 +24,12 @@ async def lifespan(app: FastAPI):
     # All supported databases use versioned migrations. Local SQLite keeps its
     # zero-setup workflow and safely upgrades the legacy create_all schema.
     run_migrations()
+    # alembic.ini's fileConfig resets the root logger to WARN; scope the fix to our
+    # own namespace only, so unconfigured third-party loggers (e.g. sqlalchemy.engine,
+    # which would start emitting raw SQL/parameters at INFO) stay exactly as before.
+    app_logger = logging.getLogger("resumeiq")
+    app_logger.disabled = False
+    app_logger.setLevel(logging.INFO)
 
     # Drop any shareable reports that are past their TTL (best-effort).
     try:
