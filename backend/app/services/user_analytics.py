@@ -191,6 +191,34 @@ class UserActivityTracker:
             datetime.now(timezone.utc).isoformat(),
         )
 
+    @staticmethod
+    def log_guest_resume_created(method: Literal["scratch", "import"]) -> None:
+        """Log when a guest starts a resume without an account. No identifiers recorded."""
+        logger.info(
+            "user_event event=guest_resume_created method=%s timestamp=%s",
+            method,
+            datetime.now(timezone.utc).isoformat(),
+        )
+
+    @staticmethod
+    def log_guest_pdf_generated(page_count: int) -> None:
+        """Log when a guest downloads a resume PDF. No identifiers recorded."""
+        logger.info(
+            "user_event event=guest_pdf_generated page_count=%d timestamp=%s",
+            page_count,
+            datetime.now(timezone.utc).isoformat(),
+        )
+
+    @staticmethod
+    def log_guest_report_analyzed(provider: str, ats_score: float) -> None:
+        """Log when a guest runs a job-fit analysis. No identifiers recorded."""
+        logger.info(
+            "user_event event=guest_report_analyzed provider=%s ats_score=%s timestamp=%s",
+            provider,
+            ats_score,
+            datetime.now(timezone.utc).isoformat(),
+        )
+
 
 # Convenience functions for quick access
 def track_signin(context: CurrentAuthContext) -> None:
@@ -275,3 +303,18 @@ def track_pdf_generated(user_id: str, resume_id: str, page_count: int) -> None:
 def track_report_shared(user_id: str, report_id: str, share_type: str) -> None:
     """Track report sharing."""
     UserActivityTracker.log_report_shared(user_id, report_id, share_type)
+
+
+def track_guest_resume_created(method: Literal["scratch", "import"]) -> None:
+    """Track guest resume creation."""
+    UserActivityTracker.log_guest_resume_created(method)
+
+
+def track_guest_pdf_generated(page_count: int) -> None:
+    """Track guest PDF generation."""
+    UserActivityTracker.log_guest_pdf_generated(page_count)
+
+
+def track_guest_report_analyzed(provider: str, ats_score: float) -> None:
+    """Track guest job-fit analysis."""
+    UserActivityTracker.log_guest_report_analyzed(provider, ats_score)

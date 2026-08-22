@@ -1,4 +1,6 @@
 """Smoke tests for the ResumeIQ backend using the heuristic (mock) analyzer."""
+import logging
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -61,3 +63,19 @@ def test_analyze_requires_job_description():
     files = {"resume": ("resume.txt", SAMPLE_RESUME.encode(), "text/plain")}
     resp = client.post("/api/analyze", files=files, data={})
     assert resp.status_code == 400
+
+
+def test_guest_analyze_is_tracked_without_raising(caplog, monkeypatch):
+    analytics_logger = logging.getLogger("resumeiq.analytics")
+    monkeypatch.setattr(analytics_logger, "disabled", False)
+    monkeypatch.setattr(analytics_logger, "propagate", True)
+    files = {"resume": ("resume.txt", SAMPLE_RESUME.encode(), "text/plain")}
+    data = {"jd_text": JD}
+
+    with caplog.at_level(logging.INFO, logger="resumeiq.analytics"):
+        resp = client.post("/api/analyze", files=files, data=data)
+
+    assert resp.status_code == 200, resp.text
+    messages = "\n".join(record.getMessage() for record in caplog.records)
+    assert "event=guest_report_analyzed" in messages
+    assert "user_id=" not in messages

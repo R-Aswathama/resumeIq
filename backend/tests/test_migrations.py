@@ -1,10 +1,12 @@
 """Regression tests for the versioned database schema."""
 from __future__ import annotations
 
+import logging
 import os
 import sqlite3
 import subprocess
 import sys
+from logging.config import fileConfig
 from pathlib import Path
 
 from alembic import command
@@ -14,6 +16,15 @@ from sqlalchemy import create_engine
 from app.migrations import run_migrations
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_alembic_fileconfig_preserves_application_loggers():
+    probe = logging.getLogger("resumeiq.test_probe")
+    probe.disabled = False
+
+    fileConfig(str(BACKEND_ROOT / "alembic.ini"), disable_existing_loggers=False)
+
+    assert probe.disabled is False
 
 
 def test_initial_alembic_migration_creates_analysis_schema(tmp_path):

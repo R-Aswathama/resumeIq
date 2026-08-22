@@ -24,6 +24,9 @@ async def lifespan(app: FastAPI):
     # All supported databases use versioned migrations. Local SQLite keeps its
     # zero-setup workflow and safely upgrades the legacy create_all schema.
     run_migrations()
+    # alembic.ini sets the root logger to WARN; restore INFO so the app's own
+    # request and analytics logs keep reaching stdout after migrations run.
+    logging.getLogger().setLevel(logging.INFO)
 
     # Drop any shareable reports that are past their TTL (best-effort).
     try:

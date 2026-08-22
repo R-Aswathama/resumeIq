@@ -1,6 +1,7 @@
 """Unauthenticated resume creation, upload, and PDF rendering: never persisted."""
 from __future__ import annotations
 
+import logging
 from collections.abc import Generator
 
 import pytest
@@ -283,3 +284,77 @@ def test_guest_render_rejects_flexible_layout_when_disabled(client):
         json={"document": document, "decisions": []},
     )
     assert response.status_code == 404
+
+
+def _enable_analytics_logging(monkeypatch):
+    analytics_logger = logging.getLogger("resumeiq.analytics")
+    monkeypatch.setattr(analytics_logger, "disabled", False)
+    monkeypatch.setattr(analytics_logger, "propagate", True)
+
+
+def test_guest_scratch_creation_is_tracked_without_identifiers(monkeypatch, client, caplog):
+    _enable_analytics_logging(monkeypatch)
+
+    with caplog.at_level(logging.INFO, logger="resumeiq.analytics"):
+        response = client.post("/api/guest-resumes", json={"full_name": "Guest Candidate"})
+
+    assert response.status_code == 201, response.text
+    messages = "\n".join(record.getMessage() for record in caplog.records)
+    assert "event=guest_resume_created method=scratch" in messages
+    assert "Guest Candidate" not in messages
+
+
+def test_guest_import_creation_is_tracked_without_identifiers(monkeypatch, client, caplog):
+    _enable_analytics_logging(monkeypatch)
+
+    async def fake_extract(payload):
+        return {
+            "schema_version": "1",
+            "contact": {"full_name": "Guest Imported", "email": None, "phone": None, "location": None, "links": []},
+            "summary": None,
+            "education": [],
+            "experience": [],
+            "projects": [],
+            "achievements": [],
+            "skills": [{"label": "Languages", "skills": ["Python"]}],
+            "section_order": ["skills"],
+        }
+
+    class SourceProvider:
+        async def extract_resume_source(self, payload):
+            return await fake_extract(payload)
+
+    monkeypatch.setattr(routes_resume, "get_provider", lambda: SourceProvider())
+    files = {"resume": ("resume.txt", b"Guest Imported\nSoftware Engineer", "text/plain")}
+
+    with caplog.at_level(logging.INFO, logger="resumeiq.analytics"):
+        response = client.post("/api/guest-resumes/import", files=files)
+
+    assert response.status_code == 201, response.text
+    messages = "\n".join(record.getMessage() for record in caplog.records)
+    assert "event=guest_resume_created method=import" in messages
+
+
+def test_guest_pdf_download_is_tracked_without_identifiers(monkeypatch, client, caplog):
+    _enable_analytics_logging(monkeypatch)
+
+    async def fake_render(document, request_id, *, template_version, presentation=None):
+        return RenderedResumePdf(
+            content=b"%PDF-guest",
+            page_count=1,
+            template_version="standard-v2",
+            warning=None,
+        )
+
+    monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
+    document = _guest_document()
+
+    with caplog.at_level(logging.INFO, logger="resumeiq.analytics"):
+        response = client.post(
+            "/api/guest-resumes/pdf",
+            json={"document": document, "decisions": [], "truthfulness_confirmed": True},
+        )
+
+    assert response.status_code == 200, response.text
+    messages = "\n".join(record.getMessage() for record in caplog.records)
+    assert "event=guest_pdf_generated page_count=1" in messages

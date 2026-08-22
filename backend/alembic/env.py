@@ -13,7 +13,10 @@ from app.database import Base
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # disable_existing_loggers defaults to True, which would silently disable every
+    # "resumeiq.*" app logger for the rest of the process (migrations run in-process
+    # alongside the API; see app.migrations.run_migrations).
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

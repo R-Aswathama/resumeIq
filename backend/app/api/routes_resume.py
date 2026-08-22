@@ -61,6 +61,8 @@ from app.services.user_analytics import (
     track_resume_editor_opened,
     track_resume_presentation,
     track_resume_saved,
+    track_guest_pdf_generated,
+    track_guest_resume_created,
 )
 
 router = APIRouter(tags=["resume-editor"])
@@ -303,6 +305,10 @@ def create_guest_resume(
     defaults = new_resume_document_defaults(
         structured_resume, flexible_enabled=settings.flexible_resume_builder_enabled
     )
+    try:
+        track_guest_resume_created("scratch")
+    except Exception:  # pragma: no cover - non-fatal telemetry
+        pass
     return GuestResumeDocument(
         template_version=defaults.template_version,
         document=defaults.document,
@@ -325,6 +331,10 @@ async def import_guest_resume(
     defaults = new_resume_document_defaults(
         structured_resume, flexible_enabled=settings.flexible_resume_builder_enabled
     )
+    try:
+        track_guest_resume_created("import")
+    except Exception:  # pragma: no cover - non-fatal telemetry
+        pass
     return GuestResumeDocument(
         template_version=defaults.template_version,
         document=defaults.document,
@@ -366,6 +376,10 @@ async def download_guest_resume_pdf(
         f'attachment; filename="{ascii_fallback}"; '
         f"filename*=UTF-8''{quote(filename, safe='')}"
     )
+    try:
+        track_guest_pdf_generated(rendered.page_count)
+    except Exception:  # pragma: no cover - non-fatal telemetry
+        pass
     return _pdf_response(
         rendered.content,
         rendered.page_count,
