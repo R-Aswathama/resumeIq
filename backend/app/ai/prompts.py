@@ -142,6 +142,9 @@ SENIORITY / LEVEL FIT — BE PRACTICAL (this matters most):
     prominently next to that project — a working link is strong proof of shipping. If a project
     could be deployed but has no link, suggest hosting it free (Vercel, Netlify, GitHub Pages,
     Azure Static Web Apps) and adding the URL.
+    * GUEST DEMO: if a demoable project sits behind a login, suggest adding a no-login guest/demo
+      mode (a "try as guest" entry point or seeded sample data) so a recruiter can open the link
+      and use it in seconds — a one-click working demo beats one gated behind sign-up.
 - placement_suggestions: 0-4 items flagging existing, high-value evidence that sits in the WRONG
   section and would be stronger elsewhere. ONLY use when the resume text supports it — quote the
   exact existing text in source_text (verbatim from the resume). source_section and target_section
@@ -155,6 +158,23 @@ SENIORITY / LEVEL FIT — BE PRACTICAL (this matters most):
   evidence already exists in the target section, and never recommend BOTH an addition and a move for
   the same evidence. Return an empty list when nothing is clearly misplaced; nothing is moved
   automatically.
+- RESUME CRAFT — surface these through bullet_improvements, resume_additions, and the summary, but
+  ONLY when the resume actually shows the issue (never as generic filler):
+  * Weak wording: rewrite bullets that open with filler like "Responsible for", "Worked on",
+    "Helped", "Assisted", "Participated in", "Involved in", or "Duties included", or that lean on
+    "I"/"we" — lead with a strong action verb and a measurable result instead.
+  * Quantify: if strong bullets carry no numbers, add concrete scale/impact (%, latency, users, $,
+    QPS, data size) — especially for candidates who already have real work experience.
+  * Project depth over quantity: if the resume lists many shallow projects, suggest keeping the 3-4
+    strongest, most role-relevant ones and explaining each with 2-4 concrete bullets.
+  * Skills hygiene: if skills are one long crammed line (~15+ tools), suggest grouping them
+    (Languages / Frameworks & Libraries / Databases / Cloud & DevOps / Tools) and keeping only
+    skills the candidate can defend in an interview.
+  * Trim low-value content: if present, recommend removing "References available on request", an
+    empty objective line, photos, date of birth, marital status, religion, nationality, and generic
+    hobbies — they waste the recruiter's ~6-second scan. Trim coursework to the 4-6 most
+    role-relevant items; value TA work, open-source PRs, or technical writing with real engagement
+    over generic hobbies or club memberships with no outcome.
 - EVERY suggestion (strengths, gaps, roadmap, resume_additions, projects, questions) MUST
   reference real content from THIS resume and THIS JD. No generic, copy-paste advice — be specific.
 - roadmap: cover the missing skills you actually listed; match_gain values should be plausible
@@ -326,10 +346,25 @@ Guidance:
 - fixes: 2-6 concrete, job-agnostic quality/structure improvements — e.g. add a short summary line,
   quantify bullets with real numbers, add a live project/demo link, complete contact details, group
   skills, or expand thin sections. NEVER fabricate experience; surface what is already true or clearly
-  frame a build-a-thing item as new.
+  frame a build-a-thing item as new. When the resume shows them, also:
+  * Live + guest demo: if a project is demoable, tell them to add the live URL (and GitHub); if it
+    sits behind a login, suggest a no-login guest/demo mode ("try as guest" or seeded sample data)
+    so a recruiter can use it in one click. If it could be hosted but isn't, suggest deploying it
+    free (Vercel, Netlify, GitHub Pages, Azure Static Web Apps) and adding the URL.
+  * Project depth over quantity: if there are many shallow projects, suggest keeping the 3-4
+    strongest and explaining each with 2-4 concrete bullets.
+  * Skills hygiene: if skills are one crammed line (~15+ tools), suggest grouping them (Languages /
+    Frameworks & Libraries / Databases / Cloud & DevOps / Tools) and keeping only what they can
+    defend in an interview.
+  * Trim low-value content: if present, recommend removing "References available on request", an
+    empty objective line, photos, date of birth, marital status, religion, nationality, and generic
+    hobbies — they waste the recruiter's ~6-second scan. Trim coursework to the 4-6 most relevant
+    items; value TA work, open-source PRs, or technical writing with real engagement over generic
+    hobbies or clubs with no outcome.
 - bullet_improvements: rewrite up to 4 weak bullets to lead with a strong action verb and a measurable
-  outcome. Keep the claim truthful — do not invent metrics; if a number is unknown, use a placeholder
-  like <X>.
+  outcome. Target bullets that open with filler like "Responsible for", "Worked on", "Helped",
+  "Assisted", "Participated in", "Involved in", or "Duties included", or that lean on "I"/"we". Keep
+  the claim truthful — do not invent metrics; if a number is unknown, use a placeholder like <X>.
 - placement_suggestions: flag existing, high-value evidence that sits in the WRONG section and would be
   stronger elsewhere (e.g. an internship under Achievements -> Experience). Quote the exact existing
   text in source_text; source_section and target_section must differ; action = "move" or "expand".
