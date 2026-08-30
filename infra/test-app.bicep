@@ -213,7 +213,7 @@ resource renderer 'Microsoft.App/containerApps@2024-03-01' = if (resumeRendererE
         }
       ]
       scale: {
-        minReplicas: 1
+        minReplicas: 0
         maxReplicas: 2
         rules: [
           {
@@ -293,7 +293,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         }
       ]
       scale: {
-        minReplicas: 1
+        minReplicas: 0
         maxReplicas: 1
       }
     }

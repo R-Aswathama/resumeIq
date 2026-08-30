@@ -161,6 +161,10 @@ DEPLOYMENT_MODE=what-if ./infra/deploy-test-app.sh observe
 Use `BUILD_IMAGE=false` to reuse a test image that a prior bootstrap already
 pushed to ACR.
 
+Both test Container Apps scale to zero after five idle minutes. The first app
+request or PDF render can take longer while its container starts; PR deployment
+health checks retry during this cold-start window.
+
 The test app therefore uses the same database and credentials as production.
 Do not use it for destructive or untrusted PR testing. Remove the test app and
 its callback URI when testing is complete.

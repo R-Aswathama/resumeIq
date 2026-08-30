@@ -175,21 +175,34 @@ jobs:
           IMAGE_TAG: pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
         run: |
           az extension add --name containerapp --upgrade --only-show-errors
-          if [ "$RENDERER_UPDATED" = "true" ]; then
-            az containerapp update \
+          if az containerapp show --name "$RENDERER_CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --only-show-errors >/dev/null 2>&1; then
+            RENDERER_UPDATE=(az containerapp update \
               --name "$RENDERER_CONTAINERAPP_NAME" \
               --resource-group "$AZURE_RESOURCE_GROUP" \
-              --image "$ACR_NAME.azurecr.io/$RENDERER_IMAGE_NAME:$IMAGE_TAG" \
-              --only-show-errors
+              --min-replicas 0 \
+              --max-replicas 2 \
+              --only-show-errors)
+            if [ "$RENDERER_UPDATED" = "true" ]; then
+              RENDERER_UPDATE+=(--image "$ACR_NAME.azurecr.io/$RENDERER_IMAGE_NAME:$IMAGE_TAG")
+            fi
+            "${RENDERER_UPDATE[@]}"
           fi
           az containerapp update \
             --name "$CONTAINERAPP_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --image "$ACR_NAME.azurecr.io/$IMAGE_NAME:$IMAGE_TAG" \
+            --min-replicas 0 \
+            --max-replicas 1 \
             --set-env-vars FLEXIBLE_RESUME_BUILDER_ENABLED=true RESUME_TEMPLATE_GALLERY_ENABLED=true RESUME_STYLE_PANEL_ENABLED=true \
             --only-show-errors
           TEST_URL="https://$(az containerapp show --name "$CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv)"
-          curl --fail --show-error --silent "$TEST_URL/api/health"
+          curl --fail --show-error --silent \
+            --retry 18 \
+            --retry-delay 5 \
+            --retry-all-errors \
+            --connect-timeout 10 \
+            --max-time 30 \
+            "$TEST_URL/api/health"
           echo "TEST_URL=$TEST_URL" >> "$GITHUB_ENV"
 
       - name: Publish test URL
