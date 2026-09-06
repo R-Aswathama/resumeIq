@@ -20,7 +20,12 @@ from app.services.ratelimit import rate_limit_analyze
 from app.services.report_ttl import purge_expired
 from app.services.resume_document_service import new_resume_document_defaults
 from app.services.resume_parser import UnsupportedResumeError, extract_text
-from app.services.user_analytics import track_report_created, track_report_analyzed, track_guest_report_analyzed
+from app.services.user_analytics import (
+    track_report_created,
+    track_report_analyzed,
+    track_guest_report_analyzed,
+    track_suggestion_quality,
+)
 
 logger = logging.getLogger("resumeiq.api")
 
@@ -79,6 +84,19 @@ async def analyze_resume(
 
     result = artifacts.result
     provider = artifacts.provider
+    try:
+        quality = result.suggestion_quality
+        track_suggestion_quality(
+            evaluator=quality.evaluator,
+            evaluated_count=quality.evaluated_count,
+            verified_count=quality.verified_count,
+            needs_review_count=quality.needs_review_count,
+            rejected_count=quality.rejected_count,
+            unverified_count=quality.unverified_count,
+            latency_ms=quality.evaluation_latency_ms,
+        )
+    except Exception:  # pragma: no cover - analytics must never change a report
+        pass
 
     # Guests receive a free browser-session-only review. Do not retain the
     # result or create a bearer-style report URL without an account.

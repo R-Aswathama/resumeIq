@@ -5,16 +5,27 @@ private-by-default cutover can use the short-lived legacy ID lookup path.
 """
 from __future__ import annotations
 
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.auth import CurrentAuthContext, require_csrf, require_current_auth_context, require_user_when_enforced
 from app.config import settings
 from app.database import get_db
-from app.models import Analysis, ReportShareLink
-from app.schemas import AnalysisResponse, AnalysisResult, CreatedReportShareLinkResponse, ReportShareLinkResponse, ReportSummary
+from app.models import Analysis, ReportShareLink, SuggestionFeedback
+from app.schemas import (
+    AnalysisResponse,
+    AnalysisResult,
+    CreatedReportShareLinkResponse,
+    ReportShareLinkResponse,
+    ReportSummary,
+    SuggestionFeedbackCreateRequest,
+    SuggestionFeedbackResponse,
+)
 from app.services.report_ttl import expiry_cutoff
 from app.services.report_share_links import create_share_link, resolve_active_share_link, revoke_share_link
+from app.services.user_analytics import track_suggestion_feedback
 
 router = APIRouter(tags=["reports"])
 
@@ -141,6 +152,44 @@ def list_report_share_links(
         )
         for row in rows
     ]
+
+
+@router.post(
+    "/reports/{report_id}/suggestion-feedback",
+    response_model=SuggestionFeedbackResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def submit_suggestion_feedback(
+    report_id: str,
+    payload: SuggestionFeedbackCreateRequest,
+    request: Request,
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> SuggestionFeedbackResponse:
+    """Store a user signal, never the edited resume text itself."""
+    require_csrf(request, context)
+    report = _owned_report_or_404(db, report_id, context.user.id)
+    result = AnalysisResult.model_validate(report.result)
+    known_ids = {item.suggestion.id for item in result.evaluated_suggestions}
+    if payload.suggestion_id not in known_ids:
+        raise HTTPException(status_code=404, detail="This evaluated suggestion was not found.")
+
+    feedback = SuggestionFeedback(
+        id=uuid.uuid4().hex,
+        analysis_id=report.id,
+        user_id=context.user.id,
+        suggestion_id=payload.suggestion_id,
+        action=payload.action,
+        edited_text_length=len(payload.edited_text.strip()) if payload.edited_text else None,
+    )
+    db.add(feedback)
+    db.commit()
+    db.refresh(feedback)
+    try:
+        track_suggestion_feedback(payload.action)
+    except Exception:  # pragma: no cover - product feedback must not fail the action
+        pass
+    return SuggestionFeedbackResponse(id=feedback.id, created_at=feedback.created_at)
 
 
 @router.delete("/reports/{report_id}/share-links/{share_link_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)

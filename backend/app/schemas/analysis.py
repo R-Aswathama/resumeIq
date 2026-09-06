@@ -13,6 +13,94 @@ class BulletImprovement(BaseModel):
     reason: str | None = None
 
 
+EvidenceSource = Literal["resume", "job_description", "user_input", "inference"]
+SuggestionCategory = Literal[
+    "missing_skill",
+    "keyword",
+    "resume_bullet",
+    "summary",
+    "cover_letter",
+    "job_fit",
+]
+SuggestionPriority = Literal["high", "medium", "low"]
+SuggestionVerificationStatus = Literal["verified", "needs_review", "rejected", "unverified"]
+
+
+class SuggestionEvidence(BaseModel):
+    """A small, user-visible pointer to the source supporting a recommendation.
+
+    The source documents themselves are deliberately not copied into telemetry or
+    evaluator logs.  ``excerpt`` is only returned in the report the candidate is
+    already allowed to see.
+    """
+
+    source: EvidenceSource
+    locator: str = Field(min_length=1, max_length=160)
+    excerpt: str | None = Field(default=None, max_length=500)
+
+
+class QualitySuggestion(BaseModel):
+    """A normalized recommendation produced from the public analysis result."""
+
+    id: str = Field(min_length=1, max_length=96)
+    category: SuggestionCategory
+    text: str = Field(min_length=1, max_length=1600)
+    reason: str = Field(min_length=1, max_length=1200)
+    evidence: list[SuggestionEvidence] = Field(default_factory=list, max_length=5)
+    priority: SuggestionPriority = "medium"
+    confidence: float = Field(ge=0, le=1)
+
+
+class SuggestionEvaluation(BaseModel):
+    """Concise evaluation results, never evaluator reasoning or source documents."""
+
+    groundedness: int = Field(ge=0, le=100)
+    role_relevance: int = Field(ge=0, le=100)
+    actionability: int = Field(ge=0, le=100)
+    clarity: int = Field(ge=0, le=100)
+    hallucination_risk: int = Field(ge=0, le=100)
+    passed: bool
+    flags: list[str] = Field(default_factory=list, max_length=12)
+    explanation: str = Field(min_length=1, max_length=500)
+
+
+class EvaluatedSuggestion(BaseModel):
+    suggestion: QualitySuggestion
+    evaluation: SuggestionEvaluation
+    verification_status: SuggestionVerificationStatus
+
+
+class SuggestionQualitySummary(BaseModel):
+    """Report-level quality state used when an evaluator is unavailable."""
+
+    status: Literal["verified", "partially_verified", "unverified"] = "unverified"
+    evaluator: Literal["deterministic", "azure_openai", "unavailable"] = "unavailable"
+    evaluation_latency_ms: int | None = Field(default=None, ge=0)
+    evaluated_count: int = Field(default=0, ge=0)
+    verified_count: int = Field(default=0, ge=0)
+    needs_review_count: int = Field(default=0, ge=0)
+    rejected_count: int = Field(default=0, ge=0)
+    unverified_count: int = Field(default=0, ge=0)
+
+
+class SuggestionEvaluationItem(BaseModel):
+    """Provider-facing JSON record. The provider only returns scores and flags."""
+
+    id: str = Field(min_length=1, max_length=96)
+    groundedness: int = Field(ge=0, le=100)
+    role_relevance: int = Field(ge=0, le=100)
+    actionability: int = Field(ge=0, le=100)
+    clarity: int = Field(ge=0, le=100)
+    hallucination_risk: int = Field(ge=0, le=100)
+    passed: bool
+    flags: list[str] = Field(default_factory=list, max_length=12)
+    explanation: str = Field(min_length=1, max_length=500)
+
+
+class SuggestionEvaluationBatch(BaseModel):
+    evaluations: list[SuggestionEvaluationItem] = Field(default_factory=list, max_length=40)
+
+
 class ResumeAddition(BaseModel):
     section: str = Field(..., description="Where it goes: Summary | Skills | Experience | Projects | Education")
     add: str = Field(..., description="Concrete thing to add — a bullet, keyword line, metric, or section")
@@ -156,6 +244,11 @@ class AnalysisResult(BaseModel):
     interview_questions: list[InterviewQuestion] = Field(default_factory=list)
     company_scoring: CompanyScoring | None = None
     interview_prep: InterviewPrep | None = None
+
+    # Populated after the primary recommendation generator returns.  Older
+    # stored reports intentionally default to an empty, unverified state.
+    evaluated_suggestions: list[EvaluatedSuggestion] = Field(default_factory=list)
+    suggestion_quality: SuggestionQualitySummary = Field(default_factory=SuggestionQualitySummary)
 
     summary: str
 

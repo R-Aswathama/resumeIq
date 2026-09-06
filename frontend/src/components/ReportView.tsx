@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { createReportShareLink, getReportShareLinks, revokeReportShareLink } from '../api/client'
-import type { AnalysisResponse, InterviewPrep, InterviewQuestion, ReportShareLink } from '../types'
+import { createReportShareLink, getReportShareLinks, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
+import type { AnalysisResponse, EvaluatedSuggestion, InterviewPrep, InterviewQuestion, ReportShareLink } from '../types'
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
 import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
@@ -132,6 +132,125 @@ function InterviewPrepDetails({ interviewPrep }: { interviewPrep: InterviewPrep 
   )
 }
 
+const QUALITY_TONE: Record<EvaluatedSuggestion['verification_status'], 'emerald' | 'amber' | 'rose' | 'slate'> = {
+  verified: 'emerald',
+  needs_review: 'amber',
+  rejected: 'rose',
+  unverified: 'slate',
+}
+
+const QUALITY_LABEL: Record<EvaluatedSuggestion['verification_status'], string> = {
+  verified: 'Evidence checked',
+  needs_review: 'Review before using',
+  rejected: 'Removed for safety',
+  unverified: 'Unverified',
+}
+
+function SuggestionQualityPanel({
+  report,
+  canCollectFeedback,
+}: {
+  report: AnalysisResponse
+  canCollectFeedback: boolean
+}) {
+  const suggestions = report.result.evaluated_suggestions ?? []
+  const quality = report.result.suggestion_quality
+  const visible = suggestions.filter((item) => item.verification_status !== 'rejected')
+  const [feedbackState, setFeedbackState] = useState<Record<string, 'saving' | 'saved' | 'error'>>({})
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editedText, setEditedText] = useState('')
+
+  async function recordFeedback(item: EvaluatedSuggestion, action: 'accepted' | 'rejected' | 'ignored' | 'incorrect' | 'edited', text?: string) {
+    if (!report.id || !canCollectFeedback) return
+    setFeedbackState((current) => ({ ...current, [item.suggestion.id]: 'saving' }))
+    try {
+      await submitSuggestionFeedback(report.id, {
+        suggestion_id: item.suggestion.id,
+        action,
+        ...(action === 'edited' ? { edited_text: text?.trim() || item.suggestion.text } : {}),
+      })
+      setFeedbackState((current) => ({ ...current, [item.suggestion.id]: 'saved' }))
+      setEditingId(null)
+    } catch {
+      setFeedbackState((current) => ({ ...current, [item.suggestion.id]: 'error' }))
+    }
+  }
+
+  const statusCopy = quality?.status === 'unverified'
+    ? 'The second evaluation could not finish. Treat these as ideas to verify yourself.'
+    : quality?.status === 'partially_verified'
+      ? 'Some recommendations need your judgment before you use them.'
+      : 'Each recommendation below has source evidence and passed the available checks.'
+
+  return (
+    <Section title="Recommendation quality" subtitle={statusCopy}>
+      <div className="mb-4 flex flex-wrap gap-2 text-sm">
+        <Pill tone={quality?.status === 'unverified' ? 'slate' : quality?.status === 'partially_verified' ? 'amber' : 'emerald'}>
+          {quality?.status === 'unverified' ? 'Unverified' : quality?.status === 'partially_verified' ? 'Partially verified' : 'Evidence checked'}
+        </Pill>
+        {quality && <span className="text-slate-500">{quality.verified_count} checked · {quality.needs_review_count} need review</span>}
+        {(quality?.rejected_count ?? 0) > 0 && <span className="text-slate-500">{quality?.rejected_count} unsafe or duplicate item{quality?.rejected_count === 1 ? '' : 's'} removed</span>}
+      </div>
+      {visible.length === 0 ? (
+        <p className="text-sm text-slate-500">No candidate-facing recommendations passed the quality gate for this report.</p>
+      ) : (
+        <div className="grid gap-4">
+          {visible.map((item) => {
+            const feedback = feedbackState[item.suggestion.id]
+            const isEditing = editingId === item.suggestion.id
+            return (
+              <article key={item.suggestion.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-slate-900">{item.suggestion.text}</p>
+                    <p className="mt-1 text-sm text-slate-600">{item.suggestion.reason}</p>
+                  </div>
+                  <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
+                </div>
+                {item.suggestion.evidence.length > 0 && (
+                  <div className="mt-3 grid gap-2">
+                    {item.suggestion.evidence.map((evidence, index) => (
+                      <div key={`${evidence.source}-${index}`} className="border-l-2 border-brand-200 pl-3 text-xs text-slate-600">
+                        <span className="font-semibold text-slate-700">{evidence.locator}:</span>{' '}
+                        {evidence.excerpt || (evidence.source === 'inference' ? 'Inference only — verify before using.' : 'Source pointer available.')}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {item.verification_status === 'needs_review' && (
+                  <p className="mt-3 text-xs text-amber-800">{item.evaluation.explanation}</p>
+                )}
+                {canCollectFeedback && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'accepted')} className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">Accept</button>
+                    <button type="button" disabled={feedback === 'saving'} onClick={() => { setEditingId(item.suggestion.id); setEditedText(item.suggestion.text) }} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">I changed it</button>
+                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'rejected')} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">Reject</button>
+                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'ignored')} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">Skip for now</button>
+                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'incorrect')} className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">Report incorrect</button>
+                    {feedback === 'saved' && <span role="status" className="text-xs text-emerald-700">Thanks — saved.</span>}
+                    {feedback === 'error' && <span role="alert" className="text-xs text-rose-700">Could not save feedback.</span>}
+                  </div>
+                )}
+                {canCollectFeedback && isEditing && (
+                  <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
+                    <label className="label" htmlFor={`suggestion-edit-${item.suggestion.id}`}>How did you change this?</label>
+                    <textarea id={`suggestion-edit-${item.suggestion.id}`} className="input mt-1 min-h-20 resize-y text-sm" value={editedText} onChange={(event) => setEditedText(event.target.value)} maxLength={1600} />
+                    <p className="mt-1 text-xs text-slate-500">We record only that you edited it and the character count, never this text.</p>
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" onClick={() => void recordFeedback(item, 'edited', editedText)} className="btn-primary px-3 py-1.5 text-xs">Save edit signal</button>
+                      <button type="button" onClick={() => setEditingId(null)} className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900">Cancel</button>
+                    </div>
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </div>
+      )}
+    </Section>
+  )
+}
+
 export default function ReportView({ report, readOnly = false }: { report: AnalysisResponse; readOnly?: boolean }) {
   const { result } = report
   const { status, user } = useAuth()
@@ -158,9 +277,11 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
     result.missing_projects.length > 0
   const hasImprovementPlan = result.roadmap.length > 0 || hasResumeImprovements
   const hasInterviewPrep = Boolean(result.interview_prep) || result.interview_questions.length > 0
+  const hasQualitySuggestions = (result.evaluated_suggestions?.length ?? 0) > 0
   const navigationItems: ReportNavItem[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'fit-and-gaps', label: 'Fit & gaps' },
+    ...(hasQualitySuggestions ? [{ id: 'quality', label: 'Quality checks' }] : []),
     ...(hasImprovementPlan ? [{ id: 'improve-resume', label: 'Improve resume' }] : []),
     ...(hasInterviewPrep ? [{ id: 'interview-prep', label: 'Interview prep' }] : []),
   ]
@@ -435,6 +556,15 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             </Section>
           )}
         </div>
+        )}
+
+        {activeSection === 'quality' && hasQualitySuggestions && (
+          <div id="report-panel-quality" role="tabpanel" aria-labelledby="report-tab-quality" className="grid gap-6">
+            <SuggestionQualityPanel
+              report={report}
+              canCollectFeedback={!readOnly && Boolean(report.id && user && report.is_owner && status?.enforcement_mode !== 'disabled')}
+            />
+          </div>
         )}
 
         {activeSection === 'improve-resume' && hasImprovementPlan && (

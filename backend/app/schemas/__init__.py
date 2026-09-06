@@ -8,11 +8,18 @@ from app.schemas.analysis import (
     FocusTopic,
     InterviewPrep,
     InterviewQuestion,
+    EvaluatedSuggestion,
     PlacementSuggestion,
     ReportSummary,
     ResumeAddition,
     ResumeReview,
     RoadmapItem,
+    QualitySuggestion,
+    SuggestionEvidence,
+    SuggestionEvaluation,
+    SuggestionEvaluationBatch,
+    SuggestionEvaluationItem,
+    SuggestionQualitySummary,
 )
 from app.schemas.auth import (
     AuthStatusResponse,
@@ -22,7 +29,12 @@ from app.schemas.auth import (
     CreatedReportShareLinkResponse,
     ReportShareLinkResponse,
 )
-from app.schemas.feedback import FeedbackCreateRequest, FeedbackSubmissionResponse
+from app.schemas.feedback import (
+    FeedbackCreateRequest,
+    FeedbackSubmissionResponse,
+    SuggestionFeedbackCreateRequest,
+    SuggestionFeedbackResponse,
+)
 from app.schemas.resume import (
     CoverLetterRequest,
     ManualResumeCreateRequest,
@@ -71,6 +83,8 @@ __all__ = [
     "CreatedReportShareLinkResponse",
     "FeedbackCreateRequest",
     "FeedbackSubmissionResponse",
+    "SuggestionFeedbackCreateRequest",
+    "SuggestionFeedbackResponse",
     "BulletImprovement",
     "CompanyDimension",
     "CompanyScoring",
@@ -79,6 +93,7 @@ __all__ = [
     "FocusTopic",
     "InterviewPrep",
     "InterviewQuestion",
+    "EvaluatedSuggestion",
     "ReportSummary",
     "ReportShareLinkResponse",
     "ResumeAddition",
@@ -118,5 +133,11 @@ __all__ = [
     "ResumeSkillGroup",
     "ResumeStyleOptions",
     "RoadmapItem",
+    "QualitySuggestion",
+    "SuggestionEvidence",
+    "SuggestionEvaluation",
+    "SuggestionEvaluationBatch",
+    "SuggestionEvaluationItem",
+    "SuggestionQualitySummary",
     "StructuredResume",
 ]

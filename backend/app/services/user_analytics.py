@@ -318,3 +318,32 @@ def track_guest_pdf_generated(page_count: int) -> None:
 def track_guest_report_analyzed(provider: str, ats_score: float) -> None:
     """Track guest job-fit analysis."""
     UserActivityTracker.log_guest_report_analyzed(provider, ats_score)
+
+
+def track_suggestion_quality(
+    *,
+    evaluator: str,
+    evaluated_count: int,
+    verified_count: int,
+    needs_review_count: int,
+    rejected_count: int,
+    unverified_count: int,
+    latency_ms: int | None,
+) -> None:
+    """Emit aggregate quality metrics without source documents or suggestion text."""
+    logger.info(
+        "quality_event event=suggestion_quality evaluator=%s evaluated=%s verified=%s "
+        "needs_review=%s rejected=%s unverified=%s latency_ms=%s",
+        evaluator,
+        evaluated_count,
+        verified_count,
+        needs_review_count,
+        rejected_count,
+        unverified_count,
+        latency_ms,
+    )
+
+
+def track_suggestion_feedback(action: str) -> None:
+    """Count feedback without recording a report, account, or recommendation contents."""
+    logger.info("quality_event event=suggestion_feedback action=%s", action)

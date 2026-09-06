@@ -63,6 +63,50 @@ export interface InterviewPrep {
   practice_plan: string[]
 }
 
+export interface SuggestionEvidence {
+  source: 'resume' | 'job_description' | 'user_input' | 'inference'
+  locator: string
+  excerpt?: string | null
+}
+
+export interface QualitySuggestion {
+  id: string
+  category: 'missing_skill' | 'keyword' | 'resume_bullet' | 'summary' | 'cover_letter' | 'job_fit'
+  text: string
+  reason: string
+  evidence: SuggestionEvidence[]
+  priority: 'high' | 'medium' | 'low'
+  confidence: number
+}
+
+export interface SuggestionEvaluation {
+  groundedness: number
+  role_relevance: number
+  actionability: number
+  clarity: number
+  hallucination_risk: number
+  passed: boolean
+  flags: string[]
+  explanation: string
+}
+
+export interface EvaluatedSuggestion {
+  suggestion: QualitySuggestion
+  evaluation: SuggestionEvaluation
+  verification_status: 'verified' | 'needs_review' | 'rejected' | 'unverified'
+}
+
+export interface SuggestionQualitySummary {
+  status: 'verified' | 'partially_verified' | 'unverified'
+  evaluator: 'deterministic' | 'azure_openai' | 'unavailable'
+  evaluation_latency_ms?: number | null
+  evaluated_count: number
+  verified_count: number
+  needs_review_count: number
+  rejected_count: number
+  unverified_count: number
+}
+
 export interface AnalysisResult {
   candidate_name?: string | null
   target_company?: string | null
@@ -88,6 +132,8 @@ export interface AnalysisResult {
   interview_questions: InterviewQuestion[]
   company_scoring?: CompanyScoring | null
   interview_prep?: InterviewPrep | null
+  evaluated_suggestions?: EvaluatedSuggestion[]
+  suggestion_quality?: SuggestionQualitySummary
   summary: string
 }
 

@@ -104,4 +104,56 @@ describe('ReportView tabs', () => {
     expect(improveTab).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('heading', { name: 'What to add to your resume' })).toBeInTheDocument()
   })
+
+  it('shows source evidence and an explicit needs-review state for evaluated suggestions', () => {
+    const qualityReport: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        evaluated_suggestions: [{
+          suggestion: {
+            id: 'missing-skill-1',
+            category: 'missing_skill',
+            text: 'Kubernetes appears in the job description. If you have hands-on experience with it, add one specific example; do not claim it otherwise.',
+            reason: 'Kubernetes is a target-role requirement that is not clearly evidenced in this resume.',
+            evidence: [{ source: 'job_description', locator: 'Job description', excerpt: 'Requirements: Python and Kubernetes.' }],
+            priority: 'high',
+            confidence: 0.55,
+          },
+          evaluation: {
+            groundedness: 92,
+            role_relevance: 96,
+            actionability: 90,
+            clarity: 84,
+            hallucination_risk: 48,
+            passed: true,
+            flags: ['needs_source_review'],
+            explanation: 'Check that this skill reflects real hands-on experience before using it.',
+          },
+          verification_status: 'needs_review',
+        }],
+        suggestion_quality: {
+          status: 'partially_verified',
+          evaluator: 'deterministic',
+          evaluated_count: 1,
+          verified_count: 0,
+          needs_review_count: 1,
+          rejected_count: 0,
+          unverified_count: 0,
+        },
+      },
+    }
+
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <ReportView report={qualityReport} readOnly />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Quality checks' }))
+    expect(screen.getByRole('heading', { name: 'Recommendation quality' })).toBeInTheDocument()
+    expect(screen.getByText('Review before using')).toBeInTheDocument()
+    expect(screen.getByText('Requirements: Python and Kubernetes.')).toBeInTheDocument()
+    expect(screen.getByText('Check that this skill reflects real hands-on experience before using it.')).toBeInTheDocument()
+  })
 })

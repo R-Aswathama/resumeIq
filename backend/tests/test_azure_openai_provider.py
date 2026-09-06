@@ -78,6 +78,39 @@ def test_guest_analysis_uses_only_public_call():
     assert "resume_editor" not in result
 
 
+def test_suggestion_evaluator_uses_structured_json_and_source_documents():
+    provider = _provider(_response({
+        "evaluations": [{
+            "id": "missing-skill-1",
+            "groundedness": 95,
+            "role_relevance": 96,
+            "actionability": 90,
+            "clarity": 88,
+            "hallucination_risk": 10,
+            "passed": True,
+            "flags": [],
+            "explanation": "Job-description evidence is present.",
+        }],
+    }))
+
+    result = asyncio.run(provider.evaluate_suggestions(_input(include_resume_editor=False), [{
+        "id": "missing-skill-1",
+        "category": "missing_skill",
+        "text": "If you have hands-on experience with Kubernetes, add a specific example.",
+        "reason": "The job requires Kubernetes.",
+        "evidence": [{"source": "job_description", "locator": "Job description"}],
+        "priority": "high",
+        "confidence": 0.9,
+    }]))
+
+    assert result is not None
+    assert result["evaluations"][0]["id"] == "missing-skill-1"
+    params = provider._create.await_args.args[0]
+    assert params["response_format"] == {"type": "json_object"}
+    assert "recommendation quality evaluator" in params["messages"][0]["content"]
+    assert "Kubernetes" in params["messages"][1]["content"]
+
+
 def test_invalid_private_json_does_not_discard_public_report():
     provider = _provider(
         _response({"summary": "Public report"}),
