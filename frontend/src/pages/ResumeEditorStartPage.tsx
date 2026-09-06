@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { FilePlus2, RefreshCw } from 'lucide-react'
+import { Check, FilePlus2, Pencil, RefreshCw, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { getManualResumes, getOwnedReports } from '../api/client'
+import { getManualResumes, getOwnedReports, renameManualResume } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import type { ManualResumeSummary, ReportSummary } from '../types'
 
@@ -35,6 +35,41 @@ export default function ResumeEditorStartPage() {
   const [reportsLoading, setReportsLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [nameDraft, setNameDraft] = useState('')
+  const [renameError, setRenameError] = useState<string | null>(null)
+  const [renameSaving, setRenameSaving] = useState(false)
+
+  function beginRename(resume: ManualResumeSummary) {
+    setRenamingId(resume.id)
+    setNameDraft(resume.display_name)
+    setRenameError(null)
+  }
+
+  function cancelRename() {
+    setRenamingId(null)
+    setNameDraft('')
+    setRenameError(null)
+  }
+
+  async function saveRename(resume: ManualResumeSummary) {
+    const displayName = nameDraft.trim()
+    if (!displayName) {
+      setRenameError('Enter a name to help you identify this resume.')
+      return
+    }
+    setRenameSaving(true)
+    setRenameError(null)
+    try {
+      const updated = await renameManualResume(resume.id, displayName)
+      setResumes((current) => current.map((item) => item.id === resume.id ? { ...item, ...updated } : item))
+      cancelRename()
+    } catch (caught) {
+      setRenameError(caught instanceof Error ? caught.message : 'Could not rename this resume.')
+    } finally {
+      setRenameSaving(false)
+    }
+  }
 
   useEffect(() => {
     if (!user || !status?.resume_editor_available) return
@@ -120,11 +155,43 @@ export default function ResumeEditorStartPage() {
           <div className="mt-2 divide-y divide-slate-200 border-t border-slate-200">
             {resumes.map((resume) => (
               <div key={resume.id} className="flex flex-wrap items-center justify-between gap-4 py-5">
-                <div>
-                  <div className="font-semibold text-slate-900">{resume.full_name}&apos;s resume</div>
+                <div className="min-w-0 flex-1">
+                  {renamingId === resume.id ? (
+                    <div className="max-w-md">
+                      <label className="sr-only" htmlFor={`resume-name-${resume.id}`}>Resume name</label>
+                      <input
+                        id={`resume-name-${resume.id}`}
+                        value={nameDraft}
+                        onChange={(event) => setNameDraft(event.target.value)}
+                        maxLength={120}
+                        className="w-full rounded-md border border-slate-300 px-3 py-2 font-semibold text-slate-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
+                        aria-describedby={renameError ? `resume-name-error-${resume.id}` : undefined}
+                        autoFocus
+                      />
+                      {renameError && <p id={`resume-name-error-${resume.id}`} className="mt-1 text-sm text-rose-700" role="alert">{renameError}</p>}
+                    </div>
+                  ) : (
+                    <div className="font-semibold text-slate-900">{resume.display_name}</div>
+                  )}
                   <div className="mt-1 text-sm text-slate-500">Updated {new Date(resume.updated_at).toLocaleDateString()}</div>
                 </div>
-                <Link to={`/resume/${resume.id}`} className="btn-primary px-4 py-2 text-sm">Continue editing</Link>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {renamingId === resume.id ? (
+                    <>
+                      <button type="button" className="btn-primary inline-flex items-center gap-1 px-3 py-2 text-sm" onClick={() => void saveRename(resume)} disabled={renameSaving}>
+                        <Check className="h-4 w-4" aria-hidden="true" /> {renameSaving ? 'Saving...' : 'Save name'}
+                      </button>
+                      <button type="button" className="inline-flex min-h-10 items-center gap-1 px-3 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900" onClick={cancelRename} disabled={renameSaving}>
+                        <X className="h-4 w-4" aria-hidden="true" /> Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="inline-flex min-h-10 items-center gap-1 px-3 py-2 text-sm font-semibold text-brand-700 hover:text-brand-800" onClick={() => beginRename(resume)}>
+                      <Pencil className="h-4 w-4" aria-hidden="true" /> Rename
+                    </button>
+                  )}
+                  <Link to={`/resume/${resume.id}`} className="btn-primary px-4 py-2 text-sm">Continue editing</Link>
+                </div>
               </div>
             ))}
           </div>

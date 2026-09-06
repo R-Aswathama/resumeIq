@@ -472,6 +472,44 @@ def test_standalone_resume_is_owner_only(client, session_factory):
     assert response.status_code == 404
 
 
+def test_owner_can_rename_a_standalone_resume(client, session_factory):
+    _, owner_token, owner_csrf = _create_owner_data(session_factory, "manual-rename-owner")
+    _, foreign_token, foreign_csrf = _create_owner_data(session_factory, "manual-rename-foreign")
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    created = client.post(
+        "/api/resumes",
+        json={"full_name": "Rename Candidate"},
+        headers=_csrf_headers(owner_csrf),
+    )
+    resume_id = created.json()["resume_id"]
+
+    missing_csrf = client.patch(f"/api/resumes/{resume_id}/display-name", json={"display_name": "Cloud projects"})
+    invalid_name = client.patch(
+        f"/api/resumes/{resume_id}/display-name",
+        json={"display_name": "   "},
+        headers=_csrf_headers(owner_csrf),
+    )
+    renamed = client.patch(
+        f"/api/resumes/{resume_id}/display-name",
+        json={"display_name": "  Cloud   projects  "},
+        headers=_csrf_headers(owner_csrf),
+    )
+
+    assert missing_csrf.status_code == 403
+    assert invalid_name.status_code == 422
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["display_name"] == "Cloud projects"
+    assert client.get("/api/resumes").json()[0]["display_name"] == "Cloud projects"
+
+    client.cookies.set(settings.auth_session_cookie_name, foreign_token)
+    foreign = client.patch(
+        f"/api/resumes/{resume_id}/display-name",
+        json={"display_name": "Not allowed"},
+        headers=_csrf_headers(foreign_csrf),
+    )
+    assert foreign.status_code == 404
+
+
 def test_standalone_resume_mutations_require_csrf_and_enforce_versions(
     client,
     session_factory,

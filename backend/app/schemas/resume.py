@@ -394,6 +394,27 @@ class ResumeFlexibleUpgradeRequest(StrictResumeModel):
 class ManualResumeSummary(StrictResumeModel):
     id: StableId
     full_name: ShortText
+    display_name: Annotated[str, Field(min_length=1, max_length=120)]
+    updated_at: datetime
+
+
+class ResumeDisplayNameUpdateRequest(StrictResumeModel):
+    display_name: Annotated[str, Field(min_length=1, max_length=120)]
+
+    @field_validator("display_name")
+    @classmethod
+    def normalize_display_name(cls, value: str) -> str:
+        if any(ord(character) < 32 for character in value):
+            raise ValueError("resume name cannot contain control characters")
+        normalized = " ".join(value.split())
+        if not normalized:
+            raise ValueError("resume name cannot be empty")
+        return normalized
+
+
+class ResumeDisplayNameResponse(StrictResumeModel):
+    id: StableId
+    display_name: Annotated[str, Field(min_length=1, max_length=120)]
     updated_at: datetime
 
 
@@ -612,4 +633,3 @@ class ExtractedResumeProposal(StrictResumeModel):
 class PrivateResumeExtraction(StrictResumeModel):
     resume: ExtractedStructuredResume
     proposals: list[ExtractedResumeProposal] = Field(default_factory=list, max_length=200)
-

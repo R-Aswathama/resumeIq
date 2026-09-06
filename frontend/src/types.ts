@@ -313,6 +313,7 @@ export interface ResumeEditorDocument {
 export interface ManualResumeSummary {
   id: string
   full_name: string
+  display_name: string
   updated_at: string
 }
 

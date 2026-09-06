@@ -235,6 +235,18 @@ export async function getManualResumes(): Promise<ManualResumeSummary[]> {
   }
 }
 
+export async function renameManualResume(resumeId: string, displayName: string): Promise<Pick<ManualResumeSummary, 'id' | 'display_name' | 'updated_at'>> {
+  try {
+    const { data } = await api.patch<Pick<ManualResumeSummary, 'id' | 'display_name' | 'updated_at'>>(
+      `/resumes/${resumeId}/display-name`,
+      { display_name: displayName },
+    )
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not rename this resume.'))
+  }
+}
+
 export async function createManualResume(fullName: string): Promise<ResumeEditorDocument> {
   try {
     const { data } = await api.post<ResumeEditorDocument>('/resumes', { full_name: fullName })
