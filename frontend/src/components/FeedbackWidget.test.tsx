@@ -14,7 +14,7 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ user: mocks.user }) })
 
 function renderWidget(path = '/reports?sort=recent') {
   return render(
-    <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter initialEntries={[path]}>
       <FeedbackWidget />
     </MemoryRouter>,
   )
@@ -105,7 +105,7 @@ describe('FeedbackWidget', () => {
     })
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <div id="analyze" />
         <FeedbackWidget />
       </MemoryRouter>,

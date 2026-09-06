@@ -43,7 +43,6 @@ function renderPage(state?: { report: AnalysisResponse }) {
   return render(
     <MemoryRouter
       initialEntries={[{ pathname: '/review', state }]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
       <Routes><Route path="/review" element={<TransientReviewPage />} /></Routes>
     </MemoryRouter>,

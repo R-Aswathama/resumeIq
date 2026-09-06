@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import time
 from urllib.parse import urljoin, urlparse, urlunparse
 
 import httpx
@@ -17,6 +18,7 @@ from bs4 import BeautifulSoup
 _TIMEOUT = httpx.Timeout(10.0)
 _MAX_BYTES = 2_000_000  # 2 MB cap on fetched pages
 _MAX_REDIRECTS = 5
+_MAX_FETCH_SECONDS = 20.0
 
 
 class JobDescriptionError(ValueError):
@@ -40,7 +42,11 @@ def _assert_safe_url(url: str) -> str:
     Every resolved address must be public; if any resolves to an internal range we
     reject the whole host.
     """
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+        parsed.port
+    except ValueError as exc:
+        raise JobDescriptionError("Invalid job link.") from exc
     if parsed.scheme not in ("http", "https"):
         raise JobDescriptionError("Only http(s) job links are supported.")
     host = parsed.hostname
@@ -100,22 +106,38 @@ def _fetch_bytes(url: str) -> bytes:
     the real hostname) to defeat DNS-rebinding.
     """
     current = url
+    deadline = time.monotonic() + _MAX_FETCH_SECONDS
     try:
-        with httpx.Client(timeout=_TIMEOUT, follow_redirects=False) as client:
+        with httpx.Client(timeout=_TIMEOUT, follow_redirects=False, trust_env=False) as client:
             for _ in range(_MAX_REDIRECTS + 1):
+                if time.monotonic() >= deadline:
+                    raise JobDescriptionError("The job link took too long to load; paste the text instead.")
                 ip = _assert_safe_url(current)
                 connect_url, host_header, hostname = _pin_to_ip(current, ip)
-                headers = {"User-Agent": "TryResumeIQ/0.1", "Host": host_header}
+                headers = {"User-Agent": "TryResumeIQ/0.1", "Host": host_header, "Accept-Encoding": "identity"}
                 extensions = {"sni_hostname": hostname} if urlparse(connect_url).scheme == "https" else {}
-                resp = client.get(connect_url, headers=headers, extensions=extensions)
-                if resp.is_redirect:
-                    location = resp.headers.get("location")
-                    if not location:
-                        raise JobDescriptionError("The job link redirect was malformed.")
-                    current = urljoin(current, location)
-                    continue
-                resp.raise_for_status()
-                return resp.content[:_MAX_BYTES]
+                with client.stream("GET", connect_url, headers=headers, extensions=extensions) as resp:
+                    if resp.is_redirect:
+                        location = resp.headers.get("location")
+                        if not location:
+                            raise JobDescriptionError("The job link redirect was malformed.")
+                        current = urljoin(current, location)
+                        continue
+                    resp.raise_for_status()
+                    if resp.headers.get("content-encoding", "identity").strip().lower() != "identity":
+                        raise JobDescriptionError("The job link returned compressed content; paste the text instead.")
+                    content_length = resp.headers.get("content-length")
+                    if content_length and content_length.isascii() and content_length.isdigit():
+                        if len(content_length) > 20 or int(content_length) > _MAX_BYTES:
+                            raise JobDescriptionError("The job page is too large; paste the text instead.")
+                    body = bytearray()
+                    for chunk in resp.iter_raw():
+                        if time.monotonic() >= deadline:
+                            raise JobDescriptionError("The job link took too long to load; paste the text instead.")
+                        if len(body) + len(chunk) > _MAX_BYTES:
+                            raise JobDescriptionError("The job page is too large; paste the text instead.")
+                        body.extend(chunk)
+                    return bytes(body)
     except httpx.HTTPError as exc:
-        raise JobDescriptionError(f"Could not fetch the job link: {exc}") from exc
+        raise JobDescriptionError("Could not fetch the job link; paste the text instead.") from exc
     raise JobDescriptionError("The job link has too many redirects.")

@@ -7,7 +7,7 @@ import PrivacyPage from './PrivacyPage'
 describe('PrivacyPage', () => {
   it('explains current storage, sharing, retention, and deletion behavior', () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <PrivacyPage />
       </MemoryRouter>,
     )
@@ -37,7 +37,7 @@ describe('PrivacyPage', () => {
     const listener = vi.fn()
     window.addEventListener('tryresumeiq:open-feedback', listener)
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <PrivacyPage />
       </MemoryRouter>,
     )

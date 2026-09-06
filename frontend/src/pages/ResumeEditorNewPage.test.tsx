@@ -27,7 +27,7 @@ vi.mock('../api/client', () => ({
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={['/resume-editor/new']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter initialEntries={['/resume-editor/new']}>
       <Routes>
         <Route path="/resume-editor/new" element={<ResumeEditorNewPage />} />
         <Route path="/resume/:id" element={<div>Resume editor</div>} />

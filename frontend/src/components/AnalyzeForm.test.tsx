@@ -9,7 +9,7 @@ vi.mock('../api/client', () => ({ analyze: vi.fn() }))
 
 function renderForm() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <AnalyzeForm />
     </MemoryRouter>,
   )

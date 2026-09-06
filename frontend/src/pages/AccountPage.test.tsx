@@ -18,7 +18,7 @@ vi.mock('../components/FeedbackWidget', () => feedback)
 
 function renderPage() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <AccountPage />
     </MemoryRouter>,
   )

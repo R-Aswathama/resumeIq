@@ -32,7 +32,8 @@ RUN apt-get update \
 
 WORKDIR /srv/renderer
 COPY renderer/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+RUN python -m pip install --no-cache-dir --upgrade pip==26.2.1 \
+    && python -m pip install --no-cache-dir -r requirements.txt
 
 COPY renderer/app ./app
 COPY renderer/templates ./templates

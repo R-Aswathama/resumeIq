@@ -40,7 +40,9 @@ async def analyze_resume(
     auth_context: CurrentAuthContext | None = Depends(get_current_auth_context),
     db: Session = Depends(get_db),
 ) -> AnalysisResponse:
-    raw = await resume.read()
+    if auth_context is not None:
+        require_csrf(request, auth_context)
+    raw = await resume.read(settings.max_upload_mb * 1024 * 1024 + 1)
     if not raw:
         raise HTTPException(status_code=400, detail="The uploaded resume is empty.")
     if len(raw) > settings.max_upload_mb * 1024 * 1024:
@@ -69,8 +71,11 @@ async def analyze_resume(
         headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
         raise HTTPException(status_code=429, detail=str(exc), headers=headers) from exc
     except Exception as exc:
-        logger.exception("Analysis failed")
-        raise HTTPException(status_code=502, detail=f"Analysis failed: {exc}") from exc
+        logger.error("Analysis failed category=%s", type(exc).__name__)
+        raise HTTPException(
+            status_code=502,
+            detail="Could not analyze this resume right now. Please try again.",
+        ) from exc
 
     result = artifacts.result
     provider = artifacts.provider
@@ -90,7 +95,6 @@ async def analyze_resume(
             is_owner=False,
         )
 
-    require_csrf(request, auth_context)
     record = Analysis(
         id=uuid.uuid4().hex,
         candidate_name=result.candidate_name,

@@ -7,7 +7,7 @@ import Footer from './Footer'
 describe('Footer', () => {
   it('shows public product navigation without exposing the private repository', () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <Footer />
       </MemoryRouter>,
     )
@@ -26,7 +26,7 @@ describe('Footer', () => {
 
   it('keeps privacy reachable from compact authenticated-page footers', () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <Footer compact />
       </MemoryRouter>,
     )

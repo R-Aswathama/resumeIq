@@ -518,7 +518,7 @@ async def get_standalone_resume_job_guidance(
     except JobDescriptionError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except Exception as exc:
-        logger.exception("Standalone resume job guidance failed resume_id=%s", resume_id)
+        logger.error("Standalone resume job guidance failed category=%s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Could not analyze this job right now. Please try again.",
@@ -554,7 +554,7 @@ async def get_standalone_resume_review(
             candidate_name=payload.document.contact.full_name,
         )
     except Exception as exc:
-        logger.exception("Standalone resume review failed resume_id=%s", resume_id)
+        logger.error("Standalone resume review failed category=%s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Could not review this resume right now. Please try again.",
@@ -593,7 +593,7 @@ async def generate_standalone_resume_cover_letter(
     except JobDescriptionError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except Exception as exc:
-        logger.exception("Cover letter generation failed resume_id=%s", resume_id)
+        logger.error("Cover letter generation failed category=%s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Could not generate a cover letter right now. Please try again.",
@@ -788,7 +788,7 @@ async def _extract_uploaded_resume(
     role: str | None = None,
     candidate_name: str | None = None,
 ) -> StructuredResume:
-    raw = await resume.read()
+    raw = await resume.read(settings.max_upload_mb * 1024 * 1024 + 1)
     if not raw:
         raise HTTPException(status_code=400, detail="The uploaded resume is empty.")
     if len(raw) > settings.max_upload_mb * 1024 * 1024:

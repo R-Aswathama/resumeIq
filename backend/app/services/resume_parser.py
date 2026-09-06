@@ -18,15 +18,20 @@ def extract_text(filename: str, data: bytes) -> str:
     ext = _ext(filename)
     if ext not in SUPPORTED_EXTENSIONS:
         raise UnsupportedResumeError(
-            f"Unsupported file type '.{ext}'. Upload a PDF, DOCX, or TXT resume."
+            "Unsupported file type. Upload a PDF, DOCX, TXT, or MD resume."
         )
 
-    if ext == "pdf":
-        text = _from_pdf(data)
-    elif ext == "docx":
-        text = _from_docx(data)
-    else:  # txt / md
-        text = data.decode("utf-8", errors="ignore")
+    try:
+        if ext == "pdf":
+            text = _from_pdf(data)
+        elif ext == "docx":
+            text = _from_docx(data)
+        else:
+            text = data.decode("utf-8", errors="ignore")
+    except Exception as exc:
+        raise UnsupportedResumeError(
+            "Could not read this resume. Upload a valid, text-based PDF, DOCX, TXT, or MD file."
+        ) from exc
 
     text = text.strip()
     if len(text) < 30:

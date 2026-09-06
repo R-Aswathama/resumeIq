@@ -2,10 +2,10 @@
 # One image, one Azure Container App, same-origin API (no CORS, no URL wiring).
 
 # ---- Stage 1: build the React frontend ----
-FROM node:20-alpine AS frontend
+FROM node:24-alpine AS frontend
 WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json* ./
-RUN npm ci || npm install
+RUN npm ci
 COPY frontend/ ./
 # Same-origin API: the client falls back to "/api", so no VITE_API_BASE_URL is needed.
 RUN npm run build
@@ -17,7 +17,8 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 COPY backend/requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN python -m pip install --no-cache-dir --upgrade pip==26.2.1 \
+    && python -m pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ ./
 # Bake the built SPA where FastAPI serves it (main.py looks in /app/static).

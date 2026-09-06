@@ -53,7 +53,7 @@ describe('ReportView tabs', () => {
 
   it('renders only the selected report section', () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <ReportView report={report} readOnly />
       </MemoryRouter>,
     )
@@ -89,7 +89,7 @@ describe('ReportView tabs', () => {
   it('supports hash deep links and arrow-key tab navigation', async () => {
     window.history.replaceState(null, '', '/review#fit-and-gaps')
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <ReportView report={report} readOnly />
       </MemoryRouter>,
     )

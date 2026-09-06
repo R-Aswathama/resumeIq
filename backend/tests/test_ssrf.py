@@ -44,18 +44,130 @@ def test_redirect_to_internal_ip_is_revalidated(monkeypatch):
     """A public URL that redirects to the metadata IP must be blocked, not followed."""
     calls = {"n": 0}
 
-    def fake_get(self, url, *args, **kwargs):
+    def respond(request):
         calls["n"] += 1
         return httpx.Response(
             302,
             headers={"location": "http://169.254.169.254/latest/meta-data/"},
-            request=httpx.Request("GET", url),
+            request=request,
         )
 
-    monkeypatch.setattr(httpx.Client, "get", fake_get)
+    client = httpx.Client(transport=httpx.MockTransport(respond))
+    monkeypatch.setattr(jd_parser.httpx, "Client", lambda **kwargs: client)
 
     with pytest.raises(JobDescriptionError):
         jd_parser._fetch_bytes("http://93.184.216.34/job")
 
     # We stopped at the redirect and never issued a second request to the internal IP.
     assert calls["n"] == 1
+
+
+class CountedStream(httpx.SyncByteStream):
+    def __init__(self, chunks):
+        self.chunks = chunks
+        self.read_count = 0
+        self.closed = False
+
+    def __iter__(self):
+        for chunk in self.chunks:
+            self.read_count += 1
+            yield chunk
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.mark.parametrize("headers", [{}, {"content-length": "1"}])
+def test_job_download_stops_at_byte_limit(monkeypatch, headers):
+    monkeypatch.setattr(jd_parser, "_MAX_BYTES", 8)
+    body = CountedStream([b"12345678", b"9", b"must not be consumed"])
+
+    def respond(request):
+        assert request.headers["accept-encoding"] == "identity"
+        return httpx.Response(200, headers=headers, stream=body)
+
+    client = httpx.Client(transport=httpx.MockTransport(respond))
+    monkeypatch.setattr(jd_parser.httpx, "Client", lambda **kwargs: client)
+
+    with pytest.raises(JobDescriptionError, match="too large"):
+        jd_parser._fetch_bytes("http://93.184.216.34/job")
+
+    assert body.read_count == 2
+    assert body.closed
+
+
+@pytest.mark.parametrize("headers", [{"content-length": "999999999"}, {"content-encoding": "gzip"}])
+def test_job_download_rejects_large_or_compressed_body_before_reading(monkeypatch, headers):
+    body = CountedStream([b"must not be consumed"])
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, headers=headers, stream=body)))
+    monkeypatch.setattr(jd_parser.httpx, "Client", lambda **kwargs: client)
+
+    with pytest.raises(JobDescriptionError):
+        jd_parser._fetch_bytes("http://93.184.216.34/job")
+
+    assert body.read_count == 0
+    assert body.closed
+
+
+def test_job_download_accepts_exact_limit_and_closes_response(monkeypatch):
+    monkeypatch.setattr(jd_parser, "_MAX_BYTES", 8)
+    body = CountedStream([b"1234", b"5678"])
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, stream=body)))
+    monkeypatch.setattr(jd_parser.httpx, "Client", lambda **kwargs: client)
+
+    assert jd_parser._fetch_bytes("http://93.184.216.34/job") == b"12345678"
+    assert body.closed
+
+
+def test_job_fetch_error_does_not_expose_url_details(monkeypatch):
+    def fail(request):
+        raise httpx.ConnectError("private-network-error-and-query-token", request=request)
+
+    client = httpx.Client(transport=httpx.MockTransport(fail))
+    monkeypatch.setattr(jd_parser.httpx, "Client", lambda **kwargs: client)
+
+    with pytest.raises(JobDescriptionError) as caught:
+        jd_parser._fetch_bytes("http://93.184.216.34/job?token=private-token")
+
+    assert str(caught.value) == "Could not fetch the job link; paste the text instead."
+
+
+@pytest.mark.parametrize("url", ["http://[invalid", "https://example.com:notaport/job"])
+def test_malformed_job_urls_return_safe_errors(url):
+    with pytest.raises(JobDescriptionError, match="Invalid job link"):
+        _assert_safe_url(url)
+
+
+def test_streaming_job_download_stops_at_total_deadline(monkeypatch):
+    body = CountedStream([b"first", b"second", b"not consumed"])
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, stream=body)))
+    monkeypatch.setattr(jd_parser.httpx, "Client", lambda **kwargs: client)
+    clock = iter([0.0, 0.0, 1.0, 21.0])
+    monkeypatch.setattr(jd_parser.time, "monotonic", lambda: next(clock))
+
+    with pytest.raises(JobDescriptionError, match="took too long"):
+        jd_parser._fetch_bytes("http://93.184.216.34/job")
+
+    assert body.read_count == 2
+    assert body.closed
+
+
+def test_job_fetch_does_not_trust_environment_proxy_and_preserves_tls_name(monkeypatch):
+    body = CountedStream([b"example job page"])
+    monkeypatch.setattr(jd_parser, "_assert_safe_url", lambda url: "93.184.216.34")
+
+    def respond(request):
+        assert request.url.host == "93.184.216.34"
+        assert request.headers["host"] == "jobs.example.test"
+        assert request.extensions["sni_hostname"] == "jobs.example.test"
+        return httpx.Response(200, stream=body)
+
+    client = httpx.Client(transport=httpx.MockTransport(respond))
+
+    def build_client(**options):
+        assert options["trust_env"] is False
+        assert options["follow_redirects"] is False
+        return client
+
+    monkeypatch.setattr(jd_parser.httpx, "Client", build_client)
+    assert jd_parser._fetch_bytes("https://jobs.example.test/job") == b"example job page"

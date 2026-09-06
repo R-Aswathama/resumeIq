@@ -29,7 +29,7 @@ vi.mock('../api/client', () => ({
 
 function renderPage() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <Routes>
         <Route path="/" element={<ResumeEditorStartPage />} />
         <Route path="/resume-editor/new" element={<div>New resume methods</div>} />
