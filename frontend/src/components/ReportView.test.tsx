@@ -156,4 +156,29 @@ describe('ReportView tabs', () => {
     expect(screen.getByText('Requirements: Python and Kubernetes.')).toBeInTheDocument()
     expect(screen.getByText('Check that this skill reflects real hands-on experience before using it.')).toBeInTheDocument()
   })
+
+  it('hides page configuration from job-description evidence', () => {
+    const qualityReport: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        evaluated_suggestions: [{
+          suggestion: {
+            id: 'missing-skill-1', category: 'missing_skill', text: 'Verify scheduling experience.', reason: 'The role requests it.',
+            evidence: [{ source: 'job_description', locator: 'Job description', excerpt: 'Microsoft Careers {"themeOptions":{"customTheme":{"button-secondary-hover-color":"#EBE7F3"}}}' }],
+            priority: 'high', confidence: 0.55,
+          },
+          evaluation: { groundedness: 92, role_relevance: 96, actionability: 90, clarity: 84, hallucination_risk: 48, passed: true, flags: [], explanation: 'Check the job description.' },
+          verification_status: 'needs_review',
+        }],
+        suggestion_quality: { status: 'partially_verified', evaluator: 'deterministic', evaluated_count: 1, verified_count: 0, needs_review_count: 1, rejected_count: 0, unverified_count: 0 },
+      },
+    }
+
+    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ReportView report={qualityReport} readOnly /></MemoryRouter>)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Quality checks' }))
+    expect(screen.getByText('Job-description source found. Review the original posting for the exact requirement.')).toBeInTheDocument()
+    expect(screen.queryByText(/themeOptions/)).not.toBeInTheDocument()
+  })
 })

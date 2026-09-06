@@ -40,6 +40,23 @@ def test_pin_to_ip_brackets_ipv6():
     assert host_header == "example.com"
 
 
+def test_fetch_url_text_omits_embedded_page_configuration(monkeypatch):
+    html = b"""
+    <html><body><main>
+      <h1>Construction Project Manager</h1>
+      <p>Manage project schedules, budgets, and contractor coordination.</p>
+      <div>Microsoft Careers {\"themeOptions\": {\"customTheme\": {\"button-secondary-hover-color\": \"#EBE7F3\"}}}</div>
+    </main></body></html>
+    """
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    text = jd_parser._fetch_url_text("https://careers.example.com/jobs/1")
+
+    assert "Manage project schedules" in text
+    assert "themeOptions" not in text
+    assert "button-secondary-hover-color" not in text
+
+
 def test_redirect_to_internal_ip_is_revalidated(monkeypatch):
     """A public URL that redirects to the metadata IP must be blocked, not followed."""
     calls = {"n": 0}

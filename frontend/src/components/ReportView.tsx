@@ -146,6 +146,19 @@ const QUALITY_LABEL: Record<EvaluatedSuggestion['verification_status'], string> 
   unverified: 'Unverified',
 }
 
+function evidenceCopy(source: string, excerpt?: string | null) {
+  if (!excerpt) {
+    return source === 'inference' ? 'Inference only — verify before using.' : 'Source pointer available.'
+  }
+  // Reports created before the server-side parser fix can contain a careers
+  // page's embedded configuration object. Never present that implementation
+  // data as evidence a student is expected to read.
+  if (source === 'job_description' && /themeOptions|customTheme|check-box-[\w-]+|button-secondary-hover-color/i.test(excerpt)) {
+    return 'Job-description source found. Review the original posting for the exact requirement.'
+  }
+  return excerpt
+}
+
 function SuggestionQualityPanel({
   report,
   canCollectFeedback,
@@ -212,7 +225,7 @@ function SuggestionQualityPanel({
                     {item.suggestion.evidence.map((evidence, index) => (
                       <div key={`${evidence.source}-${index}`} className="border-l-2 border-brand-200 pl-3 text-xs text-slate-600">
                         <span className="font-semibold text-slate-700">{evidence.locator}:</span>{' '}
-                        {evidence.excerpt || (evidence.source === 'inference' ? 'Inference only — verify before using.' : 'Source pointer available.')}
+                        {evidenceCopy(evidence.source, evidence.excerpt)}
                       </div>
                     ))}
                   </div>
