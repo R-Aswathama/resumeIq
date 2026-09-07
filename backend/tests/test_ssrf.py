@@ -1,4 +1,6 @@
 """SSRF-guard tests for the job-description URL fetcher."""
+import json
+
 import httpx
 import pytest
 
@@ -100,6 +102,231 @@ def test_fetch_url_text_preserves_block_boundaries_and_repeated_inline_words(mon
     assert "Maintain operating systems platforms." in text.splitlines()
     assert "themeOptions" not in text
     assert "Private page configuration" not in text
+
+
+def test_fetch_url_text_prefers_jsonld_jobposting_for_client_rendered_pages(monkeypatch):
+    # Reproduce a client-rendered job page without copying its hydration data.
+    jsonld = json.dumps({
+        "@context": "http://schema.org",
+        "@type": "JobPosting",
+        "title": "Construction Project Manager",
+        "description": "Monitors the approved project budget and provides oversight for project controls.",
+    })
+    html = f"""
+    <html><head>
+      <script type="application/ld+json">{jsonld}</script>
+    </head><body>
+      <code id="app-state" style="display:none">{{"themeOptions": {{"a": 1, "b": 2, "c": 3}}}}</code>
+      <div id="app"></div>
+    </body></html>
+    """.encode()
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    text = jd_parser._fetch_url_text("https://careers.example.com/jobs/1")
+
+    assert text.splitlines() == [
+        "Construction Project Manager",
+        "Monitors the approved project budget and provides oversight for project controls.",
+    ]
+
+
+def test_fetch_url_text_strips_markup_in_jsonld_jobposting_description(monkeypatch):
+    jsonld = json.dumps({
+        "@type": "JobPosting",
+        "description": "<p>Build reliable <strong>distributed</strong> systems.</p><ul><li>Own on-call rotations.</li></ul>",
+    })
+    html = f'<html><head><script type="application/ld+json">{jsonld}</script></head><body></body></html>'.encode()
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    text = jd_parser._fetch_url_text("https://careers.example.com/jobs/1")
+
+    assert "distributed systems" in text
+    assert "Own on-call rotations." in text
+    assert "<" not in text
+
+
+def test_fetch_url_text_finds_jsonld_jobposting_inside_graph_array(monkeypatch):
+    jsonld = json.dumps({
+        "@context": "http://schema.org",
+        "@graph": [
+            {"@type": "Organization", "name": "Example Corp"},
+            {"@type": "JobPosting", "description": "Design and ship backend services for the payments team."},
+        ],
+    })
+    html = f'<html><head><script type="application/ld+json">{jsonld}</script></head><body></body></html>'.encode()
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    text = jd_parser._fetch_url_text("https://careers.example.com/jobs/1")
+
+    assert text == "Design and ship backend services for the payments team."
+
+
+def test_fetch_url_text_falls_back_when_jsonld_has_no_jobposting(monkeypatch):
+    jsonld = json.dumps({"@type": "Organization", "name": "Example Corp"})
+    html = f"""
+    <html><head><script type="application/ld+json">{jsonld}</script></head>
+    <body><main><p>Manage project schedules, budgets, and contractor coordination.</p></main></body></html>
+    """.encode()
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    text = jd_parser._fetch_url_text("https://careers.example.com/jobs/1")
+
+    assert "Manage project schedules" in text
+
+
+def test_fetch_url_text_falls_back_when_jsonld_is_malformed(monkeypatch):
+    html = b"""
+    <html><head><script type="application/ld+json">{not valid json</script></head>
+    <body><main><p>Manage project schedules, budgets, and contractor coordination.</p></main></body></html>
+    """
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    text = jd_parser._fetch_url_text("https://careers.example.com/jobs/1")
+
+    assert "Manage project schedules" in text
+
+
+@pytest.mark.parametrize("payload", [
+    [{
+        "@type": ["Thing", "JobPosting"],
+        "description": "Develop distributed systems and maintain reliable Python services.",
+    }],
+    {
+        "@graph": [{
+            "@graph": [{
+                "@type": "https://schema.org/JobPosting",
+                "description": "Develop distributed systems and maintain reliable Python services.",
+            }],
+        }],
+    },
+    {
+        "@type": "http://schema.org/JobPosting",
+        "description": "Develop distributed systems and maintain reliable Python services.",
+    },
+])
+def test_fetch_url_text_supports_jsonld_containers_and_schema_types(monkeypatch, payload):
+    html = f'<script type="application/ld+json">{json.dumps(payload)}</script>'.encode()
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    text = jd_parser.get_jd_text(None, "https://careers.example.com/jobs/1")
+
+    assert text == "Develop distributed systems and maintain reliable Python services."
+
+
+def test_fetch_url_text_decodes_jsonld_html_entities_and_removes_configuration(monkeypatch):
+    description = (
+        "&lt;p&gt;Develop &lt;strong&gt;distributed&lt;/strong&gt; systems &amp; APIs.&lt;/p&gt;"
+        "&lt;p&gt;Operate services with latency &lt; 10 ms.&lt;/p&gt;"
+        "&lt;script&gt;private-script-marker&lt;/script&gt;"
+        "&lt;style&gt;private-style-marker&lt;/style&gt;"
+        '&lt;div&gt;{"themeOptions": {"customTheme": {"color": "blue"}}}&lt;/div&gt;'
+    )
+    payload = {"@type": "JobPosting", "description": description}
+    html = f'<script type="Application/LD+JSON; charset=utf-8">{json.dumps(payload)}</script>'.encode()
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    text = jd_parser._fetch_url_text("https://careers.example.com/jobs/1")
+
+    assert text.splitlines() == [
+        "Develop distributed systems & APIs.",
+        "Operate services with latency < 10 ms.",
+    ]
+
+
+@pytest.mark.parametrize("payload", [
+    None,
+    [],
+    42,
+    {"@type": "JobPosting", "description": None},
+    {"@type": "JobPosting", "description": ["Do not use this malformed description."]},
+    {"@type": "JobPosting", "description": {"text": "Do not use this malformed description."}},
+    {"@type": "JobPosting", "description": "Too short", "title": "A long title alone is not a job description"},
+    {"@type": "JobPosting", "description": "<p> </p>" * 10},
+    {"@type": "JobPosting", "description": '{"themeOptions": {"customTheme": {"color": "blue"}}}'},
+    {"@type": ["Organization", 42], "description": "This organization is not a job description."},
+])
+def test_fetch_url_text_ignores_unusable_jsonld_descriptions(monkeypatch, payload):
+    html = (
+        f'<script type="application/ld+json">{json.dumps(payload)}</script>'
+        "<main><p>Build reliable Python services and distributed systems.</p></main>"
+    ).encode()
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    assert jd_parser._fetch_url_text("https://careers.example.com/jobs/1") == (
+        "Build reliable Python services and distributed systems."
+    )
+
+
+@pytest.mark.parametrize("invalid_json", [
+    '{"description": "private-page-marker",',
+    "1" * 5000,
+    None,
+], ids=["malformed", "oversized_integer", "too_deep"])
+def test_fetch_url_text_skips_invalid_jsonld_without_logging_page_content(
+    monkeypatch, caplog, invalid_json,
+):
+    if invalid_json is None:
+        # The native JSON decoder's recursion limit varies across Python builds.
+        invalid_json = "[0]"
+        original_loads = jd_parser.json.loads
+
+        def load_json(value):
+            if value == invalid_json:
+                raise RecursionError("private-page-marker")
+            return original_loads(value)
+
+        monkeypatch.setattr(jd_parser.json, "loads", load_json)
+    valid = json.dumps({
+        "@type": "JobPosting",
+        "description": "Build reliable Python services and distributed systems.",
+    })
+    html = (
+        f'<script type="application/ld+json">{invalid_json}</script>'
+        f'<script type="application/ld+json">{valid}</script>'
+    ).encode()
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+    monkeypatch.setattr(jd_parser.logger, "disabled", False)
+    monkeypatch.setattr(jd_parser.logger, "propagate", True)
+
+    assert jd_parser._fetch_url_text("https://careers.example.com/jobs/1") == (
+        "Build reliable Python services and distributed systems."
+    )
+    assert "Skipping invalid job structured data" in caplog.text
+    assert "private-page-marker" not in caplog.text
+    assert invalid_json not in caplog.text
+    assert all(record.exc_info is None for record in caplog.records)
+
+
+def test_fetch_url_text_rejects_ambiguous_multiple_job_postings(monkeypatch):
+    payload = [
+        {"@type": "JobPosting", "description": "Build distributed systems for the payments team."},
+        {"@type": "JobPosting", "description": "Manage project schedules and contractor coordination."},
+    ]
+    html = f'<script type="application/ld+json">{json.dumps(payload)}</script>'.encode()
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    with pytest.raises(JobDescriptionError, match="multiple job postings"):
+        jd_parser._fetch_url_text("https://careers.example.com/jobs")
+
+
+def test_fetch_url_text_accepts_duplicate_structured_data_for_the_same_job(monkeypatch):
+    posting = {"@type": "JobPosting", "description": "Build distributed systems for the payments team."}
+    html = f'<script type="application/ld+json">{json.dumps([posting, posting])}</script>'.encode()
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    assert jd_parser._fetch_url_text("https://careers.example.com/jobs/1") == posting["description"]
+
+
+def test_fetch_url_text_rejects_configuration_only_pages(monkeypatch):
+    html = b"""
+    <script type="application/json">{"description": "Not a structured job posting."}</script>
+    <div id="app"></div>
+    <code>{"themeOptions": {"customTheme": {"color": "blue"}}}</code>
+    """
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    with pytest.raises(JobDescriptionError, match="Couldn't extract a usable job description"):
+        jd_parser._fetch_url_text("https://careers.example.com/jobs")
 
 
 def test_redirect_to_internal_ip_is_revalidated(monkeypatch):

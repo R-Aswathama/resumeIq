@@ -8,13 +8,19 @@ connect to the exact IP we validated, verifying TLS certs against the real hostn
 from __future__ import annotations
 
 import ipaddress
+import json
+import logging
 import re
 import socket
 import time
+from collections.abc import Iterator
+from html import unescape
 from urllib.parse import urljoin, urlparse, urlunparse
 
 import httpx
 from bs4 import BeautifulSoup
+
+logger = logging.getLogger("resumeiq.jd-parser")
 
 _TIMEOUT = httpx.Timeout(10.0)
 _MAX_BYTES = 2_000_000  # 2 MB cap on fetched pages
@@ -101,11 +107,22 @@ def _pin_to_ip(url: str, ip: str) -> tuple[str, str, str]:
 def _fetch_url_text(url: str) -> str:
     raw = _fetch_bytes(url)
     soup = BeautifulSoup(raw, "html.parser")
+    # Client-rendered job pages can expose their description only in JSON-LD.
+    # Read it before removing scripts, without accepting arbitrary hydration data.
+    structured = _extract_job_posting_jsonld(soup)
+    if structured is not None:
+        return structured
+    text = _readable_text(soup)
+    if len(text) < 30:
+        raise JobDescriptionError("Couldn't extract a usable job description from that link; paste the text instead.")
+    return text
+
+
+def _readable_text(soup: BeautifulSoup) -> str:
     for tag in soup(["script", "style", "noscript", "header", "footer", "nav"]):
         tag.decompose()
     root = soup.find("main") or soup.find("article") or soup.body or soup
-    # Inline markup must not split requirements such as "distributed systems".
-    # Clean whole blocks so embedded configuration stays separate from job text.
+    # Keep inline phrases together while separating blocks and configuration.
     for node in list(root.strings):
         node.replace_with(" ".join(str(node).split()))
     for tag in root.find_all(_BLOCK_TAGS):
@@ -121,10 +138,74 @@ def _fetch_url_text(url: str) -> str:
         if key not in seen:
             seen.add(key)
             fragments.append(fragment)
-    text = "\n".join(fragments)
+    return "\n".join(fragments)
+
+
+def _extract_job_posting_jsonld(soup: BeautifulSoup) -> str | None:
+    """Read a single job's structured text, never an arbitrary job from a list."""
+    descriptions: set[str | None] = set()
+    script_type = re.compile(r"^\s*application/ld\+json\s*(?:;.*)?$", re.IGNORECASE)
+    for script in soup.find_all("script", type=script_type):
+        raw_json = script.string or script.get_text()
+        if not raw_json or not raw_json.strip():
+            continue
+        try:
+            data = json.loads(raw_json)
+        except (ValueError, RecursionError) as exc:
+            # Invalid optional metadata may fall back to readable HTML.
+            logger.warning("Skipping invalid job structured data (category=%s).", type(exc).__name__)
+            continue
+        for node in _iter_jsonld_nodes(data):
+            node_types = node.get("@type")
+            node_types = node_types if isinstance(node_types, list) else [node_types]
+            if any(
+                isinstance(value, str) and value.casefold() in {
+                    "jobposting", "https://schema.org/jobposting", "http://schema.org/jobposting",
+                }
+                for value in node_types
+            ):
+                descriptions.add(_job_posting_text(node))
+    if len(descriptions) > 1:
+        raise JobDescriptionError(
+            "This page contains multiple job postings; use a direct job link or paste one job description."
+        )
+    return next(iter(descriptions), None)
+
+
+def _job_posting_text(node: dict[str, object]) -> str | None:
+    description = node.get("description")
+    if not isinstance(description, str):
+        return None
+    text = _readable_job_field(description)
     if len(text) < 30:
-        raise JobDescriptionError("Couldn't extract a usable job description from that link; paste the text instead.")
+        return None
+    title = node.get("title")
+    if isinstance(title, str):
+        title = _readable_job_field(title)
+        if title and title.casefold() != text.splitlines()[0].casefold():
+            text = f"{title}\n{text}"
     return text
+
+
+def _readable_job_field(value: str) -> str:
+    decoded = unescape(value)
+    if "<" not in decoded:
+        return _clean_page_fragment(decoded)
+    return _readable_text(BeautifulSoup(decoded, "html.parser"))
+
+
+def _iter_jsonld_nodes(data: object) -> Iterator[dict[str, object]]:
+    """Unwrap JSON-LD arrays and graphs without recursive traversal."""
+    pending = [data]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, list):
+            pending.extend(reversed(item))
+        elif isinstance(item, dict):
+            yield item
+            graph = item.get("@graph")
+            if isinstance(graph, (dict, list)):
+                pending.append(graph)
 
 
 def _clean_page_fragment(fragment: str) -> str:
