@@ -6,8 +6,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import models  # noqa: F401 - ensure models are registered for migrations
@@ -15,6 +16,7 @@ from app.api import api_router
 from app.config import settings
 from app.migrations import run_migrations
 from app.observability import configure_monitoring
+from app.request_limits import RequestBodyLimitMiddleware
 
 logging.basicConfig(level=logging.INFO)
 
@@ -63,6 +65,10 @@ app = FastAPI(
 )
 
 app.add_middleware(
+    RequestBodyLimitMiddleware,
+    max_upload_bytes=settings.max_upload_mb * 1024 * 1024,
+)
+app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
@@ -72,6 +78,17 @@ app.add_middleware(
 
 # Request-id + structured request logging, and optional Azure Application Insights.
 configure_monitoring(app)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=422,
+        content={"detail": [
+            {"loc": error["loc"], "type": error["type"], "msg": "Invalid request value."}
+            for error in exc.errors()[:20]
+        ]},
+    )
 
 
 @app.middleware("http")

@@ -19,7 +19,7 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 
 function renderPage(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes><Route path="/login" element={<LoginPage />} /></Routes>
     </MemoryRouter>,
   )

@@ -106,7 +106,6 @@ function renderPage(path = '/report/report-1/resume') {
   return render(
     <MemoryRouter
       initialEntries={[path]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
       <Routes>
         <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
@@ -130,10 +129,9 @@ beforeEach(() => {
   auth.status.cover_letter_available = false
   window.localStorage.clear()
   window.sessionStorage.clear()
-  vi.stubGlobal('URL', {
-    ...URL,
-    createObjectURL: vi.fn(() => 'blob:preview'),
-    revokeObjectURL: vi.fn(),
+  Object.defineProperties(URL, {
+    createObjectURL: { configurable: true, value: vi.fn(() => 'blob:preview') },
+    revokeObjectURL: { configurable: true, value: vi.fn() },
   })
   mocks.previewResumePdf.mockResolvedValue({
     blob: new Blob(['%PDF-test'], { type: 'application/pdf' }),

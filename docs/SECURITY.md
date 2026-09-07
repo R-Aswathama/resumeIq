@@ -49,7 +49,7 @@ flowchart TD
     D -- no --> E[Connect to that EXACT IP<br/>keep Host header + TLS name]
     E --> F{Did it redirect?}
     F -- yes: re-check the new hop --> B
-    F -- no --> G[Read page: max 2 MB, 10s timeout]
+    F -- no --> G[Stream page: max 2 MB<br/>10s network timeouts, 20s streaming budget]
     G --> H[Return clean text]
 ```
 
@@ -91,6 +91,20 @@ flowchart LR
 
 **Fix** — [ratelimit.py](../backend/app/services/ratelimit.py): each IP gets **20 analyses per minute**; extra requests get a polite `429 – slow down`. Plus hard caps: **10 MB** upload, **2 MB** URL fetch, **12k characters** to the AI, **16k** output tokens.
 
+The public API counts received body bytes before multipart or JSON parsing, rather
+than trusting `Content-Length` alone. Multipart requests allow the configured
+upload limit (10 MiB by default) plus 64 KiB for form fields and boundaries;
+other bodies are capped at 512 KiB. Intake has a 120-second timeout and uses
+temporary storage above a 64 KiB memory buffer. Upload helpers separately enforce
+the per-file limit with a bounded read. These are per-request limits, not a global
+concurrency or disk quota.
+
+JD downloads are streamed and rejected when they exceed 2 MB, not truncated after
+downloading. Every redirect is revalidated and connections remain pinned to a
+public IP. Environment proxies are disabled for this fetch path. Servers that
+ignore `Accept-Encoding: identity` are rejected to avoid uncontrolled decompression;
+the user can paste the job text instead.
+
 ### 3.5 Secrets & keyless auth — "No spare key under the doormat" (A02)
 
 **Layman:** The classic mistake is hard-coding a password/API key. We use **keyless (Microsoft Entra ID)** auth — the app proves its identity, so **there's no key to leak**. `.env` is git-ignored; nothing secret is committed.
@@ -101,7 +115,15 @@ flowchart LR
 
 ### 3.7 Safe errors — "Don't tape the blueprint to the door" (A05)
 
-**Layman:** A crash that shows the full stack trace hands attackers a map of your code. We return a **generic 500** and log the details privately.
+**Layman:** An exception can contain private input or provider details. Unexpected
+request failures return a generic 500; AI failures return a fixed 502 message.
+Logs record the exception category, not the exception message or traceback.
+Validation responses retain field locations and error types but omit submitted
+values and validator context. Request IDs remain available for correlation.
+
+For authenticated analysis requests, CSRF is checked before file extraction, JD
+fetching, or AI calls. FastAPI still parses the bounded multipart envelope before
+the handler runs. Guest analysis remains intentionally available without sign-in.
 
 ### 3.8 Private resume editing and exact PDF rendering
 

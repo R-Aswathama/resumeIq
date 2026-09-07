@@ -6,7 +6,7 @@ import AtsScoreGuide, { atsScoreBand } from './AtsScoreGuide'
 
 function renderGuide(score: number) {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <AtsScoreGuide score={score} />
     </MemoryRouter>,
   )

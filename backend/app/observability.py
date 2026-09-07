@@ -52,11 +52,11 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
 
         try:
             response = await call_next(request)
-        except Exception:
+        except Exception as exc:
             duration_ms = (time.perf_counter() - start) * 1000
-            logger.exception(
-                "request_failed id=%s method=%s path=%s duration_ms=%.1f",
-                request_id, request.method, log_path, duration_ms,
+            logger.error(
+                "request_failed id=%s method=%s path=%s duration_ms=%.1f category=%s",
+                request_id, request.method, log_path, duration_ms, type(exc).__name__,
             )
             response = JSONResponse(status_code=500, content={"detail": "Internal server error."})
             response.headers["X-Request-ID"] = request_id

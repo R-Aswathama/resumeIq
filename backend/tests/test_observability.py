@@ -1,9 +1,11 @@
 """Tests for observability middleware and the removed report-listing leak."""
 import logging
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.observability import RequestContextMiddleware
 
 client = TestClient(app)
 
@@ -55,3 +57,35 @@ def test_share_tokens_and_private_ids_do_not_enter_request_logs(caplog, monkeypa
     assert report_id not in messages
     assert "path=/api/share/:token" in messages
     assert "path=/api/reports/:report_id" in messages
+
+
+def test_validation_errors_omit_request_values_and_context():
+    marker = "private-candidate-input-marker"
+    response = client.post("/api/feedback", json={"category": marker, "message": marker})
+
+    assert response.status_code == 422
+    assert marker not in response.text
+    assert all(set(error) == {"loc", "type", "msg"} for error in response.json()["detail"])
+
+
+def test_unexpected_errors_are_private_in_response_and_logs(caplog, monkeypatch):
+    marker = "private-database-and-resume-error-marker"
+    test_app = FastAPI()
+    test_app.add_middleware(RequestContextMiddleware)
+
+    @test_app.get("/failure")
+    async def fail():
+        raise RuntimeError(marker)
+
+    request_logger = logging.getLogger("resumeiq.request")
+    monkeypatch.setattr(request_logger, "disabled", False)
+    monkeypatch.setattr(request_logger, "propagate", True)
+    with caplog.at_level(logging.ERROR, logger=request_logger.name):
+        with TestClient(test_app) as test_client:
+            response = test_client.get("/failure")
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal server error."}
+    assert response.headers["x-request-id"]
+    assert marker not in caplog.text
+    assert "category=RuntimeError" in caplog.text
