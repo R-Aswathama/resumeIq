@@ -184,6 +184,27 @@ jobs:
           IMAGE_TAG: pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
         run: |
           az extension add --name containerapp --upgrade --only-show-errors
+
+          # A previous run for this PR may have been cancelled by the
+          # concurrency group while Azure was still provisioning the last
+          # update; the cloud-side operation keeps running even though the
+          # GitHub job was cancelled. Wait for any such operation to finish
+          # before attempting to modify the app, otherwise az fails with
+          # "ContainerAppOperationInProgress".
+          wait_for_containerapp_ready() {
+            local name="$1"
+            for _ in $(seq 1 30); do
+              state=$(az containerapp show --name "$name" --resource-group "$AZURE_RESOURCE_GROUP" --query properties.provisioningState -o tsv --only-show-errors 2>/dev/null || echo "Unknown")
+              if [ "$state" != "InProgress" ]; then
+                return 0
+              fi
+              echo "Container app $name has a provisioning operation in progress; waiting..."
+              sleep 10
+            done
+            echo "Timed out waiting for $name to finish provisioning" >&2
+            return 1
+          }
+
           if az containerapp show --name "$RENDERER_CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --only-show-errors >/dev/null 2>&1; then
             RENDERER_UPDATE=(az containerapp update \
               --name "$RENDERER_CONTAINERAPP_NAME" \
@@ -194,8 +215,10 @@ jobs:
             if [ "$RENDERER_UPDATED" = "true" ]; then
               RENDERER_UPDATE+=(--image "$ACR_NAME.azurecr.io/$RENDERER_IMAGE_NAME:$IMAGE_TAG")
             fi
+            wait_for_containerapp_ready "$RENDERER_CONTAINERAPP_NAME"
             "${RENDERER_UPDATE[@]}"
           fi
+          wait_for_containerapp_ready "$CONTAINERAPP_NAME"
           az containerapp update \
             --name "$CONTAINERAPP_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
