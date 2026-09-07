@@ -67,4 +67,18 @@ describe('JobTailoringModal placement suggestions', () => {
 
     expect(screen.queryByRole('heading', { name: 'Structure suggestions' })).not.toBeInTheDocument()
   })
+
+  it('warns about unverified guidance without hiding the recommendations', () => {
+    renderModal({
+      ...guidanceWithPlacement(),
+      suggestion_quality: {
+        status: 'unverified', evaluator: 'unavailable', evaluated_count: 0,
+        verified_count: 0, needs_review_count: 0, rejected_count: 0, unverified_count: 0,
+      },
+    })
+
+    expect(screen.getByRole('note', { name: 'Recommendation verification status' })).toHaveTextContent('Recommendations are unverified')
+    expect(screen.getByRole('heading', { name: 'Structure suggestions' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Review in Experience/ })).toBeEnabled()
+  })
 })

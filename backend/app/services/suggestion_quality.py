@@ -25,10 +25,12 @@ from app.config import settings
 from app.schemas.analysis import (
     AnalysisResult,
     EvaluatedSuggestion,
+    EvidenceSource,
     QualitySuggestion,
     SuggestionEvaluation,
     SuggestionEvaluationBatch,
     SuggestionEvidence,
+    SuggestionPriority,
     SuggestionQualitySummary,
 )
 from app.services import knowledge
@@ -37,7 +39,7 @@ from app.services import knowledge
 _WORD_RE = re.compile(r"[a-zA-Z][a-zA-Z0-9+#./-]*")
 _METRIC_RE = re.compile(
     r"\b\d+(?:\.\d+)?\s*(?:%|percent|ms|milliseconds?|seconds?|minutes?|hours?|users?|"
-    r"requests?|req/s|rps|x)(?=\s|$)|\b\d+(?:\.\d+)?[kmb]\b",
+    r"requests?|req/s|rps|x)(?!\w)|\b\d+(?:\.\d+)?[kmb]\b",
     re.IGNORECASE,
 )
 _CONDITIONAL_PHRASES = (
@@ -59,6 +61,8 @@ _HARD_FAILURE_FLAGS = {
     "missing_job_description",
     "unrelated_to_target_job",
 }
+# Match the existing 0.65 confidence floor on the evaluator's 0-100 scale.
+_MIN_VERIFICATION_SCORE = 65
 
 
 @dataclass(frozen=True)
@@ -66,6 +70,8 @@ class _Candidate:
     suggestion: QualitySuggestion
     source_group: str | None = None
     source_index: int | None = None
+    source_identity: str | None = None
+    grounded_source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -94,7 +100,17 @@ def _excerpt(text: str, needle: str) -> str | None:
     return None
 
 
-def _evidence(source: str, locator: str, text: str, needle: str) -> SuggestionEvidence:
+def _original_source_span(resume_text: str, original: str) -> str | None:
+    """Locate the full original text, allowing source line wrapping and spacing."""
+    words = original.split()
+    if not words:
+        return None
+    pattern = r"(?<!\w)" + r"\s+".join(re.escape(word) for word in words) + r"(?!\w)"
+    match = re.search(pattern, resume_text, re.IGNORECASE)
+    return match.group(0) if match else None
+
+
+def _evidence(source: EvidenceSource, locator: str, text: str, needle: str) -> SuggestionEvidence:
     return SuggestionEvidence(source=source, locator=locator, excerpt=_excerpt(text, needle))
 
 
@@ -102,7 +118,7 @@ def _suggestion_id(category: str, index: int) -> str:
     return f"{category}-{index + 1}"
 
 
-def _priority(index: int) -> str:
+def _priority(index: int) -> SuggestionPriority:
     return "high" if index < 2 else "medium"
 
 
@@ -128,6 +144,7 @@ def _collect_candidates(result: AnalysisResult, resume_text: str, jd_text: str) 
             ),
             "missing_skills",
             index,
+            source_identity=skill,
         ))
 
     for index, addition in enumerate(result.resume_additions):
@@ -153,18 +170,25 @@ def _collect_candidates(result: AnalysisResult, resume_text: str, jd_text: str) 
         ))
 
     for index, bullet in enumerate(result.bullet_improvements):
+        original_source = _original_source_span(resume_text, bullet.original)
         candidates.append(_Candidate(
             QualitySuggestion(
                 id=_suggestion_id("resume-bullet", index),
                 category="resume_bullet",
                 text=bullet.improved,
                 reason=bullet.reason or "Make the existing experience easier to scan and verify.",
-                evidence=[_evidence("resume", "Original resume bullet", resume_text, bullet.original)],
+                evidence=[SuggestionEvidence(
+                    source="resume",
+                    locator="Original resume bullet",
+                    excerpt=original_source[:500] if original_source else None,
+                )],
                 priority=_priority(index),
                 confidence=0.8,
             ),
             "bullet_improvements",
             index,
+            source_identity=bullet.original,
+            grounded_source=original_source,
         ))
 
     for index, project in enumerate(result.missing_projects):
@@ -199,6 +223,7 @@ def _collect_candidates(result: AnalysisResult, resume_text: str, jd_text: str) 
             ),
             "roadmap",
             index,
+            source_identity=item.skill,
         ))
 
     if result.summary.strip():
@@ -224,8 +249,12 @@ def _deduplicate(candidates: Iterable[_Candidate]) -> tuple[list[_Candidate], se
     dropped: set[tuple[str, int]] = set()
     for candidate in candidates:
         normalized = " ".join(sorted(_tokens(candidate.suggestion.text)))
+        # Free-text advice without a source identity needs exact-text matching;
+        # boilerplate similarity alone can erase different project requirements.
+        identity = (candidate.source_identity or candidate.suggestion.text).casefold().split()
         duplicate = any(
             candidate.suggestion.category == existing.suggestion.category
+            and identity == (existing.source_identity or existing.suggestion.text).casefold().split()
             and SequenceMatcher(None, normalized, " ".join(sorted(_tokens(existing.suggestion.text)))).ratio() >= 0.9
             for existing in kept
         )
@@ -252,12 +281,12 @@ def _deterministic_evaluation(candidate: _Candidate, resume_text: str, jd_text: 
         flags.append("unsupported_claim")
 
     if suggestion.category == "resume_bullet":
-        original = suggestion.evidence[0].excerpt if suggestion.evidence else None
-        if not original or original.lower() not in resume_text.lower():
+        original = candidate.grounded_source
+        if not original or original not in resume_text:
             flags.append("rewritten_bullet_not_in_resume")
         else:
-            original_metrics = {match.group(0).lower() for match in _METRIC_RE.finditer(original)}
-            rewritten_metrics = {match.group(0).lower() for match in _METRIC_RE.finditer(suggestion.text)}
+            original_metrics = {"".join(match.group(0).lower().split()) for match in _METRIC_RE.finditer(original)}
+            rewritten_metrics = {"".join(match.group(0).lower().split()) for match in _METRIC_RE.finditer(suggestion.text)}
             if not rewritten_metrics.issubset(original_metrics):
                 flags.append("invented_metric")
             if len(_tokens(suggestion.text) & _tokens(original)) < 2:
@@ -357,12 +386,16 @@ async def evaluate_analysis_suggestions(
             latency_ms = int((time.perf_counter() - started) * 1000)
             if raw is not None:
                 batch = SuggestionEvaluationBatch.model_validate(raw)
-                provider_scores = {item.id: item.model_dump() for item in batch.evaluations}
                 expected_ids = {item.suggestion.id for item in eligible}
-                # A partial or mismatched JSON batch would leave an arbitrary
-                # subset looking verified, so treat it as evaluator failure.
-                if set(provider_scores) != expected_ids:
-                    raise ValueError("Evaluator response did not cover the requested suggestions.")
+                received_ids = {item.id for item in batch.evaluations}
+                # Discard malformed batches before any scores can affect a result.
+                if (
+                    len(batch.evaluations) != len(eligible)
+                    or len(received_ids) != len(batch.evaluations)
+                    or received_ids != expected_ids
+                ):
+                    raise ValueError("Evaluator response must contain each requested suggestion exactly once.")
+                provider_scores = {item.id: item.model_dump() for item in batch.evaluations}
                 evaluator = provider.name if provider.name == "azure_openai" else "deterministic"
             elif provider.name != "mock":
                 evaluator = "unavailable"
@@ -394,7 +427,13 @@ async def evaluate_analysis_suggestions(
                 rejected.add((candidate.source_group, candidate.source_index))
         elif evaluator_failed:
             status = "unverified"
-        elif candidate.suggestion.confidence < 0.65 or evaluation.hallucination_risk >= 45:
+        elif (
+            candidate.suggestion.confidence < 0.65
+            or evaluation.groundedness < _MIN_VERIFICATION_SCORE
+            or evaluation.role_relevance < _MIN_VERIFICATION_SCORE
+            or evaluation.hallucination_risk >= 45
+            or evaluation.flags
+        ):
             status = "needs_review"
         else:
             status = "verified"

@@ -57,6 +57,51 @@ def test_fetch_url_text_omits_embedded_page_configuration(monkeypatch):
     assert "button-secondary-hover-color" not in text
 
 
+@pytest.mark.parametrize("requirement", [
+    "<strong>distributed</strong> systems",
+    "distributed <em>systems</em>",
+    "<span>distributed <strong>systems</strong></span>",
+    "<a href='/skills'>distributed</a>\n<span>systems</span>",
+])
+def test_fetch_url_text_preserves_inline_requirements(monkeypatch, requirement):
+    from app.ai.mock import analyze as mock_analyze
+    from app.ai.provider import AnalysisInput
+    from app.services.knowledge import extract_skills
+
+    html = f"<main><p>Build reliable {requirement} with Python services.</p></main>".encode()
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    text = jd_parser._fetch_url_text("https://careers.example.com/jobs/1")
+    result = mock_analyze(AnalysisInput(
+        resume_text="Alex Student built a small Python course notes application.",
+        jd_text=text,
+    ))
+
+    assert "distributed systems" in text
+    assert "Distributed Systems" in extract_skills(text)
+    assert "Distributed Systems" in result["missing_skills"]
+
+
+def test_fetch_url_text_preserves_block_boundaries_and_repeated_inline_words(monkeypatch):
+    html = b"""
+    <main>
+      <p>Develop distributed <strong>systems</strong> at scale.</p>
+      <p>Maintain operating <strong>systems</strong> platforms.</p>
+      <div>Careers <span>{"themeOptions": {"customTheme": {"color": "blue"}}}</span></div>
+      <div>{"themeOptions": {"customTheme": {"color": "blue"}}}</div>
+      <!-- Private page configuration is not job-description text. -->
+    </main>
+    """
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    text = jd_parser._fetch_url_text("https://careers.example.com/jobs/1")
+
+    assert "Develop distributed systems at scale." in text.splitlines()
+    assert "Maintain operating systems platforms." in text.splitlines()
+    assert "themeOptions" not in text
+    assert "Private page configuration" not in text
+
+
 def test_redirect_to_internal_ip_is_revalidated(monkeypatch):
     """A public URL that redirects to the metadata IP must be blocked, not followed."""
     calls = {"n": 0}

@@ -187,11 +187,7 @@ def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
             for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
 
-<<<<<<< HEAD
     assert revision == ("20260907_0011",)
-=======
-    assert revision == ("20260906_0011",)
->>>>>>> e2ad68e (feat: evaluate resume suggestions for evidence and safety)
     assert "user_id" in analysis_columns
     assert "resume_documents" in tables
     assert "feedback_submissions" in tables

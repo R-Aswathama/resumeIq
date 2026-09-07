@@ -4,11 +4,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AnalysisResponse } from '../types'
 import ReportView from './ReportView'
 
+const mocks = vi.hoisted(() => ({
+  signedIn: false,
+  getReportShareLinks: vi.fn(),
+}))
+
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({
-    user: null,
+    user: mocks.signedIn ? { id: 'user-1', email: null, display_name: 'Jane Doe' } : null,
     status: { sign_in_available: true, enforcement_mode: 'observe', resume_editor_available: true },
   }),
+}))
+
+vi.mock('../api/client', () => ({
+  getReportShareLinks: mocks.getReportShareLinks,
+  createReportShareLink: vi.fn(),
+  revokeReportShareLink: vi.fn(),
+  submitSuggestionFeedback: vi.fn(),
 }))
 
 vi.mock('./charts', () => ({
@@ -48,8 +60,30 @@ const report: AnalysisResponse = {
   },
 }
 
+const unverifiedReport: AnalysisResponse = {
+  ...report,
+  result: {
+    ...report.result,
+    evaluated_suggestions: [],
+    suggestion_quality: {
+      status: 'unverified',
+      evaluator: 'unavailable',
+      evaluated_count: 0,
+      verified_count: 0,
+      needs_review_count: 0,
+      rejected_count: 0,
+      unverified_count: 0,
+    },
+  },
+}
+
 describe('ReportView tabs', () => {
-  beforeEach(() => window.history.replaceState(null, '', '/'))
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/')
+    sessionStorage.clear()
+    mocks.signedIn = false
+    mocks.getReportShareLinks.mockReset().mockResolvedValue([])
+  })
 
   it('renders only the selected report section', () => {
     render(
@@ -59,6 +93,7 @@ describe('ReportView tabs', () => {
     )
 
     expect(screen.getByText('Overall match')).toBeInTheDocument()
+    expect(screen.queryByRole('note', { name: 'Recommendation verification status' })).not.toBeInTheDocument()
     expect(screen.getByText('Interview readiness')).toBeInTheDocument()
     expect(screen.getByText('ATS alignment')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -145,12 +180,19 @@ describe('ReportView tabs', () => {
     }
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <ReportView report={qualityReport} readOnly />
       </MemoryRouter>,
     )
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Quality checks' }))
+    for (const tab of ['Overview', 'Fit & gaps', 'Improve resume']) {
+      fireEvent.click(screen.getByRole('tab', { name: tab }))
+      expect(screen.getByRole('note', { name: 'Recommendation verification status' })).toHaveTextContent('Some recommendations need review')
+    }
+    expect(screen.getByText(/Add Kubernetes only if truthful/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review quality checks' }))
+    expect(screen.getByRole('tab', { name: 'Quality checks' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('heading', { name: 'Recommendation quality' })).toBeInTheDocument()
     expect(screen.getByText('Review before using')).toBeInTheDocument()
     expect(screen.getByText('Requirements: Python and Kubernetes.')).toBeInTheDocument()
@@ -175,10 +217,54 @@ describe('ReportView tabs', () => {
       },
     }
 
-    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ReportView report={qualityReport} readOnly /></MemoryRouter>)
+    render(<MemoryRouter><ReportView report={qualityReport} readOnly /></MemoryRouter>)
 
     fireEvent.click(screen.getByRole('tab', { name: 'Quality checks' }))
     expect(screen.getByText('Job-description source found. Review the original posting for the exact requirement.')).toBeInTheDocument()
     expect(screen.queryByText(/themeOptions/)).not.toBeInTheDocument()
+  })
+
+  it('keeps advice visible with warnings even when evaluation fails before creating suggestion records', () => {
+    render(<MemoryRouter><ReportView report={unverifiedReport} readOnly /></MemoryRouter>)
+
+    expect(screen.queryByRole('tab', { name: 'Quality checks' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Review quality checks' })).not.toBeInTheDocument()
+    for (const tab of ['Overview', 'Fit & gaps', 'Improve resume', 'Interview prep']) {
+      fireEvent.click(screen.getByRole('tab', { name: tab }))
+      expect(screen.getByRole('note', { name: 'Recommendation verification status' })).toHaveTextContent('Recommendations are unverified')
+    }
+    fireEvent.click(screen.getByRole('tab', { name: 'Improve resume' }))
+    expect(screen.getByText(/Add Kubernetes only if truthful/)).toBeInTheDocument()
+  })
+
+  it('preserves verification metadata in the resume-editor handoff', async () => {
+    mocks.signedIn = true
+    const ownedReport = { ...unverifiedReport, id: 'report-1', persisted: true, is_owner: true }
+    render(<MemoryRouter><ReportView report={ownedReport} /></MemoryRouter>)
+    await waitFor(() => expect(mocks.getReportShareLinks).toHaveBeenCalledWith('report-1'))
+
+    fireEvent.click(screen.getByRole('link', { name: 'Edit and improve resume' }))
+
+    expect(JSON.parse(sessionStorage.getItem('resumeEditor_preloadedGuidance') ?? 'null')).toMatchObject({
+      suggestion_quality: unverifiedReport.result.suggestion_quality,
+      evaluated_suggestions: unverifiedReport.result.evaluated_suggestions,
+      resume_additions: unverifiedReport.result.resume_additions,
+    })
+  })
+
+  it('does not show an uncertainty warning for a verified report', () => {
+    const verifiedReport: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        suggestion_quality: {
+          status: 'verified', evaluator: 'deterministic', evaluated_count: 1,
+          verified_count: 1, needs_review_count: 0, rejected_count: 0, unverified_count: 0,
+        },
+      },
+    }
+    render(<MemoryRouter><ReportView report={verifiedReport} readOnly /></MemoryRouter>)
+
+    expect(screen.queryByRole('note', { name: 'Recommendation verification status' })).not.toBeInTheDocument()
   })
 })

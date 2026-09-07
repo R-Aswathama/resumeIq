@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { AnalysisResult } from '../../types'
 import type { BuiltInEditorTab } from './types'
 import { AtsScoreBadge } from '../AtsScoreGuide'
+import SuggestionQualityNotice from '../SuggestionQualityNotice'
 import { PlacementSuggestionCard } from './PlacementSuggestionCard'
 
 interface JobTailoringModalProps {
@@ -135,6 +136,7 @@ export default function JobTailoringModal({
 
         {guidance && (
           <div className="mt-6 border-t border-slate-200 pt-4">
+            <SuggestionQualityNotice quality={guidance.suggestion_quality} className="mb-4" />
             <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
               <div>
                 <div className="text-xs font-medium text-slate-500">ATS alignment</div>

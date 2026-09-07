@@ -93,6 +93,34 @@ def test_provider_error_does_not_expose_internal_details(monkeypatch, caplog):
     assert "RuntimeError" in caplog.text
 
 
+def test_quality_validation_error_keeps_report_without_logging_candidate_input(monkeypatch, caplog):
+    from app.ai.mock import MockProvider, analyze as mock_analyze
+    from app.ai.provider import AnalysisInput
+    from app.services import analysis_service
+
+    marker = "pii@example.test"
+    raw = mock_analyze(AnalysisInput(resume_text=RESUME_TEXT, jd_text=JOB_TEXT))
+    raw["summary"] = marker + " " + "Candidate-derived text. " * 100
+    provider = MockProvider()
+    monkeypatch.setattr(provider, "analyze", AsyncMock(return_value=raw))
+    monkeypatch.setattr(analysis_service, "get_provider", lambda: provider)
+    monkeypatch.setattr(analysis_service.logger, "disabled", False)
+    monkeypatch.setattr(analysis_service.logger, "propagate", True)
+
+    with caplog.at_level(logging.WARNING, logger=analysis_service.logger.name):
+        artifacts = asyncio.run(analysis_service.run_analysis_artifacts(
+            resume_text=RESUME_TEXT,
+            jd_text=JOB_TEXT,
+        ))
+
+    assert artifacts.result.summary == raw["summary"]
+    assert artifacts.result.suggestion_quality.status == "unverified"
+    assert artifacts.result.suggestion_quality.evaluator == "unavailable"
+    assert "ValidationError" in caplog.text
+    assert marker not in caplog.text
+    assert all(record.exc_info is None for record in caplog.records)
+
+
 @pytest.mark.parametrize("csrf_header", [None, "incorrect-token"])
 def test_http_analysis_rejects_invalid_csrf_without_expensive_work(monkeypatch, csrf_header):
     parser = Mock()

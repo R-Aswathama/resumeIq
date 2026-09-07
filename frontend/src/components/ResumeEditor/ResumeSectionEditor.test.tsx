@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { StructuredResume } from '../../types'
+import type { AnalysisResult, StructuredResume } from '../../types'
 import type { BuiltInEditorTab } from './types'
 import ResumeSectionEditor from './ResumeSectionEditor'
 
@@ -19,9 +19,9 @@ function baseDocument(): StructuredResume {
   }
 }
 
-function Harness({ tab }: { tab: BuiltInEditorTab }) {
+function Harness({ tab, guidance }: { tab: BuiltInEditorTab; guidance?: AnalysisResult }) {
   const [document, setDocument] = useState<StructuredResume>(baseDocument)
-  return <ResumeSectionEditor activeTab={tab} document={document} onChange={setDocument} guidance={null} flexible />
+  return <ResumeSectionEditor activeTab={tab} document={document} onChange={setDocument} guidance={guidance ?? null} flexible />
 }
 
 describe('ResumeSectionEditor comma-separated fields', () => {
@@ -59,5 +59,25 @@ describe('ResumeSectionEditor comma-separated fields', () => {
 
     fireEvent.change(input, { target: { value: 'Operating system, ' } })
     expect(input).toHaveValue('Operating system, ')
+  })
+
+  it('keeps uncertain section suggestions visible with a verification warning', () => {
+    const guidance: AnalysisResult = {
+      resume_score: 70, ats_score: 70, experience_match: 70, overall_match: 70,
+      interview_probability: 60, interview_risk: 'Medium', referral_ready: false,
+      referral_recommendation: 'Not Yet', referral_reason: 'Check role evidence.',
+      strengths: [], missing_skills: [], missing_projects: [], bullet_improvements: [],
+      resume_additions: [{ section: 'Skills', add: 'Add Kubernetes only if truthful.', reason: 'The role requests it.' }],
+      roadmap: [], interview_questions: [], summary: 'Review the evidence.',
+      suggestion_quality: {
+        status: 'partially_verified', evaluator: 'deterministic', evaluated_count: 1,
+        verified_count: 0, needs_review_count: 1, rejected_count: 0, unverified_count: 0,
+      },
+    }
+    render(<Harness tab="skills" guidance={guidance} />)
+
+    expect(screen.getByRole('note', { name: 'Recommendation verification status' })).toHaveTextContent('Some recommendations need review')
+    expect(screen.getByText(/Add Kubernetes only if truthful/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Skills')).toBeEnabled()
   })
 })

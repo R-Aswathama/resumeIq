@@ -26,6 +26,11 @@ _PAGE_CONFIGURATION_MARKERS = (
     "check-box-checked-background-color",
     "button-secondary-hover-color",
 )
+_BLOCK_TAGS = (
+    "address", "article", "aside", "blockquote", "br", "dd", "div", "dl", "dt",
+    "fieldset", "figcaption", "figure", "h1", "h2", "h3", "h4", "h5", "h6",
+    "hr", "li", "main", "ol", "p", "pre", "section", "table", "td", "th", "tr", "ul",
+)
 
 
 class JobDescriptionError(ValueError):
@@ -98,14 +103,18 @@ def _fetch_url_text(url: str) -> str:
     soup = BeautifulSoup(raw, "html.parser")
     for tag in soup(["script", "style", "noscript", "header", "footer", "nav"]):
         tag.decompose()
-    # Keep text nodes separate while cleaning.  Joining the full document first
-    # can turn a careers site's embedded theme/configuration object into a
-    # seemingly valid (but unreadable) job-description excerpt.
     root = soup.find("main") or soup.find("article") or soup.body or soup
+    # Inline markup must not split requirements such as "distributed systems".
+    # Clean whole blocks so embedded configuration stays separate from job text.
+    for node in list(root.strings):
+        node.replace_with(" ".join(str(node).split()))
+    for tag in root.find_all(_BLOCK_TAGS):
+        tag.insert_before("\n")
+        tag.insert_after("\n")
     fragments: list[str] = []
     seen: set[str] = set()
-    for raw_fragment in root.stripped_strings:
-        fragment = _clean_page_fragment(str(raw_fragment))
+    for raw_fragment in root.get_text(" ").splitlines():
+        fragment = _clean_page_fragment(raw_fragment)
         if not fragment:
             continue
         key = fragment.casefold()
@@ -121,13 +130,15 @@ def _fetch_url_text(url: str) -> str:
 def _clean_page_fragment(fragment: str) -> str:
     """Remove non-reader-facing page configuration from extracted HTML text."""
     text = " ".join(fragment.split())
+    if not text or (text.startswith(("{", "[")) and text.count(":") >= 2):
+        return ""
     lower = text.casefold()
     if any(marker in lower for marker in _PAGE_CONFIGURATION_MARKERS):
         # A useful title can precede the configuration object.  Keep it only
         # when the page clearly separated the two with an object delimiter.
         text = re.split(r"\s+\{\s*[\"']?(?:themeOptions|customTheme)\b", text, maxsplit=1, flags=re.IGNORECASE)[0].strip()
         lower = text.casefold()
-    if not text or (text.startswith(("{", "[")) and text.count(":") >= 2):
+    if not text:
         return ""
     # A remaining compact object is page data, not a job requirement.
     if text.count(":") >= 4 and ("{" in text or "}" in text):

@@ -6,6 +6,7 @@ import type { AnalysisResponse, EvaluatedSuggestion, InterviewPrep, InterviewQue
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
 import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
+import SuggestionQualityNotice from './SuggestionQualityNotice'
 import AtsScoreGuide from './AtsScoreGuide'
 
 const RISK_TONE: Record<string, 'emerald' | 'amber' | 'rose'> = {
@@ -401,6 +402,8 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                   strengths: result.strengths || [],
                   target_role: result.target_role,
                   target_company: result.target_company,
+                  suggestion_quality: result.suggestion_quality,
+                  evaluated_suggestions: result.evaluated_suggestions ?? [],
                 }
                 sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
               }}
@@ -470,6 +473,10 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
       <ReportNavigator items={navigationItems} activeId={activeSection} onSelect={selectSection} />
 
       <div className="grid min-w-0 gap-6">
+        <SuggestionQualityNotice
+          quality={result.suggestion_quality}
+          onReviewEvidence={hasQualitySuggestions && activeSection !== 'quality' ? () => selectSection('quality') : undefined}
+        />
         {activeSection === 'overview' && (
         <div id="report-panel-overview" role="tabpanel" aria-labelledby="report-tab-overview" className="grid gap-6">
           {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (

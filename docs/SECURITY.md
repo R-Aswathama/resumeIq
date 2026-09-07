@@ -148,6 +148,28 @@ Generated PDFs and compiler working files are ephemeral. They are streamed to
 the browser and are not stored by ResumeIQ. Exact preview/download requests are
 limited per authenticated user in addition to the analysis IP limit.
 
+### 3.9 Recommendation evidence and uncertainty
+
+The suggestion-quality stage checks recommendations separately from the primary
+analysis. A verification label describes the available checks, not a guarantee
+that a recommendation is factually correct.
+
+- Bullet checks use the original source span, not the shortened display excerpt.
+  Different skill requirements must not be discarded because their advice uses
+  similar wording.
+- Evaluator output must cover every requested suggestion exactly once. Missing,
+  extra, or duplicate IDs invalidate the batch. Review flags and insufficient
+  evidence scores must not produce a verified label. Groundedness and role
+  relevance must each reach 65/100, matching the existing 0.65 confidence floor;
+  lower scores or any remaining review flags require human review.
+- Hard-failed recommendations are removed. Recommendations needing review or
+  unavailable evaluation remain visible with warnings across report tabs and
+  resume-editor guidance; the editor handoff preserves verification metadata.
+- Quality-stage failures preserve the primary report and log only the exception
+  category, never raw validation inputs, candidate text, or tracebacks.
+- Job-page extraction preserves inline phrases and block boundaries while
+  excluding page configuration. This does not relax the URL-fetch protections.
+
 ---
 
 ## 4. How one request flows through all the guards

@@ -206,8 +206,8 @@ async def run_analysis_artifacts(
             provider=evaluation_provider,
             analysis_input=payload,
         )
-    except Exception:
-        logger.warning("Suggestion quality evaluation failed category=internal_error", exc_info=True)
+    except Exception as exc:
+        logger.warning("Suggestion quality evaluation failed category=%s", type(exc).__name__)
         result.suggestion_quality.status = "unverified"
         result.suggestion_quality.evaluator = "unavailable"
 
