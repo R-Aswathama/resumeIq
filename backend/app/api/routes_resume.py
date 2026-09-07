@@ -17,12 +17,15 @@ from app.database import get_db
 from app.models import ResumeDocument
 from app.schemas.analysis import AnalysisResult, CoverLetter, ResumeReview
 from app.schemas.resume import (
+    RESUME_DISPLAY_NAME_MAX_LENGTH,
     CoverLetterRequest,
     CoverLetterSaveRequest,
     GuestResumeDocument,
     ManualResumeCreateRequest,
     ManualResumeSummary,
     ResumeContact,
+    ResumeDisplayNameResponse,
+    ResumeDisplayNameUpdateRequest,
     ResumeDocumentSaveRequest,
     ResumeEditorDocument,
     ResumeFlexibleUpgradeRequest,
@@ -177,6 +180,18 @@ def _any_resume_or_404(db: Session, resume_id: str, user_id: str) -> ResumeDocum
     return document
 
 
+def _manual_resume_summary(document: ResumeDocument, resume: StructuredResume) -> ManualResumeSummary:
+    suffix = "'s resume"
+    name_limit = RESUME_DISPLAY_NAME_MAX_LENGTH - len(suffix)
+    default_name = f"{resume.contact.full_name[:name_limit].rstrip()}{suffix}"
+    return ManualResumeSummary(
+        id=document.id,
+        full_name=resume.contact.full_name,
+        display_name=document.display_name or default_name,
+        updated_at=document.updated_at,
+    )
+
+
 @router.get("/resumes", response_model=list[ManualResumeSummary])
 def list_standalone_resumes(
     _editor_enabled: None = Depends(require_resume_editor_enabled),
@@ -201,13 +216,7 @@ def list_standalone_resumes(
         except (TypeError, ValueError):
             logger.warning("Skipping invalid standalone resume resume_id=%s", document.id)
             continue
-        summaries.append(
-            ManualResumeSummary(
-                id=document.id,
-                full_name=resume.contact.full_name,
-                updated_at=document.updated_at,
-            )
-        )
+        summaries.append(_manual_resume_summary(document, resume))
     return summaries
 
 
@@ -405,6 +414,28 @@ def get_standalone_resume(
     return editor_document_response(
         None,
         document,
+    )
+
+
+@router.patch("/resumes/{resume_id}/display-name", response_model=ResumeDisplayNameResponse)
+def rename_standalone_resume(
+    resume_id: str,
+    payload: ResumeDisplayNameUpdateRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> ResumeDisplayNameResponse:
+    """Rename a workspace entry without changing the resume document itself."""
+    require_csrf(request, context)
+    document = _standalone_resume_or_404(db, resume_id, context.user.id)
+    document.display_name = payload.display_name
+    db.commit()
+    db.refresh(document)
+    return ResumeDisplayNameResponse(
+        id=document.id,
+        display_name=document.display_name,
+        updated_at=document.updated_at,
     )
 
 
@@ -1054,4 +1085,3 @@ def _pdf_response(
     if warning:
         headers["X-Resume-Warning"] = warning
     return Response(content=content, media_type="application/pdf", headers=headers)
-

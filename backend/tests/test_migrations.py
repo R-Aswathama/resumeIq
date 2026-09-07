@@ -94,6 +94,10 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             row[1]
             for row in database.execute("PRAGMA table_info(feedback_submissions)")
         }
+        suggestion_feedback_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(suggestion_feedback)")
+        }
         indexes = {
             row[0]
             for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'index'")
@@ -111,7 +115,7 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             for row in database.execute("PRAGMA foreign_key_list(feedback_submissions)")
         }
 
-    assert revision == ("20260815_0010",)
+    assert revision == ("20260907_0011",)
     assert {
         "analyses",
         "users",
@@ -120,6 +124,7 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
         "report_share_links",
         "resume_documents",
         "feedback_submissions",
+        "suggestion_feedback",
     } <= tables
     assert "user_id" in analysis_columns
     assert "flow_ciphertext" in login_transaction_columns
@@ -132,9 +137,11 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
         "template_id",
         "style_options",
         "cover_letter",
+        "display_name",
         "version",
     } <= resume_document_columns
     assert {"user_id", "category", "message", "contact_email", "page_path", "status", "created_at"} <= feedback_columns
+    assert {"analysis_id", "user_id", "suggestion_id", "action", "edited_text_length", "created_at"} <= suggestion_feedback_columns
     assert resume_document_not_null["analysis_id"] == 0
     assert resume_document_defaults["template_version"] == "'standard-v2'"
     assert {
@@ -172,7 +179,7 @@ def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
             for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
 
-    assert revision == ("20260815_0010",)
+    assert revision == ("20260907_0011",)
     assert "user_id" in analysis_columns
     assert "resume_documents" in tables
     assert "feedback_submissions" in tables

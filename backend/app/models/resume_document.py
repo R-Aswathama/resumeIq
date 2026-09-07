@@ -35,6 +35,8 @@ class ResumeDocument(Base):
     saved_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     saved_decisions: Mapped[list | None] = mapped_column(JSON, nullable=True)
     cover_letter: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Workspace-only label. It never changes the candidate name inside the resume.
+    display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
     template_version: Mapped[str] = mapped_column(
         String(40),

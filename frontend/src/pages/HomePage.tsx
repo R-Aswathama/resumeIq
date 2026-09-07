@@ -276,7 +276,7 @@ export default function HomePage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <h3 className="font-semibold text-slate-900 truncate group-hover:text-brand-600">
-                          {resume.full_name}&apos;s resume
+                          {resume.display_name}
                         </h3>
                         <p className="mt-1 text-xs text-slate-500">
                           Updated {new Date(resume.updated_at).toLocaleDateString()}
