@@ -200,18 +200,28 @@ jobs:
             --name "$CONTAINERAPP_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --image "$ACR_NAME.azurecr.io/$IMAGE_NAME:$IMAGE_TAG" \
-            --min-replicas 0 \
+            --min-replicas 1 \
             --max-replicas 1 \
             --set-env-vars FLEXIBLE_RESUME_BUILDER_ENABLED=true RESUME_TEMPLATE_GALLERY_ENABLED=true RESUME_STYLE_PANEL_ENABLED=true \
             --only-show-errors
           TEST_URL="https://$(az containerapp show --name "$CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv)"
-          curl --fail --show-error --silent \
-            --retry 18 \
-            --retry-delay 5 \
-            --retry-all-errors \
-            --connect-timeout 10 \
-            --max-time 30 \
-            "$TEST_URL/api/health"
+          EXPECTED_IMAGE="$ACR_NAME.azurecr.io/$IMAGE_NAME:$IMAGE_TAG"
+          READY=false
+          for _ in $(seq 1 36); do
+            LATEST_REVISION="$(az containerapp show --name "$CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --query properties.latestRevisionName -o tsv)"
+            READY_REVISION="$(az containerapp show --name "$CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --query properties.latestReadyRevisionName -o tsv)"
+            DEPLOYED_IMAGE="$(az containerapp revision show --name "$CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --revision "$LATEST_REVISION" --query properties.template.containers[0].image -o tsv)"
+            if [ "$LATEST_REVISION" = "$READY_REVISION" ] && [ "$DEPLOYED_IMAGE" = "$EXPECTED_IMAGE" ]; then
+              curl --fail --show-error --silent --connect-timeout 10 --max-time 30 "$TEST_URL/api/health"
+              READY=true
+              break
+            fi
+            sleep 5
+          done
+          if [ "$READY" != "true" ]; then
+            echo "Test revision did not become ready with image $EXPECTED_IMAGE" >&2
+            exit 1
+          fi
           echo "TEST_URL=$TEST_URL" >> "$GITHUB_ENV"
 
       - name: Publish test URL
