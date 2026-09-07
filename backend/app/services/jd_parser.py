@@ -8,6 +8,7 @@ connect to the exact IP we validated, verifying TLS certs against the real hostn
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 import time
 from urllib.parse import urljoin, urlparse, urlunparse
@@ -19,6 +20,17 @@ _TIMEOUT = httpx.Timeout(10.0)
 _MAX_BYTES = 2_000_000  # 2 MB cap on fetched pages
 _MAX_REDIRECTS = 5
 _MAX_FETCH_SECONDS = 20.0
+_PAGE_CONFIGURATION_MARKERS = (
+    "themeoptions",
+    "customtheme",
+    "check-box-checked-background-color",
+    "button-secondary-hover-color",
+)
+_BLOCK_TAGS = (
+    "address", "article", "aside", "blockquote", "br", "dd", "div", "dl", "dt",
+    "fieldset", "figcaption", "figure", "h1", "h2", "h3", "h4", "h5", "h6",
+    "hr", "li", "main", "ol", "p", "pre", "section", "table", "td", "th", "tr", "ul",
+)
 
 
 class JobDescriptionError(ValueError):
@@ -91,9 +103,46 @@ def _fetch_url_text(url: str) -> str:
     soup = BeautifulSoup(raw, "html.parser")
     for tag in soup(["script", "style", "noscript", "header", "footer", "nav"]):
         tag.decompose()
-    text = " ".join(soup.get_text(separator=" ").split())
+    root = soup.find("main") or soup.find("article") or soup.body or soup
+    # Inline markup must not split requirements such as "distributed systems".
+    # Clean whole blocks so embedded configuration stays separate from job text.
+    for node in list(root.strings):
+        node.replace_with(" ".join(str(node).split()))
+    for tag in root.find_all(_BLOCK_TAGS):
+        tag.insert_before("\n")
+        tag.insert_after("\n")
+    fragments: list[str] = []
+    seen: set[str] = set()
+    for raw_fragment in root.get_text(" ").splitlines():
+        fragment = _clean_page_fragment(raw_fragment)
+        if not fragment:
+            continue
+        key = fragment.casefold()
+        if key not in seen:
+            seen.add(key)
+            fragments.append(fragment)
+    text = "\n".join(fragments)
     if len(text) < 30:
         raise JobDescriptionError("Couldn't extract a usable job description from that link; paste the text instead.")
+    return text
+
+
+def _clean_page_fragment(fragment: str) -> str:
+    """Remove non-reader-facing page configuration from extracted HTML text."""
+    text = " ".join(fragment.split())
+    if not text or (text.startswith(("{", "[")) and text.count(":") >= 2):
+        return ""
+    lower = text.casefold()
+    if any(marker in lower for marker in _PAGE_CONFIGURATION_MARKERS):
+        # A useful title can precede the configuration object.  Keep it only
+        # when the page clearly separated the two with an object delimiter.
+        text = re.split(r"\s+\{\s*[\"']?(?:themeOptions|customTheme)\b", text, maxsplit=1, flags=re.IGNORECASE)[0].strip()
+        lower = text.casefold()
+    if not text:
+        return ""
+    # A remaining compact object is page data, not a job requirement.
+    if text.count(":") >= 4 and ("{" in text or "}" in text):
+        return ""
     return text
 
 

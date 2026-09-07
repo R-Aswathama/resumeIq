@@ -118,8 +118,8 @@ def _improve_bullet(bullet: str) -> dict:
         improved = "Led " + improved[0].lower() + improved[1:]
         reasons.append("lead with a strong action verb")
     if not has_metric:
-        improved = improved.rstrip(".") + " — quantify the impact (e.g. reduced latency 30%, served 1M req/day)."
-        reasons.append("add a measurable outcome")
+        improved = improved.rstrip(".") + " — add a measured outcome if you can verify it."
+        reasons.append("add a measurable outcome only when you can verify it")
     if not reasons:
         reasons.append("tighten wording and front-load the result")
     return {
@@ -873,3 +873,34 @@ class MockProvider(LLMProvider):
 
     async def generate_cover_letter(self, data: AnalysisInput, *, tone: str, length: str) -> dict:
         return cover_letter(data, tone=tone, length=length)
+
+    async def evaluate_suggestions(self, data: AnalysisInput, suggestions: list[dict]) -> dict | None:
+        """Deterministic local evaluator for zero-key development and tests.
+
+        Production Azure evaluation adds a second independent model check. This
+        fallback deliberately returns conservative scores and no document text.
+        """
+        evaluations = []
+        for suggestion in suggestions:
+            evidence = suggestion.get("evidence") or []
+            has_resume_or_jd_evidence = any(
+                item.get("source") in {"resume", "job_description"}
+                for item in evidence
+                if isinstance(item, dict)
+            )
+            evaluations.append({
+                "id": suggestion.get("id", ""),
+                "groundedness": 90 if has_resume_or_jd_evidence else 35,
+                "role_relevance": 88 if data.jd_text.strip() else 20,
+                "actionability": 82,
+                "clarity": 86,
+                "hallucination_risk": 15 if has_resume_or_jd_evidence else 55,
+                "passed": has_resume_or_jd_evidence and bool(data.jd_text.strip()),
+                "flags": [] if has_resume_or_jd_evidence and data.jd_text.strip() else ["needs_source_review"],
+                "explanation": (
+                    "Rule-based evaluation found source evidence and a target job description."
+                    if has_resume_or_jd_evidence and data.jd_text.strip()
+                    else "Rule-based evaluation could not verify the source evidence."
+                ),
+            })
+        return {"evaluations": evaluations}

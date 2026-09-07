@@ -5,7 +5,7 @@ from datetime import datetime
 import re
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 _DYNAMIC_PAGE_PATHS = (
@@ -56,5 +56,24 @@ class FeedbackCreateRequest(BaseModel):
 
 
 class FeedbackSubmissionResponse(BaseModel):
+    id: str
+    created_at: datetime
+
+
+class SuggestionFeedbackCreateRequest(BaseModel):
+    suggestion_id: str = Field(min_length=1, max_length=96, pattern=r"^[a-z0-9-]+$")
+    action: Literal["accepted", "rejected", "edited", "ignored", "incorrect"]
+    edited_text: str | None = Field(default=None, max_length=1600)
+
+    @model_validator(mode="after")
+    def require_edit_text_for_edit_action(self) -> "SuggestionFeedbackCreateRequest":
+        if self.action == "edited" and not (self.edited_text and self.edited_text.strip()):
+            raise ValueError("Describe the edit so we can record its size without saving its contents.")
+        if self.action != "edited" and self.edited_text is not None:
+            raise ValueError("edited_text is only allowed when action is edited.")
+        return self
+
+
+class SuggestionFeedbackResponse(BaseModel):
     id: str
     created_at: datetime

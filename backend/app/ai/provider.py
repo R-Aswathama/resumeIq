@@ -50,6 +50,14 @@ class LLMProvider(ABC):
         """Produce a cover letter dict matching CoverLetter. Optional."""
         raise NotImplementedError
 
+    async def evaluate_suggestions(self, data: AnalysisInput, suggestions: list[dict]) -> dict | None:
+        """Score already-generated public suggestions against their source documents.
+
+        ``None`` means that this provider has no secondary evaluator. Callers must
+        keep the result visibly unverified rather than treating that as a pass.
+        """
+        return None
+
     async def extract_resume_source(self, data: AnalysisInput) -> dict | None:
         """Optionally transcribe only the private structured source resume."""
         return None

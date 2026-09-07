@@ -48,6 +48,12 @@ export interface FeedbackReceipt {
   created_at: string
 }
 
+export interface SuggestionFeedbackSubmission {
+  suggestion_id: string
+  action: 'accepted' | 'rejected' | 'edited' | 'ignored' | 'incorrect'
+  edited_text?: string
+}
+
 function csrfToken(): string | undefined {
   if (typeof document === 'undefined') return undefined
   const name = 'resumeiq_csrf='
@@ -170,6 +176,18 @@ export async function submitFeedback(submission: FeedbackSubmission): Promise<Fe
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Could not send your feedback. Please try again.'))
+  }
+}
+
+export async function submitSuggestionFeedback(
+  reportId: string,
+  submission: SuggestionFeedbackSubmission,
+): Promise<FeedbackReceipt> {
+  try {
+    const { data } = await api.post<FeedbackReceipt>(`/reports/${reportId}/suggestion-feedback`, submission)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not save that suggestion feedback. Please try again.'))
   }
 }
 

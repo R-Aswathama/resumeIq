@@ -12,7 +12,8 @@ from app import models  # noqa: F401 - register all model metadata
 from app.config import settings
 from app.database import Base, get_db
 from app.main import app
-from app.models import FeedbackSubmission
+from app.models import Analysis, FeedbackSubmission, SuggestionFeedback
+from app.schemas import AnalysisResult
 from app.services.auth_sessions import HostedIdentity, get_or_create_user, issue_session
 from app.services.ratelimit import SlidingWindowRateLimiter
 import app.services.ratelimit as ratelimit
@@ -59,6 +60,59 @@ def _session_for(session_factory) -> tuple[str, str, str]:
         return issued.session_token, issued.csrf_token, user.id
 
 
+def _quality_result() -> dict:
+    return AnalysisResult.model_validate({
+        "resume_score": 60,
+        "ats_score": 55,
+        "experience_match": 50,
+        "overall_match": 52,
+        "interview_probability": 45,
+        "interview_risk": "Medium",
+        "referral_ready": False,
+        "referral_recommendation": "Not Yet",
+        "referral_reason": "Synthetic test result.",
+        "strengths": [],
+        "missing_skills": [],
+        "missing_projects": [],
+        "bullet_improvements": [],
+        "resume_additions": [],
+        "roadmap": [],
+        "interview_questions": [],
+        "summary": "Synthetic report.",
+        "evaluated_suggestions": [{
+            "suggestion": {
+                "id": "missing-skill-1",
+                "category": "missing_skill",
+                "text": "If you have hands-on experience with Kubernetes, add a specific example.",
+                "reason": "Kubernetes appears in the job description.",
+                "evidence": [{"source": "job_description", "locator": "Job description", "excerpt": "Kubernetes"}],
+                "priority": "high",
+                "confidence": 0.9,
+            },
+            "evaluation": {
+                "groundedness": 95,
+                "role_relevance": 95,
+                "actionability": 90,
+                "clarity": 90,
+                "hallucination_risk": 10,
+                "passed": True,
+                "flags": [],
+                "explanation": "Evidence checked.",
+            },
+            "verification_status": "verified",
+        }],
+        "suggestion_quality": {
+            "status": "verified",
+            "evaluator": "deterministic",
+            "evaluated_count": 1,
+            "verified_count": 1,
+            "needs_review_count": 0,
+            "rejected_count": 0,
+            "unverified_count": 0,
+        },
+    }).model_dump(mode="json")
+
+
 def test_guest_feedback_is_normalized_and_persisted(client, session_factory):
     response = client.post(
         "/api/feedback",
@@ -98,6 +152,51 @@ def test_signed_in_feedback_requires_csrf_and_records_owner(client, session_fact
     with session_factory() as db:
         stored = db.query(FeedbackSubmission).one()
         assert stored.user_id == user_id
+
+
+def test_owner_feedback_on_evaluated_suggestion_stores_only_the_edit_signal(client, session_factory):
+    session_token, csrf_token, user_id = _session_for(session_factory)
+    report_id = "quality-feedback-report"
+    with session_factory() as db:
+        db.add(Analysis(
+            id=report_id,
+            user_id=user_id,
+            result=_quality_result(),
+            overall_match=52,
+        ))
+        db.commit()
+
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+    rejected = client.post(
+        f"/api/reports/{report_id}/suggestion-feedback",
+        json={"suggestion_id": "missing-skill-1", "action": "accepted"},
+    )
+    assert rejected.status_code == 403
+
+    response = client.post(
+        f"/api/reports/{report_id}/suggestion-feedback",
+        json={
+            "suggestion_id": "missing-skill-1",
+            "action": "edited",
+            "edited_text": "I changed this to describe my lab project.",
+        },
+        headers={"Origin": _ORIGIN, "X-CSRF-Token": csrf_token},
+    )
+    assert response.status_code == 201, response.text
+    with session_factory() as db:
+        stored = db.query(SuggestionFeedback).one()
+        assert stored.analysis_id == report_id
+        assert stored.user_id == user_id
+        assert stored.action == "edited"
+        assert stored.edited_text_length == len("I changed this to describe my lab project.")
+        assert not hasattr(stored, "edited_text")
+
+    unknown = client.post(
+        f"/api/reports/{report_id}/suggestion-feedback",
+        json={"suggestion_id": "not-real", "action": "incorrect"},
+        headers={"Origin": _ORIGIN, "X-CSRF-Token": csrf_token},
+    )
+    assert unknown.status_code == 404
 
 
 @pytest.mark.parametrize(

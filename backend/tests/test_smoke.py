@@ -55,6 +55,14 @@ def test_analyze_and_fetch_report():
     assert result["company_scoring"]["company"] == "Microsoft"
     assert len(result["interview_questions"]) > 0
     assert len(result["roadmap"]) > 0
+    # End-to-end: upload + JD -> generation -> deterministic validation ->
+    # provider evaluation -> candidate-facing verified/needs-review output.
+    assert result["suggestion_quality"]["evaluated_count"] > 0
+    assert result["suggestion_quality"]["status"] in {"verified", "partially_verified", "unverified"}
+    assert any(
+        item["verification_status"] in {"verified", "needs_review", "unverified"}
+        for item in result["evaluated_suggestions"]
+    )
     assert body["id"] is None
     assert body["persisted"] is False
 

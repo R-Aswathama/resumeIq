@@ -4,6 +4,7 @@ import type { BuiltInEditorTab } from './types'
 import type { StructuredResume, StructuredResumeBullet, AnalysisResult, ResumeReview } from '../../types'
 import { normalizeResumeUrl } from './resumeDraft'
 import { getResumeSectionGuidance } from './resumeGuidance'
+import SuggestionQualityNotice from '../SuggestionQualityNotice'
 
 interface ResumeSectionEditorProps {
   activeTab: BuiltInEditorTab
@@ -32,7 +33,10 @@ const fieldClass = 'input'
 export default function ResumeSectionEditor({ activeTab, document, onChange, guidance, review, flexible = false }: ResumeSectionEditorProps) {
   const sectionGuidance = getResumeSectionGuidance(guidance, document, activeTab, review)
   const suggestionPanel = sectionGuidance.count > 0 ? (
-    <SectionSuggestions {...sectionGuidance} />
+    <div className="grid gap-3">
+      <SuggestionQualityNotice quality={guidance?.suggestion_quality} />
+      <SectionSuggestions {...sectionGuidance} />
+    </div>
   ) : null
   
   if (activeTab === 'contact') {

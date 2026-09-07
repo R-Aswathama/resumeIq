@@ -10,11 +10,13 @@ from app.ai.prompts import (
     COVER_LETTER_SYSTEM_PROMPT,
     EDITOR_SYSTEM_PROMPT,
     REVIEW_SYSTEM_PROMPT,
+    SUGGESTION_EVALUATION_SYSTEM_PROMPT,
     SOURCE_EXTRACTION_SYSTEM_PROMPT,
     SYSTEM_PROMPT,
     build_cover_letter_user_prompt,
     build_editor_user_prompt,
     build_review_user_prompt,
+    build_suggestion_evaluation_user_prompt,
     build_source_extraction_user_prompt,
     build_user_prompt,
 )
@@ -141,6 +143,29 @@ class AzureOpenAIProvider(LLMProvider):
                 ) from exc
             raise
 
+        content = response.choices[0].message.content or "{}"
+        return json.loads(content)
+
+    async def evaluate_suggestions(self, data: AnalysisInput, suggestions: list[dict]) -> dict | None:
+        """Run the bounded second-pass evaluator with structured JSON only.
+
+        The caller validates IDs and schema again before using any score, so a
+        malformed model response degrades the report to ``unverified``.
+        """
+        if not suggestions:
+            return {"evaluations": []}
+        params: dict = {
+            "model": self._deployment,
+            "messages": [
+                {"role": "system", "content": SUGGESTION_EVALUATION_SYSTEM_PROMPT},
+                {"role": "user", "content": build_suggestion_evaluation_user_prompt(data, suggestions)},
+            ],
+            "response_format": {"type": "json_object"},
+            "temperature": 0,
+            # Evaluation is concise and intentionally cheaper than generation.
+            "max_completion_tokens": min(settings.azure_openai_max_output_tokens, 4000),
+        }
+        response = await self._create(params)
         content = response.choices[0].message.content or "{}"
         return json.loads(content)
 

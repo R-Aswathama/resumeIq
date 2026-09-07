@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     # Caps tokens the model may generate per analysis, which bounds the per-request
     # rate-limit reservation. Raise only if reports get truncated.
     azure_openai_max_output_tokens: int = 16000
+    # The quality evaluator is additive: a timeout must leave the primary
+    # report available and visibly unverified rather than blocking applicants.
+    suggestion_evaluation_timeout_seconds: int = 12
 
     # Limits
     max_upload_mb: int = 10

@@ -114,6 +114,10 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             (row[3], row[2], row[4])
             for row in database.execute("PRAGMA foreign_key_list(feedback_submissions)")
         }
+        suggestion_feedback_foreign_keys = {
+            (row[3], row[2], row[4])
+            for row in database.execute("PRAGMA foreign_key_list(suggestion_feedback)")
+        }
 
     assert revision == ("20260907_0011",)
     assert {
@@ -150,12 +154,16 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
         "ix_resume_documents_user_id_updated_at",
         "ix_feedback_submissions_created_at",
         "ix_feedback_submissions_user_id_created_at",
+        "ix_suggestion_feedback_analysis_id_created_at",
+        "ix_suggestion_feedback_action_created_at",
         "ix_users_email",
     } <= indexes
     assert ("user_id", "users", "id") in analysis_foreign_keys
     assert ("analysis_id", "analyses", "id") in resume_document_foreign_keys
     assert ("user_id", "users", "id") in resume_document_foreign_keys
     assert ("user_id", "users", "id") in feedback_foreign_keys
+    assert ("analysis_id", "analyses", "id") in suggestion_feedback_foreign_keys
+    assert ("user_id", "users", "id") in suggestion_feedback_foreign_keys
 
 
 def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
@@ -183,6 +191,7 @@ def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
     assert "user_id" in analysis_columns
     assert "resume_documents" in tables
     assert "feedback_submissions" in tables
+    assert "suggestion_feedback" in tables
 
 
 def test_template_default_migration_preserves_existing_resume_versions(tmp_path):
