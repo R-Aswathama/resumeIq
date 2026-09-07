@@ -136,6 +136,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Build the exact commit named in the image tag. Without an explicit
+          # ref, a pull_request workflow may check out its synthetic merge ref.
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Verify PR source revision
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
 
       - name: Log in to Azure with OIDC
         uses: azure/login@v2
