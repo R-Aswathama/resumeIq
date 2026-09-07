@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ResumeEditorStartPage from './ResumeEditorStartPage'
@@ -100,6 +100,55 @@ describe('ResumeEditorStartPage', () => {
     await waitFor(() => expect(mocks.renameManualResume).toHaveBeenCalledWith('resume-1', 'Java backend projects'))
     expect(await screen.findByText('Java backend projects')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Continue editing' })).toHaveAttribute('href', '/resume/resume-1')
+  })
+
+  it.each(['success', 'failure'])('locks rename controls while saving and unlocks them after %s', async (outcome) => {
+    auth.user = { id: 'user-1' }
+    mocks.getManualResumes.mockResolvedValue([
+      { id: 'resume-1', full_name: 'Jane Candidate', display_name: 'Backend projects', updated_at: '2026-07-19T00:00:00Z' },
+      { id: 'resume-2', full_name: 'Jane Candidate', display_name: 'Frontend projects', updated_at: '2026-07-19T00:00:00Z' },
+    ])
+    const updated = { id: 'resume-1', display_name: 'Java backend projects', updated_at: '2026-07-20T00:00:00Z' }
+    let finishRename!: () => void
+    mocks.renameManualResume.mockImplementationOnce(() => new Promise<typeof updated>((resolve, reject) => {
+      finishRename = () => {
+        if (outcome === 'success') resolve(updated)
+        else reject(new Error('Rename unavailable.'))
+      }
+    }))
+    renderPage()
+
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Rename' }))[0])
+    fireEvent.change(screen.getByLabelText('Resume name'), { target: { value: 'Java backend projects' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
+
+    expect(screen.getByLabelText('Resume name')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    const otherRename = screen.getByRole('button', { name: 'Rename' })
+    expect(otherRename).toBeDisabled()
+    fireEvent.click(otherRename)
+    expect(screen.getByLabelText('Resume name')).toHaveAttribute('id', 'resume-name-resume-1')
+    expect(screen.getByLabelText('Resume name')).toHaveValue('Java backend projects')
+    expect(mocks.renameManualResume).toHaveBeenCalledExactlyOnceWith('resume-1', 'Java backend projects')
+
+    await act(async () => { finishRename() })
+
+    if (outcome === 'success') {
+      expect(await screen.findByText('Java backend projects')).toBeInTheDocument()
+      expect(screen.queryByLabelText('Resume name')).not.toBeInTheDocument()
+    } else {
+      expect(await screen.findByRole('alert')).toHaveTextContent('Rename unavailable.')
+      expect(screen.getByLabelText('Resume name')).toHaveValue('Java backend projects')
+      expect(screen.getByLabelText('Resume name')).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Save name' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    }
+    expect(otherRename).toBeEnabled()
+    fireEvent.click(otherRename)
+    expect(screen.getByLabelText('Resume name')).toHaveValue('Frontend projects')
+    expect(screen.getByLabelText('Resume name')).toBeEnabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('offers secure sign-in when opened without an account', () => {

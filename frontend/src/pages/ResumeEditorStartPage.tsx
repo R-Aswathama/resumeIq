@@ -164,7 +164,8 @@ export default function ResumeEditorStartPage() {
                         value={nameDraft}
                         onChange={(event) => setNameDraft(event.target.value)}
                         maxLength={120}
-                        className="w-full rounded-md border border-slate-300 px-3 py-2 font-semibold text-slate-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
+                        disabled={renameSaving}
+                        className="w-full rounded-md border border-slate-300 px-3 py-2 font-semibold text-slate-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:opacity-50"
                         aria-describedby={renameError ? `resume-name-error-${resume.id}` : undefined}
                         autoFocus
                       />
@@ -186,7 +187,7 @@ export default function ResumeEditorStartPage() {
                       </button>
                     </>
                   ) : (
-                    <button type="button" className="inline-flex min-h-10 items-center gap-1 px-3 py-2 text-sm font-semibold text-brand-700 hover:text-brand-800" onClick={() => beginRename(resume)}>
+                    <button type="button" className="inline-flex min-h-10 items-center gap-1 px-3 py-2 text-sm font-semibold text-brand-700 hover:text-brand-800 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => beginRename(resume)} disabled={renameSaving}>
                       <Pencil className="h-4 w-4" aria-hidden="true" /> Rename
                     </button>
                   )}

@@ -8,6 +8,9 @@ from typing import Annotated, Literal, TypeAlias
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_serializer, model_validator
 
 
+RESUME_DISPLAY_NAME_MAX_LENGTH = 120
+
+
 StableId = Annotated[
     str,
     Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$"),
@@ -394,12 +397,12 @@ class ResumeFlexibleUpgradeRequest(StrictResumeModel):
 class ManualResumeSummary(StrictResumeModel):
     id: StableId
     full_name: ShortText
-    display_name: Annotated[str, Field(min_length=1, max_length=120)]
+    display_name: Annotated[str, Field(min_length=1, max_length=RESUME_DISPLAY_NAME_MAX_LENGTH)]
     updated_at: datetime
 
 
 class ResumeDisplayNameUpdateRequest(StrictResumeModel):
-    display_name: Annotated[str, Field(min_length=1, max_length=120)]
+    display_name: Annotated[str, Field(min_length=1, max_length=RESUME_DISPLAY_NAME_MAX_LENGTH)]
 
     @field_validator("display_name")
     @classmethod
@@ -414,7 +417,7 @@ class ResumeDisplayNameUpdateRequest(StrictResumeModel):
 
 class ResumeDisplayNameResponse(StrictResumeModel):
     id: StableId
-    display_name: Annotated[str, Field(min_length=1, max_length=120)]
+    display_name: Annotated[str, Field(min_length=1, max_length=RESUME_DISPLAY_NAME_MAX_LENGTH)]
     updated_at: datetime
 
 

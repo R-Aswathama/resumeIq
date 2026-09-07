@@ -65,7 +65,7 @@ describe('HomePage resume editor discovery', () => {
   it('shows scannable recent work without decorative ranking numbers', async () => {
     auth.user = { id: 'user-1', display_name: 'Jane Doe' }
     api.getManualResumes.mockResolvedValue([
-      { id: 'resume-1', full_name: 'Jane Doe', updated_at: '2026-08-01T00:00:00Z' },
+      { id: 'resume-1', full_name: 'Jane Doe', display_name: "Jane Doe's resume", updated_at: '2026-08-01T00:00:00Z' },
     ])
     api.getOwnedReports.mockResolvedValue([
       {
@@ -86,6 +86,22 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getByText('Continue editing')).toBeInTheDocument()
     expect(screen.getByText('Open report')).toBeInTheDocument()
     expect(screen.queryByText('4')).not.toBeInTheDocument()
+  })
+
+  it('distinguishes recent resumes by their saved names rather than the candidate name', async () => {
+    auth.user = { id: 'user-1', display_name: 'Jane Doe' }
+    api.getManualResumes.mockResolvedValue([
+      { id: 'resume-1', full_name: 'Jane Doe', display_name: 'Java backend projects', updated_at: '2026-08-01T00:00:00Z' },
+      { id: 'resume-2', full_name: 'Jane Doe', display_name: 'React frontend projects', updated_at: '2026-08-01T00:00:00Z' },
+    ])
+
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: 'Java backend projects' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'React frontend projects' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: "Jane Doe's resume" })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Java backend projects/ })).toHaveAttribute('href', '/resume/resume-1')
+    expect(screen.getByRole('link', { name: /React frontend projects/ })).toHaveAttribute('href', '/resume/resume-2')
   })
 
   it('shows a recoverable workspace error', async () => {

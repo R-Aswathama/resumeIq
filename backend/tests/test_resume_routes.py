@@ -472,6 +472,52 @@ def test_standalone_resume_is_owner_only(client, session_factory):
     assert response.status_code == 404
 
 
+@pytest.mark.parametrize(
+    "full_name",
+    ["N" * 111, "N" * 112, "N" * 200, "\u540d" * 200],
+    ids=["exact-label-limit", "over-label-limit", "maximum-name", "unicode-name"],
+)
+def test_standalone_resume_default_name_is_bounded_without_changing_content(
+    client,
+    session_factory,
+    full_name,
+):
+    _, owner_token, owner_csrf = _create_owner_data(session_factory, "manual-long-name")
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    headers = _csrf_headers(owner_csrf)
+    other = client.post("/api/resumes", json={"full_name": "Other Candidate"}, headers=headers)
+    created = client.post("/api/resumes", json={"full_name": full_name}, headers=headers)
+    assert other.status_code == 201, other.text
+    assert created.status_code == 201, created.text
+    resume_id = created.json()["resume_id"]
+
+    listed = client.get("/api/resumes")
+
+    assert listed.status_code == 200, listed.text
+    summaries = {item["id"]: item for item in listed.json()}
+    assert len(summaries) == 2
+    assert summaries[other.json()["resume_id"]]["display_name"] == "Other Candidate's resume"
+    assert summaries[resume_id]["full_name"] == full_name
+    assert summaries[resume_id]["display_name"] == f"{full_name[:111]}'s resume"
+    assert len(summaries[resume_id]["display_name"]) <= 120
+    loaded = client.get(f"/api/resumes/{resume_id}")
+    assert loaded.status_code == 200, loaded.text
+    assert loaded.json()["document"]["contact"]["full_name"] == full_name
+    assert loaded.json()["source_data"]["contact"]["full_name"] == full_name
+
+    custom_name = "X" * 120
+    renamed = client.patch(
+        f"/api/resumes/{resume_id}/display-name",
+        json={"display_name": custom_name},
+        headers=headers,
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["display_name"] == custom_name
+    relisted = client.get("/api/resumes")
+    assert relisted.status_code == 200, relisted.text
+    assert next(item for item in relisted.json() if item["id"] == resume_id)["display_name"] == custom_name
+
+
 def test_owner_can_rename_a_standalone_resume(client, session_factory):
     _, owner_token, owner_csrf = _create_owner_data(session_factory, "manual-rename-owner")
     _, foreign_token, foreign_csrf = _create_owner_data(session_factory, "manual-rename-foreign")

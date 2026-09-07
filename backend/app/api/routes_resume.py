@@ -17,6 +17,7 @@ from app.database import get_db
 from app.models import ResumeDocument
 from app.schemas.analysis import AnalysisResult, CoverLetter, ResumeReview
 from app.schemas.resume import (
+    RESUME_DISPLAY_NAME_MAX_LENGTH,
     CoverLetterRequest,
     CoverLetterSaveRequest,
     GuestResumeDocument,
@@ -180,10 +181,13 @@ def _any_resume_or_404(db: Session, resume_id: str, user_id: str) -> ResumeDocum
 
 
 def _manual_resume_summary(document: ResumeDocument, resume: StructuredResume) -> ManualResumeSummary:
+    suffix = "'s resume"
+    name_limit = RESUME_DISPLAY_NAME_MAX_LENGTH - len(suffix)
+    default_name = f"{resume.contact.full_name[:name_limit].rstrip()}{suffix}"
     return ManualResumeSummary(
         id=document.id,
         full_name=resume.contact.full_name,
-        display_name=document.display_name or f"{resume.contact.full_name}'s resume",
+        display_name=document.display_name or default_name,
         updated_at=document.updated_at,
     )
 
