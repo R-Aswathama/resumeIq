@@ -1,9 +1,11 @@
 """Smoke tests for the ResumeIQ backend using the heuristic (mock) analyzer."""
+import json
 import logging
 
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.services import jd_parser
 
 client = TestClient(app)
 
@@ -71,6 +73,34 @@ def test_analyze_requires_job_description():
     files = {"resume": ("resume.txt", SAMPLE_RESUME.encode(), "text/plain")}
     resp = client.post("/api/analyze", files=files, data={})
     assert resp.status_code == 400
+
+
+def test_analyze_accepts_a_client_rendered_job_link(monkeypatch):
+    posting = json.dumps({
+        "@type": "JobPosting",
+        "title": "Senior Software Engineer",
+        "description": JD,
+    })
+    page = f'<script type="application/ld+json">{posting}</script><div id="app"></div>'.encode()
+    fetched_urls = []
+
+    def fetch_page(url):
+        fetched_urls.append(url)
+        return page
+
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", fetch_page)
+    url = "https://careers.example.com/jobs/1"
+    resp = client.post(
+        "/api/analyze",
+        files={"resume": ("resume.txt", SAMPLE_RESUME.encode(), "text/plain")},
+        data={"jd_url": url},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert fetched_urls == [url]
+    assert "Azure" in resp.json()["result"]["strengths"]
+    assert "Kubernetes" in resp.json()["result"]["missing_skills"]
+    assert resp.json()["persisted"] is False
 
 
 def test_guest_analyze_is_tracked_without_raising(caplog, monkeypatch):

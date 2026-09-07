@@ -168,7 +168,12 @@ that a recommendation is factually correct.
 - Quality-stage failures preserve the primary report and log only the exception
   category, never raw validation inputs, candidate text, or tracebacks.
 - Job-page extraction preserves inline phrases and block boundaries while
-  excluding page configuration. This does not relax the URL-fetch protections.
+  excluding page configuration. For client-rendered pages, it first reads the
+  title and description from schema.org `JobPosting` JSON-LD. It never executes
+  scripts, fetches JSON-LD contexts, or sends arbitrary hydration data for analysis.
+  Invalid or missing structured data falls back to readable HTML; conflicting
+  job postings require a direct job link or pasted description rather than
+  silently selecting one. These changes do not relax the URL-fetch protections.
 
 ---
 
