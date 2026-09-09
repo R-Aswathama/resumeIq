@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { createReportShareLink, getReportShareLinks, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
@@ -8,6 +8,7 @@ import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
 import SuggestionQualityNotice from './SuggestionQualityNotice'
 import AtsScoreGuide from './AtsScoreGuide'
+import { evidenceCopy, getNextImprovements, getSourceEvidence } from './reportSuggestions'
 
 const RISK_TONE: Record<string, 'emerald' | 'amber' | 'rose'> = {
   low: 'emerald',
@@ -147,17 +148,103 @@ const QUALITY_LABEL: Record<EvaluatedSuggestion['verification_status'], string> 
   unverified: 'Unverified',
 }
 
-function evidenceCopy(source: string, excerpt?: string | null) {
-  if (!excerpt) {
-    return source === 'inference' ? 'Inference only — verify before using.' : 'Source pointer available.'
-  }
-  // Reports created before the server-side parser fix can contain a careers
-  // page's embedded configuration object. Never present that implementation
-  // data as evidence a student is expected to read.
-  if (source === 'job_description' && /themeOptions|customTheme|check-box-[\w-]+|button-secondary-hover-color/i.test(excerpt)) {
-    return 'Job-description source found. Review the original posting for the exact requirement.'
-  }
-  return excerpt
+const IMPROVEMENT_META: Record<EvaluatedSuggestion['suggestion']['category'], { label: string; location: string; action: string }> = {
+  missing_skill: { label: 'Build or demonstrate a skill', location: 'Skills or relevant experience', action: 'Review skill gap' },
+  keyword: { label: 'Keyword coverage', location: 'Skills and experience', action: 'Review keyword guidance' },
+  resume_bullet: { label: 'Experience wording', location: 'Experience or projects', action: 'Review suggested rewrite' },
+  summary: { label: 'Summary wording', location: 'Professional summary', action: 'Review summary guidance' },
+  cover_letter: { label: 'Application wording', location: 'Cover letter', action: 'Review cover-letter guidance' },
+  job_fit: { label: 'Role fit', location: 'Skills and experience', action: 'Review job-fit guidance' },
+}
+
+function suggestionDetailId(id: string) {
+  return `report-suggestion-${encodeURIComponent(id)}`
+}
+
+function NextImprovements({
+  suggestions,
+  onReview,
+  onExplore,
+  exploreLabel,
+}: {
+  suggestions: EvaluatedSuggestion[]
+  onReview: (id: string) => void
+  onExplore: () => void
+  exploreLabel: string
+}) {
+  const priorities = getNextImprovements(suggestions)
+
+  return (
+    <section aria-labelledby="next-improvements-heading" className="card overflow-hidden">
+      <div className="border-b border-slate-200 px-5 py-5 sm:px-6">
+        <h2 id="next-improvements-heading" className="text-xl font-semibold text-slate-900">Your next improvements</h2>
+        <p className="mt-1 text-sm leading-6 text-slate-600">
+          {priorities.length > 0
+            ? 'Start with these source-backed recommendations, ordered by priority. Review each one before changing your resume.'
+            : 'No source-backed priorities are available for this report. Review the full guidance and check its evidence before making changes.'}
+        </p>
+      </div>
+      {priorities.length > 0 && (
+        <ol aria-label="Prioritized improvements" role="list" className="divide-y divide-slate-200">
+          {priorities.map((item, index) => {
+            const { suggestion } = item
+            const meta = IMPROVEMENT_META[suggestion.category]
+            const sources = getSourceEvidence(suggestion)
+            const personalSources = sources.filter((source) => source.source === 'resume' || source.source === 'user_input')
+            const locations = [...new Set(personalSources.map((source) => source.locator.trim()).filter(Boolean))]
+            const isSkillGap = suggestion.category === 'missing_skill'
+              || (suggestion.category === 'keyword' && personalSources.length === 0)
+            const headingId = `next-improvement-${index}-heading`
+
+            return (
+              <li key={suggestion.id} className={`grid gap-4 px-5 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center ${index === 0 ? 'bg-brand-50/50' : ''}`}>
+                <div className="min-w-0">
+                  <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+                    <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700">
+                      {index + 1}
+                    </span>
+                    <span className="font-medium text-brand-700">{isSkillGap ? 'Build or demonstrate a skill' : meta.label}</span>
+                    <span className="text-slate-600">{suggestion.priority === 'high' ? 'High' : suggestion.priority === 'medium' ? 'Medium' : 'Low'} priority</span>
+                    <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
+                  </div>
+                  <h3 id={headingId} className="font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">{suggestion.text}</h3>
+                  <p className="mt-2 text-sm leading-6 text-slate-600 [overflow-wrap:anywhere]">
+                    <span className="font-medium text-slate-700">Why it matters:</span> {suggestion.reason}
+                  </p>
+                  <p className="mt-1 text-sm leading-6 text-slate-600 [overflow-wrap:anywhere]">
+                    <span className="font-medium text-slate-700">Where to look:</span> {locations.length > 0 ? locations.join('; ') : meta.location}
+                  </p>
+                  {isSkillGap && (
+                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                      If you already have this experience, describe it with evidence. Otherwise, build the skill before adding it to your resume.
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-describedby={headingId}
+                  onClick={() => onReview(suggestion.id)}
+                  className={index === 0
+                    ? 'btn-primary min-h-11 w-fit max-w-full px-4 py-2 text-sm'
+                    : 'inline-flex min-h-11 w-fit max-w-full items-center rounded-xl border border-brand-300 bg-white px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2'}
+                >
+                  {meta.action}
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      <div className={`px-5 py-3 sm:px-6 ${priorities.length > 0 ? 'border-t border-slate-200' : ''}`}>
+        {priorities.length > 0 && (
+          <p className="text-sm leading-6 text-slate-600">Keep only wording that reflects your actual experience. No changes are applied automatically.</p>
+        )}
+        <button type="button" onClick={onExplore} className="inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-brand-700 underline underline-offset-4 hover:text-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2">
+          {exploreLabel}
+        </button>
+      </div>
+    </section>
+  )
 }
 
 function SuggestionQualityPanel({
@@ -213,10 +300,16 @@ function SuggestionQualityPanel({
             const feedback = feedbackState[item.suggestion.id]
             const isEditing = editingId === item.suggestion.id
             return (
-              <article key={item.suggestion.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <article
+                key={item.suggestion.id}
+                id={suggestionDetailId(item.suggestion.id)}
+                aria-labelledby={`${suggestionDetailId(item.suggestion.id)}-heading`}
+                tabIndex={-1}
+                className="scroll-mt-40 rounded-xl border border-slate-200 bg-slate-50 p-4 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-medium text-slate-900">{item.suggestion.text}</p>
+                    <h3 id={`${suggestionDetailId(item.suggestion.id)}-heading`} className="font-medium text-slate-900">{item.suggestion.text}</h3>
                     <p className="mt-1 text-sm text-slate-600">{item.suggestion.reason}</p>
                   </div>
                   <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
@@ -273,6 +366,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
   const [latestShareUrl, setLatestShareUrl] = useState<string | null>(null)
   const [shareLoading, setShareLoading] = useState(false)
   const [shareError, setShareError] = useState<string | null>(null)
+  const pendingFocus = useRef<{ id: string; scroll: boolean } | null>(null)
 
   const canManageSharing = !readOnly && Boolean(report.id && user && report.is_owner && status?.enforcement_mode !== 'disabled')
   const canEditResume = !readOnly && Boolean(
@@ -292,6 +386,11 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
   const hasImprovementPlan = result.roadmap.length > 0 || hasResumeImprovements
   const hasInterviewPrep = Boolean(result.interview_prep) || result.interview_questions.length > 0
   const hasQualitySuggestions = (result.evaluated_suggestions?.length ?? 0) > 0
+  const improvementDetails = hasQualitySuggestions
+    ? { section: 'quality', label: 'Review all recommendations' }
+    : hasImprovementPlan
+      ? { section: 'improve-resume', label: 'Review improvement guidance' }
+      : { section: 'fit-and-gaps', label: 'Review fit and gaps' }
   const navigationItems: ReportNavItem[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'fit-and-gaps', label: 'Fit & gaps' },
@@ -334,7 +433,17 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
     ))
   }, [navigationItemIds])
 
-  function selectSection(id: string) {
+  useEffect(() => {
+    const requested = pendingFocus.current
+    if (!requested) return
+    const target = document.getElementById(requested.id)
+    target?.focus({ preventScroll: requested.scroll })
+    if (requested.scroll) target?.scrollIntoView({ block: 'start', behavior: 'auto' })
+    pendingFocus.current = null
+  }, [activeSection])
+
+  function selectSection(id: string, focusTarget?: { id: string; scroll: boolean }) {
+    pendingFocus.current = focusTarget ?? null
     setActiveSection(id)
     if (typeof window === 'undefined') return
     const nextUrl = `${window.location.pathname}${window.location.search}#${id}`
@@ -479,6 +588,12 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
         />
         {activeSection === 'overview' && (
         <div id="report-panel-overview" role="tabpanel" aria-labelledby="report-tab-overview" className="grid gap-6">
+          <NextImprovements
+            suggestions={result.evaluated_suggestions ?? []}
+            onReview={(id) => selectSection('quality', { id: suggestionDetailId(id), scroll: true })}
+            onExplore={() => selectSection(improvementDetails.section, { id: `report-tab-${improvementDetails.section}`, scroll: false })}
+            exploreLabel={improvementDetails.label}
+          />
           {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
             <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
               <span className="mt-0.5 text-lg">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
