@@ -176,9 +176,9 @@ function NextImprovements({
 
   return (
     <section aria-labelledby="next-improvements-heading" className="card overflow-hidden">
-      <div className="border-b border-slate-200 px-5 py-5 sm:px-6">
-        <h2 id="next-improvements-heading" className="text-xl font-semibold text-slate-900">Your next improvements</h2>
-        <p className="mt-1 text-sm leading-6 text-slate-600">
+      <div className="journey-panel border-b border-slate-200">
+        <h2 id="next-improvements-heading" className="journey-heading">Your next improvements</h2>
+        <p className="journey-copy mt-1">
           {priorities.length > 0
             ? 'Start with these source-backed recommendations, ordered by priority. Review each one before changing your resume.'
             : 'No source-backed priorities are available for this report. Review the full guidance and check its evidence before making changes.'}
@@ -197,7 +197,7 @@ function NextImprovements({
             const headingId = `next-improvement-${index}-heading`
 
             return (
-              <li key={suggestion.id} className={`grid gap-4 px-5 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center ${index === 0 ? 'bg-brand-50/50' : ''}`}>
+              <li key={suggestion.id} className={`journey-panel grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center ${index === 0 ? 'bg-brand-50/50' : ''}`}>
                 <div className="min-w-0">
                   <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
                     <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700">
@@ -207,15 +207,15 @@ function NextImprovements({
                     <span className="text-slate-600">{suggestion.priority === 'high' ? 'High' : suggestion.priority === 'medium' ? 'Medium' : 'Low'} priority</span>
                     <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
                   </div>
-                  <h3 id={headingId} className="font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">{suggestion.text}</h3>
-                  <p className="mt-2 text-sm leading-6 text-slate-600 [overflow-wrap:anywhere]">
+                  <h3 id={headingId} className="journey-subheading">{suggestion.text}</h3>
+                  <p className="journey-copy mt-2">
                     <span className="font-medium text-slate-700">Why it matters:</span> {suggestion.reason}
                   </p>
-                  <p className="mt-1 text-sm leading-6 text-slate-600 [overflow-wrap:anywhere]">
+                  <p className="journey-copy mt-1">
                     <span className="font-medium text-slate-700">Where to look:</span> {locations.length > 0 ? locations.join('; ') : meta.location}
                   </p>
                   {isSkillGap && (
-                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                    <p className="journey-copy mt-2">
                       If you already have this experience, describe it with evidence. Otherwise, build the skill before adding it to your resume.
                     </p>
                   )}
@@ -225,8 +225,8 @@ function NextImprovements({
                   aria-describedby={headingId}
                   onClick={() => onReview(suggestion.id)}
                   className={index === 0
-                    ? 'btn-primary min-h-11 w-fit max-w-full px-4 py-2 text-sm'
-                    : 'inline-flex min-h-11 w-fit max-w-full items-center rounded-xl border border-brand-300 bg-white px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2'}
+                    ? 'journey-btn-primary w-fit'
+                    : 'journey-btn-secondary w-fit'}
                 >
                   {meta.action}
                 </button>
@@ -237,9 +237,9 @@ function NextImprovements({
       )}
       <div className={`px-5 py-3 sm:px-6 ${priorities.length > 0 ? 'border-t border-slate-200' : ''}`}>
         {priorities.length > 0 && (
-          <p className="text-sm leading-6 text-slate-600">Keep only wording that reflects your actual experience. No changes are applied automatically.</p>
+          <p className="journey-copy">Keep only wording that reflects your actual experience. No changes are applied automatically.</p>
         )}
-        <button type="button" onClick={onExplore} className="inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-brand-700 underline underline-offset-4 hover:text-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2">
+        <button type="button" onClick={onExplore} className={priorities.length > 0 ? 'journey-btn-quiet -ml-2' : 'journey-btn-primary'}>
           {exploreLabel}
         </button>
       </div>
@@ -289,11 +289,11 @@ function SuggestionQualityPanel({
         <Pill tone={quality?.status === 'unverified' ? 'slate' : quality?.status === 'partially_verified' ? 'amber' : 'emerald'}>
           {quality?.status === 'unverified' ? 'Unverified' : quality?.status === 'partially_verified' ? 'Partially verified' : 'Evidence checked'}
         </Pill>
-        {quality && <span className="text-slate-500">{quality.verified_count} checked · {quality.needs_review_count} need review</span>}
-        {(quality?.rejected_count ?? 0) > 0 && <span className="text-slate-500">{quality?.rejected_count} unsafe or duplicate item{quality?.rejected_count === 1 ? '' : 's'} removed</span>}
+        {quality && <span className="text-slate-600">{quality.verified_count} checked · {quality.needs_review_count} need review</span>}
+        {(quality?.rejected_count ?? 0) > 0 && <span className="text-slate-600">{quality?.rejected_count} unsafe or duplicate item{quality?.rejected_count === 1 ? '' : 's'} removed</span>}
       </div>
       {visible.length === 0 ? (
-        <p className="text-sm text-slate-500">No candidate-facing recommendations passed the quality gate for this report.</p>
+        <p className="journey-copy">No candidate-facing recommendations passed the quality gate for this report.</p>
       ) : (
         <div className="grid gap-4">
           {visible.map((item) => {
@@ -305,19 +305,19 @@ function SuggestionQualityPanel({
                 id={suggestionDetailId(item.suggestion.id)}
                 aria-labelledby={`${suggestionDetailId(item.suggestion.id)}-heading`}
                 tabIndex={-1}
-                className="scroll-mt-40 rounded-xl border border-slate-200 bg-slate-50 p-4 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2"
+                className="journey-focus-target min-w-0 scroll-mt-40 rounded-xl border border-slate-200 bg-slate-50 p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 id={`${suggestionDetailId(item.suggestion.id)}-heading`} className="font-medium text-slate-900">{item.suggestion.text}</h3>
-                    <p className="mt-1 text-sm text-slate-600">{item.suggestion.reason}</p>
+                    <h3 id={`${suggestionDetailId(item.suggestion.id)}-heading`} className="journey-subheading">{item.suggestion.text}</h3>
+                    <p className="journey-copy mt-1">{item.suggestion.reason}</p>
                   </div>
                   <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
                 </div>
                 {item.suggestion.evidence.length > 0 && (
                   <div className="mt-3 grid gap-2">
                     {item.suggestion.evidence.map((evidence, index) => (
-                      <div key={`${evidence.source}-${index}`} className="border-l-2 border-brand-200 pl-3 text-xs text-slate-600">
+                      <div key={`${evidence.source}-${index}`} className="journey-copy min-w-0 border-l-2 border-brand-200 pl-3">
                         <span className="font-semibold text-slate-700">{evidence.locator}:</span>{' '}
                         {evidenceCopy(evidence.source, evidence.excerpt)}
                       </div>
@@ -325,27 +325,27 @@ function SuggestionQualityPanel({
                   </div>
                 )}
                 {item.verification_status === 'needs_review' && (
-                  <p className="mt-3 text-xs text-amber-800">{item.evaluation.explanation}</p>
+                  <p className="journey-copy mt-3 text-amber-800">{item.evaluation.explanation}</p>
                 )}
                 {canCollectFeedback && (
                   <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'accepted')} className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">Accept</button>
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => { setEditingId(item.suggestion.id); setEditedText(item.suggestion.text) }} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">I changed it</button>
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'rejected')} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">Reject</button>
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'ignored')} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">Skip for now</button>
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'incorrect')} className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">Report incorrect</button>
+                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'accepted')} className="journey-btn-secondary">Accept</button>
+                    <button type="button" disabled={feedback === 'saving'} onClick={() => { setEditingId(item.suggestion.id); setEditedText(item.suggestion.text) }} className="journey-btn-secondary">I changed it</button>
+                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'rejected')} className="journey-btn-secondary">Reject</button>
+                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'ignored')} className="journey-btn-quiet">Skip for now</button>
+                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'incorrect')} className="journey-btn-danger">Report incorrect</button>
                     {feedback === 'saved' && <span role="status" className="text-xs text-emerald-700">Thanks — saved.</span>}
                     {feedback === 'error' && <span role="alert" className="text-xs text-rose-700">Could not save feedback.</span>}
                   </div>
                 )}
                 {canCollectFeedback && isEditing && (
-                  <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
-                    <label className="label" htmlFor={`suggestion-edit-${item.suggestion.id}`}>How did you change this?</label>
-                    <textarea id={`suggestion-edit-${item.suggestion.id}`} className="input mt-1 min-h-20 resize-y text-sm" value={editedText} onChange={(event) => setEditedText(event.target.value)} maxLength={1600} />
-                    <p className="mt-1 text-xs text-slate-500">We record only that you edited it and the character count, never this text.</p>
-                    <div className="mt-2 flex gap-2">
-                      <button type="button" onClick={() => void recordFeedback(item, 'edited', editedText)} className="btn-primary px-3 py-1.5 text-xs">Save edit signal</button>
-                      <button type="button" onClick={() => setEditingId(null)} className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900">Cancel</button>
+                  <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
+                    <label className="journey-label" htmlFor={`suggestion-edit-${item.suggestion.id}`}>How did you change this?</label>
+                    <textarea id={`suggestion-edit-${item.suggestion.id}`} className="journey-input mt-1 min-h-20 resize-y" value={editedText} onChange={(event) => setEditedText(event.target.value)} maxLength={1600} />
+                    <p className="journey-copy mt-1">We record only that you edited it and the character count, never this text.</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" onClick={() => void recordFeedback(item, 'edited', editedText)} className="journey-btn-primary">Save edit signal</button>
+                      <button type="button" onClick={() => setEditingId(null)} className="journey-btn-quiet">Cancel</button>
                     </div>
                   </div>
                 )}
@@ -486,20 +486,20 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+        <div className="min-w-0">
+          <h1 className="journey-title">
             {result.candidate_name ? `${result.candidate_name}'s ` : ''}Readiness Report
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="journey-copy mt-1">
             {result.target_role || 'Target role'}
             {result.target_company ? ` · ${result.target_company}` : ''}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex max-w-full flex-wrap gap-2">
           {canEditResume && report.id && (
             <Link 
               to={`/report/${report.id}/resume`} 
-              className="btn-primary px-4 py-2 text-sm"
+              className="journey-btn-secondary"
               onClick={() => {
                 // Keep the one-time handoff in this browser tab only.
                 const guidanceData = {
@@ -525,18 +525,18 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               type="button"
               onClick={() => void createShareLink()}
               disabled={shareLoading}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="journey-btn-secondary"
               title="Create a separate, expiring link that you can revoke"
             >
               {shareLoading ? 'Preparing link…' : copied ? '✓ Link copied' : 'Create share link'}
             </button>
           )}
           {!readOnly && !canManageSharing && status?.enforcement_mode === 'disabled' && (
-            <button type="button" onClick={() => void copyText(window.location.href)} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" title="Legacy shareable link works for 24 hours after the analysis">
+            <button type="button" onClick={() => void copyText(window.location.href)} className="journey-btn-secondary" title="Legacy shareable link works for 24 hours after the analysis">
               {copied ? '✓ Copied — expires in 24h' : 'Copy share link'}
             </button>
           )}
-          <Link to="/#analyze" className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          <Link to="/#analyze" className="journey-btn-secondary">
             New analysis
           </Link>
         </div>
@@ -546,11 +546,11 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
         <div className="border-y border-slate-200 py-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-slate-900">Private sharing</h2>
-              <p className="mt-1 text-sm text-slate-600">Share links are separate from this report ID and can be revoked at any time.</p>
+              <h2 className="journey-heading">Private sharing</h2>
+              <p className="journey-copy mt-1">Share links are separate from this report ID and can be revoked at any time.</p>
             </div>
             {latestShareUrl && (
-              <button type="button" onClick={() => void copyText(latestShareUrl)} className="text-sm font-medium text-brand-700 hover:text-brand-800">
+              <button type="button" onClick={() => void copyText(latestShareUrl)} className="journey-btn-quiet">
                 Copy newest link
               </button>
             )}
@@ -567,7 +567,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                       {revoked ? 'Revoked' : expired ? 'Expired' : `Active until ${new Date(link.expires_at).toLocaleString()}`}
                     </span>
                     {!revoked && !expired && (
-                      <button type="button" onClick={() => void revokeShareLink(link.id)} disabled={shareLoading} className="font-medium text-rose-700 hover:text-rose-800 disabled:opacity-50">
+                      <button type="button" onClick={() => void revokeShareLink(link.id)} disabled={shareLoading} className="journey-btn-danger">
                         Revoke
                       </button>
                     )}
@@ -585,6 +585,8 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
         <SuggestionQualityNotice
           quality={result.suggestion_quality}
           onReviewEvidence={hasQualitySuggestions && activeSection !== 'quality' ? () => selectSection('quality') : undefined}
+          actionClassName="journey-btn-quiet -ml-2"
+          className="leading-6"
         />
         {activeSection === 'overview' && (
         <div id="report-panel-overview" role="tabpanel" aria-labelledby="report-tab-overview" className="grid gap-6">
@@ -606,7 +608,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             </div>
           )}
 
-          <div className="card grid items-center gap-6 p-6 md:grid-cols-[auto_1fr]">
+          <div className="card journey-panel grid items-center gap-6 md:grid-cols-[auto_1fr]">
             <div className="flex flex-col items-center">
               <ScoreRing value={result.overall_match} size={148} label="Overall match" />
               <div className="mt-2 text-sm font-medium text-slate-600">Overall match</div>
@@ -617,18 +619,22 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                 <Pill tone={referralTone}>{result.referral_recommendation}</Pill>
                 <Pill tone={riskTone}>Interview risk: {result.interview_risk}</Pill>
               </div>
-              <p className="text-slate-700">{result.summary}</p>
-              <p className="text-sm text-slate-500">
+              <p className="journey-copy text-slate-700">{result.summary}</p>
+              <p className="journey-copy">
                 <span className="font-medium text-slate-700">Referral rationale:</span> {result.referral_reason}
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Stat label="Resume score" value={result.resume_score} />
-            <AtsScoreGuide score={result.ats_score} />
-            <Stat label="Experience match" value={result.experience_match} />
-            <Stat label="Interview readiness" value={result.interview_probability} />
+          <div className="journey-metrics">
+            <div className="journey-metric-pair">
+              <Stat label="Resume score" value={result.resume_score} />
+              <AtsScoreGuide score={result.ats_score} />
+            </div>
+            <div className="journey-metric-pair">
+              <Stat label="Experience match" value={result.experience_match} />
+              <Stat label="Interview readiness" value={result.interview_probability} />
+            </div>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">

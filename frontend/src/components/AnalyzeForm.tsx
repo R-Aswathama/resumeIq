@@ -151,10 +151,10 @@ export default function AnalyzeForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-label="Resume readiness analysis" className="card grid min-w-0 gap-6 p-6 shadow-glow sm:p-8">
+    <form onSubmit={onSubmit} noValidate aria-label="Resume readiness analysis" className="card journey-panel grid min-w-0 gap-6">
       <fieldset disabled={loading} aria-busy={loading} className="grid min-w-0 gap-6">
         <div>
-          <label htmlFor="resume-upload" className="label">Your resume</label>
+          <label htmlFor="resume-upload" className="journey-label">Your resume</label>
           <input
             id="resume-upload"
             ref={fileInputRef}
@@ -179,21 +179,20 @@ export default function AnalyzeForm() {
             onDrop={onDrop}
             aria-invalid={Boolean(fileError)}
             aria-describedby={uploadDescription}
-            className={`flex w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-6 text-center transition focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 disabled:cursor-wait ${
-              fileError ? 'border-rose-300 bg-rose-50' : dragOver ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-slate-50 hover:border-brand-400'
-            }`}
+            data-drag-over={dragOver}
+            className="journey-upload"
           >
             {file ? (
               <div id="resume-selected-file" className="w-full min-w-0 text-slate-800">
                 <FileText className="mx-auto h-6 w-6 text-brand-600" aria-hidden="true" />
-                <div className="mt-2 font-medium [overflow-wrap:anywhere]">{file.name}</div>
-                <div className="mt-1 text-sm text-slate-600">
+                <div className="journey-subheading mt-2">{file.name}</div>
+                <div className="journey-copy mt-1">
                   {file.size < 1024 ? `${file.size} bytes` : `${Math.ceil(file.size / 1024)} KB`} · File selected
                 </div>
                 <div className="mt-1 text-sm font-medium text-brand-700">Choose another file to replace</div>
               </div>
             ) : (
-              <div className="text-sm text-slate-600">
+              <div className="journey-copy">
                 <Upload className="mx-auto h-6 w-6 text-brand-600" aria-hidden="true" />
                 <div className="mt-2">
                   <span className="font-medium text-brand-600">Choose a file</span> or drag and drop
@@ -201,19 +200,19 @@ export default function AnalyzeForm() {
               </div>
             )}
           </button>
-          <p id="resume-upload-help" className="mt-2 text-sm text-slate-600">PDF, DOCX, TXT, or MD · up to 10 MB</p>
-          {fileError && <p id="resume-upload-error" role="alert" className="mt-2 text-sm text-rose-700">{fileError}</p>}
+          <p id="resume-upload-help" className="journey-copy mt-2">PDF, DOCX, TXT, or MD · up to 10 MB</p>
+          {fileError && <p id="resume-upload-error" role="alert" className="journey-copy mt-2 text-rose-700">{fileError}</p>}
         </div>
 
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor={jdMode === 'text' ? 'job-description-text' : 'job-description-url'} className="label mb-0">Job description</label>
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-sm" role="group" aria-label="Job description input method">
+            <label htmlFor={jdMode === 'text' ? 'job-description-text' : 'job-description-url'} className="journey-label mb-0">Job description</label>
+            <div className="inline-flex rounded-2xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Job description input method">
               <button
                 type="button"
                 onClick={() => changeJdMode('text')}
                 aria-pressed={jdMode === 'text'}
-                className={`min-h-11 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 ${jdMode === 'text' ? 'bg-brand-600 text-white' : 'text-slate-600'}`}
+                className="journey-tab"
               >
                 Paste text
               </button>
@@ -221,7 +220,7 @@ export default function AnalyzeForm() {
                 type="button"
                 onClick={() => changeJdMode('url')}
                 aria-pressed={jdMode === 'url'}
-                className={`min-h-11 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 ${jdMode === 'url' ? 'bg-brand-600 text-white' : 'text-slate-600'}`}
+                className="journey-tab"
               >
                 Job link
               </button>
@@ -231,7 +230,7 @@ export default function AnalyzeForm() {
             <textarea
               id="job-description-text"
               ref={jdTextRef}
-              className="input min-h-[140px] resize-y"
+              className="journey-input min-h-[140px] resize-y"
               placeholder="Paste the full job description here…"
               value={jdText}
               aria-describedby={jdTouched && jdError ? 'job-description-help job-description-error' : 'job-description-help'}
@@ -245,7 +244,7 @@ export default function AnalyzeForm() {
               ref={jdUrlRef}
               type="url"
               inputMode="url"
-              className="input"
+              className="journey-input"
               placeholder="https://careers.company.com/job/12345"
               value={jdUrl}
               aria-describedby={jdTouched && jdError ? 'job-description-help job-description-error' : 'job-description-help'}
@@ -254,12 +253,12 @@ export default function AnalyzeForm() {
               onChange={(e) => { setJdUrl(e.target.value); setError(null) }}
             />
           )}
-          <p id="job-description-help" className="mt-2 text-sm leading-6 text-slate-600">
+          <p id="job-description-help" className="journey-copy mt-2">
             {jdMode === 'text'
               ? 'Include the responsibilities and requirements, not just the job title.'
               : 'Use a public job posting. If the link cannot be read, switch to Paste text.'}
           </p>
-          {jdTouched && jdError && <p id="job-description-error" role="alert" className="mt-2 text-sm text-rose-700">{jdError}</p>}
+          {jdTouched && jdError && <p id="job-description-error" role="alert" className="journey-copy mt-2 text-rose-700">{jdError}</p>}
         </div>
       </fieldset>
 
@@ -268,8 +267,8 @@ export default function AnalyzeForm() {
           <>
             <LoaderCircle className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-brand-600 motion-reduce:animate-none" aria-hidden="true" />
             <div>
-              <p className="font-semibold text-brand-700">{longWait ? 'Still waiting for your report' : 'Preparing your readiness review'}</p>
-              <p className="mt-1 text-sm leading-6 text-slate-700">
+              <p className="journey-subheading text-brand-700">{longWait ? 'Still waiting for your report' : 'Preparing your readiness review'}</p>
+              <p className="journey-copy mt-1">
                 {longWait
                   ? 'The request is still in progress. Keep this page open; you do not need to submit again.'
                   : 'Keep this page open. We will open your report when it is ready.'}
@@ -280,16 +279,16 @@ export default function AnalyzeForm() {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700">
           <p className="font-medium">{error}</p>
           <p className="mt-1 leading-6">Your resume selection and job description are still here. Review them or try the analysis again.</p>
         </div>
       )}
 
       {!loading && (
-        <p id="analysis-requirements" aria-live="polite" className={`text-sm leading-6 ${canSubmit ? 'text-emerald-700' : 'text-slate-600'}`}>{requirements}</p>
+        <p id="analysis-requirements" aria-live="polite" className={`journey-copy ${canSubmit ? 'text-emerald-700' : ''}`}>{requirements}</p>
       )}
-      <button type="submit" className="btn-primary w-full" disabled={!canSubmit} aria-describedby={loading ? 'analysis-status' : 'analysis-requirements'}>
+      <button type="submit" className="journey-btn-primary w-full" disabled={!canSubmit} aria-describedby={loading ? 'analysis-status' : 'analysis-requirements'}>
         {loading ? 'Analyzing…' : error ? 'Try analysis again' : 'Analyze my readiness →'}
       </button>
     </form>

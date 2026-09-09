@@ -47,6 +47,11 @@ frontend/   React + Vite + Tailwind SPA
 docker-compose.yml   Postgres + backend + frontend
 ```
 
+The analysis and report screens use opt-in `journey-*` styles in
+[index.css](frontend/src/index.css) for shared controls, typography, spacing, and
+focus states. Brand tokens are shared across the app; editor control classes and
+PDF templates are not restyled by the journey classes.
+
 ## Quick start (Docker)
 
 ```bash

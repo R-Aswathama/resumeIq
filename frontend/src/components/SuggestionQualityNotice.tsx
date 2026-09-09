@@ -4,12 +4,14 @@ interface SuggestionQualityNoticeProps {
   quality?: SuggestionQualitySummary
   onReviewEvidence?: () => void
   className?: string
+  actionClassName?: string
 }
 
 export default function SuggestionQualityNotice({
   quality,
   onReviewEvidence,
   className = '',
+  actionClassName = 'font-semibold underline underline-offset-2 hover:text-amber-950',
 }: SuggestionQualityNoticeProps) {
   const unverified = quality?.status === 'unverified' || (quality?.unverified_count ?? 0) > 0
   const needsReview = (quality?.needs_review_count ?? 0) > 0
@@ -24,7 +26,7 @@ export default function SuggestionQualityNotice({
           : 'Some recommendations did not pass all evidence checks. Review their supporting evidence and verify each claim before using them.'}
       </p>
       {onReviewEvidence && (
-        <button type="button" onClick={onReviewEvidence} className="mt-2 font-semibold underline underline-offset-2 hover:text-amber-950">
+        <button type="button" onClick={onReviewEvidence} className={`mt-2 ${actionClassName}`}>
           Review quality checks
         </button>
       )}

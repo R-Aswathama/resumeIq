@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
 
 type Tone = 'emerald' | 'amber' | 'rose' | 'brand' | 'slate'
 
@@ -86,8 +87,8 @@ export function Stat({ label, value, tone: requestedTone }: { label: string; val
   const tone = requestedTone ?? scoreTone(value)
   return (
     <div className="card p-4">
-      <div className="text-xs uppercase tracking-wide text-slate-500">{label}</div>
-      <div className={`mt-1 text-2xl font-bold ${TONE_TEXT[tone]}`}>{Math.round(value)}%</div>
+      <div className="journey-metric-label">{label}</div>
+      <div className={`mt-1 text-2xl font-bold tabular-nums ${TONE_TEXT[tone]}`}>{Math.round(value)}%</div>
       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
         <div className={`h-full rounded-full ${tone === 'emerald' ? 'bg-emerald-500' : tone === 'amber' ? 'bg-amber-500' : 'bg-rose-500'}`} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
       </div>
@@ -115,26 +116,34 @@ export function Section({
   defaultOpen?: boolean
 }) {
   const [open, setOpen] = useState(defaultOpen)
+  const contentId = useId()
   const heading = (
-    <div>
-      <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-      {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
+    <div className="min-w-0">
+      <h2 className="journey-heading">
+        {collapsible ? (
+          <button
+            type="button"
+            onClick={() => setOpen((current) => !current)}
+            aria-expanded={open}
+            aria-controls={contentId}
+            aria-describedby={subtitle ? `${contentId}-description` : undefined}
+            className="journey-disclosure -ml-2"
+          >
+            <ChevronRight className={`h-4 w-4 shrink-0 text-slate-600 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
+            <span>{title}</span>
+          </button>
+        ) : title}
+      </h2>
+      {subtitle && <p id={`${contentId}-description`} className="journey-copy mt-1">{subtitle}</p>}
     </div>
   )
   return (
-    <section className="card p-6">
+    <section className="card journey-panel">
       <div className="mb-4 flex items-start justify-between gap-4">
-        {collapsible ? (
-          <button type="button" onClick={() => setOpen((o) => !o)} className="flex items-start gap-2 text-left">
-            <span className={`mt-1 text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`}>▸</span>
-            {heading}
-          </button>
-        ) : (
-          heading
-        )}
+        {heading}
         {right}
       </div>
-      {(!collapsible || open) && children}
+      <div id={contentId}>{(!collapsible || open) && children}</div>
     </section>
   )
 }
