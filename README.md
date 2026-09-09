@@ -8,7 +8,7 @@ This is an **Interview & Referral Readiness Platform**, not just a resume analyz
 
 ## Features (MVP)
 
-- **Resume + JD intake** — upload PDF / DOCX / TXT, paste JD text or a job link.
+- **Resume + JD intake** — upload PDF / DOCX / TXT / MD and paste JD text or a job link, with immediate file checks, specific input guidance, accessible waiting feedback, and input-preserving retries.
 - **Readiness report** — resume quality, estimated ATS alignment, experience match, overall match, interview readiness estimate, and risk.
 - **Priority-first overview** — up to three existing, source-backed recommendations with reasons, relevant sections, verification labels, and direct evidence review. Rejected and unverified suggestions stay out of the shortlist; full report details remain available.
 - **Actionable gaps** — strengths, missing skills, missing projects, bullet rewrites.

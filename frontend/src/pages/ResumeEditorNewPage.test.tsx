@@ -74,4 +74,17 @@ describe('ResumeEditorNewPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
     expect(mocks.signIn).toHaveBeenCalledWith('/resume-editor/new')
   })
+
+  it.each([
+    { file: new File(['Resume content'], 'resume.exe'), message: 'Choose a PDF, DOCX, TXT, or MD resume.' },
+    { file: new File([], 'resume.txt'), message: 'This resume file is empty. Choose a file with resume content.' },
+  ])('uses shared validation before importing $file.name', ({ file, message }) => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /Use an existing resume/ }))
+    fireEvent.change(screen.getByLabelText('Resume file'), { target: { files: [file] } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByRole('button', { name: 'Import and continue' })).toBeDisabled()
+    expect(mocks.importManualResume).not.toHaveBeenCalled()
+  })
 })

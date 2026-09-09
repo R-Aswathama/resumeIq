@@ -34,6 +34,7 @@ import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
 import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuidance'
 import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/types'
 import { safeLocalFilename } from '../components/ResumeEditor/editorUtils'
+import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import {
   prepareResumeForPreview,
   prepareResumeForSubmission,
@@ -50,9 +51,6 @@ import type {
   ResumeSection,
   StructuredResume,
 } from '../types'
-
-const MAX_RESUME_BYTES = 10 * 1024 * 1024
-const SUPPORTED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md']
 
 const BASE_TABS: Array<{ id: BuiltInEditorTab; label: string }> = [
   { id: 'contact', label: 'Contact' },
@@ -430,7 +428,7 @@ export default function ResumeEditorPage() {
             <span className="label">Original resume</span>
             <input
               type="file"
-              accept=".pdf,.docx,.txt,.md"
+              accept={RESUME_FILE_ACCEPT}
               className="input"
               onChange={(event) => {
                 setSourceFile(event.target.files?.[0] ?? null)
@@ -903,13 +901,9 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
     setSourceFile(null)
     setStartError(null)
     if (!file) return
-    const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
-    if (!SUPPORTED_EXTENSIONS.includes(extension)) {
-      setStartError('Choose a PDF, DOCX, TXT, or MD resume.')
-      return
-    }
-    if (file.size > MAX_RESUME_BYTES) {
-      setStartError('Resume files must be 10 MB or smaller.')
+    const fileError = getResumeFileError(file)
+    if (fileError) {
+      setStartError(fileError)
       return
     }
     setSourceFile(file)
@@ -988,7 +982,7 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
             <span className="label">Resume file</span>
             <input
               type="file"
-              accept=".pdf,.docx,.txt,.md"
+              accept={RESUME_FILE_ACCEPT}
               className="input"
               aria-describedby="guest-resume-import-help"
               onChange={(event) => selectFile(event.target.files?.[0] ?? null)}

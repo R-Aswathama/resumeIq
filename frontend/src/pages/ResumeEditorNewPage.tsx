@@ -3,11 +3,9 @@ import { ArrowLeft, FileText, Upload } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createManualResume, importManualResume } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 
 type StartMethod = 'upload' | 'scratch'
-
-const MAX_RESUME_BYTES = 10 * 1024 * 1024
-const SUPPORTED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md']
 
 export default function ResumeEditorNewPage() {
   const { user, status, loading, signIn } = useAuth()
@@ -74,13 +72,9 @@ export default function ResumeEditorNewPage() {
     setSourceFile(null)
     setError(null)
     if (!file) return
-    const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
-    if (!SUPPORTED_EXTENSIONS.includes(extension)) {
-      setError('Choose a PDF, DOCX, TXT, or MD resume.')
-      return
-    }
-    if (file.size > MAX_RESUME_BYTES) {
-      setError('Resume files must be 10 MB or smaller.')
+    const fileError = getResumeFileError(file)
+    if (fileError) {
+      setError(fileError)
       return
     }
     setSourceFile(file)
@@ -134,7 +128,7 @@ export default function ResumeEditorNewPage() {
             <span className="label">Resume file</span>
             <input
               type="file"
-              accept=".pdf,.docx,.txt,.md"
+              accept={RESUME_FILE_ACCEPT}
               className="input"
               aria-describedby="resume-import-help"
               onChange={(event) => selectFile(event.target.files?.[0] ?? null)}
