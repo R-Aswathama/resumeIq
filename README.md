@@ -8,8 +8,9 @@ This is an **Interview & Referral Readiness Platform**, not just a resume analyz
 
 ## Features (MVP)
 
-- **Resume + JD intake** — upload PDF / DOCX / TXT, paste JD text or a job link.
+- **Resume + JD intake** — upload PDF / DOCX / TXT / MD and paste JD text or a job link, with immediate file checks, specific input guidance, accessible waiting feedback, and input-preserving retries.
 - **Readiness report** — resume quality, estimated ATS alignment, experience match, overall match, interview readiness estimate, and risk.
+- **Priority-first overview** — up to three existing, source-backed recommendations with reasons, relevant sections, verification labels, and direct evidence review. Rejected and unverified suggestions stay out of the shortlist; full report details remain available.
 - **Actionable gaps** — strengths, missing skills, missing projects, bullet rewrites.
 - **Learning roadmap** — each missing skill mapped to a resource, time estimate, and match-score gain.
 - **Company-specific scoring** — tuned dimensions for Microsoft, Google, Amazon, Meta, Netflix.
@@ -45,6 +46,11 @@ backend/    FastAPI service (app/ package)
 frontend/   React + Vite + Tailwind SPA
 docker-compose.yml   Postgres + backend + frontend
 ```
+
+The analysis and report screens use opt-in `journey-*` styles in
+[index.css](frontend/src/index.css) for shared controls, typography, spacing, and
+focus states. Brand tokens are shared across the app; editor control classes and
+PDF templates are not restyled by the journey classes.
 
 ## Quick start (Docker)
 

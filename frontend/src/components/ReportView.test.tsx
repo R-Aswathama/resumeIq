@@ -1,18 +1,21 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AnalysisResponse } from '../types'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AnalysisResponse, EvaluatedSuggestion } from '../types'
 import ReportView from './ReportView'
 
 const mocks = vi.hoisted(() => ({
   signedIn: false,
+  editorAvailable: true,
   getReportShareLinks: vi.fn(),
+  submitSuggestionFeedback: vi.fn(),
+  scrollIntoView: vi.fn(),
 }))
 
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({
     user: mocks.signedIn ? { id: 'user-1', email: null, display_name: 'Jane Doe' } : null,
-    status: { sign_in_available: true, enforcement_mode: 'observe', resume_editor_available: true },
+    status: { sign_in_available: true, enforcement_mode: 'observe', resume_editor_available: mocks.editorAvailable },
   }),
 }))
 
@@ -20,7 +23,7 @@ vi.mock('../api/client', () => ({
   getReportShareLinks: mocks.getReportShareLinks,
   createReportShareLink: vi.fn(),
   revokeReportShareLink: vi.fn(),
-  submitSuggestionFeedback: vi.fn(),
+  submitSuggestionFeedback: mocks.submitSuggestionFeedback,
 }))
 
 vi.mock('./charts', () => ({
@@ -77,12 +80,77 @@ const unverifiedReport: AnalysisResponse = {
   },
 }
 
+const rewriteSuggestion: EvaluatedSuggestion = {
+  suggestion: {
+    id: 'api/rewrite 1',
+    category: 'resume_bullet',
+    text: 'Clarify your ownership of the Python API.',
+    reason: 'The job asks for engineers who own services beyond initial development.',
+    evidence: [{ source: 'resume', locator: 'Experience: API project', excerpt: 'Built and maintained a Python API.' }],
+    priority: 'high',
+    confidence: 0.92,
+  },
+  evaluation: {
+    groundedness: 95, role_relevance: 92, actionability: 94, clarity: 96,
+    hallucination_risk: 5, passed: true, flags: [], explanation: 'Supported by the existing API project.',
+  },
+  verification_status: 'verified',
+}
+
+const skillSuggestion: EvaluatedSuggestion = {
+  ...rewriteSuggestion,
+  suggestion: {
+    id: 'kubernetes-gap',
+    category: 'missing_skill',
+    text: 'Check whether you can demonstrate hands-on Kubernetes experience.',
+    reason: 'Kubernetes is requested in the job description but is not evidenced in the resume.',
+    evidence: [{ source: 'job_description', locator: 'Job requirements', excerpt: 'Hands-on Kubernetes experience is required.' }],
+    priority: 'medium',
+    confidence: 0.7,
+  },
+  evaluation: {
+    ...rewriteSuggestion.evaluation,
+    explanation: 'Verify any claimed Kubernetes experience before using this recommendation.',
+  },
+  verification_status: 'needs_review',
+}
+
+const priorityReport: AnalysisResponse = {
+  ...report,
+  result: {
+    ...report.result,
+    evaluated_suggestions: [skillSuggestion, rewriteSuggestion],
+    suggestion_quality: {
+      status: 'partially_verified', evaluator: 'deterministic', evaluated_count: 2,
+      verified_count: 1, needs_review_count: 1, rejected_count: 0, unverified_count: 0,
+    },
+  },
+}
+
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+
+beforeAll(() => {
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    writable: true,
+    value: mocks.scrollIntoView,
+  })
+})
+
+afterAll(() => {
+  if (originalScrollIntoView) Object.defineProperty(Element.prototype, 'scrollIntoView', originalScrollIntoView)
+  else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+})
+
 describe('ReportView tabs', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/')
     sessionStorage.clear()
     mocks.signedIn = false
+    mocks.editorAvailable = true
     mocks.getReportShareLinks.mockReset().mockResolvedValue([])
+    mocks.submitSuggestionFeedback.mockReset()
+    mocks.scrollIntoView.mockReset()
   })
 
   it('renders only the selected report section', () => {
@@ -266,5 +334,139 @@ describe('ReportView tabs', () => {
     render(<MemoryRouter><ReportView report={verifiedReport} readOnly /></MemoryRouter>)
 
     expect(screen.queryByRole('note', { name: 'Recommendation verification status' })).not.toBeInTheDocument()
+  })
+
+  it('puts prioritized actions before the scores while retaining all overview charts', () => {
+    render(<MemoryRouter><ReportView report={priorityReport} readOnly /></MemoryRouter>)
+
+    const priorities = screen.getByRole('region', { name: 'Your next improvements' })
+    const items = within(priorities).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(within(items[0]).getByRole('heading', { name: rewriteSuggestion.suggestion.text })).toBeInTheDocument()
+    expect(within(items[0]).getByText(rewriteSuggestion.suggestion.reason, { exact: false })).toBeInTheDocument()
+    expect(within(items[0]).getByText('Experience: API project', { exact: false })).toBeInTheDocument()
+    expect(within(items[0]).getByText('Evidence checked')).toBeInTheDocument()
+    expect(within(items[1]).getByRole('heading', { name: skillSuggestion.suggestion.text })).toBeInTheDocument()
+    expect(within(items[1]).getByText('Review before using')).toBeInTheDocument()
+    expect(within(items[1]).getByText(/Otherwise, build the skill before adding it/)).toBeInTheDocument()
+    expect(within(priorities).getByText(/No changes are applied automatically/)).toBeInTheDocument()
+    const score = screen.getByRole('img', { name: 'Overall match: 69 out of 100' })
+    expect(priorities.compareDocumentPosition(score) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText('Score radar')).toBeInTheDocument()
+    expect(screen.getAllByText('Skills coverage')).toHaveLength(2)
+    expect(screen.getByText('Interview readiness')).toBeInTheDocument()
+  })
+
+  it('opens and focuses the exact recommendation, including IDs requiring escaping', async () => {
+    render(<MemoryRouter><ReportView report={priorityReport} readOnly /></MemoryRouter>)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review suggested rewrite' }))
+
+    const detail = screen.getByRole('article', { name: rewriteSuggestion.suggestion.text })
+    await waitFor(() => expect(detail).toHaveFocus())
+    expect(within(detail).getByText('Built and maintained a Python API.')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Quality checks' })).toHaveAttribute('aria-selected', 'true')
+    expect(window.location.hash).toBe('#quality')
+    expect(mocks.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' })
+    expect(screen.queryByRole('region', { name: 'Your next improvements' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review skill gap' }))
+
+    const skillDetail = screen.getByRole('article', { name: skillSuggestion.suggestion.text })
+    await waitFor(() => expect(skillDetail).toHaveFocus())
+    expect(within(skillDetail).getByText('Hands-on Kubernetes experience is required.')).toBeInTheDocument()
+    expect(mocks.submitSuggestionFeedback).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
+  })
+
+  it.each([
+    { label: 'guest', signedIn: false, isOwner: false, readOnly: true, editorAvailable: true },
+    { label: 'shared report', signedIn: true, isOwner: true, readOnly: true, editorAvailable: true },
+    { label: 'non-owner', signedIn: true, isOwner: false, readOnly: false, editorAvailable: true },
+    { label: 'editor disabled', signedIn: true, isOwner: true, readOnly: false, editorAvailable: false },
+  ])('keeps $label navigation read-only and respects editor restrictions', async ({ signedIn, isOwner, readOnly, editorAvailable }) => {
+    mocks.signedIn = signedIn
+    mocks.editorAvailable = editorAvailable
+    const restrictedReport = { ...priorityReport, id: 'report-1', persisted: signedIn, is_owner: isOwner }
+    render(<MemoryRouter><ReportView report={restrictedReport} readOnly={readOnly} /></MemoryRouter>)
+
+    expect(screen.queryByRole('link', { name: 'Edit and improve resume' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Review suggested rewrite' }))
+    await waitFor(() => expect(screen.getByRole('article', { name: rewriteSuggestion.suggestion.text })).toHaveFocus())
+    expect(mocks.submitSuggestionFeedback).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
+    if (readOnly || !isOwner) {
+      expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
+      expect(mocks.getReportShareLinks).not.toHaveBeenCalled()
+    }
+  })
+
+  it('preserves the existing owner editor link without treating review as an edit', async () => {
+    mocks.signedIn = true
+    render(<MemoryRouter><ReportView report={{ ...priorityReport, id: 'report-1', persisted: true, is_owner: true }} /></MemoryRouter>)
+    await waitFor(() => expect(mocks.getReportShareLinks).toHaveBeenCalledWith('report-1'))
+
+    expect(screen.getByRole('link', { name: 'Edit and improve resume' })).toHaveAttribute('href', '/report/report-1/resume')
+    fireEvent.click(screen.getByRole('button', { name: 'Review suggested rewrite' }))
+    await waitFor(() => expect(screen.getByRole('article', { name: rewriteSuggestion.suggestion.text })).toHaveFocus())
+    expect(screen.getByRole('link', { name: 'Edit and improve resume' })).toBeInTheDocument()
+    expect(mocks.submitSuggestionFeedback).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
+  })
+
+  it.each([
+    { label: 'legacy', value: report },
+    { label: 'unverified', value: unverifiedReport },
+  ])('offers existing guidance without fabricating priorities for a $label report', async ({ value }) => {
+    render(<MemoryRouter><ReportView report={value} readOnly /></MemoryRouter>)
+
+    const priorities = screen.getByRole('region', { name: 'Your next improvements' })
+    expect(within(priorities).getByText(/No source-backed priorities are available/)).toBeInTheDocument()
+    expect(within(priorities).queryByRole('list')).not.toBeInTheDocument()
+    expect(within(priorities).queryByText(/Add Kubernetes only if truthful/)).not.toBeInTheDocument()
+    fireEvent.click(within(priorities).getByRole('button', { name: 'Review improvement guidance' }))
+
+    const tab = screen.getByRole('tab', { name: 'Improve resume' })
+    await waitFor(() => expect(tab).toHaveFocus())
+    expect(tab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText(/Add Kubernetes only if truthful/)).toBeInTheDocument()
+  })
+
+  it('links to fit and gaps when there is no improvement plan or evaluated advice', async () => {
+    const emptyReport = { ...report, result: { ...report.result, resume_additions: [], interview_questions: [] } }
+    render(<MemoryRouter><ReportView report={emptyReport} readOnly /></MemoryRouter>)
+
+    expect(screen.queryByRole('tab', { name: 'Improve resume' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Review fit and gaps' }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Fit & gaps' })).toHaveFocus())
+    expect(screen.getByRole('heading', { name: 'Missing skills' })).toBeInTheDocument()
+  })
+
+  it('never promotes rejected or unverified advice when reviewing all recommendations', async () => {
+    const rejectedReport: AnalysisResponse = {
+      ...priorityReport,
+      result: {
+        ...priorityReport.result,
+        evaluated_suggestions: [
+          { ...rewriteSuggestion, verification_status: 'rejected' },
+          { ...skillSuggestion, verification_status: 'unverified' },
+        ],
+        suggestion_quality: {
+          status: 'unverified', evaluator: 'deterministic', evaluated_count: 2,
+          verified_count: 0, needs_review_count: 0, rejected_count: 1, unverified_count: 1,
+        },
+      },
+    }
+    render(<MemoryRouter><ReportView report={rejectedReport} readOnly /></MemoryRouter>)
+
+    const priorities = screen.getByRole('region', { name: 'Your next improvements' })
+    expect(within(priorities).queryByRole('list')).not.toBeInTheDocument()
+    expect(within(priorities).queryByText(rewriteSuggestion.suggestion.text)).not.toBeInTheDocument()
+    expect(within(priorities).queryByText(skillSuggestion.suggestion.text)).not.toBeInTheDocument()
+    fireEvent.click(within(priorities).getByRole('button', { name: 'Review all recommendations' }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Quality checks' })).toHaveFocus())
+    expect(screen.queryByRole('article', { name: rewriteSuggestion.suggestion.text })).not.toBeInTheDocument()
+    expect(screen.getByRole('article', { name: skillSuggestion.suggestion.text })).toHaveTextContent('Unverified')
   })
 })

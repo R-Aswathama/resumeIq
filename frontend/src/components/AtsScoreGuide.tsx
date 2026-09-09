@@ -154,12 +154,12 @@ export default function AtsScoreGuide({ score }: { score: number }) {
     <>
       <div className="card relative flex min-w-0 flex-col p-4">
         <div className="flex items-start justify-between gap-2">
-          <div className="pr-8 text-xs uppercase tracking-wide text-slate-500 sm:pr-0">ATS alignment</div>
+          <div className="journey-metric-label pr-8 sm:pr-0">ATS alignment</div>
           <button
             ref={triggerRef}
             type="button"
             onClick={() => setOpen(true)}
-            className="absolute right-1 top-1 grid h-11 w-11 place-items-center text-xs font-semibold text-brand-700 hover:text-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 sm:static sm:inline-flex sm:h-auto sm:w-auto sm:min-h-6 sm:gap-1"
+            className="journey-btn-quiet absolute right-1 top-1 h-11 w-11 shrink-0 whitespace-nowrap px-2 text-xs no-underline sm:static sm:h-auto sm:w-auto sm:gap-1"
             aria-haspopup="dialog"
             aria-expanded={open}
             aria-label="How this score works"
@@ -169,7 +169,7 @@ export default function AtsScoreGuide({ score }: { score: number }) {
           </button>
         </div>
         <div className="mt-1 flex flex-wrap items-end gap-2">
-          <span className="text-2xl font-bold text-slate-900">{normalized}%</span>
+          <span className="text-2xl font-bold tabular-nums text-slate-900">{normalized}%</span>
           <AtsScoreBadge score={normalized} />
         </div>
         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
@@ -192,19 +192,19 @@ export default function AtsScoreGuide({ score }: { score: number }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="ats-guide-title"
-            className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-lg border border-slate-200 bg-white shadow-2xl sm:max-w-2xl sm:rounded-lg"
+            className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:max-w-2xl sm:rounded-2xl"
           >
             <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
               <div>
-                <h2 id="ats-guide-title" className="text-lg font-semibold text-slate-900">How ATS alignment works</h2>
-                <p className="mt-1 text-sm text-slate-500">Understand your range, what TryResumeIQ measures, and what to do next.</p>
+                <h2 id="ats-guide-title" className="journey-heading">How ATS alignment works</h2>
+                <p className="journey-copy mt-1">Understand your range, what TryResumeIQ measures, and what to do next.</p>
               </div>
               <button
                 ref={closeButtonRef}
                 type="button"
                 onClick={closeGuide}
                 aria-label="Close ATS score guide"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-400"
+                className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
