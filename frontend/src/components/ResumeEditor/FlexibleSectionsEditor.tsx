@@ -12,7 +12,7 @@ interface FlexibleSectionsEditorProps {
   onChange: (document: StructuredResume) => void
 }
 
-const fieldClass = 'input'
+const fieldClass = 'journey-input'
 
 function id(prefix: string): string {
   const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 12)
@@ -83,10 +83,10 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Sections</h2>
-          <p className="mt-1 text-sm text-slate-600">Rename, show, hide, and arrange sections without deleting their content.</p>
+          <h2 className="journey-heading">Sections</h2>
+          <p className="journey-copy mt-1">Rename, show, hide, and arrange sections without deleting their content.</p>
         </div>
-        <button type="button" onClick={addCustomSection} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700">
+        <button type="button" onClick={addCustomSection} className="journey-btn-quiet no-underline">
           <Plus className="h-4 w-4" aria-hidden="true" /> Add custom section
         </button>
       </div>
@@ -101,7 +101,7 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
               <div className="grid gap-3 sm:grid-cols-[2rem_minmax(12rem,1fr)_auto] sm:items-end">
                 <span className="text-sm text-slate-400">{index + 1}</span>
                 <label>
-                  <span className="label">Section title {index + 1}</span>
+                  <span className="journey-label">Section title {index + 1}</span>
                   <input
                     className={fieldClass}
                     value={item.title}
@@ -231,9 +231,9 @@ function CustomEntries({ entries, sectionTitle, onChange }: { entries: Structure
             <Field label={`${entryLabel} entry ${index + 1} end date`} value={text(entry.end_date)} onChange={(value) => update(index, { end_date: value })} />
           </div>
           <label className="mt-3 block">
-            <span className="label">{entryLabel} entry {index + 1} description</span>
+            <span className="journey-label">{entryLabel} entry {index + 1} description</span>
             <textarea
-              className="input min-h-24 resize-y"
+              className="journey-input min-h-24 resize-y"
               value={text(entry.description)}
               onChange={(event) => update(index, { description: event.target.value })}
             />
@@ -278,8 +278,8 @@ function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResume
         </button>
       </div>
       {bullets.map((bullet, index) => (
-        <div key={bullet.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-          <textarea aria-label={`${label} bullet ${index + 1}`} className="input min-h-20 resize-y" value={bullet.text} onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))} />
+        <div key={bullet.id} className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
+          <textarea aria-label={`${label} bullet ${index + 1}`} className="journey-input min-h-20 resize-y" value={bullet.text} onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))} />
           <div className="flex flex-wrap gap-1">
             <IconButton label={`Move ${label} bullet ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(bullets, index, -1))}>
               <ArrowUp className="h-4 w-4" aria-hidden="true" />
@@ -301,7 +301,7 @@ function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResume
 }
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label><span className="label">{label}</span><input className={fieldClass} value={value} onChange={(event) => onChange(event.target.value)} /></label>
+  return <label><span className="journey-label">{label}</span><input className={fieldClass} value={value} onChange={(event) => onChange(event.target.value)} /></label>
 }
 
 function IconButton({ label, disabled = false, tone = 'default', onClick, children }: { label: string; disabled?: boolean; tone?: 'default' | 'danger'; onClick: () => void; children: React.ReactNode }) {
@@ -312,7 +312,7 @@ function IconButton({ label, disabled = false, tone = 'default', onClick, childr
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className={`grid h-11 w-11 place-items-center rounded-lg border disabled:cursor-not-allowed disabled:opacity-30 ${tone === 'danger' ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : 'border-slate-300 text-slate-600 hover:bg-slate-100'}`}
+      className={`${tone === 'danger' ? 'journey-btn-danger' : 'journey-btn-quiet'} h-11 w-11 px-2 no-underline`}
     >
       {children}
     </button>

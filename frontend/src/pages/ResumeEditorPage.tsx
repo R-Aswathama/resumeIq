@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, FileText, Lock, Upload } from 'lucide-react'
-import { Link, useMatch, useNavigate, useParams } from 'react-router-dom'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, FileText, LoaderCircle, Lock, Upload } from 'lucide-react'
+import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
   createGuestResume,
@@ -102,6 +102,7 @@ export default function ResumeEditorPage() {
   const standalone = useMatch('/resume/:id') !== null
   const guestMode = useMatch('/resume-editor/guest') !== null
   const navigate = useNavigate()
+  const location = useLocation()
   const { user, status, loading: authLoading, signIn } = useAuth()
   const [editor, setEditor] = useState<ResumeEditorDocument | null>(null)
   const [draft, setDraft] = useState<StructuredResume | null>(null)
@@ -109,12 +110,15 @@ export default function ResumeEditorPage() {
   const [savedSignature, setSavedSignature] = useState('')
   const [activeTab, setActiveTab] = useState<EditorTab>('contact')
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit')
+  const [focusTarget, setFocusTarget] = useState<'edit' | 'preview' | null>(null)
+  const editPanelRef = useRef<HTMLDivElement>(null)
+  const previewPaneRef = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [upgradeStatus, setUpgradeStatus] = useState<'idle' | 'upgrading'>('idle')
-  const [downloaded, setDownloaded] = useState(false)
+  const [downloaded, setDownloaded] = useState<'current' | 'earlier' | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [previewStatus, setPreviewStatus] = useState<'idle' | 'updating' | 'current' | 'error'>('idle')
@@ -138,83 +142,111 @@ export default function ResumeEditorPage() {
   const [coverLetter, setCoverLetter] = useState<CoverLetter | null>(null)
   const [coverLetterLoading, setCoverLetterLoading] = useState(false)
   const [coverLetterError, setCoverLetterError] = useState<string | null>(null)
+  const editRevision = useRef(0)
+  const saveRequest = useRef<symbol | null>(null)
+  const downloadRequest = useRef<symbol | null>(null)
+  const [handoffError, setHandoffError] = useState<string | null>(null)
+  const [handoffAttempt, setHandoffAttempt] = useState(0)
+  const guestPromotion = useRef<{
+    ownerId: string
+    snapshot: string
+    created: ResumeEditorDocument | null
+    request: Promise<ResumeEditorDocument> | null
+  } | null>(null)
 
   useEffect(() => {
+    let active = true
+    const deactivate = () => {
+      active = false
+      saveRequest.current = null
+      downloadRequest.current = null
+    }
     if (guestMode) {
       setLoading(false)
-      return
+      return deactivate
     }
     if (authLoading || !id || !user || !status?.resume_editor_available) {
-      if (!authLoading) setLoading(false)
-      return
+      if (!authLoading) {
+        setLoading(false)
+        if (!user) {
+          setEditor(null)
+          setDraft(null)
+        }
+      }
+      return deactivate
     }
+    editRevision.current += 1
     setLoading(true)
+    setLoadError(null)
+    setError(null)
+    setSaveStatus('idle')
+    setDownloading(false)
+    setDownloaded(null)
     const loadDocument = standalone ? getManualResume : getResumeDocument
     loadDocument(id)
       .then((loaded) => {
+        if (!active) return
         setEditor(loaded)
-        if (loaded.cover_letter) setCoverLetter({ body: loaded.cover_letter })
+        setCoverLetter(loaded.cover_letter ? { body: loaded.cover_letter } : null)
         if (loaded.document) {
           const synchronized = synchronizeResumeSectionOrder(loaded.document)
-          const pendingDraft = sessionStorage.getItem('resumeEditor_pendingDraft')
-          const pendingDecisions = sessionStorage.getItem('resumeEditor_pendingDecisions')
-          if (pendingDraft) {
-            try {
-              const restored = JSON.parse(pendingDraft) as StructuredResume
-              const restoredDecisions = pendingDecisions ? JSON.parse(pendingDecisions) as ResumeProposalDecision[] : []
-              setDraft(synchronizeResumeSectionOrder(restored))
-              setDecisions(restoredDecisions)
-              setSavedSignature(signature(synchronizeResumeSectionOrder(restored), restoredDecisions, loaded.presentation))
-              sessionStorage.removeItem('resumeEditor_pendingDraft')
-              sessionStorage.removeItem('resumeEditor_pendingDecisions')
-              sessionStorage.removeItem('resumeEditor_pendingAction')
-              return
-            } catch {
-              sessionStorage.removeItem('resumeEditor_pendingDraft')
-              sessionStorage.removeItem('resumeEditor_pendingDecisions')
-              sessionStorage.removeItem('resumeEditor_pendingAction')
-            }
-          }
           setDraft(synchronized)
           setDecisions(loaded.decisions)
           setSavedSignature(signature(synchronized, loaded.decisions, loaded.presentation))
+          try {
+            const pending = readPendingEditorDraft(location.pathname)
+            if (pending) {
+              setDraft(pending.document)
+              setDecisions(pending.decisions)
+            }
+          } catch (caught) {
+            if (!(caught instanceof SyntaxError || caught instanceof TypeError || caught instanceof DOMException)) throw caught
+            setError('The draft from sign-in could not be restored. Your saved resume is unchanged.')
+            if (!(caught instanceof DOMException)) clearPendingEditorHandoff()
+          }
         }
       })
-      .catch((caught: Error) => setLoadError(caught.message))
-      .finally(() => setLoading(false))
-  }, [authLoading, guestMode, id, standalone, status?.resume_editor_available, user])
+      .catch((caught: Error) => { if (active) setLoadError(caught.message) })
+      .finally(() => { if (active) setLoading(false) })
+    return deactivate
+  }, [authLoading, guestMode, id, location.pathname, standalone, status?.resume_editor_available, user?.id])
 
   function requireAuthForAction(action: 'save' | 'analyze' | 'review' | 'cover-letter', callback: () => void) {
-    if (user) {
+    if (user && !guestMode) {
       callback()
       return
     }
-    if (draft) {
+    if (!draft) return
+    const prepared = prepareResumeForSubmission(draft)
+    if (!prepared.document) {
+      showDraftIssue(prepared.issue)
+      return
+    }
+    try {
+      sessionStorage.removeItem('resumeEditor_pendingAction')
       sessionStorage.setItem('resumeEditor_pendingDraft', JSON.stringify(draft))
       sessionStorage.setItem('resumeEditor_pendingDecisions', JSON.stringify(decisions))
+      sessionStorage.setItem('resumeEditor_pendingPath', location.pathname)
       sessionStorage.setItem('resumeEditor_pendingAction', action)
+    } catch (caught) {
+      if (!(caught instanceof DOMException)) throw caught
+      setError('Your draft could not be kept for sign-in. Allow tab storage or download the PDF before leaving this page.')
+      return
     }
-    const nextPath = window.location.pathname + window.location.search
+    const nextPath = location.pathname + location.search
+    if (user) {
+      setHandoffError(null)
+      setHandoffAttempt((value) => value + 1)
+      return
+    }
     signIn(nextPath)
   }
 
   useEffect(() => {
-    if (!user) return
+    if (!user || guestMode || loading || !editor?.document || !draft || !pendingHandoffMatches(location.pathname)) return
     const action = sessionStorage.getItem('resumeEditor_pendingAction')
     if (!action) return
-    const pendingDraft = sessionStorage.getItem('resumeEditor_pendingDraft')
-    if (pendingDraft) {
-      try {
-        const restored = JSON.parse(pendingDraft) as StructuredResume
-        const pendingDecisions = sessionStorage.getItem('resumeEditor_pendingDecisions')
-        const restoredDecisions = pendingDecisions ? JSON.parse(pendingDecisions) as ResumeProposalDecision[] : []
-        setDraft(synchronizeResumeSectionOrder(restored))
-        setDecisions(restoredDecisions)
-        setSavedSignature(signature(synchronizeResumeSectionOrder(restored), restoredDecisions, editor?.presentation))
-      } catch {
-        // Ignore malformed persisted draft and continue with the saved server copy.
-      }
-    }
+    clearPendingEditorHandoff()
     if (action === 'save') {
       void save()
     } else if (action === 'cover-letter') {
@@ -224,43 +256,65 @@ export default function ResumeEditorPage() {
     } else if (action === 'review') {
       setReviewOpen(true)
       if (!review) void reviewResume()
+    } else {
+      setError('The requested editor action could not be restored. Your draft is available to review.')
     }
-    sessionStorage.removeItem('resumeEditor_pendingDraft')
-    sessionStorage.removeItem('resumeEditor_pendingDecisions')
-    sessionStorage.removeItem('resumeEditor_pendingAction')
-  }, [editor?.presentation, user])
+  }, [draft, editor, guestMode, loading, location.pathname, user?.id])
 
   // A guest who chose a locked action was redirected to sign in and returns to this same guest route.
   // Turn the pending local draft into a real account resume, then continue on its own editor page.
   useEffect(() => {
-    if (!guestMode || !user) return
+    if (!guestMode || !user || !hasPendingEditorHandoff(location.pathname)) return
     const pendingDraft = sessionStorage.getItem('resumeEditor_pendingDraft')
     if (!pendingDraft) return
     let cancelled = false
-    ;(async () => {
-      try {
-        const restored = JSON.parse(pendingDraft) as StructuredResume
-        const created = await createManualResume(restored.contact.full_name)
+    if (!guestPromotion.current || guestPromotion.current.ownerId !== user.id || guestPromotion.current.snapshot !== pendingDraft) {
+      guestPromotion.current = { ownerId: user.id, snapshot: pendingDraft, created: null, request: null }
+    }
+    const promotion = guestPromotion.current
+    if (!promotion.request) {
+      promotion.request = (async () => {
+        const pending = readPendingEditorDraft(location.pathname)
+        if (!pending) throw new Error('The draft from sign-in is unavailable. Keep this tab open and try again.')
+        const prepared = prepareResumeForSubmission(pending.document)
+        if (!prepared.document) throw new Error(prepared.issue.message)
+        setDraft(pending.document)
+        setDecisions(pending.decisions)
+        const created = promotion.created ?? await createManualResume(prepared.document.contact.full_name)
         if (!created.resume_id) throw new Error('Could not continue with this resume.')
-        const pendingDecisions = sessionStorage.getItem('resumeEditor_pendingDecisions')
-        const restoredDecisions = pendingDecisions ? JSON.parse(pendingDecisions) as ResumeProposalDecision[] : []
-        await saveManualResume(created.resume_id, restored, restoredDecisions, created.version, created.presentation)
-        if (!cancelled) navigate(`/resume/${created.resume_id}`, { replace: true })
-      } catch {
-        sessionStorage.removeItem('resumeEditor_pendingDraft')
-        sessionStorage.removeItem('resumeEditor_pendingDecisions')
-        sessionStorage.removeItem('resumeEditor_pendingAction')
-      }
-    })()
+        promotion.created = created
+        const saved = await saveManualResume(created.resume_id, prepared.document, pending.decisions, created.version, created.presentation)
+        if (!saved.document) throw new Error('The saved draft could not be confirmed. Keep this tab open and try again.')
+        return saved
+      })()
+    }
+    promotion.request
+      .then((saved) => {
+        if (cancelled) return
+        const resumeId = saved.resume_id ?? promotion.created?.resume_id
+        if (!resumeId) throw new Error('Could not open the saved resume.')
+        const action = sessionStorage.getItem('resumeEditor_pendingAction')
+        clearPendingEditorHandoff()
+        if (action && action !== 'save') {
+          sessionStorage.setItem('resumeEditor_pendingPath', `/resume/${resumeId}`)
+          sessionStorage.setItem('resumeEditor_pendingAction', action)
+        }
+        navigate(`/resume/${resumeId}`, { replace: true })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        promotion.request = null
+        setHandoffError(caught instanceof Error ? caught.message : 'Could not save this draft to your account.')
+      })
     return () => { cancelled = true }
-  }, [guestMode, navigate, user])
+  }, [guestMode, handoffAttempt, location.pathname, navigate, user?.id])
 
   // A signed-in user who lands directly on the guest route (no draft in progress) belongs on the account creation flow.
   useEffect(() => {
-    if (guestMode && user && !editor && !sessionStorage.getItem('resumeEditor_pendingDraft')) {
+    if (guestMode && user && !editor && !hasPendingEditorHandoff(location.pathname)) {
       navigate('/resume-editor/new', { replace: true })
     }
-  }, [editor, guestMode, navigate, user])
+  }, [editor, guestMode, location.pathname, navigate, user])
 
   // Load the one-time guidance handoff from the current browser tab.
   useEffect(() => {
@@ -290,19 +344,17 @@ export default function ResumeEditorPage() {
       return
     }
     const controller = new AbortController()
+    setPreviewStatus('updating')
+    setPreviewError(null)
     const timeout = window.setTimeout(() => {
-      setPreviewStatus('updating')
-      setPreviewError(null)
       const request = guestMode
         ? previewGuestResumePdf(previewDocument, editor.presentation, controller.signal)
         : (standalone ? previewManualResumePdf : previewResumePdf)(id as string, previewDocument, decisions, editor.presentation, controller.signal)
       request
         .then((result) => {
+          if (controller.signal.aborted) return
           const nextUrl = URL.createObjectURL(result.blob)
-          setPreviewUrl((current) => {
-            if (current) URL.revokeObjectURL(current)
-            return nextUrl
-          })
+          setPreviewUrl(nextUrl)
           setPageCount(result.pageCount)
           setPreviewWarning(result.warning ?? null)
           setPreviewStatus('current')
@@ -355,6 +407,23 @@ export default function ResumeEditorPage() {
   const activeTabIndex = tabs.findIndex((tab) => tab.id === activeTab)
   const previousTab = activeTabIndex > 0 ? tabs[activeTabIndex - 1] : null
   const nextTab = activeTabIndex < tabs.length - 1 ? tabs[activeTabIndex + 1] : null
+  const saveMessage = guestMode || !user
+    ? 'Not saved to an account'
+    : saveStatus === 'saving'
+      ? 'Saving...'
+      : saveStatus === 'error'
+        ? 'Save not confirmed'
+        : dirty
+          ? 'Unsaved changes'
+          : saveStatus === 'saved' ? 'Saved' : 'No unsaved changes'
+
+  useEffect(() => {
+    if (!focusTarget) return
+    const target = focusTarget === 'edit' ? editPanelRef.current : previewPaneRef.current
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'start', behavior: 'auto' })
+    setFocusTarget(null)
+  }, [activeTab, focusTarget, mobileView])
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -366,13 +435,28 @@ export default function ResumeEditorPage() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  const resumingGuestDraft = guestMode && Boolean(user) && Boolean(sessionStorage.getItem('resumeEditor_pendingDraft'))
+  const resumingGuestDraft = guestMode && Boolean(user) && !handoffError && hasPendingEditorHandoff(location.pathname)
   if (authLoading || loading || resumingGuestDraft) {
-    return <div className="grid place-items-center py-24 text-slate-500">Loading resume editor...</div>
+    return (
+      <div className="flex items-center justify-center gap-3 py-24 text-slate-600" role="status" aria-live="polite">
+        <LoaderCircle className="h-5 w-5 animate-spin text-brand-600 motion-reduce:animate-none" aria-hidden="true" />
+        {resumingGuestDraft ? 'Saving your draft to your account...' : authLoading ? 'Checking your account...' : 'Loading resume editor...'}
+      </div>
+    )
   }
   if (!status?.resume_editor_available) {
     const backPath = guestMode ? '/' : standalone ? '/resume-editor' : `/report/${id ?? ''}`
     return <StatePanel title="Resume Builder is temporarily unavailable" body="Please try again later."><Link className="btn-primary mt-6" to={backPath}>Go back</Link></StatePanel>
+  }
+  if (guestMode && handoffError) {
+    return (
+      <StatePanel title="Your draft could not be saved" body="Your draft is still kept in this tab. Retry saving before closing it.">
+        <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">{handoffError}</p>
+        <button type="button" className="journey-btn-primary mt-5" onClick={() => { setHandoffError(null); setHandoffAttempt((value) => value + 1) }}>
+          Retry saving draft
+        </button>
+      </StatePanel>
+    )
   }
   if (guestMode && !editor) {
     return (
@@ -453,12 +537,15 @@ export default function ResumeEditorPage() {
   }
 
   async function save() {
-    if (!id || !draft || !editor || saveStatus === 'saving') return
+    if (!id || !draft || !editor || saveRequest.current) return
     const prepared = prepareResumeForSubmission(draft)
     if (!prepared.document) {
       showDraftIssue(prepared.issue)
       return
     }
+    const request = Symbol('save')
+    const revision = editRevision.current
+    saveRequest.current = request
     setSaveStatus('saving')
     setError(null)
     try {
@@ -470,45 +557,59 @@ export default function ResumeEditorPage() {
         editor.version,
         editor.presentation,
       )
-      setEditor(saved)
-      if (saved.document) setDraft(saved.document)
-      setDecisions(saved.decisions)
-      if (saved.document) {
-        setSavedSignature(signature(saved.document, saved.decisions, saved.presentation))
+      if (saveRequest.current !== request) return
+      if (!saved.document) throw new Error('The saved resume could not be confirmed. Your edits are still available.')
+      const hasNewerEdits = editRevision.current !== revision
+      setEditor((current) => hasNewerEdits && current ? { ...saved, presentation: current.presentation } : saved)
+      if (!hasNewerEdits) {
+        setDraft(saved.document)
+        setDecisions(saved.decisions)
       }
+      setSavedSignature(signature(saved.document, saved.decisions, saved.presentation))
       setSaveStatus('saved')
-      setDownloaded(false)
+      setDownloaded(null)
     } catch (caught) {
+      if (saveRequest.current !== request) return
       setError(caught instanceof Error ? caught.message : 'Could not save the resume.')
-      setSaveStatus('idle')
+      setSaveStatus('error')
+    } finally {
+      if (saveRequest.current === request) saveRequest.current = null
     }
   }
 
   async function download() {
-    if (!draft || downloading) return
+    if (!draft || downloadRequest.current) return
     if (!guestMode && !id) return
     const prepared = prepareResumeForSubmission(draft)
     if (!prepared.document) {
       showDraftIssue(prepared.issue)
       return
     }
+    const request = Symbol('download')
+    const revision = editRevision.current
+    downloadRequest.current = request
     setError(null)
     setDownloading(true)
     try {
       const result = guestMode
         ? await downloadGuestResumePdf(prepared.document, editor?.presentation)
         : await (standalone ? downloadManualResumePdf : downloadResumePdf)(id as string, prepared.document, decisions, editor?.presentation)
+      if (downloadRequest.current !== request) return
       const url = URL.createObjectURL(result.blob)
       const anchor = document.createElement('a')
       anchor.href = url
       anchor.download = result.filename ?? safeLocalFilename(prepared.document.contact.full_name)
       anchor.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 0)
-      setDownloaded(true)
+      setDownloaded(editRevision.current === revision ? 'current' : 'earlier')
     } catch (caught) {
+      if (downloadRequest.current !== request) return
       setError(caught instanceof Error ? caught.message : 'Could not download the PDF.')
     } finally {
-      setDownloading(false)
+      if (downloadRequest.current === request) {
+        downloadRequest.current = null
+        setDownloading(false)
+      }
     }
   }
 
@@ -534,8 +635,7 @@ export default function ResumeEditorPage() {
   }
 
   function editGuidanceSection(section: EditorTab) {
-    setActiveTab(section)
-    setMobileView('edit')
+    selectSection(section)
     setTailoringOpen(false)
   }
 
@@ -560,8 +660,7 @@ export default function ResumeEditorPage() {
   }
 
   function editReviewSection(section: EditorTab) {
-    setActiveTab(section)
-    setMobileView('edit')
+    selectSection(section)
     setReviewOpen(false)
   }
 
@@ -596,14 +695,26 @@ export default function ResumeEditorPage() {
     setActiveTab(issue.section)
     setMobileView('edit')
     setError(issue.message)
-    setSaveStatus('idle')
+    setSaveStatus((current) => current === 'saving' ? current : 'idle')
   }
 
   function changeDraft(next: StructuredResume) {
+    editRevision.current += 1
     setDraft(synchronizeResumeSectionOrder(next))
     setError(null)
-    setSaveStatus('idle')
-    setDownloaded(false)
+    setSaveStatus((current) => current === 'saving' ? current : 'idle')
+    setDownloaded(null)
+  }
+
+  function selectSection(section: EditorTab) {
+    setActiveTab(section)
+    setMobileView('edit')
+    setFocusTarget('edit')
+  }
+
+  function reviewPreview() {
+    setMobileView('preview')
+    setFocusTarget('preview')
   }
 
   function changeTemplate(templateId: ResumePresentation['template_id']) {
@@ -612,14 +723,19 @@ export default function ResumeEditorPage() {
   }
 
   function changePresentation(presentation: ResumePresentation) {
+    editRevision.current += 1
     setEditor((current) => current ? { ...current, presentation } : current)
     setError(null)
-    setSaveStatus('idle')
-    setDownloaded(false)
+    setSaveStatus((current) => current === 'saving' ? current : 'idle')
+    setDownloaded(null)
   }
 
   async function enableFlexibleEditing() {
     if (!editor?.resume_id || upgradeStatus === 'upgrading') return
+    if (dirty || saveRequest.current) {
+      setError('Save your changes before enabling flexible editing.')
+      return
+    }
     setUpgradeStatus('upgrading')
     setError(null)
     try {
@@ -639,73 +755,80 @@ export default function ResumeEditorPage() {
   }
 
   return (
-    <div className="grid gap-5">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
-        <div>
-          <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="text-sm font-medium text-brand-700">
-            {guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
-          </Link>
-          <h1 className="mt-2 text-2xl font-bold text-slate-900">{draft.contact.full_name}&apos;s resume</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {guestMode
-              ? 'Add your information, review the PDF, then download it.'
-              : standalone
-                ? 'Add your information, review the PDF, then save or download.'
-                : 'Review every claim and the PDF before saving or downloading.'}
-          </p>
+    <div className="editor-workspace grid min-w-0 gap-5">
+      <header className="grid gap-4 border-b border-slate-200 pb-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="journey-btn-quiet -ml-2">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              {guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
+            </Link>
+            <h1 className="journey-title">{draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'}</h1>
+            <p className="journey-copy mt-1">
+              {guestMode
+                ? 'Add your information, review the PDF, then download it.'
+                : standalone
+                  ? 'Add your information, review the PDF, then save or download.'
+                  : 'Review every claim and the PDF before saving or downloading.'}
+            </p>
+            <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`mt-3 inline-flex rounded-full border px-3 py-1 text-sm font-medium ${saveStatus === 'error' ? 'border-rose-200 bg-rose-50 text-rose-800' : !dirty && !guestMode ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-600'}`}>
+              {saveMessage}
+            </p>
+          </div>
+          <div role="group" aria-label="Save and download" className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+            <button type="button" onClick={() => requireAuthForAction('save', () => { void save() })} disabled={!dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'} className="journey-btn-secondary">
+              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
+            </button>
+            <button type="button" onClick={() => void download()} disabled={downloading || upgradeStatus === 'upgrading'} aria-busy={downloading} className="journey-btn-primary">
+              {downloading ? (
+                <>
+                  <LoaderCircle className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  Downloading...
+                </>
+              ) : (
+                'Download PDF'
+              )}
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {!guestMode && <span className="text-sm text-slate-500">{dirty ? 'Unsaved changes' : saveStatus === 'saved' ? 'Saved' : 'No unsaved changes'}</span>}
-          <button type="button" onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">
+        <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-slate-100/70 px-3 py-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Resume tools</span>
+          <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))} className="journey-btn-quiet no-underline">
             {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {guidance ? 'View ATS guidance' : 'Tailor to a job'}
           </button>
-          <button type="button" onClick={() => requireAuthForAction('review', () => { setReviewOpen(true); if (!review) void reviewResume() })} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
+          <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('review', () => { setReviewOpen(true); if (!review) void reviewResume() })} className="journey-btn-quiet no-underline">
             {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} Review my resume
           </button>
           {status?.cover_letter_available && (
-            <button type="button" onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">
-              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} Cover letter
+            <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} title={editor.cover_letter ? 'View your saved cover letter' : undefined} className="journey-btn-quiet no-underline">
+              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+              {editor.cover_letter && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+              {editor.cover_letter ? 'Saved cover letter' : 'Cover letter'}
             </button>
           )}
-          {status?.cover_letter_available && editor?.cover_letter && (
-            <button type="button" onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} title="View your saved cover letter" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-400 bg-white px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Saved cover letter
-            </button>
-          )}
-          <button type="button" onClick={() => requireAuthForAction('save', () => { void save() })} disabled={!dirty || saveStatus === 'saving'} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
-            {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
-          </button>
-          <button type="button" onClick={() => void download()} disabled={downloading} aria-busy={downloading} className="btn-primary min-h-11 px-4 py-2 text-sm">
-            {downloading ? (
-              <>
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />
-                Downloading...
-              </>
-            ) : (
-              'Download PDF'
-            )}
-          </button>
         </div>
       </header>
 
       {guestMode && !user && (
-        <div className="border-y border-brand-200 bg-brand-50 px-4 py-3 text-sm leading-6 text-brand-900">
-          This resume is not saved. Sign in to keep it, tailor it to a job description, or generate a cover letter.
+        <div className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm leading-6 text-brand-900" role="note">
+          Keep this page open until you save or download your resume. Downloading is free; sign in to save a copy to your account.
         </div>
       )}
 
-      {status?.flexible_resume_builder_available && draft.schema_version === '1' && (
-        <section className="border-y border-brand-200 bg-brand-50 px-4 py-4 sm:flex sm:items-center sm:justify-between sm:gap-5">
+      {status?.flexible_resume_builder_available && draft.schema_version === '1' && editor.resume_id && (
+        <section className="rounded-xl border border-brand-200 bg-brand-50 p-4 sm:flex sm:items-center sm:justify-between sm:gap-5">
           <div>
-            <h2 className="font-semibold text-slate-900">Flexible resume editing</h2>
-            <p className="mt-1 text-sm leading-6 text-slate-700">
+            <h2 className="journey-subheading">Flexible resume editing</h2>
+            <p className="journey-copy mt-1">
               Enable custom sections, section visibility, and richer project and education fields. Your content is preserved and the resume moves to the Classic layout.
             </p>
+            {dirty && <p id="editor-upgrade-help" className="journey-copy mt-2 font-medium">Save your changes before enabling flexible editing.</p>}
           </div>
           <button
             type="button"
-            className="mt-3 min-h-11 shrink-0 rounded-lg border border-brand-300 bg-white px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-60 sm:mt-0"
-            disabled={upgradeStatus === 'upgrading'}
+            className="journey-btn-secondary mt-3 shrink-0 sm:mt-0"
+            disabled={dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'}
+            aria-describedby={dirty ? 'editor-upgrade-help' : undefined}
             onClick={() => void enableFlexibleEditing()}
           >
             {upgradeStatus === 'upgrading' ? 'Enabling...' : 'Enable flexible editing'}
@@ -713,11 +836,16 @@ export default function ResumeEditorPage() {
         </section>
       )}
 
-      {error && <p className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{error}</p>}
-      {downloaded && dirty && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-800" role="alert">{error}</p>}
+      {downloaded === 'earlier' && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+          An earlier version was downloaded. Download again to include your latest changes.
+        </p>
+      )}
+      {downloaded === 'current' && dirty && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           <span>PDF downloaded. Save this version to your account?</span>
-          <button type="button" onClick={() => requireAuthForAction('save', () => { void save() })} className="font-semibold underline">Save this version</button>
+          <button type="button" disabled={saveStatus === 'saving'} onClick={() => requireAuthForAction('save', () => { void save() })} className="journey-btn-quiet">Save this version</button>
         </div>
       )}
       {tailoringOpen && (
@@ -751,15 +879,19 @@ export default function ResumeEditorPage() {
         />
       )}
 
-      <div className="flex gap-1 border-b border-slate-200 min-[1080px]:hidden" role="tablist" aria-label="Editor view">
-        {(['edit', 'preview'] as const).map((view) => <button key={view} type="button" role="tab" aria-selected={mobileView === view} onClick={() => setMobileView(view)} className={`min-h-11 flex-1 px-4 py-2 text-sm font-semibold capitalize ${mobileView === view ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500'}`}>{view}</button>)}
+      <div className="editor-view-switch" role="group" aria-label="Editor view">
+        {(['edit', 'preview'] as const).map((view) => (
+          <button key={view} type="button" aria-pressed={mobileView === view} aria-controls={`resume-${view}-pane`} onClick={() => setMobileView(view)} className="journey-tab flex-1">
+            {view === 'edit' ? 'Edit resume' : 'PDF preview'}
+          </button>
+        ))}
       </div>
 
-      <div data-testid="resume-editor-columns" className="grid min-w-0 gap-5 min-[1080px]:grid-cols-[minmax(30rem,0.9fr)_minmax(34rem,1.1fr)]">
-        <div data-testid="resume-preview-pane" className={`${mobileView === 'preview' ? 'block' : 'hidden'} min-w-0 min-[1080px]:block`}>
+      <div data-testid="resume-editor-columns" className="editor-layout">
+        <div id="resume-preview-pane" ref={previewPaneRef} role="group" aria-label="PDF preview pane" tabIndex={-1} data-testid="resume-preview-pane" data-active={mobileView === 'preview'} className="editor-preview-pane journey-focus-target scroll-mt-24 rounded-2xl">
           <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
         </div>
-        <section data-testid="resume-edit-pane" className={`${mobileView === 'edit' ? 'grid' : 'hidden'} min-w-0 content-start gap-5 min-[1080px]:grid`}>
+        <fieldset id="resume-edit-pane" disabled={upgradeStatus === 'upgrading'} aria-busy={upgradeStatus === 'upgrading'} data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
           {templateGalleryEnabled && editor.presentation && (
             <ResumeDesignPanel
               presentation={editor.presentation}
@@ -768,11 +900,11 @@ export default function ResumeEditorPage() {
               onChange={changePresentation}
             />
           )}
-          <div className="flex items-center justify-between gap-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <span className="font-semibold text-slate-900">Guided resume setup</span>
-            <span className="text-slate-500">Step {activeTabIndex + 1} of {tabs.length}</span>
+            <span className="text-slate-600">Step {activeTabIndex + 1} of {tabs.length}</span>
           </div>
-          <nav className="flex overflow-x-auto border-b border-slate-200 bg-white" aria-label="Resume sections">
+          <nav className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1" aria-label="Resume sections">
             {tabs.map((tab) => {
               const suggestionCount = tab.id === 'sections' ? 0 : sectionSuggestionCounts[tab.id] ?? 0
               return (
@@ -781,8 +913,9 @@ export default function ResumeEditorPage() {
                   type="button"
                   aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
                   title={suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm font-medium ${activeTab === tab.id ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500 hover:text-slate-800'}`}
+                  aria-current={activeTab === tab.id ? 'step' : undefined}
+                  onClick={() => selectSection(tab.id)}
+                  className="journey-tab"
                 >
                   <span>{tab.label}</span>
                   {suggestionCount > 0 && (
@@ -792,12 +925,12 @@ export default function ResumeEditorPage() {
               )
             })}
           </nav>
-          <div className="grid gap-6 border border-slate-200 bg-white p-5 sm:p-6">
+          <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid min-w-0 scroll-mt-24 gap-6">
             <div className="border-b border-slate-200 pb-5">
-              <p className="text-sm leading-6 text-slate-700">{SECTION_GUIDANCE[activeTab].description}</p>
+              <p className="journey-copy">{SECTION_GUIDANCE[activeTab].description}</p>
               <details className="mt-3 text-sm">
-                <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-brand-700">What should I include?</summary>
-                <p className="mt-2 leading-6 text-slate-600">{SECTION_GUIDANCE[activeTab].example}</p>
+                <summary className="journey-btn-quiet -ml-2 cursor-pointer">What should I include?</summary>
+                <p className="journey-copy mt-2">{SECTION_GUIDANCE[activeTab].example}</p>
               </details>
             </div>
             {activeTab === 'sections' ? (
@@ -807,17 +940,17 @@ export default function ResumeEditorPage() {
             )}
             {activeTab === 'summary' && draft.schema_version === '1' && (
               <details className="border-t border-slate-200 pt-5">
-                <summary className="cursor-pointer text-sm font-semibold text-brand-700">Arrange PDF sections</summary>
+                <summary className="journey-btn-quiet -ml-2 cursor-pointer">Arrange PDF sections</summary>
                 <p className="mt-2 text-sm leading-6 text-slate-600">Optional. Keep the most relevant evidence near the top of the finished resume.</p>
                 <ol className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
                   {draft.section_order.map((section, index) => (
                     <li key={section} className="flex min-h-12 items-center gap-3 py-2">
                       <span className="w-6 text-sm text-slate-400">{index + 1}</span>
                       <span className="min-w-0 flex-1 text-sm font-medium text-slate-800">{sectionLabel(section)}</span>
-                      <button type="button" aria-label={`Move ${sectionLabel(section)} earlier`} title="Move earlier" className="grid h-11 w-11 place-items-center text-slate-600 disabled:opacity-30" disabled={index === 0} onClick={() => changeDraft(moveSection(draft, section, -1))}>
+                      <button type="button" aria-label={`Move ${sectionLabel(section)} earlier`} title="Move earlier" className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline" disabled={index === 0} onClick={() => changeDraft(moveSection(draft, section, -1))}>
                         <ArrowUp className="h-4 w-4" aria-hidden="true" />
                       </button>
-                      <button type="button" aria-label={`Move ${sectionLabel(section)} later`} title="Move later" className="grid h-11 w-11 place-items-center text-slate-600 disabled:opacity-30" disabled={index === draft.section_order.length - 1} onClick={() => changeDraft(moveSection(draft, section, 1))}>
+                      <button type="button" aria-label={`Move ${sectionLabel(section)} later`} title="Move later" className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline" disabled={index === draft.section_order.length - 1} onClick={() => changeDraft(moveSection(draft, section, 1))}>
                         <ArrowDown className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </li>
@@ -825,27 +958,56 @@ export default function ResumeEditorPage() {
                 </ol>
               </details>
             )}
-            <div className="flex items-center justify-between gap-4 border-t border-slate-200 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
               {previousTab ? (
-                <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-700 hover:text-slate-900" onClick={() => setActiveTab(previousTab.id)}>
+                <button type="button" className="journey-btn-quiet" onClick={() => selectSection(previousTab.id)}>
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {previousTab.label}
                 </button>
               ) : <span />}
               {nextTab ? (
-                <button type="button" className="btn-primary inline-flex min-h-11 items-center gap-2 px-4 py-2 text-sm" onClick={() => setActiveTab(nextTab.id)}>
+                <button type="button" className="journey-btn-secondary" onClick={() => selectSection(nextTab.id)}>
                   Next: {nextTab.label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               ) : (
-                <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800" onClick={() => setMobileView('preview')}>
+                <button type="button" className="journey-btn-secondary" onClick={reviewPreview}>
                   Review PDF <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
             </div>
           </div>
-        </section>
+        </fieldset>
       </div>
     </div>
   )
+}
+
+function pendingHandoffMatches(pathname: string): boolean {
+  const storedPath = sessionStorage.getItem('resumeEditor_pendingPath')
+  return !storedPath || storedPath === pathname
+}
+
+function readPendingEditorDraft(pathname: string) {
+  if (!hasPendingEditorHandoff(pathname)) return null
+  const value = sessionStorage.getItem('resumeEditor_pendingDraft')
+  if (!value) return null
+  const restored = synchronizeResumeSectionOrder(JSON.parse(value) as StructuredResume)
+  prepareResumeForPreview(restored)
+  const decisionsValue = sessionStorage.getItem('resumeEditor_pendingDecisions')
+  const restoredDecisions = decisionsValue ? JSON.parse(decisionsValue) as ResumeProposalDecision[] : []
+  if (!Array.isArray(restoredDecisions)) throw new TypeError('Invalid resume decisions.')
+  return { document: restored, decisions: restoredDecisions }
+}
+
+function hasPendingEditorHandoff(pathname: string): boolean {
+  return pendingHandoffMatches(pathname)
+    && Boolean(sessionStorage.getItem('resumeEditor_pendingAction'))
+    && Boolean(sessionStorage.getItem('resumeEditor_pendingDraft'))
+}
+
+function clearPendingEditorHandoff() {
+  for (const key of ['resumeEditor_pendingDraft', 'resumeEditor_pendingDecisions', 'resumeEditor_pendingAction', 'resumeEditor_pendingPath']) {
+    sessionStorage.removeItem(key)
+  }
 }
 
 function signature(

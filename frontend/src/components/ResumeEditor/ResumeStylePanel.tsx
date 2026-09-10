@@ -161,8 +161,8 @@ function SelectField({
 }) {
   return (
     <label>
-      <span className="label">{label}</span>
-      <select className="input min-h-11" value={value} onChange={(event) => onChange(event.target.value)}>
+      <span className="journey-label">{label}</span>
+      <select className="journey-input" value={value} onChange={(event) => onChange(event.target.value)}>
         {options.map(([optionValue, optionLabel]) => (
           <option key={optionValue} value={optionValue}>{optionLabel}</option>
         ))}

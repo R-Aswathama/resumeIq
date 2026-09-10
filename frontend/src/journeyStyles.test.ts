@@ -22,6 +22,7 @@ beforeAll(async () => {
     'journey-title', 'journey-heading', 'journey-subheading', 'journey-copy', 'journey-label',
     'journey-metric-label', 'journey-panel', 'journey-metrics', 'journey-metric-pair',
     'btn-primary', 'input', 'label', 'border-brand-200', 'text-brand-800', 'text-brand-900',
+    'editor-workspace', 'editor-view-switch', 'editor-layout', 'editor-preview-pane', 'editor-edit-pane',
   ]
   const sourcePath = new URL('./index.css', import.meta.url)
   const result = await postcss([
@@ -81,6 +82,7 @@ describe('Analysis and report visual foundations', () => {
   it('uses the same active treatment for report tabs and input-mode controls', () => {
     expect(declarations('.journey-tab')['min-height']).toBe('2.75rem')
     expect(declarations('.journey-tab[aria-selected=true]')).toEqual(declarations('.journey-tab[aria-pressed=true]'))
+    expect(declarations('.journey-tab[aria-selected=true]')).toEqual(declarations('.journey-tab[aria-current=step]'))
     expect(declarations('.journey-tab[aria-selected=true]')['border-color']).toContain('79 70 229')
   })
 
@@ -111,7 +113,7 @@ describe('Analysis and report visual foundations', () => {
     expect(declarations('.journey-panel', '(min-width: 640px)').padding).toBe('1.5rem')
   })
 
-  it('respects reduced motion for controls without changing legacy editor styles', () => {
+  it('respects reduced motion for controls without changing legacy control rules', () => {
     expect(declarations('.journey-btn-primary', '(prefers-reduced-motion: reduce)')['transition-property']).toBe('none')
     expect(declarations('.journey-input', '(prefers-reduced-motion: reduce)')['transition-property']).toBe('none')
     expect(declarations('.btn-primary')['padding-top']).toBe('0.75rem')
@@ -123,5 +125,15 @@ describe('Analysis and report visual foundations', () => {
   it('lets metric pairs reflow using text-relative widths rather than fixed viewport columns', () => {
     expect(declarations('.journey-metrics')['grid-template-columns']).toBe('repeat(auto-fit, minmax(min(100%, 34rem), 1fr))')
     expect(declarations('.journey-metric-pair')['grid-template-columns']).toBe('repeat(auto-fit, minmax(min(100%, 16rem), 1fr))')
+  })
+
+  it('switches editor panes only when their container has enough text-relative space', () => {
+    expect(declarations('.editor-workspace')['container-type']).toBe('inline-size')
+    expect(declarations('.editor-workspace')['container-name']).toBe('resume-editor')
+    expect(declarations('.editor-preview-pane[data-active=false]').display).toBe('none')
+    expect(declarations('.editor-edit-pane[data-active=false]').display).toBe('none')
+    const queries: string[] = []
+    stylesheet.walkAtRules('container', (rule) => { queries.push(rule.params) })
+    expect(queries).toContain('resume-editor (min-width: 65.25em)')
   })
 })
