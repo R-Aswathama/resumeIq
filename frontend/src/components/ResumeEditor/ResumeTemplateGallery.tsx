@@ -1,4 +1,5 @@
-import { Check } from 'lucide-react'
+import { Check, ExternalLink } from 'lucide-react'
+import { useState } from 'react'
 import type { ResumeTemplateId } from '../../types'
 import { RESUME_DESIGN_PRESETS } from './resumeDesignPresets'
 
@@ -11,6 +12,8 @@ export default function ResumeTemplateGallery({
   onSelect: (templateId: ResumeTemplateId) => void
   embedded?: boolean
 }) {
+  const [failedImages, setFailedImages] = useState<Partial<Record<ResumeTemplateId, boolean>>>({})
+
   return (
     <fieldset className={`min-w-0 ${embedded ? '' : 'border-y border-slate-200 py-4'}`}>
       <legend className="px-1 text-sm font-semibold text-slate-900">Layout preset</legend>
@@ -19,43 +22,56 @@ export default function ResumeTemplateGallery({
         {Object.values(RESUME_DESIGN_PRESETS).map((option) => {
           const active = option.id === selected
           return (
-            <button
-              key={option.id}
-              type="button"
-              aria-label={`${option.name} layout preset`}
-              aria-pressed={active}
-              onClick={() => onSelect(option.id)}
-              className="journey-tab grid min-h-24 min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] whitespace-normal px-3 py-3 text-left"
-            >
-              <TemplatePreview templateId={option.id} />
-              <span className="min-w-0">
-                <span className="flex items-center gap-1 text-sm font-semibold text-slate-900">
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{option.name}</span>
-                  {active && <Check className="ml-auto h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />}
+            <div key={option.id} className="grid min-w-0 content-start gap-1">
+              <button
+                type="button"
+                aria-label={`${option.name} layout preset`}
+                aria-pressed={active}
+                onClick={() => onSelect(option.id)}
+                className="journey-tab grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-3 whitespace-normal p-3 text-left"
+              >
+                <span className="grid aspect-[17/22] w-full min-w-0 place-items-center overflow-hidden border border-slate-200 bg-white shadow-sm">
+                  {failedImages[option.id] ? (
+                    <span role="alert" className="p-3 text-sm font-normal leading-5 text-rose-700">
+                      {option.name} sample image unavailable. You can still select the layout or open its sample PDF.
+                    </span>
+                  ) : (
+                    <img
+                      src={option.previewImage}
+                      alt={`${option.name} layout with example resume content`}
+                      width={816}
+                      height={1056}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-auto w-full"
+                      onError={() => setFailedImages((current) => ({ ...current, [option.id]: true }))}
+                    />
+                  )}
                 </span>
-                <span className="mt-1 block text-xs font-normal leading-5 text-slate-600">{option.description}</span>
-              </span>
-            </button>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1 text-sm font-semibold text-slate-900">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{option.name}</span>
+                    {active && <Check className="ml-auto h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />}
+                  </span>
+                  <span className="mt-1 block text-xs font-normal leading-5 text-slate-600">{option.description}</span>
+                </span>
+              </button>
+              <a
+                href={option.previewPdf}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`View ${option.name} sample PDF in a new tab`}
+                className="journey-btn-quiet text-xs"
+              >
+                View sample PDF <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </a>
+            </div>
           )
         })}
       </div>
+      <p className="journey-copy mt-2">
+        First-page samples use the same example resume and layout defaults. Your PDF uses your own content and selected overrides.
+      </p>
     </fieldset>
-  )
-}
-
-function TemplatePreview({ templateId }: { templateId: ResumeTemplateId }) {
-  const condensed = templateId === 'compact'
-  const bold = templateId === 'student'
-  return (
-    <span className="block h-14 w-10 border border-slate-300 bg-white p-1 shadow-sm" aria-hidden="true">
-      <span className={`mx-auto block bg-slate-700 ${condensed ? 'h-0.5 w-5' : 'h-1 w-6'}`} />
-      <span className={`mx-auto mt-1 block bg-slate-300 ${condensed ? 'h-px w-7' : 'h-0.5 w-6'}`} />
-      <span className={`block bg-brand-600 ${bold ? 'mt-1.5 h-1 w-7' : condensed ? 'mt-1 h-px w-7' : 'mt-1.5 h-px w-7'}`} />
-      <span className={`${condensed ? 'mt-1' : 'mt-1.5'} block h-px w-full bg-slate-300`} />
-      <span className="mt-1 block h-px w-7 bg-slate-300" />
-      <span className={`block bg-brand-600 ${bold ? 'mt-2 h-1 w-5' : condensed ? 'mt-1 h-px w-6' : 'mt-1.5 h-px w-6'}`} />
-      <span className={`${condensed ? 'mt-1' : 'mt-1.5'} block h-px w-full bg-slate-300`} />
-      {condensed && <span className="mt-1 block h-px w-7 bg-slate-300" />}
-    </span>
   )
 }

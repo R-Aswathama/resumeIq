@@ -133,4 +133,21 @@ describe('Resume design workflow clarity', () => {
     expect(toggles[0]).toHaveAttribute('aria-expanded', 'true')
     expect(toggles[1]).toHaveAttribute('aria-expanded', 'false')
   })
+
+  it('exposes the design-only undo action without changing save or close behavior', () => {
+    const undo = vi.fn()
+    const props = {
+      presentation: defaultPresentation, stylePanelEnabled: true,
+      onChange: vi.fn(), onSelectLayout: vi.fn(), onUndo: undo,
+    }
+    const view = render(<ResumeDesignPanel {...props} canUndo={false} />)
+    expandDesign()
+    const action = screen.getByRole('button', { name: 'Undo design change' })
+    expect(action).toBeDisabled()
+    view.rerender(<ResumeDesignPanel {...props} canUndo />)
+    fireEvent.click(action)
+    expect(undo).toHaveBeenCalledOnce()
+    expect(props.onChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeVisible()
+  })
 })

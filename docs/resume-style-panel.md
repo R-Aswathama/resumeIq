@@ -27,6 +27,44 @@ account** persists them. Both closing controls use **Close**, never Done or
 Apply. Closing does not save or discard changes, and the bottom Close button
 returns keyboard focus to the design toggle.
 
+### Preset Samples
+
+Preset cards use first-page images generated from the actual immutable LaTeX
+templates, not schematic line drawings. All three use the same synthetic resume
+and default styling. **View sample PDF** opens the complete example in a new tab
+without selecting a layout or changing the user's draft. The actual editor PDF
+continues to use the user's content and current overrides.
+
+Images reserve their dimensions, load lazily, and are imported through Vite for
+content-hashed asset URLs. If a sample image cannot load, the card explains the
+failure while keeping layout selection and the separate sample PDF available.
+
+To regenerate the checked-in assets, use Tectonic 0.15.0 with the template
+packages already cached, plus Poppler's `pdftoppm`:
+
+```bash
+cd renderer
+python scripts/generate_template_previews.py
+```
+
+The generator writes PDFs, 816 x 1056 PNGs, and a provenance manifest under
+`frontend/src/assets/resume-presets/`. Tests compare the fixture and generated
+LaTeX hashes with current sources, check image dimensions and size, and verify
+the sample PDFs retain selectable text. Regenerate assets whenever the sample
+fixture or template output changes. No real candidate data is included.
+
+### Undo Design Changes
+
+**Undo design change** restores the previous distinct layout/style configuration
+for the current editor. It also supports undoing **Restore layout defaults**.
+It never rewinds resume text, suggestions, or section content.
+
+Undo is one step, not a full history or redo stack. Selecting an already-active
+setting does not replace the undo snapshot. Closing Design or saving the resume
+does not discard that snapshot, but changing resumes/accounts or reloading does.
+Undoing after a save makes the restored design an unsaved change. Undoing while
+a save is pending follows the editor's existing newer-edit protection.
+
 New customizations
 use `style_revision: "style-v2"` and store only explicitly selected overrides.
 Every unset control displays **Layout default**, rather than the old inactive

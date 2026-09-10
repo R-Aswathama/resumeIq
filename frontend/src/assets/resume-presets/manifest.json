@@ -1,0 +1,32 @@
+{
+  "fixture_sha256": "567b9c9aff3ba6b03bfc3de16b116870ec85882f2c522814b97b7dbd9858837e",
+  "templates": {
+    "compact": {
+      "height": 1056,
+      "image_sha256": "83193a7fbc3cb084edf303a0d1d8e9f70ffddced1bc8808e648254db8e7c62f3",
+      "latex_sha256": "d08f8c48d2e4f94a0c030421104d9f0273fdeec2bcbe704b82eef4eac0e3bd36",
+      "pages": 1,
+      "pdf_sha256": "ba1819f4c396520333683ba72c2013537dd62a9680aa98cbd2fad59ce229e8c3",
+      "template_version": "compact-v1",
+      "width": 816
+    },
+    "professional": {
+      "height": 1056,
+      "image_sha256": "02754b50c8535e1b20a997a34b6f44aa3640b81cd0990c21335ff470726d9af3",
+      "latex_sha256": "cf921ae55ea74984539910496a2169bb37d1b252c40f99bfeb3a2b939037c222",
+      "pages": 1,
+      "pdf_sha256": "8f0aa50eacde13e79e637ec70ad4839488bb99492fc99ca1c7dbe6d7f3b1bf1c",
+      "template_version": "standard-v2",
+      "width": 816
+    },
+    "student": {
+      "height": 1056,
+      "image_sha256": "14dad1ce9de696c5352ba3897ed54577a4d144037f60fd5d4987167e9aa19911",
+      "latex_sha256": "ce250e39054db8c5e1a0e7d0e761fc7f69e5436b9bc8e3b3bfbcc1a72e3c5265",
+      "pages": 1,
+      "pdf_sha256": "8946c62972231e2d89be3c1a92701dcef46ad3860ba08449c90e9447999bc599",
+      "template_version": "student-v1",
+      "width": 816
+    }
+  }
+}

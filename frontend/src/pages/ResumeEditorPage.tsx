@@ -108,6 +108,7 @@ export default function ResumeEditorPage() {
   const [draft, setDraft] = useState<StructuredResume | null>(null)
   const [decisions, setDecisions] = useState<ResumeProposalDecision[]>([])
   const [savedSignature, setSavedSignature] = useState('')
+  const [previousPresentation, setPreviousPresentation] = useState<ResumePresentation | null>(null)
   const [activeTab, setActiveTab] = useState<EditorTab>('contact')
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit')
   const [focusTarget, setFocusTarget] = useState<'edit' | 'preview' | null>(null)
@@ -155,6 +156,7 @@ export default function ResumeEditorPage() {
   } | null>(null)
 
   useEffect(() => {
+    setPreviousPresentation(null)
     let active = true
     const deactivate = () => {
       active = false
@@ -722,12 +724,21 @@ export default function ResumeEditorPage() {
     changePresentation({ ...editor.presentation, template_id: templateId })
   }
 
-  function changePresentation(presentation: ResumePresentation) {
+  function changePresentation(presentation: ResumePresentation, rememberPrevious = true) {
+    if (!editor?.presentation) return
+    if (JSON.stringify(canonicalize(presentation)) === JSON.stringify(canonicalize(editor.presentation))) return
+    if (rememberPrevious) setPreviousPresentation(structuredClone(editor.presentation))
     editRevision.current += 1
     setEditor((current) => current ? { ...current, presentation } : current)
     setError(null)
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
     setDownloaded(null)
+  }
+
+  function undoDesignChange() {
+    if (!previousPresentation) return
+    changePresentation(previousPresentation, false)
+    setPreviousPresentation(null)
   }
 
   async function enableFlexibleEditing() {
@@ -740,6 +751,7 @@ export default function ResumeEditorPage() {
     setError(null)
     try {
       const upgraded = await upgradeResumeToFlexible(editor.resume_id, editor.version)
+      setPreviousPresentation(null)
       setEditor(upgraded)
       if (upgraded.document) {
         setDraft(upgraded.document)
@@ -898,6 +910,8 @@ export default function ResumeEditorPage() {
               stylePanelEnabled={stylePanelEnabled}
               onSelectLayout={changeTemplate}
               onChange={changePresentation}
+              canUndo={previousPresentation !== null}
+              onUndo={undoDesignChange}
             />
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">

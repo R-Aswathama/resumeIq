@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
 import type { ResumeEditorDocument, ResumePdfResult, ResumePresentation, StructuredResume } from '../types'
@@ -1062,6 +1062,130 @@ describe('ResumeEditorPage', () => {
       expect(screen.getByLabelText(label)).toHaveValue('default')
     }
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
+  })
+
+  describe('design undo', () => {
+    let loaded: ResumeEditorDocument
+
+    beforeEach(() => {
+      auth.status.flexible_resume_builder_available = true
+      auth.status.resume_template_gallery_available = true
+      auth.status.resume_style_panel_available = true
+      const resume = flexibleDocument()
+      loaded = editor({
+        resume_id: 'resume-1', report_id: null, template_version: 'standard-v2',
+        presentation: professionalPresentation(), document: resume, source_data: resume,
+      })
+      mocks.getManualResume.mockResolvedValue(loaded)
+    })
+
+    async function openDesign() {
+      renderPage('/resume/resume-1')
+      fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+    }
+
+    it('undoes the last distinct design change once, including after closing the panel', async () => {
+      await openDesign()
+      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
+      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+
+      expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
+      expect(mocks.saveManualResume).not.toHaveBeenCalled()
+    })
+
+    it('does not replace undo history when selecting an already active setting', async () => {
+      await openDesign()
+      fireEvent.click(screen.getByRole('button', { name: 'Classic layout preset' }))
+      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
+      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+
+      expect(screen.getByRole('button', { name: 'Layout default accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
+    })
+
+    it('restores layout and preview without reverting newer resume text', async () => {
+      await openDesign()
+      fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Keep my new name' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+
+      expect(screen.getByRole('button', { name: 'Classic layout preset' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByLabelText('Full name')).toHaveValue('Keep my new name')
+      await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
+        'resume-1', expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Keep my new name' }) }),
+        [], professionalPresentation(), expect.any(AbortSignal),
+      ), { timeout: 2000 })
+    })
+
+    it('can undo a reset without converting an existing style-v1 design', async () => {
+      const legacy: ResumePresentation = {
+        template_id: 'compact',
+        style_options: { ...DEFAULT_RESUME_STYLE_OPTIONS, style_revision: 'style-v1', font_family: 'source-sans', accent_color: 'navy' },
+      }
+      mocks.getManualResume.mockResolvedValue({ ...loaded, presentation: legacy, template_version: 'compact-style-v1' })
+      await openDesign()
+      fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
+      expect(screen.getByLabelText('Font family')).toHaveValue('default')
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+
+      expect(screen.getByLabelText('Font family')).toHaveValue('source-sans')
+      expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
+      expect(screen.getByText(/keeps its original custom-style version/)).toBeInTheDocument()
+    })
+
+    it('keeps undo safe while saving and uses the latest server version on the next save', async () => {
+      const pending = deferred<ResumeEditorDocument>()
+      const navy: ResumePresentation = { template_id: 'professional', style_options: { style_revision: 'style-v2', accent_color: 'navy' } }
+      mocks.saveManualResume.mockReturnValueOnce(pending.promise)
+      await openDesign()
+      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+      await act(async () => pending.resolve({ ...loaded, presentation: navy, version: 2 }))
+
+      expect(screen.getByRole('button', { name: 'Layout default accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('status', { name: 'Resume save status' })).toHaveTextContent('Unsaved changes')
+      mocks.saveManualResume.mockResolvedValueOnce({ ...loaded, version: 3 })
+      fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+      await waitFor(() => expect(mocks.saveManualResume).toHaveBeenLastCalledWith(
+        'resume-1', expect.any(Object), [], 2, professionalPresentation(),
+      ))
+    })
+
+    it('does not carry undo history to another resume', async () => {
+      mocks.getManualResume.mockImplementation(async (id: string) => ({ ...loaded, resume_id: id }))
+      const router = createMemoryRouter(
+        [{ path: '/resume/:id', element: <ResumeEditorPage /> }],
+        { initialEntries: ['/resume/resume-1'] },
+      )
+      render(<RouterProvider router={router} />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeEnabled()
+      await act(async () => { await router.navigate('/resume/resume-2') })
+      fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+
+      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Layout default accent' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('clears undo history when the active account changes', async () => {
+      await openDesign()
+      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      auth.user = { id: 'user-2', email: 'other@example.com', display_name: 'Other user' }
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Trigger account refresh' } })
+      await waitFor(() => expect(mocks.getManualResume).toHaveBeenCalledTimes(2))
+      fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
+    })
   })
 
   it('resets a customized presentation to the immutable layout default', async () => {

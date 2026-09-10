@@ -1,4 +1,4 @@
-import { ChevronDown, Palette } from 'lucide-react'
+import { ChevronDown, Palette, Undo2 } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import type { ResumePresentation } from '../../types'
 import ResumeStylePanel from './ResumeStylePanel'
@@ -29,11 +29,15 @@ export default function ResumeDesignPanel({
   stylePanelEnabled,
   onSelectLayout,
   onChange,
+  canUndo = false,
+  onUndo,
 }: {
   presentation: ResumePresentation
   stylePanelEnabled: boolean
   onSelectLayout: (templateId: ResumePresentation['template_id']) => void
   onChange: (presentation: ResumePresentation) => void
+  canUndo?: boolean
+  onUndo?: () => void
 }) {
   const [open, setOpen] = useState(false)
   const settingsId = useId()
@@ -69,7 +73,21 @@ export default function ResumeDesignPanel({
       <div id={settingsId}>
         {open && (
           <div className="journey-panel grid min-w-0 gap-5 border-t border-slate-200">
-            <p className="journey-copy">Changes update the preview. Save to account to keep them.</p>
+            <div className="grid gap-2">
+              <p className="journey-copy">Changes update the preview. Save to account to keep them.</p>
+              {onUndo && (
+                <button
+                  type="button"
+                  disabled={!canUndo}
+                  onClick={onUndo}
+                  className="journey-btn-secondary justify-self-start"
+                  title="Undo the last layout or style change without changing resume text."
+                >
+                  <Undo2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Undo design change
+                </button>
+              )}
+            </div>
             <ResumeTemplateGallery
               embedded
               selected={presentation.template_id}
