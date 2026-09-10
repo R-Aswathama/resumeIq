@@ -25,6 +25,9 @@ TemplateVersion: TypeAlias = Literal[
     "professional-style-v1",
     "compact-style-v1",
     "student-style-v1",
+    "professional-style-v2",
+    "compact-style-v2",
+    "student-style-v2",
 ]
 TemplateId: TypeAlias = Literal["professional", "compact", "student"]
 StyleRevision: TypeAlias = Literal["style-v1"]
@@ -51,9 +54,25 @@ class ResumeStyleOptions(StrictRendererModel):
         return data
 
 
+class ResumeStyleOverrides(StrictRendererModel):
+    """Omitted or null values inherit from the selected layout."""
+
+    style_revision: Literal["style-v2"]
+    font_family: Literal["lato", "source-sans", "libertinus"] | None = None
+    density: Literal["compact", "balanced", "spacious"] | None = None
+    margin: Literal["narrow", "standard"] | None = None
+    heading_style: Literal["ruled", "clean"] | None = None
+    accent_color: Literal["black", "navy", "teal"] | None = None
+    contact_icons: bool | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_overrides(self, handler):
+        return {key: value for key, value in handler(self).items() if value is not None}
+
+
 class ResumePresentation(StrictRendererModel):
     template_id: TemplateId
-    style_options: ResumeStyleOptions = Field(default_factory=ResumeStyleOptions)
+    style_options: ResumeStyleOptions | ResumeStyleOverrides = Field(default_factory=ResumeStyleOptions)
 
 
 class ResumeSection(str, Enum):
@@ -297,11 +316,18 @@ class RenderRequest(StrictRendererModel):
                 "student": "student-v1",
             }[self.presentation.template_id]
             supported = styles == default_styles
-        else:
+        elif styles.style_revision == "style-v1":
             expected_version = {
                 "professional": "professional-style-v1",
                 "compact": "compact-style-v1",
                 "student": "student-style-v1",
+            }[self.presentation.template_id]
+            supported = True
+        else:
+            expected_version = {
+                "professional": "professional-style-v2",
+                "compact": "compact-style-v2",
+                "student": "student-style-v2",
             }[self.presentation.template_id]
             supported = True
         if not supported or self.template_version != expected_version:

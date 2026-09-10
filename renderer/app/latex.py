@@ -10,6 +10,7 @@ from app.schemas import (
     ResumeSection,
     ResumeSectionType,
     ResumeStyleOptions,
+    ResumeStyleOverrides,
     StructuredResume,
     TemplateVersion,
 )
@@ -29,6 +30,9 @@ PRESENTATION_TEMPLATE_PATHS: dict[tuple[TemplateVersion, str], Path] = {
     ("professional-style-v1", "professional"): TEMPLATE_DIR / "standard-v2.tex",
     ("compact-style-v1", "compact"): TEMPLATE_DIR / "compact-v1.tex",
     ("student-style-v1", "student"): TEMPLATE_DIR / "student-v1.tex",
+    ("professional-style-v2", "professional"): TEMPLATE_DIR / "standard-v2.tex",
+    ("compact-style-v2", "compact"): TEMPLATE_DIR / "compact-v1.tex",
+    ("student-style-v2", "student"): TEMPLATE_DIR / "student-v1.tex",
 }
 
 _FONT_PREAMBLES = {
@@ -152,6 +156,15 @@ def build_latex(
             styled=True,
         )
     )
+    if presentation is not None and isinstance(presentation.style_options, ResumeStyleOverrides):
+        overrides = presentation.style_options
+        preamble = _style_overrides_preamble(overrides, presentation.template_id)
+        if preamble:
+            template = template.replace(
+                r"\begin{document}", preamble + "\n\n" + r"\begin{document}", 1,
+            )
+        if overrides.contact_icons is not None:
+            header = _header(document, contact_icons=overrides.contact_icons)
     if document.schema_version == "2":
         body = _flexible_sections(document)
         return template.replace("%%RESUME_HEADER%%", header).replace("%%RESUME_SECTIONS%%", body)
@@ -195,6 +208,35 @@ def _style_preamble(styles: ResumeStyleOptions, template_id: str) -> str:
             _DENSITY_PREAMBLES[styles.density],
         )
     )
+
+
+def _style_overrides_preamble(styles: ResumeStyleOverrides, template_id: str) -> str:
+    fragments: list[str] = []
+    if styles.font_family is not None:
+        fragments.append(_FONT_PREAMBLES[styles.font_family])
+    if styles.margin is not None:
+        fragments.append(_MARGIN_PREAMBLES[styles.margin])
+    if styles.accent_color is not None:
+        accent = _ACCENT_COLORS[styles.accent_color]
+        fragments.extend((
+            rf"\definecolor{{ResumeAccent}}{{rgb}}{{{accent}}}",
+            r"\hypersetup{colorlinks=true,urlcolor=ResumeAccent,linkcolor=ResumeAccent}",
+        ))
+    if styles.heading_style is not None or styles.accent_color is not None:
+        # Keep each layout's existing heading face and size, even for accent-only edits.
+        face = r"\bfseries" if template_id == "student" else r"\scshape"
+        size = r"\normalsize" if template_id == "compact" else r"\large"
+        color = "ResumeAccent" if styles.accent_color is not None else "black"
+        heading_color = rf"\color{{{color}}}" if styles.accent_color is not None else ""
+        rule = "" if styles.heading_style == "clean" else rf"[\color{{{color}}}\titlerule]"
+        fragments.append("\n".join((
+            r"\titleformat{\section}{",
+            f"  {heading_color}{face}\\raggedright{size}",
+            rf"}}{{}}{{0em}}{{}}{rule}",
+        )))
+    if styles.density is not None:
+        fragments.append(_DENSITY_PREAMBLES[styles.density])
+    return "\n".join(fragments)
 
 
 def _flexible_sections(document: StructuredResume) -> str:

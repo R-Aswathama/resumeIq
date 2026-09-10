@@ -1,8 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ResumeEditorDocument, ResumePresentation, StructuredResume } from '../types'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { StrictMode } from 'react'
+import type { ResumeEditorDocument, ResumePdfResult, ResumePresentation, StructuredResume } from '../types'
 import ResumeEditorPage from './ResumeEditorPage'
+import { DEFAULT_RESUME_STYLE_OPTIONS } from '../components/ResumeEditor/resumeStyleState'
+import { prepareResumeForPreview } from '../components/ResumeEditor/resumeDraft'
 
 const mocks = vi.hoisted(() => ({
   getResumeDocument: vi.fn(),
@@ -102,8 +105,8 @@ function flexibleDocument(): StructuredResume {
   return resume
 }
 
-function renderPage(path = '/report/report-1/resume') {
-  return render(
+function renderPage(path = '/report/report-1/resume', strict = false) {
+  const page = (
     <MemoryRouter
       initialEntries={[path]}
     >
@@ -116,9 +119,31 @@ function renderPage(path = '/report/report-1/resume') {
         <Route path="/report/:id" element={<div>Report page</div>} />
         <Route path="/reports" element={<div>Reports page</div>} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+  return render(strict ? <StrictMode>{page}</StrictMode> : page)
 }
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (error: Error) => void
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}
+
+afterEach(() => vi.useRealTimers())
+
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+beforeAll(() => {
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, writable: true, value: vi.fn() })
+})
+afterAll(() => {
+  if (originalScrollIntoView) Object.defineProperty(Element.prototype, 'scrollIntoView', originalScrollIntoView)
+  else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -189,12 +214,262 @@ describe('ResumeEditorPage', () => {
     expect(window.localStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
   })
 
+  describe('Editor state regressions', () => {
+    it('keeps saving locked while the user continues editing', async () => {
+      const pending = deferred<ResumeEditorDocument>()
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      mocks.saveResumeDocument.mockReturnValue(pending.promise)
+      renderPage()
+      const name = await screen.findByLabelText('Full name')
+      const saveButton = screen.getByRole('button', { name: 'Save to account' })
+      fireEvent.change(name, { target: { value: 'First edit' } })
+      fireEvent.click(saveButton)
+      fireEvent.change(name, { target: { value: 'Latest edit' } })
+
+      expect(saveButton).toBeDisabled()
+      expect(saveButton).toHaveTextContent('Saving...')
+      fireEvent.click(saveButton)
+      expect(mocks.saveResumeDocument).toHaveBeenCalledOnce()
+      await act(async () => pending.resolve(editor({ version: 2 })))
+    })
+
+    it('does not replace newer edits with an older save response', async () => {
+      const pending = deferred<ResumeEditorDocument>()
+      const submitted = document()
+      submitted.contact.full_name = 'First edit'
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      mocks.saveResumeDocument.mockReturnValueOnce(pending.promise)
+      renderPage()
+      const name = await screen.findByLabelText('Full name')
+      fireEvent.change(name, { target: { value: 'First edit' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+      fireEvent.change(name, { target: { value: 'Latest edit' } })
+      await act(async () => pending.resolve(editor({ version: 2, document: submitted })))
+
+      expect(name).toHaveValue('Latest edit')
+      expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+      mocks.saveResumeDocument.mockResolvedValueOnce(editor({ version: 3, document: { ...submitted, contact: { ...submitted.contact, full_name: 'Latest edit' } } }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+      await waitFor(() => expect(mocks.saveResumeDocument).toHaveBeenLastCalledWith(
+        'report-1',
+        expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Latest edit' }) }),
+        [],
+        2,
+        undefined,
+      ))
+    })
+
+    it('marks a preview as updating as soon as the draft changes, before the debounce expires', async () => {
+      vi.useFakeTimers()
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      renderPage()
+      await act(async () => {})
+      await act(async () => { vi.advanceTimersByTime(900) })
+      expect(screen.getByText('Preview current')).toBeInTheDocument()
+
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Updated name' } })
+      expect(screen.getByText('Updating preview...')).toBeInTheDocument()
+      expect(screen.queryByText('Preview current')).not.toBeInTheDocument()
+    })
+
+    it('does not replace a newer preview when an aborted request resolves late', async () => {
+      vi.useFakeTimers()
+      const first = deferred<ResumePdfResult>()
+      const second = deferred<ResumePdfResult>()
+      const oldBlob = new Blob(['old'], { type: 'application/pdf' })
+      const newBlob = new Blob(['new'], { type: 'application/pdf' })
+      vi.mocked(URL.createObjectURL).mockImplementation((blob) => blob === newBlob ? 'blob:latest' : 'blob:older')
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      mocks.previewResumePdf.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+      renderPage()
+      await act(async () => {})
+      await act(async () => { vi.advanceTimersByTime(900) })
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Latest name' } })
+      await act(async () => { vi.advanceTimersByTime(900) })
+      await act(async () => second.resolve({ blob: newBlob, pageCount: 1, warning: null }))
+      await act(async () => first.resolve({ blob: oldBlob, pageCount: 2, warning: 'two_pages' }))
+
+      expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:latest#zoom=page-fit')
+      expect(URL.createObjectURL).toHaveBeenCalledOnce()
+      expect(vi.mocked(URL.createObjectURL).mock.calls[0][0]).toBe(newBlob)
+    })
+
+    it('does not describe an earlier downloaded snapshot as the current draft', async () => {
+      const pending = deferred<ResumePdfResult>()
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      mocks.downloadResumePdf.mockReturnValueOnce(pending.promise)
+      renderPage()
+      const name = await screen.findByLabelText('Full name')
+      fireEvent.change(name, { target: { value: 'Download snapshot' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
+      fireEvent.change(name, { target: { value: 'Newer draft' } })
+      await act(async () => pending.resolve({ blob: new Blob(['pdf'], { type: 'application/pdf' }), pageCount: 1, warning: null, filename: 'Snapshot.pdf' }))
+
+      expect(name).toHaveValue('Newer draft')
+      expect(screen.queryByText('PDF downloaded. Save this version to your account?')).not.toBeInTheDocument()
+      expect(screen.getByText(/earlier version/i)).toBeInTheDocument()
+    })
+
+    it('waits for the restored draft before continuing a save requested during sign-in', async () => {
+      const restored = document()
+      restored.contact.full_name = 'Restored after sign-in'
+      sessionStorage.setItem('resumeEditor_pendingDraft', JSON.stringify(restored))
+      sessionStorage.setItem('resumeEditor_pendingDecisions', '[]')
+      sessionStorage.setItem('resumeEditor_pendingAction', 'save')
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      mocks.saveResumeDocument.mockResolvedValueOnce(editor({ version: 2, document: restored }))
+      renderPage()
+
+      await waitFor(() => expect(mocks.saveResumeDocument).toHaveBeenCalledWith(
+        'report-1',
+        expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Restored after sign-in' }) }),
+        [],
+        1,
+        undefined,
+      ))
+      expect(screen.getByLabelText('Full name')).toHaveValue('Restored after sign-in')
+    })
+
+    it('promotes a guest draft before consuming the pending sign-in action', async () => {
+      const restored = document()
+      restored.contact.full_name = 'Restored guest'
+      sessionStorage.setItem('resumeEditor_pendingDraft', JSON.stringify(restored))
+      sessionStorage.setItem('resumeEditor_pendingDecisions', '[]')
+      sessionStorage.setItem('resumeEditor_pendingAction', 'save')
+      mocks.createManualResume.mockResolvedValue(editor({ resume_id: 'restored-resume' }))
+      mocks.saveManualResume.mockResolvedValue(editor({ resume_id: 'restored-resume', version: 2, document: restored }))
+      mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'restored-resume', version: 2, document: restored }))
+      renderPage('/resume-editor/guest')
+
+      await waitFor(() => expect(mocks.createManualResume).toHaveBeenCalledOnce())
+      await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledOnce())
+      expect(await screen.findByLabelText('Full name')).toHaveValue('Restored guest')
+      expect(screen.queryByText('New resume')).not.toBeInTheDocument()
+    })
+
+    it('keeps a failed sign-in draft and retries without creating another account resume', async () => {
+      const restored = document()
+      restored.contact.full_name = 'Keep this draft'
+      sessionStorage.setItem('resumeEditor_pendingDraft', JSON.stringify(restored))
+      sessionStorage.setItem('resumeEditor_pendingDecisions', '[]')
+      sessionStorage.setItem('resumeEditor_pendingAction', 'save')
+      sessionStorage.setItem('resumeEditor_pendingPath', '/resume-editor/guest')
+      mocks.createManualResume.mockResolvedValue(editor({ resume_id: 'retry-resume' }))
+      mocks.saveManualResume
+        .mockRejectedValueOnce(new Error('Saving is temporarily unavailable.'))
+        .mockResolvedValueOnce(editor({ resume_id: 'retry-resume', version: 2, document: restored }))
+      mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'retry-resume', version: 2, document: restored }))
+      renderPage('/resume-editor/guest')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Saving is temporarily unavailable.')
+      expect(JSON.parse(sessionStorage.getItem('resumeEditor_pendingDraft') ?? 'null').contact.full_name).toBe('Keep this draft')
+      fireEvent.click(screen.getByRole('button', { name: 'Retry saving draft' }))
+      expect(await screen.findByLabelText('Full name')).toHaveValue('Keep this draft')
+      expect(mocks.createManualResume).toHaveBeenCalledOnce()
+      expect(mocks.saveManualResume).toHaveBeenCalledTimes(2)
+      expect(sessionStorage.getItem('resumeEditor_pendingDraft')).toBeNull()
+    })
+
+    it('does not restore or save a handoff intended for a different editor', async () => {
+      const other = document()
+      other.contact.full_name = 'Different resume'
+      sessionStorage.setItem('resumeEditor_pendingDraft', JSON.stringify(other))
+      sessionStorage.setItem('resumeEditor_pendingAction', 'save')
+      sessionStorage.setItem('resumeEditor_pendingPath', '/resume/different-resume')
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      renderPage()
+
+      expect(await screen.findByLabelText('Full name')).toHaveValue('Jane Doe')
+      expect(mocks.saveResumeDocument).not.toHaveBeenCalled()
+      expect(sessionStorage.getItem('resumeEditor_pendingDraft')).not.toBeNull()
+    })
+
+    it('does not mistake an incomplete handoff write for a draft to restore', async () => {
+      const other = document()
+      other.contact.full_name = 'Incomplete handoff'
+      sessionStorage.setItem('resumeEditor_pendingDraft', JSON.stringify(other))
+      sessionStorage.setItem('resumeEditor_pendingPath', '/report/report-1/resume')
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      renderPage()
+
+      expect(await screen.findByLabelText('Full name')).toHaveValue('Jane Doe')
+      expect(mocks.saveResumeDocument).not.toHaveBeenCalled()
+    })
+
+    it('reports a malformed handoff while keeping the saved server document intact', async () => {
+      sessionStorage.setItem('resumeEditor_pendingDraft', '{broken')
+      sessionStorage.setItem('resumeEditor_pendingAction', 'save')
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      renderPage()
+
+      expect(await screen.findByLabelText('Full name')).toHaveValue('Jane Doe')
+      expect(screen.getByRole('alert')).toHaveTextContent('Your saved resume is unchanged.')
+      expect(mocks.saveResumeDocument).not.toHaveBeenCalled()
+    })
+
+    it('promotes only once when effects are replayed in Strict Mode', async () => {
+      const restored = document()
+      restored.contact.full_name = 'Strict mode guest'
+      sessionStorage.setItem('resumeEditor_pendingDraft', JSON.stringify(restored))
+      sessionStorage.setItem('resumeEditor_pendingDecisions', '[]')
+      sessionStorage.setItem('resumeEditor_pendingAction', 'save')
+      mocks.createManualResume.mockResolvedValue(editor({ resume_id: 'strict-resume' }))
+      mocks.saveManualResume.mockResolvedValue(editor({ resume_id: 'strict-resume', version: 2, document: restored }))
+      mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'strict-resume', version: 2, document: restored }))
+      renderPage('/resume-editor/guest', true)
+
+      expect(await screen.findByLabelText('Full name')).toHaveValue('Strict mode guest')
+      expect(mocks.createManualResume).toHaveBeenCalledOnce()
+      expect(mocks.saveManualResume).toHaveBeenCalledOnce()
+    })
+
+    it('makes an unsuccessful save explicit without discarding edits', async () => {
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      mocks.saveResumeDocument.mockRejectedValueOnce(new Error('Saving is temporarily unavailable.'))
+      renderPage()
+      const name = await screen.findByLabelText('Full name')
+      fireEvent.change(name, { target: { value: 'Keep my edits' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Saving is temporarily unavailable.')
+      expect(screen.getByRole('status', { name: 'Resume save status' })).toHaveTextContent('Save not confirmed')
+      expect(name).toHaveValue('Keep my edits')
+      expect(screen.getByRole('button', { name: 'Save to account' })).toBeEnabled()
+    })
+
+    it('saves an open guest draft if the user becomes signed in without leaving the editor', async () => {
+      auth.user = null
+      const guest = document()
+      const saved = { ...guest, contact: { ...guest.contact, full_name: 'Guest after login' } }
+      mocks.createGuestResume.mockResolvedValue({ document: guest, template_version: 'standard-v1' })
+      mocks.createManualResume.mockResolvedValue(editor({ resume_id: 'login-resume' }))
+      mocks.saveManualResume.mockResolvedValue(editor({ resume_id: 'login-resume', version: 2, document: saved }))
+      mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'login-resume', version: 2, document: saved }))
+      renderPage('/resume-editor/guest')
+      fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
+      await screen.findByRole('heading', { name: "Jane Doe's resume" })
+
+      auth.user = { id: 'user-1', email: 'jane@example.com', display_name: 'Jane Doe' }
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Guest after login' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+
+      await waitFor(() => expect(mocks.createManualResume).toHaveBeenCalledWith('Guest after login'))
+      expect(await screen.findByLabelText('Full name')).toHaveValue('Guest after login')
+      expect(mocks.saveManualResume).toHaveBeenCalledOnce()
+      expect(auth.signIn).not.toHaveBeenCalled()
+    })
+  })
+
   it('surfaces a saved cover letter badge that opens the modal', async () => {
     auth.status.cover_letter_available = true
     mocks.getResumeDocument.mockResolvedValue(editor({ cover_letter: 'Dear Hiring Manager,\n\nPlease consider me for this role.\n\nSincerely,\nJane' }))
     renderPage()
 
     const badge = await screen.findByRole('button', { name: /Saved cover letter/ })
+    expect(screen.queryByRole('button', { name: 'Cover letter' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Resume tools' })).getByRole('button', { name: /Saved cover letter/ })).toBe(badge)
     fireEvent.click(badge)
     expect(await screen.findByRole('heading', { name: 'Your cover letter' })).toBeInTheDocument()
   })
@@ -398,21 +673,65 @@ describe('ResumeEditorPage', () => {
     expect(screen.getByText(/education is often the strongest starting section/i)).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Contact' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next: Experience' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Education details' })).toHaveFocus()
+    expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Education' })).toHaveAttribute('aria-current', 'step')
   })
 
   it('keeps the segmented editor layout until both desktop columns fit', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
 
-    const viewTabs = await screen.findByRole('tablist', { name: 'Editor view' })
-    expect(viewTabs).toHaveClass('min-[1080px]:hidden')
-    expect(viewTabs).not.toHaveClass('lg:hidden')
+    const viewTabs = await screen.findByRole('group', { name: 'Editor view' })
+    expect(viewTabs).toHaveClass('editor-view-switch')
+    expect(within(viewTabs).getByRole('button', { name: 'Edit resume' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(viewTabs).getByRole('button', { name: 'PDF preview' })).toHaveAttribute('aria-controls', 'resume-preview-pane')
 
     const columns = screen.getByTestId('resume-editor-columns')
-    expect(columns).toHaveClass('min-[1080px]:grid-cols-[minmax(30rem,0.9fr)_minmax(34rem,1.1fr)]')
-    expect(columns).not.toHaveClass('lg:grid-cols-[minmax(30rem,0.9fr)_minmax(34rem,1.1fr)]')
-    expect(screen.getByTestId('resume-preview-pane')).toHaveClass('min-[1080px]:block')
-    expect(screen.getByTestId('resume-edit-pane')).toHaveClass('min-[1080px]:grid')
+    expect(columns).toHaveClass('editor-layout')
+    expect(screen.getByTestId('resume-preview-pane')).toHaveAttribute('data-active', 'false')
+    expect(screen.getByTestId('resume-edit-pane')).toHaveAttribute('data-active', 'true')
+    fireEvent.click(within(viewTabs).getByRole('button', { name: 'PDF preview' }))
+    expect(screen.getByTestId('resume-preview-pane')).toHaveAttribute('data-active', 'true')
+    expect(screen.getByTestId('resume-edit-pane')).toHaveAttribute('data-active', 'false')
+    fireEvent.click(within(viewTabs).getByRole('button', { name: 'Edit resume' }))
+    expect(screen.getByTestId('resume-edit-pane')).toHaveAttribute('data-active', 'true')
+  })
+
+  it('separates primary save/download actions from secondary tools', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    renderPage()
+    const primary = await screen.findByRole('group', { name: 'Save and download' })
+    const tools = screen.getByRole('group', { name: 'Resume tools' })
+    expect(within(primary).getByRole('button', { name: 'Save to account' })).toBeInTheDocument()
+    expect(within(primary).getByRole('button', { name: 'Download PDF' })).toBeInTheDocument()
+    expect(within(primary).queryByRole('button', { name: 'Review my resume' })).not.toBeInTheDocument()
+    expect(within(tools).getByRole('button', { name: 'Review my resume' })).toBeInTheDocument()
+    expect(within(tools).getByRole('button', { name: 'Tailor to a job' })).toBeInTheDocument()
+  })
+
+  it('moves keyboard focus to the PDF pane when reviewing the finished sections', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    renderPage()
+    await screen.findByLabelText('Full name')
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Summary' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review PDF' }))
+    expect(screen.getByTestId('resume-preview-pane')).toHaveFocus()
+    expect(screen.getByTestId('resume-preview-pane')).toHaveAttribute('data-active', 'true')
+  })
+
+  it('requires unsaved edits to be saved before enabling flexible editing', async () => {
+    auth.status.flexible_resume_builder_available = true
+    mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'manual-1' }))
+    renderPage('/resume/manual-1')
+    const name = await screen.findByLabelText('Full name')
+    const upgrade = screen.getByRole('button', { name: 'Enable flexible editing' })
+    expect(upgrade).toBeEnabled()
+    fireEvent.change(name, { target: { value: 'Unsaved content' } })
+    expect(upgrade).toBeDisabled()
+    expect(upgrade).toHaveAccessibleDescription('Save your changes before enabling flexible editing.')
+    fireEvent.click(upgrade)
+    expect(mocks.upgradeResumeToFlexible).not.toHaveBeenCalled()
+    expect(name).toHaveValue('Unsaved content')
   })
 
   it('explicitly upgrades a legacy resume before exposing flexible editing', async () => {
@@ -586,14 +905,14 @@ describe('ResumeEditorPage', () => {
     renderPage('/resume/resume-1')
 
     expect(await screen.findByText('Classic')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Classic layout' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Classic layout preset' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    const classic = await screen.findByRole('button', { name: 'Classic layout' })
-    const condensed = screen.getByRole('button', { name: 'Condensed layout' })
-    const bold = screen.getByRole('button', { name: 'Bold layout' })
+    const classic = await screen.findByRole('button', { name: 'Classic layout preset' })
+    const condensed = screen.getByRole('button', { name: 'Condensed layout preset' })
+    const openPreset = screen.getByRole('button', { name: 'Open layout preset' })
     expect(classic).toHaveAttribute('aria-pressed', 'true')
     expect(condensed).toHaveAttribute('aria-pressed', 'false')
-    expect(bold).toHaveAttribute('aria-pressed', 'false')
+    expect(openPreset).toHaveAttribute('aria-pressed', 'false')
     expect(screen.queryByRole('button', { name: 'Professional template' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Student template' })).not.toBeInTheDocument()
 
@@ -639,7 +958,7 @@ describe('ResumeEditorPage', () => {
     mocks.saveManualResume.mockImplementation(
       async (_resumeId, savedDocument, decisions, _version, savedPresentation) => editor({
         version: 2,
-        template_version: 'compact-style-v1',
+        template_version: 'compact-style-v2',
         presentation: savedPresentation,
         source_data: resume,
         document: savedDocument,
@@ -651,25 +970,26 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByText('Classic · Default styling')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
     expect(await screen.findByText('Using layout defaults. Change any setting to customize.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Font family')).toHaveValue('lato')
+    expect(screen.getByLabelText('Font family')).toHaveValue('default')
     expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'source-sans' } })
     expect(screen.getByText('Custom styling is active.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Restore layout defaults' })).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Advanced layout settings'))
     expect(screen.getByRole('option', { name: 'Tight' })).toHaveValue('compact')
     expect(screen.getByRole('option', { name: 'Relaxed' })).toHaveValue('spacious')
     fireEvent.change(screen.getByLabelText('Spacing'), { target: { value: 'spacious' } })
     fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'narrow' } })
-    fireEvent.change(screen.getByLabelText('Heading treatment'), { target: { value: 'clean' } })
+    fireEvent.change(screen.getByLabelText('Section dividers'), { target: { value: 'clean' } })
     fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Show contact icons' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Condensed layout' }))
+    fireEvent.change(screen.getByLabelText('Contact icons'), { target: { value: 'hide' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
 
     const expectedPresentation = {
       template_id: 'compact',
       style_options: {
-        style_revision: 'style-v1',
+        style_revision: 'style-v2',
         font_family: 'source-sans',
         density: 'spacious',
         margin: 'narrow',
@@ -694,7 +1014,178 @@ describe('ResumeEditorPage', () => {
     expect(mocks.saveManualResume.mock.calls[0][4]).toEqual(expectedPresentation)
     expect(await screen.findByText('Saved')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
-    expect(screen.getByText('Condensed · Source Sans · Relaxed · Teal')).toBeInTheDocument()
+    expect(screen.getByText('Condensed · 6 custom settings')).toBeInTheDocument()
+  })
+
+  it('previews, saves, and reloads a single accent override without changing content or other styles', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = true
+    const resume = flexibleDocument()
+    const initial = editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    })
+    const presentation: ResumePresentation = {
+      template_id: 'compact',
+      style_options: { style_revision: 'style-v2', accent_color: 'navy' },
+    }
+    const prepared = prepareResumeForPreview(resume)
+    const saved = { ...initial, version: 2, template_version: 'compact-style-v2', presentation, document: prepared }
+    mocks.getManualResume.mockResolvedValue(initial)
+    mocks.saveManualResume.mockResolvedValueOnce(saved)
+    const first = renderPage('/resume/resume-1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
+
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
+      'resume-1', prepared, [], presentation, expect.any(AbortSignal),
+    ), { timeout: 2000 })
+    fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+    await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledWith(
+      'resume-1', prepared, [], 1, presentation,
+    ))
+    await screen.findByText('Saved')
+    first.unmount()
+
+    mocks.getManualResume.mockResolvedValue(saved)
+    renderPage('/resume/resume-1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+    expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByText('Advanced layout settings'))
+    for (const label of ['Font family', 'Spacing', 'Margins', 'Section dividers', 'Contact icons']) {
+      expect(screen.getByLabelText(label)).toHaveValue('default')
+    }
+    expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
+  })
+
+  describe('design undo', () => {
+    let loaded: ResumeEditorDocument
+
+    beforeEach(() => {
+      auth.status.flexible_resume_builder_available = true
+      auth.status.resume_template_gallery_available = true
+      auth.status.resume_style_panel_available = true
+      const resume = flexibleDocument()
+      loaded = editor({
+        resume_id: 'resume-1', report_id: null, template_version: 'standard-v2',
+        presentation: professionalPresentation(), document: resume, source_data: resume,
+      })
+      mocks.getManualResume.mockResolvedValue(loaded)
+    })
+
+    async function openDesign() {
+      renderPage('/resume/resume-1')
+      fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+    }
+
+    it('undoes the last distinct design change once, including after closing the panel', async () => {
+      await openDesign()
+      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
+      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+
+      expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
+      expect(mocks.saveManualResume).not.toHaveBeenCalled()
+    })
+
+    it('does not replace undo history when selecting an already active setting', async () => {
+      await openDesign()
+      fireEvent.click(screen.getByRole('button', { name: 'Classic layout preset' }))
+      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
+      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+
+      expect(screen.getByRole('button', { name: 'Layout default accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
+    })
+
+    it('restores layout and preview without reverting newer resume text', async () => {
+      await openDesign()
+      fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Keep my new name' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+
+      expect(screen.getByRole('button', { name: 'Classic layout preset' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByLabelText('Full name')).toHaveValue('Keep my new name')
+      await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
+        'resume-1', expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Keep my new name' }) }),
+        [], professionalPresentation(), expect.any(AbortSignal),
+      ), { timeout: 2000 })
+    })
+
+    it('can undo a reset without converting an existing style-v1 design', async () => {
+      const legacy: ResumePresentation = {
+        template_id: 'compact',
+        style_options: { ...DEFAULT_RESUME_STYLE_OPTIONS, style_revision: 'style-v1', font_family: 'source-sans', accent_color: 'navy' },
+      }
+      mocks.getManualResume.mockResolvedValue({ ...loaded, presentation: legacy, template_version: 'compact-style-v1' })
+      await openDesign()
+      fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
+      expect(screen.getByLabelText('Font family')).toHaveValue('default')
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+
+      expect(screen.getByLabelText('Font family')).toHaveValue('source-sans')
+      expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
+      expect(screen.getByText(/keeps its original custom-style version/)).toBeInTheDocument()
+    })
+
+    it('keeps undo safe while saving and uses the latest server version on the next save', async () => {
+      const pending = deferred<ResumeEditorDocument>()
+      const navy: ResumePresentation = { template_id: 'professional', style_options: { style_revision: 'style-v2', accent_color: 'navy' } }
+      mocks.saveManualResume.mockReturnValueOnce(pending.promise)
+      await openDesign()
+      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+      await act(async () => pending.resolve({ ...loaded, presentation: navy, version: 2 }))
+
+      expect(screen.getByRole('button', { name: 'Layout default accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('status', { name: 'Resume save status' })).toHaveTextContent('Unsaved changes')
+      mocks.saveManualResume.mockResolvedValueOnce({ ...loaded, version: 3 })
+      fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+      await waitFor(() => expect(mocks.saveManualResume).toHaveBeenLastCalledWith(
+        'resume-1', expect.any(Object), [], 2, professionalPresentation(),
+      ))
+    })
+
+    it('does not carry undo history to another resume', async () => {
+      mocks.getManualResume.mockImplementation(async (id: string) => ({ ...loaded, resume_id: id }))
+      const router = createMemoryRouter(
+        [{ path: '/resume/:id', element: <ResumeEditorPage /> }],
+        { initialEntries: ['/resume/resume-1'] },
+      )
+      render(<RouterProvider router={router} />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeEnabled()
+      await act(async () => { await router.navigate('/resume/resume-2') })
+      fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+
+      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Layout default accent' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('clears undo history when the active account changes', async () => {
+      await openDesign()
+      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      auth.user = { id: 'user-2', email: 'other@example.com', display_name: 'Other user' }
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Trigger account refresh' } })
+      await waitFor(() => expect(mocks.getManualResume).toHaveBeenCalledTimes(2))
+      fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
+    })
   })
 
   it('resets a customized presentation to the immutable layout default', async () => {
@@ -704,7 +1195,7 @@ describe('ResumeEditorPage', () => {
     const resume = flexibleDocument()
     const presentation = professionalPresentation()
     presentation.style_options = {
-      ...presentation.style_options,
+      ...DEFAULT_RESUME_STYLE_OPTIONS,
       style_revision: 'style-v1',
       font_family: 'libertinus',
       accent_color: 'navy',
@@ -726,7 +1217,7 @@ describe('ResumeEditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
 
     expect(screen.getByText('Using layout defaults. Change any setting to customize.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Font family')).toHaveValue('lato')
+    expect(screen.getByLabelText('Font family')).toHaveValue('default')
     expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
     await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
       'resume-1',
@@ -754,7 +1245,7 @@ describe('ResumeEditorPage', () => {
 
     expect(await screen.findByText('Classic')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    expect(await screen.findByRole('button', { name: 'Classic layout' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Classic layout preset' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Font family')).not.toBeInTheDocument()
   })
 

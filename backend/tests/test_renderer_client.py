@@ -54,31 +54,34 @@ def test_renderer_client_returns_pdf_metadata(monkeypatch, template_version):
 
 
 @pytest.mark.parametrize(
-    ("template_id", "template_version", "styled"),
+    ("template_id", "template_version", "revision"),
     [
-        ("professional", "standard-v2", False),
-        ("compact", "compact-v1", False),
-        ("student", "student-v1", False),
-        ("professional", "professional-style-v1", True),
-        ("compact", "compact-style-v1", True),
-        ("student", "student-style-v1", True),
+        ("professional", "standard-v2", None),
+        ("compact", "compact-v1", None),
+        ("student", "student-v1", None),
+        ("professional", "professional-style-v1", "style-v1"),
+        ("compact", "compact-style-v1", "style-v1"),
+        ("student", "student-style-v1", "style-v1"),
+        ("professional", "professional-style-v2", "style-v2"),
+        ("compact", "compact-style-v2", "style-v2"),
+        ("student", "student-style-v2", "style-v2"),
     ],
 )
 def test_renderer_client_forwards_and_verifies_presentation(
     monkeypatch,
     template_id,
     template_version,
-    styled,
+    revision,
 ):
     monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
     presentation = ResumePresentation.model_validate(
         {
             "template_id": template_id,
             "style_options": {
-                "style_revision": "style-v1",
+                "style_revision": revision,
                 "font_family": "source-sans",
                 "accent_color": "navy",
-            } if styled else {},
+            } if revision else {},
         }
     )
 

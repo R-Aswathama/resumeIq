@@ -94,6 +94,9 @@ def test_render_returns_pdf_and_safe_metadata(monkeypatch):
         ("professional", "professional-style-v1", {"style_revision": "style-v1"}),
         ("compact", "compact-style-v1", {"style_revision": "style-v1"}),
         ("student", "student-style-v1", {"style_revision": "style-v1"}),
+        ("professional", "professional-style-v2", {"style_revision": "style-v2", "accent_color": "navy"}),
+        ("compact", "compact-style-v2", {"style_revision": "style-v2", "contact_icons": False}),
+        ("student", "student-style-v2", {"style_revision": "style-v2", "font_family": None}),
     ],
 )
 def test_render_returns_validated_presentation_metadata(

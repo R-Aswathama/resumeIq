@@ -29,6 +29,9 @@ ResumeTemplateVersion: TypeAlias = Literal[
     "professional-style-v1",
     "compact-style-v1",
     "student-style-v1",
+    "professional-style-v2",
+    "compact-style-v2",
+    "student-style-v2",
 ]
 ResumeTemplateId: TypeAlias = Literal["professional", "compact", "student"]
 ResumeStyleRevision: TypeAlias = Literal["style-v1"]
@@ -60,9 +63,25 @@ class ResumeStyleOptions(StrictResumeModel):
         return data
 
 
+class ResumeStyleOverrides(StrictResumeModel):
+    """Only explicitly selected values override the immutable layout."""
+
+    style_revision: Literal["style-v2"]
+    font_family: ResumeFontFamily | None = None
+    density: ResumeDensity | None = None
+    margin: ResumeMargin | None = None
+    heading_style: ResumeHeadingStyle | None = None
+    accent_color: ResumeAccentColor | None = None
+    contact_icons: bool | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_overrides(self, handler):
+        return {key: value for key, value in handler(self).items() if value is not None}
+
+
 class ResumePresentation(StrictResumeModel):
     template_id: ResumeTemplateId
-    style_options: ResumeStyleOptions = Field(default_factory=ResumeStyleOptions)
+    style_options: ResumeStyleOptions | ResumeStyleOverrides = Field(default_factory=ResumeStyleOptions)
 
 
 class ResumeSection(str, Enum):

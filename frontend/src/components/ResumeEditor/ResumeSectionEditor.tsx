@@ -28,7 +28,7 @@ function text(value: string | null | undefined): string {
   return value ?? ''
 }
 
-const fieldClass = 'input'
+const fieldClass = 'journey-input'
 
 export default function ResumeSectionEditor({ activeTab, document, onChange, guidance, review, flexible = false }: ResumeSectionEditorProps) {
   const sectionGuidance = getResumeSectionGuidance(guidance, document, activeTab, review)
@@ -48,7 +48,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
     }
     return (
       <div className="grid gap-5">
-        <h2 className="text-lg font-semibold text-slate-900">Contact</h2>
+        <h2 className="journey-heading">Contact</h2>
         {suggestionPanel}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Full name" value={document.contact.full_name} onChange={(value) => updateContact('full_name', value)} />
@@ -59,7 +59,7 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
         <div className="grid gap-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">Links</h3>
-            <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand-700" onClick={() => {
+            <button type="button" className="journey-btn-quiet no-underline" onClick={() => {
               const next = copy(document)
               next.contact.links.push({ id: id('contact-link'), label: '', url: '' })
               onChange(next)
@@ -92,8 +92,8 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
       <div className="grid gap-4">
         {suggestionPanel}
         <label>
-          <span className="label">Professional summary</span>
-          <textarea className="input min-h-44 resize-y" value={text(document.summary)} onChange={(event) => {
+          <span className="journey-label">Professional summary</span>
+          <textarea className="journey-input min-h-44 resize-y" value={text(document.summary)} onChange={(event) => {
             const next = copy(document); next.summary = event.target.value || null; onChange(next)
           }} />
         </label>
@@ -255,8 +255,8 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
               </div>
             )}
             <label>
-              <span className="label">Summary</span>
-              <textarea className="input min-h-24 resize-y" value={text(entry.summary)} placeholder="What the project does and why you built it" onChange={(event) => {
+              <span className="journey-label">Summary</span>
+              <textarea className="journey-input min-h-24 resize-y" value={text(entry.summary)} placeholder="What the project does and why you built it" onChange={(event) => {
                 const next = copy(document); next.projects[index].summary = event.target.value || null; onChange(next)
               }} />
             </label>
@@ -305,10 +305,10 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
       }}>
         {document.achievements.map((entry, index) => (
           <div key={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[minmax(0,1fr)_16rem_auto]">
-            <textarea aria-label={`Achievement ${index + 1}`} className="input min-h-20 resize-y" value={entry.text} placeholder="Won first place at the 2026 campus hackathon" onChange={(event) => {
+            <textarea aria-label={`Achievement ${index + 1}`} className="journey-input min-h-20 resize-y" value={entry.text} placeholder="Won first place at the 2026 campus hackathon" onChange={(event) => {
               const next = copy(document); next.achievements[index].text = event.target.value; onChange(next)
             }} />
-            <input aria-label={`Achievement ${index + 1} URL`} type="url" className="input" value={text(entry.url)} placeholder="Optional evidence URL" onChange={(event) => {
+            <input aria-label={`Achievement ${index + 1} URL`} type="url" className="journey-input" value={text(entry.url)} placeholder="Optional evidence URL" onChange={(event) => {
               const next = copy(document); next.achievements[index].url = event.target.value || null; onChange(next)
             }} />
             <div className="flex flex-wrap gap-1">
@@ -412,7 +412,7 @@ function SectionSuggestions({ additions, bulletImprovements, missingSkills, miss
 }
 
 function Field({ label: fieldLabel, value, onChange, type = 'text', placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string }) {
-  return <label><span className="label">{fieldLabel}</span><input type={type} className={fieldClass} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>
+  return <label><span className="journey-label">{fieldLabel}</span><input type={type} className={fieldClass} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>
 }
 
 function CommaListField({ label: fieldLabel, ariaLabel, values, placeholder, onChange }: { label?: string; ariaLabel?: string; values: string[]; placeholder?: string; onChange: (values: string[]) => void }) {
@@ -441,24 +441,24 @@ function CommaListField({ label: fieldLabel, ariaLabel, values, placeholder, onC
   )
 
   if (!fieldLabel) return control
-  return <label><span className="label">{fieldLabel}</span>{control}</label>
+  return <label><span className="journey-label">{fieldLabel}</span>{control}</label>
 }
 
 function RoleTitleField({ entryId, value, bold, onChange, onBoldChange }: { entryId: string; value: string; bold: boolean; onChange: (value: string) => void; onBoldChange: (value: boolean) => void }) {
   const inputId = `${entryId}-title`
-  return <div><label className="label" htmlFor={inputId}>Role or title</label><div className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2"><input id={inputId} className={fieldClass} value={value} placeholder={fieldPlaceholder('title')} onChange={(event) => onChange(event.target.value)} /><button type="button" aria-label="Bold role title" aria-pressed={bold} title={bold ? 'Turn off bold role title' : 'Bold role title'} onClick={() => onBoldChange(!bold)} className={`grid h-11 w-11 place-items-center rounded-lg border transition focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 ${bold ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'}`}><Bold className="h-4 w-4" aria-hidden="true" /></button></div></div>
+  return <div><label className="journey-label" htmlFor={inputId}>Role or title</label><div className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2"><input id={inputId} className={fieldClass} value={value} placeholder={fieldPlaceholder('title')} onChange={(event) => onChange(event.target.value)} /><button type="button" aria-label="Bold role title" aria-pressed={bold} title={bold ? 'Turn off bold role title' : 'Bold role title'} onClick={() => onBoldChange(!bold)} className="journey-tab h-11 w-11 px-2"><Bold className="h-4 w-4" aria-hidden="true" /></button></div></div>
 }
 
 function Entries({ title, addLabel, onAdd, children }: { title: string; addLabel: string; onAdd: () => void; children: React.ReactNode }) {
-  return <div className="grid gap-4"><div className="flex items-center justify-between"><h2 className="text-lg font-semibold text-slate-900">{title}</h2><button type="button" onClick={onAdd} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700"><Plus className="h-4 w-4" aria-hidden="true" /> {addLabel}</button></div>{children}</div>
+  return <div className="grid min-w-0 gap-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="journey-heading">{title}</h2><button type="button" onClick={onAdd} className="journey-btn-quiet no-underline"><Plus className="h-4 w-4" aria-hidden="true" /> {addLabel}</button></div>{children}</div>
 }
 
 function Entry({ title, onRemove, flexible = false, index = 0, count = 1, onMove, onDuplicate, children }: { title: string; onRemove: () => void; flexible?: boolean; index?: number; count?: number; onMove?: (offset: -1 | 1) => void; onDuplicate?: () => void; children: React.ReactNode }) {
-  return <section className="grid gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4"><div className="flex items-center justify-between gap-3"><h3 className="font-semibold text-slate-900">{title}</h3><div className="flex flex-wrap gap-1">{flexible && onMove && <><IconButton label={`Move ${title} earlier`} disabled={index === 0} onClick={() => onMove(-1)}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move ${title} later`} disabled={index === count - 1} onClick={() => onMove(1)}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton></>}{flexible && onDuplicate && <IconButton label={`Duplicate ${title}`} onClick={onDuplicate}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton>}<RemoveButton onClick={onRemove} compact={flexible} label={`Remove ${title}`} /></div></div>{children}</section>
+  return <section className="grid min-w-0 gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="journey-subheading min-w-0">{title}</h3><div className="flex flex-wrap gap-1">{flexible && onMove && <><IconButton label={`Move ${title} earlier`} disabled={index === 0} onClick={() => onMove(-1)}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move ${title} later`} disabled={index === count - 1} onClick={() => onMove(1)}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton></>}{flexible && onDuplicate && <IconButton label={`Duplicate ${title}`} onClick={onDuplicate}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton>}<RemoveButton onClick={onRemove} compact={flexible} label={`Remove ${title}`} /></div></div>{children}</section>
 }
 
 function BulletEditor({ label: bulletLabel, bullets, flexible = false, onChange }: { label: string; bullets: StructuredResumeBullet[]; flexible?: boolean; onChange: (bullets: StructuredResumeBullet[]) => void }) {
-  return <div className="grid gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-700">{bulletLabel}</span><button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700" onClick={() => onChange([...bullets, { id: id('bullet'), text: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add bullet</button></div>{bullets.map((bullet, index) => <div key={bullet.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><textarea aria-label={`${bulletLabel} ${index + 1}`} className="input min-h-20 resize-y" value={bullet.text} onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))} /><div className="flex flex-wrap gap-1">{flexible && <><IconButton label={`Move ${bulletLabel} ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(bullets, index, -1))}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move ${bulletLabel} ${index + 1} later`} disabled={index === bullets.length - 1} onClick={() => onChange(moveItem(bullets, index, 1))}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate ${bulletLabel} ${index + 1}`} onClick={() => { const next = [...bullets]; next.splice(index + 1, 0, { ...bullet, id: id('bullet') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}<RemoveButton label={`Remove ${bulletLabel} ${index + 1}`} onClick={() => onChange(bullets.filter((item) => item.id !== bullet.id))} compact={flexible} /></div></div>)}</div>
+  return <div className="grid min-w-0 gap-2"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium text-slate-700">{bulletLabel}</span><button type="button" className="journey-btn-quiet no-underline" onClick={() => onChange([...bullets, { id: id('bullet'), text: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add bullet</button></div>{bullets.map((bullet, index) => <div key={bullet.id} className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto]"><textarea aria-label={`${bulletLabel} ${index + 1}`} className="journey-input min-h-20 resize-y" value={bullet.text} onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))} /><div className="flex flex-wrap gap-1">{flexible && <><IconButton label={`Move ${bulletLabel} ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(bullets, index, -1))}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move ${bulletLabel} ${index + 1} later`} disabled={index === bullets.length - 1} onClick={() => onChange(moveItem(bullets, index, 1))}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate ${bulletLabel} ${index + 1}`} onClick={() => { const next = [...bullets]; next.splice(index + 1, 0, { ...bullet, id: id('bullet') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}<RemoveButton label={`Remove ${bulletLabel} ${index + 1}`} onClick={() => onChange(bullets.filter((item) => item.id !== bullet.id))} compact={flexible} /></div></div>)}</div>
 }
 
 function LinkEditor({ label: linkLabel, links, onChange }: { label: string; links: Array<{ id: string; label: string; url: string }>; onChange: (links: Array<{ id: string; label: string; url: string }>) => void }) {
@@ -466,11 +466,11 @@ function LinkEditor({ label: linkLabel, links, onChange }: { label: string; link
 }
 
 function IconButton({ label, disabled = false, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="grid h-11 w-11 place-items-center rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30">{children}</button>
+  return <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="journey-btn-quiet h-11 w-11 px-2 no-underline">{children}</button>
 }
 
 function RemoveButton({ onClick, compact = false, label: accessibleLabel = 'Remove' }: { onClick: () => void; compact?: boolean; label?: string }) {
-  return <button type="button" aria-label={compact ? accessibleLabel : undefined} title={compact ? accessibleLabel : undefined} onClick={onClick} className={`${compact ? 'grid h-11 w-11 place-items-center' : 'inline-flex min-h-11 items-center gap-2 px-3 py-2'} self-start rounded-lg border border-slate-300 text-sm font-medium text-rose-700 hover:bg-rose-50`}><Trash2 className="h-4 w-4" aria-hidden="true" />{!compact && ' Remove'}</button>
+  return <button type="button" aria-label={compact ? accessibleLabel : undefined} title={accessibleLabel} onClick={onClick} className={`journey-btn-danger self-start ${compact ? 'h-11 w-11 px-2' : ''}`}><Trash2 className="h-4 w-4" aria-hidden="true" />{!compact && ' Remove'}</button>
 }
 
 function label(value: string): string {

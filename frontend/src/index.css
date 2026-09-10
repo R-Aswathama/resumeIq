@@ -34,7 +34,7 @@ body {
     @apply mb-1.5 block text-sm font-medium text-slate-700;
   }
 
-  /* Opt-in analysis/report styles leave editor and document controls unchanged. */
+  /* Shared application controls are opt-in; PDF document styling stays separate. */
   .journey-title {
     @apply text-2xl font-semibold leading-8 tracking-tight text-slate-900 sm:text-3xl;
     overflow-wrap: anywhere;
@@ -100,7 +100,8 @@ body {
     @apply justify-center whitespace-nowrap border border-transparent px-3 py-2 text-sm font-medium leading-5 text-slate-600 hover:bg-slate-100;
   }
   .journey-tab[aria-selected='true'],
-  .journey-tab[aria-pressed='true'] {
+  .journey-tab[aria-pressed='true'],
+  .journey-tab[aria-current='step'] {
     @apply border-brand-600 bg-brand-50 font-semibold text-brand-800;
   }
   .journey-disclosure {
@@ -123,5 +124,46 @@ body {
   }
   .journey-focus-target {
     @apply focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2;
+  }
+
+  .editor-workspace {
+    container-name: resume-editor;
+    container-type: inline-size;
+  }
+  .editor-view-switch {
+    @apply flex gap-1 rounded-2xl border border-slate-200 bg-white p-1;
+  }
+  .editor-layout {
+    @apply grid min-w-0 gap-5;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor-preview-pane,
+  .editor-edit-pane {
+    @apply min-w-0;
+  }
+  .editor-edit-pane {
+    @apply grid content-start gap-5;
+  }
+  .editor-preview-pane[data-active='false'],
+  .editor-edit-pane[data-active='false'] {
+    display: none;
+  }
+  /* Split only when both panes fit at the current text size. */
+  @container resume-editor (min-width: 65.25em) {
+    .editor-view-switch {
+      display: none;
+    }
+    .editor-layout {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    }
+    .editor-preview-pane[data-active] {
+      display: block;
+    }
+    .editor-edit-pane[data-active] {
+      display: grid;
+    }
+    .editor-preview-pane > section {
+      @apply sticky top-20;
+    }
   }
 }
