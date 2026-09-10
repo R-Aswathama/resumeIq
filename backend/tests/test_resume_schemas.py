@@ -205,6 +205,37 @@ def test_resume_presentation_defaults_are_strict_and_stable():
         )
 
 
+@pytest.mark.parametrize("template", ["professional", "compact", "student"])
+def test_sparse_styles_do_not_activate_unspecified_values(template):
+    presentation = ResumePresentation.model_validate({
+        "template_id": template,
+        "style_options": {"style_revision": "style-v2", "accent_color": "navy", "font_family": None},
+    })
+    assert presentation.model_dump(mode="json") == {
+        "template_id": template,
+        "style_options": {"style_revision": "style-v2", "accent_color": "navy"},
+    }
+    assert presentation.style_options.font_family is None
+    assert presentation.style_options.density is None
+    assert presentation.style_options.margin is None
+    assert presentation.style_options.heading_style is None
+    assert presentation.style_options.contact_icons is None
+    assert ResumePresentation.model_validate(presentation.model_dump()) == presentation
+
+
+@pytest.mark.parametrize("styles", [
+    {"style_revision": "style-v2", "font_family": "Comic Sans"},
+    {"style_revision": "style-v2", "margin": "0.1in"},
+    {"style_revision": "style-v2", "accent_color": "#ffffff"},
+    {"style_revision": "style-v2", "latex_source": r"\input{custom.tex}"},
+    {"style_revision": "style-v1", "font_family": None},
+    {"style_revision": "style-v2", "unexpected": True},
+])
+def test_style_overrides_remain_a_strict_bounded_contract(styles):
+    with pytest.raises(ValidationError):
+        ResumePresentation.model_validate({"template_id": "professional", "style_options": styles})
+
+
 def test_new_resume_defaults_are_flag_dependent_and_preserve_content():
     document = StructuredResume.model_validate(_resume_payload())
 

@@ -284,8 +284,7 @@ export interface StructuredResumeSectionLayout {
   visible: boolean
 }
 
-export interface ResumeStyleOptions {
-  style_revision?: 'style-v1' | null
+export interface ResumeStyleValues {
   font_family: 'lato' | 'source-sans' | 'libertinus'
   density: 'compact' | 'balanced' | 'spacious'
   margin: 'narrow' | 'standard'
@@ -293,6 +292,20 @@ export interface ResumeStyleOptions {
   accent_color: 'black' | 'navy' | 'teal'
   contact_icons: boolean
 }
+
+export interface LegacyResumeStyleOptions extends ResumeStyleValues {
+  style_revision?: 'style-v1' | null
+}
+
+export type ResumeStyleOverrideValues = {
+  [Key in keyof ResumeStyleValues]?: ResumeStyleValues[Key] | null
+}
+
+export type ResumeStyleOverrides = ResumeStyleOverrideValues & {
+  style_revision: 'style-v2'
+}
+
+export type ResumeStyleOptions = LegacyResumeStyleOptions | ResumeStyleOverrides
 
 export type ResumeTemplateId = 'professional' | 'compact' | 'student'
 

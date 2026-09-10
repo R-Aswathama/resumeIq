@@ -4,6 +4,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { StrictMode } from 'react'
 import type { ResumeEditorDocument, ResumePdfResult, ResumePresentation, StructuredResume } from '../types'
 import ResumeEditorPage from './ResumeEditorPage'
+import { DEFAULT_RESUME_STYLE_OPTIONS } from '../components/ResumeEditor/resumeStyleState'
+import { prepareResumeForPreview } from '../components/ResumeEditor/resumeDraft'
 
 const mocks = vi.hoisted(() => ({
   getResumeDocument: vi.fn(),
@@ -956,7 +958,7 @@ describe('ResumeEditorPage', () => {
     mocks.saveManualResume.mockImplementation(
       async (_resumeId, savedDocument, decisions, _version, savedPresentation) => editor({
         version: 2,
-        template_version: 'compact-style-v1',
+        template_version: 'compact-style-v2',
         presentation: savedPresentation,
         source_data: resume,
         document: savedDocument,
@@ -968,7 +970,7 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByText('Classic · Default styling')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
     expect(await screen.findByText('Using layout defaults. Change any setting to customize.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Font family')).toHaveValue('lato')
+    expect(screen.getByLabelText('Font family')).toHaveValue('default')
     expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'source-sans' } })
@@ -980,13 +982,13 @@ describe('ResumeEditorPage', () => {
     fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'narrow' } })
     fireEvent.change(screen.getByLabelText('Heading treatment'), { target: { value: 'clean' } })
     fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Show contact icons' }))
+    fireEvent.change(screen.getByLabelText('Contact icons'), { target: { value: 'hide' } })
     fireEvent.click(screen.getByRole('button', { name: 'Condensed layout' }))
 
     const expectedPresentation = {
       template_id: 'compact',
       style_options: {
-        style_revision: 'style-v1',
+        style_revision: 'style-v2',
         font_family: 'source-sans',
         density: 'spacious',
         margin: 'narrow',
@@ -1011,7 +1013,53 @@ describe('ResumeEditorPage', () => {
     expect(mocks.saveManualResume.mock.calls[0][4]).toEqual(expectedPresentation)
     expect(await screen.findByText('Saved')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
-    expect(screen.getByText('Condensed · Source Sans · Relaxed · Teal')).toBeInTheDocument()
+    expect(screen.getByText('Condensed · 6 custom settings')).toBeInTheDocument()
+  })
+
+  it('previews, saves, and reloads a single accent override without changing content or other styles', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = true
+    const resume = flexibleDocument()
+    const initial = editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    })
+    const presentation: ResumePresentation = {
+      template_id: 'compact',
+      style_options: { style_revision: 'style-v2', accent_color: 'navy' },
+    }
+    const prepared = prepareResumeForPreview(resume)
+    const saved = { ...initial, version: 2, template_version: 'compact-style-v2', presentation, document: prepared }
+    mocks.getManualResume.mockResolvedValue(initial)
+    mocks.saveManualResume.mockResolvedValueOnce(saved)
+    const first = renderPage('/resume/resume-1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Condensed layout' }))
+
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
+      'resume-1', prepared, [], presentation, expect.any(AbortSignal),
+    ), { timeout: 2000 })
+    fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+    await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledWith(
+      'resume-1', prepared, [], 1, presentation,
+    ))
+    await screen.findByText('Saved')
+    first.unmount()
+
+    mocks.getManualResume.mockResolvedValue(saved)
+    renderPage('/resume/resume-1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+    expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
+    for (const label of ['Font family', 'Spacing', 'Margins', 'Heading treatment', 'Contact icons']) {
+      expect(screen.getByLabelText(label)).toHaveValue('default')
+    }
+    expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
   })
 
   it('resets a customized presentation to the immutable layout default', async () => {
@@ -1021,7 +1069,7 @@ describe('ResumeEditorPage', () => {
     const resume = flexibleDocument()
     const presentation = professionalPresentation()
     presentation.style_options = {
-      ...presentation.style_options,
+      ...DEFAULT_RESUME_STYLE_OPTIONS,
       style_revision: 'style-v1',
       font_family: 'libertinus',
       accent_color: 'navy',
@@ -1043,7 +1091,7 @@ describe('ResumeEditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
 
     expect(screen.getByText('Using layout defaults. Change any setting to customize.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Font family')).toHaveValue('lato')
+    expect(screen.getByLabelText('Font family')).toHaveValue('default')
     expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
     await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
       'resume-1',

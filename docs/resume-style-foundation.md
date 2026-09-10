@@ -89,3 +89,41 @@ When the flag is off:
 Phase 4B will add the editor controls and explicitly opt an owner into
 `style-v1`. Discovery, adoption analytics, and production enablement remain Phase
 5 work.
+
+## Independent Overrides (`style-v2`)
+
+The complete `style-v1` configuration and its existing renderer output are
+immutable. New independent customizations use a separate sparse contract:
+
+```json
+{
+  "template_id": "compact",
+  "style_options": {
+    "style_revision": "style-v2",
+    "accent_color": "navy"
+  }
+}
+```
+
+The API and renderer resolve this to `compact-style-v2`, derived from the
+immutable Compact template with only its color overridden. Professional and
+Student use `professional-style-v2` and `student-style-v2`. Omitted or null
+settings inherit; nulls are omitted from serialized API/stored JSON. Allowed
+explicit values remain the same bounded enums. No arbitrary styling is accepted.
+
+Rendering applies only selected fragments. It never inserts font, margin, or
+density changes as a side effect of another setting, and preserves each layout's
+name and heading typography unless the relevant control is changed. An empty
+override set generates exactly the original template source.
+
+The browser shows inherited values as **Layout default**, and does not copy the
+inert Phase 1 placeholder fields into a newly activated design. This avoids
+presenting Lato/Balanced/Standard as effective values on an unactivated preset
+whose actual typography and spacing differ.
+
+No database migration is required, and old saved designs stay unchanged.
+Deployment must still coordinate schema compatibility: update the renderer
+first, then API/frontend, and enable customization only when every environment
+sharing stored resumes can parse `style-v2`. After saving new-revision rows, use
+the feature flag for rollback with compatible binaries, not a pre-v2 server.
+See [the style-panel workflow](resume-style-panel.md) for validation details.

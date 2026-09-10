@@ -8,22 +8,37 @@ The panel is available only for flexible schema-v2 resumes when
 
 Every existing resume opens with **Design** collapsed so content remains the
 primary workflow. Its summary shows the selected layout and either default
-styling or the active custom font, spacing, and accent. An uncustomized saved
+styling or the active custom settings. An uncustomized saved
 presentation has no `style_revision`, so Classic, Condensed, and Bold continue
 using their immutable Phase 3 renderer revisions.
 
-The styling controls appear directly when Design is expanded. Changing any
-setting explicitly adds `style_revision: "style-v1"` and makes the presentation
-part of the unsaved editor state. Owners can choose:
+The styling controls appear directly when Design is expanded. New customizations
+use `style_revision: "style-v2"` and store only explicitly selected overrides.
+Every unset control displays **Layout default**, rather than the old inactive
+placeholder values. Changing Accent therefore does not change the font, margins,
+heading face, name typography, spacing, or page layout.
+
+Owners can choose:
 
 - Lato, Source Sans, or Libertinus
 - Tight, Balanced, or Relaxed spacing
 - Narrow or Standard margins
 - Ruled or Clean headings
 - Black, Navy, or Teal accent
-- Contact icons on or off
+- Contact icons: Layout default, Show, or Hide
 
-Style choices are preserved when switching layouts. **Restore layout defaults**
+Font, spacing, margins, headings, and accent also support **Layout default**.
+Selecting it removes only that override. Removing the last override returns to
+the original unactivated presentation. Explicit `false` for contact icons is an
+override, not an inherited value.
+
+Saved `style-v1` custom designs keep their complete style configuration and
+original renderer revision. Editing their explicit settings does not migrate
+them. Those designs can use **Restore layout defaults** to return to the original
+preset, then start a new independent customization.
+
+Explicit style choices are preserved when switching layouts; inherited settings
+follow the newly selected preset. **Restore layout defaults**
 appears only while custom styling is active; it removes the activation marker
 and restores the selected layout's immutable Phase 3 output. Closing Design
 returns the editor to a compact one-line summary.
@@ -45,7 +60,16 @@ font names, colors, CSS, HTML, Markdown directives, or LaTeX.
 ## Rollout
 
 Production remains default-off. Pull-request test deployments enable the panel
-only after the Phase 4A renderer compatibility foundation is merged.
+only after the matching renderer compatibility foundation is deployed. Deploy
+the renderer with `*-style-v2` support before the API and frontend that emit the
+new revision. Do not enable new customizations against an older renderer.
+
+Existing rows are not migrated. Once `style-v2` presentations have been saved,
+rollback must retain an API/renderer that understands that revision; disabling
+the existing style-panel flag prevents new selections but still allows owners
+to save, preview, and download their already-stored design. An older binary
+without `style-v2` schema support is not a compatible rollback target. Environments
+sharing a database must all understand the new revision before it is enabled.
 
 The exhaustive 648-combination render matrix runs in a parallel pull-request CI
 job only when `renderer/**` changes. Deployment image builds always perform a
@@ -53,6 +77,14 @@ nine-case offline smoke matrix covering every template/font pair. Frontend-only
 PRs and production deployments reuse the already-deployed renderer when its
 source is unchanged. This preserves the complete validation gate without
 repeating the approximately 40-minute ACR matrix build for every app deployment.
+
+Renderer builds additionally run `scripts/validate_style_inheritance.py`: 54
+real-PDF cases across the three layouts covering inherited settings, every
+individual override value, and a combined override. The script checks selectable
+content and curated fonts, and compares positioned text, font names, font sizes,
+and page geometry for default/accent-only PDFs against the original templates.
+The renderer unit tests also generate all 5,184 inherited/explicit combinations
+and pin the previous default/style-v1 LaTeX outputs to compatibility hashes.
 
 ## Adoption telemetry
 

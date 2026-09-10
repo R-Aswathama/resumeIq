@@ -1352,10 +1352,12 @@ def test_flexible_preview_resolves_template_families_and_rejects_unavailable_sty
     assert rejected.json()["detail"]["code"] == "unsupported_resume_presentation"
 
 
+@pytest.mark.parametrize("revision", ["style-v1", "style-v2"])
 def test_flexible_preview_resolves_explicit_bounded_styles(
     monkeypatch,
     client,
     session_factory,
+    revision,
 ):
     monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
@@ -1379,9 +1381,9 @@ def test_flexible_preview_resolves_explicit_bounded_styles(
     monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
     headers = _csrf_headers(csrf_token)
     versions = {
-        "professional": "professional-style-v1",
-        "compact": "compact-style-v1",
-        "student": "student-style-v1",
+        "professional": f"professional-{revision}",
+        "compact": f"compact-{revision}",
+        "student": f"student-{revision}",
     }
     responses = []
     for template_id in versions:
@@ -1393,7 +1395,7 @@ def test_flexible_preview_resolves_explicit_bounded_styles(
                     "presentation": {
                         "template_id": template_id,
                         "style_options": {
-                            "style_revision": "style-v1",
+                            "style_revision": revision,
                             "font_family": "source-sans",
                             "density": "spacious",
                             "margin": "narrow",
@@ -1411,13 +1413,15 @@ def test_flexible_preview_resolves_explicit_bounded_styles(
     assert [response.status_code for response in responses] == [200, 200, 200]
     assert [response.headers["x-resume-template-version"] for response in responses] == list(versions.values())
     assert [item[0] for item in seen] == list(versions.values())
-    assert all(item[2].style_revision == "style-v1" for item in seen)
+    assert all(item[2].style_revision == revision for item in seen)
 
 
+@pytest.mark.parametrize("revision", ["style-v1", "style-v2"])
 def test_style_panel_api_requires_template_gallery_dependency(
     monkeypatch,
     client,
     session_factory,
+    revision,
 ):
     monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", False)
@@ -1434,7 +1438,7 @@ def test_style_panel_api_requires_template_gallery_dependency(
             "document": _flexible_document(),
             "presentation": {
                 "template_id": "professional",
-                "style_options": {"style_revision": "style-v1"},
+                "style_options": {"style_revision": revision},
             },
             "decisions": [],
         },
@@ -1444,10 +1448,12 @@ def test_style_panel_api_requires_template_gallery_dependency(
     assert response.status_code == 404
 
 
+@pytest.mark.parametrize("revision", ["style-v1", "style-v2"])
 def test_existing_styled_resume_remains_usable_when_style_flag_is_off(
     monkeypatch,
     client,
     session_factory,
+    revision,
 ):
     monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
@@ -1461,7 +1467,7 @@ def test_existing_styled_resume_remains_usable_when_style_flag_is_off(
     presentation = {
         "template_id": "compact",
         "style_options": {
-            "style_revision": "style-v1",
+            "style_revision": revision,
             "font_family": "libertinus",
             "density": "spacious",
             "margin": "narrow",
@@ -1481,8 +1487,8 @@ def test_existing_styled_resume_remains_usable_when_style_flag_is_off(
         headers=headers,
     )
     assert selected.status_code == 200, selected.text
-    assert selected.json()["template_version"] == "compact-style-v1"
-    assert selected.json()["presentation"]["style_options"]["style_revision"] == "style-v1"
+    assert selected.json()["template_version"] == f"compact-{revision}"
+    assert selected.json()["presentation"]["style_options"]["style_revision"] == revision
     monkeypatch.setattr(settings, "resume_style_panel_enabled", False)
 
     saved = client.put(
@@ -1509,7 +1515,7 @@ def test_existing_styled_resume_remains_usable_when_style_flag_is_off(
     )
 
     assert saved.status_code == 200, saved.text
-    assert saved.json()["template_version"] == "compact-style-v1"
+    assert saved.json()["template_version"] == f"compact-{revision}"
     assert changed.status_code == 404
 
     saved_without_presentation = client.put(
@@ -1525,8 +1531,8 @@ def test_existing_styled_resume_remains_usable_when_style_flag_is_off(
     assert saved_without_presentation.json()["presentation"] == saved.json()["presentation"]
 
     async def fake_render(document, request_id, *, template_version, presentation=None):
-        assert template_version == "compact-style-v1"
-        assert presentation.style_options.style_revision == "style-v1"
+        assert template_version == f"compact-{revision}"
+        assert presentation.style_options.style_revision == revision
         return RenderedResumePdf(
             content=b"%PDF-style-rollback",
             page_count=1,
@@ -1544,14 +1550,77 @@ def test_existing_styled_resume_remains_usable_when_style_flag_is_off(
         headers=headers,
     )
     assert preview.status_code == 200, preview.text
-    assert preview.headers["x-resume-template-version"] == "compact-style-v1"
+    assert preview.headers["x-resume-template-version"] == f"compact-{revision}"
 
 
+@pytest.mark.parametrize("template", ["professional", "compact", "student"])
+def test_sparse_overrides_persist_and_render_without_implicit_styles(
+    monkeypatch, client, session_factory, template,
+):
+    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+    monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
+    monkeypatch.setattr(settings, "resume_style_panel_enabled", True)
+    report_id, owner_token, csrf_token = _create_owner_data(session_factory, "sparse-style-owner")
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    headers = _csrf_headers(csrf_token)
+    presentation = {
+        "template_id": template,
+        "style_options": {"style_revision": "style-v2", "accent_color": "navy", "contact_icons": False},
+    }
+    saved = client.put(
+        f"/api/reports/{report_id}/resume",
+        json={"document": _flexible_document(), "presentation": presentation, "decisions": [], "base_version": 1},
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["presentation"] == presentation
+    assert saved.json()["template_version"] == f"{template}-style-v2"
+    reloaded = client.get(f"/api/reports/{report_id}/resume")
+    assert reloaded.json()["presentation"] == presentation
+    assert reloaded.json()["document"] == saved.json()["document"]
+
+    async def fake_render(document, request_id, *, template_version, presentation=None):
+        assert document.model_dump(mode="json") == saved.json()["document"]
+        assert template_version == f"{template}-style-v2"
+        assert presentation.style_options.model_dump() == {
+            "style_revision": "style-v2", "accent_color": "navy", "contact_icons": False,
+        }
+        return RenderedResumePdf(
+            content=b"%PDF-sparse-style", page_count=1,
+            template_version=template_version, presentation=presentation,
+        )
+
+    monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
+    monkeypatch.setattr(settings, "resume_style_panel_enabled", False)
+    payload = {"document": saved.json()["document"], "decisions": []}
+    for endpoint in ("preview", "pdf"):
+        render_payload = {**payload, "truthfulness_confirmed": True} if endpoint == "pdf" else payload
+        response = client.post(f"/api/reports/{report_id}/resume/{endpoint}", json=render_payload, headers=headers)
+        assert response.status_code == 200, response.text
+        assert response.headers["x-resume-template-version"] == f"{template}-style-v2"
+
+    normalized = {**presentation, "style_options": {**presentation["style_options"], "font_family": None}}
+    unchanged = client.put(
+        f"/api/reports/{report_id}/resume",
+        json={**payload, "presentation": normalized, "base_version": 2}, headers=headers,
+    )
+    assert unchanged.status_code == 200, unchanged.text
+    assert unchanged.json()["presentation"] == presentation
+    changed = client.put(
+        f"/api/reports/{report_id}/resume",
+        json={**payload, "presentation": {**presentation, "style_options": {"style_revision": "style-v2", "accent_color": "teal"}}, "base_version": 3},
+        headers=headers,
+    )
+    assert changed.status_code == 404
+
+
+@pytest.mark.parametrize("revision", ["style-v1", "style-v2"])
 def test_saving_custom_style_emits_bounded_presentation_event(
     monkeypatch,
     client,
     session_factory,
     caplog,
+    revision,
 ):
     monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
@@ -1574,7 +1643,7 @@ def test_saving_custom_style_emits_bounded_presentation_event(
                 "presentation": {
                     "template_id": "compact",
                     "style_options": {
-                        "style_revision": "style-v1",
+                        "style_revision": revision,
                         "font_family": "source-sans",
                         "density": "spacious",
                         "margin": "narrow",

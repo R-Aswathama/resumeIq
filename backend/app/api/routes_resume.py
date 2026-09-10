@@ -33,7 +33,7 @@ from app.schemas.resume import (
     ResumePreviewRequest,
     ResumeRenderRequest,
     ResumeReviewRequest,
-    ResumeStyleOptions,
+    ResumePresentation,
     ResumeTemplateVersion,
     StructuredResume,
 )
@@ -129,7 +129,12 @@ def _require_resume_style_panel(
     ):
         return
     try:
-        stored_styles = ResumeStyleOptions.model_validate(stored.style_options or {}) if stored else None
+        stored_styles = (
+            ResumePresentation.model_validate(
+                {"template_id": stored.template_id, "style_options": stored.style_options or {}}
+            ).style_options
+            if stored else None
+        )
     except (TypeError, ValueError):
         stored_styles = None
     # Model validation normalizes omitted defaults and JSON key order before this rollback check.
@@ -861,7 +866,7 @@ def _track_presentation_saved(
     if presentation is None:
         return
     styles = presentation.style_options
-    customized = styles.style_revision == "style-v1"
+    customized = styles.style_revision is not None
     try:
         track_resume_presentation(
             user_id,

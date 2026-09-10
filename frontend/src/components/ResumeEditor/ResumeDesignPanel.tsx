@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { ResumePresentation } from '../../types'
 import ResumeStylePanel from './ResumeStylePanel'
 import ResumeTemplateGallery from './ResumeTemplateGallery'
+import { STYLE_FIELDS } from './resumeStyleState'
 
 const LAYOUT_LABELS: Record<ResumePresentation['template_id'], string> = {
   professional: 'Classic',
@@ -94,7 +95,13 @@ function designSummary(presentation: ResumePresentation, stylePanelEnabled: bool
   const layout = LAYOUT_LABELS[presentation.template_id]
   if (!stylePanelEnabled) return layout
   const styles = presentation.style_options
-  if (styles.style_revision !== 'style-v1') return `${layout} · Default styling`
+  if (styles.style_revision === 'style-v2') {
+    const count = STYLE_FIELDS.filter((field) => styles[field] != null).length
+    return count === 0
+      ? `${layout} · Default styling`
+      : `${layout} · ${count} custom setting${count === 1 ? '' : 's'}${count < STYLE_FIELDS.length ? ' · Other settings use layout defaults' : ''}`
+  }
+  if (!styles.style_revision) return `${layout} · Default styling`
   return [
     layout,
     FONT_LABELS[styles.font_family],

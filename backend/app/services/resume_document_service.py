@@ -351,6 +351,12 @@ def _resolve_presentation(presentation: ResumePresentation) -> ResumeTemplateVer
         if presentation.template_id == "compact":
             return "compact-v1"
         return "student-v1"
+    if styles.style_revision == "style-v2":
+        if presentation.template_id == "professional":
+            return "professional-style-v2"
+        if presentation.template_id == "compact":
+            return "compact-style-v2"
+        return "student-style-v2"
     if presentation.template_id == "professional":
         return "professional-style-v1"
     if presentation.template_id == "compact":

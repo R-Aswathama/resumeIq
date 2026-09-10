@@ -73,7 +73,8 @@ RUN mkdir -p /tmp/tectonic-warm \
              else \
                  python scripts/compile_style_matrix.py smoke; \
              fi \
-    && rm -rf /tmp/tectonic-style-matrix
+    && rm -rf /tmp/tectonic-style-matrix \
+    && python scripts/validate_style_inheritance.py
 
 EXPOSE 8080
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log"]

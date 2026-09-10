@@ -53,6 +53,10 @@ The analysis, report, and resume editor screens use opt-in `journey-*` styles in
 focus states. Editor panes switch between a single view and a split layout based
 on available space and text size. PDF templates and rendering stay separate from
 these application styles. Account saving remains an explicit action, not autosave.
+New resume-design customizations override only the chosen settings; **Layout
+default** preserves all others. Existing default and `style-v1` designs retain
+their original rendering. See [the style contract](docs/resume-style-foundation.md)
+for the versioned renderer deployment and compatibility requirements.
 
 ## Quick start (Docker)
 
