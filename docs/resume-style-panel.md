@@ -9,10 +9,25 @@ The panel is available only for flexible schema-v2 resumes when
 Every existing resume opens with **Design** collapsed so content remains the
 primary workflow. Its summary shows the selected layout and either default
 styling or the active custom settings. An uncustomized saved
-presentation has no `style_revision`, so Classic, Condensed, and Bold continue
+presentation has no `style_revision`, so Classic, Condensed, and Open continue
 using their immutable Phase 3 renderer revisions.
 
-The styling controls appear directly when Design is expanded. New customizations
+The panel distinguishes:
+
+- **Layout preset:** Classic, Condensed, or Open. Open was previously labeled
+  Bold; the stored `student` template ID and PDF output have not changed. Preset
+  names and descriptions share one frontend definition.
+- **Appearance:** font family and accent color.
+- **Advanced layout settings:** spacing, margins, section dividers, and contact
+  icons. These are collapsed by default, with a visible count when advanced
+  overrides are active.
+
+The panel explicitly states that settings update the preview and **Save to
+account** persists them. Both closing controls use **Close**, never Done or
+Apply. Closing does not save or discard changes, and the bottom Close button
+returns keyboard focus to the design toggle.
+
+New customizations
 use `style_revision: "style-v2"` and store only explicitly selected overrides.
 Every unset control displays **Layout default**, rather than the old inactive
 placeholder values. Changing Accent therefore does not change the font, margins,
@@ -23,7 +38,8 @@ Owners can choose:
 - Lato, Source Sans, or Libertinus
 - Tight, Balanced, or Relaxed spacing
 - Narrow or Standard margins
-- Ruled or Clean headings
+- Section dividers: With divider or Without divider (the underlying `ruled` and
+  `clean` values are unchanged; this control does not set heading boldness)
 - Black, Navy, or Teal accent
 - Contact icons: Layout default, Show, or Hide
 

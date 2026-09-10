@@ -1,27 +1,6 @@
 import { Check } from 'lucide-react'
 import type { ResumeTemplateId } from '../../types'
-
-const TEMPLATE_OPTIONS = [
-  {
-    id: 'professional',
-    name: 'Classic',
-    description: 'Balanced structure',
-  },
-  {
-    id: 'compact',
-    name: 'Condensed',
-    description: 'Fits more content',
-  },
-  {
-    id: 'student',
-    name: 'Bold',
-    description: 'Open, strong headings',
-  },
-] satisfies Array<{
-  id: ResumeTemplateId
-  name: string
-  description: string
-}>
+import { RESUME_DESIGN_PRESETS } from './resumeDesignPresets'
 
 export default function ResumeTemplateGallery({
   selected,
@@ -34,26 +13,27 @@ export default function ResumeTemplateGallery({
 }) {
   return (
     <fieldset className={`min-w-0 ${embedded ? '' : 'border-y border-slate-200 py-4'}`}>
-      <legend className="px-1 text-sm font-semibold text-slate-900">Layout</legend>
-      <div className="mt-2 grid min-w-0 gap-2 sm:grid-cols-3">
-        {TEMPLATE_OPTIONS.map((option) => {
+      <legend className="px-1 text-sm font-semibold text-slate-900">Layout preset</legend>
+      <p className="journey-copy mt-1">Choose the overall layout. Your content and explicit style overrides stay unchanged.</p>
+      <div className="mt-3 grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
+        {Object.values(RESUME_DESIGN_PRESETS).map((option) => {
           const active = option.id === selected
           return (
             <button
               key={option.id}
               type="button"
-              aria-label={`${option.name} layout`}
+              aria-label={`${option.name} layout preset`}
               aria-pressed={active}
               onClick={() => onSelect(option.id)}
-              className={`grid min-h-20 min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 ${active ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-400'}`}
+              className="journey-tab grid min-h-24 min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] whitespace-normal px-3 py-3 text-left"
             >
               <TemplatePreview templateId={option.id} />
               <span className="min-w-0">
                 <span className="flex items-center gap-1 text-sm font-semibold text-slate-900">
-                  <span>{option.name}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{option.name}</span>
                   {active && <Check className="ml-auto h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />}
                 </span>
-                <span className="mt-0.5 block text-xs leading-4 text-slate-600">{option.description}</span>
+                <span className="mt-1 block text-xs font-normal leading-5 text-slate-600">{option.description}</span>
               </span>
             </button>
           )

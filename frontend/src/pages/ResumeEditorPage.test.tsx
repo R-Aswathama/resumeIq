@@ -905,14 +905,14 @@ describe('ResumeEditorPage', () => {
     renderPage('/resume/resume-1')
 
     expect(await screen.findByText('Classic')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Classic layout' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Classic layout preset' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    const classic = await screen.findByRole('button', { name: 'Classic layout' })
-    const condensed = screen.getByRole('button', { name: 'Condensed layout' })
-    const bold = screen.getByRole('button', { name: 'Bold layout' })
+    const classic = await screen.findByRole('button', { name: 'Classic layout preset' })
+    const condensed = screen.getByRole('button', { name: 'Condensed layout preset' })
+    const openPreset = screen.getByRole('button', { name: 'Open layout preset' })
     expect(classic).toHaveAttribute('aria-pressed', 'true')
     expect(condensed).toHaveAttribute('aria-pressed', 'false')
-    expect(bold).toHaveAttribute('aria-pressed', 'false')
+    expect(openPreset).toHaveAttribute('aria-pressed', 'false')
     expect(screen.queryByRole('button', { name: 'Professional template' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Student template' })).not.toBeInTheDocument()
 
@@ -976,14 +976,15 @@ describe('ResumeEditorPage', () => {
     fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'source-sans' } })
     expect(screen.getByText('Custom styling is active.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Restore layout defaults' })).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Advanced layout settings'))
     expect(screen.getByRole('option', { name: 'Tight' })).toHaveValue('compact')
     expect(screen.getByRole('option', { name: 'Relaxed' })).toHaveValue('spacious')
     fireEvent.change(screen.getByLabelText('Spacing'), { target: { value: 'spacious' } })
     fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'narrow' } })
-    fireEvent.change(screen.getByLabelText('Heading treatment'), { target: { value: 'clean' } })
+    fireEvent.change(screen.getByLabelText('Section dividers'), { target: { value: 'clean' } })
     fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
     fireEvent.change(screen.getByLabelText('Contact icons'), { target: { value: 'hide' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Condensed layout' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
 
     const expectedPresentation = {
       template_id: 'compact',
@@ -1040,7 +1041,7 @@ describe('ResumeEditorPage', () => {
     const first = renderPage('/resume/resume-1')
     fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
     fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Condensed layout' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
 
     await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
       'resume-1', prepared, [], presentation, expect.any(AbortSignal),
@@ -1056,7 +1057,8 @@ describe('ResumeEditorPage', () => {
     renderPage('/resume/resume-1')
     fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
     expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
-    for (const label of ['Font family', 'Spacing', 'Margins', 'Heading treatment', 'Contact icons']) {
+    fireEvent.click(screen.getByText('Advanced layout settings'))
+    for (const label of ['Font family', 'Spacing', 'Margins', 'Section dividers', 'Contact icons']) {
       expect(screen.getByLabelText(label)).toHaveValue('default')
     }
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
@@ -1119,7 +1121,7 @@ describe('ResumeEditorPage', () => {
 
     expect(await screen.findByText('Classic')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    expect(await screen.findByRole('button', { name: 'Classic layout' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Classic layout preset' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Font family')).not.toBeInTheDocument()
   })
 

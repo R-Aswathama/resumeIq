@@ -25,10 +25,15 @@ function current(): ResumePresentation {
   return JSON.parse(screen.getByLabelText('Current presentation').textContent ?? '{}')
 }
 
+function openAdvanced() {
+  fireEvent.click(screen.getByText('Advanced layout settings'))
+}
+
 describe('Independent resume style controls', () => {
   it('shows inherited settings rather than the inactive legacy placeholder values', () => {
     render(<Harness />)
-    for (const name of ['Font family', 'Spacing', 'Margins', 'Heading treatment', 'Contact icons']) {
+    openAdvanced()
+    for (const name of ['Font family', 'Spacing', 'Margins', 'Section dividers', 'Contact icons']) {
       expect(screen.getByLabelText(name)).toHaveValue('default')
     }
     expect(screen.getByRole('button', { name: 'Layout default accent' })).toHaveAttribute('aria-pressed', 'true')
@@ -47,6 +52,7 @@ describe('Independent resume style controls', () => {
 
   it('removes only the selected override when returning a setting to Layout default', () => {
     render(<Harness />)
+    openAdvanced()
     fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'narrow' } })
     fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
     fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'default' } })
@@ -58,6 +64,7 @@ describe('Independent resume style controls', () => {
 
   it('preserves explicit false and restores defaults without keeping hidden overrides', () => {
     render(<Harness />)
+    openAdvanced()
     fireEvent.change(screen.getByLabelText('Contact icons'), { target: { value: 'hide' } })
     expect(current().style_options).toEqual({ style_revision: 'style-v2', contact_icons: false })
     fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'libertinus' } })

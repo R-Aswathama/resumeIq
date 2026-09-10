@@ -1,4 +1,5 @@
-import { RotateCcw } from 'lucide-react'
+import { ChevronDown, RotateCcw } from 'lucide-react'
+import { useId } from 'react'
 import type { ResumePresentation, ResumeStyleValues } from '../../types'
 import { DEFAULT_RESUME_STYLE_OPTIONS, selectedResumeStyle, updateResumeStyle } from './resumeStyleState'
 
@@ -23,6 +24,8 @@ export default function ResumeStylePanel({
 }) {
   const customized = Boolean(presentation.style_options.style_revision)
   const canInherit = presentation.style_options.style_revision !== 'style-v1'
+  const advancedFields = ['density', 'margin', 'heading_style', 'contact_icons'] as const
+  const advancedOverrides = advancedFields.filter((field) => selectedResumeStyle(presentation, field) !== null).length
 
   function restoreDefaults() {
     onChange({
@@ -51,7 +54,8 @@ export default function ResumeStylePanel({
       </p>
 
       <div className="mt-3 grid gap-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <fieldset className="grid min-w-0 gap-3">
+          <legend className="mb-3 text-sm font-semibold text-slate-900">Appearance</legend>
           <SelectField
             label="Font family"
             value={selectedResumeStyle(presentation, 'font_family')}
@@ -63,87 +67,105 @@ export default function ResumeStylePanel({
             ]}
             onChange={(value) => updateStyle('font_family', value)}
           />
-          <SelectField
-            label="Spacing"
-            value={selectedResumeStyle(presentation, 'density')}
-            canInherit={canInherit}
-            options={[
-              ['compact', 'Tight'],
-              ['balanced', 'Balanced'],
-              ['spacious', 'Relaxed'],
-            ]}
-            onChange={(value) => updateStyle('density', value)}
-          />
-          <SelectField
-            label="Margins"
-            value={selectedResumeStyle(presentation, 'margin')}
-            canInherit={canInherit}
-            options={[
-              ['narrow', 'Narrow'],
-              ['standard', 'Standard'],
-            ]}
-            onChange={(value) => updateStyle('margin', value)}
-          />
-          <SelectField
-            label="Heading treatment"
-            value={selectedResumeStyle(presentation, 'heading_style')}
-            canInherit={canInherit}
-            options={[
-              ['ruled', 'Ruled'],
-              ['clean', 'Clean'],
-            ]}
-            onChange={(value) => updateStyle('heading_style', value)}
-          />
-        </div>
-
-        <fieldset>
-          <legend className="text-sm font-medium text-slate-700">Accent</legend>
-          <div className={`mt-2 grid gap-2 ${canInherit ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
-            {canInherit && (
-              <button
-                type="button"
-                aria-label="Layout default accent"
-                aria-pressed={selectedResumeStyle(presentation, 'accent_color') === null}
-                onClick={() => updateStyle('accent_color', null)}
-                className="journey-tab whitespace-normal"
-              >
-                Layout default
-              </button>
-            )}
-            {ACCENTS.map((accent) => {
-              const active = selectedResumeStyle(presentation, 'accent_color') === accent.id
-              return (
+          <fieldset>
+            <legend className="text-sm font-semibold text-slate-700">Accent color</legend>
+            <div className={`mt-2 grid gap-2 ${canInherit ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+              {canInherit && (
                 <button
-                  key={accent.id}
                   type="button"
-                  aria-label={`${accent.label} accent`}
-                  aria-pressed={active}
-                  onClick={() => updateStyle('accent_color', accent.id)}
-                  className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${active ? 'border-brand-600 bg-brand-50 text-slate-900' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}
+                  aria-label="Layout default accent"
+                  aria-pressed={selectedResumeStyle(presentation, 'accent_color') === null}
+                  onClick={() => updateStyle('accent_color', null)}
+                  className="journey-tab whitespace-normal"
                 >
-                  <span className={`h-4 w-4 rounded-full border border-white shadow-sm ${accent.swatch}`} aria-hidden="true" />
-                  {accent.label}
+                  Layout default
                 </button>
-              )
-            })}
-          </div>
+              )}
+              {ACCENTS.map((accent) => {
+                const active = selectedResumeStyle(presentation, 'accent_color') === accent.id
+                return (
+                  <button
+                    key={accent.id}
+                    type="button"
+                    aria-label={`${accent.label} accent`}
+                    aria-pressed={active}
+                    onClick={() => updateStyle('accent_color', accent.id)}
+                    className="journey-tab whitespace-normal"
+                  >
+                    <span className={`h-4 w-4 shrink-0 rounded-full border border-white shadow-sm ${accent.swatch}`} aria-hidden="true" />
+                    {accent.label}
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
         </fieldset>
 
-        <SelectField
-          label="Contact icons"
-          value={selectedResumeStyle(presentation, 'contact_icons') === null
-            ? null
-            : selectedResumeStyle(presentation, 'contact_icons') ? 'show' : 'hide'}
-          canInherit={canInherit}
-          options={[['show', 'Show'], ['hide', 'Hide']]}
-          onChange={(value) => updateStyle('contact_icons', value === null ? null : value === 'show')}
-        />
+        <details className="group min-w-0 rounded-xl border border-slate-200 bg-slate-50">
+          <summary className="journey-disclosure cursor-pointer gap-3 px-3 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm">Advanced layout settings</span>
+              <span className="mt-1 block text-xs font-normal leading-5 text-slate-600">
+                Spacing, margins, dividers and contact icons
+                {advancedOverrides > 0 && <span className="block font-medium text-brand-700">{advancedOverrides} custom setting{advancedOverrides === 1 ? '' : 's'} active</span>}
+              </span>
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-slate-600 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+          </summary>
+          <div className="grid min-w-0 gap-4 border-t border-slate-200 p-4">
+            <p className="journey-copy">These settings adjust the selected preset. They do not choose a different layout or change your content.</p>
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <SelectField
+                label="Spacing"
+                hint="Adjusts the gaps between sections and entries within this preset."
+                value={selectedResumeStyle(presentation, 'density')}
+                canInherit={canInherit}
+                options={[
+                  ['compact', 'Tight'],
+                  ['balanced', 'Balanced'],
+                  ['spacious', 'Relaxed'],
+                ]}
+                onChange={(value) => updateStyle('density', value)}
+              />
+              <SelectField
+                label="Margins"
+                value={selectedResumeStyle(presentation, 'margin')}
+                canInherit={canInherit}
+                options={[
+                  ['narrow', 'Narrow'],
+                  ['standard', 'Standard'],
+                ]}
+                onChange={(value) => updateStyle('margin', value)}
+              />
+              <SelectField
+                label="Section dividers"
+                hint="Lines below section headings, not their font or boldness."
+                value={selectedResumeStyle(presentation, 'heading_style')}
+                canInherit={canInherit}
+                options={[
+                  ['ruled', 'With divider'],
+                  ['clean', 'Without divider'],
+                ]}
+                onChange={(value) => updateStyle('heading_style', value)}
+              />
+              <SelectField
+                label="Contact icons"
+                value={selectedResumeStyle(presentation, 'contact_icons') === null
+                  ? null
+                  : selectedResumeStyle(presentation, 'contact_icons') ? 'show' : 'hide'}
+                canInherit={canInherit}
+                options={[['show', 'Show'], ['hide', 'Hide']]}
+                onChange={(value) => updateStyle('contact_icons', value === null ? null : value === 'show')}
+              />
+            </div>
+          </div>
+        </details>
 
         {customized && (
           <button
             type="button"
             onClick={restoreDefaults}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:justify-self-start"
+            className="journey-btn-secondary sm:justify-self-start"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             Restore layout defaults
@@ -160,17 +182,21 @@ function SelectField<Value extends string>({
   options,
   onChange,
   canInherit,
+  hint,
 }: {
   label: string
   value: Value | null
   options: Array<readonly [Value, string]>
   onChange: (value: Value | null) => void
   canInherit: boolean
+  hint?: string
 }) {
+  const fieldId = useId()
+  const hintId = `${fieldId}-help`
   return (
-    <label>
-      <span className="journey-label">{label}</span>
-      <select className="journey-input" value={value ?? 'default'} onChange={(event) => {
+    <div className="min-w-0">
+      <label className="journey-label" htmlFor={fieldId}>{label}</label>
+      <select id={fieldId} className="journey-input" aria-describedby={hint ? hintId : undefined} value={value ?? 'default'} onChange={(event) => {
         if (canInherit && event.target.value === 'default') {
           onChange(null)
           return
@@ -184,6 +210,7 @@ function SelectField<Value extends string>({
           <option key={optionValue} value={optionValue}>{optionLabel}</option>
         ))}
       </select>
-    </label>
+      {hint && <span id={hintId} className="journey-copy mt-1 block">{hint}</span>}
+    </div>
   )
 }
