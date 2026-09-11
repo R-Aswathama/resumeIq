@@ -99,4 +99,38 @@ describe('Job requirement evidence map', () => {
     render(<RequirementEvidenceView mapping={{ ...mapping, requirements: [] }} />)
     expect(screen.getByText(/No clear requirement passages were identified/)).toBeVisible()
   })
+
+  it('describes hybrid retrieval as candidate matching, not a similarity-based skill score', () => {
+    render(<RequirementEvidenceView mapping={{
+      ...mapping, method: 'hybrid_rrf_v1',
+      hybrid_retrieval: { mode: 'active', status: 'applied', elapsed_ms: 10, input_tokens: 25, compared_requirements: 1, changed_requirements: 1, semantic_candidates: 1 },
+    }} />)
+    expect(screen.getByText(/combine exact terms, known skill aliases, and semantic similarity/)).toBeVisible()
+    expect(screen.getByText(/does not verify skills/)).toBeVisible()
+    expect(screen.queryByText(/not vector search/)).not.toBeInTheDocument()
+  })
+
+  it('shows shadow and unavailable statuses without mislabeling lexical results as hybrid', () => {
+    const { rerender } = render(<RequirementEvidenceView mapping={{
+      ...mapping,
+      hybrid_retrieval: { mode: 'shadow', status: 'compared', elapsed_ms: 10, compared_requirements: 1, changed_requirements: 1, semantic_candidates: 1 },
+    }} />)
+    expect(screen.getByRole('note')).toHaveTextContent('did not change this report')
+    expect(screen.getByText(/not vector search/)).toBeVisible()
+
+    rerender(<RequirementEvidenceView mapping={{
+      ...mapping,
+      hybrid_retrieval: { mode: 'active', status: 'unavailable', reason: 'timeout', elapsed_ms: 8000, compared_requirements: 0, changed_requirements: 0, semantic_candidates: 0 },
+    }} />)
+    expect(screen.getByRole('note')).toHaveTextContent('report uses lexical evidence only')
+  })
+
+  it('keeps semantic-only citation limitations visible inside the suggestion disclosure', () => {
+    render(<RecommendationEvidence
+      suggestion={suggestion}
+      mapping={{ ...mapping, method: 'hybrid_rrf_v1', requirements: [{ ...mapping.requirements[0], semantic_source_ids: [resume.passage_id] }] }}
+    />)
+    fireEvent.click(screen.getByText('Why this suggestion?'))
+    expect(screen.getByText(/Semantic similarity helped find related passages/)).toBeVisible()
+  })
 })

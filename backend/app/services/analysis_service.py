@@ -20,6 +20,7 @@ from app.services.resume_extraction import normalize_private_extraction
 from app.services.sanitize import sanitize_for_prompt, scan_for_injection
 from app.services.suggestion_quality import evaluate_analysis_suggestions
 from app.services.evidence_mapping import build_evidence_context
+from app.services.hybrid_evidence import apply_hybrid_evidence
 
 logger = logging.getLogger("resumeiq.analysis")
 
@@ -157,6 +158,15 @@ async def run_analysis_artifacts(
         build_evidence_context(resume_text, jd_text)
         if settings.requirement_evidence_enabled else None
     )
+    if evidence_context is not None:
+        retrieval = await apply_hybrid_evidence(
+            evidence_context,
+            provider,
+            mode=settings.hybrid_evidence_mode,
+            timeout_seconds=settings.hybrid_evidence_timeout_seconds,
+            min_similarity=settings.hybrid_evidence_min_similarity,
+        )
+        evidence_context = retrieval.context
     payload = AnalysisInput(
         resume_text=sanitize_for_prompt(resume_text),
         jd_text=sanitize_for_prompt(jd_text),

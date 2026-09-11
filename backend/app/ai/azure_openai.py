@@ -22,6 +22,8 @@ from app.ai.prompts import (
 )
 from app.ai.provider import (
     AnalysisInput,
+    EmbeddingBatch,
+    EmbeddingProviderError,
     LLMProvider,
     ProviderContentFilterError,
     ProviderRateLimitError,
@@ -73,6 +75,35 @@ class AzureOpenAIProvider(LLMProvider):
             self.auth_mode = "entra_id"
 
         self._deployment = settings.azure_openai_deployment
+
+    async def embed_texts(self, texts: list[str]) -> EmbeddingBatch:
+        from openai import OpenAIError
+
+        deployment = settings.azure_openai_embedding_deployment
+        if not deployment or not deployment.strip():
+            raise EmbeddingProviderError("not_configured")
+        if not texts or len(texts) > 104 or any(not text.strip() or len(text) > 1200 for text in texts) or sum(map(len, texts)) > 60_000:
+            raise EmbeddingProviderError("invalid_response")
+        try:
+            response = await self._client.with_options(max_retries=0).embeddings.create(
+                model=deployment.strip(),
+                input=texts,
+                encoding_format="float",
+                timeout=settings.hybrid_evidence_timeout_seconds,
+            )
+        except OpenAIError as exc:
+            raise EmbeddingProviderError("provider_unavailable") from exc
+        try:
+            indexes = [item.index for item in response.data]
+            if any(type(index) is not int for index in indexes) or sorted(indexes) != list(range(len(texts))):
+                raise ValueError("Invalid embedding indexes.")
+            ordered = sorted(response.data, key=lambda item: item.index)
+            input_tokens = response.usage.prompt_tokens
+            if type(input_tokens) is not int or input_tokens < 0:
+                raise ValueError("Invalid embedding usage.")
+            return EmbeddingBatch(vectors=[item.embedding for item in ordered], input_tokens=input_tokens)
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise EmbeddingProviderError("invalid_response") from exc
 
     async def review_resume(self, data: AnalysisInput) -> dict:
         from openai import BadRequestError, RateLimitError

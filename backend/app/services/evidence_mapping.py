@@ -199,10 +199,19 @@ class EvidenceContext:
 
     def matching_requirements(self, query: str) -> list[RequirementEvidence]:
         skills = knowledge.extract_skills(query)
+        query_tokens = tokens(query)
+
+        def score(item: RequirementEvidence) -> float:
+            direct = relevance(query, item.requirement)
+            topic_tokens = tokens(item.topic)
+            if self.report.method == "hybrid_rrf_v1" and topic_tokens and topic_tokens <= query_tokens:
+                return max(direct, float(len(topic_tokens)))
+            return direct
+
         ranked = sorted(self.report.requirements, key=lambda item: (
-            -relevance(query, item.requirement), _IMPORTANCE[item.importance], item.requirement.start,
+            -score(item), _IMPORTANCE[item.importance], item.requirement.start,
         ))
-        return [item for item in ranked if relevance(query, item.requirement) > 0
+        return [item for item in ranked if score(item) > 0
                 and (item.topic not in knowledge.SKILL_VOCAB or item.topic in skills)][:3]
 
     def prompt_data(self) -> str:
@@ -223,7 +232,8 @@ class EvidenceContext:
                 {"id": item.id, "topic": sanitize_for_prompt(item.topic, 500), "importance": item.importance,
                  "source_id": item.requirement.passage_id,
                  "candidate_source_ids": [passage.passage_id for passage in item.resume_evidence],
-                 "match_status": item.match_status}
+                 "match_status": item.match_status,
+                 **({"semantic_source_ids": item.semantic_source_ids} if item.semantic_source_ids else {})}
                 for item in self.report.requirements
             ],
         }

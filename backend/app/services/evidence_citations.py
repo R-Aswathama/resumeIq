@@ -58,6 +58,8 @@ def ground_suggestion(
     flags: list[str] = []
     selected: list[SourcePassage] = []
     requested = selection.references.get(suggestion.id, [])
+    semantic_ids = {passage_id for item in requirements for passage_id in item.semantic_source_ids}
+    mapped_requirement_sources = {item.requirement.passage_id for item in requirements}
     if selection.invalid:
         flags.append("invalid_citation_batch")
     elif selection.required and not requested:
@@ -68,7 +70,10 @@ def ground_suggestion(
         passage = context.resolve(passage_id)
         if passage is None:
             flags.append("invalid_source_reference")
-        elif relevance(query, passage) <= 0:
+        elif relevance(query, passage) <= 0 and (
+            passage.passage_id not in mapped_requirement_sources
+            and (original or passage.passage_id not in semantic_ids)
+        ):
             flags.append("unrelated_source_reference")
         elif original and passage.source == "resume" and (
             exact is None or passage.end <= exact.start or passage.start >= exact.end
@@ -82,6 +87,8 @@ def ground_suggestion(
     sources: list[SourcePassage] = [exact] if exact else []
     sources.extend(item.requirement for item in requirements)
     sources.extend(selected)
+    if not original and context.report.method == "hybrid_rrf_v1":
+        sources.extend(passage for item in requirements for passage in item.resume_evidence)
     if not any(item.source == "job_description" for item in sources):
         sources.extend(context.rank(query, "job_description", 1))
     if not original:
@@ -105,6 +112,8 @@ def ground_suggestion(
     for passage in sources:
         distinct.setdefault(passage.passage_id, passage)
     evidence = [as_evidence(passage) for passage in list(distinct.values())[:5]]
+    if any(passage.passage_id in semantic_ids for passage in list(distinct.values())[:5]):
+        flags.append("semantic_evidence_requires_review")
     updated = suggestion.model_copy(update={
         "evidence": evidence or [SuggestionEvidence(source="inference", locator="No matching source passage found")],
         "requirement_ids": [item.id for item in requirements],

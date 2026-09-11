@@ -5,7 +5,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -68,6 +68,11 @@ class Settings(BaseSettings):
     # report available and visibly unverified rather than blocking applicants.
     suggestion_evaluation_timeout_seconds: int = 12
     requirement_evidence_enabled: bool = True
+    hybrid_evidence_mode: Literal["off", "shadow", "active"] = "off"
+    azure_openai_embedding_deployment: str | None = None
+    hybrid_evidence_timeout_seconds: float = Field(default=8, gt=0, le=30)
+    # An initial retrieval floor, not a calibrated confidence or hiring score.
+    hybrid_evidence_min_similarity: float = Field(default=0.65, ge=0, le=1)
 
     # Limits
     max_upload_mb: int = 10

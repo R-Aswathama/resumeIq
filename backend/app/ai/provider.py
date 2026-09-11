@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from app.services.evidence_mapping import EvidenceContext
@@ -38,9 +38,27 @@ class ProviderContentFilterError(RuntimeError):
     """Raised when the model's safety/content filter blocks the request (e.g. jailbreak)."""
 
 
+@dataclass(frozen=True)
+class EmbeddingBatch:
+    vectors: list[list[float]] = field(repr=False)
+    input_tokens: int | None = None
+
+
+class EmbeddingProviderError(RuntimeError):
+    code: Literal["not_configured", "provider_unavailable", "invalid_response"]
+
+    def __init__(self, code: Literal["not_configured", "provider_unavailable", "invalid_response"]):
+        super().__init__(code)
+        self.code = code
+
+
 class LLMProvider(ABC):
     #: short identifier stored alongside each analysis
     name: str = "base"
+
+    async def embed_texts(self, texts: list[str]) -> EmbeddingBatch:
+        """Embed a bounded batch using a dedicated deployment; no synthetic fallback."""
+        raise EmbeddingProviderError("not_configured")
 
     @abstractmethod
     async def analyze(self, data: AnalysisInput) -> dict:

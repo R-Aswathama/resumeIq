@@ -92,16 +92,29 @@ export interface RequirementEvidence {
   requirement: SourcePassage
   resume_evidence: SourcePassage[]
   match_status: 'potential_support' | 'needs_clarification' | 'not_found'
+  semantic_source_ids?: string[]
+}
+
+export interface HybridRetrievalStatus {
+  mode: 'shadow' | 'active'
+  status: 'compared' | 'applied' | 'unavailable' | 'skipped'
+  reason?: 'not_configured' | 'provider_unavailable' | 'invalid_response' | 'timeout' | 'input_limit' | 'no_candidates' | null
+  elapsed_ms: number
+  input_tokens?: number | null
+  compared_requirements: number
+  changed_requirements: number
+  semantic_candidates: number
 }
 
 export interface RequirementEvidenceReport {
-  method: 'lexical_alias_v1'
+  method: 'lexical_alias_v1' | 'hybrid_rrf_v1'
   resume_version: string
   job_description_version: string
   resume_truncated: boolean
   job_description_truncated: boolean
   requirements_truncated: boolean
   requirements: RequirementEvidence[]
+  hybrid_retrieval?: HybridRetrievalStatus | null
 }
 
 export interface QualitySuggestion {

@@ -64,6 +64,11 @@ export default function RecommendationEvidence({
             Some source references or supporting claims could not be confirmed. Review these passages before using the recommendation.
           </p>
         )}
+        {requirements.some((item) => item.semantic_source_ids?.length) && (
+          <p className="journey-copy text-amber-800">
+            Semantic similarity helped find related passages. It does not confirm that they support the suggested claim.
+          </p>
+        )}
         {suggestion.evidence.length > 0
           ? suggestion.evidence.map((evidence, index) => <SourceQuotation key={`${evidence.source}-${index}`} evidence={evidence} />)
           : <p className="journey-copy">No supporting source passage is available. Treat this as an idea to verify.</p>}
@@ -84,12 +89,24 @@ export default function RecommendationEvidence({
 
 export function RequirementEvidenceView({ mapping }: { mapping: RequirementEvidenceReport }) {
   const limited = mapping.resume_truncated || mapping.job_description_truncated || mapping.requirements_truncated
+  const retrieval = mapping.hybrid_retrieval
   return (
     <Section title="Job requirements and your evidence" subtitle="Compare source passages before deciding what to change">
       <p className="journey-copy">
-        Matches use words and known skill aliases, not vector search. Related wording can help you find evidence,
-        but does not establish the required depth of experience.
+        {mapping.method === 'hybrid_rrf_v1'
+          ? 'Matches combine exact terms, known skill aliases, and semantic similarity. Similarity finds possible evidence; it does not verify skills, qualifications, or experience.'
+          : 'Matches use words and known skill aliases, not vector search. Related wording can help you find evidence, but does not establish the required depth of experience.'}
       </p>
+      {retrieval?.status === 'unavailable' && (
+        <p role="note" className="journey-copy mt-3 text-amber-800">
+          Semantic matching was unavailable for this review. The report uses lexical evidence only.
+        </p>
+      )}
+      {retrieval?.status === 'compared' && (
+        <p role="note" className="journey-copy mt-3">
+          Semantic matching ran in shadow mode for comparison. It did not change this report's evidence or recommendations.
+        </p>
+      )}
       {limited && <p role="note" className="journey-copy mt-3 text-amber-800">This map covers only part of the supplied text or requirements. Do not interpret missing matches as missing skills.</p>}
       <div className="mt-4 grid min-w-0 gap-3">
         {mapping.requirements.length === 0 && (
@@ -113,7 +130,7 @@ export function RequirementEvidenceView({ mapping }: { mapping: RequirementEvide
                 {item.match_status === 'not_found'
                   ? 'No matching resume passage was located in the reviewed text. This does not mean you lack the skill; it may be omitted or not captured during extraction.'
                   : item.match_status === 'needs_clarification'
-                    ? 'A mention, course, plan, or negative statement is not proof of hands-on experience. Confirm what you actually did before rewriting it.'
+                    ? 'Related wording, a course, a plan, or a negative statement is not proof of hands-on experience. Check the facts, scope, and dates before rewriting it.'
                     : 'Check the scope, dates, and context of this candidate statement against the full requirement before claiming a match.'}
               </p>
             </div>

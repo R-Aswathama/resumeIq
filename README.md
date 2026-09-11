@@ -11,7 +11,8 @@ This is an **Interview & Referral Readiness Platform**, not just a resume analyz
 - **Resume + JD intake** — upload PDF / DOCX / TXT / MD and paste JD text or a job link, with immediate file checks, specific input guidance, accessible waiting feedback, and input-preserving retries.
 - **Readiness report** — resume quality, estimated ATS alignment, experience match, overall match, interview readiness estimate, and risk.
 - **Priority-first overview** — up to three existing, source-backed recommendations with reasons, relevant sections, verification labels, and direct evidence review. Rejected and unverified suggestions stay out of the shortlist; full report details remain available.
-- **Traceable recommendations** — requirement-to-evidence mapping before analysis, enabled by default, with versioned source passages and “Why this suggestion?” details. Uses lexical and skill-alias matching, not vector search; set `REQUIREMENT_EVIDENCE_ENABLED=false` to disable. See [the evidence contract](docs/requirement-evidence.md).
+- **Traceable recommendations** — requirement-to-evidence mapping before analysis, enabled by default, with versioned source passages and “Why this suggestion?” details. Uses lexical and skill-alias matching by default; set `REQUIREMENT_EVIDENCE_ENABLED=false` to disable. See [the evidence contract](docs/requirement-evidence.md).
+- **Hybrid evidence matching (opt-in)** — combines lexical/alias retrieval with bounded in-memory semantic matching. Starts off; shadow mode compares without changing advice, and active semantic candidates remain subject to citation and factual checks. Includes a 50-case labeled benchmark and [complete flowchart](docs/hybrid-evidence.md).
 - **Focused resume editing** — clear save/download actions, quieter resume tools, explicit preview freshness and save feedback, responsive editing/preview panes, and guarded saves that preserve edits made while a request is running.
 - **Actionable gaps** — strengths, missing skills, missing projects, bullet rewrites.
 - **Learning roadmap** — each missing skill mapped to a resource, time estimate, and match-score gain.
@@ -103,7 +104,11 @@ See [backend/.env.example](backend/.env.example). Key settings:
 | --- | --- | --- |
 | `DATABASE_URL` | `sqlite:///./resumeiq.db` | SQLite for quick local runs; production receives a Key Vault-backed PostgreSQL URL with TLS required |
 | `LLM_PROVIDER` | `auto` | `auto` \| `azure_openai` \| `mock` |
-| `REQUIREMENT_EVIDENCE_ENABLED` | `true` | builds a bounded requirement/source map before analysis and validates returned citation IDs; set `false` to disable; no vector database or additional model calls |
+| `REQUIREMENT_EVIDENCE_ENABLED` | `true` | builds a bounded requirement/source map before analysis and validates returned citation IDs; set `false` to disable mapping and hybrid retrieval; the default lexical mode needs no extra model calls |
+| `HYBRID_EVIDENCE_MODE` | `off` | `off`, `shadow` (compare only), or `active`; requires requirement evidence mapping |
+| `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` | empty | dedicated embedding deployment on the existing Azure OpenAI resource; no embedding calls when hybrid mode is off |
+| `HYBRID_EVIDENCE_TIMEOUT_SECONDS` | `8` | embedding batch timeout, bounded to 30 seconds |
+| `HYBRID_EVIDENCE_MIN_SIMILARITY` | `0.65` | experimental cosine retrieval floor; calibrate against labels, never present as candidate confidence |
 | `CORS_ORIGINS` | `http://localhost:5173` | comma-separated allowed origins |
 | `AUTH_ENFORCEMENT_MODE` | `disabled` | `disabled` \| `observe` \| `required`; keep disabled until Entra External ID is configured and verified |
 | `RESUME_EDITOR_ENABLED` | `false` | exposes owner-only editing only after the internal renderer is verified |

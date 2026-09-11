@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="2570" viewBox="0 0 1440 2570" role="img" aria-labelledby="title description">
+  <title id="title">ResumeIQ hybrid evidence flow</title>
+  <desc id="description">Complete overview of validated resume input, source mapping, off/shadow/active hybrid matching, explicit embedding fallback, generation, citation checks, uncertainty, and guest versus private report handling. Detailed branch conditions and the evaluation flow are in hybrid-evidence.md.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker>
+    <style>
+      text { font-family: system-ui, -apple-system, sans-serif; fill: #0f172a; }
+      .title { font-size: 30px; font-weight: 700; }
+      .heading { font-size: 21px; font-weight: 650; }
+      .body { font-size: 18px; fill: #334155; }
+      .small { font-size: 16px; fill: #475569; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 16; }
+      .blue { fill: #eef2ff; stroke: #818cf8; stroke-width: 2; rx: 16; }
+      .amber { fill: #fffbeb; stroke: #d97706; stroke-width: 2; rx: 16; }
+      .green { fill: #ecfdf5; stroke: #059669; stroke-width: 2; rx: 16; }
+      .edge { fill: none; stroke: #64748b; stroke-width: 2; marker-end: url(#arrow); }
+      .skip { fill: none; stroke: #64748b; stroke-width: 2; stroke-dasharray: 8 6; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1440" height="2570" fill="#f8fafc"/>
+  <text x="56" y="60" class="title">ResumeIQ: from a resume to evidence-backed recommendations</text>
+  <text x="56" y="99" class="body">Hybrid matching is optional. Similarity finds possible evidence; it does not prove experience.</text>
+
+  <g>
+    <rect x="420" y="140" width="600" height="80" class="blue"/>
+    <text x="720" y="173" text-anchor="middle" class="heading">Resume + job description or job URL</text>
+    <text x="720" y="201" text-anchor="middle" class="body">Guest or signed-in candidate</text>
+    <path d="M720 220 V255" class="edge"/>
+    <rect x="420" y="255" width="600" height="100" class="box"/>
+    <text x="720" y="291" text-anchor="middle" class="heading">1. Validate input and access</text>
+    <text x="720" y="321" text-anchor="middle" class="body">File limits, rate limits, authentication and CSRF</text>
+    <path d="M1020 305 H1080" class="edge"/>
+    <rect x="1080" y="270" width="300" height="75" class="amber"/>
+    <text x="1230" y="299" text-anchor="middle" class="heading">Invalid request</text>
+    <text x="1230" y="327" text-anchor="middle" class="body">Explicit error; no report</text>
+    <path d="M720 355 V400" class="edge"/>
+    <rect x="420" y="400" width="600" height="145" class="box"/>
+    <text x="720" y="435" text-anchor="middle" class="heading">2. Parse, sanitize and map sources</text>
+    <text x="720" y="467" text-anchor="middle" class="body">Bounded passages, stable IDs, versions and offsets</text>
+    <text x="720" y="497" text-anchor="middle" class="body">Requirements, original wording and importance</text>
+    <text x="720" y="525" text-anchor="middle" class="small">Base evidence flag off: skip mapping and embeddings</text>
+    <path d="M420 475 H30 V1730 H420" class="skip"/>
+    <text x="47" y="503" class="small">Base flag off</text>
+    <path d="M720 545 V595" class="edge"/>
+    <rect x="420" y="595" width="600" height="105" class="box"/>
+    <text x="720" y="633" text-anchor="middle" class="heading">3. Build the lexical baseline</text>
+    <text x="720" y="665" text-anchor="middle" class="body">Exact words and known skill aliases</text>
+    <path d="M720 700 V745" class="edge"/>
+    <path d="M720 745 L1000 820 L720 895 L440 820 Z" class="blue"/>
+    <text x="720" y="814" text-anchor="middle" class="heading">HYBRID_EVIDENCE_MODE</text>
+    <text x="720" y="844" text-anchor="middle" class="body">off / shadow / active</text>
+    <path d="M440 820 H245 V970" class="edge"/>
+    <text x="270" y="852" class="small">off</text>
+    <rect x="60" y="970" width="370" height="105" class="box"/>
+    <text x="245" y="1008" text-anchor="middle" class="heading">Keep lexical matches</text>
+    <text x="245" y="1040" text-anchor="middle" class="body">No embedding call</text>
+    <path d="M60 1022 H48 V1660 H360 V1730 H420" class="edge"/>
+    <path d="M720 895 V970" class="edge"/>
+    <text x="739" y="930" class="small">shadow or active</text>
+    <rect x="490" y="970" width="460" height="125" class="blue"/>
+    <text x="720" y="1006" text-anchor="middle" class="heading">4. Batch embeddings</text>
+    <text x="720" y="1038" text-anchor="middle" class="body">Dedicated configured embedding deployment</text>
+    <text x="720" y="1068" text-anchor="middle" class="small">Deduplicated inputs; bounded size and timeout</text>
+    <path d="M950 1032 H1030" class="edge"/>
+    <rect x="1030" y="970" width="350" height="155" class="amber"/>
+    <text x="1205" y="1005" text-anchor="middle" class="heading">Lexical fallback</text>
+    <text x="1205" y="1036" text-anchor="middle" class="body">Missing configuration, timeout,</text>
+    <text x="1205" y="1063" text-anchor="middle" class="body">provider error or invalid vectors</text>
+    <text x="1205" y="1093" text-anchor="middle" class="small">Explicit unavailable / skipped status</text>
+    <path d="M1380 1045 H1410 V1730 H1020" class="edge"/>
+    <path d="M720 1095 V1140" class="edge"/>
+    <rect x="490" y="1140" width="460" height="110" class="box"/>
+    <text x="720" y="1175" text-anchor="middle" class="heading">5. Validate and compare vectors</text>
+    <text x="720" y="1206" text-anchor="middle" class="body">Count, indexes, finite values, dimensions</text>
+    <text x="720" y="1234" text-anchor="middle" class="small">Normalize; exact cosine comparisons in memory</text>
+    <path d="M950 1195 H990 V1090 H1030" class="edge"/>
+    <path d="M720 1250 V1300" class="edge"/>
+    <rect x="490" y="1300" width="460" height="115" class="blue"/>
+    <text x="720" y="1335" text-anchor="middle" class="heading">6. Filter and fuse rankings</text>
+    <text x="720" y="1367" text-anchor="middle" class="body">Similarity floor; exact technology guards</text>
+    <text x="720" y="1395" text-anchor="middle" class="small">Reciprocal rank fusion; at most two passages</text>
+    <path d="M600 1415 V1435 H245 V1455" class="edge"/>
+    <path d="M840 1415 V1435 H1205 V1455" class="edge"/>
+    <rect x="60" y="1455" width="370" height="110" class="box"/>
+    <text x="245" y="1489" text-anchor="middle" class="heading">SHADOW: compare only</text>
+    <text x="245" y="1518" text-anchor="middle" class="body">Original lexical prompt and evidence</text>
+    <text x="245" y="1545" text-anchor="middle" class="small">Counts, time and usage only</text>
+    <rect x="1020" y="1455" width="370" height="110" class="green"/>
+    <text x="1205" y="1489" text-anchor="middle" class="heading">ACTIVE: use hybrid candidates</text>
+    <text x="1205" y="1518" text-anchor="middle" class="body">Semantic-only matches need review</text>
+    <text x="1205" y="1545" text-anchor="middle" class="small">Not verified capability or hiring probability</text>
+    <path d="M245 1565 V1630 H720 V1680" class="edge"/>
+    <path d="M1205 1565 V1630 H720" class="edge"/>
+    <rect x="420" y="1680" width="600" height="120" class="blue"/>
+    <text x="720" y="1716" text-anchor="middle" class="heading">7. Generate structured recommendations</text>
+    <text x="720" y="1747" text-anchor="middle" class="body">Existing model + bounded source context and source IDs</text>
+    <text x="720" y="1778" text-anchor="middle" class="small">Rate/content limits: labeled heuristic fallback; other failures: API error</text>
+    <path d="M720 1800 V1845" class="edge"/>
+    <rect x="420" y="1845" width="600" height="130" class="box"/>
+    <text x="720" y="1881" text-anchor="middle" class="heading">8. Resolve citations and check claims</text>
+    <text x="720" y="1911" text-anchor="middle" class="body">Real source IDs and exact quotes; original-bullet checks</text>
+    <text x="720" y="1940" text-anchor="middle" class="body">Reject fabricated references, metrics, skills and dates</text>
+    <text x="720" y="1965" text-anchor="middle" class="small">Semantic relevance cannot override factual safeguards</text>
+    <path d="M720 1975 V2020" class="edge"/>
+    <rect x="420" y="2020" width="600" height="120" class="box"/>
+    <text x="720" y="2055" text-anchor="middle" class="heading">9. Existing recommendation evaluator</text>
+    <text x="720" y="2086" text-anchor="middle" class="body">Evidence checked / needs review / unverified / rejected</text>
+    <text x="720" y="2115" text-anchor="middle" class="small">Malformed evaluation stays unverified; semantic-only stays needs review</text>
+    <path d="M720 2140 V2180" class="edge"/>
+    <rect x="420" y="2180" width="600" height="95" class="green"/>
+    <text x="720" y="2215" text-anchor="middle" class="heading">10. Explain the result</text>
+    <text x="720" y="2247" text-anchor="middle" class="body">Why this suggestion? Sources, method and uncertainty</text>
+    <path d="M580 2275 V2320 H350 V2350" class="edge"/>
+    <path d="M860 2275 V2320 H1090 V2350" class="edge"/>
+    <rect x="70" y="2350" width="560" height="115" class="box"/>
+    <text x="350" y="2385" text-anchor="middle" class="heading">Guest</text>
+    <text x="350" y="2417" text-anchor="middle" class="body">Transient report; no database insert</text>
+    <text x="350" y="2446" text-anchor="middle" class="small">No public source URL created</text>
+    <rect x="810" y="2350" width="560" height="115" class="box"/>
+    <text x="1090" y="2385" text-anchor="middle" class="heading">Signed-in owner</text>
+    <text x="1090" y="2417" text-anchor="middle" class="body">Private report; existing authorization checks</text>
+    <text x="1090" y="2446" text-anchor="middle" class="small">Sharing only by explicit revocable token</text>
+    <text x="720" y="2512" text-anchor="middle" class="heading">Vectors never enter the report or database.</text>
+    <text x="720" y="2545" text-anchor="middle" class="body">All candidate matching is scoped to this request. No cross-user search or persistent vector index.</text>
+  </g>
+</svg>

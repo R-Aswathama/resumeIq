@@ -43,16 +43,29 @@ class RequirementEvidence(BaseModel):
     requirement: SourcePassage
     resume_evidence: list[SourcePassage] = Field(default_factory=list, max_length=2)
     match_status: Literal["potential_support", "needs_clarification", "not_found"]
+    semantic_source_ids: list[str] = Field(default_factory=list, max_length=2)
+
+
+class HybridRetrievalStatus(BaseModel):
+    mode: Literal["shadow", "active"]
+    status: Literal["compared", "applied", "unavailable", "skipped"]
+    reason: Literal["not_configured", "provider_unavailable", "invalid_response", "timeout", "input_limit", "no_candidates"] | None = None
+    elapsed_ms: int = Field(ge=0)
+    input_tokens: int | None = Field(default=None, ge=0)
+    compared_requirements: int = Field(default=0, ge=0)
+    changed_requirements: int = Field(default=0, ge=0)
+    semantic_candidates: int = Field(default=0, ge=0)
 
 
 class RequirementEvidenceReport(BaseModel):
-    method: Literal["lexical_alias_v1"] = "lexical_alias_v1"
+    method: Literal["lexical_alias_v1", "hybrid_rrf_v1"] = "lexical_alias_v1"
     resume_version: str = Field(pattern=r"^[a-f0-9]{64}$")
     job_description_version: str = Field(pattern=r"^[a-f0-9]{64}$")
     resume_truncated: bool = False
     job_description_truncated: bool = False
     requirements_truncated: bool = False
     requirements: list[RequirementEvidence] = Field(default_factory=list, max_length=24)
+    hybrid_retrieval: HybridRetrievalStatus | None = None
 
 
 class SuggestedCitation(BaseModel):

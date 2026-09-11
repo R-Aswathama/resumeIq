@@ -3,9 +3,12 @@
 `REQUIREMENT_EVIDENCE_ENABLED=true` enables the first evidence-mapping stage of
 resume-vs-job analysis. It is enabled by default; set it to `false` to disable
 mapping for new reports. This is
-lexical/skill-alias matching, not embeddings, vector search, or an external RAG
-index. It uses the existing model provider and evaluator without additional
-model calls.
+lexical/skill-alias matching by default, without an external RAG index.
+Optional in-memory hybrid matching is separately gated by
+`HYBRID_EVIDENCE_MODE=off|shadow|active` and requires an explicitly configured
+embedding deployment. See the [complete hybrid flowchart and rollout guide](hybrid-evidence.md).
+The lexical path uses the existing model provider and evaluator without extra
+calls; hybrid shadow/active mode adds one bounded embedding batch when available.
 
 ## Flow
 
@@ -59,7 +62,7 @@ Each suggestion has at most five excerpts and three requirement references.
 The evaluator's serialized recommendation context is capped at 60,000
 characters; malformed/incomplete evaluation output remains unverified.
 
-The reference implementation ranks all indexed passages before choosing a
+The lexical implementation ranks all indexed passages before choosing a
 shortlist. Exact technical terms and aliases prevent a Docker-only passage from
 being treated as Kubernetes evidence, or JavaScript from matching Java. It is
 not a semantic entailment checker. Scope, seniority, dates, negation beyond the
