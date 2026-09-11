@@ -13,11 +13,13 @@ from app.ai import (
 from app.ai.mock import MockProvider
 from app.schemas import AnalysisResult, CoverLetter, ResumeReview
 from app.schemas.resume import ResumeProposal, StructuredResume
+from app.config import settings
 from app.services import knowledge
 from app.services.knowledge import find_company_profile
 from app.services.resume_extraction import normalize_private_extraction
 from app.services.sanitize import sanitize_for_prompt, scan_for_injection
 from app.services.suggestion_quality import evaluate_analysis_suggestions
+from app.services.evidence_mapping import build_evidence_context
 
 logger = logging.getLogger("resumeiq.analysis")
 
@@ -151,6 +153,10 @@ async def run_analysis_artifacts(
 
     provider = get_provider()
     evaluation_provider = provider
+    evidence_context = (
+        build_evidence_context(resume_text, jd_text)
+        if settings.requirement_evidence_enabled else None
+    )
     payload = AnalysisInput(
         resume_text=sanitize_for_prompt(resume_text),
         jd_text=sanitize_for_prompt(jd_text),
@@ -159,6 +165,7 @@ async def run_analysis_artifacts(
         candidate_name=candidate_name,
         company_profile=company_profile,
         include_resume_editor=include_resume_editor,
+        evidence_context=evidence_context,
     )
 
     try:
@@ -188,7 +195,13 @@ async def run_analysis_artifacts(
             "this report instead. " + str(raw.get("summary", ""))
         )
 
-    result = AnalysisResult.model_validate(raw)
+    # Citation text and metadata must always come from the current request's sources.
+    result = AnalysisResult.model_validate({
+        **raw,
+        "requirement_evidence": evidence_context.report if evidence_context else None,
+        "evaluated_suggestions": [],
+        "suggestion_quality": {},
+    })
     if injection_flags:
         result.summary = (
             "\u26a0\ufe0f Heads-up: the uploaded text contained content resembling instructions "
@@ -205,6 +218,7 @@ async def run_analysis_artifacts(
             jd_text=jd_text,
             provider=evaluation_provider,
             analysis_input=payload,
+            provider_citations=raw.get("suggestion_citations"),
         )
     except Exception as exc:
         logger.warning("Suggestion quality evaluation failed category=%s", type(exc).__name__)

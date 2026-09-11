@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
+from app.schemas.evidence import RequirementEvidenceReport, SourceCitation
 
 
 class BulletImprovement(BaseModel):
@@ -37,6 +38,7 @@ class SuggestionEvidence(BaseModel):
     source: EvidenceSource
     locator: str = Field(min_length=1, max_length=160)
     excerpt: str | None = Field(default=None, max_length=500)
+    citation: SourceCitation | None = None
 
 
 class QualitySuggestion(BaseModel):
@@ -49,6 +51,8 @@ class QualitySuggestion(BaseModel):
     evidence: list[SuggestionEvidence] = Field(default_factory=list, max_length=5)
     priority: SuggestionPriority = "medium"
     confidence: float = Field(ge=0, le=1)
+    requirement_ids: list[str] = Field(default_factory=list, max_length=3)
+    citation_status: Literal["model_selected", "server_matched", "needs_review", "unavailable"] | None = None
 
 
 class SuggestionEvaluation(BaseModel):
@@ -249,6 +253,7 @@ class AnalysisResult(BaseModel):
     # stored reports intentionally default to an empty, unverified state.
     evaluated_suggestions: list[EvaluatedSuggestion] = Field(default_factory=list)
     suggestion_quality: SuggestionQualitySummary = Field(default_factory=SuggestionQualitySummary)
+    requirement_evidence: RequirementEvidenceReport | None = None
 
     summary: str
 

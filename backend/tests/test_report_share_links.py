@@ -72,8 +72,10 @@ def _create_owned_report(client: TestClient, session_token: str, csrf_token: str
     return response.json()["id"]
 
 
-def test_owner_can_create_read_and_revoke_a_share_token(monkeypatch, client, session_factory):
+@pytest.mark.parametrize("evidence_enabled", [False, True])
+def test_owner_can_create_read_and_revoke_a_share_token(monkeypatch, client, session_factory, evidence_enabled):
     monkeypatch.setattr(settings, "auth_enforcement_mode", "required")
+    monkeypatch.setattr(settings, "requirement_evidence_enabled", evidence_enabled)
     session_token, csrf_token = _session_for(session_factory, "share-owner")
     report_id = _create_owned_report(client, session_token, csrf_token)
 
@@ -111,6 +113,7 @@ def test_owner_can_create_read_and_revoke_a_share_token(monkeypatch, client, ses
     assert "saved_data" not in shared.json()
     assert "proposals" not in shared.json()
     assert "resume_editor" not in shared.json()["result"]
+    assert (shared.json()["result"]["requirement_evidence"] is not None) == evidence_enabled
 
     client.cookies.set(settings.auth_session_cookie_name, session_token)
     revoked = client.delete(

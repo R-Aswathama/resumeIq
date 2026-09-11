@@ -67,6 +67,41 @@ export interface SuggestionEvidence {
   source: 'resume' | 'job_description' | 'user_input' | 'inference'
   locator: string
   excerpt?: string | null
+  citation?: SourceCitation | null
+}
+
+export interface SourceCitation {
+  passage_id: string
+  document_version: string
+  start: number
+  end: number
+  line_start: number
+  line_end: number
+}
+
+export interface SourcePassage extends SourceCitation {
+  source: 'resume' | 'job_description'
+  locator: string
+  text: string
+}
+
+export interface RequirementEvidence {
+  id: string
+  topic: string
+  importance: 'required' | 'preferred' | 'unspecified'
+  requirement: SourcePassage
+  resume_evidence: SourcePassage[]
+  match_status: 'potential_support' | 'needs_clarification' | 'not_found'
+}
+
+export interface RequirementEvidenceReport {
+  method: 'lexical_alias_v1'
+  resume_version: string
+  job_description_version: string
+  resume_truncated: boolean
+  job_description_truncated: boolean
+  requirements_truncated: boolean
+  requirements: RequirementEvidence[]
 }
 
 export interface QualitySuggestion {
@@ -77,6 +112,8 @@ export interface QualitySuggestion {
   evidence: SuggestionEvidence[]
   priority: 'high' | 'medium' | 'low'
   confidence: number
+  requirement_ids?: string[]
+  citation_status?: 'model_selected' | 'server_matched' | 'needs_review' | 'unavailable' | null
 }
 
 export interface SuggestionEvaluation {
@@ -134,6 +171,7 @@ export interface AnalysisResult {
   interview_prep?: InterviewPrep | null
   evaluated_suggestions?: EvaluatedSuggestion[]
   suggestion_quality?: SuggestionQualitySummary
+  requirement_evidence?: RequirementEvidenceReport | null
   summary: string
 }
 

@@ -14,7 +14,7 @@ reasoning.  Only aggregate counters are handed to analytics.
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 import re
 import time
@@ -34,6 +34,7 @@ from app.schemas.analysis import (
     SuggestionQualitySummary,
 )
 from app.services import knowledge
+from app.services.evidence_citations import ground_suggestion, read_citation_selection
 
 
 _WORD_RE = re.compile(r"[a-zA-Z][a-zA-Z0-9+#./-]*")
@@ -72,6 +73,7 @@ class _Candidate:
     source_index: int | None = None
     source_identity: str | None = None
     grounded_source: str | None = None
+    evidence_flags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -273,7 +275,7 @@ def _is_conditional(text: str) -> bool:
 
 def _deterministic_evaluation(candidate: _Candidate, resume_text: str, jd_text: str) -> SuggestionEvaluation:
     suggestion = candidate.suggestion
-    flags: list[str] = []
+    flags: list[str] = list(candidate.evidence_flags)
     evidence_sources = {item.source for item in suggestion.evidence}
     if not jd_text.strip():
         flags.append("missing_job_description")
@@ -291,6 +293,13 @@ def _deterministic_evaluation(candidate: _Candidate, resume_text: str, jd_text: 
                 flags.append("invented_metric")
             if len(_tokens(suggestion.text) & _tokens(original)) < 2:
                 flags.append("rewritten_bullet_changes_facts")
+            if suggestion.citation_status is not None:
+                if knowledge.extract_skills(suggestion.text) - knowledge.extract_skills(original):
+                    flags.append("rewritten_bullet_changes_facts")
+                if set(re.findall(r"\b(?:19|20)\d{2}\b", suggestion.text)) - set(re.findall(r"\b(?:19|20)\d{2}\b", original)):
+                    flags.append("rewritten_bullet_changes_facts")
+                if re.search(r"\b(?:led|owned|managed|architected)\b", suggestion.text, re.I) and not re.search(r"\b(?:led|owned|managed|architected)\b", original, re.I):
+                    flags.append("responsibility_change_needs_review")
 
     resume_skills = knowledge.extract_skills(resume_text)
     jd_only_skills = knowledge.extract_skills(jd_text) - resume_skills
@@ -312,9 +321,14 @@ def _deterministic_evaluation(candidate: _Candidate, resume_text: str, jd_text: 
     if hard_failure:
         groundedness = min(groundedness, 35)
         relevance = min(relevance, 35)
+    elif candidate.evidence_flags or "responsibility_change_needs_review" in flags:
+        groundedness = min(groundedness, 60)
+        risk = max(risk, 45)
     explanation = (
         "Blocked because " + ", ".join(flag.replace("_", " ") for flag in flags) + "."
         if hard_failure
+        else "Review the cited source passages and unresolved evidence limitations before using this recommendation."
+        if candidate.evidence_flags or "responsibility_change_needs_review" in flags
         else "Supported by the supplied resume or job description and phrased as an actionable next step."
     )
     return SuggestionEvaluation(
@@ -345,7 +359,7 @@ def _replace_with_provider_scores(
         hallucination_risk=max(evaluation.hallucination_risk, parsed.hallucination_risk),
         passed=evaluation.passed and parsed.passed and not hard_failure,
         flags=combined_flags,
-        explanation=parsed.explanation,
+        explanation=evaluation.explanation if evaluation.flags else parsed.explanation,
     )
 
 
@@ -363,9 +377,25 @@ async def evaluate_analysis_suggestions(
     jd_text: str,
     provider: LLMProvider,
     analysis_input: AnalysisInput,
+    provider_citations: object = None,
 ) -> QualityRun:
     """Populate result quality fields and return a privacy-safe evaluation summary."""
-    candidates, duplicate_refs = _deduplicate(_collect_candidates(result, resume_text, jd_text))
+    candidates = _collect_candidates(result, resume_text, jd_text)
+    if analysis_input.evidence_context is not None:
+        context = analysis_input.evidence_context
+        selection = read_citation_selection(
+            provider_citations, {item.suggestion.id for item in candidates}, required=provider.name != "mock",
+        )
+        grounded = []
+        for item in candidates:
+            suggestion, flags = ground_suggestion(
+                item.suggestion, context, selection,
+                original=item.source_identity if item.source_group == "bullet_improvements" else None,
+                identity=item.source_identity if item.suggestion.category == "missing_skill" else None,
+            )
+            grounded.append(replace(item, suggestion=suggestion, evidence_flags=flags))
+        candidates = grounded
+    candidates, duplicate_refs = _deduplicate(candidates)
     deterministic = {item.suggestion.id: _deterministic_evaluation(item, resume_text, jd_text) for item in candidates}
     eligible = [item for item in candidates if deterministic[item.suggestion.id].passed]
     provider_scores: dict[str, object] = {}

@@ -364,6 +364,7 @@ describe('ReportView tabs', () => {
 
     const detail = screen.getByRole('article', { name: rewriteSuggestion.suggestion.text })
     await waitFor(() => expect(detail).toHaveFocus())
+    fireEvent.click(within(detail).getByText('Why this suggestion?'))
     expect(within(detail).getByText('Built and maintained a Python API.')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Quality checks' })).toHaveAttribute('aria-selected', 'true')
     expect(window.location.hash).toBe('#quality')
@@ -468,5 +469,28 @@ describe('ReportView tabs', () => {
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Quality checks' })).toHaveFocus())
     expect(screen.queryByRole('article', { name: rewriteSuggestion.suggestion.text })).not.toBeInTheDocument()
     expect(screen.getByRole('article', { name: skillSuggestion.suggestion.text })).toHaveTextContent('Unverified')
+  })
+
+  it('shows the requirement map only for reports containing source mapping metadata', () => {
+    const citedReport: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        requirement_evidence: {
+          method: 'lexical_alias_v1', resume_version: 'a'.repeat(64), job_description_version: 'b'.repeat(64),
+          resume_truncated: false, job_description_truncated: false, requirements_truncated: false,
+          requirements: [{
+            id: 'required-k8s', topic: 'Kubernetes', importance: 'required', match_status: 'not_found', resume_evidence: [],
+            requirement: { source: 'job_description', passage_id: 'job-1', document_version: 'b'.repeat(64), start: 0, end: 20, line_start: 1, line_end: 1, locator: 'Requirements', text: 'Kubernetes required.' },
+          }],
+        },
+      },
+    }
+    render(<MemoryRouter><ReportView report={citedReport} readOnly /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('tab', { name: 'Fit & gaps' }))
+    expect(screen.getByRole('heading', { name: 'Job requirements and your evidence' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Skills to review' })).toBeInTheDocument()
+    expect(screen.getByText(/Not found in reviewed text/)).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Edit and improve resume' })).not.toBeInTheDocument()
   })
 })

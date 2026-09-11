@@ -107,14 +107,17 @@ def _analyze(client: TestClient, csrf_token: str | None = None):
     )
 
 
-def test_guest_analysis_is_transient_even_in_required_mode(monkeypatch, client, session_factory):
+@pytest.mark.parametrize("evidence_enabled", [False, True])
+def test_guest_analysis_is_transient_even_in_required_mode(monkeypatch, client, session_factory, evidence_enabled):
     monkeypatch.setattr(settings, "auth_enforcement_mode", "required")
+    monkeypatch.setattr(settings, "requirement_evidence_enabled", evidence_enabled)
 
     response = _analyze(client)
 
     assert response.status_code == 200
     assert response.json()["id"] is None
     assert response.json()["persisted"] is False
+    assert (response.json()["result"]["requirement_evidence"] is not None) == evidence_enabled
     with session_factory() as db:
         assert db.query(Analysis).count() == 0
 
@@ -187,8 +190,10 @@ def test_signed_in_analysis_allows_forwarded_https_origin_for_test_app(monkeypat
     assert response.json()["id"] is not None
 
 
-def test_owned_report_stays_private_and_durable_during_observe_mode(monkeypatch, client, session_factory):
+@pytest.mark.parametrize("evidence_enabled", [False, True])
+def test_owned_report_stays_private_and_durable_during_observe_mode(monkeypatch, client, session_factory, evidence_enabled):
     monkeypatch.setattr(settings, "auth_enforcement_mode", "observe")
+    monkeypatch.setattr(settings, "requirement_evidence_enabled", evidence_enabled)
     owner_token, owner_csrf_token = _session_for(session_factory, "observe-owner")
     other_token, _ = _session_for(session_factory, "observe-other")
 
@@ -197,7 +202,10 @@ def test_owned_report_stays_private_and_durable_during_observe_mode(monkeypatch,
     assert created.status_code == 200, created.text
     report_id = created.json()["id"]
 
-    assert client.get(f"/api/reports/{report_id}").status_code == 200
+    loaded = client.get(f"/api/reports/{report_id}")
+    assert loaded.status_code == 200
+    assert loaded.json()["result"]["requirement_evidence"] == created.json()["result"]["requirement_evidence"]
+    assert (loaded.json()["result"]["requirement_evidence"] is not None) == evidence_enabled
 
     client.cookies.set(settings.auth_session_cookie_name, other_token)
     assert client.get(f"/api/reports/{report_id}").status_code == 404
