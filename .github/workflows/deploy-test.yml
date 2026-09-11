@@ -182,7 +182,12 @@ jobs:
       - name: Roll only the test Container App
         env:
           IMAGE_TAG: pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+          REQUIREMENT_EVIDENCE_ENABLED: ${{ vars.REQUIREMENT_EVIDENCE_ENABLED || 'true' }}
         run: |
+          case "$REQUIREMENT_EVIDENCE_ENABLED" in
+            true|false) ;;
+            *) echo "REQUIREMENT_EVIDENCE_ENABLED must be true or false." >&2; exit 1 ;;
+          esac
           az extension add --name containerapp --upgrade --only-show-errors
 
           # A previous run for this PR may have been cancelled by the
@@ -226,6 +231,7 @@ jobs:
             --min-replicas 1 \
             --max-replicas 1 \
             --set-env-vars FLEXIBLE_RESUME_BUILDER_ENABLED=true RESUME_TEMPLATE_GALLERY_ENABLED=true RESUME_STYLE_PANEL_ENABLED=true \
+              "REQUIREMENT_EVIDENCE_ENABLED=$REQUIREMENT_EVIDENCE_ENABLED" \
             --only-show-errors
           TEST_URL="https://$(az containerapp show --name "$CONTAINERAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv)"
           EXPECTED_IMAGE="$ACR_NAME.azurecr.io/$IMAGE_NAME:$IMAGE_TAG"

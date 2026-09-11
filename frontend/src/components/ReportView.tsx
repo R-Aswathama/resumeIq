@@ -8,7 +8,8 @@ import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
 import SuggestionQualityNotice from './SuggestionQualityNotice'
 import AtsScoreGuide from './AtsScoreGuide'
-import { evidenceCopy, getNextImprovements, getSourceEvidence } from './reportSuggestions'
+import { getNextImprovements, getSourceEvidence } from './reportSuggestions'
+import RecommendationEvidence, { RequirementEvidenceView } from './RecommendationEvidence'
 
 const RISK_TONE: Record<string, 'emerald' | 'amber' | 'rose'> = {
   low: 'emerald',
@@ -314,16 +315,7 @@ function SuggestionQualityPanel({
                   </div>
                   <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
                 </div>
-                {item.suggestion.evidence.length > 0 && (
-                  <div className="mt-3 grid gap-2">
-                    {item.suggestion.evidence.map((evidence, index) => (
-                      <div key={`${evidence.source}-${index}`} className="journey-copy min-w-0 border-l-2 border-brand-200 pl-3">
-                        <span className="font-semibold text-slate-700">{evidence.locator}:</span>{' '}
-                        {evidenceCopy(evidence.source, evidence.excerpt)}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <RecommendationEvidence suggestion={item.suggestion} mapping={report.result.requirement_evidence} />
                 {item.verification_status === 'needs_review' && (
                   <p className="journey-copy mt-3 text-amber-800">{item.evaluation.explanation}</p>
                 )}
@@ -548,6 +540,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             <div>
               <h2 className="journey-heading">Private sharing</h2>
               <p className="journey-copy mt-1">Share links are separate from this report ID and can be revoked at any time.</p>
+              {result.requirement_evidence && <p className="journey-copy mt-1">Anyone with an active share link can also read the cited resume and job-description excerpts in this report.</p>}
             </div>
             {latestShareUrl && (
               <button type="button" onClick={() => void copyText(latestShareUrl)} className="journey-btn-quiet">
@@ -650,6 +643,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
 
         {activeSection === 'fit-and-gaps' && (
         <div id="report-panel-fit-and-gaps" role="tabpanel" aria-labelledby="report-tab-fit-and-gaps" className="grid gap-6">
+          {result.requirement_evidence && <RequirementEvidenceView mapping={result.requirement_evidence} />}
           <div className="grid gap-6 md:grid-cols-2">
             <Section title="Strengths" subtitle="Skills that match the job description">
               <div className="flex flex-wrap gap-2">
@@ -660,7 +654,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                 )}
               </div>
             </Section>
-            <Section title="Missing skills" subtitle="Gaps to close before applying">
+            <Section title={result.requirement_evidence ? 'Skills to review' : 'Missing skills'} subtitle={result.requirement_evidence ? 'Model-identified gaps to compare with the source evidence' : 'Gaps to close before applying'}>
               <div className="flex flex-wrap gap-2">
                 {result.missing_skills.length ? (
                   result.missing_skills.map((skill) => <Pill key={skill} tone="rose">✕ {skill}</Pill>)

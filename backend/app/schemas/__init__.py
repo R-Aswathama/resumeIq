@@ -21,6 +21,7 @@ from app.schemas.analysis import (
     SuggestionEvaluationItem,
     SuggestionQualitySummary,
 )
+from app.schemas.evidence import RequirementEvidence, RequirementEvidenceReport, SourceCitation, SourcePassage
 from app.schemas.auth import (
     AuthStatusResponse,
     AuthenticatedUserResponse,
@@ -140,4 +141,8 @@ __all__ = [
     "SuggestionEvaluationItem",
     "SuggestionQualitySummary",
     "StructuredResume",
+    "RequirementEvidence",
+    "RequirementEvidenceReport",
+    "SourceCitation",
+    "SourcePassage",
 ]

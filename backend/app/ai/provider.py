@@ -7,7 +7,11 @@ app decoupled from any specific model vendor.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.services.evidence_mapping import EvidenceContext
 
 
 @dataclass
@@ -19,6 +23,7 @@ class AnalysisInput:
     candidate_name: str | None = None
     company_profile: dict | None = None
     include_resume_editor: bool = False
+    evidence_context: EvidenceContext | None = field(default=None, repr=False)
 
 
 class ProviderRateLimitError(RuntimeError):
