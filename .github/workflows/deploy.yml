@@ -172,12 +172,19 @@ jobs:
           fi
 
       - name: Roll the Container App to the new image
+        env:
+          REQUIREMENT_EVIDENCE_ENABLED: ${{ vars.REQUIREMENT_EVIDENCE_ENABLED || 'true' }}
         run: |
+          case "$REQUIREMENT_EVIDENCE_ENABLED" in
+            true|false) ;;
+            *) echo "REQUIREMENT_EVIDENCE_ENABLED must be true or false." >&2; exit 1 ;;
+          esac
           az extension add --name containerapp --upgrade --only-show-errors
           az containerapp update \
             --name "$CONTAINERAPP_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --image "$ACR_NAME.azurecr.io/$IMAGE_NAME:${{ github.sha }}" \
+            --set-env-vars "REQUIREMENT_EVIDENCE_ENABLED=$REQUIREMENT_EVIDENCE_ENABLED" \
             --only-show-errors
 
       - name: Summary

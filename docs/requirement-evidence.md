@@ -1,7 +1,8 @@
 # Requirement-to-evidence mapping
 
 `REQUIREMENT_EVIDENCE_ENABLED=true` enables the first evidence-mapping stage of
-resume-vs-job analysis. It defaults to `false` for staged evaluation. This is
+resume-vs-job analysis. It is enabled by default; set it to `false` to disable
+mapping for new reports. This is
 lexical/skill-alias matching, not embeddings, vector search, or an external RAG
 index. It uses the existing model provider and evaluator without additional
 model calls.
@@ -92,9 +93,23 @@ for recipients of that revocable share token. The sharing UI states this.
 There is no new public source endpoint, cross-user search, training data
 collection, or database migration.
 
-Start with synthetic/consented examples in the test environment. Compare the
+The application default and sample environment enable mapping. The PR test and
+production image-update workflows also set the environment variable explicitly,
+preserving other Container App environment settings. They use the GitHub
+repository variable `REQUIREMENT_EVIDENCE_ENABLED`, defaulting to the string
+`true` when it is unset. Set that repository variable to the string `false` to
+disable mapping on the next workflow deployment. Changing a GitHub variable
+alone does not update an already-running app.
+
+For local or manually managed environments, an explicit
+`REQUIREMENT_EVIDENCE_ENABLED=false` environment value (including an existing
+`.env` setting) overrides the application default. No provisioning changes or
+database migration are needed. Existing reports are not reanalyzed; new analyses
+receive the mapping after the enabled version is deployed.
+
+Use synthetic/consented examples in the test environment to compare the
 flag-on and flag-off paths for false matches, missed evidence, useful
 clarification prompts, and latency/cost. Local unit tests do not establish live
-model citation adherence or factual accuracy. Keep rollout gated until those
-checks pass. Turning the flag off restores the existing generation path, while
+model citation adherence or factual accuracy; verify those before merging to
+production. Turning the flag off restores the existing generation path, while
 previously stored mapped reports remain readable.

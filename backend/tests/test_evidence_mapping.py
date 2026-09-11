@@ -319,11 +319,34 @@ def test_existing_mention_prompts_clarification_instead_of_saying_the_skill_is_m
     assert {evidence.source for evidence in item.suggestion.evidence} == {"resume", "job_description"}
 
 
-def test_feature_is_off_by_default_and_leaves_legacy_provider_prompts_unchanged():
-    assert Settings.model_fields["requirement_evidence_enabled"].default is False
+def test_feature_is_on_by_default_and_direct_provider_prompts_remain_compatible():
+    assert Settings.model_fields["requirement_evidence_enabled"].default is True
     prompt = build_user_prompt(AnalysisInput(resume_text=RESUME, jd_text=JD))
     assert "SOURCE_CATALOG_START" not in prompt
     assert "suggestion_citations" not in prompt
+
+
+@pytest.mark.parametrize("value,enabled", [("true", True), ("false", False)])
+def test_runtime_evidence_override_controls_generation_and_report_metadata(monkeypatch, value, enabled):
+    monkeypatch.setenv("REQUIREMENT_EVIDENCE_ENABLED", value)
+    configured = Settings()
+    assert configured.requirement_evidence_enabled is enabled
+    monkeypatch.setattr(settings, "requirement_evidence_enabled", configured.requirement_evidence_enabled)
+    provider = MockProvider()
+    seen = []
+
+    async def analyze(data):
+        seen.append(data)
+        return result_payload(missing_skills=["Kubernetes"])
+
+    monkeypatch.setattr(provider, "analyze", analyze)
+    monkeypatch.setattr(analysis_service, "get_provider", lambda: provider)
+    artifacts = asyncio.run(analysis_service.run_analysis_artifacts(resume_text=RESUME, jd_text=JD))
+
+    assert (seen[0].evidence_context is not None) is enabled
+    assert ("<<<SOURCE_CATALOG_START>>>" in build_user_prompt(seen[0])) is enabled
+    assert (artifacts.result.requirement_evidence is not None) is enabled
+    assert (artifacts.result.evaluated_suggestions[0].suggestion.evidence[0].citation is not None) is enabled
 
 
 def test_mapping_precedes_generation_and_provider_cannot_supply_evidence_metadata(monkeypatch):

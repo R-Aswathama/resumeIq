@@ -67,7 +67,7 @@ class Settings(BaseSettings):
     # The quality evaluator is additive: a timeout must leave the primary
     # report available and visibly unverified rather than blocking applicants.
     suggestion_evaluation_timeout_seconds: int = 12
-    requirement_evidence_enabled: bool = False
+    requirement_evidence_enabled: bool = True
 
     # Limits
     max_upload_mb: int = 10
