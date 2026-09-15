@@ -1,15 +1,40 @@
 import { ArrowRight, ClipboardCheck, FilePlus2, LayoutTemplate, Mail, ScanSearch, Target } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import ResumeToolExample from './ResumeToolExample'
+import type { ResumeToolId } from './ResumeToolExample'
 
-export default function ResumeToolkit() {
+interface ResumeTool {
+  id: ResumeToolId
+  show: boolean
+  Icon: LucideIcon
+  title: string
+  body: string
+  href: string
+  cta: string
+  accountOnly: boolean
+  instruction?: string
+}
+
+const PATH_ORDER: Record<ResumeToolId, number> = {
+  build: 0,
+  templates: 1,
+  analyze: 2,
+  tailor: 3,
+  review: 4,
+  'cover-letter': 5,
+}
+
+export default function ResumeToolkit({ layout = 'grid' }: { layout?: 'grid' | 'path' }) {
   const { user, status, loading } = useAuth()
+  const windingPath = layout === 'path'
   const editorAvailable = !loading && Boolean(status?.resume_editor_available)
   const galleryAvailable = Boolean(status?.resume_template_gallery_available)
   const styleAvailable = Boolean(status?.resume_style_panel_available)
   const accountPath = user ? '/resume-editor' : `/login?next=${encodeURIComponent('/resume-editor')}`
   const accountAccess = Boolean(user) || Boolean(status?.sign_in_available)
-  const tools = [
+  const tools: ResumeTool[] = [
     {
       id: 'analyze', show: true, Icon: ScanSearch, title: 'Job-fit analysis',
       body: 'Compare your resume with a real job description for ATS alignment, missing skills, and next steps.',
@@ -48,48 +73,76 @@ export default function ResumeToolkit() {
       href: accountPath, cta: galleryAvailable ? 'Browse templates' : 'Open style settings', accountOnly: true,
       instruction: 'Open Design in the resume editor.',
     },
-  ].filter((tool) => tool.show)
+  ]
+  const visibleTools = tools.filter((tool) => tool.show)
+  if (windingPath) visibleTools.sort((left, right) => PATH_ORDER[left.id] - PATH_ORDER[right.id])
 
   return (
-    <section id="resume-toolkit" aria-labelledby="toolkit-heading" className="grid scroll-mt-24 gap-6">
+    <section id="resume-toolkit" aria-labelledby="toolkit-heading" data-layout={layout} className="grid scroll-mt-24 gap-6">
       <div>
         <p className="marketing-eyebrow">All your tools</p>
         <h2 id="toolkit-heading" className="marketing-heading">Your resume toolkit</h2>
+        {windingPath && <p className="mt-3 text-lg font-medium text-slate-800">Start anywhere. Choose the tool you need.</p>}
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Build, tailor, review, and prepare. Account tools start with a resume you choose or create in your workspace.
+          {windingPath ? 'The path connects your options, not a required sequence. ' : 'Build, tailor, review, and prepare. '}
+          Account tools start with a resume you choose or create in your workspace.
         </p>
         {loading && <p role="status" className="mt-2 text-sm text-slate-600">Checking which tools are available...</p>}
         {!loading && !status && <p role="status" className="mt-2 text-sm text-slate-600">Could not load available tools. Refresh the page to try again.</p>}
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {tools.map(({ id, Icon, title, body, href, cta, accountOnly, instruction }) => (
-          <article key={id} aria-labelledby={`tool-${id}`} className="card flex min-w-0 flex-col p-5">
-            <Icon className="h-5 w-5 text-brand-600" aria-hidden="true" />
-            <h3 id={`tool-${id}`} className="mt-4 font-semibold text-slate-900">{title}</h3>
-            <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">{body}</p>
-            <div className="mt-4">
-              {accountOnly && !accountAccess ? (
-                <>
-                  <button type="button" disabled aria-describedby={`tool-${id}-help`} className="journey-btn-secondary">{cta}</button>
-                  <p id={`tool-${id}-help`} className="mt-2 text-xs leading-5 text-slate-600">
-                    Sign-in is temporarily unavailable. Please try again later to use this tool.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <Link to={href} aria-describedby={accountOnly ? `tool-${id}-help` : undefined} className="journey-btn-quiet -ml-2">
-                    {cta} <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  </Link>
-                  {accountOnly && (
-                    <p id={`tool-${id}-help`} className="mt-1 text-xs leading-5 text-slate-600">
-                      {user ? 'Choose' : 'Sign in, then choose'} or create a resume. {instruction}
-                    </p>
-                  )}
-                </>
+      <div className={windingPath ? 'toolkit-path' : 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'}>
+        {visibleTools.map(({ id, Icon, title, body, href, cta, accountOnly, instruction }) => {
+          const card = (
+            <article key={id} aria-labelledby={`tool-${id}`} className={`card flex min-w-0 flex-col p-5 ${windingPath ? 'toolkit-path-card' : ''}`}>
+              <div className={windingPath ? 'flex items-center gap-3' : undefined}>
+                <Icon className="h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" />
+                <h3 id={`tool-${id}`} className={`${windingPath ? 'text-xl' : 'mt-4'} font-semibold text-slate-900`}>{title}</h3>
+              </div>
+              <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">{body}</p>
+              {windingPath && id === 'analyze' && (
+                <p className="mt-2 text-xs leading-5 text-slate-600">
+                  Your report also includes skills and project gaps, a learning roadmap, and interview and referral-readiness guidance.
+                </p>
               )}
+              {windingPath && <ResumeToolExample tool={id} galleryAvailable={galleryAvailable} />}
+              <div className="mt-4">
+                {accountOnly && !accountAccess ? (
+                  <>
+                    <button type="button" disabled aria-describedby={`tool-${id}-help`} className="journey-btn-secondary">{cta}</button>
+                    <p id={`tool-${id}-help`} className="mt-2 text-xs leading-5 text-slate-600">
+                      Sign-in is temporarily unavailable. Please try again later to use this tool.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Link to={href} aria-describedby={accountOnly ? `tool-${id}-help` : undefined} className="journey-btn-quiet -ml-2">
+                      {cta} <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    </Link>
+                    {accountOnly && (
+                      <p id={`tool-${id}-help`} className="mt-1 text-xs leading-5 text-slate-600">
+                        {user ? 'Choose' : 'Sign in, then choose'} or create a resume. {instruction}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            </article>
+          )
+          if (!windingPath) return card
+          return (
+            <div key={id} className="toolkit-path-row">
+              <div className="toolkit-path-rail" aria-hidden="true">
+                {/* Row-sized segments stay connected as content and feature availability change. */}
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false" aria-hidden="true">
+                  <path d="M 50 0 C 50 16 -15 34 50 50 C 115 66 50 84 50 100" fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+                </svg>
+                <span className="toolkit-path-connector" />
+                <span className="toolkit-path-marker" />
+              </div>
+              {card}
             </div>
-          </article>
-        ))}
+          )
+        })}
       </div>
     </section>
   )

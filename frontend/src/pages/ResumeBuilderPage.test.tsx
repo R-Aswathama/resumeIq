@@ -45,6 +45,7 @@ describe('ResumeBuilderPage', () => {
     auth.status.cover_letter_available = true
     renderPage()
     const toolkit = screen.getByRole('region', { name: 'Your resume toolkit' })
+    expect(toolkit).toHaveAttribute('data-layout', 'grid')
     const accountPath = signedIn ? '/resume-editor' : '/login?next=%2Fresume-editor'
     expect(within(toolkit).getAllByRole('link')).toHaveLength(6)
     expect(within(toolkit).getByRole('link', { name: 'Analyze a resume' })).toHaveAttribute('href', '/#analyze')

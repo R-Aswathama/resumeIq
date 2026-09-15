@@ -146,6 +146,7 @@ describe('HomePage resume editor discovery', () => {
     }
     renderPage()
     const toolkit = screen.getByRole('region', { name: 'Your resume toolkit' })
+    expect(toolkit).toHaveAttribute('data-layout', signedIn ? 'grid' : 'path')
     const ownerPath = signedIn ? '/resume-editor' : '/login?next=%2Fresume-editor'
     const expected = [
       ['Analyze a resume', '/#analyze'],

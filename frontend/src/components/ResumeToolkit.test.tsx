@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthStatus } from '../api/client'
@@ -28,11 +28,11 @@ beforeEach(() => {
   }
 })
 
-function renderToolkit() {
-  return render(<MemoryRouter><ResumeToolkit /></MemoryRouter>)
-}
+describe.each(['grid', 'path'] as const)('Existing tool availability (%s layout)', (layout) => {
+  function renderToolkit() {
+    return render(<MemoryRouter><ResumeToolkit layout={layout} /></MemoryRouter>)
+  }
 
-describe('Existing tool availability', () => {
   it('keeps every baseline feature independently discoverable', () => {
     auth.status = {
       ...auth.status!,
@@ -134,5 +134,69 @@ describe('Existing tool availability', () => {
     renderToolkit()
     expect(screen.getAllByRole('link')).toHaveLength(1)
     expect(screen.getByRole('status')).toHaveTextContent('Could not load available tools')
+  })
+})
+
+describe('Winding feature path', () => {
+  beforeEach(() => {
+    auth.status = {
+      ...auth.status!,
+      cover_letter_available: true,
+      resume_template_gallery_available: true,
+      resume_style_panel_available: true,
+    }
+  })
+
+  it('puts building first while keeping all features and their existing destinations', () => {
+    const { rerender } = render(<MemoryRouter><ResumeToolkit /></MemoryRouter>)
+    const destinations = () => screen.getAllByRole('link')
+      .map((link) => `${link.textContent?.trim()}: ${link.getAttribute('href')}`).sort()
+    const gridDestinations = destinations()
+    expect(screen.queryByText('Start anywhere. Choose the tool you need.')).not.toBeInTheDocument()
+    rerender(<MemoryRouter><ResumeToolkit layout="path" /></MemoryRouter>)
+
+    expect(destinations()).toEqual(gridDestinations)
+    expect(screen.getAllByRole('article').map((article) => within(article).getByRole('heading', { level: 3 }).textContent)).toEqual([
+      'Guided resume builder',
+      'Templates & style',
+      'Job-fit analysis',
+      'Tailor to a job',
+      'Review my resume',
+      'Cover letter',
+    ])
+    expect(screen.getByText('Start anywhere. Choose the tool you need.')).toBeInTheDocument()
+    expect(screen.getByText(/not a required sequence/)).toBeInTheDocument()
+    expect(screen.getByText(/skills and project gaps, a learning roadmap, and interview and referral-readiness guidance/)).toBeInTheDocument()
+  })
+
+  it('uses decorative connected segments rather than fake progress or hidden features', () => {
+    const { container } = render(<MemoryRouter><ResumeToolkit layout="path" /></MemoryRouter>)
+    expect(container.querySelectorAll('.toolkit-path-row')).toHaveLength(6)
+    expect(screen.getAllByRole('article')).toHaveLength(6)
+    expect(screen.getAllByRole('figure')).toHaveLength(6)
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    for (const rail of container.querySelectorAll('.toolkit-path-rail')) {
+      expect(rail).toHaveAttribute('aria-hidden', 'true')
+      expect(rail.querySelector('svg')).toHaveAttribute('focusable', 'false')
+      expect(rail.querySelector('path')).toHaveAttribute('vector-effect', 'non-scaling-stroke')
+    }
+  })
+
+  it('does not leave missing-feature placeholders in the path', () => {
+    auth.status = { ...auth.status!, cover_letter_available: false, resume_template_gallery_available: false, resume_style_panel_available: false }
+    const { container } = render(<MemoryRouter><ResumeToolkit layout="path" /></MemoryRouter>)
+    expect(container.querySelectorAll('.toolkit-path-row')).toHaveLength(4)
+    expect(screen.getAllByRole('article')).toHaveLength(4)
+    expect(screen.queryByRole('article', { name: 'Cover letter' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('article', { name: 'Templates & style' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the builder action usable if its illustrative image fails', () => {
+    render(<MemoryRouter><ResumeToolkit layout="path" /></MemoryRouter>)
+    const builder = within(screen.getByRole('article', { name: 'Guided resume builder' }))
+    fireEvent.error(builder.getByRole('img', { name: 'Classic layout example' }))
+    expect(builder.getByRole('alert')).toHaveTextContent('Classic sample unavailable.')
+    expect(builder.getByRole('link', { name: 'Start building' })).toHaveAttribute('href', '/resume-editor/guest')
   })
 })

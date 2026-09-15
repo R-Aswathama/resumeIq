@@ -103,7 +103,7 @@ export default function HomePage() {
         <>
           <ResumeBuilderHero />
           <ResumeBuilderSteps />
-          <ResumeToolkit />
+          <ResumeToolkit layout="path" />
           <CoverLetterFeature />
           <ResumeBuilderTemplates />
         </>

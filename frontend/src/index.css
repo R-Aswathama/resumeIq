@@ -91,6 +91,90 @@ body {
   .marketing-closing {
     @apply grid items-center gap-7 rounded-2xl border border-brand-200 bg-brand-50/60 p-6 sm:p-9 lg:grid-cols-[1fr_auto];
   }
+  .toolkit-path {
+    @apply min-w-0;
+  }
+  .toolkit-path-row {
+    display: grid;
+    grid-template-columns: min(2rem, 8vw) minmax(0, 1fr);
+    align-items: center;
+  }
+  .toolkit-path-card {
+    grid-column: 2;
+    grid-row: 1;
+    margin-block: 1rem;
+    overflow-wrap: anywhere;
+    @apply transition-colors hover:border-brand-300 focus-within:border-brand-400 motion-reduce:transition-none;
+  }
+  .toolkit-path-rail {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: stretch;
+    position: relative;
+    pointer-events: none;
+    @apply text-brand-400;
+  }
+  .toolkit-path-rail svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .toolkit-path-connector {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 50%;
+    height: 1px;
+    @apply bg-brand-300;
+  }
+  .toolkit-path-marker {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0.75rem;
+    height: 0.75rem;
+    transform: translate(-50%, -50%);
+    @apply rounded-full border-2 border-brand-500 bg-white ring-4 ring-slate-50;
+  }
+  .toolkit-path-row:focus-within .toolkit-path-marker {
+    @apply border-brand-700 bg-brand-600;
+  }
+  .toolkit-example {
+    @apply mt-4 min-w-0 rounded-lg border border-slate-100 bg-slate-50 p-3;
+  }
+  .toolkit-example > figcaption {
+    @apply mb-2 text-xs font-medium leading-5 text-slate-500;
+  }
+  .toolkit-sample-layout {
+    @apply grid w-14 shrink-0 place-items-center overflow-hidden rounded-sm border border-slate-200 bg-white;
+    aspect-ratio: 17 / 22;
+  }
+  .toolkit-sample-layout img {
+    @apply h-auto w-full;
+  }
+  @media (min-width: 64rem) {
+    .toolkit-path-row {
+      grid-template-columns: minmax(0, 1fr) 6rem minmax(0, 1fr);
+    }
+    .toolkit-path-rail {
+      grid-column: 2;
+    }
+    .toolkit-path-card {
+      grid-column: 1;
+      margin-block: 1.5rem;
+    }
+    .toolkit-path-row:nth-child(even) .toolkit-path-card {
+      grid-column: 3;
+    }
+    .toolkit-path-connector {
+      left: 0;
+    }
+    .toolkit-path-row:nth-child(even) .toolkit-path-connector {
+      left: 50%;
+    }
+  }
   .journey-heading {
     @apply text-xl font-semibold leading-7 text-slate-900;
     overflow-wrap: anywhere;
