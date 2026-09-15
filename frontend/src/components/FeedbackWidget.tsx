@@ -72,13 +72,16 @@ export default function FeedbackWidget() {
 
   useEffect(() => {
     const updateVisibility = () => {
-      const primaryFlow = document.getElementById('analyze')
-      if (!primaryFlow || window.innerWidth >= 640) {
+      if (window.innerWidth >= 640) {
         setPrimaryFlowVisible(false)
         return
       }
-      const bounds = primaryFlow.getBoundingClientRect()
-      setPrimaryFlowVisible(bounds.bottom > 0 && bounds.top < window.innerHeight)
+      setPrimaryFlowVisible(['analyze', 'build-resume', 'build-resume-end'].some((id) => {
+        const primaryFlow = document.getElementById(id)
+        if (!primaryFlow) return false
+        const bounds = primaryFlow.getBoundingClientRect()
+        return bounds.bottom > 0 && bounds.top < window.innerHeight
+      }))
     }
     updateVisibility()
     window.addEventListener('scroll', updateVisibility, { passive: true })

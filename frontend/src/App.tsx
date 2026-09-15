@@ -5,7 +5,9 @@ import { useAuth } from './auth/AuthContext'
 import Nav from './components/Nav'
 import Footer from './components/Footer'
 import FeedbackWidget from './components/FeedbackWidget'
+import PageMetadata from './components/PageMetadata'
 import HomePage from './pages/HomePage'
+import ResumeBuilderPage from './pages/ResumeBuilderPage'
 import LoginPage from './pages/LoginPage'
 import ReportsPage from './pages/ReportsPage'
 import AccountPage from './pages/AccountPage'
@@ -33,11 +35,16 @@ function AppLayout() {
   useEffect(() => {
     if (!location.hash) return
     const id = decodeURIComponent(location.hash.slice(1))
-    window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-  }, [location.hash, location.pathname])
+    const frame = window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [location.hash, location.pathname, location.key])
 
   return (
     <div className="flex min-h-screen flex-col">
+      <PageMetadata />
       <Nav />
       <main className={`mx-auto w-full flex-1 px-4 py-8 ${isResumeEditorPage ? 'max-w-[1500px]' : 'max-w-6xl'}`}>
         <Suspense
@@ -49,6 +56,7 @@ function AppLayout() {
         >
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/resume-builder" element={<ResumeBuilderPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/account" element={<AccountPage />} />

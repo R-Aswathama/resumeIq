@@ -1,13 +1,17 @@
 # TryResumeIQ
 
-**Know what to improve before you apply.** TryResumeIQ compares your resume with a real job description and gives you job-specific match signals, missing skills, evidence-based improvements, and focused interview preparation.
+**Build a resume for your next opportunity.** TryResumeIQ helps students create a resume from scratch with guided sections and an exact PDF preview, or compare an existing resume with a job description for evidence-based feedback and interview preparation.
 
-This is an **Interview & Referral Readiness Platform**, not just a resume analyzer. The MVP focuses on a single high-quality flow:
+This is a **Resume Builder & Interview Readiness Platform**, with two clear starting points:
 
-> Upload resume → paste job description → get an immediate readiness review. Sign in to save, share, edit, and download your work.
+> Build: start from scratch or import a resume → edit and preview → download a PDF. No account required; sign in to save your draft.
+>
+> Check: upload a resume → supply a job description → review job-specific feedback. Sign in before analyzing to save the report.
 
 ## Features (MVP)
 
+- **Student-first homepage** — resume creation is the primary action, with a separate job-specific checker. The public `/resume-builder` page explains the workflow, shows renderer-generated layout samples, and answers account/download questions. Header and footer share the same public destinations; returning users keep their existing workspace.
+- **Direct builder starts** — `?start=scratch` and `?start=upload` select the corresponding entry form, never automatically create a document, and preserve existing guest draft recovery. Creation remains governed by `RESUME_EDITOR_ENABLED`; marketing copy stays discoverable while unavailable actions explain their status.
 - **Resume + JD intake** — upload PDF / DOCX / TXT / MD and paste JD text or a job link, with immediate file checks, specific input guidance, accessible waiting feedback, and input-preserving retries.
 - **Readiness report** — resume quality, estimated ATS alignment, experience match, overall match, interview readiness estimate, and risk.
 - **Priority-first overview** — up to three existing, source-backed recommendations with reasons, relevant sections, verification labels, and direct evidence review. Rejected and unverified suggestions stay out of the shortlist; full report details remain available.

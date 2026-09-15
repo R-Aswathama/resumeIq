@@ -94,11 +94,11 @@ describe('FeedbackWidget', () => {
     expect(message).toHaveValue('Please support another resume layout.')
   })
 
-  it('stays clear of the primary analysis flow on mobile', async () => {
+  it.each(['analyze', 'build-resume', 'build-resume-end'])('stays clear of the %s flow on mobile', async (primaryId) => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
     let analysisBounds = { top: 100, bottom: 700 }
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      if (this.id === 'analyze') {
+      if (this.id === primaryId) {
         return { ...analysisBounds, left: 0, right: 390, width: 390, height: 600, x: 0, y: analysisBounds.top, toJSON: () => ({}) }
       }
       return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }
@@ -106,7 +106,7 @@ describe('FeedbackWidget', () => {
 
     render(
       <MemoryRouter>
-        <div id="analyze" />
+        <div id={primaryId} />
         <FeedbackWidget />
       </MemoryRouter>,
     )

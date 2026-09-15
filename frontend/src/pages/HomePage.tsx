@@ -2,16 +2,17 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, BarChart3, ClipboardCheck, FilePlus2, FileText, LayoutTemplate, Mail, RefreshCw, ScanSearch, Sparkles, Target } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import AnalyzeForm from '../components/AnalyzeForm'
+import {
+  ResumeBuilderClosing,
+  ResumeBuilderHero,
+  ResumeBuilderQuestions,
+  ResumeBuilderSteps,
+  ResumeBuilderTemplates,
+  ResumeImportLink,
+} from '../components/ResumeBuilderMarketing'
 import { useAuth } from '../auth/AuthContext'
 import { getManualResumes, getOwnedReports } from '../api/client'
 import type { ManualResumeSummary, ReportSummary } from '../types'
-
-const FEATURES = [
-  { icon: '01', title: 'Job-specific match', body: 'See how your resume, experience, and skills align with the role you actually want.' },
-  { icon: '02', title: 'Gaps and roadmap', body: 'Find the missing skills and projects that matter, with credible resources to close the gaps.' },
-  { icon: '03', title: 'Evidence-based improvements', body: 'Review grounded resume suggestions before choosing what belongs in your document.' },
-  { icon: '04', title: 'Interview and referral readiness', body: 'Focus your preparation and see whether your current profile is ready for a referral.' },
-]
 
 function reportLabel(report: ReportSummary): string {
   return report.target_role || report.target_company || report.candidate_name || 'Readiness report'
@@ -23,7 +24,7 @@ function WorkspaceLoading() {
       <span className="sr-only">Loading your workspace</span>
       <div className="grid gap-8 lg:grid-cols-2">
         {[0, 1].map((section) => (
-          <div key={section} className="animate-pulse">
+          <div key={section} className="animate-pulse motion-reduce:animate-none">
             <div className="h-6 w-36 rounded bg-slate-200" />
             <div className="mt-4 grid gap-3">
               {[0, 1].map((item) => (
@@ -111,7 +112,10 @@ export default function HomePage() {
     let active = true
     setLoading(true)
     setWorkspaceError(null)
-    Promise.all([getManualResumes(), getOwnedReports()])
+    Promise.all([
+      status?.resume_editor_available ? getManualResumes() : Promise.resolve<ManualResumeSummary[]>([]),
+      getOwnedReports(),
+    ])
       .then(([resumesData, reportsData]) => {
         if (!active) return
         setResumes(resumesData.slice(0, 3))
@@ -125,48 +129,62 @@ export default function HomePage() {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [reloadToken, user])
+  }, [reloadToken, status?.resume_editor_available, user])
 
   return (
-    <div className="grid gap-12">
-      <section className="grid items-center gap-8 lg:grid-cols-2">
-        <div className="grid gap-5">
-          <span className="w-fit rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-sm text-brand-700">
-            {user ? 'YOUR WORKSPACE' : 'JOB-SPECIFIC RESUME ANALYSIS'}
-          </span>
-          <h1 className="text-4xl font-bold leading-tight text-slate-900 sm:text-5xl">
-            {user ? (
-              <>Welcome back{firstName ? `, ${firstName}` : ''}.</>
-            ) : (
-              <>Know what to improve <span className="text-brand-600">before you apply.</span></>
+    <div className={user ? 'grid gap-12' : 'marketing-page'}>
+      {!user && (
+        <>
+          <ResumeBuilderHero />
+          <ResumeBuilderSteps />
+          <ResumeBuilderTemplates />
+        </>
+      )}
+      <section className={`grid gap-8 lg:grid-cols-2 ${user ? 'items-center' : 'marketing-section items-start'}`}>
+        {user ? (
+          <div className="grid gap-5">
+            <span className="w-fit rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-sm text-brand-700">
+              YOUR WORKSPACE
+            </span>
+            <h1 className="text-4xl font-bold leading-tight text-slate-900 sm:text-5xl">
+              Welcome back{firstName ? `, ${firstName}` : ''}.
+            </h1>
+            <p className="text-lg text-slate-600">
+              Start a new role analysis, continue a saved resume, or revisit the reports already in your account.
+            </p>
+            {status?.resume_editor_available && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Link to={newResumePath} className="btn-primary inline-flex items-center gap-2">
+                  <FilePlus2 className="h-4 w-4" aria-hidden="true" /> Create new resume
+                </Link>
+                <Link to={editorPath} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50">
+                  My resumes
+                </Link>
+              </div>
             )}
-          </h1>
-          <p className="text-lg text-slate-600">
-            {user
-              ? 'Start a new role analysis, continue a saved resume, or revisit the reports already in your account.'
-              : 'Compare your resume with a real job description. Get ATS fit, missing skills, evidence-based resume suggestions, and focused interview preparation.'}
-          </p>
-          {user && status?.resume_editor_available && (
-            <div className="flex flex-wrap items-center gap-3">
-              <Link to={newResumePath} className="btn-primary inline-flex items-center gap-2">
-                <FilePlus2 className="h-4 w-4" aria-hidden="true" /> Create new resume
-              </Link>
-              <Link to={editorPath} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50">
-                My resumes
-              </Link>
-            </div>
-          )}
-          {!user && (
-            <ul className="grid gap-2 text-sm text-slate-600 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> No account needed</li>
-              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Guest data not retained</li>
-              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> You review every change</li>
+          </div>
+        ) : (
+          <div>
+            <p className="marketing-eyebrow">Already have a resume?</p>
+            <h2 className="marketing-heading">Find what matters for the job you want.</h2>
+            <p className="mt-4 text-base leading-7 text-slate-600">
+              Compare your resume with a real job description. Review matching experience,
+              missing details, and specific changes before you edit.
+            </p>
+            <ul className="mt-6 grid gap-4 text-sm leading-6 text-slate-600">
+              <li><strong className="font-semibold text-slate-900">Job-specific feedback.</strong> See which requirements your resume supports.</li>
+              <li><strong className="font-semibold text-slate-900">Reviewable suggestions.</strong> Check the evidence before making a claim.</li>
+              <li><strong className="font-semibold text-slate-900">Focused preparation.</strong> Get interview topics based on your resume and the role.</li>
             </ul>
-          )}
-        </div>
-        <div id="analyze">
+            <div className="mt-7 border-t border-slate-200 pt-5">
+              <p className="text-sm leading-6 text-slate-600">No target job yet? You can import your resume and work on the wording and layout first.</p>
+              <ResumeImportLink />
+            </div>
+          </div>
+        )}
+        <div id="analyze" className="min-w-0 scroll-mt-24">
           <div className="mb-4">
-            <div className="text-xs font-semibold text-brand-700">{user ? 'NEW ROLE' : 'START HERE'}</div>
+            <div className="text-xs font-semibold text-brand-700">{user ? 'NEW ROLE' : 'JOB-SPECIFIC RESUME CHECKER'}</div>
             <h2 className="mt-1 text-xl font-bold text-slate-900">Analyze a resume for a job</h2>
             <p className="mt-1 text-sm text-slate-600">Upload a resume and paste the job description or link.</p>
           </div>
@@ -179,65 +197,11 @@ export default function HomePage() {
         </div>
       </section>
 
-      {!user && status?.resume_editor_available && (
-        <section aria-labelledby="guest-builder-heading" className="grid items-center gap-8 rounded-2xl border border-brand-100 bg-brand-50/40 p-6 lg:grid-cols-2 lg:p-10">
-          <div className="grid gap-4">
-            <span className="w-fit rounded-full border border-brand-200 bg-white px-3 py-1 text-sm text-brand-700">NO ACCOUNT NEEDED</span>
-            <h2 id="guest-builder-heading" className="text-3xl font-bold leading-tight text-slate-900">
-              Build and download a resume, free, no sign-in required
-            </h2>
-            <p className="leading-7 text-slate-600">
-              Start from scratch or upload what you already have, edit it section by section beside an exact PDF preview,
-              then download it. Sign in only if you want to save it, tailor it to a job, or unlock more templates.
-            </p>
-            <ul className="grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
-              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Guided, section-by-section editor</li>
-              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Exact PDF preview as you type</li>
-              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Nothing saved unless you sign in</li>
-              <li><span className="font-semibold text-emerald-700" aria-hidden="true">✓</span> Free, unlimited downloads</li>
-            </ul>
-          </div>
-          <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-6">
-            <span className="grid h-11 w-11 place-items-center rounded-lg bg-brand-50 text-brand-600">
-              <FilePlus2 className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <h3 className="text-lg font-semibold text-slate-900">Try the resume builder</h3>
-            <p className="text-sm leading-6 text-slate-600">Enter your details or upload an existing resume, then download a polished PDF in minutes.</p>
-            <Link to="/resume-editor/guest" className="btn-primary mt-2 inline-flex items-center justify-center gap-2">
-              <FilePlus2 className="h-4 w-4" aria-hidden="true" /> Build my resume
-            </Link>
-            <Link to={newResumePath} className="text-center text-sm font-semibold text-brand-700 hover:text-brand-800">
-              Sign in to save, tailor, and unlock more templates
-            </Link>
-          </div>
-        </section>
-      )}
-
-      {!user && toolkit}
-
       {!user && (
-        <section className="border-y border-slate-200 py-10">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] sm:items-end">
-            <div>
-              <div className="text-sm font-semibold text-brand-700">YOUR NEXT MOVE, MADE CLEAR</div>
-              <h2 className="mt-2 text-2xl font-semibold text-slate-900">One report, four useful outcomes</h2>
-            </div>
-            <p className="text-sm leading-6 text-slate-600 sm:text-right">
-              TryResumeIQ turns your resume and target job into decisions you can review, act on, and revisit when you sign in.
-            </p>
-          </div>
-          <div className="mt-7 grid gap-x-8 gap-y-7 sm:grid-cols-2">
-            {FEATURES.map((feature) => (
-              <div key={feature.title} className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-3">
-                <span className="text-sm font-bold text-brand-600">{feature.icon}</span>
-                <div>
-                  <h3 className="font-semibold text-slate-900">{feature.title}</h3>
-                  <p className="mt-1 text-sm leading-6 text-slate-600">{feature.body}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <>
+          <ResumeBuilderQuestions />
+          <ResumeBuilderClosing />
+        </>
       )}
 
       {user && (
@@ -337,7 +301,7 @@ export default function HomePage() {
           )}
 
           {/* Empty State - Tips when no data */}
-          {!loading && !workspaceError && resumes.length === 0 && reports.length === 0 && (
+          {!loading && !workspaceError && status?.resume_editor_available && resumes.length === 0 && reports.length === 0 && (
             <section className="border-y border-slate-200 bg-slate-50 p-8 text-center">
               <FileText className="mx-auto h-8 w-8 text-brand-600" aria-hidden="true" />
               <h2 className="text-xl font-bold text-slate-900">Create your first resume</h2>

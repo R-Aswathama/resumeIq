@@ -1,16 +1,22 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import HomePage from './HomePage'
+import type { AuthStatus } from '../api/client'
 
-const auth = vi.hoisted(() => ({
-  user: null as { id: string; display_name?: string | null } | null,
+const auth = vi.hoisted((): {
+  user: { id: string; display_name?: string | null } | null
+  status: AuthStatus | null
+  loading: boolean
+} => ({
+  user: null,
   status: {
     sign_in_available: true,
     enforcement_mode: 'observe' as const,
     resume_editor_available: true,
     cover_letter_available: false,
   },
+  loading: false,
 }))
 const api = vi.hoisted(() => ({
   getManualResumes: vi.fn(),
@@ -34,20 +40,25 @@ describe('HomePage resume editor discovery', () => {
     vi.clearAllMocks()
     api.getManualResumes.mockResolvedValue([])
     api.getOwnedReports.mockResolvedValue([])
+    auth.user = null
+    auth.loading = false
+    auth.status = { sign_in_available: true, enforcement_mode: 'observe', resume_editor_available: true, cover_letter_available: false }
   })
 
   it('shows signed-out visitors the guest resume builder', () => {
     auth.user = null
     renderPage()
 
-    expect(screen.getByRole('heading', { name: 'Know what to improve before you apply.' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Build and download a resume, free, no sign-in required' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Build my resume/ })).toHaveAttribute('href', '/resume-editor/guest')
-    expect(screen.getByRole('heading', { name: 'One report, four useful outcomes' })).toBeInTheDocument()
-    expect(screen.getByText('Guest data not retained')).toBeInTheDocument()
+    const hero = screen.getByRole('region', { name: 'Build a resume for your next opportunity.' })
+    expect(within(hero).getByRole('link', { name: 'Build my resume' })).toHaveAttribute('href', '/resume-editor/guest?start=scratch')
+    expect(within(hero).getByRole('link', { name: 'Check against a job' })).toHaveAttribute('href', '/#analyze')
+    expect(within(hero).getByText(/No resume or job description needed to build/)).toBeInTheDocument()
+    expect(within(hero).getByText('No work experience yet?')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'One report, four useful outcomes' })).not.toBeInTheDocument()
     expect(screen.queryByText('5 company profiles')).not.toBeInTheDocument()
-    expect(screen.getByText('Guided, section-by-section editor')).toBeInTheDocument()
-    expect(screen.getByText('Exact PDF preview as you type')).toBeInTheDocument()
+    expect(hero.compareDocumentPosition(screen.getByText('Analyze form')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(api.getManualResumes).not.toHaveBeenCalled()
+    expect(api.getOwnedReports).not.toHaveBeenCalled()
   })
 
   it('gives signed-in users a direct new-resume action', async () => {
@@ -116,28 +127,57 @@ describe('HomePage resume editor discovery', () => {
     await waitFor(() => expect(api.getManualResumes).toHaveBeenCalledTimes(2))
   })
 
-  it('surfaces a flag-gated toolkit to signed-out visitors', () => {
-    auth.user = null
-    auth.status.cover_letter_available = false
+  it('replaces overlapping guest tool cards with clear build and job-check paths', () => {
     renderPage()
 
-    expect(screen.getByRole('heading', { name: 'Your resume toolkit' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Analyze a resume/ })).toHaveAttribute('href', '#analyze')
-    expect(screen.getByRole('link', { name: /Start building/ })).toHaveAttribute('href', '/resume-editor/guest')
-    expect(screen.getByRole('link', { name: /Tailor a resume/ })).toHaveAttribute('href', '/login?next=%2Fresume-editor')
-    expect(screen.queryByRole('link', { name: /Write a cover letter/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Browse templates/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Your resume toolkit' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Analyze a resume for a job' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Import and edit instead/ })).toHaveAttribute('href', '/resume-editor/guest?start=upload')
+    expect(screen.queryByText(/write a cover letter/)).not.toBeInTheDocument()
   })
 
-  it('reveals the cover letter tool when its rollout flag is on', () => {
-    auth.user = null
-    auth.status.cover_letter_available = true
-    try {
-      renderPage()
-      expect(screen.getByRole('link', { name: /Write a cover letter/ })).toHaveAttribute('href', '/login?next=%2Fresume-editor')
-    } finally {
-      auth.status.cover_letter_available = false
-    }
+  it('keeps account-only cover letter messaging behind its rollout flag', () => {
+    auth.status = { ...auth.status!, cover_letter_available: true }
+    renderPage()
+    expect(screen.getByText(/sign in to save your resume, tailor it to a role, and write a cover letter/)).toBeInTheDocument()
+  })
+
+  it('keeps builder discovery visible during availability loading, without starting an unavailable tool', () => {
+    auth.status = null
+    auth.loading = true
+    renderPage()
+    const hero = screen.getByRole('region', { name: 'Build a resume for your next opportunity.' })
+    expect(within(hero).getByRole('button', { name: 'Build my resume' })).toBeDisabled()
+    expect(within(hero).getByRole('status')).toHaveTextContent('Checking builder availability')
+    expect(within(hero).getByRole('link', { name: 'Check against a job' })).toBeInTheDocument()
+  })
+
+  it('explains disabled builder availability and retains the checker', () => {
+    auth.status = { ...auth.status!, resume_editor_available: false }
+    renderPage()
+    const hero = screen.getByRole('region', { name: 'Build a resume for your next opportunity.' })
+    expect(within(hero).getByRole('button', { name: 'Build my resume' })).toBeDisabled()
+    expect(within(hero).getByRole('status')).toHaveTextContent('temporarily unavailable')
+    expect(screen.queryByRole('link', { name: /Import and edit instead/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Analyze form')).toBeInTheDocument()
+  })
+
+  it('surfaces a failed capability check instead of offering a broken build action', () => {
+    auth.status = null
+    renderPage()
+    const hero = screen.getByRole('region', { name: 'Build a resume for your next opportunity.' })
+    expect(within(hero).getByRole('status')).toHaveTextContent('Could not check builder availability')
+    expect(within(hero).getByRole('button', { name: 'Build my resume' })).toBeDisabled()
+  })
+
+  it('does not offer a hidden editor through an empty signed-in workspace', async () => {
+    auth.user = { id: 'user-1' }
+    auth.status = { ...auth.status!, resume_editor_available: false }
+    renderPage()
+    await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByText('Loading your workspace')).not.toBeInTheDocument())
+    expect(screen.queryByRole('link', { name: 'Create new resume' })).not.toBeInTheDocument()
+    expect(api.getManualResumes).not.toHaveBeenCalled()
   })
 
   it('shows signed-in users the toolkit with direct tool links', async () => {

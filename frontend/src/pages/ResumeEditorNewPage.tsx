@@ -1,25 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, FileText, Upload } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { createManualResume, importManualResume } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
-
-type StartMethod = 'upload' | 'scratch'
+import { getResumeBuilderStartPath, INVALID_RESUME_START_NOTICE, parseResumeStartIntent } from '../resumeBuilderEntry'
+import type { ResumeStartMethod } from '../resumeBuilderEntry'
 
 export default function ResumeEditorNewPage() {
   const { user, status, loading, signIn } = useAuth()
   const navigate = useNavigate()
-  const [method, setMethod] = useState<StartMethod | null>(null)
+  const location = useLocation()
+  const startIntent = parseResumeStartIntent(location.search)
+  const [method, setMethod] = useState<ResumeStartMethod | null>(startIntent.method)
   const [fullName, setFullName] = useState('')
+  const fullNameEdited = useRef(false)
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!user || fullName) return
-    setFullName(user.display_name?.trim() || '')
-  }, [fullName, user])
+    if (!user || fullNameEdited.current) return
+    setFullName((value) => value || user.display_name?.trim() || '')
+  }, [user])
+
+  useEffect(() => {
+    setMethod(startIntent.method)
+    setError(null)
+  }, [startIntent.key, startIntent.method])
 
   if (loading) {
     return <div className="grid place-items-center py-24 text-slate-500">Checking your account...</div>
@@ -36,12 +44,13 @@ export default function ResumeEditorNewPage() {
   if (!user) {
     return (
       <StatePanel title="Sign in to create a resume" body="Resume drafts are private and saved to your account so you can continue later.">
-        <button type="button" className="btn-primary mt-6" onClick={() => signIn('/resume-editor/new')}>
+        {startIntent.invalid && <p className="mt-4 text-sm text-slate-600" role="status">{INVALID_RESUME_START_NOTICE}</p>}
+        <button type="button" className="btn-primary mt-6" onClick={() => signIn(startIntent.method ? getResumeBuilderStartPath(true, startIntent.method) : '/resume-editor/new')}>
           Continue to sign in
         </button>
         <p className="mt-4 text-sm text-slate-600">
           Just want a quick PDF?{' '}
-          <Link to="/resume-editor/guest" className="font-semibold text-brand-700 hover:text-brand-800">
+          <Link to={startIntent.method ? getResumeBuilderStartPath(false, startIntent.method) : '/resume-editor/guest'} className="font-semibold text-brand-700 hover:text-brand-800">
             Try it without an account
           </Link>
         </p>
@@ -63,7 +72,7 @@ export default function ResumeEditorNewPage() {
     }
   }
 
-  function chooseMethod(nextMethod: StartMethod) {
+  function chooseMethod(nextMethod: ResumeStartMethod) {
     setMethod(nextMethod)
     setError(null)
   }
@@ -94,6 +103,8 @@ export default function ResumeEditorNewPage() {
         </p>
       </header>
 
+      {startIntent.invalid && <p className="mt-5 text-sm text-slate-600" role="status">{INVALID_RESUME_START_NOTICE}</p>}
+
       <div className="mt-7 grid gap-4 sm:grid-cols-2" role="group" aria-label="Resume starting method">
         <button
           type="button"
@@ -117,8 +128,8 @@ export default function ResumeEditorNewPage() {
         </button>
       </div>
 
-      {method === 'upload' && (
-        <form className="mt-6 border border-slate-200 bg-white p-5 sm:p-6" onSubmit={(event) => {
+      {(method === 'upload' || sourceFile !== null) && (
+        <form hidden={method !== 'upload'} className="mt-6 border border-slate-200 bg-white p-5 sm:p-6" onSubmit={(event) => {
           event.preventDefault()
           if (sourceFile) void openCreatedResume(() => importManualResume(sourceFile))
         }}>
@@ -158,7 +169,7 @@ export default function ResumeEditorNewPage() {
               maxLength={200}
               autoComplete="name"
               required
-              onChange={(event) => setFullName(event.target.value)}
+              onChange={(event) => { fullNameEdited.current = true; setFullName(event.target.value) }}
             />
           </label>
           {error && <p className="mt-4 text-sm text-rose-700" role="alert">{error}</p>}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Nav from './Nav'
@@ -33,6 +33,9 @@ function renderNav(path: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   auth.logout.mockResolvedValue(undefined)
+  auth.user = null
+  auth.loading = false
+  auth.status.resume_editor_available = true
 })
 
 describe('Nav', () => {
@@ -40,7 +43,7 @@ describe('Nav', () => {
     auth.user = null
     renderNav('/login?next=%2Fresume-editor')
 
-    expect(screen.getByRole('link', { name: 'Resume builder' })).toHaveAttribute('href', '/resume-editor/guest')
+    expect(screen.getByRole('link', { name: 'Resume builder' })).toHaveAttribute('href', '/resume-builder')
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
@@ -51,6 +54,36 @@ describe('Nav', () => {
     expect(screen.getByRole('link', { name: 'My resumes' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getAllByRole('link', { name: 'My reports' })).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: 'My reports' })[0]).toHaveAttribute('href', '/reports')
+  })
+
+  it('keeps public discovery independent of account loading and editor availability', () => {
+    auth.loading = true
+    auth.status.resume_editor_available = false
+    renderNav('/')
+
+    expect(screen.getByRole('link', { name: 'Resume builder' })).toHaveAttribute('href', '/resume-builder')
+    expect(screen.getByRole('link', { name: 'Resume checker' })).toHaveAttribute('href', '/#analyze')
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('opens an accessible mobile menu and restores focus on Escape', () => {
+    renderNav('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
+    const menu = screen.getByRole('navigation', { name: 'Mobile product navigation' })
+    expect(within(menu).getByRole('link', { name: 'Resume builder' })).toHaveAttribute('href', '/resume-builder')
+    expect(screen.getByRole('button', { name: 'Close navigation' })).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(menu, { key: 'Escape' })
+    expect(screen.queryByRole('navigation', { name: 'Mobile product navigation' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open navigation' })).toHaveFocus()
+  })
+
+  it('closes the mobile menu after choosing a destination', async () => {
+    renderNav('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Mobile product navigation' })).getByRole('link', { name: 'Resume builder' }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/resume-builder'))
+    expect(screen.queryByRole('navigation', { name: 'Mobile product navigation' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Resume builder' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('replaces a private route with home after sign-out', async () => {
