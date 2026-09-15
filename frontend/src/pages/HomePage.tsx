@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, BarChart3, ClipboardCheck, FilePlus2, FileText, LayoutTemplate, Mail, RefreshCw, ScanSearch, Sparkles, Target } from 'lucide-react'
+import { ArrowRight, BarChart3, FilePlus2, FileText, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import AnalyzeForm from '../components/AnalyzeForm'
+import ResumeToolkit from '../components/ResumeToolkit'
 import {
   CoverLetterFeature,
   ResumeBuilderClosing,
@@ -14,6 +15,13 @@ import {
 import { useAuth } from '../auth/AuthContext'
 import { getManualResumes, getOwnedReports } from '../api/client'
 import type { ManualResumeSummary, ReportSummary } from '../types'
+
+const REPORT_FEATURES = [
+  { title: 'Job-specific match', body: 'See how your resume, experience, and skills align with the role you actually want.' },
+  { title: 'Gaps and roadmap', body: 'Find missing skills and projects, with learning resources and next steps to close the gaps.' },
+  { title: 'Evidence-based improvements', body: 'Review source-backed suggestions and bullet rewrites before deciding what belongs in your resume.' },
+  { title: 'Interview and referral readiness', body: 'Prepare with interview questions and review referral-readiness guidance. These are estimates, not guarantees.' },
+]
 
 function reportLabel(report: ReportSummary): string {
   return report.target_role || report.target_company || report.candidate_name || 'Readiness report'
@@ -57,49 +65,6 @@ export default function HomePage() {
   const newResumePath = user
     ? '/resume-editor/new'
     : `/login?next=${encodeURIComponent('/resume-editor/new')}`
-  const builderPath = user ? newResumePath : '/resume-editor/guest'
-
-  const authPath = (path: string) => (user ? path : `/login?next=${encodeURIComponent(path)}`)
-  const toolkitCards = [
-    { key: 'analyze', show: true, Icon: ScanSearch, title: 'Job-fit analysis', body: 'Score your resume against a real job description and see ATS fit, missing skills, and next steps.', href: '#analyze', cta: 'Analyze a resume' },
-    { key: 'build', show: !!status?.resume_editor_available, Icon: FilePlus2, title: 'Guided resume builder', body: 'Write a clean, conventional resume section by section, with an exact one- or two-page PDF preview.', href: builderPath, cta: 'Start building' },
-    { key: 'tailor', show: !!status?.resume_editor_available, Icon: Target, title: 'Tailor to a job', body: 'Paste a job link to get ATS keyword guidance and section-by-section placement tips.', href: authPath('/resume-editor'), cta: 'Tailor a resume' },
-    { key: 'review', show: !!status?.resume_editor_available, Icon: ClipboardCheck, title: 'Review my resume', body: 'Get a job-agnostic quality and structure review, with fixes you can apply inline.', href: authPath('/resume-editor'), cta: 'Review a resume' },
-    { key: 'cover-letter', show: !!(status?.resume_editor_available && status.cover_letter_available), Icon: Mail, title: 'Cover letter', body: 'Draft a tailored letter from your resume and a job description. Choose a resume to begin.', href: authPath('/resume-editor'), cta: 'Write a cover letter' },
-    { key: 'templates', show: !!(status?.resume_template_gallery_available || status?.resume_style_panel_available), Icon: LayoutTemplate, title: 'Templates & style', body: 'Switch between ATS-safe templates and adjust bounded styling without breaking your layout.', href: authPath('/resume-editor'), cta: 'Browse templates' },
-  ].filter((card) => card.show)
-
-  const toolkit = toolkitCards.length > 0 && (
-    <section aria-labelledby="toolkit-heading" className="grid gap-6">
-      <div>
-        <div className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700">
-          <Sparkles className="h-4 w-4" aria-hidden="true" /> WHAT YOU CAN DO
-        </div>
-        <h2 id="toolkit-heading" className="mt-2 text-2xl font-semibold text-slate-900">Your resume toolkit</h2>
-        <p className="mt-1 text-sm text-slate-600">Every step from analysis to a polished, job-ready application — pick up any tool.</p>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {toolkitCards.map(({ key, Icon, title, body, href, cta }) => {
-          const cardClass = 'group card flex h-full flex-col border border-slate-200 bg-white p-5 transition hover:border-brand-300 hover:shadow-md'
-          const inner = (
-            <>
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-600">
-                <Icon className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <h3 className="mt-4 font-semibold text-slate-900 group-hover:text-brand-600">{title}</h3>
-              <p className="mt-1 flex-1 text-sm leading-6 text-slate-600">{body}</p>
-              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 group-hover:text-brand-800">
-                {cta} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-            </>
-          )
-          return href.startsWith('#')
-            ? <a key={key} href={href} className={cardClass}>{inner}</a>
-            : <Link key={key} to={href} className={cardClass}>{inner}</Link>
-        })}
-      </div>
-    </section>
-  )
 
   useEffect(() => {
     if (!user) {
@@ -138,6 +103,7 @@ export default function HomePage() {
         <>
           <ResumeBuilderHero />
           <ResumeBuilderSteps />
+          <ResumeToolkit />
           <CoverLetterFeature />
           <ResumeBuilderTemplates />
         </>
@@ -174,9 +140,12 @@ export default function HomePage() {
               missing details, and specific changes before you edit.
             </p>
             <ul className="mt-6 grid gap-4 text-sm leading-6 text-slate-600">
-              <li><strong className="font-semibold text-slate-900">Job-specific feedback.</strong> See which requirements your resume supports.</li>
-              <li><strong className="font-semibold text-slate-900">Reviewable suggestions.</strong> Check the evidence before making a claim.</li>
-              <li><strong className="font-semibold text-slate-900">Focused preparation.</strong> Get interview topics based on your resume and the role.</li>
+              {REPORT_FEATURES.map(({ title, body }) => (
+                <li key={title}>
+                  <h3 className="font-semibold text-slate-900">{title}</h3>
+                  <p className="mt-1">{body}</p>
+                </li>
+              ))}
             </ul>
             <div className="mt-7 border-t border-slate-200 pt-5">
               <p className="text-sm leading-6 text-slate-600">No target job yet? You can import your resume and work on the wording and layout first.</p>
@@ -317,7 +286,7 @@ export default function HomePage() {
             </section>
           )}
 
-          {toolkit}
+          <ResumeToolkit />
         </>
       )}
 

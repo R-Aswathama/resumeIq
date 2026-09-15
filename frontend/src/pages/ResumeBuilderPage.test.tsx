@@ -40,6 +40,22 @@ describe('ResumeBuilderPage', () => {
     expect(screen.getByRole('link', { name: 'Import and edit instead' })).toHaveAttribute('href', '/resume-editor/new?start=upload')
   })
 
+  it.each([false, true])('keeps every existing tool reachable from the builder landing page (signed in: %s)', (signedIn) => {
+    auth.user = signedIn ? { id: 'owner-1' } : null
+    auth.status.cover_letter_available = true
+    renderPage()
+    const toolkit = screen.getByRole('region', { name: 'Your resume toolkit' })
+    const accountPath = signedIn ? '/resume-editor' : '/login?next=%2Fresume-editor'
+    expect(within(toolkit).getAllByRole('link')).toHaveLength(6)
+    expect(within(toolkit).getByRole('link', { name: 'Analyze a resume' })).toHaveAttribute('href', '/#analyze')
+    for (const name of ['Tailor a resume', 'Review a resume', 'Write a cover letter', 'Browse templates']) {
+      expect(within(toolkit).getByRole('link', { name })).toHaveAttribute('href', accountPath)
+    }
+    expect(within(toolkit).getByRole('link', { name: 'Start building' })).toHaveAttribute(
+      'href', signedIn ? '/resume-editor/new' : '/resume-editor/guest',
+    )
+  })
+
   it.each([false, true])('keeps cover letters accessible on the landing page (signed in: %s)', (signedIn) => {
     auth.user = signedIn ? { id: 'owner-1' } : null
     auth.status.cover_letter_available = true

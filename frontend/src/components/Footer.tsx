@@ -42,6 +42,7 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
             <nav className="mt-4 grid gap-3 text-sm" aria-label="Footer product links">
               <Link to="/resume-builder" className="journey-btn-quiet w-fit no-underline">Resume builder</Link>
               <Link to="/#analyze" className="journey-btn-quiet w-fit no-underline">Resume checker</Link>
+              <Link to="/#resume-toolkit" className="journey-btn-quiet w-fit no-underline">All tools</Link>
               <Link to="/resume-builder#how-it-works" className="journey-btn-quiet w-fit no-underline">How it works</Link>
               <Link to="/privacy" className="journey-btn-quiet w-fit no-underline">Privacy</Link>
             </nav>

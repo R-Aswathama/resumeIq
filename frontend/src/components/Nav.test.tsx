@@ -63,6 +63,7 @@ describe('Nav', () => {
 
     expect(screen.getByRole('link', { name: 'Resume builder' })).toHaveAttribute('href', '/resume-builder')
     expect(screen.getByRole('link', { name: 'Resume checker' })).toHaveAttribute('href', '/#analyze')
+    expect(screen.getByRole('link', { name: 'All tools' })).toHaveAttribute('href', '/#resume-toolkit')
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
@@ -71,6 +72,7 @@ describe('Nav', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
     const menu = screen.getByRole('navigation', { name: 'Mobile product navigation' })
     expect(within(menu).getByRole('link', { name: 'Resume builder' })).toHaveAttribute('href', '/resume-builder')
+    expect(within(menu).getByRole('link', { name: 'All tools' })).toHaveAttribute('href', '/#resume-toolkit')
     expect(screen.getByRole('button', { name: 'Close navigation' })).toHaveAttribute('aria-expanded', 'true')
     fireEvent.keyDown(menu, { key: 'Escape' })
     expect(screen.queryByRole('navigation', { name: 'Mobile product navigation' })).not.toBeInTheDocument()
@@ -84,6 +86,14 @@ describe('Nav', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/resume-builder'))
     expect(screen.queryByRole('navigation', { name: 'Mobile product navigation' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Resume builder' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('makes the complete toolkit reachable through the mobile menu', () => {
+    renderNav('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Mobile product navigation' })).getByRole('link', { name: 'All tools' }))
+    expect(screen.queryByRole('navigation', { name: 'Mobile product navigation' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'All tools' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('replaces a private route with home after sign-out', async () => {

@@ -22,6 +22,7 @@ export default function Nav() {
   const publicLinks = [
     { label: 'Resume builder', to: '/resume-builder', active: location.pathname === '/resume-builder' },
     { label: 'Resume checker', to: '/#analyze', active: location.pathname === '/' && location.hash === '#analyze' },
+    { label: 'All tools', to: '/#resume-toolkit', active: location.pathname === '/' && location.hash === '#resume-toolkit' },
     { label: 'How it works', to: '/resume-builder#how-it-works', active: false },
   ]
 

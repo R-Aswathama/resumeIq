@@ -480,6 +480,21 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByRole('heading', { name: 'Your cover letter' })).toBeInTheDocument()
   })
 
+  it('retains save, download, tailoring, review, and new cover-letter controls', async () => {
+    auth.status.cover_letter_available = true
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    renderPage()
+
+    await screen.findByLabelText('Full name')
+    expect(screen.getByRole('button', { name: 'Save to account' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument()
+    const tools = within(screen.getByRole('group', { name: 'Resume tools' }))
+    expect(tools.getByRole('button', { name: 'Tailor to a job' })).toBeEnabled()
+    expect(tools.getByRole('button', { name: 'Review my resume' })).toBeEnabled()
+    fireEvent.click(tools.getByRole('button', { name: 'Cover letter' }))
+    expect(screen.getByRole('dialog', { name: 'Cover letter' })).toBeInTheDocument()
+  })
+
   it('saves drafts and allows PDF download without confirmation', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     mocks.saveResumeDocument.mockImplementation(

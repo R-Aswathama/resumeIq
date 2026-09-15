@@ -127,13 +127,47 @@ describe('HomePage resume editor discovery', () => {
     await waitFor(() => expect(api.getManualResumes).toHaveBeenCalledTimes(2))
   })
 
-  it('replaces overlapping guest tool cards with clear build and job-check paths', () => {
+  it('keeps building and job checking separate without removing the guest toolkit', () => {
     renderPage()
 
-    expect(screen.queryByRole('heading', { name: 'Your resume toolkit' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Your resume toolkit' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Analyze a resume for a job' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Import and edit instead/ })).toHaveAttribute('href', '/resume-editor/guest?start=upload')
     expect(screen.queryByText(/write a cover letter/)).not.toBeInTheDocument()
+  })
+
+  it.each([false, true])('preserves all six existing toolkit actions (signed in: %s)', async (signedIn) => {
+    auth.user = signedIn ? { id: 'user-1' } : null
+    auth.status = {
+      ...auth.status!,
+      cover_letter_available: true,
+      resume_template_gallery_available: true,
+      resume_style_panel_available: true,
+    }
+    renderPage()
+    const toolkit = screen.getByRole('region', { name: 'Your resume toolkit' })
+    const ownerPath = signedIn ? '/resume-editor' : '/login?next=%2Fresume-editor'
+    const expected = [
+      ['Analyze a resume', '/#analyze'],
+      ['Start building', signedIn ? '/resume-editor/new' : '/resume-editor/guest'],
+      ['Tailor a resume', ownerPath],
+      ['Review a resume', ownerPath],
+      ['Write a cover letter', ownerPath],
+      ['Browse templates', ownerPath],
+    ]
+    expect(within(toolkit).getAllByRole('link')).toHaveLength(expected.length)
+    for (const [name, href] of expected) {
+      expect(within(toolkit).getByRole('link', { name })).toHaveAttribute('href', href)
+    }
+    if (signedIn) await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalledOnce())
+  })
+
+  it('explains all existing report capabilities rather than only resume checking', () => {
+    renderPage()
+    for (const name of ['Job-specific match', 'Gaps and roadmap', 'Evidence-based improvements', 'Interview and referral readiness']) {
+      expect(screen.getByRole('heading', { name })).toBeInTheDocument()
+    }
+    expect(screen.getByText(/missing skills and projects.*resources/i)).toBeInTheDocument()
   })
 
   it('offers a discoverable cover letter action without replacing the primary builder action', () => {
