@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import {
+  CoverLetterFeature,
   ResumeBuilderClosing,
   ResumeBuilderHero,
   ResumeBuilderQuestions,
@@ -13,6 +14,7 @@ export default function ResumeBuilderPage() {
     <div className="marketing-page">
       <ResumeBuilderHero landing />
       <ResumeBuilderSteps />
+      <CoverLetterFeature />
       <ResumeBuilderTemplates />
       <section aria-labelledby="builder-existing-heading" className="marketing-section grid gap-5 sm:grid-cols-2">
         <div>

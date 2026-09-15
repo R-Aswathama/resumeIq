@@ -11,6 +11,7 @@ This is a **Resume Builder & Interview Readiness Platform**, with two clear star
 ## Features (MVP)
 
 - **Student-first homepage** — resume creation is the primary action, with a separate job-specific checker. The public `/resume-builder` page explains the workflow, shows renderer-generated layout samples, and answers account/download questions. Header and footer share the same public destinations; returning users keep their existing workspace.
+- **Cover-letter discovery** — the homepage and public builder page include a hero shortcut and a dedicated “Write a cover letter” action when both editor and cover-letter capabilities are available. Guests sign in, choose or create a resume, then open **Resume tools → Cover letter**; signed-in users go directly to their resume workspace. If sign-in is unavailable, the guest action explains the limitation instead of linking to a blocked flow.
 - **Direct builder starts** — `?start=scratch` and `?start=upload` select the corresponding entry form, never automatically create a document, and preserve existing guest draft recovery. Creation remains governed by `RESUME_EDITOR_ENABLED`; marketing copy stays discoverable while unavailable actions explain their status.
 - **Resume + JD intake** — upload PDF / DOCX / TXT / MD and paste JD text or a job link, with immediate file checks, specific input guidance, accessible waiting feedback, and input-preserving retries.
 - **Readiness report** — resume quality, estimated ATS alignment, experience match, overall match, interview readiness estimate, and risk.

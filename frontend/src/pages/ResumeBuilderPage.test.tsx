@@ -20,6 +20,7 @@ beforeEach(() => {
   auth.loading = false
   auth.status.resume_editor_available = true
   auth.status.resume_template_gallery_available = true
+  auth.status.cover_letter_available = false
 })
 
 describe('ResumeBuilderPage', () => {
@@ -37,6 +38,27 @@ describe('ResumeBuilderPage', () => {
     renderPage()
     expect(screen.getAllByRole('link', { name: 'Build my resume' }).every((link) => link.getAttribute('href') === '/resume-editor/new?start=scratch')).toBe(true)
     expect(screen.getByRole('link', { name: 'Import and edit instead' })).toHaveAttribute('href', '/resume-editor/new?start=upload')
+  })
+
+  it.each([false, true])('keeps cover letters accessible on the landing page (signed in: %s)', (signedIn) => {
+    auth.user = signedIn ? { id: 'owner-1' } : null
+    auth.status.cover_letter_available = true
+    renderPage()
+    const hero = screen.getByRole('region', { name: 'Build your resume, one section at a time.' })
+    expect(within(hero).getByRole('link', { name: 'Need a cover letter?' })).toHaveAttribute('href', '/resume-builder#cover-letter')
+    const feature = screen.getByRole('region', { name: 'Cover letters' })
+    expect(within(feature).getByRole('link', { name: 'Write a cover letter' })).toHaveAttribute(
+      'href', signedIn ? '/resume-editor' : '/login?next=%2Fresume-editor',
+    )
+    expect(within(feature).getByText(/then select Cover letter under Resume tools/)).toBeInTheDocument()
+  })
+
+  it('does not expose a cover letter CTA while capabilities are still loading', () => {
+    auth.status.cover_letter_available = true
+    auth.loading = true
+    renderPage()
+    expect(screen.queryByRole('region', { name: 'Cover letters' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Need a cover letter?' })).not.toBeInTheDocument()
   })
 
   it('shows disabled capabilities honestly without hiding the public explanation', () => {

@@ -3,6 +3,7 @@ import { ArrowRight, BarChart3, ClipboardCheck, FilePlus2, FileText, LayoutTempl
 import { Link } from 'react-router-dom'
 import AnalyzeForm from '../components/AnalyzeForm'
 import {
+  CoverLetterFeature,
   ResumeBuilderClosing,
   ResumeBuilderHero,
   ResumeBuilderQuestions,
@@ -64,7 +65,7 @@ export default function HomePage() {
     { key: 'build', show: !!status?.resume_editor_available, Icon: FilePlus2, title: 'Guided resume builder', body: 'Write a clean, conventional resume section by section, with an exact one- or two-page PDF preview.', href: builderPath, cta: 'Start building' },
     { key: 'tailor', show: !!status?.resume_editor_available, Icon: Target, title: 'Tailor to a job', body: 'Paste a job link to get ATS keyword guidance and section-by-section placement tips.', href: authPath('/resume-editor'), cta: 'Tailor a resume' },
     { key: 'review', show: !!status?.resume_editor_available, Icon: ClipboardCheck, title: 'Review my resume', body: 'Get a job-agnostic quality and structure review, with fixes you can apply inline.', href: authPath('/resume-editor'), cta: 'Review a resume' },
-    { key: 'cover-letter', show: !!status?.cover_letter_available, Icon: Mail, title: 'Cover letter', body: 'Generate a tailored cover letter from your resume and a job description in seconds.', href: authPath('/resume-editor'), cta: 'Write a cover letter' },
+    { key: 'cover-letter', show: !!(status?.resume_editor_available && status.cover_letter_available), Icon: Mail, title: 'Cover letter', body: 'Draft a tailored letter from your resume and a job description. Choose a resume to begin.', href: authPath('/resume-editor'), cta: 'Write a cover letter' },
     { key: 'templates', show: !!(status?.resume_template_gallery_available || status?.resume_style_panel_available), Icon: LayoutTemplate, title: 'Templates & style', body: 'Switch between ATS-safe templates and adjust bounded styling without breaking your layout.', href: authPath('/resume-editor'), cta: 'Browse templates' },
   ].filter((card) => card.show)
 
@@ -137,6 +138,7 @@ export default function HomePage() {
         <>
           <ResumeBuilderHero />
           <ResumeBuilderSteps />
+          <CoverLetterFeature />
           <ResumeBuilderTemplates />
         </>
       )}

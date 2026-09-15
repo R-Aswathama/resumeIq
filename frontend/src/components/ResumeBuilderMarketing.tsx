@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, Check, FileText, GraduationCap, Upload } from 'lucide-react'
+import { ArrowRight, Check, FileText, GraduationCap, Mail, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { getResumeBuilderStartPath } from '../resumeBuilderEntry'
@@ -134,6 +134,7 @@ export function ResumeBuilderExample() {
 }
 
 export function ResumeBuilderHero({ landing = false }: { landing?: boolean }) {
+  const { status, loading } = useAuth()
   return (
     <section id="build-resume" aria-labelledby="builder-hero-heading" className="marketing-hero">
       <div className="min-w-0">
@@ -156,6 +157,11 @@ export function ResumeBuilderHero({ landing = false }: { landing?: boolean }) {
           <strong className="font-semibold text-slate-900">No work experience yet?</strong>{' '}
           Start with your education, projects, volunteering, and campus activities.
         </p>
+        {!loading && status?.resume_editor_available && status.cover_letter_available && (
+          <Link to={landing ? '/resume-builder#cover-letter' : '/#cover-letter'} className="journey-btn-quiet mt-3 -ml-2">
+            <Mail className="h-4 w-4 shrink-0" aria-hidden="true" /> Need a cover letter?
+          </Link>
+        )}
       </div>
       <ResumeBuilderExample />
     </section>
@@ -181,6 +187,47 @@ export function ResumeBuilderSteps() {
           </li>
         ))}
       </ol>
+    </section>
+  )
+}
+
+export function CoverLetterFeature() {
+  const { user, status, loading } = useAuth()
+  if (loading || !status?.resume_editor_available || !status.cover_letter_available) return null
+  const canStart = Boolean(user) || status.sign_in_available
+  const href = user ? '/resume-editor' : `/login?next=${encodeURIComponent('/resume-editor')}`
+
+  return (
+    <section id="cover-letter" aria-labelledby="cover-letter-heading" className="marketing-section grid items-center gap-6 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
+      <div className="min-w-0">
+        <p className="marketing-eyebrow inline-flex items-center gap-2">
+          <Mail className="h-4 w-4 shrink-0" aria-hidden="true" /> Alongside your resume
+        </p>
+        <h2 id="cover-letter-heading" className="marketing-heading">Cover letters</h2>
+        <p className="mt-3 max-w-xl text-base leading-7 text-slate-600">
+          Draft a tailored letter from your resume and a job description. Review and personalize it before sending.
+        </p>
+      </div>
+      <div className="min-w-0">
+        {canStart ? (
+          <Link to={href} aria-describedby="cover-letter-start-help" className="journey-btn-secondary min-h-12">
+            Write a cover letter <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </Link>
+        ) : (
+          <button type="button" disabled aria-describedby="cover-letter-start-help" className="journey-btn-secondary min-h-12">
+            Write a cover letter
+          </button>
+        )}
+        {canStart ? (
+          <p id="cover-letter-start-help" className="mt-3 text-sm leading-6 text-slate-600">
+            {user ? 'Choose' : 'Sign in, choose'} or create a resume, then select Cover letter under Resume tools.
+          </p>
+        ) : (
+          <p id="cover-letter-start-help" role="status" className="mt-3 text-sm leading-6 text-slate-600">
+            Sign-in is temporarily unavailable. Please try again later to use cover letters.
+          </p>
+        )}
+      </div>
     </section>
   )
 }
@@ -271,7 +318,6 @@ export function ResumeBuilderQuestions() {
 }
 
 export function ResumeBuilderClosing() {
-  const { status } = useAuth()
   return (
     <section id="build-resume-end" aria-labelledby="builder-closing-heading" className="marketing-closing">
       <div>
@@ -283,9 +329,6 @@ export function ResumeBuilderClosing() {
           <li className="inline-flex items-center gap-2"><Check className="h-4 w-4 text-emerald-700" aria-hidden="true" /> PDF preview</li>
           <li className="inline-flex items-center gap-2"><Check className="h-4 w-4 text-emerald-700" aria-hidden="true" /> Free download</li>
         </ul>
-        {status?.resume_editor_available && status.cover_letter_available && (
-          <p className="mt-4 text-sm leading-6 text-slate-600">When you are ready to apply, sign in to save your resume, tailor it to a role, and write a cover letter.</p>
-        )}
       </div>
       <BuildResumeAction />
     </section>

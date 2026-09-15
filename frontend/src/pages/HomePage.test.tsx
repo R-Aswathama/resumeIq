@@ -136,10 +136,52 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.queryByText(/write a cover letter/)).not.toBeInTheDocument()
   })
 
-  it('keeps account-only cover letter messaging behind its rollout flag', () => {
+  it('offers a discoverable cover letter action without replacing the primary builder action', () => {
     auth.status = { ...auth.status!, cover_letter_available: true }
     renderPage()
-    expect(screen.getByText(/sign in to save your resume, tailor it to a role, and write a cover letter/)).toBeInTheDocument()
+    const hero = screen.getByRole('region', { name: 'Build a resume for your next opportunity.' })
+    expect(within(hero).getByRole('link', { name: 'Need a cover letter?' })).toHaveAttribute('href', '/#cover-letter')
+    expect(within(hero).getByRole('link', { name: 'Build my resume' })).toHaveAttribute('href', '/resume-editor/guest?start=scratch')
+    const feature = screen.getByRole('region', { name: 'Cover letters' })
+    expect(within(feature).getByRole('link', { name: 'Write a cover letter' })).toHaveAttribute('href', '/login?next=%2Fresume-editor')
+    expect(within(feature).getByText(/Sign in, choose or create a resume/)).toBeInTheDocument()
+    expect(feature.compareDocumentPosition(screen.getByRole('region', { name: 'Your story. A clean, readable layout.' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it.each([
+    { resume_editor_available: false, cover_letter_available: true },
+    { resume_editor_available: true, cover_letter_available: false },
+  ])('does not advertise an unavailable cover letter workflow: %o', (availability) => {
+    auth.status = { ...auth.status!, ...availability }
+    renderPage()
+    expect(screen.queryByRole('region', { name: 'Cover letters' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Need a cover letter?' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Write a cover letter' })).not.toBeInTheDocument()
+  })
+
+  it('explains when sign-in prevents guests from starting cover letters', () => {
+    auth.status = { ...auth.status!, cover_letter_available: true, sign_in_available: false }
+    renderPage()
+    const feature = screen.getByRole('region', { name: 'Cover letters' })
+    expect(within(feature).getByRole('button', { name: 'Write a cover letter' })).toBeDisabled()
+    expect(within(feature).getByRole('status')).toHaveTextContent('Sign-in is temporarily unavailable')
+    expect(within(feature).queryByRole('link', { name: 'Write a cover letter' })).not.toBeInTheDocument()
+  })
+
+  it('preserves the signed-in workspace cover letter action', async () => {
+    auth.user = { id: 'user-1', display_name: 'Jane Doe' }
+    auth.status = { ...auth.status!, cover_letter_available: true }
+    renderPage()
+    expect(screen.getByRole('link', { name: /Write a cover letter/ })).toHaveAttribute('href', '/resume-editor')
+    await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalledOnce())
+  })
+
+  it('keeps the signed-in cover letter entry hidden when the editor is unavailable', async () => {
+    auth.user = { id: 'user-1' }
+    auth.status = { ...auth.status!, resume_editor_available: false, cover_letter_available: true }
+    renderPage()
+    expect(screen.queryByRole('link', { name: /Write a cover letter/ })).not.toBeInTheDocument()
+    await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalledOnce())
   })
 
   it('keeps builder discovery visible during availability loading, without starting an unavailable tool', () => {
