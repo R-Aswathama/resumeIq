@@ -270,7 +270,7 @@ describe('AnalyzeForm', () => {
 
     expect(mocks.analyze).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('status', { name: 'Analysis progress' })).toHaveTextContent('Preparing your readiness review')
-    expect(screen.getByRole('button', { name: 'Analyzing…' })).toHaveAccessibleDescription(/Keep this page open/)
+    expect(screen.getByRole('button', { name: 'Analyzing...' })).toHaveAccessibleDescription(/Keep this page open/)
     expect(screen.getByLabelText('Your resume')).toBeDisabled()
     expect(screen.getByLabelText('Job description')).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Job link' })).toBeDisabled()
