@@ -126,6 +126,30 @@ body {
     @apply focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2;
   }
 
+  /* Premium Marketing Utilities */
+  .glass-panel {
+    @apply bg-white/60 backdrop-blur-xl border border-white/40 shadow-[0_8px_32px_rgba(0,0,0,0.04)];
+  }
+  .glass-panel-dark {
+    @apply bg-slate-900/60 backdrop-blur-xl border border-slate-700/50 shadow-[0_8px_32px_rgba(0,0,0,0.2)];
+  }
+  .premium-shadow {
+    @apply shadow-[0_20px_40px_-15px_rgba(0,0,0,0.05)];
+  }
+  .text-gradient {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-brand-600 via-indigo-600 to-purple-600;
+  }
+  .text-gradient-dark {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-brand-300 via-indigo-300 to-purple-300;
+  }
+  .mask-image-fade-right {
+    mask-image: linear-gradient(to right, black 50%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, black 50%, transparent 100%);
+  }
+  .shadow-glow {
+    @apply shadow-[0_0_25px_rgba(99,102,241,0.15)];
+  }
+
   .editor-workspace {
     container-name: resume-editor;
     container-type: inline-size;

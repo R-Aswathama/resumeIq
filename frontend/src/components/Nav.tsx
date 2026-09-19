@@ -41,7 +41,7 @@ export default function Nav() {
         </Link>
         <nav className="flex items-center gap-2 sm:gap-4">
           {!loading && !user && (
-            <Link to="/#analyze" className="text-xs text-slate-600 hover:text-slate-900 sm:text-sm">
+            <Link to="/analyze" className="text-xs text-slate-600 hover:text-slate-900 sm:text-sm">
               <span className="sm:hidden">Analyze</span><span className="hidden sm:inline">Analyze resume</span>
             </Link>
           )}

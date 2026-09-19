@@ -446,7 +446,7 @@ export default function ResumeEditorPage() {
       </div>
     )
   }
-  if (!status?.resume_editor_available) {
+  if (!guestMode && !status?.resume_editor_available) {
     const backPath = guestMode ? '/' : standalone ? '/resume-editor' : `/report/${id ?? ''}`
     return <StatePanel title="Resume Builder is temporarily unavailable" body="Please try again later."><Link className="btn-primary mt-6" to={backPath}>Go back</Link></StatePanel>
   }

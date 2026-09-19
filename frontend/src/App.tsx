@@ -6,6 +6,7 @@ import Nav from './components/Nav'
 import Footer from './components/Footer'
 import FeedbackWidget from './components/FeedbackWidget'
 import HomePage from './pages/HomePage'
+import AnalyzePage from './pages/AnalyzePage'
 import LoginPage from './pages/LoginPage'
 import ReportsPage from './pages/ReportsPage'
 import AccountPage from './pages/AccountPage'
@@ -49,6 +50,7 @@ function AppLayout() {
         >
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/analyze" element={<AnalyzePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/account" element={<AccountPage />} />
