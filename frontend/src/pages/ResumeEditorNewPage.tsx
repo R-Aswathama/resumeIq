@@ -205,7 +205,7 @@ export default function ResumeEditorNewPage() {
             </label>
             {error && <p className="mt-3 rounded-lg bg-rose-50 p-2.5 text-xs font-medium text-rose-700" role="alert">{error}</p>}
             <button type="submit" className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 mt-4" disabled={!fullName.trim() || working}>
-              {working ? 'Starting...' : 'Continue'}
+              {working ? 'Creating resume...' : 'Create resume and continue'}
             </button>
           </motion.form>
         )}
