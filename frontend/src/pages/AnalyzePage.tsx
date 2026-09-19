@@ -1,33 +1,57 @@
 import { useAuth } from '../auth/AuthContext'
 import AnalyzeForm from '../components/AnalyzeForm'
+import { motion } from 'framer-motion'
 
 export default function AnalyzePage() {
   const { user } = useAuth()
 
   return (
-    <div className="mx-auto max-w-3xl pt-8 pb-24">
-      <div className="mb-10 text-center">
-        <h1 className="text-4xl font-bold leading-tight text-slate-900 sm:text-5xl">
-          Analyze your resume
-        </h1>
-        <p className="mt-4 text-lg text-slate-600">
-          Compare your resume with a real job description. Get ATS fit, missing skills, and evidence-based resume suggestions.
-        </p>
+    <div className="relative min-h-screen overflow-hidden">
+      {/* Premium ambient background */}
+      <div className="absolute inset-0 z-0 bg-slate-50">
+        <div className="absolute top-[-10%] left-[-10%] h-[500px] w-[500px] rounded-full bg-brand-200/50 blur-[120px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-indigo-200/40 blur-[140px]" />
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10 premium-shadow">
-        <div className="mb-6 border-b border-slate-100 pb-6">
-          <div className="text-xs font-semibold tracking-wider text-brand-700 uppercase">{user ? 'NEW ROLE' : 'START HERE'}</div>
-          <h2 className="mt-1 text-xl font-bold text-slate-900">Upload your documents</h2>
-        </div>
-        
-        <AnalyzeForm />
-        
-        {!user && (
-          <p className="mt-6 text-center text-sm leading-5 text-slate-500 bg-slate-50 rounded-lg p-4 border border-slate-100">
-            Free guest review. Your upload and report are not stored by TryResumeIQ. Sign in before analyzing to save your work.
+      <div className="relative z-10 mx-auto max-w-3xl pt-2 pb-6 px-4 sm:px-6 flex flex-col min-h-[calc(100vh-4rem)] justify-center">
+        <motion.div 
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+          className="mb-4 text-center"
+        >
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            Analyze your resume
+          </h1>
+          <p className="mx-auto mt-1 max-w-xl text-sm sm:text-base text-slate-600">
+            Compare your resume with a real job description. Get ATS fit, missing skills, and evidence-based resume suggestions.
           </p>
-        )}
+        </motion.div>
+
+        <motion.div 
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+          className="rounded-3xl border border-white/60 bg-white/60 p-4 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] backdrop-blur-xl"
+        >
+          <div className="mb-4 border-b border-slate-200/50 pb-3">
+            <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-0.5">{user ? 'NEW ROLE' : 'START HERE'}</div>
+            <h2 className="text-lg font-bold text-slate-900">Upload your documents</h2>
+          </div>
+          
+          <AnalyzeForm />
+          
+          {!user && (
+            <motion.p 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.6 }}
+              className="mt-4 text-center text-xs leading-relaxed text-slate-500 bg-white/50 backdrop-blur-sm rounded-xl p-3 border border-white/60 shadow-sm"
+            >
+              Free guest review. Your upload and report are not stored by TryResumeIQ. <br className="hidden sm:block" />Sign in before analyzing to save your work.
+            </motion.p>
+          )}
+        </motion.div>
       </div>
     </div>
   )
