@@ -82,14 +82,14 @@ export default function ResumeEditorNewPage() {
   }
 
   return (
-    <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden">
+    <div className="relative flex-1 flex flex-col justify-center overflow-hidden -mx-4 sm:-mx-6 px-4 sm:px-6">
       {/* Premium Background Elements */}
-      <div className="fixed inset-0 pointer-events-none z-[-1]">
+      <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
         <div className="absolute top-[-10%] left-[-10%] h-[500px] w-[500px] rounded-full bg-brand-200/50 blur-[120px]" />
         <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-indigo-200/40 blur-[140px]" />
       </div>
 
-      <section className="relative z-10 mx-auto max-w-4xl pt-10 pb-16 px-4 sm:px-6">
+      <section className="relative z-10 mx-auto w-full max-w-4xl py-4">
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
@@ -104,12 +104,12 @@ export default function ResumeEditorNewPage() {
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-4 mb-8"
+          className="mt-2 mb-6"
         >
-          <div className="text-xs font-bold tracking-widest text-brand-600 uppercase mb-2">NEW RESUME</div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">How do you want to start?</h1>
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-600">
-            Import what you already have or begin with a guided blank resume.
+          <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-1.5">START FRESH</div>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Create a new resume</h1>
+          <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600">
+            Import an existing PDF or start from scratch. Sign in to save your progress automatically.
           </p>
         </motion.header>
 
@@ -123,26 +123,26 @@ export default function ResumeEditorNewPage() {
             type="button"
             aria-pressed={method === 'upload'}
             onClick={() => chooseMethod('upload')}
-            className={`group relative min-h-40 overflow-hidden rounded-3xl border p-6 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80'}`}
+            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80'}`}
           >
-            <div className={`flex h-12 w-12 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'upload' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30'}`}>
-              <Upload className="h-6 w-6" aria-hidden="true" />
+            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'upload' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30'}`}>
+              <Upload className="h-5 w-5" aria-hidden="true" />
             </div>
-            <span className="mt-5 block text-xl font-bold text-slate-900">Use an existing resume</span>
-            <span className="mt-2 block text-sm leading-relaxed text-slate-600">Upload a file, then review and update the information before saving or downloading.</span>
+            <span className="mt-4 block text-lg font-bold text-slate-900">Use an existing resume</span>
+            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600">Upload a file, then review and update the information before saving.</span>
           </button>
 
           <button
             type="button"
             aria-pressed={method === 'scratch'}
             onClick={() => chooseMethod('scratch')}
-            className={`group relative min-h-40 overflow-hidden rounded-3xl border p-6 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80'}`}
+            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80'}`}
           >
-            <div className={`flex h-12 w-12 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'scratch' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30'}`}>
-              <FileText className="h-6 w-6" aria-hidden="true" />
+            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'scratch' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30'}`}>
+              <FileText className="h-5 w-5" aria-hidden="true" />
             </div>
-            <span className="mt-5 block text-xl font-bold text-slate-900">Start from scratch</span>
-            <span className="mt-2 block text-sm leading-relaxed text-slate-600">Enter your contact details, education, projects, skills, and experience one section at a time.</span>
+            <span className="mt-4 block text-lg font-bold text-slate-900">Start from scratch</span>
+            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600">Enter your details and experience one section at a time.</span>
           </button>
         </motion.div>
 
@@ -151,28 +151,28 @@ export default function ResumeEditorNewPage() {
             initial={{ opacity: 0, height: 0, scale: 0.95 }}
             animate={{ opacity: 1, height: 'auto', scale: 1 }}
             transition={{ duration: 0.4 }}
-            className="mt-8 rounded-3xl border border-white/60 bg-white/60 p-6 sm:p-8 backdrop-blur-xl shadow-lg shadow-slate-200/50" 
+            className="mt-4 overflow-hidden rounded-3xl border border-white/60 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-lg shadow-slate-200/50" 
             onSubmit={(event) => {
               event.preventDefault()
               if (sourceFile) void openCreatedResume(() => importManualResume(sourceFile))
             }}
           >
-            <h2 className="text-xl font-bold text-slate-900">Upload your current resume</h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600 max-w-2xl">We will use the file to prefill your resume. Review each field, especially if the original uses columns, tables, or unusual formatting.</p>
-            <label className="mt-6 block">
-              <span className="mb-2 block text-sm font-semibold text-slate-700">Resume file</span>
+            <h2 className="text-lg font-bold text-slate-900">Upload your current resume</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-slate-600 max-w-2xl">We will use the file to prefill your resume. Review each field, especially if the original uses columns, tables, or unusual formatting.</p>
+            <label className="mt-4 block">
+              <span className="mb-1.5 block text-[13px] font-semibold text-slate-700">Resume file</span>
               <input
                 type="file"
                 accept={RESUME_FILE_ACCEPT}
-                className="block w-full text-sm text-slate-500 file:mr-4 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-brand-700 hover:file:bg-brand-100 transition-colors file:cursor-pointer cursor-pointer border-2 border-dashed border-slate-300 p-6 rounded-2xl bg-white/50 hover:bg-slate-50/50 hover:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
-                aria-describedby="resume-import-help"
+                className="block w-full text-sm text-slate-500 file:mr-4 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100 transition-colors file:cursor-pointer cursor-pointer border-2 border-dashed border-slate-300 p-4 rounded-2xl bg-white/50 hover:bg-slate-50/50 hover:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
+                aria-describedby="new-resume-import-help"
                 onChange={(event) => selectFile(event.target.files?.[0] ?? null)}
               />
             </label>
-            <p id="resume-import-help" className="mt-3 text-xs font-medium text-slate-500">PDF, DOCX, TXT, or MD. Maximum 10 MB. The original file is not retained.</p>
-            {error && <p className="mt-4 rounded-lg bg-rose-50 p-3 text-sm font-medium text-rose-700" role="alert">{error}</p>}
-            <button type="submit" className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 px-6 py-3 font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 mt-6" disabled={!sourceFile || working}>
-              {working ? 'Importing resume...' : 'Import and continue'}
+            <p id="new-resume-import-help" className="mt-2 text-[11px] font-medium text-slate-500">PDF, DOCX, TXT, or MD. Maximum 10 MB.</p>
+            {error && <p className="mt-3 rounded-lg bg-rose-50 p-2.5 text-xs font-medium text-rose-700" role="alert">{error}</p>}
+            <button type="submit" className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 mt-4" disabled={!sourceFile || working}>
+              {working ? 'Importing...' : 'Import and continue'}
             </button>
           </motion.form>
         )}
@@ -182,19 +182,19 @@ export default function ResumeEditorNewPage() {
             initial={{ opacity: 0, height: 0, scale: 0.95 }}
             animate={{ opacity: 1, height: 'auto', scale: 1 }}
             transition={{ duration: 0.4 }}
-            className="mt-8 rounded-3xl border border-white/60 bg-white/60 p-6 sm:p-8 backdrop-blur-xl shadow-lg shadow-slate-200/50" 
+            className="mt-4 overflow-hidden rounded-3xl border border-white/60 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-lg shadow-slate-200/50" 
             onSubmit={(event) => {
               event.preventDefault()
               const candidateName = fullName.trim()
               if (candidateName) void openCreatedResume(() => createManualResume(candidateName))
             }}
           >
-            <h2 className="text-xl font-bold text-slate-900">Start with your name</h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600 max-w-2xl">Use the name you want employers to see. You will add the rest one section at a time.</p>
-            <label className="mt-6 block max-w-lg">
-              <span className="mb-2 block text-sm font-semibold text-slate-700">Full name</span>
+            <h2 className="text-lg font-bold text-slate-900">Start with your name</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-slate-600 max-w-2xl">Use the name you want employers to see. You will add the rest one section at a time.</p>
+            <label className="mt-4 block max-w-lg">
+              <span className="mb-1.5 block text-[13px] font-semibold text-slate-700">Full name</span>
               <input
-                className="w-full rounded-xl border-2 border-slate-200 bg-white/50 px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 transition-all duration-300"
+                className="w-full rounded-xl border-2 border-slate-200 bg-white/50 px-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 transition-all duration-300"
                 value={fullName}
                 maxLength={200}
                 autoComplete="name"
@@ -203,8 +203,8 @@ export default function ResumeEditorNewPage() {
                 onChange={(event) => setFullName(event.target.value)}
               />
             </label>
-            {error && <p className="mt-4 rounded-lg bg-rose-50 p-3 text-sm font-medium text-rose-700" role="alert">{error}</p>}
-            <button type="submit" className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 px-6 py-3 font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 mt-6" disabled={!fullName.trim() || working}>
+            {error && <p className="mt-3 rounded-lg bg-rose-50 p-2.5 text-xs font-medium text-rose-700" role="alert">{error}</p>}
+            <button type="submit" className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 mt-4" disabled={!fullName.trim() || working}>
               {working ? 'Creating resume...' : 'Create resume and continue'}
             </button>
           </motion.form>
