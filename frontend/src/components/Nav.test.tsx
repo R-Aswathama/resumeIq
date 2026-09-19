@@ -40,7 +40,7 @@ describe('Nav', () => {
     auth.user = null
     renderNav('/login?next=%2Fresume-editor')
 
-    expect(screen.getByRole('link', { name: 'Resume builder' })).toHaveAttribute('href', '/resume-editor/guest')
+    expect(screen.getByRole('link', { name: 'Create resume' })).toHaveAttribute('href', '/resume-editor/guest')
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
