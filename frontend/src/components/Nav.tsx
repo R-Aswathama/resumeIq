@@ -41,31 +41,31 @@ export default function Nav() {
         </Link>
         <nav className="flex items-center gap-2 sm:gap-4">
           {!loading && !user && (
-            <Link to="/analyze" className="text-xs text-slate-600 hover:text-slate-900 sm:text-sm">
+            <Link to="/analyze" className="text-xs font-medium text-slate-600 hover:text-brand-600 transition-colors sm:text-sm">
               <span className="sm:hidden">Analyze</span><span className="hidden sm:inline">Analyze resume</span>
             </Link>
           )}
-          {!loading && status?.resume_editor_available && (
+          {!loading && (
             <Link
               to={user ? '/resume-editor' : '/resume-editor/guest'}
               aria-current={user && resumeActive ? 'page' : undefined}
-              className={`text-xs font-semibold sm:text-sm ${!user || resumeActive ? 'text-brand-700' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`text-xs font-medium transition-colors sm:text-sm ${user && resumeActive ? 'text-brand-600' : 'text-slate-600 hover:text-brand-600'}`}
             >
-              {user ? 'My resumes' : 'Resume builder'}
+              {user ? 'My resumes' : 'Create resume'}
             </Link>
           )}
           {!loading && user && (
-            <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`hidden text-sm sm:inline ${reportsActive ? 'font-semibold text-brand-700' : 'text-slate-600 hover:text-slate-900'}`}>
+            <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`hidden text-sm sm:inline font-medium transition-colors ${reportsActive ? 'text-brand-600' : 'text-slate-600 hover:text-brand-600'}`}>
               My reports
             </Link>
           )}
           {!loading && user && (
-            <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`hidden text-sm sm:inline ${accountActive ? 'font-semibold text-brand-700' : 'text-slate-600 hover:text-slate-900'}`}>
+            <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`hidden text-sm sm:inline font-medium transition-colors ${accountActive ? 'text-brand-600' : 'text-slate-600 hover:text-brand-600'}`}>
               Account
             </Link>
           )}
-          {!loading && status?.sign_in_available && !user && !onLoginPage && (
-            <Link to={`/login?next=${encodeURIComponent(nextPath)}`} className="text-sm font-medium text-brand-700 hover:text-brand-800">
+          {!loading && !user && !onLoginPage && (
+            <Link to={`/login?next=${encodeURIComponent(nextPath)}`} className="text-xs sm:text-sm font-bold text-white bg-brand-600 hover:bg-brand-700 transition-colors px-4 py-2 rounded-full shadow-sm ml-2">
               Sign in
             </Link>
           )}
