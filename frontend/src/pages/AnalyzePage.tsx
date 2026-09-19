@@ -1,19 +1,20 @@
 import { useAuth } from '../auth/AuthContext'
 import AnalyzeForm from '../components/AnalyzeForm'
 import { motion } from 'framer-motion'
+import { Link } from 'react-router-dom'
 
 export default function AnalyzePage() {
   const { user } = useAuth()
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div className="relative flex-1 flex flex-col justify-center overflow-hidden -mx-4 sm:-mx-6 px-4 sm:px-6">
       {/* Premium ambient background */}
       <div className="absolute inset-0 z-0 bg-slate-50">
         <div className="absolute top-[-10%] left-[-10%] h-[500px] w-[500px] rounded-full bg-brand-200/50 blur-[120px]" />
         <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-indigo-200/40 blur-[140px]" />
       </div>
 
-      <div className="relative z-10 mx-auto max-w-3xl pt-2 pb-6 px-4 sm:px-6 flex flex-col min-h-[calc(100vh-4rem)] justify-center">
+      <div className="relative z-10 mx-auto w-full max-w-3xl flex flex-col justify-center pt-4 pb-4">
         <motion.div 
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -53,6 +54,17 @@ export default function AnalyzePage() {
           )}
         </motion.div>
       </div>
+
+      {/* Minimal Footer for Analyze Page */}
+      <motion.div 
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.8 }}
+        className="absolute bottom-4 inset-x-0 flex justify-center items-center gap-4 text-[11px] sm:text-xs text-slate-500 z-10"
+      >
+        <span>© {new Date().getFullYear()} TryResumeIQ - Built independently by Rahul Sharma</span>
+        <Link to="/privacy" className="font-semibold text-slate-600 hover:text-brand-600 transition-colors">Privacy</Link>
+      </motion.div>
     </div>
   )
 }

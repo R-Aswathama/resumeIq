@@ -43,11 +43,13 @@ function AppLayout() {
     return () => window.cancelAnimationFrame(frame)
   }, [location.hash, location.pathname, location.key])
 
+  const isAnalyzePage = location.pathname === '/analyze'
+
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-[100dvh] flex-col overflow-hidden">
       <PageMetadata />
       <Nav />
-      <main className={`mx-auto w-full flex-1 px-4 py-8 ${isResumeEditorPage ? 'max-w-[1500px]' : 'max-w-6xl'}`}>
+      <main className={`mx-auto w-full flex-1 flex flex-col ${isAnalyzePage ? 'px-4 py-0' : 'px-4 py-8'} ${isResumeEditorPage ? 'max-w-[1500px]' : 'max-w-6xl'}`}>
         <Suspense
           fallback={
             <div className="grid place-items-center py-24">
@@ -75,7 +77,9 @@ function AppLayout() {
           </Routes>
         </Suspense>
       </main>
-      <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isSharedReportPage || isResumeEditorPage} />
+      {location.pathname !== '/analyze' && (
+        <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isSharedReportPage || isResumeEditorPage} />
+      )}
       <FeedbackWidget />
     </div>
   )
