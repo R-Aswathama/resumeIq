@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, BarChart3, ClipboardCheck, FilePlus2, FileText, LayoutTemplate, Mail, RefreshCw, ScanSearch, Sparkles, Target } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import { useAuth } from '../auth/AuthContext'
 import { getManualResumes, getOwnedReports } from '../api/client'
 import type { ManualResumeSummary, ReportSummary } from '../types'
@@ -129,42 +130,58 @@ export default function HomePage() {
   return (
     <div className="grid gap-12">
       {!user && (
-        <div className="flex flex-col items-center justify-center min-h-[calc(100vh-120px)] -mt-8">
-          <div className="text-center mb-12">
-            <h1 className="text-5xl font-bold tracking-tight text-slate-900 mb-4">
-              Get past the ATS. Land the interview.
+        <motion.div 
+          initial="hidden" 
+          animate="show" 
+          variants={{
+            hidden: { opacity: 0 },
+            show: { opacity: 1, transition: { staggerChildren: 0.15 } }
+          }}
+          className="relative flex flex-col items-center justify-center min-h-[calc(100vh-120px)] -mt-8 px-4"
+        >
+          {/* Subtle background decorative orbs */}
+          <div className="absolute top-1/2 left-1/4 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-brand-400/20 rounded-full blur-[100px] -z-10 pointer-events-none" />
+          <div className="absolute top-1/2 right-1/4 translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-indigo-400/20 rounded-full blur-[100px] -z-10 pointer-events-none" />
+
+          <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="text-center mb-16">
+            <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight mb-6 bg-gradient-to-br from-slate-900 via-brand-900 to-indigo-900 bg-clip-text text-transparent pb-1">
+              Get past the ATS.<br className="hidden sm:block" /> Land the interview.
             </h1>
-            <p className="text-xl text-slate-600 max-w-2xl mx-auto">
+            <p className="text-xl text-slate-600 max-w-2xl mx-auto font-medium">
               Choose your path to a better application.
             </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-8 w-full max-w-5xl">
+          </motion.div>
+          
+          <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="grid md:grid-cols-2 gap-6 w-full max-w-4xl relative z-10">
             {/* Option 1: Builder */}
-            <Link to="/resume-editor/guest" className="group card p-8 premium-shadow hover:border-brand-300 hover:ring-1 hover:ring-brand-300 transition-all text-center flex flex-col items-center bg-white h-full">
-              <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <FilePlus2 className="h-8 w-8" />
+            <Link to="/resume-editor/guest" className="group p-8 sm:p-10 rounded-3xl bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 transition-all duration-300 text-center flex flex-col items-center h-full">
+              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-brand-50 to-brand-100/50 border border-brand-100/50 text-brand-600 flex items-center justify-center mb-8 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-brand-500/20 transition-all duration-300">
+                <FilePlus2 className="h-10 w-10" />
               </div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-3">Build a Resume</h2>
-              <p className="text-slate-600 mb-8 flex-1">
+              <h2 className="text-2xl font-bold text-slate-900 mb-4">Build a Resume</h2>
+              <p className="text-slate-600 mb-10 flex-1 leading-relaxed">
                 Start from scratch or upload an existing file. Use our intelligent editor to format your experience perfectly.
               </p>
-              <div className="btn-primary w-full">Start Building</div>
+              <div className="w-full inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-brand-600 group-hover:shadow-brand-500/25 group-hover:shadow-lg">
+                Start Building <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+              </div>
             </Link>
 
             {/* Option 2: Analyzer */}
-            <Link to="/analyze" className="group card p-8 premium-shadow hover:border-indigo-300 hover:ring-1 hover:ring-indigo-300 transition-all text-center flex flex-col items-center bg-white h-full">
-              <div className="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <ScanSearch className="h-8 w-8" />
+            <Link to="/analyze" className="group p-8 sm:p-10 rounded-3xl bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 transition-all duration-300 text-center flex flex-col items-center h-full">
+              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/50 border border-indigo-100/50 text-indigo-600 flex items-center justify-center mb-8 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-indigo-500/20 transition-all duration-300">
+                <ScanSearch className="h-10 w-10" />
               </div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-3">Analyze Resume</h2>
-              <p className="text-slate-600 mb-8 flex-1">
+              <h2 className="text-2xl font-bold text-slate-900 mb-4">Analyze Resume</h2>
+              <p className="text-slate-600 mb-10 flex-1 leading-relaxed">
                 Already have a resume? Compare it against a job description to find missing skills and ATS gaps.
               </p>
-              <div className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-indigo-700 w-full">Start Analysis</div>
+              <div className="w-full inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-indigo-600 group-hover:shadow-indigo-500/25 group-hover:shadow-lg">
+                Start Analysis <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+              </div>
             </Link>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
 
       {user && (

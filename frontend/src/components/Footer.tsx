@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
 
 const LINKS = {
   linkedin: 'https://www.linkedin.com/in/rasharma5076/',
@@ -19,63 +20,75 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <footer className="mt-16 border-t border-slate-200 bg-white">
-      <div className="mx-auto max-w-6xl px-4 py-12">
-        <div className="grid gap-10 md:grid-cols-3">
-          {/* Product */}
-          <div>
-            <div className="flex items-center gap-2 font-semibold text-slate-900">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white shadow-glow">🎯</span>
-              <span className="text-lg">
+    <motion.footer 
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true, amount: 0.2 }}
+      variants={{
+        hidden: { opacity: 0 },
+        show: { opacity: 1, transition: { staggerChildren: 0.1 } }
+      }}
+      className="border-t border-slate-200/60 bg-white/40 backdrop-blur-xl mt-12 relative z-10"
+    >
+      <div className="mx-auto max-w-5xl px-6 py-8">
+        <div className="grid gap-8 md:grid-cols-3">
+          {/* Brand & Description */}
+          <motion.div variants={{ hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0, transition: { type: 'spring' } } }}>
+            <div className="flex items-center gap-2 font-bold text-slate-900 mb-2">
+              <span className="grid h-7 w-7 place-items-center rounded-[6px] bg-gradient-to-br from-brand-500 to-indigo-600 text-white shadow-sm text-sm">🎯</span>
+              <span className="text-lg tracking-tight">
                 TryResume<span className="text-brand-600">IQ</span>
               </span>
             </div>
-            <p className="mt-3 text-sm font-semibold text-slate-700">Build your resume. Prepare for your next opportunity.</p>
-            <p className="mt-2 max-w-sm text-sm leading-relaxed text-slate-500">
+            <p className="text-sm font-semibold text-slate-700">Build your resume. Prepare for your next opportunity.</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-500">
               Start from scratch, download a readable PDF, and review job-specific feedback before deciding what to change.
             </p>
-          </div>
+          </motion.div>
 
-          {/* Product */}
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Product</h3>
-            <nav className="mt-4 grid gap-3 text-sm" aria-label="Footer product links">
-              <Link to="/resume-builder" className="journey-btn-quiet w-fit no-underline">Resume builder</Link>
-              <Link to="/#analyze" className="journey-btn-quiet w-fit no-underline">Resume checker</Link>
-              <Link to="/#resume-toolkit" className="journey-btn-quiet w-fit no-underline">All tools</Link>
-              <Link to="/resume-builder#how-it-works" className="journey-btn-quiet w-fit no-underline">How it works</Link>
-              <Link to="/privacy" className="journey-btn-quiet w-fit no-underline">Privacy</Link>
+          {/* Links */}
+          <motion.div variants={{ hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0, transition: { type: 'spring' } } }}>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Product</h3>
+            <nav className="flex flex-col space-y-1.5 text-sm font-medium text-slate-500" aria-label="Footer product links">
+              <Link to="/resume-editor/guest" className="hover:text-brand-600 transition-colors w-fit">Resume builder</Link>
+              <Link to="/analyze" className="hover:text-indigo-600 transition-colors w-fit">Resume checker</Link>
+              <Link to="/" className="hover:text-brand-600 transition-colors w-fit">All tools</Link>
+              <Link to="/privacy" className="hover:text-brand-600 transition-colors w-fit">Privacy</Link>
             </nav>
-          </div>
+          </motion.div>
 
-          {/* Built by */}
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Built by</h3>
-            <div className="mt-4 flex items-center gap-3">
-              <span className="grid h-11 w-11 place-items-center rounded-lg bg-slate-900 text-sm font-semibold text-white">RS</span>
+          {/* Built By & Socials */}
+          <motion.div variants={{ hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0, transition: { type: 'spring' } } }}>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Built by</h3>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 text-sm font-bold text-white shadow-sm">RS</div>
               <div>
                 <div className="font-semibold text-slate-900">Rahul Sharma</div>
-                <div className="text-sm text-slate-500">Independent project</div>
+                <div className="text-xs font-medium text-slate-500">Independent project</div>
               </div>
             </div>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-500">Built to turn a messy job search into specific, reviewable next steps.</p>
-            <div className="mt-4 flex items-center gap-4 text-sm">
-              <a href={LINKS.linkedin} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 font-medium text-slate-600 hover:text-brand-600">
-                <ExternalLink className="h-4 w-4" aria-hidden="true" /> LinkedIn
+            <p className="text-sm leading-relaxed text-slate-500 mb-4">
+              Built to turn a messy job search into specific, reviewable next steps.
+            </p>
+            <div className="flex items-center gap-3">
+              <a href={LINKS.linkedin} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/60 border border-slate-200/60 hover:bg-white hover:border-slate-300 hover:shadow-sm transition-all text-slate-500" aria-label="LinkedIn">
+                <ExternalLink className="h-3.5 w-3.5 text-slate-400 group-hover:text-brand-500 transition-colors" />
+                <span className="text-xs font-semibold group-hover:text-brand-600 transition-colors">LinkedIn</span>
               </a>
-              <a href={LINKS.github} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 font-medium text-slate-600 hover:text-brand-600">
-                <ExternalLink className="h-4 w-4" aria-hidden="true" /> GitHub
+              <a href={LINKS.github} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/60 border border-slate-200/60 hover:bg-white hover:border-slate-300 hover:shadow-sm transition-all text-slate-500" aria-label="GitHub">
+                <ExternalLink className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-800 transition-colors" />
+                <span className="text-xs font-semibold group-hover:text-slate-900 transition-colors">GitHub</span>
               </a>
             </div>
-          </div>
+          </motion.div>
         </div>
 
         {/* Bottom bar */}
-        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-200 pb-14 pt-6 text-sm text-slate-500 sm:flex-row sm:pb-0 sm:pr-40">
-          <p>© 2026 TryResumeIQ</p>
+        <motion.div variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { type: 'spring', delay: 0.3 } } }} className="mt-10 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-200/60 pt-6 text-xs text-slate-400">
+          <p>© {new Date().getFullYear()} TryResumeIQ. All rights reserved.</p>
           <p>Private by default. Suggestions stay reviewable.</p>
-        </div>
+        </motion.div>
       </div>
-    </footer>
+    </motion.footer>
   )
 }
