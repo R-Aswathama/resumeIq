@@ -1,15 +1,26 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, BarChart3, ClipboardCheck, FilePlus2, FileText, LayoutTemplate, Mail, RefreshCw, ScanSearch, Sparkles, Target } from 'lucide-react'
+import { ArrowRight, BarChart3, FilePlus2, FileText, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import AnalyzeForm from '../components/AnalyzeForm'
+import ResumeToolkit from '../components/ResumeToolkit'
+import {
+  CoverLetterFeature,
+  ResumeBuilderClosing,
+  ResumeBuilderHero,
+  ResumeBuilderQuestions,
+  ResumeBuilderSteps,
+  ResumeBuilderTemplates,
+  ResumeImportLink,
+} from '../components/ResumeBuilderMarketing'
 import { useAuth } from '../auth/AuthContext'
 import { getManualResumes, getOwnedReports } from '../api/client'
 import type { ManualResumeSummary, ReportSummary } from '../types'
 
-const FEATURES = [
-  { icon: '01', title: 'Job-specific match', body: 'See how your resume, experience, and skills align with the role you actually want.' },
-  { icon: '02', title: 'Gaps and roadmap', body: 'Find the missing skills and projects that matter, with credible resources to close the gaps.' },
-  { icon: '03', title: 'Evidence-based improvements', body: 'Review grounded resume suggestions before choosing what belongs in your document.' },
-  { icon: '04', title: 'Interview and referral readiness', body: 'Focus your preparation and see whether your current profile is ready for a referral.' },
+const REPORT_FEATURES = [
+  { title: 'Job-specific match', body: 'See how your resume, experience, and skills align with the role you actually want.' },
+  { title: 'Gaps and roadmap', body: 'Find missing skills and projects, with learning resources and next steps to close the gaps.' },
+  { title: 'Evidence-based improvements', body: 'Review source-backed suggestions and bullet rewrites before deciding what belongs in your resume.' },
+  { title: 'Interview and referral readiness', body: 'Prepare with interview questions and review referral-readiness guidance. These are estimates, not guarantees.' },
 ]
 
 function reportLabel(report: ReportSummary): string {
@@ -22,7 +33,7 @@ function WorkspaceLoading() {
       <span className="sr-only">Loading your workspace</span>
       <div className="grid gap-8 lg:grid-cols-2">
         {[0, 1].map((section) => (
-          <div key={section} className="animate-pulse">
+          <div key={section} className="animate-pulse motion-reduce:animate-none">
             <div className="h-6 w-36 rounded bg-slate-200" />
             <div className="mt-4 grid gap-3">
               {[0, 1].map((item) => (
@@ -54,49 +65,6 @@ export default function HomePage() {
   const newResumePath = user
     ? '/resume-editor/new'
     : `/login?next=${encodeURIComponent('/resume-editor/new')}`
-  const builderPath = user ? newResumePath : '/resume-editor/guest'
-
-  const authPath = (path: string) => (user ? path : `/login?next=${encodeURIComponent(path)}`)
-  const toolkitCards = [
-    { key: 'analyze', show: true, Icon: ScanSearch, title: 'Job-fit analysis', body: 'Score your resume against a real job description and see ATS fit, missing skills, and next steps.', href: '/analyze', cta: 'Analyze a resume' },
-    { key: 'build', show: !!status?.resume_editor_available, Icon: FilePlus2, title: 'Guided resume builder', body: 'Write a clean, conventional resume section by section, with an exact one- or two-page PDF preview.', href: builderPath, cta: 'Start building' },
-    { key: 'tailor', show: !!status?.resume_editor_available, Icon: Target, title: 'Tailor to a job', body: 'Paste a job link to get ATS keyword guidance and section-by-section placement tips.', href: authPath('/resume-editor'), cta: 'Tailor a resume' },
-    { key: 'review', show: !!status?.resume_editor_available, Icon: ClipboardCheck, title: 'Review my resume', body: 'Get a job-agnostic quality and structure review, with fixes you can apply inline.', href: authPath('/resume-editor'), cta: 'Review a resume' },
-    { key: 'cover-letter', show: !!status?.cover_letter_available, Icon: Mail, title: 'Cover letter', body: 'Generate a tailored cover letter from your resume and a job description in seconds.', href: authPath('/resume-editor'), cta: 'Write a cover letter' },
-    { key: 'templates', show: !!(status?.resume_template_gallery_available || status?.resume_style_panel_available), Icon: LayoutTemplate, title: 'Templates & style', body: 'Switch between ATS-safe templates and adjust bounded styling without breaking your layout.', href: authPath('/resume-editor'), cta: 'Browse templates' },
-  ].filter((card) => card.show)
-
-  const toolkit = toolkitCards.length > 0 && (
-    <section aria-labelledby="toolkit-heading" className="grid gap-6">
-      <div>
-        <div className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700">
-          <Sparkles className="h-4 w-4" aria-hidden="true" /> WHAT YOU CAN DO
-        </div>
-        <h2 id="toolkit-heading" className="mt-2 text-2xl font-semibold text-slate-900">Your resume toolkit</h2>
-        <p className="mt-1 text-sm text-slate-600">Every step from analysis to a polished, job-ready application — pick up any tool.</p>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {toolkitCards.map(({ key, Icon, title, body, href, cta }) => {
-          const cardClass = 'group card flex h-full flex-col border border-slate-200 bg-white p-5 transition hover:border-brand-300 hover:shadow-md'
-          const inner = (
-            <>
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-600">
-                <Icon className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <h3 className="mt-4 font-semibold text-slate-900 group-hover:text-brand-600">{title}</h3>
-              <p className="mt-1 flex-1 text-sm leading-6 text-slate-600">{body}</p>
-              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 group-hover:text-brand-800">
-                {cta} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-            </>
-          )
-          return href.startsWith('#')
-            ? <a key={key} href={href} className={cardClass}>{inner}</a>
-            : <Link key={key} to={href} className={cardClass}>{inner}</Link>
-        })}
-      </div>
-    </section>
-  )
 
   useEffect(() => {
     if (!user) {
@@ -110,7 +78,10 @@ export default function HomePage() {
     let active = true
     setLoading(true)
     setWorkspaceError(null)
-    Promise.all([getManualResumes(), getOwnedReports()])
+    Promise.all([
+      status?.resume_editor_available ? getManualResumes() : Promise.resolve<ManualResumeSummary[]>([]),
+      getOwnedReports(),
+    ])
       .then(([resumesData, reportsData]) => {
         if (!active) return
         setResumes(resumesData.slice(0, 3))
@@ -124,47 +95,84 @@ export default function HomePage() {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [reloadToken, user])
+  }, [reloadToken, status?.resume_editor_available, user])
 
   return (
-    <div className="grid gap-12">
+    <div className={user ? 'grid gap-12' : 'marketing-page'}>
       {!user && (
-        <div className="flex flex-col items-center justify-center min-h-[calc(100vh-120px)] -mt-8">
-          <div className="text-center mb-12">
-            <h1 className="text-5xl font-bold tracking-tight text-slate-900 mb-4">
-              Get past the ATS. Land the interview.
+        <>
+          <ResumeBuilderHero />
+          <ResumeBuilderSteps />
+          <ResumeToolkit layout="path" />
+          <CoverLetterFeature />
+          <ResumeBuilderTemplates />
+        </>
+      )}
+      <section className={`grid gap-8 lg:grid-cols-2 ${user ? 'items-center' : 'marketing-section items-start'}`}>
+        {user ? (
+          <div className="grid gap-5">
+            <span className="w-fit rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-sm text-brand-700">
+              YOUR WORKSPACE
+            </span>
+            <h1 className="text-4xl font-bold leading-tight text-slate-900 sm:text-5xl">
+              Welcome back{firstName ? `, ${firstName}` : ''}.
             </h1>
-            <p className="text-xl text-slate-600 max-w-2xl mx-auto">
-              Choose your path to a better application.
+            <p className="text-lg text-slate-600">
+              Start a new role analysis, continue a saved resume, or revisit the reports already in your account.
             </p>
-          </div>
-          
-          <div className="grid md:grid-cols-2 gap-8 w-full max-w-5xl">
-            {/* Option 1: Builder */}
-            <Link to="/resume-editor/guest" className="group card p-8 premium-shadow hover:border-brand-300 hover:ring-1 hover:ring-brand-300 transition-all text-center flex flex-col items-center bg-white h-full">
-              <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <FilePlus2 className="h-8 w-8" />
+            {status?.resume_editor_available && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Link to={newResumePath} className="btn-primary inline-flex items-center gap-2">
+                  <FilePlus2 className="h-4 w-4" aria-hidden="true" /> Create new resume
+                </Link>
+                <Link to={editorPath} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50">
+                  My resumes
+                </Link>
               </div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-3">Build a Resume</h2>
-              <p className="text-slate-600 mb-8 flex-1">
-                Start from scratch or upload an existing file. Use our intelligent editor to format your experience perfectly.
-              </p>
-              <div className="btn-primary w-full">Start Building</div>
-            </Link>
-
-            {/* Option 2: Analyzer */}
-            <Link to="/analyze" className="group card p-8 premium-shadow hover:border-indigo-300 hover:ring-1 hover:ring-indigo-300 transition-all text-center flex flex-col items-center bg-white h-full">
-              <div className="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <ScanSearch className="h-8 w-8" />
-              </div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-3">Analyze Resume</h2>
-              <p className="text-slate-600 mb-8 flex-1">
-                Already have a resume? Compare it against a job description to find missing skills and ATS gaps.
-              </p>
-              <div className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-indigo-700 w-full">Start Analysis</div>
-            </Link>
+            )}
           </div>
+        ) : (
+          <div>
+            <p className="marketing-eyebrow">Already have a resume?</p>
+            <h2 className="marketing-heading">Find what matters for the job you want.</h2>
+            <p className="mt-4 text-base leading-7 text-slate-600">
+              Compare your resume with a real job description. Review matching experience,
+              missing details, and specific changes before you edit.
+            </p>
+            <ul className="mt-6 grid gap-4 text-sm leading-6 text-slate-600">
+              {REPORT_FEATURES.map(({ title, body }) => (
+                <li key={title}>
+                  <h3 className="font-semibold text-slate-900">{title}</h3>
+                  <p className="mt-1">{body}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-7 border-t border-slate-200 pt-5">
+              <p className="text-sm leading-6 text-slate-600">No target job yet? You can import your resume and work on the wording and layout first.</p>
+              <ResumeImportLink />
+            </div>
+          </div>
+        )}
+        <div id="analyze" className="min-w-0 scroll-mt-24">
+          <div className="mb-4">
+            <div className="text-xs font-semibold text-brand-700">{user ? 'NEW ROLE' : 'JOB-SPECIFIC RESUME CHECKER'}</div>
+            <h2 className="mt-1 text-xl font-bold text-slate-900">Analyze a resume for a job</h2>
+            <p className="mt-1 text-sm text-slate-600">Upload a resume and paste the job description or link.</p>
+          </div>
+          <AnalyzeForm />
+          {!user && (
+            <p className="mt-3 text-center text-xs leading-5 text-slate-500">
+              Free guest review. Your upload and report are not stored by TryResumeIQ. Sign in before analyzing to save your work.
+            </p>
+          )}
         </div>
+      </section>
+
+      {!user && (
+        <>
+          <ResumeBuilderQuestions />
+          <ResumeBuilderClosing />
+        </>
       )}
 
       {user && (
@@ -264,7 +272,7 @@ export default function HomePage() {
           )}
 
           {/* Empty State - Tips when no data */}
-          {!loading && !workspaceError && resumes.length === 0 && reports.length === 0 && (
+          {!loading && !workspaceError && status?.resume_editor_available && resumes.length === 0 && reports.length === 0 && (
             <section className="border-y border-slate-200 bg-slate-50 p-8 text-center">
               <FileText className="mx-auto h-8 w-8 text-brand-600" aria-hidden="true" />
               <h2 className="text-xl font-bold text-slate-900">Create your first resume</h2>
@@ -278,7 +286,7 @@ export default function HomePage() {
             </section>
           )}
 
-          {toolkit}
+          <ResumeToolkit />
         </>
       )}
 

@@ -153,7 +153,7 @@ export default function AnalyzeForm() {
   return (
     <form onSubmit={onSubmit} noValidate aria-label="Resume readiness analysis" className="card journey-panel grid min-w-0 gap-6">
       <fieldset disabled={loading} aria-busy={loading} className="grid min-w-0 gap-6">
-        <div>
+        <div className="min-w-0">
           <label htmlFor="resume-upload" className="journey-label">Your resume</label>
           <input
             id="resume-upload"
@@ -204,10 +204,10 @@ export default function AnalyzeForm() {
           {fileError && <p id="resume-upload-error" role="alert" className="journey-copy mt-2 text-rose-700">{fileError}</p>}
         </div>
 
-        <div>
+        <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <label htmlFor={jdMode === 'text' ? 'job-description-text' : 'job-description-url'} className="journey-label mb-0">Job description</label>
-            <div className="inline-flex rounded-2xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Job description input method">
+            <div className="inline-flex max-w-full flex-wrap rounded-2xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Job description input method">
               <button
                 type="button"
                 onClick={() => changeJdMode('text')}

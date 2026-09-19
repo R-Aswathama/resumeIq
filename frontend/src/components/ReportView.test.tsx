@@ -208,6 +208,36 @@ describe('ReportView tabs', () => {
     expect(screen.getByRole('heading', { name: 'What to add to your resume' })).toBeInTheDocument()
   })
 
+  it('keeps referral guidance, learning resources, and interview preparation reachable', () => {
+    const completeReport: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        roadmap: [{
+          skill: 'Kubernetes',
+          match_gain: 5,
+          resource: 'Kubernetes learning resource',
+          resource_url: 'https://example.com/kubernetes',
+          hours: 6,
+        }],
+      },
+    }
+    render(<MemoryRouter><ReportView report={completeReport} readOnly /></MemoryRouter>)
+
+    expect(screen.getByText('Not referral-ready yet')).toBeInTheDocument()
+    expect(screen.getByText(/Close the remaining role gaps/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Improve resume' }))
+    expect(screen.getByRole('heading', { name: 'Learning roadmap' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Kubernetes learning resource' })).toHaveAttribute('href', 'https://example.com/kubernetes')
+    expect(screen.getByRole('heading', { name: 'What to add to your resume' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Interview prep' }))
+    expect(screen.getByRole('heading', { name: 'Interview questions from your resume' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Interview questions from your resume' }))
+    expect(screen.getByText('Describe your API design.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Fit & gaps' }))
+    expect(screen.getByRole('heading', { name: 'Missing skills' })).toBeInTheDocument()
+  })
+
   it('shows source evidence and an explicit needs-review state for evaluated suggestions', () => {
     const qualityReport: AnalysisResponse = {
       ...report,

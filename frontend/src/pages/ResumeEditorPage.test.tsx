@@ -148,6 +148,8 @@ afterAll(() => {
 beforeEach(() => {
   vi.clearAllMocks()
   auth.user = { id: 'user-1', email: 'jane@example.com', display_name: 'Jane Doe' }
+  auth.status.resume_editor_available = true
+  auth.loading = false
   auth.status.flexible_resume_builder_available = false
   auth.status.resume_template_gallery_available = false
   auth.status.resume_style_panel_available = false
@@ -330,21 +332,24 @@ describe('ResumeEditorPage', () => {
       expect(screen.getByLabelText('Full name')).toHaveValue('Restored after sign-in')
     })
 
-    it('promotes a guest draft before consuming the pending sign-in action', async () => {
+    it.each(['', '?start=scratch', '?start=upload', '?start=unknown'])('preserves a restored guest draft before consuming the pending sign-in action: %s', async (query) => {
       const restored = document()
       restored.contact.full_name = 'Restored guest'
       sessionStorage.setItem('resumeEditor_pendingDraft', JSON.stringify(restored))
       sessionStorage.setItem('resumeEditor_pendingDecisions', '[]')
       sessionStorage.setItem('resumeEditor_pendingAction', 'save')
+      sessionStorage.setItem('resumeEditor_pendingPath', '/resume-editor/guest')
       mocks.createManualResume.mockResolvedValue(editor({ resume_id: 'restored-resume' }))
       mocks.saveManualResume.mockResolvedValue(editor({ resume_id: 'restored-resume', version: 2, document: restored }))
       mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'restored-resume', version: 2, document: restored }))
-      renderPage('/resume-editor/guest')
+      renderPage(`/resume-editor/guest${query}`)
 
       await waitFor(() => expect(mocks.createManualResume).toHaveBeenCalledOnce())
       await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledOnce())
       expect(await screen.findByLabelText('Full name')).toHaveValue('Restored guest')
       expect(screen.queryByText('New resume')).not.toBeInTheDocument()
+      expect(mocks.createGuestResume).not.toHaveBeenCalled()
+      expect(mocks.importGuestResume).not.toHaveBeenCalled()
     })
 
     it('keeps a failed sign-in draft and retries without creating another account resume', async () => {
@@ -453,6 +458,7 @@ describe('ResumeEditorPage', () => {
 
       auth.user = { id: 'user-1', email: 'jane@example.com', display_name: 'Jane Doe' }
       fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Guest after login' } })
+      expect(screen.getByRole('link', { name: 'Back to my resumes' })).toHaveAttribute('href', '/resume-editor')
       fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
 
       await waitFor(() => expect(mocks.createManualResume).toHaveBeenCalledWith('Guest after login'))
@@ -472,6 +478,21 @@ describe('ResumeEditorPage', () => {
     expect(within(screen.getByRole('group', { name: 'Resume tools' })).getByRole('button', { name: /Saved cover letter/ })).toBe(badge)
     fireEvent.click(badge)
     expect(await screen.findByRole('heading', { name: 'Your cover letter' })).toBeInTheDocument()
+  })
+
+  it('retains save, download, tailoring, review, and new cover-letter controls', async () => {
+    auth.status.cover_letter_available = true
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    renderPage()
+
+    await screen.findByLabelText('Full name')
+    expect(screen.getByRole('button', { name: 'Save to account' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument()
+    const tools = within(screen.getByRole('group', { name: 'Resume tools' }))
+    expect(tools.getByRole('button', { name: 'Tailor to a job' })).toBeEnabled()
+    expect(tools.getByRole('button', { name: 'Review my resume' })).toBeEnabled()
+    fireEvent.click(tools.getByRole('button', { name: 'Cover letter' }))
+    expect(screen.getByRole('dialog', { name: 'Cover letter' })).toBeInTheDocument()
   })
 
   it('saves drafts and allows PDF download without confirmation', async () => {
@@ -1447,6 +1468,158 @@ describe('ResumeEditorPage', () => {
 })
 
 describe('ResumeEditorPage guest mode', () => {
+  function renderGuestEntry(path: string) {
+    const router = createMemoryRouter(
+      [
+        { path: '/resume-editor/guest', element: <ResumeEditorPage /> },
+        { path: '/resume-editor/new', element: <div>New resume</div> },
+      ],
+      { initialEntries: [path] },
+    )
+    return { ...render(<RouterProvider router={router} />), router }
+  }
+
+  describe('start intents', () => {
+    beforeEach(() => { auth.user = null })
+
+    it('keeps the existing chooser and a home link when no intent is present', () => {
+      renderPage('/resume-editor/guest')
+
+      expect(screen.getByRole('group', { name: 'Resume starting method' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Start from scratch/ })).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.getByRole('button', { name: /Use an existing resume/ })).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.queryByLabelText('Full name')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Resume file')).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
+      expect(mocks.createGuestResume).not.toHaveBeenCalled()
+      expect(mocks.importGuestResume).not.toHaveBeenCalled()
+    })
+
+    it.each(['scratch', 'upload'])('preselects direct %s intent without submitting it', (method) => {
+      renderPage(`/resume-editor/guest?start=${method}`)
+
+      expect(screen.getByLabelText(method === 'scratch' ? 'Full name' : 'Resume file')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: method === 'scratch' ? /Start from scratch/ : /Use an existing resume/ })).toHaveAttribute('aria-pressed', 'true')
+      expect(mocks.createGuestResume).not.toHaveBeenCalled()
+      expect(mocks.importGuestResume).not.toHaveBeenCalled()
+      expect(mocks.createManualResume).not.toHaveBeenCalled()
+      expect(auth.signIn).not.toHaveBeenCalled()
+    })
+
+    it.each(['?start=unknown', '?start=', '?start=scratch&start=upload'])('explains invalid intent and offers the normal chooser: %s', (query) => {
+      renderPage(`/resume-editor/guest${query}`)
+
+      expect(screen.getByRole('status')).toHaveTextContent("That starting option isn't supported. Choose how you want to start.")
+      expect(screen.queryByLabelText('Full name')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Resume file')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /Use an existing resume/ }))
+      expect(screen.getByLabelText('Resume file')).toBeInTheDocument()
+      expect(mocks.createGuestResume).not.toHaveBeenCalled()
+      expect(mocks.importGuestResume).not.toHaveBeenCalled()
+    })
+
+    it.each(['scratch', 'upload'])('keeps guest %s intent available when the account editor is unavailable', (method) => {
+      auth.status.resume_editor_available = false
+      renderPage(`/resume-editor/guest?start=${method}`)
+
+      expect(screen.getByRole('heading', { name: 'Build and download a resume, no sign-in required' })).toBeInTheDocument()
+      expect(screen.getByRole('group', { name: 'Resume starting method' })).toBeInTheDocument()
+      expect(screen.getByLabelText(method === 'scratch' ? 'Full name' : 'Resume file')).toBeInTheDocument()
+      expect(mocks.createGuestResume).not.toHaveBeenCalled()
+      expect(mocks.importGuestResume).not.toHaveBeenCalled()
+      expect(auth.signIn).not.toHaveBeenCalled()
+    })
+
+    it('imports a directly selected upload only after an explicit submission', async () => {
+      mocks.importGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
+      renderPage('/resume-editor/guest?start=upload')
+      const source = new File(['Existing resume'], 'resume.txt', { type: 'text/plain' })
+      fireEvent.change(screen.getByLabelText('Resume file'), { target: { files: [source] } })
+      expect(mocks.importGuestResume).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Import and continue' }))
+      expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+      expect(mocks.importGuestResume).toHaveBeenCalledWith(source)
+      expect(mocks.createGuestResume).not.toHaveBeenCalled()
+      expect(auth.signIn).not.toHaveBeenCalled()
+    })
+
+    it('handles query-only changes while preserving fields and explicit method choices', async () => {
+      mocks.importGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
+      const { router, rerender } = renderGuestEntry('/resume-editor/guest?start=scratch')
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Keep my guest name' } })
+
+      await act(async () => { await router.navigate('/resume-editor/guest?start=upload') })
+      const source = new File(['Existing resume'], 'resume.txt', { type: 'text/plain' })
+      fireEvent.change(screen.getByLabelText('Resume file'), { target: { files: [source] } })
+
+      await act(async () => { await router.navigate('/resume-editor/guest?start=scratch') })
+      expect(screen.getByLabelText('Full name')).toHaveValue('Keep my guest name')
+      fireEvent.click(screen.getByRole('button', { name: /Use an existing resume/ }))
+      rerender(<RouterProvider router={router} />)
+      await act(async () => { await router.navigate('/resume-editor/guest?start=scratch&source=nav') })
+
+      expect(screen.getByRole('button', { name: /Use an existing resume/ })).toHaveAttribute('aria-pressed', 'true')
+      expect((screen.getByLabelText('Resume file') as HTMLInputElement).files?.[0]).toBe(source)
+      expect(screen.getByRole('button', { name: 'Import and continue' })).toBeEnabled()
+      expect(mocks.createGuestResume).not.toHaveBeenCalled()
+      expect(mocks.importGuestResume).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Import and continue' }))
+      await waitFor(() => expect(mocks.importGuestResume).toHaveBeenCalledWith(source))
+    })
+
+    it('clears upload-specific errors when navigating to scratch', async () => {
+      const { router } = renderGuestEntry('/resume-editor/guest?start=upload')
+      fireEvent.change(screen.getByLabelText('Resume file'), { target: { files: [new File([], 'empty.txt')] } })
+      expect(screen.getByRole('alert')).toHaveTextContent('This resume file is empty.')
+
+      await act(async () => { await router.navigate('/resume-editor/guest?start=scratch') })
+      expect(screen.getByLabelText('Full name')).toHaveValue('')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(mocks.createGuestResume).not.toHaveBeenCalled()
+      expect(mocks.importGuestResume).not.toHaveBeenCalled()
+    })
+
+    it('shows the chooser for changed invalid or missing intent without erasing the name', async () => {
+      const { router } = renderGuestEntry('/resume-editor/guest?start=scratch')
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Keep this name' } })
+
+      await act(async () => { await router.navigate('/resume-editor/guest?start=unknown') })
+      expect(screen.getByRole('status')).toHaveTextContent("That starting option isn't supported.")
+      expect(screen.queryByLabelText('Full name')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
+      expect(screen.getByLabelText('Full name')).toHaveValue('Keep this name')
+
+      await act(async () => { await router.navigate('/resume-editor/guest') })
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Full name')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
+      expect(screen.getByLabelText('Full name')).toHaveValue('Keep this name')
+      expect(mocks.createGuestResume).not.toHaveBeenCalled()
+      expect(mocks.importGuestResume).not.toHaveBeenCalled()
+    })
+
+    it('does not replace an open guest draft when query intent changes', async () => {
+      mocks.createGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
+      const { router } = renderGuestEntry('/resume-editor/guest?start=scratch')
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
+      expect(mocks.createGuestResume).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
+      await screen.findByRole('heading', { name: "Jane Doe's resume" })
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'My local draft' } })
+
+      for (const method of ['upload', 'unknown', 'scratch']) {
+        await act(async () => { await router.navigate(`/resume-editor/guest?start=${method}`) })
+        expect(screen.getByLabelText('Full name')).toHaveValue('My local draft')
+        expect(screen.queryByRole('group', { name: 'Resume starting method' })).not.toBeInTheDocument()
+      }
+      expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
+      expect(mocks.createGuestResume).toHaveBeenCalledOnce()
+      expect(mocks.importGuestResume).not.toHaveBeenCalled()
+      expect(mocks.createManualResume).not.toHaveBeenCalled()
+    })
+  })
+
   it('lets a guest build and download a resume through the same editor, without signing in', async () => {
     auth.user = null
     mocks.createGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
@@ -1465,11 +1638,11 @@ describe('ResumeEditorPage guest mode', () => {
     expect(auth.signIn).not.toHaveBeenCalled()
   })
 
-  it('sends a guest to sign in when choosing an account-only action and preserves the draft', async () => {
+  it.each(['', '?start=scratch', '?start=upload'])('preserves the guest draft and intent when signing in for an account-only action: %s', async (query) => {
     auth.user = null
-    window.history.pushState({}, '', '/resume-editor/guest')
+    window.history.pushState({}, '', `/resume-editor/guest${query}`)
     mocks.createGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
-    renderPage('/resume-editor/guest')
+    renderPage(`/resume-editor/guest${query}`)
 
     fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
@@ -1478,7 +1651,7 @@ describe('ResumeEditorPage guest mode', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Save to account/ }))
 
-    expect(auth.signIn).toHaveBeenCalledWith('/resume-editor/guest')
+    expect(auth.signIn).toHaveBeenCalledWith(`/resume-editor/guest${query}`)
     expect(mocks.saveManualResume).not.toHaveBeenCalled()
     expect(JSON.parse(window.sessionStorage.getItem('resumeEditor_pendingDraft') ?? 'null')).toMatchObject({
       contact: { full_name: 'Jane Doe' },
@@ -1486,10 +1659,14 @@ describe('ResumeEditorPage guest mode', () => {
     expect(window.sessionStorage.getItem('resumeEditor_pendingAction')).toBe('save')
   })
 
-  it('sends a signed-in visitor on the guest route straight to the account creation flow', async () => {
-    renderPage('/resume-editor/guest')
+  it.each(['', '?start=scratch', '?start=upload', '?start=unknown'])('forwards signed-in guest entry to the account chooser with its intent: %s', async (query) => {
+    const { router } = renderGuestEntry(`/resume-editor/guest${query}`)
 
     expect(await screen.findByText('New resume')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/resume-editor/new')
+    expect(router.state.location.search).toBe(query)
     expect(mocks.createGuestResume).not.toHaveBeenCalled()
+    expect(mocks.importGuestResume).not.toHaveBeenCalled()
+    expect(mocks.createManualResume).not.toHaveBeenCalled()
   })
 })

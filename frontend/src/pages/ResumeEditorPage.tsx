@@ -35,6 +35,8 @@ import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuida
 import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/types'
 import { safeLocalFilename } from '../components/ResumeEditor/editorUtils'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
+import { INVALID_RESUME_START_NOTICE, parseResumeStartIntent } from '../resumeBuilderEntry'
+import type { ResumeStartMethod } from '../resumeBuilderEntry'
 import {
   prepareResumeForPreview,
   prepareResumeForSubmission,
@@ -314,9 +316,9 @@ export default function ResumeEditorPage() {
   // A signed-in user who lands directly on the guest route (no draft in progress) belongs on the account creation flow.
   useEffect(() => {
     if (guestMode && user && !editor && !hasPendingEditorHandoff(location.pathname)) {
-      navigate('/resume-editor/new', { replace: true })
+      navigate(`/resume-editor/new${location.search}`, { replace: true })
     }
-  }, [editor, guestMode, location.pathname, navigate, user])
+  }, [editor, guestMode, location.pathname, location.search, navigate, user])
 
   // Load the one-time guidance handoff from the current browser tab.
   useEffect(() => {
@@ -463,6 +465,7 @@ export default function ResumeEditorPage() {
   if (guestMode && !editor) {
     return (
       <GuestStartPanel
+        signedIn={Boolean(user)}
         onReady={(created) => {
           const synchronized = synchronizeResumeSectionOrder(created.document)
           const presentation = created.presentation ?? null
@@ -771,9 +774,9 @@ export default function ResumeEditorPage() {
       <header className="grid gap-4 border-b border-slate-200 pb-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="journey-btn-quiet -ml-2">
+            <Link to={guestMode && !user ? '/' : guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="journey-btn-quiet -ml-2">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              {guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
+              {guestMode && !user ? 'Back to home' : guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
             </Link>
             <h1 className="journey-title">{draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'}</h1>
             <p className="journey-copy mt-1">
@@ -1066,12 +1069,19 @@ function StatePanel({ title, body, children }: { title: string; body: string; ch
   return <section className="mx-auto max-w-lg py-16 text-center"><h1 className="text-2xl font-semibold text-slate-900">{title}</h1><p className="mt-3 text-slate-600">{body}</p>{children}</section>
 }
 
-function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) => void }) {
-  const [method, setMethod] = useState<'upload' | 'scratch' | null>(null)
+function GuestStartPanel({ onReady, signedIn }: { onReady: (created: GuestResumeDocument) => void; signedIn: boolean }) {
+  const location = useLocation()
+  const startIntent = parseResumeStartIntent(location.search)
+  const [method, setMethod] = useState<ResumeStartMethod | null>(startIntent.method)
   const [fullName, setFullName] = useState('')
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [working, setWorking] = useState(false)
   const [startError, setStartError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setMethod(startIntent.method)
+    setStartError(null)
+  }, [startIntent.key, startIntent.method])
 
   function selectFile(file: File | null) {
     setSourceFile(null)
@@ -1114,8 +1124,8 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
 
   return (
     <section className="mx-auto max-w-4xl py-4">
-      <Link to="/resume-editor" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My resumes
+      <Link to={signedIn ? '/resume-editor' : '/'} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {signedIn ? 'My resumes' : 'Back to home'}
       </Link>
 
       <header className="mt-2 border-b border-slate-200 pb-6">
@@ -1126,6 +1136,8 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
           Sign in only if you want to save it, tailor it to a job, or generate a cover letter.
         </p>
       </header>
+
+      {startIntent.invalid && <p className="mt-5 text-sm text-slate-600" role="status">{INVALID_RESUME_START_NOTICE}</p>}
 
       <div className="mt-7 grid gap-4 sm:grid-cols-2" role="group" aria-label="Resume starting method">
         <button
@@ -1150,8 +1162,8 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
         </button>
       </div>
 
-      {method === 'upload' && (
-        <form className="mt-6 border border-slate-200 bg-white p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); void startFromUpload() }}>
+      {(method === 'upload' || sourceFile !== null) && (
+        <form hidden={method !== 'upload'} className="mt-6 border border-slate-200 bg-white p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); void startFromUpload() }}>
           <h2 className="text-lg font-semibold text-slate-900">Upload your current resume</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">We will use the file to prefill your resume. Review each field, especially if the original uses columns, tables, or unusual formatting.</p>
           <label className="mt-5 block">

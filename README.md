@@ -1,13 +1,20 @@
 # TryResumeIQ
 
-**Know what to improve before you apply.** TryResumeIQ compares your resume with a real job description and gives you job-specific match signals, missing skills, evidence-based improvements, and focused interview preparation.
+**Build a resume for your next opportunity.** TryResumeIQ helps students create a resume from scratch with guided sections and an exact PDF preview, or compare an existing resume with a job description for evidence-based feedback and interview preparation.
 
-This is an **Interview & Referral Readiness Platform**, not just a resume analyzer. The MVP focuses on a single high-quality flow:
+This is a **Resume Builder & Interview Readiness Platform**, with two clear starting points:
 
-> Upload resume → paste job description → get an immediate readiness review. Sign in to save, share, edit, and download your work.
+> Build: start from scratch or import a resume → edit and preview → download a PDF. No account required; sign in to save your draft.
+>
+> Check: upload a resume → supply a job description → review job-specific feedback. Sign in before analyzing to save the report.
 
 ## Features (MVP)
 
+- **Student-first homepage** — resume creation is the primary action, with a separate job-specific checker. The public `/resume-builder` page explains the workflow, shows renderer-generated layout samples, and answers account/download questions. Header and footer share the same public destinations; returning users keep their existing workspace.
+- **Cover-letter discovery** — the homepage and public builder page include a hero shortcut and a dedicated “Write a cover letter” action when both editor and cover-letter capabilities are available. Guests sign in, choose or create a resume, then open **Resume tools → Cover letter**; signed-in users go directly to their resume workspace. If sign-in is unavailable, the guest action explains the limitation instead of linking to a blocked flow.
+- **Complete tool access** — a shared **Your resume toolkit** keeps job-fit analysis, guided building, job tailoring, general resume review, cover letters, and templates/style reachable on the homepage, builder landing page, and signed-in workspace. **All tools** in public navigation and the footer jumps to the toolkit. Capability checks preserve independent template/style availability; account-only actions explain sign-in requirements. Homepage report messaging also retains skills/projects, learning roadmaps, source-backed rewrites, interview questions, and referral readiness.
+- **Winding feature path** — the public homepage alternates the same tool cards around a connected SVG line on desktop and stacks them beside a left-side line on mobile. Static, labeled examples illustrate each tool; nothing must be completed in order, no content waits for a scroll animation, and no model calls power the illustrations. Signed-in workspaces and the builder landing page keep the compact toolkit grid. Destinations and capability rules are shared between both layouts.
+- **Direct builder starts** — `?start=scratch` and `?start=upload` select the corresponding entry form, never automatically create a document, and preserve existing guest draft recovery. Creation remains governed by `RESUME_EDITOR_ENABLED`; marketing copy stays discoverable while unavailable actions explain their status.
 - **Resume + JD intake** — upload PDF / DOCX / TXT / MD and paste JD text or a job link, with immediate file checks, specific input guidance, accessible waiting feedback, and input-preserving retries.
 - **Readiness report** — resume quality, estimated ATS alignment, experience match, overall match, interview readiness estimate, and risk.
 - **Priority-first overview** — up to three existing, source-backed recommendations with reasons, relevant sections, verification labels, and direct evidence review. Rejected and unverified suggestions stay out of the shortlist; full report details remain available.

@@ -30,9 +30,9 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
                 TryResume<span className="text-brand-600">IQ</span>
               </span>
             </div>
-            <p className="mt-3 text-sm font-semibold text-slate-700">Know what to improve before you apply.</p>
+            <p className="mt-3 text-sm font-semibold text-slate-700">Build your resume. Prepare for your next opportunity.</p>
             <p className="mt-2 max-w-sm text-sm leading-relaxed text-slate-500">
-              Job-specific resume analysis, evidence-based improvements, and focused interview preparation you can review before acting.
+              Start from scratch, download a readable PDF, and review job-specific feedback before deciding what to change.
             </p>
           </div>
 
@@ -40,9 +40,11 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Product</h3>
             <nav className="mt-4 grid gap-3 text-sm" aria-label="Footer product links">
-              <Link to="/#analyze" className="w-fit font-medium text-slate-600 hover:text-brand-600">Analyze a resume</Link>
-              <Link to="/resume-editor" className="w-fit font-medium text-slate-600 hover:text-brand-600">Resume builder</Link>
-              <Link to="/privacy" className="w-fit font-medium text-slate-600 hover:text-brand-600">Privacy</Link>
+              <Link to="/resume-builder" className="journey-btn-quiet w-fit no-underline">Resume builder</Link>
+              <Link to="/#analyze" className="journey-btn-quiet w-fit no-underline">Resume checker</Link>
+              <Link to="/#resume-toolkit" className="journey-btn-quiet w-fit no-underline">All tools</Link>
+              <Link to="/resume-builder#how-it-works" className="journey-btn-quiet w-fit no-underline">How it works</Link>
+              <Link to="/privacy" className="journey-btn-quiet w-fit no-underline">Privacy</Link>
             </nav>
           </div>
 

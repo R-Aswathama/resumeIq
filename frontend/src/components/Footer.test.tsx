@@ -13,8 +13,10 @@ describe('Footer', () => {
     )
 
     expect(screen.getByRole('navigation', { name: 'Footer product links' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Analyze a resume' })).toHaveAttribute('href', '/#analyze')
-    expect(screen.getByRole('link', { name: 'Resume builder' })).toHaveAttribute('href', '/resume-editor')
+    expect(screen.getByRole('link', { name: 'Resume checker' })).toHaveAttribute('href', '/#analyze')
+    expect(screen.getByRole('link', { name: 'Resume builder' })).toHaveAttribute('href', '/resume-builder')
+    expect(screen.getByRole('link', { name: 'All tools' })).toHaveAttribute('href', '/#resume-toolkit')
+    expect(screen.getByRole('link', { name: 'How it works' })).toHaveAttribute('href', '/resume-builder#how-it-works')
     expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy')
     expect(screen.getByText('© 2026 TryResumeIQ')).toBeInTheDocument()
     expect(screen.getByText('Independent project')).toBeInTheDocument()
