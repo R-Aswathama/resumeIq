@@ -152,32 +152,46 @@ export default function HomePage() {
             </p>
           </motion.div>
           
-          <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="grid md:grid-cols-2 gap-6 w-full max-w-4xl relative z-10">
+          <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="grid md:grid-cols-3 gap-6 w-full max-w-6xl relative z-10">
             {/* Option 1: Builder */}
-            <Link to="/resume-editor/guest" className="group p-8 sm:p-10 rounded-3xl bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 transition-all duration-300 text-center flex flex-col items-center h-full">
-              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-brand-50 to-brand-100/50 border border-brand-100/50 text-brand-600 flex items-center justify-center mb-8 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-brand-500/20 transition-all duration-300">
-                <FilePlus2 className="h-10 w-10" />
+            <Link to="/resume-editor/guest" className="group p-6 sm:p-8 rounded-3xl bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 transition-all duration-300 text-center flex flex-col items-center h-full">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-50 to-brand-100/50 border border-brand-100/50 text-brand-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-brand-500/20 transition-all duration-300">
+                <FilePlus2 className="h-8 w-8" />
               </div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-4">Build a Resume</h2>
-              <p className="text-slate-600 mb-10 flex-1 leading-relaxed">
+              <h2 className="text-2xl font-bold text-slate-900 mb-3">Build a Resume</h2>
+              <p className="text-slate-600 mb-8 flex-1 leading-relaxed text-sm">
                 Start from scratch or upload an existing file. Use our intelligent editor to format your experience perfectly.
               </p>
-              <div className="w-full inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-brand-600 group-hover:shadow-brand-500/25 group-hover:shadow-lg">
+              <div className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-brand-600 group-hover:shadow-brand-500/25 group-hover:shadow-lg">
                 Start Building <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
               </div>
             </Link>
 
             {/* Option 2: Analyzer */}
-            <Link to="/analyze" className="group p-8 sm:p-10 rounded-3xl bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 transition-all duration-300 text-center flex flex-col items-center h-full">
-              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/50 border border-indigo-100/50 text-indigo-600 flex items-center justify-center mb-8 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-indigo-500/20 transition-all duration-300">
-                <ScanSearch className="h-10 w-10" />
+            <Link to="/analyze" className="group p-6 sm:p-8 rounded-3xl bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 transition-all duration-300 text-center flex flex-col items-center h-full">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/50 border border-indigo-100/50 text-indigo-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-indigo-500/20 transition-all duration-300">
+                <ScanSearch className="h-8 w-8" />
               </div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-4">Analyze Resume</h2>
-              <p className="text-slate-600 mb-10 flex-1 leading-relaxed">
+              <h2 className="text-2xl font-bold text-slate-900 mb-3">Analyze Resume</h2>
+              <p className="text-slate-600 mb-8 flex-1 leading-relaxed text-sm">
                 Already have a resume? Compare it against a job description to find missing skills and ATS gaps.
               </p>
-              <div className="w-full inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-indigo-600 group-hover:shadow-indigo-500/25 group-hover:shadow-lg">
+              <div className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-indigo-600 group-hover:shadow-indigo-500/25 group-hover:shadow-lg">
                 Start Analysis <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+              </div>
+            </Link>
+
+            {/* Option 3: Cover Letter */}
+            <Link to={`/login?next=${encodeURIComponent('/resume-editor')}`} className="group p-6 sm:p-8 rounded-3xl bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 transition-all duration-300 text-center flex flex-col items-center h-full">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-50 to-violet-100/50 border border-violet-100/50 text-violet-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-violet-500/20 transition-all duration-300">
+                <Mail className="h-8 w-8" />
+              </div>
+              <h2 className="text-2xl font-bold text-slate-900 mb-3">Write Cover Letter</h2>
+              <p className="text-slate-600 mb-8 flex-1 leading-relaxed text-sm">
+                Generate a tailored, persuasive cover letter from your resume and any target job description in seconds.
+              </p>
+              <div className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-violet-600 group-hover:shadow-violet-500/25 group-hover:shadow-lg">
+                Sign in to Generate <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
               </div>
             </Link>
           </motion.div>

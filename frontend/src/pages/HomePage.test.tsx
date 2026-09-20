@@ -45,6 +45,7 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getByRole('heading', { name: 'Get past the ATS. Land the interview.' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Build a Resume/ })).toHaveAttribute('href', '/resume-editor/guest')
     expect(screen.getByRole('link', { name: /Analyze Resume/ })).toHaveAttribute('href', '/analyze')
+    expect(screen.getByRole('link', { name: /Write Cover Letter/ })).toHaveAttribute('href', '/login?next=%2Fresume-editor')
   })
 
   it('gives signed-in users a direct new-resume action', async () => {
@@ -112,27 +113,21 @@ describe('HomePage resume editor discovery', () => {
     await waitFor(() => expect(api.getManualResumes).toHaveBeenCalledTimes(2))
   })
 
-  it('keeps the signed-out homepage focused on its two primary actions', () => {
+  it('keeps the signed-out homepage focused on its three primary actions', () => {
     auth.user = null
-    auth.status.cover_letter_available = false
     renderPage()
 
-    expect(screen.getAllByRole('link')).toHaveLength(2)
+    expect(screen.getAllByRole('link')).toHaveLength(3)
     expect(screen.getByRole('link', { name: /Build a Resume/ })).toHaveAttribute('href', '/resume-editor/guest')
     expect(screen.getByRole('link', { name: /Analyze Resume/ })).toHaveAttribute('href', '/analyze')
-    expect(screen.queryByRole('link', { name: /Write a cover letter/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Write Cover Letter/ })).toHaveAttribute('href', '/login?next=%2Fresume-editor')
   })
 
   it('does not add secondary tools to the focused signed-out homepage', () => {
     auth.user = null
-    auth.status.cover_letter_available = true
-    try {
-      renderPage()
-      expect(screen.getAllByRole('link')).toHaveLength(2)
-      expect(screen.queryByRole('link', { name: /Write a cover letter/ })).not.toBeInTheDocument()
-    } finally {
-      auth.status.cover_letter_available = false
-    }
+    renderPage()
+    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(screen.queryByRole('link', { name: /Review a resume/ })).not.toBeInTheDocument()
   })
 
   it('shows signed-in users the toolkit with direct tool links', async () => {
