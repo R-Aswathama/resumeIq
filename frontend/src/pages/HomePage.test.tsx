@@ -51,9 +51,9 @@ describe('HomePage resume editor discovery', () => {
     auth.user = { id: 'user-1', display_name: 'Jane Doe' }
     renderPage()
 
-    expect(await screen.findByRole('heading', { name: 'Create your first resume' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Create new resume' })).toHaveAttribute('href', '/resume-editor/new')
-    expect(screen.getByRole('link', { name: 'Analyze for a job' })).toHaveAttribute('href', '/analyze')
+    expect(await screen.findByRole('heading', { name: 'Build a Resume' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Build a Resume/ })).toHaveAttribute('href', '/resume-editor/new')
+    expect(screen.getByRole('link', { name: /Analyze Resume/ })).toHaveAttribute('href', '/analyze')
     expect(screen.queryByRole('heading', { name: 'Get past the ATS. Land the interview.' })).not.toBeInTheDocument()
     await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalledOnce())
   })
