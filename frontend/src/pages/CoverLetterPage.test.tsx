@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   importManualResume: vi.fn(),
   generateCoverLetter: vi.fn(),
   saveCoverLetter: vi.fn(),
+  renameManualResume: vi.fn(),
   signIn: vi.fn(),
 }))
 
@@ -30,6 +31,7 @@ vi.mock('../api/client', () => ({
   importManualResume: mocks.importManualResume,
   generateCoverLetter: mocks.generateCoverLetter,
   saveCoverLetter: mocks.saveCoverLetter,
+  renameManualResume: mocks.renameManualResume,
 }))
 
 function renderPage() {
@@ -61,6 +63,11 @@ describe('CoverLetterPage', () => {
     })
     mocks.generateCoverLetter.mockResolvedValue({
       body: 'Dear Hiring Manager,\n\nI am thrilled to apply for this role.\n\nSincerely,\nJane Doe',
+    })
+    mocks.renameManualResume.mockResolvedValue({
+      id: 'resume-1',
+      display_name: 'Software Engineer - Acme Lead',
+      updated_at: '2026-09-20T12:00:00Z',
     })
   })
 
@@ -130,7 +137,7 @@ describe('CoverLetterPage', () => {
     expect(mocks.generateCoverLetter).toHaveBeenCalledWith('uploaded-resume-99', mockDoc, expect.anything())
   })
 
-  it('allows copying and saving the generated cover letter', async () => {
+  it('allows copying, renaming, and saving the generated cover letter', async () => {
     mocks.saveCoverLetter.mockResolvedValue({ body: 'Saved body' })
     const writeTextMock = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText: writeTextMock } })
@@ -148,8 +155,49 @@ describe('CoverLetterPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Copy/ }))
     expect(writeTextMock).toHaveBeenCalledWith(expect.stringContaining('I am thrilled to apply for this role'))
 
-    // Save action
+    // Click Save to resume opens the rename modal
     fireEvent.click(screen.getByRole('button', { name: /Save to resume/ }))
-    await waitFor(() => expect(mocks.saveCoverLetter).toHaveBeenCalledWith('resume-1', expect.stringContaining('I am thrilled to apply')))
+    expect(await screen.findByRole('heading', { name: 'Save to Resume' })).toBeInTheDocument()
+
+    const nameInput = screen.getByLabelText('Resume Name') as HTMLInputElement
+    expect(nameInput.value).toBe('Software Engineer Resume')
+
+    // Change the name to a custom descriptive name
+    fireEvent.change(nameInput, { target: { value: 'Software Engineer - Acme Lead' } })
+
+    // Submit the save modal
+    fireEvent.click(screen.getByRole('button', { name: /Save cover letter/ }))
+
+    await waitFor(() => {
+      expect(mocks.saveCoverLetter).toHaveBeenCalledWith('resume-1', expect.stringContaining('I am thrilled to apply'))
+      expect(mocks.renameManualResume).toHaveBeenCalledWith('resume-1', 'Software Engineer - Acme Lead')
+    })
+
+    // Modal closes
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Save to Resume' })).not.toBeInTheDocument()
+    })
+
+    // The resume list should reflect the updated name
+    expect(await screen.findByText('Software Engineer - Acme Lead')).toBeInTheDocument()
+  })
+
+  it('allows cancelling the save modal without saving', async () => {
+    renderPage()
+    await screen.findByText('Software Engineer Resume')
+
+    const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345')
+    fireEvent.change(jobUrlInput, { target: { value: 'https://company.com/jobs/1' } })
+    fireEvent.click(screen.getByRole('button', { name: /Generate Cover Letter/ }))
+
+    await screen.findByRole('heading', { name: 'Your Tailored Cover Letter' })
+
+    fireEvent.click(screen.getByRole('button', { name: /Save to resume/ }))
+    expect(await screen.findByRole('heading', { name: 'Save to Resume' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('heading', { name: 'Save to Resume' })).not.toBeInTheDocument()
+    expect(mocks.saveCoverLetter).not.toHaveBeenCalled()
+    expect(mocks.renameManualResume).not.toHaveBeenCalled()
   })
 })
