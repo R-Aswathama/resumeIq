@@ -198,6 +198,62 @@ export default function HomePage() {
             </section>
           )}
 
+          {!loading && !workspaceError && (
+            <section aria-label="Quick actions" className="grid gap-6 md:grid-cols-2">
+              {/* Option 1: Builder */}
+              <Link
+                to="/resume-editor/new"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 bg-white/70 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-brand-300 hover:bg-white/95 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)]"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-4 mb-6">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-50 to-brand-100/60 border border-brand-100 text-brand-600 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-brand-500/20 transition-all duration-300">
+                      <FilePlus2 className="h-7 w-7" />
+                    </div>
+                    <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 border border-brand-200/60">
+                      Resume Builder
+                    </span>
+                  </div>
+                  <h2 className="text-2xl font-bold text-slate-900 group-hover:text-brand-600 transition-colors">
+                    Build a Resume
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                    Start from scratch or upload an existing file. Use our intelligent editor to format your experience perfectly.
+                  </p>
+                </div>
+                <div className="mt-6 w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-brand-600 group-hover:shadow-brand-500/25 group-hover:shadow-lg">
+                  Start Building <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+                </div>
+              </Link>
+
+              {/* Option 2: Analyzer */}
+              <Link
+                to="/analyze"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 bg-white/70 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-indigo-300 hover:bg-white/95 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)]"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-4 mb-6">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/60 border border-indigo-100 text-indigo-600 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-indigo-500/20 transition-all duration-300">
+                      <ScanSearch className="h-7 w-7" />
+                    </div>
+                    <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 border border-indigo-200/60">
+                      Job Fit Match
+                    </span>
+                  </div>
+                  <h2 className="text-2xl font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
+                    Analyze Resume
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                    Already have a resume? Compare it against a job description to find missing skills and ATS gaps.
+                  </p>
+                </div>
+                <div className="mt-6 w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-indigo-600 group-hover:shadow-indigo-500/25 group-hover:shadow-lg">
+                  Start Analysis <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+                </div>
+              </Link>
+            </section>
+          )}
+
           {/* Your Recent Resumes */}
           {!loading && !workspaceError && resumes.length > 0 && (
             <section className="grid gap-4">
@@ -280,20 +336,6 @@ export default function HomePage() {
             </section>
           )}
 
-          {/* Empty State - Tips when no data */}
-          {!loading && !workspaceError && resumes.length === 0 && reports.length === 0 && (
-            <section className="border-y border-slate-200 bg-slate-50 p-8 text-center">
-              <FileText className="mx-auto h-8 w-8 text-brand-600" aria-hidden="true" />
-              <h2 className="text-xl font-bold text-slate-900">Create your first resume</h2>
-              <p className="mx-auto mt-2 max-w-xl text-slate-600">
-                Start from scratch or import an existing file, then enter your details with section-by-section guidance.
-              </p>
-              <div className="mt-5 flex flex-wrap justify-center gap-4">
-                <Link to="/resume-editor/new" className="btn-primary">Create new resume</Link>
-                <Link to="/analyze" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:text-brand-800">Analyze for a job</Link>
-              </div>
-            </section>
-          )}
 
           {toolkit}
         </>
