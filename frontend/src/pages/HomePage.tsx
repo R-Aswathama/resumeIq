@@ -63,7 +63,7 @@ export default function HomePage() {
     { key: 'build', show: !!status?.resume_editor_available, Icon: FilePlus2, title: 'Guided resume builder', body: 'Write a clean, conventional resume section by section, with an exact one- or two-page PDF preview.', href: builderPath, cta: 'Start building' },
     { key: 'tailor', show: !!status?.resume_editor_available, Icon: Target, title: 'Tailor to a job', body: 'Paste a job link to get ATS keyword guidance and section-by-section placement tips.', href: authPath('/resume-editor'), cta: 'Tailor a resume' },
     { key: 'review', show: !!status?.resume_editor_available, Icon: ClipboardCheck, title: 'Review my resume', body: 'Get a job-agnostic quality and structure review, with fixes you can apply inline.', href: authPath('/resume-editor'), cta: 'Review a resume' },
-    { key: 'cover-letter', show: !!status?.cover_letter_available, Icon: Mail, title: 'Cover letter', body: 'Generate a tailored cover letter from your resume and a job description in seconds.', href: authPath('/resume-editor'), cta: 'Write a cover letter' },
+    { key: 'cover-letter', show: !!status?.cover_letter_available, Icon: Mail, title: 'Cover letter', body: 'Generate a tailored cover letter from your resume and a job description in seconds.', href: '/cover-letter', cta: 'Write a cover letter' },
     { key: 'templates', show: !!(status?.resume_template_gallery_available || status?.resume_style_panel_available), Icon: LayoutTemplate, title: 'Templates & style', body: 'Switch between ATS-safe templates and adjust bounded styling without breaking your layout.', href: authPath('/resume-editor'), cta: 'Browse templates' },
   ].filter((card) => card.show)
 
@@ -182,7 +182,7 @@ export default function HomePage() {
             </Link>
 
             {/* Option 3: Cover Letter */}
-            <Link to={`/login?next=${encodeURIComponent('/resume-editor')}`} className="group p-6 sm:p-8 rounded-3xl bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 transition-all duration-300 text-center flex flex-col items-center h-full">
+            <Link to="/cover-letter" className="group p-6 sm:p-8 rounded-3xl bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 transition-all duration-300 text-center flex flex-col items-center h-full">
               <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-50 to-violet-100/50 border border-violet-100/50 text-violet-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-violet-500/20 transition-all duration-300">
                 <Mail className="h-8 w-8" />
               </div>
@@ -191,7 +191,7 @@ export default function HomePage() {
                 Generate a tailored, persuasive cover letter from your resume and any target job description in seconds.
               </p>
               <div className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-violet-600 group-hover:shadow-violet-500/25 group-hover:shadow-lg">
-                Sign in to Generate <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+                Start Cover Letter <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
               </div>
             </Link>
           </motion.div>
@@ -269,7 +269,7 @@ export default function HomePage() {
               {/* Option 3: Cover Letter */}
               {status?.cover_letter_available && (
                 <Link
-                  to={resumes.length > 0 ? `/resume/${resumes[0].id}?tool=cover-letter` : '/resume-editor'}
+                  to="/cover-letter"
                   className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 bg-white/70 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-violet-300 hover:bg-white/95 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)]"
                 >
                   <div>

@@ -45,7 +45,7 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getByRole('heading', { name: 'Get past the ATS. Land the interview.' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Build a Resume/ })).toHaveAttribute('href', '/resume-editor/guest')
     expect(screen.getByRole('link', { name: /Analyze Resume/ })).toHaveAttribute('href', '/analyze')
-    expect(screen.getByRole('link', { name: /Write Cover Letter/ })).toHaveAttribute('href', '/login?next=%2Fresume-editor')
+    expect(screen.getByRole('link', { name: /Write Cover Letter/ })).toHaveAttribute('href', '/cover-letter')
   })
 
   it('gives signed-in users a direct new-resume action', async () => {
@@ -120,7 +120,7 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getAllByRole('link')).toHaveLength(3)
     expect(screen.getByRole('link', { name: /Build a Resume/ })).toHaveAttribute('href', '/resume-editor/guest')
     expect(screen.getByRole('link', { name: /Analyze Resume/ })).toHaveAttribute('href', '/analyze')
-    expect(screen.getByRole('link', { name: /Write Cover Letter/ })).toHaveAttribute('href', '/login?next=%2Fresume-editor')
+    expect(screen.getByRole('link', { name: /Write Cover Letter/ })).toHaveAttribute('href', '/cover-letter')
   })
 
   it('does not add secondary tools to the focused signed-out homepage', () => {
@@ -151,7 +151,7 @@ describe('HomePage resume editor discovery', () => {
       expect(await screen.findByRole('heading', { name: 'Build a Resume' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Analyze Resume' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Write a Cover Letter' })).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: /Write a Cover Letter/ })).toHaveAttribute('href', '/resume/resume-1?tool=cover-letter')
+      expect(screen.getByRole('link', { name: /Write a Cover Letter/ })).toHaveAttribute('href', '/cover-letter')
     } finally {
       auth.status.cover_letter_available = false
     }
