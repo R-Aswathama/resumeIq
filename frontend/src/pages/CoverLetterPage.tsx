@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  CheckCircle2,
   Copy,
   Download,
   FileCheck,
@@ -16,7 +15,6 @@ import {
   RefreshCw,
   Sparkles,
   Upload,
-  X,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -24,8 +22,6 @@ import {
   getManualResume,
   getManualResumes,
   importManualResume,
-  renameManualResume,
-  saveCoverLetter,
 } from '../api/client'
 import { coverLetterDocxBlob } from '../components/ResumeEditor/coverLetterDocx'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
@@ -60,15 +56,9 @@ export default function CoverLetterPage() {
   const [generating, setGenerating] = useState(false)
   const [generateError, setGenerateError] = useState<string | null>(null)
   const [generatedLetter, setGeneratedLetter] = useState<CoverLetter | null>(null)
-  const [activeResumeId, setActiveResumeId] = useState<string | null>(null)
 
-  // Actions & Save modal state
+  // Actions state
   const [copied, setCopied] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const [saveModalOpen, setSaveModalOpen] = useState(false)
-  const [resumeNameDraft, setResumeNameDraft] = useState('')
-  const [saveModalError, setSaveModalError] = useState<string | null>(null)
 
   // Load user resumes
   useEffect(() => {
@@ -130,7 +120,6 @@ export default function CoverLetterPage() {
 
     setGenerating(true)
     setGenerateError(null)
-    setSaved(false)
 
     try {
       let targetResumeId = selectedResumeId
@@ -144,7 +133,6 @@ export default function CoverLetterPage() {
         }
         targetResumeId = imported.resume_id
         targetDocument = imported.document
-        setActiveResumeId(imported.resume_id)
         // Refresh resumes list in background
         void getManualResumes().then(setResumes)
       } else {
@@ -152,7 +140,6 @@ export default function CoverLetterPage() {
         const fullResume = await getManualResume(selectedResumeId)
         targetResumeId = fullResume.resume_id || selectedResumeId
         targetDocument = fullResume.document
-        setActiveResumeId(fullResume.resume_id || selectedResumeId)
       }
 
       if (!targetDocument) {
@@ -183,57 +170,6 @@ export default function CoverLetterPage() {
       setCopied(false)
     }
   }
-
-  function handleOpenSaveModal() {
-    if (!generatedLetter || !activeResumeId) return
-    const activeResume = resumes.find((r) => r.id === activeResumeId)
-    setResumeNameDraft(activeResume?.display_name || 'My Tailored Resume')
-    setSaveModalError(null)
-    setSaveModalOpen(true)
-  }
-
-  async function handleConfirmSave(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!generatedLetter || !activeResumeId || saving) return
-
-    const trimmedName = resumeNameDraft.trim()
-    if (!trimmedName) {
-      setSaveModalError('Please enter a name for your resume.')
-      return
-    }
-
-    setSaving(true)
-    setSaveModalError(null)
-    try {
-      await saveCoverLetter(activeResumeId, generatedLetter.body)
-      const updated = await renameManualResume(activeResumeId, trimmedName)
-      setResumes((prev) =>
-        prev.map((r) =>
-          r.id === activeResumeId
-            ? { ...r, display_name: updated.display_name, updated_at: updated.updated_at }
-            : r,
-        ),
-      )
-      setSaved(true)
-      setSaveModalOpen(false)
-      setTimeout(() => setSaved(false), 2500)
-    } catch (caught) {
-      setSaveModalError(caught instanceof Error ? caught.message : 'Could not save cover letter.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  useEffect(() => {
-    if (!saveModalOpen) return
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !saving) {
-        setSaveModalOpen(false)
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [saveModalOpen, saving])
 
   function handleDownload(extension: 'txt' | 'md') {
     if (!generatedLetter) return
@@ -558,24 +494,17 @@ export default function CoverLetterPage() {
                         <p className="text-xs text-slate-500">Personalize and review before sending.</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        {activeResumeId && (
-                          <button
-                            type="button"
-                            onClick={handleOpenSaveModal}
-                            disabled={saving}
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition-colors"
-                          >
-                            {saving ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                            {saving ? 'Saving...' : saved ? 'Saved to resume' : 'Save to resume'}
-                          </button>
-                        )}
                         <button
                           type="button"
                           onClick={() => void handleCopy()}
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                          className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
+                            copied
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
                         >
-                          <Copy className="h-3.5 w-3.5" />
-                          {copied ? 'Copied!' : 'Copy'}
+                          {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                          {copied ? 'Copied to clipboard' : 'Copy text'}
                         </button>
                         <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs">
                           <button
@@ -631,91 +560,6 @@ export default function CoverLetterPage() {
           </div>
         </div>
       </div>
-
-      {/* Save & Name Modal */}
-      {saveModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="save-resume-modal-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !saving) setSaveModalOpen(false)
-          }}
-        >
-          <div className="w-full max-w-md rounded-3xl border border-slate-100 bg-white p-6 shadow-2xl shadow-slate-900/20">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600">
-                  <CheckCircle2 className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 id="save-resume-modal-title" className="text-lg font-bold text-slate-900">
-                    Save to Resume
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Give this resume a name so you can easily identify it later.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSaveModalOpen(false)}
-                disabled={saving}
-                aria-label="Close modal"
-                className="grid h-8 w-8 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors disabled:opacity-50"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleConfirmSave} className="mt-5 space-y-4">
-              <div>
-                <label htmlFor="save-resume-name-input" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Resume Name
-                </label>
-                <input
-                  id="save-resume-name-input"
-                  type="text"
-                  value={resumeNameDraft}
-                  onChange={(e) => setResumeNameDraft(e.target.value)}
-                  maxLength={120}
-                  disabled={saving}
-                  autoFocus
-                  placeholder="e.g. Rahul Sharma - Google SWE Application"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 shadow-sm transition-all focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10 disabled:bg-slate-50 disabled:text-slate-500"
-                />
-              </div>
-
-              {saveModalError && (
-                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700" role="alert">
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <span>{saveModalError}</span>
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSaveModalOpen(false)}
-                  disabled={saving}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving || !resumeNameDraft.trim()}
-                  className="btn-primary inline-flex min-h-9 items-center gap-1.5 px-4 py-2 text-xs font-bold disabled:opacity-50"
-                >
-                  {saving ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                  {saving ? 'Saving...' : 'Save cover letter'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
