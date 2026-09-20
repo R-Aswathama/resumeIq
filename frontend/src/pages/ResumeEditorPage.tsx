@@ -264,6 +264,14 @@ export default function ResumeEditorPage() {
     }
   }, [draft, editor, guestMode, loading, location.pathname, user?.id])
 
+  useEffect(() => {
+    if (loading || !editor?.document) return
+    const params = new URLSearchParams(location.search)
+    if (params.get('tool') === 'cover-letter') {
+      setCoverLetterOpen(true)
+    }
+  }, [editor?.document, loading, location.search])
+
   // A guest who chose a locked action was redirected to sign in and returns to this same guest route.
   // Turn the pending local draft into a real account resume, then continue on its own editor page.
   useEffect(() => {

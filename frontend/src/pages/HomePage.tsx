@@ -199,7 +199,7 @@ export default function HomePage() {
           )}
 
           {!loading && !workspaceError && (
-            <section aria-label="Quick actions" className="grid gap-6 md:grid-cols-2">
+            <section aria-label="Quick actions" className={`grid gap-6 ${status?.cover_letter_available ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
               {/* Option 1: Builder */}
               <Link
                 to="/resume-editor/new"
@@ -251,6 +251,34 @@ export default function HomePage() {
                   Start Analysis <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
                 </div>
               </Link>
+
+              {/* Option 3: Cover Letter */}
+              {status?.cover_letter_available && (
+                <Link
+                  to={resumes.length > 0 ? `/resume/${resumes[0].id}?tool=cover-letter` : '/resume-editor'}
+                  className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 bg-white/70 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-violet-300 hover:bg-white/95 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-4 mb-6">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-50 to-violet-100/60 border border-violet-100 text-violet-600 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-violet-500/20 transition-all duration-300">
+                        <Mail className="h-7 w-7" />
+                      </div>
+                      <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700 border border-violet-200/60">
+                        AI Cover Letter
+                      </span>
+                    </div>
+                    <h2 className="text-2xl font-bold text-slate-900 group-hover:text-violet-600 transition-colors">
+                      Write a Cover Letter
+                    </h2>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                      Generate a tailored, persuasive cover letter from your resume and any job description in seconds.
+                    </p>
+                  </div>
+                  <div className="mt-6 w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-violet-600 group-hover:shadow-violet-500/25 group-hover:shadow-lg">
+                    Write Letter <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+                  </div>
+                </Link>
+              )}
             </section>
           )}
 

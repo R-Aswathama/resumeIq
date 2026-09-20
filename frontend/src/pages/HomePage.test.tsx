@@ -144,4 +144,21 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getByRole('link', { name: /Review a resume/ })).toHaveAttribute('href', '/resume-editor')
     await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalled())
   })
+
+  it('shows signed-in users the 3 primary action pillars when cover letter is available', async () => {
+    auth.user = { id: 'user-1', display_name: 'Jane Doe' }
+    auth.status.cover_letter_available = true
+    api.getManualResumes.mockResolvedValue([
+      { id: 'resume-1', full_name: 'Jane Doe', display_name: "Jane's resume", updated_at: '2026-08-01T00:00:00Z' },
+    ])
+    try {
+      renderPage()
+      expect(await screen.findByRole('heading', { name: 'Build a Resume' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Analyze Resume' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Write a Cover Letter' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /Write a Cover Letter/ })).toHaveAttribute('href', '/resume/resume-1?tool=cover-letter')
+    } finally {
+      auth.status.cover_letter_available = false
+    }
+  })
 })
