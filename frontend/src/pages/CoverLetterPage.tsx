@@ -134,6 +134,9 @@ export default function CoverLetterPage() {
       if (sourceMode === 'upload' && uploadedFile) {
         // Upload and parse the resume
         const imported = await importManualResume(uploadedFile)
+        if (!imported.resume_id) {
+          throw new Error('Could not create a resume from the uploaded file.')
+        }
         targetResumeId = imported.resume_id
         targetDocument = imported.document
         setActiveResumeId(imported.resume_id)
@@ -142,9 +145,9 @@ export default function CoverLetterPage() {
       } else {
         // Load the document for the selected existing resume
         const fullResume = await getManualResume(selectedResumeId)
-        targetResumeId = fullResume.resume_id
+        targetResumeId = fullResume.resume_id || selectedResumeId
         targetDocument = fullResume.document
-        setActiveResumeId(fullResume.resume_id)
+        setActiveResumeId(fullResume.resume_id || selectedResumeId)
       }
 
       if (!targetDocument) {
