@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   AlertCircle,
@@ -21,26 +21,56 @@ import {
   generateCoverLetter,
   getManualResume,
   getManualResumes,
+  getResumeDocument,
   importManualResume,
 } from '../api/client'
+import { getAnalysisJdContext } from '../analysisJdStorage'
 import { coverLetterDocxBlob } from '../components/ResumeEditor/coverLetterDocx'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
-import type { CoverLetter, ManualResumeSummary } from '../types'
+import type { CoverLetter, ManualResumeSummary, ResumeEditorDocument } from '../types'
 
-type ResumeSourceMode = 'existing' | 'upload'
+type ResumeSourceMode = 'report' | 'existing' | 'upload'
 type JobInputMode = 'url' | 'text'
 type ToneOption = 'formal' | 'conversational'
 type LengthOption = 'short' | 'medium' | 'long'
 
 export default function CoverLetterPage() {
   const { user, status, loading: authLoading, signIn } = useAuth()
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
+
+  const locationState = location.state as {
+    reportId?: string | null
+    targetCompany?: string | null
+    targetRole?: string | null
+    candidateName?: string | null
+    jdText?: string
+    jdUrl?: string
+  } | null
+
+  const reportId = locationState?.reportId || searchParams.get('reportId') || null
+  const targetCompany =
+    locationState?.targetCompany ||
+    searchParams.get('company') ||
+    searchParams.get('targetCompany') ||
+    null
+  const targetRole =
+    locationState?.targetRole ||
+    searchParams.get('role') ||
+    searchParams.get('targetRole') ||
+    null
 
   const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
   const [resumesLoading, setResumesLoading] = useState(true)
   const [resumesError, setResumesError] = useState<string | null>(null)
 
+  // Report resume state
+  const [reportResumeDoc, setReportResumeDoc] = useState<ResumeEditorDocument | null>(null)
+  const [reportResumeLoading, setReportResumeLoading] = useState(Boolean(reportId))
+  const [reportResumeError, setReportResumeError] = useState<string | null>(null)
+
   // Step 1: Resume selection
-  const [sourceMode, setSourceMode] = useState<ResumeSourceMode>('existing')
+  const [sourceMode, setSourceMode] = useState<ResumeSourceMode>(reportId ? 'report' : 'existing')
   const [selectedResumeId, setSelectedResumeId] = useState<string>('')
   const [uploadedFile, setUploadedFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
@@ -60,6 +90,52 @@ export default function CoverLetterPage() {
   // Actions state
   const [copied, setCopied] = useState(false)
 
+  // Prepopulate job details from route state, search params, or storage
+  useEffect(() => {
+    const stored = reportId ? getAnalysisJdContext(reportId) : getAnalysisJdContext()
+    const initialUrl = locationState?.jdUrl || searchParams.get('jdUrl') || stored?.jdUrl
+    const initialText = locationState?.jdText || searchParams.get('jdText') || stored?.jdText
+
+    if (initialUrl && initialUrl.trim().length > 5) {
+      setJobMode('url')
+      setJobUrl(initialUrl.trim())
+    } else if (initialText && initialText.trim().length > 0) {
+      setJobMode('text')
+      setJobText(initialText.trim())
+    }
+  }, [locationState, reportId, searchParams])
+
+  // Load report resume when reportId is present
+  useEffect(() => {
+    if (!user || !reportId) {
+      setReportResumeLoading(false)
+      return
+    }
+
+    let active = true
+    setReportResumeLoading(true)
+    setReportResumeError(null)
+
+    getResumeDocument(reportId)
+      .then((doc) => {
+        if (!active) return
+        setReportResumeDoc(doc)
+        setSourceMode('report')
+      })
+      .catch((caught: Error) => {
+        if (!active) return
+        setReportResumeError(caught.message || 'Could not load resume from report.')
+        setSourceMode('existing')
+      })
+      .finally(() => {
+        if (active) setReportResumeLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [reportId, user])
+
   // Load user resumes
   useEffect(() => {
     if (!user) {
@@ -78,15 +154,19 @@ export default function CoverLetterPage() {
         setResumes(data)
         if (data.length > 0) {
           setSelectedResumeId(data[0].id)
-          setSourceMode('existing')
-        } else {
+          if (!reportId) {
+            setSourceMode('existing')
+          }
+        } else if (!reportId) {
           setSourceMode('upload')
         }
       })
       .catch((caught: Error) => {
         if (!active) return
         setResumesError(caught.message || 'Could not load your saved resumes.')
-        setSourceMode('upload')
+        if (!reportId) {
+          setSourceMode('upload')
+        }
       })
       .finally(() => {
         if (active) setResumesLoading(false)
@@ -95,7 +175,7 @@ export default function CoverLetterPage() {
     return () => {
       active = false
     }
-  }, [user])
+  }, [reportId, user])
 
   function handleFileSelect(file: File | null) {
     setUploadedFile(null)
@@ -110,9 +190,15 @@ export default function CoverLetterPage() {
     setUploadedFile(file)
   }
 
+  const hasResume =
+    sourceMode === 'report'
+      ? Boolean(reportResumeDoc?.document)
+      : sourceMode === 'existing'
+        ? Boolean(selectedResumeId)
+        : Boolean(uploadedFile)
+
   const isReadyToGenerate =
-    (sourceMode === 'existing' ? Boolean(selectedResumeId) : Boolean(uploadedFile)) &&
-    (jobMode === 'url' ? jobUrl.trim().length > 5 : jobText.trim().length >= 30)
+    hasResume && (jobMode === 'url' ? jobUrl.trim().length > 5 : jobText.trim().length >= 30)
 
   async function handleGenerate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -125,7 +211,10 @@ export default function CoverLetterPage() {
       let targetResumeId = selectedResumeId
       let targetDocument = null
 
-      if (sourceMode === 'upload' && uploadedFile) {
+      if (sourceMode === 'report' && reportResumeDoc?.document) {
+        targetResumeId = reportResumeDoc.resume_id || reportId!
+        targetDocument = reportResumeDoc.document
+      } else if (sourceMode === 'upload' && uploadedFile) {
         // Upload and parse the resume
         const imported = await importManualResume(uploadedFile)
         if (!imported.resume_id) {
@@ -214,7 +303,7 @@ export default function CoverLetterPage() {
         <button
           type="button"
           className="btn-primary mt-6 px-6 py-2.5"
-          onClick={() => signIn('/cover-letter')}
+          onClick={() => signIn(location.pathname + location.search)}
         >
           Continue to sign in
         </button>
@@ -251,6 +340,40 @@ export default function CoverLetterPage() {
           </p>
         </header>
 
+        {/* Report Context Banner */}
+        {(targetRole || targetCompany || reportId) && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200/80 bg-violet-50/80 p-3.5 sm:px-5 backdrop-blur-md">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-200 text-violet-700 text-xs">
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              <p className="text-xs sm:text-sm text-slate-800">
+                Tailoring cover letter for{' '}
+                <strong className="font-semibold text-violet-900">
+                  {targetRole || 'Target Role'}
+                </strong>
+                {targetCompany && (
+                  <>
+                    {' '}at{' '}
+                    <strong className="font-semibold text-violet-900">
+                      {targetCompany}
+                    </strong>
+                  </>
+                )}
+                {' '}based on your report.
+              </p>
+            </div>
+            {reportId && (
+              <Link
+                to={`/report/${reportId}`}
+                className="text-xs font-bold text-violet-700 hover:text-violet-900 transition-colors"
+              >
+                Back to report →
+              </Link>
+            )}
+          </div>
+        )}
+
         <div className="grid gap-8 lg:grid-cols-12">
           {/* Left Column: Configuration Form */}
           <div className="lg:col-span-5 space-y-6">
@@ -263,6 +386,20 @@ export default function CoverLetterPage() {
                     Resume Source
                   </h2>
                   <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-xs">
+                    {(reportResumeDoc || reportResumeLoading) && (
+                      <button
+                        type="button"
+                        aria-pressed={sourceMode === 'report'}
+                        onClick={() => setSourceMode('report')}
+                        className={`min-h-8 rounded-lg px-2.5 py-1 font-semibold transition-all ${
+                          sourceMode === 'report'
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        From report
+                      </button>
+                    )}
                     <button
                       type="button"
                       aria-pressed={sourceMode === 'existing'}
@@ -288,6 +425,39 @@ export default function CoverLetterPage() {
                     </button>
                   </div>
                 </div>
+
+                {sourceMode === 'report' && (
+                  <div className="space-y-3">
+                    {reportResumeLoading && (
+                      <p className="text-xs text-slate-500 py-4 text-center">Loading resume from report...</p>
+                    )}
+                    {reportResumeError && (
+                      <div className="p-3 rounded-2xl border border-rose-200 bg-rose-50 text-xs text-rose-700">
+                        {reportResumeError}
+                      </div>
+                    )}
+                    {reportResumeDoc && (
+                      <div className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-violet-500 bg-violet-50/60 shadow-sm shadow-violet-500/10">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
+                            <FileText className="h-5 w-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 text-sm truncate">
+                              {reportResumeDoc.document?.contact?.full_name
+                                ? `${reportResumeDoc.document.contact.full_name}'s resume`
+                                : 'Analyzed report resume'}
+                            </div>
+                            <div className="text-xs text-violet-700 font-medium truncate mt-0.5">
+                              {targetRole ? `Aligned to ${targetRole}${targetCompany ? ` at ${targetCompany}` : ''}` : 'Grounded in ATS report'}
+                            </div>
+                          </div>
+                        </div>
+                        <Check className="h-4 w-4 text-violet-600 shrink-0" />
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {sourceMode === 'existing' && (
                   <div className="space-y-2">

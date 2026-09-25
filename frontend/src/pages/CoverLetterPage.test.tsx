@@ -6,6 +6,7 @@ import CoverLetterPage from './CoverLetterPage'
 const mocks = vi.hoisted(() => ({
   getManualResumes: vi.fn(),
   getManualResume: vi.fn(),
+  getResumeDocument: vi.fn(),
   importManualResume: vi.fn(),
   generateCoverLetter: vi.fn(),
   signIn: vi.fn(),
@@ -26,13 +27,14 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../api/client', () => ({
   getManualResumes: mocks.getManualResumes,
   getManualResume: mocks.getManualResume,
+  getResumeDocument: mocks.getResumeDocument,
   importManualResume: mocks.importManualResume,
   generateCoverLetter: mocks.generateCoverLetter,
 }))
 
-function renderPage() {
+function renderPage(initialEntry = '/cover-letter') {
   return render(
-    <MemoryRouter initialEntries={['/cover-letter']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/cover-letter" element={<CoverLetterPage />} />
       </Routes>
@@ -55,6 +57,10 @@ describe('CoverLetterPage', () => {
     ])
     mocks.getManualResume.mockResolvedValue({
       resume_id: 'resume-1',
+      document: mockDoc,
+    })
+    mocks.getResumeDocument.mockResolvedValue({
+      resume_id: 'report-resume-1',
       document: mockDoc,
     })
     mocks.generateCoverLetter.mockResolvedValue({
@@ -156,5 +162,78 @@ describe('CoverLetterPage', () => {
 
     // Shows copied feedback
     expect(await screen.findByText('Copied to clipboard')).toBeInTheDocument()
+  })
+
+  it('loads report resume, displays context banner, and pre-fills target role, company, and JD from report URL parameters', async () => {
+    renderPage(
+      '/cover-letter?reportId=rep-123&targetRole=Backend%20Engineer&targetCompany=Acme%20Corp&jdUrl=https%3A%2F%2Fcareers.acme.com%2Fjob%2F456',
+    )
+
+    // Verify context banner
+    expect(await screen.findByText(/Tailoring cover letter for/)).toBeInTheDocument()
+    expect(screen.getByText('Backend Engineer')).toBeInTheDocument()
+    expect(screen.getByText('Acme Corp')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to report →' })).toHaveAttribute('href', '/report/rep-123')
+
+    // Verify getResumeDocument called with reportId
+    expect(mocks.getResumeDocument).toHaveBeenCalledWith('rep-123')
+
+    // Verify "From report" source mode is rendered and active
+    const fromReportTab = await screen.findByRole('button', { name: 'From report' })
+    expect(fromReportTab).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText("Jane Doe's resume")).toBeInTheDocument()
+    expect(screen.getByText('Aligned to Backend Engineer at Acme Corp')).toBeInTheDocument()
+
+    // Verify JD URL was pre-filled
+    const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345') as HTMLInputElement
+    expect(jobUrlInput.value).toBe('https://careers.acme.com/job/456')
+
+    // Generate cover letter using report resume
+    const generateBtn = screen.getByRole('button', { name: /Generate Cover Letter/ })
+    expect(generateBtn).not.toBeDisabled()
+    fireEvent.click(generateBtn)
+
+    expect(await screen.findByRole('heading', { name: 'Your Tailored Cover Letter' })).toBeInTheDocument()
+    expect(mocks.generateCoverLetter).toHaveBeenCalledWith(
+      'report-resume-1',
+      mockDoc,
+      expect.objectContaining({
+        jdUrl: 'https://careers.acme.com/job/456',
+      }),
+    )
+  })
+
+  it('loads pre-filled JD text from query params and automatically selects text mode', async () => {
+    const sampleJdText = 'We are looking for a Senior Python Developer with experience in FastAPI and PostgreSQL.'
+    renderPage(
+      `/cover-letter?reportId=rep-456&role=Lead%20Architect&jdText=${encodeURIComponent(sampleJdText)}`,
+    )
+
+    expect(await screen.findByText(/Tailoring cover letter for/)).toBeInTheDocument()
+    expect(screen.getByText('Lead Architect')).toBeInTheDocument()
+
+    // Job mode should be set to 'text'
+    const jdTextArea = screen.getByPlaceholderText(/Paste the full job description/i) as HTMLTextAreaElement
+    expect(jdTextArea.value).toBe(sampleJdText)
+  })
+
+  it('preserves search params when prompting signed-out visitors to sign in', () => {
+    auth.user = null
+    renderPage('/cover-letter?reportId=rep-789&targetRole=Frontend%20Dev')
+
+    expect(screen.getByRole('heading', { name: 'Sign in to write a cover letter' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
+    expect(mocks.signIn).toHaveBeenCalledWith('/cover-letter?reportId=rep-789&targetRole=Frontend%20Dev')
+  })
+
+  it('handles report resume load failure by falling back to existing resumes', async () => {
+    mocks.getResumeDocument.mockRejectedValue(new Error('Report resume not found'))
+
+    renderPage('/cover-letter?reportId=rep-nonexistent')
+
+    // Should fall back to existing resumes
+    expect(await screen.findByText('Software Engineer Resume')).toBeInTheDocument()
+    const existingTab = screen.getByRole('button', { name: /Saved/ })
+    expect(existingTab).toHaveAttribute('aria-pressed', 'true')
   })
 })

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Mail, Sparkles } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { createReportShareLink, getReportShareLinks, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
+import { getAnalysisJdContext } from '../analysisJdStorage'
 import type { AnalysisResponse, EvaluatedSuggestion, InterviewPrep, InterviewQuestion, ReportShareLink } from '../types'
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
 import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
@@ -364,6 +366,17 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
   const canEditResume = !readOnly && Boolean(
     report.id && user && report.is_owner && status?.resume_editor_available,
   )
+  const canWriteCoverLetter = !readOnly && Boolean(status?.cover_letter_available !== false)
+  const storedJdContext = report.id ? getAnalysisJdContext(report.id) : getAnalysisJdContext()
+  const coverLetterState = {
+    reportId: report.id ?? null,
+    targetCompany: result.target_company ?? null,
+    targetRole: result.target_role ?? null,
+    candidateName: result.candidate_name ?? null,
+    jdText: storedJdContext?.jdText,
+    jdUrl: storedJdContext?.jdUrl,
+  }
+  const coverLetterUrl = report.id ? `/cover-letter?reportId=${report.id}` : '/cover-letter'
 
   const riskTone = RISK_TONE[result.interview_risk.toLowerCase()] ?? 'amber'
   const referralTone = result.referral_ready ? 'emerald' : 'amber'
@@ -510,6 +523,16 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               }}
             >
               Edit and improve resume
+            </Link>
+          )}
+          {canWriteCoverLetter && (
+            <Link
+              to={coverLetterUrl}
+              state={coverLetterState}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-100 hover:border-violet-300 transition-colors"
+            >
+              <Mail className="h-4 w-4" aria-hidden="true" />
+              Write tailored cover letter
             </Link>
           )}
           {canManageSharing && (
@@ -820,6 +843,32 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
           </div>
         )}
       </div>
+
+      {canWriteCoverLetter && (
+        <section aria-labelledby="report-cover-letter-callout-heading" className="card mt-2 overflow-hidden border-violet-100 bg-gradient-to-br from-violet-50/70 via-white to-brand-50/50 p-6 sm:p-8 shadow-sm">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-700 mb-2">
+                <Sparkles className="h-3.5 w-3.5" /> Next Step for your Application
+              </div>
+              <h2 id="report-cover-letter-callout-heading" className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                Ready to apply for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                Generate a job-tailored cover letter highlighting your matched strengths and directly addressing the key requirements identified in this report.
+              </p>
+            </div>
+            <Link
+              to={coverLetterUrl}
+              state={coverLetterState}
+              className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 hover:bg-violet-700 transition-all hover:shadow-lg hover:shadow-violet-500/30"
+            >
+              <Mail className="h-4 w-4" />
+              Generate Cover Letter
+            </Link>
+          </div>
+        </section>
+      )}
     </div>
   )
 }
