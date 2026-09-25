@@ -40,7 +40,7 @@ export default function TransientReviewPage() {
           </>
         )}
       </div>
-      <ReportView report={report} readOnly />
+      <ReportView report={report} />
     </div>
   )
 }

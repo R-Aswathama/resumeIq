@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getReportShareLinks: vi.fn(),
   submitSuggestionFeedback: vi.fn(),
   scrollIntoView: vi.fn(),
+  signIn: vi.fn(),
 }))
 
 vi.mock('../auth/AuthContext', () => ({
@@ -22,6 +23,7 @@ vi.mock('../auth/AuthContext', () => ({
       resume_editor_available: mocks.editorAvailable,
       cover_letter_available: mocks.coverLetterAvailable,
     },
+    signIn: mocks.signIn,
   }),
 }))
 
@@ -158,6 +160,7 @@ describe('ReportView tabs', () => {
     mocks.getReportShareLinks.mockReset().mockResolvedValue([])
     mocks.submitSuggestionFeedback.mockReset()
     mocks.scrollIntoView.mockReset()
+    mocks.signIn.mockReset()
   })
 
   it('renders only the selected report section', () => {
@@ -531,7 +534,8 @@ describe('ReportView tabs', () => {
     expect(screen.queryByRole('link', { name: 'Edit and improve resume' })).not.toBeInTheDocument()
   })
 
-  it('renders cover letter action link and next step callout when active and links to /cover-letter?reportId=...', () => {
+  it('renders unlocked cover letter action link and next step callout when signed in and links to /cover-letter?reportId=...', () => {
+    mocks.signedIn = true
     const reportWithId: AnalysisResponse = {
       ...report,
       id: 'rep-test-123',
@@ -556,7 +560,49 @@ describe('ReportView tabs', () => {
     expect(calloutLink).toHaveAttribute('href', '/cover-letter?reportId=rep-test-123')
   })
 
+  it('renders locked buttons for edit, cover letter, and share link for signed-out users, and prompts sign-in when clicked', () => {
+    mocks.signedIn = false
+    const reportWithId: AnalysisResponse = {
+      ...report,
+      id: 'rep-test-123',
+    }
+    render(
+      <MemoryRouter initialEntries={['/report/rep-test-123']}>
+        <ReportView report={reportWithId} readOnly={false} />
+      </MemoryRouter>,
+    )
+
+    // Verify all 4 actions are present
+    const editBtn = screen.getByRole('button', { name: /Edit and improve resume/ })
+    const coverLetterBtn = screen.getByRole('button', { name: /Write tailored cover letter/ })
+    const shareBtn = screen.getByRole('button', { name: /Create share link/ })
+    const newAnalysisLink = screen.getByRole('link', { name: /New analysis/ })
+
+    expect(editBtn).toBeInTheDocument()
+    expect(coverLetterBtn).toBeInTheDocument()
+    expect(shareBtn).toBeInTheDocument()
+    expect(newAnalysisLink).toBeInTheDocument()
+
+    // Bottom callout sign-in button
+    const calloutSignInBtn = screen.getByRole('button', { name: /Sign in to Generate Cover Letter/ })
+    expect(calloutSignInBtn).toBeInTheDocument()
+
+    // Test sign-in triggers
+    fireEvent.click(editBtn)
+    expect(mocks.signIn).toHaveBeenCalledWith('/report/rep-test-123/resume')
+
+    fireEvent.click(coverLetterBtn)
+    expect(mocks.signIn).toHaveBeenCalledWith('/cover-letter?reportId=rep-test-123')
+
+    fireEvent.click(shareBtn)
+    expect(mocks.signIn).toHaveBeenCalledWith('/report/rep-test-123')
+
+    fireEvent.click(calloutSignInBtn)
+    expect(mocks.signIn).toHaveBeenCalledWith('/cover-letter?reportId=rep-test-123')
+  })
+
   it('hides cover letter links when readOnly is true or when cover_letter_available is false', () => {
+    mocks.signedIn = true
     const reportWithId: AnalysisResponse = {
       ...report,
       id: 'rep-test-123',
@@ -583,7 +629,8 @@ describe('ReportView tabs', () => {
     expect(screen.queryByRole('link', { name: /Generate Cover Letter/ })).not.toBeInTheDocument()
   })
 
-  it('links to /cover-letter without query parameter for unsaved transient reports', () => {
+  it('links to /cover-letter without query parameter for unsaved transient reports when signed in', () => {
+    mocks.signedIn = true
     const transientReport: AnalysisResponse = {
       ...report,
       id: undefined,

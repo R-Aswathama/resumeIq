@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Mail, Sparkles } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { Lock, Mail, Sparkles } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { createReportShareLink, getReportShareLinks, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
 import { getAnalysisJdContext } from '../analysisJdStorage'
@@ -354,7 +354,8 @@ function SuggestionQualityPanel({
 
 export default function ReportView({ report, readOnly = false }: { report: AnalysisResponse; readOnly?: boolean }) {
   const { result } = report
-  const { status, user } = useAuth()
+  const { status, user, signIn } = useAuth()
+  const location = useLocation()
   const [copied, setCopied] = useState(false)
   const [shareLinks, setShareLinks] = useState<ReportShareLink[]>([])
   const [latestShareUrl, setLatestShareUrl] = useState<string | null>(null)
@@ -501,7 +502,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
           </p>
         </div>
         <div className="flex max-w-full flex-wrap gap-2">
-          {canEditResume && report.id && (
+          {canEditResume && report.id ? (
             <Link 
               to={`/report/${report.id}/resume`} 
               className="journey-btn-secondary"
@@ -524,8 +525,19 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             >
               Edit and improve resume
             </Link>
-          )}
-          {canWriteCoverLetter && (
+          ) : !user && !readOnly && status?.resume_editor_available !== false ? (
+            <button
+              type="button"
+              onClick={() => signIn(report.id ? `/report/${report.id}/resume` : '/#analyze')}
+              className="journey-btn-secondary inline-flex items-center gap-1.5"
+              title="Sign in to edit and improve your resume"
+            >
+              <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              Edit and improve resume
+            </button>
+          ) : null}
+
+          {canWriteCoverLetter && user ? (
             <Link
               to={coverLetterUrl}
               state={coverLetterState}
@@ -534,8 +546,20 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               <Mail className="h-4 w-4" aria-hidden="true" />
               Write tailored cover letter
             </Link>
-          )}
-          {canManageSharing && (
+          ) : !user && !readOnly && status?.cover_letter_available !== false ? (
+            <button
+              type="button"
+              onClick={() => signIn(coverLetterUrl)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-200 bg-violet-50/70 px-4 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-100 hover:border-violet-300 transition-colors"
+              title="Sign in to generate a tailored cover letter"
+            >
+              <Lock className="h-3.5 w-3.5 text-violet-500" aria-hidden="true" />
+              <Mail className="h-4 w-4" aria-hidden="true" />
+              Write tailored cover letter
+            </button>
+          ) : null}
+
+          {canManageSharing ? (
             <button
               type="button"
               onClick={() => void createShareLink()}
@@ -545,12 +569,24 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             >
               {shareLoading ? 'Preparing link…' : copied ? '✓ Link copied' : 'Create share link'}
             </button>
-          )}
-          {!readOnly && !canManageSharing && status?.enforcement_mode === 'disabled' && (
+          ) : !user && !readOnly && status?.enforcement_mode !== 'disabled' ? (
+            <button
+              type="button"
+              onClick={() => signIn(location.pathname + location.search)}
+              className="journey-btn-secondary inline-flex items-center gap-1.5"
+              title="Sign in to create a private share link"
+            >
+              <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              Create share link
+            </button>
+          ) : null}
+
+          {!readOnly && !canManageSharing && user && status?.enforcement_mode === 'disabled' && (
             <button type="button" onClick={() => void copyText(window.location.href)} className="journey-btn-secondary" title="Legacy shareable link works for 24 hours after the analysis">
               {copied ? '✓ Copied — expires in 24h' : 'Copy share link'}
             </button>
           )}
+
           <Link to="/#analyze" className="journey-btn-secondary">
             New analysis
           </Link>
@@ -844,7 +880,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
         )}
       </div>
 
-      {canWriteCoverLetter && (
+      {(!readOnly && status?.cover_letter_available !== false) && (
         <section aria-labelledby="report-cover-letter-callout-heading" className="card mt-2 overflow-hidden border-violet-100 bg-gradient-to-br from-violet-50/70 via-white to-brand-50/50 p-6 sm:p-8 shadow-sm">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div className="max-w-2xl">
@@ -858,14 +894,26 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                 Generate a job-tailored cover letter highlighting your matched strengths and directly addressing the key requirements identified in this report.
               </p>
             </div>
-            <Link
-              to={coverLetterUrl}
-              state={coverLetterState}
-              className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 hover:bg-violet-700 transition-all hover:shadow-lg hover:shadow-violet-500/30"
-            >
-              <Mail className="h-4 w-4" />
-              Generate Cover Letter
-            </Link>
+            {user ? (
+              <Link
+                to={coverLetterUrl}
+                state={coverLetterState}
+                className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 hover:bg-violet-700 transition-all hover:shadow-lg hover:shadow-violet-500/30"
+              >
+                <Mail className="h-4 w-4" />
+                Generate Cover Letter
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => signIn(coverLetterUrl)}
+                className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 hover:bg-violet-700 transition-all hover:shadow-lg hover:shadow-violet-500/30"
+              >
+                <Lock className="h-4 w-4 text-violet-200" />
+                <Mail className="h-4 w-4" />
+                Sign in to Generate Cover Letter
+              </button>
+            )}
           </div>
         </section>
       )}
