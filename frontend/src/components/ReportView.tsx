@@ -502,9 +502,9 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
           </p>
         </div>
         <div className="flex max-w-full flex-wrap gap-2">
-          {canEditResume && report.id ? (
+          {user && !readOnly && status?.resume_editor_available !== false && (!report.id || report.is_owner) ? (
             <Link 
-              to={`/report/${report.id}/resume`} 
+              to={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'} 
               className="journey-btn-secondary"
               onClick={() => {
                 // Keep the one-time handoff in this browser tab only.
@@ -528,7 +528,22 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
           ) : !user && !readOnly && status?.resume_editor_available !== false ? (
             <button
               type="button"
-              onClick={() => signIn(report.id ? `/report/${report.id}/resume` : '/#analyze')}
+              onClick={() => {
+                const guidanceData = {
+                  ats_score: result.ats_score,
+                  resume_additions: result.resume_additions || [],
+                  bullet_improvements: result.bullet_improvements || [],
+                  missing_skills: result.missing_skills || [],
+                  missing_projects: result.missing_projects || [],
+                  strengths: result.strengths || [],
+                  target_role: result.target_role,
+                  target_company: result.target_company,
+                  suggestion_quality: result.suggestion_quality,
+                  evaluated_suggestions: result.evaluated_suggestions ?? [],
+                }
+                sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+                signIn(report.id ? `/report/${report.id}/resume` : location.pathname + location.search)
+              }}
               className="journey-btn-secondary inline-flex items-center gap-1.5"
               title="Sign in to edit and improve your resume"
             >
@@ -569,7 +584,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             >
               {shareLoading ? 'Preparing link…' : copied ? '✓ Link copied' : 'Create share link'}
             </button>
-          ) : !user && !readOnly && status?.enforcement_mode !== 'disabled' ? (
+          ) : Boolean(report.id) && !user && !readOnly && status?.enforcement_mode !== 'disabled' ? (
             <button
               type="button"
               onClick={() => signIn(location.pathname + location.search)}

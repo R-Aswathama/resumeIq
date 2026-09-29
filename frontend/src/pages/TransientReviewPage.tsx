@@ -6,7 +6,7 @@ import { clearTransientReview, loadTransientReview, saveTransientReview } from '
 import type { AnalysisResponse } from '../types'
 
 export default function TransientReviewPage() {
-  const { status, signIn } = useAuth()
+  const { user, status, signIn } = useAuth()
   const location = useLocation()
   const routeReport = (location.state as { report?: AnalysisResponse } | null)?.report
   const report = routeReport && !routeReport.persisted ? routeReport : loadTransientReview()
@@ -29,16 +29,20 @@ export default function TransientReviewPage() {
     <div className="grid gap-6">
       <div className="border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
         <strong>Free review:</strong> this result stays only in this browser tab and cannot be saved, shared, or downloaded.{' '}
-        {status?.sign_in_available && (
+        {!user && status?.sign_in_available ? (
           <>
-            <button type="button" onClick={() => signIn('/')} className="font-semibold text-brand-800 underline underline-offset-2">
+            <button type="button" onClick={() => signIn(location.pathname + location.search)} className="font-semibold text-brand-800 underline underline-offset-2">
               Sign in, then run a private analysis to save and improve your resume.
             </button>{' '}
             {status?.resume_editor_available && (
               <span className="text-brand-800/80">You will also unlock the exact PDF editor and download.</span>
             )}
           </>
-        )}
+        ) : user ? (
+          <Link to="/#analyze" className="font-semibold text-brand-800 underline underline-offset-2">
+            Run a private analysis to save and track your reports.
+          </Link>
+        ) : null}
       </div>
       <ReportView report={report} />
     </div>

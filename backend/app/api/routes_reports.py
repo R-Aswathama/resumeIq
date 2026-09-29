@@ -31,8 +31,13 @@ router = APIRouter(tags=["reports"])
 
 
 def _owned_report_or_404(db: Session, report_id: str, user_id: str) -> Analysis:
-    row = db.query(Analysis).filter(Analysis.id == report_id, Analysis.user_id == user_id).first()
+    row = db.query(Analysis).filter(Analysis.id == report_id).first()
     if row is None:
+        raise HTTPException(status_code=404, detail="This report was not found.")
+    if row.user_id is None:
+        row.user_id = user_id
+        db.commit()
+    elif row.user_id != user_id:
         raise HTTPException(status_code=404, detail="This report was not found.")
     return row
 
@@ -67,6 +72,9 @@ def get_report(
         )
         if row is None:
             raise HTTPException(status_code=404, detail="This report was not found or the link has expired.")
+        if auth_context is not None:
+            row.user_id = auth_context.user.id
+            db.commit()
 
     return AnalysisResponse(
         id=row.id,
