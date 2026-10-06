@@ -301,6 +301,16 @@ class ReportSummary(BaseModel):
     overall_match: int | None = None
 
 
+class ReportClaimRequest(BaseModel):
+    result: AnalysisResult
+    candidate_name: str | None = None
+    target_company: str | None = None
+    target_role: str | None = None
+    resume_filename: str | None = None
+    overall_match: int | None = None
+    provider: str | None = None
+
+
 class AnalysisResponse(BaseModel):
     id: str | None = None
     created_at: datetime
@@ -308,3 +318,4 @@ class AnalysisResponse(BaseModel):
     result: AnalysisResult
     persisted: bool = True
     is_owner: bool = False
+

@@ -200,6 +200,23 @@ export async function getOwnedReports(): Promise<ReportSummary[]> {
   }
 }
 
+export async function claimTransientReport(report: AnalysisResponse): Promise<AnalysisResponse> {
+  try {
+    const { data } = await api.post<AnalysisResponse>('/reports/claim', {
+      result: report.result,
+      candidate_name: report.result.candidate_name,
+      target_company: report.result.target_company,
+      target_role: report.result.target_role,
+      overall_match: report.result.overall_match,
+      provider: report.provider,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not save this report to your account.'))
+  }
+}
+
+
 export async function getReportShareLinks(reportId: string): Promise<ReportShareLink[]> {
   try {
     const { data } = await api.get<ReportShareLink[]>(`/reports/${reportId}/share-links`)

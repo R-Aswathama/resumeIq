@@ -10,6 +10,7 @@ from app.schemas.analysis import (
     InterviewQuestion,
     EvaluatedSuggestion,
     PlacementSuggestion,
+    ReportClaimRequest,
     ReportSummary,
     ResumeAddition,
     ResumeReview,

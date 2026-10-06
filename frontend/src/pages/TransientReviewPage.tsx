@@ -1,21 +1,38 @@
-import { useEffect } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import ReportView from '../components/ReportView'
 import { clearTransientReview, loadTransientReview, saveTransientReview } from '../transientReview'
+import { claimTransientReport } from '../api/client'
 import type { AnalysisResponse } from '../types'
 
 export default function TransientReviewPage() {
   const { user, status, signIn } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
   const routeReport = (location.state as { report?: AnalysisResponse } | null)?.report
   const report = routeReport && !routeReport.persisted ? routeReport : loadTransientReview()
+  const claimingRef = useRef(false)
 
   useEffect(() => {
     if (routeReport && !routeReport.persisted) saveTransientReview(routeReport)
   }, [routeReport])
 
-  if (!report || report.persisted) {
+  useEffect(() => {
+    if (user && report && !report.persisted && !claimingRef.current) {
+      claimingRef.current = true
+      claimTransientReport(report)
+        .then((persisted) => {
+          clearTransientReview()
+          navigate(`/report/${persisted.id}`, { replace: true, state: { report: persisted } })
+        })
+        .catch(() => {
+          claimingRef.current = false
+        })
+    }
+  }, [user, report, navigate])
+
+  if (!report || (report.persisted && !user)) {
     return (
       <div className="card mx-auto max-w-md p-8 text-center">
         <h1 className="text-xl font-semibold text-slate-900">Review unavailable</h1>

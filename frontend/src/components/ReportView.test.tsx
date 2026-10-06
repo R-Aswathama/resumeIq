@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
   editorAvailable: true,
   coverLetterAvailable: true,
   getReportShareLinks: vi.fn(),
+  createReportShareLink: vi.fn(),
+  revokeReportShareLink: vi.fn(),
+  claimTransientReport: vi.fn(),
   submitSuggestionFeedback: vi.fn(),
   scrollIntoView: vi.fn(),
   signIn: vi.fn(),
@@ -29,8 +32,9 @@ vi.mock('../auth/AuthContext', () => ({
 
 vi.mock('../api/client', () => ({
   getReportShareLinks: mocks.getReportShareLinks,
-  createReportShareLink: vi.fn(),
-  revokeReportShareLink: vi.fn(),
+  createReportShareLink: mocks.createReportShareLink,
+  revokeReportShareLink: mocks.revokeReportShareLink,
+  claimTransientReport: mocks.claimTransientReport,
   submitSuggestionFeedback: mocks.submitSuggestionFeedback,
 }))
 
@@ -587,19 +591,75 @@ describe('ReportView tabs', () => {
     const calloutSignInBtn = screen.getByRole('button', { name: /Sign in to Generate Cover Letter/ })
     expect(calloutSignInBtn).toBeInTheDocument()
 
-    // Test sign-in triggers
+    // Test sign-in triggers: all lock buttons preserve the report page location
     fireEvent.click(editBtn)
-    expect(mocks.signIn).toHaveBeenCalledWith('/report/rep-test-123/resume')
+    expect(mocks.signIn).toHaveBeenCalledWith('/report/rep-test-123')
 
     fireEvent.click(coverLetterBtn)
-    expect(mocks.signIn).toHaveBeenCalledWith('/cover-letter?reportId=rep-test-123')
+    expect(mocks.signIn).toHaveBeenCalledWith('/report/rep-test-123')
 
     fireEvent.click(shareBtn)
     expect(mocks.signIn).toHaveBeenCalledWith('/report/rep-test-123')
 
     fireEvent.click(calloutSignInBtn)
-    expect(mocks.signIn).toHaveBeenCalledWith('/cover-letter?reportId=rep-test-123')
+    expect(mocks.signIn).toHaveBeenCalledWith('/report/rep-test-123')
   })
+
+  it('renders unlocked buttons for all actions when signed in, even for transient reviews without an ID or unowned reports', async () => {
+    mocks.signedIn = true
+    mocks.createReportShareLink.mockResolvedValue({
+      id: 'link-1',
+      token: 'tok-123',
+      created_at: new Date().toISOString(),
+      expires_at: new Date().toISOString(),
+      revoked_at: null,
+    })
+    mocks.claimTransientReport.mockResolvedValue({
+      ...report,
+      id: 'claimed-report-999',
+      persisted: true,
+      is_owner: true,
+    })
+
+    const transientReport: AnalysisResponse = {
+      ...report,
+      id: undefined,
+      is_owner: false,
+      persisted: false,
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/review']}>
+        <ReportView report={transientReport} readOnly={false} />
+      </MemoryRouter>,
+    )
+
+    // All 4 action buttons are present and unlocked (not buttons with lock icons)
+    const editLink = screen.getByRole('link', { name: 'Edit and improve resume' })
+    const coverLetterLink = screen.getByRole('link', { name: /Write tailored cover letter/ })
+    const shareBtn = screen.getByRole('button', { name: 'Create share link' })
+    const newAnalysisLink = screen.getByRole('link', { name: 'New analysis' })
+
+    expect(editLink).toBeInTheDocument()
+    expect(editLink).toHaveAttribute('href', '/resume-editor/new')
+    expect(coverLetterLink).toBeInTheDocument()
+    expect(coverLetterLink).toHaveAttribute('href', '/cover-letter')
+    expect(shareBtn).toBeInTheDocument()
+    expect(newAnalysisLink).toBeInTheDocument()
+
+    // Bottom callout has unlocked Generate Cover Letter link
+    const calloutLink = screen.getByRole('link', { name: /Generate Cover Letter/ })
+    expect(calloutLink).toBeInTheDocument()
+    expect(calloutLink).toHaveAttribute('href', '/cover-letter')
+
+    // Clicking create share link on a transient review claims it and generates the share link
+    fireEvent.click(shareBtn)
+    await waitFor(() => {
+      expect(mocks.claimTransientReport).toHaveBeenCalledWith(transientReport)
+      expect(mocks.createReportShareLink).toHaveBeenCalledWith('claimed-report-999')
+    })
+  })
+
 
   it('hides cover letter links when readOnly is true or when cover_letter_available is false', () => {
     mocks.signedIn = true

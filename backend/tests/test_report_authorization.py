@@ -238,3 +238,46 @@ def test_owner_can_access_and_list_but_other_user_cannot(monkeypatch, client, se
     client.cookies.set(settings.auth_session_cookie_name, other_token)
     assert client.get(f"/api/reports/{report_id}").status_code == 404
     assert client.get("/api/reports").json() == []
+
+
+def test_claim_transient_report_saves_report_for_authenticated_user(monkeypatch, client, session_factory):
+    monkeypatch.setattr(settings, "auth_enforcement_mode", "required")
+    # First, run an anonymous analysis
+    client.cookies.clear()
+    guest_analysis = _analyze(client, csrf_token=None)
+    assert guest_analysis.status_code == 200
+    guest_data = guest_analysis.json()
+    assert guest_data["persisted"] is False
+    assert guest_data["id"] is None
+
+    # Try to claim while unauthenticated -> rejected
+    claim_resp = client.post("/api/reports/claim", json={"result": guest_data["result"]})
+    assert claim_resp.status_code == 401
+
+    # Authenticate user and claim transient report
+    user_token, user_csrf = _session_for(session_factory, "claimer-subject")
+    client.cookies.set(settings.auth_session_cookie_name, user_token)
+    client.cookies.set(settings.auth_csrf_cookie_name, user_csrf)
+
+    claim_resp = client.post(
+        "/api/reports/claim",
+        headers={"Origin": "http://localhost:5173", "x-csrf-token": user_csrf},
+        json={
+            "result": guest_data["result"],
+            "candidate_name": guest_data["result"]["candidate_name"],
+            "target_company": guest_data["result"]["target_company"],
+            "target_role": guest_data["result"]["target_role"],
+        },
+    )
+    assert claim_resp.status_code == 201, claim_resp.text
+    claimed = claim_resp.json()
+    assert claimed["id"] is not None
+    assert claimed["persisted"] is True
+    assert claimed["is_owner"] is True
+
+    # User can now see it in their owned reports
+    owned_resp = client.get(f"/api/reports/{claimed['id']}")
+    assert owned_resp.status_code == 200
+    assert owned_resp.json()["is_owner"] is True
+    history = client.get("/api/reports")
+    assert any(r["id"] == claimed["id"] for r in history.json())

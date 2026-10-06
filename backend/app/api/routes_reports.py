@@ -18,6 +18,7 @@ from app.schemas import (
     AnalysisResponse,
     AnalysisResult,
     CreatedReportShareLinkResponse,
+    ReportClaimRequest,
     ReportShareLinkResponse,
     ReportSummary,
     SuggestionFeedbackCreateRequest,
@@ -115,6 +116,38 @@ def list_owned_reports(
         )
         for row in rows
     ]
+
+
+@router.post("/reports/claim", response_model=AnalysisResponse, status_code=status.HTTP_201_CREATED)
+def claim_transient_report(
+    claim: ReportClaimRequest,
+    request: Request,
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> AnalysisResponse:
+    require_csrf(request, context)
+    record = Analysis(
+        id=uuid.uuid4().hex,
+        candidate_name=claim.candidate_name or claim.result.candidate_name,
+        target_company=claim.target_company or claim.result.target_company,
+        target_role=claim.target_role or claim.result.target_role,
+        resume_filename=claim.resume_filename or "resume.pdf",
+        overall_match=claim.overall_match if claim.overall_match is not None else claim.result.overall_match,
+        provider=claim.provider or "auto",
+        result=claim.result.model_dump(),
+        user_id=context.user.id,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return AnalysisResponse(
+        id=record.id,
+        created_at=record.created_at,
+        provider=record.provider,
+        result=claim.result,
+        persisted=True,
+        is_owner=True,
+    )
 
 
 @router.post("/reports/{report_id}/share-links", response_model=CreatedReportShareLinkResponse, status_code=status.HTTP_201_CREATED)

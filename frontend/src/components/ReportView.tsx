@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Lock, Mail, Sparkles } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
-import { createReportShareLink, getReportShareLinks, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
+import { claimTransientReport, createReportShareLink, getReportShareLinks, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
+import { clearTransientReview } from '../transientReview'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import type { AnalysisResponse, EvaluatedSuggestion, InterviewPrep, InterviewQuestion, ReportShareLink } from '../types'
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
@@ -363,10 +364,10 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
   const [shareError, setShareError] = useState<string | null>(null)
   const pendingFocus = useRef<{ id: string; scroll: boolean } | null>(null)
 
-  const canManageSharing = !readOnly && Boolean(report.id && user && report.is_owner && status?.enforcement_mode !== 'disabled')
-  const canEditResume = !readOnly && Boolean(
-    report.id && user && report.is_owner && status?.resume_editor_available,
-  )
+  const isEditorAvailable = status?.resume_editor_available !== false
+  const isReportAccessible = !report.id || report.is_owner
+  const canManageSharing = !readOnly && Boolean(user && isReportAccessible && status?.enforcement_mode !== 'disabled')
+  const canEditResume = !readOnly && Boolean(user && isEditorAvailable && isReportAccessible)
   const canWriteCoverLetter = !readOnly && Boolean(status?.cover_letter_available !== false)
   const storedJdContext = report.id ? getAnalysisJdContext(report.id) : getAnalysisJdContext()
   const coverLetterState = {
@@ -457,11 +458,19 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
   }
 
   async function createShareLink() {
-    if (!report.id) return
     setShareLoading(true)
     setShareError(null)
     try {
-      const created = await createReportShareLink(report.id)
+      let activeReportId = report.id
+      if (!activeReportId) {
+        const claimed = await claimTransientReport(report)
+        activeReportId = claimed.id
+        report.id = claimed.id
+        report.persisted = true
+        report.is_owner = true
+        clearTransientReview()
+      }
+      const created = await createReportShareLink(activeReportId)
       setShareLinks((current) => [created, ...current])
       const shareUrl = `${window.location.origin}/share/${created.token}`
       setLatestShareUrl(shareUrl)
@@ -502,7 +511,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
           </p>
         </div>
         <div className="flex max-w-full flex-wrap gap-2">
-          {user && !readOnly && status?.resume_editor_available !== false && (!report.id || report.is_owner) ? (
+          {user && canEditResume ? (
             <Link 
               to={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'} 
               className="journey-btn-secondary"
@@ -525,7 +534,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             >
               Edit and improve resume
             </Link>
-          ) : !user && !readOnly && status?.resume_editor_available !== false ? (
+          ) : !user && !readOnly && isEditorAvailable ? (
             <button
               type="button"
               onClick={() => {
@@ -542,7 +551,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                   evaluated_suggestions: result.evaluated_suggestions ?? [],
                 }
                 sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
-                signIn(report.id ? `/report/${report.id}/resume` : location.pathname + location.search)
+                signIn(location.pathname + location.search)
               }}
               className="journey-btn-secondary inline-flex items-center gap-1.5"
               title="Sign in to edit and improve your resume"
@@ -564,7 +573,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
           ) : !user && !readOnly && status?.cover_letter_available !== false ? (
             <button
               type="button"
-              onClick={() => signIn(coverLetterUrl)}
+              onClick={() => signIn(location.pathname + location.search)}
               className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-200 bg-violet-50/70 px-4 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-100 hover:border-violet-300 transition-colors"
               title="Sign in to generate a tailored cover letter"
             >
@@ -584,7 +593,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             >
               {shareLoading ? 'Preparing link…' : copied ? '✓ Link copied' : 'Create share link'}
             </button>
-          ) : Boolean(report.id) && !user && !readOnly && status?.enforcement_mode !== 'disabled' ? (
+          ) : !user && !readOnly && status?.enforcement_mode !== 'disabled' ? (
             <button
               type="button"
               onClick={() => signIn(location.pathname + location.search)}
@@ -921,7 +930,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             ) : (
               <button
                 type="button"
-                onClick={() => signIn(coverLetterUrl)}
+                onClick={() => signIn(location.pathname + location.search)}
                 className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 hover:bg-violet-700 transition-all hover:shadow-lg hover:shadow-violet-500/30"
               >
                 <Lock className="h-4 w-4 text-violet-200" />
