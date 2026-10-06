@@ -5,30 +5,47 @@ private-by-default cutover can use the short-lived legacy ID lookup path.
 """
 from __future__ import annotations
 
+import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.api.routes_analysis import rate_limit_analyze
 from app.auth import CurrentAuthContext, require_csrf, require_current_auth_context, require_user_when_enforced
 from app.config import settings
 from app.database import get_db
-from app.models import Analysis, ReportShareLink, SuggestionFeedback
+from app.models import Analysis, ReportShareLink, ResumeDocument, SuggestionFeedback
 from app.schemas import (
     AnalysisResponse,
     AnalysisResult,
+    CoverLetter,
     CreatedReportShareLinkResponse,
     ReportClaimRequest,
+    ReportCoverLetterRequest,
     ReportShareLinkResponse,
     ReportSummary,
+    StructuredResume,
     SuggestionFeedbackCreateRequest,
     SuggestionFeedbackResponse,
 )
+from app.services.analysis_service import (
+    resume_text_for_analysis,
+    run_cover_letter,
+)
+from app.services.jd_parser import JobDescriptionError, get_jd_text
 from app.services.report_ttl import expiry_cutoff
 from app.services.report_share_links import create_share_link, resolve_active_share_link, revoke_share_link
 from app.services.user_analytics import track_suggestion_feedback
 
+logger = logging.getLogger("resumeiq.reports")
+
 router = APIRouter(tags=["reports"])
+
+
+def require_cover_letter_enabled() -> None:
+    if not settings.cover_letter_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
 
 
 def _owned_report_or_404(db: Session, report_id: str, user_id: str) -> Analysis:
@@ -148,6 +165,124 @@ def claim_transient_report(
         persisted=True,
         is_owner=True,
     )
+
+
+def _build_resume_text_from_report(report: Analysis) -> str:
+    result = report.result if isinstance(report.result, dict) else {}
+    sections: list[str] = []
+
+    name = report.candidate_name or result.get("candidate_name")
+    role = report.target_role or result.get("target_role")
+    company = report.target_company or result.get("target_company")
+
+    header: list[str] = []
+    if name:
+        header.append(f"Candidate: {name}")
+    if role:
+        header.append(f"Target Role: {role}")
+    if company:
+        header.append(f"Target Company: {company}")
+    if header:
+        sections.append("\n".join(header))
+
+    strengths = result.get("strengths") or []
+    if strengths:
+        sections.append("Key Strengths & Qualifications:\n" + "\n".join(f"- {s}" for s in strengths))
+
+    bullets = result.get("bullet_improvements") or []
+    if bullets:
+        bullet_lines: list[str] = []
+        for b in bullets:
+            if isinstance(b, dict):
+                text = b.get("improved") or b.get("original")
+            else:
+                text = str(b)
+            if text:
+                bullet_lines.append(f"- {text}")
+        if bullet_lines:
+            sections.append("Professional Experience & Achievements:\n" + "\n".join(bullet_lines))
+
+    additions = result.get("resume_additions") or []
+    if additions:
+        sections.append("Relevant Experience & Highlights:\n" + "\n".join(f"- {a}" for a in additions))
+
+    skills: list[str] = []
+    for item in result.get("roadmap") or []:
+        if isinstance(item, dict) and item.get("skill"):
+            skills.append(item["skill"])
+    for s in result.get("missing_skills") or []:
+        if isinstance(s, str) and s:
+            skills.append(s)
+    if skills:
+        sections.append("Skills & Technologies:\n" + ", ".join(skills))
+
+    return "\n\n".join(sections) if sections else "Candidate Experience and Skills"
+
+
+@router.post(
+    "/reports/{report_id}/cover-letter",
+    response_model=CoverLetter,
+)
+async def generate_report_cover_letter(
+    report_id: str,
+    payload: ReportCoverLetterRequest,
+    request: Request,
+    _cover_letter_enabled: None = Depends(require_cover_letter_enabled),
+    _rate_limited: None = Depends(rate_limit_analyze),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> CoverLetter:
+    require_csrf(request, context)
+    report = _owned_report_or_404(db, report_id, context.user.id)
+    resume_doc = (
+        db.query(ResumeDocument)
+        .filter(ResumeDocument.analysis_id == report_id, ResumeDocument.user_id == context.user.id)
+        .first()
+    )
+
+    if payload.document is not None:
+        resume_text = resume_text_for_analysis(payload.document)
+        candidate_name = payload.document.contact.full_name
+    elif resume_doc is not None and (resume_doc.saved_data or resume_doc.source_data):
+        structured = StructuredResume.model_validate(resume_doc.saved_data or resume_doc.source_data)
+        resume_text = resume_text_for_analysis(structured)
+        candidate_name = structured.contact.full_name
+    else:
+        resume_text = _build_resume_text_from_report(report)
+        candidate_name = report.candidate_name or (
+            report.result.get("candidate_name") if isinstance(report.result, dict) else None
+        )
+
+    try:
+        job_description = get_jd_text(
+            payload.jd_text,
+            str(payload.jd_url) if payload.jd_url is not None else None,
+        )
+        result, _provider = await run_cover_letter(
+            resume_text=resume_text,
+            jd_text=job_description,
+            company=report.target_company
+            or (report.result.get("target_company") if isinstance(report.result, dict) else None),
+            role=report.target_role
+            or (report.result.get("target_role") if isinstance(report.result, dict) else None),
+            candidate_name=candidate_name,
+            tone=payload.tone,
+            length=payload.length,
+        )
+    except JobDescriptionError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.error("Report cover letter generation failed category=%s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not generate a cover letter right now. Please try again.",
+        ) from exc
+
+    if resume_doc is not None:
+        resume_doc.cover_letter = result.body
+        db.commit()
+
+    return result
 
 
 @router.post("/reports/{report_id}/share-links", response_model=CreatedReportShareLinkResponse, status_code=status.HTTP_201_CREATED)

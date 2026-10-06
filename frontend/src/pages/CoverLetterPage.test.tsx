@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getResumeDocument: vi.fn(),
   importManualResume: vi.fn(),
   generateCoverLetter: vi.fn(),
+  generateReportCoverLetter: vi.fn(),
   signIn: vi.fn(),
 }))
 
@@ -30,6 +31,7 @@ vi.mock('../api/client', () => ({
   getResumeDocument: mocks.getResumeDocument,
   importManualResume: mocks.importManualResume,
   generateCoverLetter: mocks.generateCoverLetter,
+  generateReportCoverLetter: mocks.generateReportCoverLetter,
 }))
 
 function renderPage(initialEntry = '/cover-letter') {
@@ -64,6 +66,9 @@ describe('CoverLetterPage', () => {
       document: mockDoc,
     })
     mocks.generateCoverLetter.mockResolvedValue({
+      body: 'Dear Hiring Manager,\n\nI am thrilled to apply for this role.\n\nSincerely,\nJane Doe',
+    })
+    mocks.generateReportCoverLetter.mockResolvedValue({
       body: 'Dear Hiring Manager,\n\nI am thrilled to apply for this role.\n\nSincerely,\nJane Doe',
     })
   })
@@ -194,11 +199,51 @@ describe('CoverLetterPage', () => {
     fireEvent.click(generateBtn)
 
     expect(await screen.findByRole('heading', { name: 'Your Tailored Cover Letter' })).toBeInTheDocument()
-    expect(mocks.generateCoverLetter).toHaveBeenCalledWith(
-      'report-resume-1',
+    expect(mocks.generateReportCoverLetter).toHaveBeenCalledWith(
+      'rep-123',
       mockDoc,
       expect.objectContaining({
         jdUrl: 'https://careers.acme.com/job/456',
+      }),
+    )
+  })
+
+  it('enables generation and generates cover letter when report has no resume document (source_required)', async () => {
+    mocks.getResumeDocument.mockResolvedValue({
+      status: 'source_required',
+      resume_id: null,
+      document: null,
+    })
+
+    renderPage(
+      '/cover-letter?reportId=rep-guest-1&targetRole=Financial%20Analyst%20Intern&targetCompany=Microsoft&jdUrl=https%3A%2F%2Fapply.careers.microsoft.com%2Fcareers%2Fjob%2F1',
+    )
+
+    // Context banner
+    expect(await screen.findByText(/Tailoring cover letter for/)).toBeInTheDocument()
+    expect(screen.getByText('Financial Analyst Intern')).toBeInTheDocument()
+    expect(screen.getByText('Microsoft')).toBeInTheDocument()
+
+    // Resume selection
+    const fromReportTab = await screen.findByRole('button', { name: 'From report' })
+    expect(fromReportTab).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Analyzed report resume')).toBeInTheDocument()
+    expect(screen.getByText('Aligned to Financial Analyst Intern at Microsoft')).toBeInTheDocument()
+
+    // Generate button should NOT be disabled even though document is null
+    const generateBtn = screen.getByRole('button', { name: /Generate Cover Letter/ })
+    expect(generateBtn).not.toBeDisabled()
+
+    fireEvent.click(generateBtn)
+
+    expect(await screen.findByRole('heading', { name: 'Your Tailored Cover Letter' })).toBeInTheDocument()
+    expect(mocks.generateReportCoverLetter).toHaveBeenCalledWith(
+      'rep-guest-1',
+      null,
+      expect.objectContaining({
+        jdUrl: 'https://apply.careers.microsoft.com/careers/job/1',
+        tone: 'formal',
+        length: 'medium',
       }),
     )
   })

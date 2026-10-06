@@ -389,6 +389,25 @@ export async function reviewManualResume(
   }
 }
 
+export async function generateReportCoverLetter(
+  reportId: string,
+  document: StructuredResume | null | undefined,
+  options: { jdText?: string; jdUrl?: string; tone: 'formal' | 'conversational'; length: 'short' | 'medium' | 'long' },
+): Promise<CoverLetter> {
+  try {
+    const { data } = await api.post<CoverLetter>(`/reports/${reportId}/cover-letter`, {
+      document: document ?? undefined,
+      jd_text: options.jdText,
+      jd_url: options.jdUrl,
+      tone: options.tone,
+      length: options.length,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not generate a cover letter right now.'))
+  }
+}
+
 export async function generateCoverLetter(
   resumeId: string,
   document: StructuredResume,

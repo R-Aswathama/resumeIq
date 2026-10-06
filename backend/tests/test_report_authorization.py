@@ -281,3 +281,96 @@ def test_claim_transient_report_saves_report_for_authenticated_user(monkeypatch,
     assert owned_resp.json()["is_owner"] is True
     history = client.get("/api/reports")
     assert any(r["id"] == claimed["id"] for r in history.json())
+
+
+def test_generate_report_cover_letter_route(monkeypatch, client, session_factory):
+    import uuid
+    from app.config import settings
+    from app.models import Analysis, ResumeDocument
+    from app.services.auth_sessions import HostedIdentity, get_or_create_user, issue_session
+
+    monkeypatch.setattr(settings, "auth_enforcement_mode", "required")
+    monkeypatch.setattr(settings, "cover_letter_enabled", True)
+
+    session_token, csrf_token = _session_for(session_factory, "cover-letter-tester")
+
+    with session_factory() as db:
+        user = db.query(models.User).filter(models.User.email == "cover-letter-tester@example.test").one()
+        report = Analysis(
+            id=uuid.uuid4().hex,
+            candidate_name="Jane Doe",
+            target_role="Financial Analyst Intern",
+            target_company="Microsoft",
+            resume_filename="resume.pdf",
+            overall_match=85,
+            provider="mock",
+            result={
+                "candidate_name": "Jane Doe",
+                "target_role": "Financial Analyst Intern",
+                "target_company": "Microsoft",
+                "overall_match": 85,
+                "ats_score": 88,
+                "strengths": ["Financial modeling", "Excel advanced formulas"],
+                "bullet_improvements": [{"original": "Assisted with forecasting", "improved": "Built dynamic forecasting models"}],
+                "missing_skills": ["PowerBI"],
+                "missing_projects": [],
+                "roadmap": [{"skill": "PowerBI", "match_gain": 5}],
+                "resume_additions": ["Certified Financial Analyst Candidate"],
+                "interview_questions": [],
+                "interview_risk": "low",
+                "referral_ready": True,
+            },
+            user_id=user.id,
+        )
+        user_id = user.id
+        db.add(report)
+        db.commit()
+        report_id = report.id
+
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+    client.cookies.set(settings.auth_csrf_cookie_name, csrf_token)
+
+    # 1. Report without ResumeDocument (e.g. claimed from guest review or analyzed without editor)
+    resp = client.post(
+        f"/api/reports/{report_id}/cover-letter",
+        headers={"Origin": "http://localhost:5173", "x-csrf-token": csrf_token},
+        json={
+            "jd_text": "We are seeking a Financial Analyst Intern with modeling skills at Microsoft. Minimum requirements: financial modeling and Excel.",
+            "tone": "formal",
+            "length": "medium",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert "body" in data
+    assert len(data["body"]) > 50
+    assert "Jane Doe" in data["body"]
+    assert "Microsoft" in data["body"]
+
+    # 2. Report with linked ResumeDocument updates the document
+    with session_factory() as db:
+        resume_doc = ResumeDocument(
+            id=uuid.uuid4().hex,
+            analysis_id=report_id,
+            user_id=user_id,
+            source_data={"contact": {"full_name": "Jane Doe"}},
+            saved_data={"contact": {"full_name": "Jane Doe"}},
+            template_version="standard-v2",
+        )
+        db.add(resume_doc)
+        db.commit()
+        resume_doc_id = resume_doc.id
+
+    resp2 = client.post(
+        f"/api/reports/{report_id}/cover-letter",
+        headers={"Origin": "http://localhost:5173", "x-csrf-token": csrf_token},
+        json={
+            "jd_text": "We are seeking a Financial Analyst Intern with modeling skills at Microsoft. Minimum requirements: financial modeling and Excel.",
+            "tone": "conversational",
+            "length": "short",
+        },
+    )
+    assert resp2.status_code == 200
+    with session_factory() as db:
+        doc = db.query(ResumeDocument).filter(ResumeDocument.id == resume_doc_id).one()
+        assert doc.cover_letter == resp2.json()["body"]

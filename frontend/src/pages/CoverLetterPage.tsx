@@ -19,6 +19,7 @@ import {
 import { useAuth } from '../auth/AuthContext'
 import {
   generateCoverLetter,
+  generateReportCoverLetter,
   getManualResume,
   getManualResumes,
   getResumeDocument,
@@ -192,7 +193,7 @@ export default function CoverLetterPage() {
 
   const hasResume =
     sourceMode === 'report'
-      ? Boolean(reportResumeDoc?.document)
+      ? Boolean(reportId || reportResumeDoc?.document)
       : sourceMode === 'existing'
         ? Boolean(selectedResumeId)
         : Boolean(uploadedFile)
@@ -208,38 +209,46 @@ export default function CoverLetterPage() {
     setGenerateError(null)
 
     try {
-      let targetResumeId = selectedResumeId
-      let targetDocument = null
+      let result: CoverLetter
 
-      if (sourceMode === 'report' && reportResumeDoc?.document) {
-        targetResumeId = reportResumeDoc.resume_id || reportId!
-        targetDocument = reportResumeDoc.document
+      if (sourceMode === 'report' && reportId) {
+        result = await generateReportCoverLetter(reportId, reportResumeDoc?.document, {
+          ...(jobMode === 'url' ? { jdUrl: jobUrl.trim() } : { jdText: jobText.trim() }),
+          tone,
+          length,
+        })
       } else if (sourceMode === 'upload' && uploadedFile) {
         // Upload and parse the resume
         const imported = await importManualResume(uploadedFile)
         if (!imported.resume_id) {
           throw new Error('Could not create a resume from the uploaded file.')
         }
-        targetResumeId = imported.resume_id
-        targetDocument = imported.document
+        if (!imported.document) {
+          throw new Error('Resume content could not be prepared for generation.')
+        }
         // Refresh resumes list in background
         void getManualResumes().then(setResumes)
+        result = await generateCoverLetter(imported.resume_id, imported.document, {
+          ...(jobMode === 'url' ? { jdUrl: jobUrl.trim() } : { jdText: jobText.trim() }),
+          tone,
+          length,
+        })
       } else {
         // Load the document for the selected existing resume
         const fullResume = await getManualResume(selectedResumeId)
-        targetResumeId = fullResume.resume_id || selectedResumeId
-        targetDocument = fullResume.document
-      }
+        const targetResumeId = fullResume.resume_id || selectedResumeId
+        const targetDocument = fullResume.document
 
-      if (!targetDocument) {
-        throw new Error('Resume content could not be prepared for generation.')
-      }
+        if (!targetDocument) {
+          throw new Error('Resume content could not be prepared for generation.')
+        }
 
-      const result = await generateCoverLetter(targetResumeId, targetDocument, {
-        ...(jobMode === 'url' ? { jdUrl: jobUrl.trim() } : { jdText: jobText.trim() }),
-        tone,
-        length,
-      })
+        result = await generateCoverLetter(targetResumeId, targetDocument, {
+          ...(jobMode === 'url' ? { jdUrl: jobUrl.trim() } : { jdText: jobText.trim() }),
+          tone,
+          length,
+        })
+      }
 
       setGeneratedLetter(result)
     } catch (caught) {
@@ -386,7 +395,7 @@ export default function CoverLetterPage() {
                     Resume Source
                   </h2>
                   <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-xs">
-                    {(reportResumeDoc || reportResumeLoading) && (
+                    {(reportResumeDoc || reportResumeLoading || reportId) && (
                       <button
                         type="button"
                         aria-pressed={sourceMode === 'report'}
@@ -428,7 +437,7 @@ export default function CoverLetterPage() {
 
                 {sourceMode === 'report' && (
                   <div className="space-y-3">
-                    {reportResumeLoading && (
+                    {reportResumeLoading && !reportResumeDoc && (
                       <p className="text-xs text-slate-500 py-4 text-center">Loading resume from report...</p>
                     )}
                     {reportResumeError && (
@@ -436,7 +445,7 @@ export default function CoverLetterPage() {
                         {reportResumeError}
                       </div>
                     )}
-                    {reportResumeDoc && (
+                    {(reportResumeDoc || reportId) && (
                       <div className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-violet-500 bg-violet-50/60 shadow-sm shadow-violet-500/10">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
@@ -444,9 +453,11 @@ export default function CoverLetterPage() {
                           </div>
                           <div className="min-w-0">
                             <div className="font-bold text-slate-900 text-sm truncate">
-                              {reportResumeDoc.document?.contact?.full_name
+                              {reportResumeDoc?.document?.contact?.full_name
                                 ? `${reportResumeDoc.document.contact.full_name}'s resume`
-                                : 'Analyzed report resume'}
+                                : locationState?.candidateName
+                                  ? `${locationState.candidateName}'s resume`
+                                  : 'Analyzed report resume'}
                             </div>
                             <div className="text-xs text-violet-700 font-medium truncate mt-0.5">
                               {targetRole ? `Aligned to ${targetRole}${targetCompany ? ` at ${targetCompany}` : ''}` : 'Grounded in ATS report'}
