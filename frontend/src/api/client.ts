@@ -209,6 +209,8 @@ export async function claimTransientReport(report: AnalysisResponse): Promise<An
       target_role: report.result.target_role,
       overall_match: report.result.overall_match,
       provider: report.provider,
+      structured_resume: report.structured_resume,
+      proposals: report.proposals,
     })
     return data
   } catch (err) {
@@ -444,6 +446,20 @@ export async function uploadResumeSource(reportId: string, resume: File): Promis
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Could not process the source resume.'))
+  }
+}
+
+export async function linkSavedResumeToReport(
+  reportId: string,
+  resumeId: string,
+): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.post<ResumeEditorDocument>(`/reports/${reportId}/resume/from-saved`, {
+      resume_id: resumeId,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not attach your saved resume to this report.'))
   }
 }
 

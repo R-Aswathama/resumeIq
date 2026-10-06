@@ -70,7 +70,7 @@ async def analyze_resume(
             company=company,
             role=role,
             candidate_name=candidate_name,
-            include_resume_editor=auth_context is not None and settings.resume_editor_enabled,
+            include_resume_editor=settings.resume_editor_enabled,
         )
     except ProviderRateLimitError as exc:
         headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
@@ -111,6 +111,8 @@ async def analyze_resume(
             result=result,
             persisted=False,
             is_owner=False,
+            structured_resume=artifacts.structured_resume,
+            proposals=artifacts.proposals,
         )
 
     record = Analysis(
@@ -170,4 +172,6 @@ async def analyze_resume(
         result=result,
         persisted=True,
         is_owner=auth_context is not None,
+        structured_resume=artifacts.structured_resume,
+        proposals=artifacts.proposals,
     )

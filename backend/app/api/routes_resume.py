@@ -21,6 +21,7 @@ from app.schemas.resume import (
     CoverLetterRequest,
     CoverLetterSaveRequest,
     GuestResumeDocument,
+    LinkSavedResumeRequest,
     ManualResumeCreateRequest,
     ManualResumeSummary,
     ResumeContact,
@@ -838,6 +839,43 @@ async def _extract_uploaded_resume(
             },
         )
     return structured_resume
+
+
+@router.post("/reports/{report_id}/resume/from-saved", response_model=ResumeEditorDocument)
+def link_saved_resume_to_report(
+    report_id: str,
+    payload: LinkSavedResumeRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> ResumeEditorDocument:
+    require_csrf(request, context)
+    report = _owned_report_or_404(db, report_id, context.user.id)
+    if _resume_document(db, report_id, context.user.id) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "source_already_exists",
+                "message": "This report already has a resume source.",
+            },
+        )
+    saved_doc = _any_resume_or_404(db, payload.resume_id, context.user.id)
+    document = ResumeDocument(
+        id=uuid.uuid4().hex,
+        analysis_id=report.id,
+        user_id=context.user.id,
+        source_data=saved_doc.saved_data or saved_doc.source_data,
+        saved_data=saved_doc.saved_data or saved_doc.source_data,
+        proposals=[],
+        template_version=saved_doc.template_version,
+        template_id=saved_doc.template_id,
+        style_options=saved_doc.style_options,
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    return editor_document_response(report_id, document)
 
 
 @router.put("/reports/{report_id}/resume", response_model=ResumeEditorDocument)

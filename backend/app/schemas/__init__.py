@@ -39,6 +39,7 @@ from app.schemas.feedback import (
 )
 from app.schemas.resume import (
     CoverLetterRequest,
+    LinkSavedResumeRequest,
     ManualResumeCreateRequest,
     ManualResumeSummary,
     ProposalDecisionState,
@@ -93,6 +94,7 @@ __all__ = [
     "CompanyScoring",
     "CoverLetter",
     "CoverLetterRequest",
+    "LinkSavedResumeRequest",
     "FocusTopic",
     "InterviewPrep",
     "InterviewQuestion",

@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 from app.schemas.evidence import RequirementEvidenceReport, SourceCitation
+from app.schemas.resume import ResumeProposal, StructuredResume
 
 
 class BulletImprovement(BaseModel):
@@ -309,6 +310,8 @@ class ReportClaimRequest(BaseModel):
     resume_filename: str | None = None
     overall_match: int | None = None
     provider: str | None = None
+    structured_resume: StructuredResume | None = None
+    proposals: list[ResumeProposal] | None = None
 
 
 class AnalysisResponse(BaseModel):
@@ -318,4 +321,6 @@ class AnalysisResponse(BaseModel):
     result: AnalysisResult
     persisted: bool = True
     is_owner: bool = False
+    structured_resume: StructuredResume | None = None
+    proposals: list[ResumeProposal] | None = None
 

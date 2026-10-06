@@ -494,6 +494,10 @@ class CoverLetterSaveRequest(StrictResumeModel):
     body: Annotated[str, Field(max_length=20_000)] = ""
 
 
+class LinkSavedResumeRequest(StrictResumeModel):
+    resume_id: str = Field(min_length=1)
+
+
 class ResumeDocumentSaveRequest(StrictResumeModel):
     document: StructuredResume
     presentation: ResumePresentation | None = None

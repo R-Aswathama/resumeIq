@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   importGuestResume: vi.fn(),
   previewGuestResumePdf: vi.fn(),
   downloadGuestResumePdf: vi.fn(),
+  getManualResumes: vi.fn(),
+  linkSavedResumeToReport: vi.fn(),
 }))
 
 const auth = vi.hoisted(() => ({
@@ -191,6 +193,7 @@ beforeEach(() => {
     warning: null,
     filename: 'Jane Doe.pdf',
   })
+  mocks.getManualResumes.mockResolvedValue([])
 })
 
 describe('ResumeEditorPage', () => {
@@ -1322,6 +1325,39 @@ describe('ResumeEditorPage', () => {
     expect(screen.getByRole('link', { name: 'Start a blank resume instead' })).toHaveAttribute('href', '/resume-editor')
     expect(screen.getByRole('heading', { name: 'Upload the source resume again' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Could not open the resume editor' })).not.toBeInTheDocument()
+  })
+
+  it('allows a report owner with saved resumes to select and link an existing saved resume', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor({
+      status: 'source_required',
+      source_data: null,
+      document: null,
+    }))
+    mocks.getManualResumes.mockResolvedValue([
+      {
+        id: 'saved-1',
+        display_name: 'Jane Doe - Senior Dev',
+        updated_at: '2026-10-06T12:00:00Z',
+        created_at: '2026-10-06T10:00:00Z',
+        template_id: null,
+        has_proposals: false,
+      },
+    ])
+    mocks.linkSavedResumeToReport.mockResolvedValue(editor({
+      status: 'ready',
+      document: document(),
+    }))
+
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: 'Select or upload a resume to edit' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Saved resumes (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Select saved resume' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use saved resume' }))
+
+    await waitFor(() => expect(mocks.linkSavedResumeToReport).toHaveBeenCalledWith('report-1', 'saved-1'))
+    expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
   })
 
   it('loads and saves a standalone resume through manual resume endpoints', async () => {

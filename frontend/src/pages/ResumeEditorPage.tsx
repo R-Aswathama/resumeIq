@@ -12,9 +12,11 @@ import {
   downloadManualResumePdf,
   generateCoverLetter,
   getManualResume,
+  getManualResumes,
   getManualResumeJobGuidance,
   getResumeDocument,
   importGuestResume,
+  linkSavedResumeToReport,
   previewGuestResumePdf,
   previewManualResumePdf,
   previewResumePdf,
@@ -45,6 +47,7 @@ import type {
   AnalysisResult,
   CoverLetter,
   GuestResumeDocument,
+  ManualResumeSummary,
   ResumeEditorDocument,
   ResumePresentation,
   ResumeProposalDecision,
@@ -131,6 +134,9 @@ export default function ResumeEditorPage() {
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [sourceLoading, setSourceLoading] = useState(false)
   const [sourceError, setSourceError] = useState<string | null>(null)
+  const [savedResumes, setSavedResumes] = useState<ManualResumeSummary[]>([])
+  const [selectedSavedId, setSelectedSavedId] = useState<string>('')
+  const [sourceChoiceMode, setSourceChoiceMode] = useState<'saved' | 'upload'>('saved')
   const [tailoringOpen, setTailoringOpen] = useState(false)
   const [guidance, setGuidance] = useState<AnalysisResult | null>(null)
   const [guidanceLoading, setGuidanceLoading] = useState(false)
@@ -213,6 +219,26 @@ export default function ResumeEditorPage() {
       .finally(() => { if (active) setLoading(false) })
     return deactivate
   }, [authLoading, guestMode, id, location.pathname, standalone, status?.resume_editor_available, user?.id])
+
+  useEffect(() => {
+    if (editor?.status !== 'source_required' || !user || standalone || guestMode) return
+    let active = true
+    getManualResumes()
+      .then((data) => {
+        if (!active) return
+        setSavedResumes(data)
+        if (data.length > 0) {
+          setSelectedSavedId(data[0].id)
+          setSourceChoiceMode('saved')
+        } else {
+          setSourceChoiceMode('upload')
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [editor?.status, guestMode, standalone, user])
 
   function requireAuthForAction(action: 'save' | 'analyze' | 'review' | 'cover-letter', callback: () => void) {
     if (user && !guestMode) {
@@ -498,16 +524,48 @@ export default function ResumeEditorPage() {
   if (editor.status === 'source_required' || !draft) {
     return (
       <StatePanel
-        title="Upload the source resume again"
-        body="To edit this resume, upload the original file again. We will use it to prefill the editor."
+        title={savedResumes.length > 0 ? "Select or upload a resume to edit" : "Upload the source resume again"}
+        body={savedResumes.length > 0 ? "Choose an existing saved resume to improve, or upload a resume file." : "To edit this resume, upload the original file again. We will use it to prefill the editor."}
       >
-        <form className="mx-auto mt-6 grid max-w-md gap-4 text-left" onSubmit={(event) => {
-          event.preventDefault()
-          if (!id || !sourceFile || sourceLoading) return
-          setSourceLoading(true)
-          setSourceError(null)
-          uploadResumeSource(id, sourceFile)
-            .then((loaded) => {
+        {savedResumes.length > 0 && (
+          <div className="mx-auto mb-6 flex max-w-md justify-center">
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-xs">
+              <button
+                type="button"
+                aria-pressed={sourceChoiceMode === 'saved'}
+                onClick={() => setSourceChoiceMode('saved')}
+                className={`min-h-8 rounded-lg px-3 py-1 font-semibold transition-all ${
+                  sourceChoiceMode === 'saved'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Saved resumes ({savedResumes.length})
+              </button>
+              <button
+                type="button"
+                aria-pressed={sourceChoiceMode === 'upload'}
+                onClick={() => setSourceChoiceMode('upload')}
+                className={`min-h-8 rounded-lg px-3 py-1 font-semibold transition-all ${
+                  sourceChoiceMode === 'upload'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Upload file
+              </button>
+            </div>
+          </div>
+        )}
+
+        {sourceChoiceMode === 'saved' && savedResumes.length > 0 ? (
+          <form className="mx-auto mt-2 grid max-w-md gap-4 text-left" onSubmit={async (event) => {
+            event.preventDefault()
+            if (!id || !selectedSavedId || sourceLoading) return
+            setSourceLoading(true)
+            setSourceError(null)
+            try {
+              const loaded = await linkSavedResumeToReport(id, selectedSavedId)
               setEditor(loaded)
               if (loaded.document) {
                 const synchronized = synchronizeResumeSectionOrder(loaded.document)
@@ -515,34 +573,79 @@ export default function ResumeEditorPage() {
                 setDecisions(loaded.decisions)
                 setSavedSignature(signature(synchronized, loaded.decisions, loaded.presentation))
               }
-            })
-            .catch((caught: Error) => setSourceError(caught.message))
-            .finally(() => setSourceLoading(false))
-        }}>
-          <label>
-            <span className="label">Original resume</span>
-            <input
-              type="file"
-              accept={RESUME_FILE_ACCEPT}
-              className="input"
-              onChange={(event) => {
-                setSourceFile(event.target.files?.[0] ?? null)
-                setSourceError(null)
-              }}
-            />
-          </label>
-          {sourceError && (
-            <div className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm" role="alert">
-              <p className="text-rose-800">{sourceError}</p>
-              <Link to="/resume-editor" className="mt-2 inline-flex font-semibold text-brand-700 hover:text-brand-800">
-                Start a blank resume instead
-              </Link>
-            </div>
-          )}
-          <button type="submit" disabled={!sourceFile || sourceLoading} className="btn-primary">
-            {sourceLoading ? 'Importing resume...' : 'Import resume'}
-          </button>
-        </form>
+            } catch (caught) {
+              setSourceError(caught instanceof Error ? caught.message : 'Could not use this saved resume.')
+            } finally {
+              setSourceLoading(false)
+            }
+          }}>
+            <label>
+              <span className="label">Select saved resume</span>
+              <select
+                value={selectedSavedId}
+                onChange={(e) => setSelectedSavedId(e.target.value)}
+                className="input"
+              >
+                {savedResumes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.display_name} (Updated {new Date(r.updated_at).toLocaleDateString()})
+                  </option>
+                ))}
+              </select>
+            </label>
+            {sourceError && (
+              <div className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm" role="alert">
+                <p className="text-rose-800">{sourceError}</p>
+              </div>
+            )}
+            <button type="submit" disabled={!selectedSavedId || sourceLoading} className="btn-primary">
+              {sourceLoading ? 'Linking resume...' : 'Use saved resume'}
+            </button>
+          </form>
+        ) : (
+          <form className="mx-auto mt-2 grid max-w-md gap-4 text-left" onSubmit={(event) => {
+            event.preventDefault()
+            if (!id || !sourceFile || sourceLoading) return
+            setSourceLoading(true)
+            setSourceError(null)
+            uploadResumeSource(id, sourceFile)
+              .then((loaded) => {
+                setEditor(loaded)
+                if (loaded.document) {
+                  const synchronized = synchronizeResumeSectionOrder(loaded.document)
+                  setDraft(synchronized)
+                  setDecisions(loaded.decisions)
+                  setSavedSignature(signature(synchronized, loaded.decisions, loaded.presentation))
+                }
+              })
+              .catch((caught: Error) => setSourceError(caught.message))
+              .finally(() => setSourceLoading(false))
+          }}>
+            <label>
+              <span className="label">Original resume</span>
+              <input
+                type="file"
+                accept={RESUME_FILE_ACCEPT}
+                className="input"
+                onChange={(event) => {
+                  setSourceFile(event.target.files?.[0] ?? null)
+                  setSourceError(null)
+                }}
+              />
+            </label>
+            {sourceError && (
+              <div className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm" role="alert">
+                <p className="text-rose-800">{sourceError}</p>
+                <Link to="/resume-editor" className="mt-2 inline-flex font-semibold text-brand-700 hover:text-brand-800">
+                  Start a blank resume instead
+                </Link>
+              </div>
+            )}
+            <button type="submit" disabled={!sourceFile || sourceLoading} className="btn-primary">
+              {sourceLoading ? 'Importing resume...' : 'Import resume'}
+            </button>
+          </form>
+        )}
       </StatePanel>
     )
   }

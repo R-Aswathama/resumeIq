@@ -36,6 +36,7 @@ from app.services.analysis_service import (
 from app.services.jd_parser import JobDescriptionError, get_jd_text
 from app.services.report_ttl import expiry_cutoff
 from app.services.report_share_links import create_share_link, resolve_active_share_link, revoke_share_link
+from app.services.resume_document_service import new_resume_document_defaults
 from app.services.user_analytics import track_suggestion_feedback
 
 logger = logging.getLogger("resumeiq.reports")
@@ -155,6 +156,29 @@ def claim_transient_report(
         user_id=context.user.id,
     )
     db.add(record)
+    db.flush()
+
+    if claim.structured_resume is not None and settings.resume_editor_enabled:
+        defaults = new_resume_document_defaults(
+            claim.structured_resume,
+            flexible_enabled=settings.flexible_resume_builder_enabled,
+        )
+        db.add(
+            ResumeDocument(
+                id=uuid.uuid4().hex,
+                analysis_id=record.id,
+                user_id=context.user.id,
+                source_data=defaults.document.model_dump(mode="json"),
+                proposals=[proposal.model_dump(mode="json") for proposal in (claim.proposals or [])],
+                template_version=defaults.template_version,
+                template_id=(defaults.presentation.template_id if defaults.presentation else None),
+                style_options=(
+                    defaults.presentation.style_options.model_dump(mode="json")
+                    if defaults.presentation
+                    else None
+                ),
+            )
+        )
     db.commit()
     db.refresh(record)
     return AnalysisResponse(
@@ -164,6 +188,8 @@ def claim_transient_report(
         result=claim.result,
         persisted=True,
         is_owner=True,
+        structured_resume=claim.structured_resume,
+        proposals=claim.proposals,
     )
 
 
