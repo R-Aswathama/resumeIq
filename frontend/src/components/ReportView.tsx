@@ -470,6 +470,9 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
         report.is_owner = true
         clearTransientReview()
       }
+      if (!activeReportId) {
+        throw new Error('Report could not be saved.')
+      }
       const created = await createReportShareLink(activeReportId)
       setShareLinks((current) => [created, ...current])
       const shareUrl = `${window.location.origin}/share/${created.token}`
