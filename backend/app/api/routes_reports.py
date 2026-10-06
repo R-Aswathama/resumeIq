@@ -416,7 +416,11 @@ def delete_report_share_link(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/share/{share_token}", response_model=AnalysisResponse)
+@router.get(
+    "/share/{share_token}",
+    response_model=AnalysisResponse,
+    response_model_exclude={"proposals", "structured_resume"},
+)
 def get_shared_report(share_token: str, db: Session = Depends(get_db)) -> AnalysisResponse:
     link = resolve_active_share_link(db, share_token)
     if link is None:

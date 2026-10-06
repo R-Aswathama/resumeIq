@@ -14,3 +14,34 @@ from app.migrations import run_migrations
 # Migrate once during collection so their shared local database matches the
 # schema that a real FastAPI startup now guarantees.
 run_migrations()
+
+import pytest
+from app.config import settings
+from app.services import ratelimit
+from app.services.ratelimit import SlidingWindowRateLimiter
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiters(monkeypatch):
+    monkeypatch.setattr(
+        ratelimit,
+        "_analyze_limiter",
+        SlidingWindowRateLimiter(settings.rate_limit_max, settings.rate_limit_window_seconds),
+    )
+    monkeypatch.setattr(
+        ratelimit,
+        "_resume_render_limiter",
+        SlidingWindowRateLimiter(
+            settings.resume_render_rate_limit_max,
+            settings.resume_render_rate_limit_window_seconds,
+        ),
+    )
+    monkeypatch.setattr(
+        ratelimit,
+        "_feedback_limiter",
+        SlidingWindowRateLimiter(
+            settings.feedback_rate_limit_max,
+            settings.feedback_rate_limit_window_seconds,
+        ),
+    )
+
