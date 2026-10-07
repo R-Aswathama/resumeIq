@@ -436,7 +436,15 @@ export default function ResumeEditorPage() {
         })
         .catch((caught: unknown) => {
           if (controller.signal.aborted || axios.isCancel(caught)) return
-          setPreviewError(caught instanceof Error ? caught.message : 'Could not update the preview.')
+          const message = axios.isAxiosError(caught)
+            ? caught.response?.data?.detail?.message ||
+              (typeof caught.response?.data?.detail === 'string' ? caught.response.data.detail : null) ||
+              caught.response?.data?.message ||
+              caught.message
+            : caught instanceof Error
+              ? caught.message
+              : 'Could not update the preview.'
+          setPreviewError(message)
           setPreviewStatus('error')
         })
     }, 900)
