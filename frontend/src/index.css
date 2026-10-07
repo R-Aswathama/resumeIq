@@ -4,6 +4,31 @@
 
 :root {
   color-scheme: light dark;
+  --color-bg-page: #f8fafc;
+  --color-bg-surface: #ffffff;
+  --color-bg-surface-elevated: #ffffff;
+  --color-bg-surface-subtle: #f8fafc;
+  --color-bg-surface-hover: #f1f5f9;
+  --color-border-subtle: #e2e8f0;
+  --color-border-default: #cbd5e1;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #334155;
+  --color-text-muted: #64748b;
+  --color-text-faint: #94a3b8;
+}
+
+.dark {
+  --color-bg-page: #020617;
+  --color-bg-surface: #0f172a;
+  --color-bg-surface-elevated: #1e293b;
+  --color-bg-surface-subtle: #1e293b;
+  --color-bg-surface-hover: #334155;
+  --color-border-subtle: #1e293b;
+  --color-border-default: #334155;
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+  --color-text-faint: #64748b;
 }
 
 html,
@@ -13,7 +38,7 @@ body,
 }
 
 body {
-  @apply bg-slate-50 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-100;
+  @apply bg-page text-content-primary antialiased;
   background-image:
     radial-gradient(60rem 40rem at 80% -10%, rgba(99, 102, 241, 0.06), transparent 60%),
     radial-gradient(50rem 30rem at 0% 0%, rgba(139, 92, 246, 0.05), transparent 55%);
@@ -28,16 +53,28 @@ body {
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900;
+    @apply rounded-2xl border border-border-theme bg-surface shadow-sm;
   }
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
+  .btn-outline {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl border border-border-theme-strong bg-surface px-4 py-2 text-sm font-semibold text-content-secondary transition hover:bg-surface-hover hover:text-content-primary focus:outline-none focus:ring-2 focus:ring-brand-400;
+  }
   .input {
-    @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 placeholder-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500;
+    @apply w-full rounded-xl border border-border-theme-strong bg-surface px-4 py-2.5 text-content-primary placeholder-content-faint focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500;
   }
   .label {
-    @apply mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300;
+    @apply mb-1.5 block text-sm font-medium text-content-secondary;
+  }
+  .modal-dialog {
+    @apply max-h-[92vh] w-full overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-border-theme bg-surface shadow-2xl;
+  }
+  .modal-header {
+    @apply flex items-start justify-between gap-4 border-b border-border-theme px-5 py-4 sm:px-6;
+  }
+  .modal-footer {
+    @apply flex items-center justify-end gap-3 border-t border-border-theme px-5 py-4 sm:px-6;
   }
 
   /* Shared application controls are opt-in; PDF document styling stays separate. */

@@ -37,11 +37,11 @@ export default function JobTailoringModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="tailor-resume-title" className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-lg">
+      <div role="dialog" aria-modal="true" aria-labelledby="tailor-resume-title" className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-border-theme bg-surface p-6 shadow-xl">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="tailor-resume-title" className="text-xl font-bold text-slate-900 dark:text-white">Tailor resume to a job</h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            <h2 id="tailor-resume-title" className="text-xl font-bold text-content-primary">Tailor resume to a job</h2>
+            <p className="mt-1 text-sm text-content-muted">
               Enter a job description to get AI suggestions tailored to this role.
             </p>
           </div>
@@ -50,7 +50,7 @@ export default function JobTailoringModal({
             onClick={onClose}
             aria-label="Close"
             title="Close"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border-theme-strong bg-surface-subtle text-xl text-content-secondary hover:bg-surface-hover"
           >
             ×
           </button>
@@ -61,11 +61,11 @@ export default function JobTailoringModal({
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor={mode === 'url' ? 'tailor-job-url' : 'tailor-job-text'}
-                className="text-sm font-medium text-slate-700 dark:text-slate-300"
+                className="text-sm font-medium text-content-secondary"
               >
                 Job description
               </label>
-              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-xs">
+              <div className="inline-flex rounded-lg border border-border-theme bg-surface-subtle p-0.5 text-xs">
                 <button
                   type="button"
                   aria-pressed={mode === 'url'}
@@ -73,7 +73,7 @@ export default function JobTailoringModal({
                   className={`min-h-11 rounded-md px-3 py-2 ${
                     mode === 'url'
                       ? 'bg-brand-600 text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      : 'text-content-secondary hover:text-content-primary'
                   }`}
                 >
                   Job link
@@ -85,7 +85,7 @@ export default function JobTailoringModal({
                   className={`min-h-11 rounded-md px-3 py-2 ${
                     mode === 'text'
                       ? 'bg-brand-600 text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      : 'text-content-secondary hover:text-content-primary'
                   }`}
                 >
                   Paste text
@@ -127,7 +127,7 @@ export default function JobTailoringModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
+              className="btn-outline px-4 py-2 font-medium"
             >
               Close
             </button>
@@ -135,12 +135,12 @@ export default function JobTailoringModal({
         </form>
 
         {guidance && (
-          <div className="mt-6 border-t border-slate-200 dark:border-slate-800 pt-4">
+          <div className="mt-6 border-t border-border-theme pt-4">
             <SuggestionQualityNotice quality={guidance.suggestion_quality} className="mb-4" />
             <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
               <div>
-                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">ATS alignment</div>
-                <div className="mt-1 text-3xl font-bold text-slate-900 dark:text-white">{guidance.ats_score}%</div>
+                <div className="text-xs font-medium text-content-muted">ATS alignment</div>
+                <div className="mt-1 text-3xl font-bold text-content-primary">{guidance.ats_score}%</div>
                 <div className="mt-2"><AtsScoreBadge score={guidance.ats_score} /></div>
               </div>
               <div>
@@ -149,15 +149,15 @@ export default function JobTailoringModal({
                     <div className="text-xs font-medium text-brand-600 dark:text-brand-400">
                       {[guidance.target_role, guidance.target_company].filter(Boolean).join(' · ')}
                     </div>
-                    <p className="mt-2 text-sm leading-5 text-slate-700 dark:text-slate-300">{guidance.summary}</p>
+                    <p className="mt-2 text-sm leading-5 text-content-secondary">{guidance.summary}</p>
                   </>
                 )}
               </div>
             </div>
             {placementSuggestions.length > 0 && (
-              <div className="mt-4 border-t border-slate-200 dark:border-slate-800 pt-4">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Structure suggestions</h3>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Existing content that would be stronger in another section. Nothing moves automatically.</p>
+              <div className="mt-4 border-t border-border-theme pt-4">
+                <h3 className="text-sm font-semibold text-content-primary">Structure suggestions</h3>
+                <p className="mt-1 text-xs text-content-muted">Existing content that would be stronger in another section. Nothing moves automatically.</p>
                 <div className="mt-2 grid gap-2">
                   {placementSuggestions.map((suggestion, index) => (
                     <PlacementSuggestionCard key={index} suggestion={suggestion} onReview={onEditSection} />
@@ -165,8 +165,8 @@ export default function JobTailoringModal({
                 </div>
               </div>
             )}
-            <div className="mt-4 border-t border-slate-200 dark:border-slate-800 pt-4">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Updates by section</h3>
+            <div className="mt-4 border-t border-border-theme pt-4">
+              <h3 className="text-sm font-semibold text-content-primary">Updates by section</h3>
               {sectionSuggestions.length > 0 ? (
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   {sectionSuggestions.map((section) => (
@@ -178,15 +178,15 @@ export default function JobTailoringModal({
                       className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-left text-sm font-semibold text-amber-950 hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/50"
                     >
                       <span>{section.label}</span>
-                      <span className="rounded-full bg-white dark:bg-slate-900 dark:text-amber-200 px-2 py-0.5 text-xs">{section.count}</span>
+                      <span className="rounded-full bg-surface text-content-primary px-2 py-0.5 text-xs">{section.count}</span>
                     </button>
                   ))}
                 </div>
               ) : (
-                <p className="mt-2 text-sm leading-5 text-slate-600 dark:text-slate-400">No section-specific changes were identified for this draft.</p>
+                <p className="mt-2 text-sm leading-5 text-content-muted">No section-specific changes were identified for this draft.</p>
               )}
             </div>
-            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-3 text-xs text-content-muted">
               Directional estimate only; employer systems differ. Check each section for tailored suggestions and verify every proposal before applying.
             </p>
           </div>
