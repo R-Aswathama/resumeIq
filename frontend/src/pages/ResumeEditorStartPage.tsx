@@ -1,5 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Check, FilePlus2, Pencil, RefreshCw, X } from 'lucide-react'
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  FileEdit,
+  FilePlus2,
+  Lock,
+  Pencil,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getManualResumes, getOwnedReports, renameManualResume } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -103,23 +115,71 @@ export default function ResumeEditorStartPage() {
 
   if (!user) {
     return (
-      <section className="mx-auto max-w-xl py-16 text-center">
-        <div className="text-sm font-semibold text-brand-700">PRIVATE RESUME EDITOR</div>
-        <h1 className="mt-3 text-3xl font-bold text-slate-900">Sign in to improve your resume</h1>
-        <p className="mx-auto mt-4 max-w-lg leading-7 text-slate-600">
-          Build from a conventional single-column template or improve an existing resume beside an exact PDF preview,
-          then save and download it securely.
-        </p>
-        <button type="button" className="btn-primary mt-7" onClick={() => signIn('/resume-editor')}>
-          Continue to sign in
-        </button>
-        <p className="mt-4 text-sm text-slate-600">
-          Just want a quick PDF?{' '}
-          <Link to="/resume-editor/guest" className="font-semibold text-brand-700 hover:text-brand-800">
-            Try it without an account
-          </Link>
-        </p>
-      </section>
+      <div className="relative min-h-[calc(100vh-10rem)] flex items-center justify-center px-4 py-8">
+        <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
+          <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-brand-100/35 blur-[120px]" />
+          <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-violet-100/30 blur-[130px]" />
+        </div>
+
+        <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 bg-white/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 backdrop-blur-xl">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 border border-brand-100 shadow-sm shadow-brand-500/10">
+            <FileEdit className="h-7 w-7" aria-hidden="true" />
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-3">
+            <Lock className="h-3 w-3 text-slate-500" aria-hidden="true" />
+            Private Resume Editor
+          </span>
+
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Sign in to improve your resume</h1>
+          <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 max-w-sm mx-auto">
+            Build from a conventional single-column template or improve an existing resume beside an exact PDF preview, then save and download it securely.
+          </p>
+
+          <div className="mt-6 rounded-2xl border border-slate-100 bg-slate-50/70 p-5 text-left">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Why sign in?</h2>
+            <ul className="mt-3 space-y-2.5">
+              <li className="flex items-start gap-2.5 text-sm text-slate-700">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" aria-hidden="true" />
+                <span className="leading-snug">Save resume drafts and continue from any signed-in session.</span>
+              </li>
+              <li className="flex items-start gap-2.5 text-sm text-slate-700">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" aria-hidden="true" />
+                <span className="leading-snug">Tailor a resume to job links and review ATS suggestions.</span>
+              </li>
+              <li className="flex items-start gap-2.5 text-sm text-slate-700">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" aria-hidden="true" />
+                <span className="leading-snug">Generate an exact PDF after confirming every claim.</span>
+              </li>
+            </ul>
+            <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center gap-2 text-xs text-slate-500">
+              <Sparkles className="h-3.5 w-3.5 text-brand-600 shrink-0" aria-hidden="true" />
+              <span>AI changes stay as suggestions until you review and apply them.</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="mt-6 w-full min-h-12 rounded-2xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-sm shadow-md shadow-brand-500/20 hover:shadow-lg hover:shadow-brand-500/30 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+            onClick={() => signIn('/resume-editor')}
+          >
+            <span>Continue to sign in</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <p className="mt-4 text-xs sm:text-sm text-slate-500">
+            Just want a quick PDF?{' '}
+            <Link to="/resume-editor/guest" className="font-semibold text-brand-700 hover:text-brand-800 hover:underline">
+              Try it without an account →
+            </Link>
+          </p>
+
+          <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400">
+            <ShieldCheck className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+            <span>Private & encrypted career workspace</span>
+          </div>
+        </section>
+      </div>
     )
   }
 
