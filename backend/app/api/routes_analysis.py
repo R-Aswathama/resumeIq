@@ -70,7 +70,7 @@ async def analyze_resume(
             company=company,
             role=role,
             candidate_name=candidate_name,
-            include_resume_editor=auth_context is not None and settings.resume_editor_enabled,
+            include_resume_editor=settings.resume_editor_enabled,
         )
     except ProviderRateLimitError as exc:
         headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
@@ -105,12 +105,16 @@ async def analyze_resume(
             track_guest_report_analyzed(provider, result.ats_score)
         except Exception:  # pragma: no cover - non-fatal telemetry
             pass
+        structured_resume = getattr(artifacts, "structured_resume", None)
+        proposals = getattr(artifacts, "proposals", None)
         return AnalysisResponse(
             created_at=datetime.now(timezone.utc),
             provider=provider,
             result=result,
             persisted=False,
             is_owner=False,
+            structured_resume=structured_resume,
+            proposals=proposals,
         )
 
     record = Analysis(
@@ -126,9 +130,11 @@ async def analyze_resume(
     )
     db.add(record)
     db.flush()
-    if artifacts.structured_resume is not None:
+    structured_resume = getattr(artifacts, "structured_resume", None)
+    proposals = getattr(artifacts, "proposals", None) or []
+    if structured_resume is not None:
         defaults = new_resume_document_defaults(
-            artifacts.structured_resume,
+            structured_resume,
             flexible_enabled=settings.flexible_resume_builder_enabled,
         )
         db.add(
@@ -137,7 +143,7 @@ async def analyze_resume(
                 analysis_id=record.id,
                 user_id=auth_context.user.id,
                 source_data=defaults.document.model_dump(mode="json"),
-                proposals=[proposal.model_dump(mode="json") for proposal in artifacts.proposals],
+                proposals=[proposal.model_dump(mode="json") for proposal in proposals],
                 template_version=defaults.template_version,
                 template_id=(defaults.presentation.template_id if defaults.presentation else None),
                 style_options=(
@@ -170,4 +176,6 @@ async def analyze_resume(
         result=result,
         persisted=True,
         is_owner=auth_context is not None,
+        structured_resume=structured_resume,
+        proposals=proposals,
     )

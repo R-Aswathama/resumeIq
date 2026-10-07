@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
 import logging
 
 from app.ai import (
@@ -120,6 +121,40 @@ async def run_cover_letter(
         provider_name = f"{provider.name} (heuristic cover letter)"
 
     return CoverLetter.model_validate(raw), provider_name
+
+
+def resume_text_for_analysis(document: StructuredResume) -> str:
+    def compact(value):
+        if isinstance(value, dict):
+            result = {
+                key: compact(item)
+                for key, item in value.items()
+                if key not in {"id", "schema_version", "section_order", "section_layout"}
+            }
+            return {key: item for key, item in result.items() if item not in (None, "", [], {})}
+        if isinstance(value, list):
+            return [compact(item) for item in value]
+        return value
+
+    payload = document.model_dump(mode="json")
+    if document.schema_version == "2":
+        visible_layout = [item for item in document.section_layout if item.visible]
+        visible_built_ins = {
+            item.section_id for item in visible_layout if item.section_type.value != "custom"
+        }
+        for section in ("summary", "education", "experience", "projects", "achievements", "skills"):
+            if section not in visible_built_ins:
+                payload[section] = None if section == "summary" else []
+        visible_custom_ids = {
+            item.section_id for item in visible_layout if item.section_type.value == "custom"
+        }
+        payload["custom_sections"] = [
+            section
+            for section in payload["custom_sections"]
+            if section["id"] in visible_custom_ids
+        ]
+
+    return json.dumps(compact(payload), ensure_ascii=False)
 
 
 async def run_analysis_artifacts(

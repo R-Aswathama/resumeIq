@@ -4,11 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AnalysisResponse } from '../types'
 import TransientReviewPage from './TransientReviewPage'
 
+const authMock = {
+  user: null as { id: string; email: string } | null,
+  status: { sign_in_available: true, enforcement_mode: 'observe', resume_editor_available: true },
+  signIn: vi.fn(),
+}
+
 vi.mock('../auth/AuthContext', () => ({
-  useAuth: () => ({
-    status: { sign_in_available: true, enforcement_mode: 'observe', resume_editor_available: true },
-    signIn: vi.fn(),
-  }),
+  useAuth: () => authMock,
 }))
 
 vi.mock('../components/ReportView', () => ({
@@ -75,5 +78,18 @@ describe('TransientReviewPage', () => {
 
     expect(screen.getByRole('heading', { name: 'Review unavailable' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Start a new analysis' })).toHaveAttribute('href', '/#analyze')
+  })
+
+  it('shows sign-in prompt in the banner when signed out', () => {
+    authMock.user = null
+    renderPage({ report })
+    expect(screen.getByRole('button', { name: /Sign in, then run a private analysis/ })).toBeInTheDocument()
+  })
+
+  it('shows private analysis link instead of sign-in prompt when signed in', () => {
+    authMock.user = { id: 'user-1', email: 'user@example.com' }
+    renderPage({ report })
+    expect(screen.queryByRole('button', { name: /Sign in, then run a private analysis/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Run a private analysis to save and track your reports.' })).toHaveAttribute('href', '/#analyze')
   })
 })

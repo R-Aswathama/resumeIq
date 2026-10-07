@@ -7,22 +7,34 @@ import ReportView from './ReportView'
 const mocks = vi.hoisted(() => ({
   signedIn: false,
   editorAvailable: true,
+  coverLetterAvailable: true,
   getReportShareLinks: vi.fn(),
+  createReportShareLink: vi.fn(),
+  revokeReportShareLink: vi.fn(),
+  claimTransientReport: vi.fn(),
   submitSuggestionFeedback: vi.fn(),
   scrollIntoView: vi.fn(),
+  signIn: vi.fn(),
 }))
 
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({
     user: mocks.signedIn ? { id: 'user-1', email: null, display_name: 'Jane Doe' } : null,
-    status: { sign_in_available: true, enforcement_mode: 'observe', resume_editor_available: mocks.editorAvailable },
+    status: {
+      sign_in_available: true,
+      enforcement_mode: 'observe',
+      resume_editor_available: mocks.editorAvailable,
+      cover_letter_available: mocks.coverLetterAvailable,
+    },
+    signIn: mocks.signIn,
   }),
 }))
 
 vi.mock('../api/client', () => ({
   getReportShareLinks: mocks.getReportShareLinks,
-  createReportShareLink: vi.fn(),
-  revokeReportShareLink: vi.fn(),
+  createReportShareLink: mocks.createReportShareLink,
+  revokeReportShareLink: mocks.revokeReportShareLink,
+  claimTransientReport: mocks.claimTransientReport,
   submitSuggestionFeedback: mocks.submitSuggestionFeedback,
 }))
 
@@ -148,9 +160,11 @@ describe('ReportView tabs', () => {
     sessionStorage.clear()
     mocks.signedIn = false
     mocks.editorAvailable = true
+    mocks.coverLetterAvailable = true
     mocks.getReportShareLinks.mockReset().mockResolvedValue([])
     mocks.submitSuggestionFeedback.mockReset()
     mocks.scrollIntoView.mockReset()
+    mocks.signIn.mockReset()
   })
 
   it('renders only the selected report section', () => {
@@ -522,5 +536,175 @@ describe('ReportView tabs', () => {
     expect(screen.getByRole('heading', { name: 'Skills to review' })).toBeInTheDocument()
     expect(screen.getByText(/Not found in reviewed text/)).toBeVisible()
     expect(screen.queryByRole('link', { name: 'Edit and improve resume' })).not.toBeInTheDocument()
+  })
+
+  it('renders unlocked cover letter action link and next step callout when signed in and links to /cover-letter?reportId=...', () => {
+    mocks.signedIn = true
+    const reportWithId: AnalysisResponse = {
+      ...report,
+      id: 'rep-test-123',
+    }
+    render(
+      <MemoryRouter>
+        <ReportView report={reportWithId} readOnly={false} />
+      </MemoryRouter>,
+    )
+
+    // Hero action link
+    const heroLink = screen.getByRole('link', { name: /Write tailored cover letter/ })
+    expect(heroLink).toHaveAttribute('href', '/cover-letter?reportId=rep-test-123')
+
+    // Bottom callout section
+    expect(
+      screen.getByRole('heading', {
+        name: 'Ready to apply for Backend Engineer at Example Corp?',
+      }),
+    ).toBeInTheDocument()
+    const calloutLink = screen.getByRole('link', { name: /Generate Cover Letter/ })
+    expect(calloutLink).toHaveAttribute('href', '/cover-letter?reportId=rep-test-123')
+  })
+
+  it('renders locked buttons for edit, cover letter, and share link for signed-out users, and prompts sign-in when clicked', () => {
+    mocks.signedIn = false
+    const reportWithId: AnalysisResponse = {
+      ...report,
+      id: 'rep-test-123',
+    }
+    render(
+      <MemoryRouter initialEntries={['/report/rep-test-123']}>
+        <ReportView report={reportWithId} readOnly={false} />
+      </MemoryRouter>,
+    )
+
+    // Verify all 4 actions are present
+    const editBtn = screen.getByRole('button', { name: /Edit and improve resume/ })
+    const coverLetterBtn = screen.getByRole('button', { name: /Write tailored cover letter/ })
+    const shareBtn = screen.getByRole('button', { name: /Create share link/ })
+    const newAnalysisLink = screen.getByRole('link', { name: /New analysis/ })
+
+    expect(editBtn).toBeInTheDocument()
+    expect(coverLetterBtn).toBeInTheDocument()
+    expect(shareBtn).toBeInTheDocument()
+    expect(newAnalysisLink).toBeInTheDocument()
+
+    // Bottom callout sign-in button
+    const calloutSignInBtn = screen.getByRole('button', { name: /Sign in to Generate Cover Letter/ })
+    expect(calloutSignInBtn).toBeInTheDocument()
+
+    // Test sign-in triggers: all lock buttons preserve the report page location
+    fireEvent.click(editBtn)
+    expect(mocks.signIn).toHaveBeenCalledWith('/report/rep-test-123')
+
+    fireEvent.click(coverLetterBtn)
+    expect(mocks.signIn).toHaveBeenCalledWith('/report/rep-test-123')
+
+    fireEvent.click(shareBtn)
+    expect(mocks.signIn).toHaveBeenCalledWith('/report/rep-test-123')
+
+    fireEvent.click(calloutSignInBtn)
+    expect(mocks.signIn).toHaveBeenCalledWith('/report/rep-test-123')
+  })
+
+  it('renders unlocked buttons for all actions when signed in, even for transient reviews without an ID or unowned reports', async () => {
+    mocks.signedIn = true
+    mocks.createReportShareLink.mockResolvedValue({
+      id: 'link-1',
+      token: 'tok-123',
+      created_at: new Date().toISOString(),
+      expires_at: new Date().toISOString(),
+      revoked_at: null,
+    })
+    mocks.claimTransientReport.mockResolvedValue({
+      ...report,
+      id: 'claimed-report-999',
+      persisted: true,
+      is_owner: true,
+    })
+
+    const transientReport: AnalysisResponse = {
+      ...report,
+      id: undefined,
+      is_owner: false,
+      persisted: false,
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/review']}>
+        <ReportView report={transientReport} readOnly={false} />
+      </MemoryRouter>,
+    )
+
+    // All 4 action buttons are present and unlocked (not buttons with lock icons)
+    const editLink = screen.getByRole('link', { name: 'Edit and improve resume' })
+    const coverLetterLink = screen.getByRole('link', { name: /Write tailored cover letter/ })
+    const shareBtn = screen.getByRole('button', { name: 'Create share link' })
+    const newAnalysisLink = screen.getByRole('link', { name: 'New analysis' })
+
+    expect(editLink).toBeInTheDocument()
+    expect(editLink).toHaveAttribute('href', '/resume-editor/new')
+    expect(coverLetterLink).toBeInTheDocument()
+    expect(coverLetterLink).toHaveAttribute('href', '/cover-letter')
+    expect(shareBtn).toBeInTheDocument()
+    expect(newAnalysisLink).toBeInTheDocument()
+
+    // Bottom callout has unlocked Generate Cover Letter link
+    const calloutLink = screen.getByRole('link', { name: /Generate Cover Letter/ })
+    expect(calloutLink).toBeInTheDocument()
+    expect(calloutLink).toHaveAttribute('href', '/cover-letter')
+
+    // Clicking create share link on a transient review claims it and generates the share link
+    fireEvent.click(shareBtn)
+    await waitFor(() => {
+      expect(mocks.claimTransientReport).toHaveBeenCalledWith(transientReport)
+      expect(mocks.createReportShareLink).toHaveBeenCalledWith('claimed-report-999')
+    })
+  })
+
+
+  it('hides cover letter links when readOnly is true or when cover_letter_available is false', () => {
+    mocks.signedIn = true
+    const reportWithId: AnalysisResponse = {
+      ...report,
+      id: 'rep-test-123',
+    }
+
+    // 1. readOnly = true
+    const { unmount } = render(
+      <MemoryRouter>
+        <ReportView report={reportWithId} readOnly={true} />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('link', { name: /Write tailored cover letter/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Generate Cover Letter/ })).not.toBeInTheDocument()
+    unmount()
+
+    // 2. coverLetterAvailable = false
+    mocks.coverLetterAvailable = false
+    render(
+      <MemoryRouter>
+        <ReportView report={reportWithId} readOnly={false} />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('link', { name: /Write tailored cover letter/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Generate Cover Letter/ })).not.toBeInTheDocument()
+  })
+
+  it('links to /cover-letter without query parameter for unsaved transient reports when signed in', () => {
+    mocks.signedIn = true
+    const transientReport: AnalysisResponse = {
+      ...report,
+      id: undefined,
+    }
+    render(
+      <MemoryRouter>
+        <ReportView report={transientReport} readOnly={false} />
+      </MemoryRouter>,
+    )
+
+    const heroLink = screen.getByRole('link', { name: /Write tailored cover letter/ })
+    expect(heroLink).toHaveAttribute('href', '/cover-letter')
+
+    const calloutLink = screen.getByRole('link', { name: /Generate Cover Letter/ })
+    expect(calloutLink).toHaveAttribute('href', '/cover-letter')
   })
 })

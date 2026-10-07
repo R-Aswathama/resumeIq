@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { analyze } from '../api/client'
 import { clearTransientReview, saveTransientReview } from '../transientReview'
+import { saveAnalysisJdContext } from '../analysisJdStorage'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 
 // Match the analysis API's minimum after trimming whitespace.
@@ -134,14 +135,29 @@ export default function AnalyzeForm() {
     setLongWait(false)
     setError(null)
     try {
+      const jdTextVal = jdMode === 'text' ? jdText.trim() : undefined
+      const jdUrlVal = jdMode === 'url' ? jdUrl.trim() : undefined
       const res = await analyze({
         resume: file,
-        jdText: jdMode === 'text' ? jdText.trim() : undefined,
-        jdUrl: jdMode === 'url' ? jdUrl.trim() : undefined,
+        jdText: jdTextVal,
+        jdUrl: jdUrlVal,
       })
+      const activeJd = {
+        reportId: res.id ?? null,
+        jdText: jdTextVal,
+        jdUrl: jdUrlVal,
+        targetCompany: res.result.target_company,
+        targetRole: res.result.target_role,
+      }
+      saveAnalysisJdContext(activeJd)
       if (res.persisted) clearTransientReview()
       else saveTransientReview(res)
-      navigate(res.persisted && res.id ? `/report/${res.id}` : '/review', { state: { report: res } })
+      navigate(res.persisted && res.id ? `/report/${res.id}` : '/review', {
+        state: {
+          report: res,
+          ...activeJd,
+        },
+      })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Analysis could not finish. Please try again.')
     } finally {

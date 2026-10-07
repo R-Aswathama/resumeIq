@@ -194,6 +194,8 @@ export interface AnalysisResponse {
   result: AnalysisResult
   persisted: boolean
   is_owner?: boolean
+  structured_resume?: StructuredResume | null
+  proposals?: ResumeProposal[] | null
 }
 
 export interface ReportSummary {

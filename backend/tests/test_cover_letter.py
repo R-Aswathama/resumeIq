@@ -67,3 +67,4 @@ def test_run_cover_letter_service_returns_letter():
     assert isinstance(letter, CoverLetter)
     assert provider
     assert "Rahul Sharma" in letter.body
+

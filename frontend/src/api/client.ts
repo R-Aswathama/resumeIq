@@ -200,6 +200,25 @@ export async function getOwnedReports(): Promise<ReportSummary[]> {
   }
 }
 
+export async function claimTransientReport(report: AnalysisResponse): Promise<AnalysisResponse> {
+  try {
+    const { data } = await api.post<AnalysisResponse>('/reports/claim', {
+      result: report.result,
+      candidate_name: report.result.candidate_name,
+      target_company: report.result.target_company,
+      target_role: report.result.target_role,
+      overall_match: report.result.overall_match,
+      provider: report.provider,
+      structured_resume: report.structured_resume,
+      proposals: report.proposals,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not save this report to your account.'))
+  }
+}
+
+
 export async function getReportShareLinks(reportId: string): Promise<ReportShareLink[]> {
   try {
     const { data } = await api.get<ReportShareLink[]>(`/reports/${reportId}/share-links`)
@@ -372,6 +391,25 @@ export async function reviewManualResume(
   }
 }
 
+export async function generateReportCoverLetter(
+  reportId: string,
+  document: StructuredResume | null | undefined,
+  options: { jdText?: string; jdUrl?: string; tone: 'formal' | 'conversational'; length: 'short' | 'medium' | 'long' },
+): Promise<CoverLetter> {
+  try {
+    const { data } = await api.post<CoverLetter>(`/reports/${reportId}/cover-letter`, {
+      document: document ?? undefined,
+      jd_text: options.jdText,
+      jd_url: options.jdUrl,
+      tone: options.tone,
+      length: options.length,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not generate a cover letter right now.'))
+  }
+}
+
 export async function generateCoverLetter(
   resumeId: string,
   document: StructuredResume,
@@ -408,6 +446,20 @@ export async function uploadResumeSource(reportId: string, resume: File): Promis
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Could not process the source resume.'))
+  }
+}
+
+export async function linkSavedResumeToReport(
+  reportId: string,
+  resumeId: string,
+): Promise<ResumeEditorDocument> {
+  try {
+    const { data } = await api.post<ResumeEditorDocument>(`/reports/${reportId}/resume/from-saved`, {
+      resume_id: resumeId,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not attach your saved resume to this report.'))
   }
 }
 

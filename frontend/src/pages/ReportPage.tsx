@@ -23,7 +23,7 @@ export default function ReportPage() {
       setLoading(false)
       return
     }
-    if (initial && initial.persisted && status?.enforcement_mode !== 'required') {
+    if (initial && initial.persisted && status?.enforcement_mode !== 'required' && (!user || initial.is_owner)) {
       setReport(initial)
       setLoading(false)
       return
