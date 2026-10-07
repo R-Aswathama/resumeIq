@@ -25,14 +25,14 @@ function SavedWorkLoading() {
   return (
     <div className="py-8" role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">Loading saved resumes and reports</span>
-      <div className="animate-pulse divide-y divide-slate-200 border-y border-slate-200">
+      <div className="animate-pulse divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-800 dark:border-slate-800">
         {[0, 1, 2].map((item) => (
           <div key={item} className="flex items-center justify-between gap-4 py-5">
             <div className="flex-1">
-              <div className="h-4 w-1/3 rounded bg-slate-200" />
-              <div className="mt-3 h-3 w-1/4 rounded bg-slate-100" />
+              <div className="h-4 w-1/3 rounded bg-slate-200 dark:bg-slate-800" />
+              <div className="mt-3 h-3 w-1/4 rounded bg-slate-100 dark:bg-slate-700" />
             </div>
-            <div className="h-9 w-28 rounded bg-slate-200" />
+            <div className="h-9 w-28 rounded bg-slate-200 dark:bg-slate-800" />
           </div>
         ))}
       </div>
@@ -100,14 +100,14 @@ export default function ResumeEditorStartPage() {
   }, [reloadToken, status?.resume_editor_available, user])
 
   if (loading) {
-    return <div className="grid place-items-center py-24 text-slate-500">Checking your account...</div>
+    return <div className="grid place-items-center py-24 text-slate-500 dark:text-slate-400">Checking your account...</div>
   }
 
   if (!status?.resume_editor_available) {
     return (
       <section className="mx-auto max-w-lg py-16 text-center">
-        <h1 className="text-2xl font-semibold text-slate-900">Resume Builder is temporarily unavailable</h1>
-        <p className="mt-3 text-slate-600">Please try again later.</p>
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Resume Builder is temporarily unavailable</h1>
+        <p className="mt-3 text-slate-600 dark:text-slate-300">Please try again later.</p>
         <Link to="/" className="btn-primary mt-7">Back to analysis</Link>
       </section>
     )
@@ -117,43 +117,43 @@ export default function ResumeEditorStartPage() {
     return (
       <div className="relative min-h-[calc(100vh-10rem)] flex items-center justify-center px-4 py-8">
         <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
-          <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-brand-100/35 blur-[120px]" />
-          <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-violet-100/30 blur-[130px]" />
+          <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-brand-100/35 blur-[120px] dark:bg-brand-950/20" />
+          <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-violet-100/30 blur-[130px] dark:bg-violet-950/20" />
         </div>
 
-        <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 bg-white/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 backdrop-blur-xl">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 border border-brand-100 shadow-sm shadow-brand-500/10">
+        <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 bg-white/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/95 dark:shadow-none">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 border border-brand-100 shadow-sm shadow-brand-500/10 dark:border-brand-900/60 dark:bg-brand-950/60 dark:text-brand-300">
             <FileEdit className="h-7 w-7" aria-hidden="true" />
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-3">
-            <Lock className="h-3 w-3 text-slate-500" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-3 dark:bg-slate-800 dark:text-slate-300">
+            <Lock className="h-3 w-3 text-slate-500 dark:text-slate-400" aria-hidden="true" />
             Private Resume Editor
           </span>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Sign in to improve your resume</h1>
-          <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 max-w-sm mx-auto">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight dark:text-white">Sign in to improve your resume</h1>
+          <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 max-w-sm mx-auto dark:text-slate-300">
             Build from a conventional single-column template or improve an existing resume beside an exact PDF preview, then save and download it securely.
           </p>
 
-          <div className="mt-6 rounded-2xl border border-slate-100 bg-slate-50/70 p-5 text-left">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Why sign in?</h2>
+          <div className="mt-6 rounded-2xl border border-slate-100 bg-slate-50/70 p-5 text-left dark:border-slate-800 dark:bg-slate-800/50">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Why sign in?</h2>
             <ul className="mt-3 space-y-2.5">
-              <li className="flex items-start gap-2.5 text-sm text-slate-700">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" aria-hidden="true" />
+              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
                 <span className="leading-snug">Save resume drafts and continue from any signed-in session.</span>
               </li>
-              <li className="flex items-start gap-2.5 text-sm text-slate-700">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" aria-hidden="true" />
+              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
                 <span className="leading-snug">Tailor a resume to job links and review ATS suggestions.</span>
               </li>
-              <li className="flex items-start gap-2.5 text-sm text-slate-700">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" aria-hidden="true" />
+              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
                 <span className="leading-snug">Generate an exact PDF after confirming every claim.</span>
               </li>
             </ul>
-            <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center gap-2 text-xs text-slate-500">
-              <Sparkles className="h-3.5 w-3.5 text-brand-600 shrink-0" aria-hidden="true" />
+            <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center gap-2 text-xs text-slate-500 dark:border-slate-700/60 dark:text-slate-400">
+              <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400 shrink-0" aria-hidden="true" />
               <span>AI changes stay as suggestions until you review and apply them.</span>
             </div>
           </div>
@@ -167,15 +167,15 @@ export default function ResumeEditorStartPage() {
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
 
-          <p className="mt-4 text-xs sm:text-sm text-slate-500">
+          <p className="mt-4 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             Just want a quick PDF?{' '}
-            <Link to="/resume-editor/guest" className="font-semibold text-brand-700 hover:text-brand-800 hover:underline">
+            <Link to="/resume-editor/guest" className="font-semibold text-brand-700 hover:text-brand-800 hover:underline dark:text-brand-400 dark:hover:text-brand-300">
               Try it without an account →
             </Link>
           </p>
 
-          <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400">
-            <ShieldCheck className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+          <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
+            <ShieldCheck className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
             <span>Private & encrypted career workspace</span>
           </div>
         </section>
@@ -185,14 +185,14 @@ export default function ResumeEditorStartPage() {
 
   return (
     <section className="mx-auto max-w-5xl py-4">
-      <div className="flex flex-wrap items-end justify-between gap-5 border-b border-slate-200 pb-5">
+      <div className="flex flex-wrap items-end justify-between gap-5 border-b border-slate-200 pb-5 dark:border-slate-800">
         <div>
-          <div className="text-sm font-semibold text-brand-700">RESUME WORKSPACE</div>
-          <h1 className="mt-1 text-3xl font-bold text-slate-900">My resumes</h1>
-          <p className="mt-2 text-slate-600">Create a new resume or continue editing saved work.</p>
+          <div className="text-sm font-semibold text-brand-700 dark:text-brand-400">RESUME WORKSPACE</div>
+          <h1 className="mt-1 text-3xl font-bold text-slate-900 dark:text-white">My resumes</h1>
+          <p className="mt-2 text-slate-600 dark:text-slate-400">Create a new resume or continue editing saved work.</p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <Link to="/#analyze" className="text-sm font-semibold text-brand-700 hover:text-brand-800">Analyze for a job</Link>
+          <Link to="/#analyze" className="text-sm font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300">Analyze for a job</Link>
           <Link to="/resume-editor/new" className="btn-primary inline-flex items-center gap-2">
             <FilePlus2 className="h-4 w-4" aria-hidden="true" /> Create new resume
           </Link>
@@ -201,18 +201,18 @@ export default function ResumeEditorStartPage() {
 
       {reportsLoading && <SavedWorkLoading />}
       {!reportsLoading && loadError && (
-        <div className="mt-6 border-y border-rose-200 bg-rose-50 px-4 py-5" role="alert">
-          <h2 className="font-semibold text-rose-900">Could not load your saved work</h2>
-          <p className="mt-1 text-sm text-rose-800">{loadError}</p>
-          <button type="button" onClick={() => setReloadToken((value) => value + 1)} className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-rose-800 hover:text-rose-900">
+        <div className="mt-6 border-y border-rose-200 bg-rose-50 px-4 py-5 dark:border-rose-900/60 dark:bg-rose-950/40" role="alert">
+          <h2 className="font-semibold text-rose-900 dark:text-rose-200">Could not load your saved work</h2>
+          <p className="mt-1 text-sm text-rose-800 dark:text-rose-300">{loadError}</p>
+          <button type="button" onClick={() => setReloadToken((value) => value + 1)} className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-rose-800 hover:text-rose-900 dark:text-rose-300 dark:hover:text-rose-200">
             <RefreshCw className="h-4 w-4" aria-hidden="true" /> Try again
           </button>
         </div>
       )}
       {!reportsLoading && !loadError && resumes.length > 0 && (
         <section className="mt-9">
-          <h2 className="text-lg font-semibold text-slate-900">Your resumes</h2>
-          <div className="mt-2 divide-y divide-slate-200 border-t border-slate-200">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Your resumes</h2>
+          <div className="mt-2 divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-800 dark:border-slate-800">
             {resumes.map((resume) => (
               <div key={resume.id} className="flex flex-wrap items-center justify-between gap-4 py-5">
                 <div className="min-w-0 flex-1">
@@ -225,16 +225,16 @@ export default function ResumeEditorStartPage() {
                         onChange={(event) => setNameDraft(event.target.value)}
                         maxLength={120}
                         disabled={renameSaving}
-                        className="w-full rounded-md border border-slate-300 px-3 py-2 font-semibold text-slate-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-brand-900"
                         aria-describedby={renameError ? `resume-name-error-${resume.id}` : undefined}
                         autoFocus
                       />
-                      {renameError && <p id={`resume-name-error-${resume.id}`} className="mt-1 text-sm text-rose-700" role="alert">{renameError}</p>}
+                      {renameError && <p id={`resume-name-error-${resume.id}`} className="mt-1 text-sm text-rose-700 dark:text-rose-400" role="alert">{renameError}</p>}
                     </div>
                   ) : (
-                    <div className="font-semibold text-slate-900">{resume.display_name}</div>
+                    <div className="font-semibold text-slate-900 dark:text-slate-100">{resume.display_name}</div>
                   )}
-                  <div className="mt-1 text-sm text-slate-500">Updated {new Date(resume.updated_at).toLocaleDateString()}</div>
+                  <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">Updated {new Date(resume.updated_at).toLocaleDateString()}</div>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {renamingId === resume.id ? (
@@ -242,12 +242,12 @@ export default function ResumeEditorStartPage() {
                       <button type="button" className="btn-primary inline-flex items-center gap-1 px-3 py-2 text-sm" onClick={() => void saveRename(resume)} disabled={renameSaving}>
                         <Check className="h-4 w-4" aria-hidden="true" /> {renameSaving ? 'Saving...' : 'Save name'}
                       </button>
-                      <button type="button" className="inline-flex min-h-10 items-center gap-1 px-3 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900" onClick={cancelRename} disabled={renameSaving}>
+                      <button type="button" className="inline-flex min-h-10 items-center gap-1 px-3 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={cancelRename} disabled={renameSaving}>
                         <X className="h-4 w-4" aria-hidden="true" /> Cancel
                       </button>
                     </>
                   ) : (
-                    <button type="button" className="inline-flex min-h-10 items-center gap-1 px-3 py-2 text-sm font-semibold text-brand-700 hover:text-brand-800 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => beginRename(resume)} disabled={renameSaving}>
+                    <button type="button" className="inline-flex min-h-10 items-center gap-1 px-3 py-2 text-sm font-semibold text-brand-700 hover:text-brand-800 disabled:cursor-not-allowed disabled:opacity-50 dark:text-brand-400 dark:hover:text-brand-300" onClick={() => beginRename(resume)} disabled={renameSaving}>
                       <Pencil className="h-4 w-4" aria-hidden="true" /> Rename
                     </button>
                   )}
@@ -262,22 +262,22 @@ export default function ResumeEditorStartPage() {
       {!reportsLoading && !loadError && reports.length > 0 && (
         <section className="mt-9">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Improve for a target role</h2>
-            <p className="mt-1 text-sm text-slate-500">These resumes include suggestions grounded in a readiness report.</p>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Improve for a target role</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">These resumes include suggestions grounded in a readiness report.</p>
           </div>
-          <div className="mt-2 divide-y divide-slate-200 border-t border-slate-200">
+          <div className="mt-2 divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {reports.map((report) => (
             <div key={report.id} className="flex flex-wrap items-center justify-between gap-4 py-5">
               <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold text-slate-900">{reportLabel(report)}</div>
-                <div className="mt-1 text-sm text-slate-500">
+                <div className="truncate font-semibold text-slate-900 dark:text-slate-100">{reportLabel(report)}</div>
+                <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                   {new Date(report.created_at).toLocaleDateString()}
                   {report.target_company ? ` · ${report.target_company}` : ''}
                   {report.overall_match !== null && report.overall_match !== undefined ? ` · ${report.overall_match}% match` : ''}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-3">
-                <Link to={`/report/${report.id}`} className="text-sm font-medium text-slate-600 hover:text-slate-900">View report</Link>
+                <Link to={`/report/${report.id}`} className="text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white">View report</Link>
                 <Link to={`/report/${report.id}/resume`} className="btn-primary px-4 py-2 text-sm">Improve resume</Link>
               </div>
             </div>
@@ -287,9 +287,9 @@ export default function ResumeEditorStartPage() {
       )}
 
       {!reportsLoading && !loadError && reports.length === 0 && resumes.length === 0 && (
-        <section className="mt-8 border-y border-slate-200 bg-slate-50 px-5 py-8 text-center">
-          <h2 className="text-lg font-semibold text-slate-900">No saved resumes yet</h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600">Start from scratch or import an existing resume. You can tailor it to a job after the content is ready.</p>
+        <section className="mt-8 border-y border-slate-200 bg-slate-50 px-5 py-8 text-center dark:border-slate-800 dark:bg-slate-800/40">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">No saved resumes yet</h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-400">Start from scratch or import an existing resume. You can tailor it to a job after the content is ready.</p>
           <Link to="/resume-editor/new" className="btn-primary mt-5">Create your first resume</Link>
         </section>
       )}

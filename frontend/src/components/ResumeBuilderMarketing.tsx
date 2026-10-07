@@ -122,7 +122,7 @@ export function ResumeBuilderExample() {
             )}
           </div>
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs leading-5 text-slate-600">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800 pt-3 text-xs leading-5 text-slate-600 dark:text-slate-400">
           <span>Sample content, not your saved resume.</span>
           <a href={preset.previewPdf} target="_blank" rel="noreferrer" className="journey-btn-quiet text-xs">
             Open sample PDF <span className="sr-only">(new tab)</span>

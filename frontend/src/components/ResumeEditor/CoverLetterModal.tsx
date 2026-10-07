@@ -89,23 +89,23 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
         role="dialog"
         aria-modal="true"
         aria-labelledby="cover-letter-title"
-        className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-lg"
+        className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-lg"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="cover-letter-title" className="text-xl font-bold text-slate-900">Cover letter</h2>
-            <p className="mt-1 text-sm text-slate-600">Generate a tailored cover letter from your resume and a job description.</p>
+            <h2 id="cover-letter-title" className="text-xl font-bold text-slate-900 dark:text-white">Cover letter</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Generate a tailored cover letter from your resume and a job description.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" title="Close" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-slate-300 bg-slate-50 text-xl text-slate-600 hover:bg-slate-100">×</button>
+          <button type="button" onClick={onClose} aria-label="Close" title="Close" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">×</button>
         </div>
 
         <form className="mt-5 grid gap-4" onSubmit={submit}>
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor={mode === 'url' ? 'cover-job-url' : 'cover-job-text'} className="text-sm font-medium text-slate-700">Job description</label>
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs">
-                <button type="button" aria-pressed={mode === 'url'} onClick={() => setMode('url')} className={`min-h-11 rounded-md px-3 py-2 ${mode === 'url' ? 'bg-brand-600 text-white' : 'text-slate-600 hover:text-slate-900'}`}>Job link</button>
-                <button type="button" aria-pressed={mode === 'text'} onClick={() => setMode('text')} className={`min-h-11 rounded-md px-3 py-2 ${mode === 'text' ? 'bg-brand-600 text-white' : 'text-slate-600 hover:text-slate-900'}`}>Paste text</button>
+              <label htmlFor={mode === 'url' ? 'cover-job-url' : 'cover-job-text'} className="text-sm font-medium text-slate-700 dark:text-slate-300">Job description</label>
+              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-xs">
+                <button type="button" aria-pressed={mode === 'url'} onClick={() => setMode('url')} className={`min-h-11 rounded-md px-3 py-2 ${mode === 'url' ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Job link</button>
+                <button type="button" aria-pressed={mode === 'text'} onClick={() => setMode('text')} className={`min-h-11 rounded-md px-3 py-2 ${mode === 'text' ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Paste text</button>
               </div>
             </div>
             {mode === 'url' ? (
@@ -117,14 +117,14 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1">
-              <span className="text-sm font-medium text-slate-700">Tone</span>
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Tone</span>
               <select className="input" value={tone} onChange={(event) => setTone(event.target.value as 'formal' | 'conversational')}>
                 <option value="formal">Formal</option>
                 <option value="conversational">Conversational</option>
               </select>
             </label>
             <label className="grid gap-1">
-              <span className="text-sm font-medium text-slate-700">Length</span>
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Length</span>
               <select className="input" value={length} onChange={(event) => setLength(event.target.value as 'short' | 'medium' | 'long')}>
                 <option value="short">Short</option>
                 <option value="medium">Medium</option>
@@ -137,28 +137,28 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
             <button type="submit" className="btn-primary flex-1" disabled={!ready || loading}>
               {loading ? 'Generating...' : letter ? 'Regenerate' : 'Generate'}
             </button>
-            <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50">Close</button>
+            <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Close</button>
           </div>
         </form>
 
-        {error && <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800" role="alert">{error}</p>}
+        {error && <p className="mt-4 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-800 dark:text-rose-300" role="alert">{error}</p>}
 
         {letter && (
-          <div className="mt-6 border-t border-slate-200 pt-4">
+          <div className="mt-6 border-t border-slate-200 dark:border-slate-800 pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900">Your cover letter</h3>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Your cover letter</h3>
               <div className="flex flex-wrap gap-2">
                 {onSave && (
-                  <button type="button" onClick={() => void save()} className="inline-flex min-h-11 items-center rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">{saving ? 'Saving...' : saved ? 'Saved' : 'Save cover letter'}</button>
+                  <button type="button" onClick={() => void save()} className="inline-flex min-h-11 items-center rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50">{saving ? 'Saving...' : saved ? 'Saved' : 'Save cover letter'}</button>
                 )}
-                <button type="button" onClick={() => void copy()} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">{copied ? 'Copied' : 'Copy'}</button>
-                <button type="button" onClick={() => download('txt')} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Download .txt</button>
-                <button type="button" onClick={() => download('md')} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Download .md</button>
-                <button type="button" onClick={() => void downloadDocx()} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Download .docx</button>
+                <button type="button" onClick={() => void copy()} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">{copied ? 'Copied' : 'Copy'}</button>
+                <button type="button" onClick={() => download('txt')} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Download .txt</button>
+                <button type="button" onClick={() => download('md')} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Download .md</button>
+                <button type="button" onClick={() => void downloadDocx()} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Download .docx</button>
               </div>
             </div>
-            <pre className="mt-3 whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-800">{letter.body}</pre>
-            <p className="mt-2 text-xs text-slate-500">Review and personalize before sending.</p>
+            <pre className="mt-3 whitespace-pre-wrap rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3 text-sm leading-6 text-slate-800 dark:text-slate-200">{letter.body}</pre>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Review and personalize before sending.</p>
           </div>
         )}
       </div>
