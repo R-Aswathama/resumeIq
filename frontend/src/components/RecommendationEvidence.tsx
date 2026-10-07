@@ -22,14 +22,14 @@ function passageEvidence(passage: SourcePassage): SuggestionEvidence {
 export function SourceQuotation({ evidence }: { evidence: SuggestionEvidence }) {
   const { citation } = evidence
   return (
-    <div className="min-w-0 border-l-2 border-brand-200 pl-3">
-      <p className="text-sm font-semibold text-slate-800">{SOURCE_LABELS[evidence.source]}</p>
+    <div className="min-w-0 border-l-2 border-brand-200 dark:border-brand-800 pl-3">
+      <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{SOURCE_LABELS[evidence.source]}</p>
       <p className="journey-copy">{evidence.locator}</p>
       <blockquote className="journey-copy mt-1 whitespace-pre-wrap">
         {evidenceCopy(evidence.source, evidence.excerpt)}
       </blockquote>
       {citation && (
-        <p className="mt-2 break-words text-xs leading-5 text-slate-600">
+        <p className="mt-2 break-words text-xs leading-5 text-slate-600 dark:text-slate-400">
           Extracted text {citation.line_start === citation.line_end ? `line ${citation.line_start}` : `lines ${citation.line_start}-${citation.line_end}`}
           {' · '}Source version {citation.document_version.slice(0, 12)}
           {' · '}Characters {citation.start + 1}-{citation.end}
@@ -48,19 +48,19 @@ export default function RecommendationEvidence({
 }) {
   const requirements = mapping?.requirements.filter((item) => suggestion.requirement_ids?.includes(item.id)) ?? []
   return (
-    <details className="mt-3 min-w-0 rounded-xl border border-slate-200 bg-white">
+    <details className="mt-3 min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
       <summary className="journey-disclosure cursor-pointer px-3 py-2">Why this suggestion?</summary>
-      <div className="grid min-w-0 gap-4 border-t border-slate-200 p-4">
+      <div className="grid min-w-0 gap-4 border-t border-slate-200 dark:border-slate-800 p-4">
         {requirements.length > 0 && (
           <div>
-            <h4 className="text-sm font-semibold text-slate-800">Job requirements addressed</h4>
-            <ul className="mt-1 list-inside list-disc space-y-1 text-sm text-slate-600">
+            <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">Job requirements addressed</h4>
+            <ul className="mt-1 list-inside list-disc space-y-1 text-sm text-slate-600 dark:text-slate-400">
               {requirements.map((item) => <li key={item.id} className="[overflow-wrap:anywhere]">{item.topic} ({item.importance === 'unspecified' ? 'priority not stated' : item.importance})</li>)}
             </ul>
           </div>
         )}
         {suggestion.citation_status === 'needs_review' && (
-          <p className="journey-copy text-amber-800">
+          <p className="journey-copy text-amber-800 dark:text-amber-300">
             Some source references or supporting claims could not be confirmed. Review these passages before using the recommendation.
           </p>
         )}
@@ -72,7 +72,7 @@ export default function RecommendationEvidence({
           A job requirement is not evidence that you have that experience.
         </p>
         {mapping && (mapping.resume_truncated || mapping.job_description_truncated || mapping.requirements_truncated) && (
-          <p className="journey-copy text-amber-800">Source coverage is limited. Some text or requirements were outside this review.</p>
+          <p className="journey-copy text-amber-800 dark:text-amber-300">Source coverage is limited. Some text or requirements were outside this review.</p>
         )}
         {!suggestion.citation_status && (
           <p className="journey-copy">This report has source excerpts but no versioned passage references.</p>
@@ -90,23 +90,23 @@ export function RequirementEvidenceView({ mapping }: { mapping: RequirementEvide
         Matches use words and known skill aliases, not vector search. Related wording can help you find evidence,
         but does not establish the required depth of experience.
       </p>
-      {limited && <p role="note" className="journey-copy mt-3 text-amber-800">This map covers only part of the supplied text or requirements. Do not interpret missing matches as missing skills.</p>}
+      {limited && <p role="note" className="journey-copy mt-3 text-amber-800 dark:text-amber-300">This map covers only part of the supplied text or requirements. Do not interpret missing matches as missing skills.</p>}
       <div className="mt-4 grid min-w-0 gap-3">
         {mapping.requirements.length === 0 && (
           <p className="journey-copy">No clear requirement passages were identified. Review the job description directly.</p>
         )}
         {mapping.requirements.map((item) => (
-          <details key={item.id} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50">
+          <details key={item.id} className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
             <summary className="journey-disclosure cursor-pointer gap-3 px-4 py-3">
               <span className="min-w-0">
                 <span className="block text-sm [overflow-wrap:anywhere]">{item.topic}</span>
-                <span className="mt-1 block text-xs font-normal leading-5 text-slate-600">
+                <span className="mt-1 block text-xs font-normal leading-5 text-slate-600 dark:text-slate-400">
                   {item.importance === 'unspecified' ? 'Priority not stated' : item.importance === 'required' ? 'Required' : 'Preferred'}
                   {' · '}{MATCH_LABELS[item.match_status]}
                 </span>
               </span>
             </summary>
-            <div className="grid min-w-0 gap-4 border-t border-slate-200 bg-white p-4">
+            <div className="grid min-w-0 gap-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
               <SourceQuotation evidence={passageEvidence(item.requirement)} />
               {item.resume_evidence.map((passage) => <SourceQuotation key={passage.passage_id} evidence={passageEvidence(passage)} />)}
               <p className="journey-copy">

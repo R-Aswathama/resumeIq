@@ -70,23 +70,23 @@ export default function HomePage() {
   const toolkit = toolkitCards.length > 0 && (
     <section aria-labelledby="toolkit-heading" className="grid gap-6">
       <div>
-        <div className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700">
+        <div className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 dark:text-brand-400">
           <Sparkles className="h-4 w-4" aria-hidden="true" /> WHAT YOU CAN DO
         </div>
-        <h2 id="toolkit-heading" className="mt-2 text-2xl font-semibold text-slate-900">Your resume toolkit</h2>
-        <p className="mt-1 text-sm text-slate-600">Every step from analysis to a polished, job-ready application — pick up any tool.</p>
+        <h2 id="toolkit-heading" className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">Your resume toolkit</h2>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Every step from analysis to a polished, job-ready application — pick up any tool.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {toolkitCards.map(({ key, Icon, title, body, href, cta }) => {
-          const cardClass = 'group card flex h-full flex-col border border-slate-200 bg-white p-5 transition hover:border-brand-300 hover:shadow-md'
+          const cardClass = 'group card flex h-full flex-col border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/80 p-5 transition hover:border-brand-300 hover:shadow-md dark:hover:border-brand-700'
           const inner = (
             <>
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-600">
+              <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-400">
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
-              <h3 className="mt-4 font-semibold text-slate-900 group-hover:text-brand-600">{title}</h3>
-              <p className="mt-1 flex-1 text-sm leading-6 text-slate-600">{body}</p>
-              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 group-hover:text-brand-800">
+              <h3 className="mt-4 font-semibold text-slate-900 group-hover:text-brand-600 dark:text-white dark:group-hover:text-brand-400">{title}</h3>
+              <p className="mt-1 flex-1 text-sm leading-6 text-slate-600 dark:text-slate-400">{body}</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 group-hover:text-brand-800 dark:text-brand-400 dark:group-hover:text-brand-300">
                 {cta} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
             </>
@@ -144,53 +144,53 @@ export default function HomePage() {
           <div className="absolute top-1/2 right-1/4 translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-indigo-400/20 rounded-full blur-[100px] -z-10 pointer-events-none" />
 
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="text-center mb-16">
-            <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight mb-6 bg-gradient-to-br from-slate-900 via-brand-900 to-indigo-900 bg-clip-text text-transparent pb-1">
+            <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight mb-6 bg-gradient-to-br from-slate-900 via-brand-900 to-indigo-900 dark:from-white dark:via-slate-100 dark:to-indigo-200 bg-clip-text text-transparent pb-1">
               Get past the ATS.<br className="hidden sm:block" /> Land the interview.
             </h1>
-            <p className="text-xl text-slate-600 max-w-2xl mx-auto font-medium">
+            <p className="text-xl text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-medium">
               Choose your path to a better application.
             </p>
           </motion.div>
           
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="grid md:grid-cols-3 gap-6 w-full max-w-6xl relative z-10">
             {/* Option 1: Builder */}
-            <Link to="/resume-editor/guest" className="group p-6 sm:p-8 rounded-3xl bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 transition-all duration-300 text-center flex flex-col items-center h-full">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-50 to-brand-100/50 border border-brand-100/50 text-brand-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-brand-500/20 transition-all duration-300">
+            <Link to="/resume-editor/guest" className="group p-6 sm:p-8 rounded-3xl bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl border border-white/60 dark:border-slate-800/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 dark:hover:bg-slate-900/90 transition-all duration-300 text-center flex flex-col items-center h-full">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-50 to-brand-100/50 dark:from-brand-950/60 dark:to-brand-900/40 border border-brand-100/50 dark:border-brand-800/60 text-brand-600 dark:text-brand-400 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-brand-500/20 transition-all duration-300">
                 <FilePlus2 className="h-8 w-8" />
               </div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-3">Build a Resume</h2>
-              <p className="text-slate-600 mb-8 flex-1 leading-relaxed text-sm">
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Build a Resume</h2>
+              <p className="text-slate-600 dark:text-slate-400 mb-8 flex-1 leading-relaxed text-sm">
                 Start from scratch or upload an existing file. Use our intelligent editor to format your experience perfectly.
               </p>
-              <div className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-brand-600 group-hover:shadow-brand-500/25 group-hover:shadow-lg">
+              <div className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 dark:bg-brand-600 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-brand-600 dark:group-hover:bg-brand-500 group-hover:shadow-brand-500/25 group-hover:shadow-lg">
                 Start Building <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
               </div>
             </Link>
 
             {/* Option 2: Analyzer */}
-            <Link to="/analyze" className="group p-6 sm:p-8 rounded-3xl bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 transition-all duration-300 text-center flex flex-col items-center h-full">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/50 border border-indigo-100/50 text-indigo-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-indigo-500/20 transition-all duration-300">
+            <Link to="/analyze" className="group p-6 sm:p-8 rounded-3xl bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl border border-white/60 dark:border-slate-800/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 dark:hover:bg-slate-900/90 transition-all duration-300 text-center flex flex-col items-center h-full">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/50 dark:from-indigo-950/60 dark:to-indigo-900/40 border border-indigo-100/50 dark:border-indigo-800/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-indigo-500/20 transition-all duration-300">
                 <ScanSearch className="h-8 w-8" />
               </div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-3">Analyze Resume</h2>
-              <p className="text-slate-600 mb-8 flex-1 leading-relaxed text-sm">
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Analyze Resume</h2>
+              <p className="text-slate-600 dark:text-slate-400 mb-8 flex-1 leading-relaxed text-sm">
                 Already have a resume? Compare it against a job description to find missing skills and ATS gaps.
               </p>
-              <div className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-indigo-600 group-hover:shadow-indigo-500/25 group-hover:shadow-lg">
+              <div className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 dark:bg-indigo-600 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-indigo-600 dark:group-hover:bg-indigo-500 group-hover:shadow-indigo-500/25 group-hover:shadow-lg">
                 Start Analysis <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
               </div>
             </Link>
 
             {/* Option 3: Cover Letter */}
-            <Link to="/cover-letter" className="group p-6 sm:p-8 rounded-3xl bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 transition-all duration-300 text-center flex flex-col items-center h-full">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-50 to-violet-100/50 border border-violet-100/50 text-violet-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-violet-500/20 transition-all duration-300">
+            <Link to="/cover-letter" className="group p-6 sm:p-8 rounded-3xl bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl border border-white/60 dark:border-slate-800/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 dark:hover:bg-slate-900/90 transition-all duration-300 text-center flex flex-col items-center h-full">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-50 to-violet-100/50 dark:from-violet-950/60 dark:to-violet-900/40 border border-violet-100/50 dark:border-violet-800/60 text-violet-600 dark:text-violet-400 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-violet-500/20 transition-all duration-300">
                 <Mail className="h-8 w-8" />
               </div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-3">Write Cover Letter</h2>
-              <p className="text-slate-600 mb-8 flex-1 leading-relaxed text-sm">
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Write Cover Letter</h2>
+              <p className="text-slate-600 dark:text-slate-400 mb-8 flex-1 leading-relaxed text-sm">
                 Generate a tailored, persuasive cover letter from your resume and any target job description in seconds.
               </p>
-              <div className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-violet-600 group-hover:shadow-violet-500/25 group-hover:shadow-lg">
+              <div className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 dark:bg-violet-600 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-violet-600 dark:group-hover:bg-violet-500 group-hover:shadow-violet-500/25 group-hover:shadow-lg">
                 Start Cover Letter <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
               </div>
             </Link>
@@ -217,25 +217,25 @@ export default function HomePage() {
               {/* Option 1: Builder */}
               <Link
                 to="/resume-editor/new"
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 bg-white/70 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-brand-300 hover:bg-white/95 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)]"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:border-brand-300 dark:hover:border-brand-700 hover:bg-white/95 dark:hover:bg-slate-900/90 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)]"
               >
                 <div>
                   <div className="flex items-center justify-between gap-4 mb-6">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-50 to-brand-100/60 border border-brand-100 text-brand-600 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-brand-500/20 transition-all duration-300">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-50 to-brand-100/60 dark:from-brand-950/60 dark:to-brand-900/40 border border-brand-100 dark:border-brand-800/60 text-brand-600 dark:text-brand-400 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-brand-500/20 transition-all duration-300">
                       <FilePlus2 className="h-7 w-7" />
                     </div>
-                    <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 border border-brand-200/60">
+                    <span className="rounded-full bg-brand-50 dark:bg-brand-950/60 px-3 py-1 text-xs font-semibold text-brand-700 dark:text-brand-300 border border-brand-200/60 dark:border-brand-800/60">
                       Resume Builder
                     </span>
                   </div>
-                  <h2 className="text-2xl font-bold text-slate-900 group-hover:text-brand-600 transition-colors">
+                  <h2 className="text-2xl font-bold text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
                     Build a Resume
                   </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                     Start from scratch or upload an existing file. Use our intelligent editor to format your experience perfectly.
                   </p>
                 </div>
-                <div className="mt-6 w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-brand-600 group-hover:shadow-brand-500/25 group-hover:shadow-lg">
+                <div className="mt-6 w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 dark:bg-brand-600 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-brand-600 dark:group-hover:bg-brand-500 group-hover:shadow-brand-500/25 group-hover:shadow-lg">
                   Start Building <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
                 </div>
               </Link>
@@ -243,25 +243,25 @@ export default function HomePage() {
               {/* Option 2: Analyzer */}
               <Link
                 to="/analyze"
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 bg-white/70 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-indigo-300 hover:bg-white/95 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)]"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-white/95 dark:hover:bg-slate-900/90 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)]"
               >
                 <div>
                   <div className="flex items-center justify-between gap-4 mb-6">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/60 border border-indigo-100 text-indigo-600 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-indigo-500/20 transition-all duration-300">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/60 dark:from-indigo-950/60 dark:to-indigo-900/40 border border-indigo-100 dark:border-indigo-800/60 text-indigo-600 dark:text-indigo-400 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-indigo-500/20 transition-all duration-300">
                       <ScanSearch className="h-7 w-7" />
                     </div>
-                    <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 border border-indigo-200/60">
+                    <span className="rounded-full bg-indigo-50 dark:bg-indigo-950/60 px-3 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
                       Job Fit Match
                     </span>
                   </div>
-                  <h2 className="text-2xl font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
+                  <h2 className="text-2xl font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                     Analyze Resume
                   </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                     Already have a resume? Compare it against a job description to find missing skills and ATS gaps.
                   </p>
                 </div>
-                <div className="mt-6 w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-indigo-600 group-hover:shadow-indigo-500/25 group-hover:shadow-lg">
+                <div className="mt-6 w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 dark:bg-indigo-600 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-indigo-600 dark:group-hover:bg-indigo-500 group-hover:shadow-indigo-500/25 group-hover:shadow-lg">
                   Start Analysis <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
                 </div>
               </Link>
@@ -270,25 +270,25 @@ export default function HomePage() {
               {status?.cover_letter_available && (
                 <Link
                   to="/cover-letter"
-                  className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 bg-white/70 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-violet-300 hover:bg-white/95 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)]"
+                  className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:border-violet-300 dark:hover:border-violet-700 hover:bg-white/95 dark:hover:bg-slate-900/90 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)]"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-4 mb-6">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-50 to-violet-100/60 border border-violet-100 text-violet-600 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-violet-500/20 transition-all duration-300">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-50 to-violet-100/60 dark:from-violet-950/60 dark:to-violet-900/40 border border-violet-100 dark:border-violet-800/60 text-violet-600 dark:text-violet-400 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-violet-500/20 transition-all duration-300">
                         <Mail className="h-7 w-7" />
                       </div>
-                      <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700 border border-violet-200/60">
+                      <span className="rounded-full bg-violet-50 dark:bg-violet-950/60 px-3 py-1 text-xs font-semibold text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60">
                         AI Cover Letter
                       </span>
                     </div>
-                    <h2 className="text-2xl font-bold text-slate-900 group-hover:text-violet-600 transition-colors">
+                    <h2 className="text-2xl font-bold text-slate-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
                       Write a Cover Letter
                     </h2>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                       Generate a tailored, persuasive cover letter from your resume and any job description in seconds.
                     </p>
                   </div>
-                  <div className="mt-6 w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-violet-600 group-hover:shadow-violet-500/25 group-hover:shadow-lg">
+                  <div className="mt-6 w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 dark:bg-violet-600 px-5 py-2.5 font-semibold text-white shadow-sm transition-all duration-300 group-hover:bg-violet-600 dark:group-hover:bg-violet-500 group-hover:shadow-violet-500/25 group-hover:shadow-lg">
                     Write Letter <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
                   </div>
                 </Link>
@@ -301,10 +301,10 @@ export default function HomePage() {
             <section className="grid gap-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-xl font-semibold text-slate-900">Recent resumes</h2>
-                  <p className="mt-1 text-sm text-slate-500">Continue editing your latest private drafts.</p>
+                  <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Recent resumes</h2>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Continue editing your latest private drafts.</p>
                 </div>
-                <Link to="/resume-editor" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
+                <Link to="/resume-editor" className="text-sm font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300">
                   See all →
                 </Link>
               </div>
@@ -313,20 +313,20 @@ export default function HomePage() {
                   <Link
                     key={resume.id}
                     to={`/resume/${resume.id}`}
-                    className="group card overflow-hidden border border-slate-200 bg-white p-4 transition hover:border-brand-300 hover:shadow-md"
+                    className="group card overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-4 transition hover:border-brand-300 dark:hover:border-brand-700 hover:shadow-md"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-semibold text-slate-900 truncate group-hover:text-brand-600">
+                        <h3 className="font-semibold text-slate-900 dark:text-white truncate group-hover:text-brand-600 dark:group-hover:text-brand-400">
                           {resume.display_name}
                         </h3>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           Updated {new Date(resume.updated_at).toLocaleDateString()}
                         </p>
                       </div>
-                      <FileText className="h-5 w-5 shrink-0 text-slate-400 group-hover:text-brand-500" aria-hidden="true" />
+                      <FileText className="h-5 w-5 shrink-0 text-slate-400 group-hover:text-brand-500 dark:group-hover:text-brand-400" aria-hidden="true" />
                     </div>
-                    <p className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 group-hover:text-brand-700">
+                    <p className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-400 group-hover:text-brand-700 dark:group-hover:text-brand-300">
                       Continue editing <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </p>
                   </Link>
@@ -340,10 +340,10 @@ export default function HomePage() {
             <section className="grid gap-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-xl font-semibold text-slate-900">Recent reports</h2>
-                  <p className="mt-1 text-sm text-slate-500">Review your latest job-specific analyses.</p>
+                  <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Recent reports</h2>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Review your latest job-specific analyses.</p>
                 </div>
-                <Link to="/reports" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
+                <Link to="/reports" className="text-sm font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300">
                   See all →
                 </Link>
               </div>
@@ -352,24 +352,24 @@ export default function HomePage() {
                   <Link
                     key={report.id}
                     to={`/report/${report.id}`}
-                    className="group card overflow-hidden border border-slate-200 bg-white p-4 transition hover:border-brand-300 hover:shadow-md"
+                    className="group card overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-4 transition hover:border-brand-300 dark:hover:border-brand-700 hover:shadow-md"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-semibold text-slate-900 truncate group-hover:text-brand-600">
+                        <h3 className="font-semibold text-slate-900 dark:text-white truncate group-hover:text-brand-600 dark:group-hover:text-brand-400">
                           {reportLabel(report)}
                         </h3>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           {report.target_company && report.target_role ? `${report.target_company} · ` : ''}
                           {new Date(report.created_at).toLocaleDateString()}
                         </p>
-                        <p className="mt-3 inline-flex rounded-md border border-brand-200 bg-brand-50 px-2 py-1 text-xs font-semibold text-brand-700">
+                        <p className="mt-3 inline-flex rounded-md border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 px-2 py-1 text-xs font-semibold text-brand-700 dark:text-brand-300">
                           {report.overall_match != null ? `${report.overall_match}% match` : 'Analysis pending'}
                         </p>
                       </div>
-                      <BarChart3 className="h-5 w-5 shrink-0 text-slate-400 group-hover:text-brand-500" aria-hidden="true" />
+                      <BarChart3 className="h-5 w-5 shrink-0 text-slate-400 group-hover:text-brand-500 dark:group-hover:text-brand-400" aria-hidden="true" />
                     </div>
-                    <p className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 group-hover:text-brand-700">
+                    <p className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-400 group-hover:text-brand-700 dark:group-hover:text-brand-300">
                       Open report <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </p>
                   </Link>

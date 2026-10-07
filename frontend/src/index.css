@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
 }
 
 html,
@@ -13,25 +13,31 @@ body,
 }
 
 body {
-  @apply bg-slate-50 text-slate-800 antialiased;
+  @apply bg-slate-50 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-100;
   background-image:
     radial-gradient(60rem 40rem at 80% -10%, rgba(99, 102, 241, 0.06), transparent 60%),
     radial-gradient(50rem 30rem at 0% 0%, rgba(139, 92, 246, 0.05), transparent 55%);
   background-attachment: fixed;
 }
 
+.dark body {
+  background-image:
+    radial-gradient(60rem 40rem at 80% -10%, rgba(99, 102, 241, 0.12), transparent 60%),
+    radial-gradient(50rem 30rem at 0% 0%, rgba(139, 92, 246, 0.10), transparent 55%);
+}
+
 @layer components {
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+    @apply rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900;
   }
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .input {
-    @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 placeholder-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500;
+    @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 placeholder-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500;
   }
   .label {
-    @apply mb-1.5 block text-sm font-medium text-slate-700;
+    @apply mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300;
   }
 
   /* Shared application controls are opt-in; PDF document styling stays separate. */
@@ -176,22 +182,22 @@ body {
     }
   }
   .journey-heading {
-    @apply text-xl font-semibold leading-7 text-slate-900;
+    @apply text-xl font-semibold leading-7 text-slate-900 dark:text-slate-100;
     overflow-wrap: anywhere;
   }
   .journey-subheading {
-    @apply text-base font-semibold leading-6 text-slate-900;
+    @apply text-base font-semibold leading-6 text-slate-900 dark:text-slate-100;
     overflow-wrap: anywhere;
   }
   .journey-copy {
-    @apply text-sm leading-6 text-slate-600;
+    @apply text-sm leading-6 text-slate-600 dark:text-slate-400;
     overflow-wrap: anywhere;
   }
   .journey-label {
-    @apply mb-1.5 block text-sm font-semibold leading-5 text-slate-700;
+    @apply mb-1.5 block text-sm font-semibold leading-5 text-slate-700 dark:text-slate-300;
   }
   .journey-metric-label {
-    @apply min-h-11 text-xs font-semibold uppercase leading-5 tracking-wide text-slate-600;
+    @apply min-h-11 text-xs font-semibold uppercase leading-5 tracking-wide text-slate-600 dark:text-slate-400;
   }
   .journey-panel {
     @apply p-5 sm:p-6;
@@ -224,39 +230,39 @@ body {
     @apply border-transparent bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800 active:scale-[0.98];
   }
   .journey-btn-secondary {
-    @apply border-slate-500 bg-white text-slate-700 hover:bg-slate-50 active:bg-slate-100 active:border-slate-600 active:scale-[0.98];
+    @apply border-slate-500 bg-white text-slate-700 hover:bg-slate-50 active:bg-slate-100 active:border-slate-600 active:scale-[0.98] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:active:bg-slate-700;
   }
   .journey-btn-quiet {
-    @apply border-transparent bg-transparent px-2 text-brand-700 underline underline-offset-4 hover:bg-brand-50 hover:text-brand-800 active:bg-brand-100/70;
+    @apply border-transparent bg-transparent px-2 text-brand-700 underline underline-offset-4 hover:bg-brand-50 hover:text-brand-800 active:bg-brand-100/70 dark:text-brand-400 dark:hover:bg-brand-950/50 dark:hover:text-brand-300;
   }
   .journey-btn-danger {
-    @apply border-rose-600 bg-white text-rose-700 hover:bg-rose-50 active:bg-rose-100 active:scale-[0.98];
+    @apply border-rose-600 bg-white text-rose-700 hover:bg-rose-50 active:bg-rose-100 active:scale-[0.98] dark:border-rose-500 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/40;
   }
   .journey-tab {
-    @apply justify-center whitespace-nowrap border border-transparent px-3 py-2 text-sm font-medium leading-5 text-slate-600 hover:bg-slate-100;
+    @apply justify-center whitespace-nowrap border border-transparent px-3 py-2 text-sm font-medium leading-5 text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200;
   }
   .journey-tab[aria-selected='true'],
   .journey-tab[aria-pressed='true'],
   .journey-tab[aria-current='step'] {
-    @apply border-brand-600 bg-brand-50 font-semibold text-brand-800;
+    @apply border-brand-600 bg-brand-50 font-semibold text-brand-800 dark:border-brand-500 dark:bg-brand-950/60 dark:text-brand-300;
   }
   .journey-disclosure {
-    @apply w-full justify-start px-2 py-1 text-left hover:bg-slate-50;
+    @apply w-full justify-start px-2 py-1 text-left hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800;
   }
   .journey-input {
-    @apply min-h-11 w-full rounded-xl border border-slate-500 bg-white px-4 py-2 text-base leading-6 text-slate-900 placeholder-slate-500 transition-colors focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 disabled:cursor-wait disabled:bg-slate-50 disabled:text-slate-600 motion-reduce:transition-none;
+    @apply min-h-11 w-full rounded-xl border border-slate-500 bg-white px-4 py-2 text-base leading-6 text-slate-900 placeholder-slate-500 transition-colors focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 disabled:cursor-wait disabled:bg-slate-50 disabled:text-slate-600 motion-reduce:transition-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-400;
   }
   .journey-input[aria-invalid='true'] {
     @apply border-rose-600;
   }
   .journey-upload {
-    @apply flex min-h-28 w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-500 bg-slate-50 px-6 py-6 text-center transition-colors hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:cursor-wait motion-reduce:transition-none;
+    @apply flex min-h-28 w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-500 bg-slate-50 px-6 py-6 text-center transition-colors hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:cursor-wait motion-reduce:transition-none dark:border-slate-600 dark:bg-slate-900/60 dark:hover:border-brand-400;
   }
   .journey-upload[data-drag-over='true'] {
-    @apply border-brand-600 bg-brand-50;
+    @apply border-brand-600 bg-brand-50 dark:border-brand-500 dark:bg-brand-950/50;
   }
   .journey-upload[aria-invalid='true'] {
-    @apply border-rose-600 bg-rose-50;
+    @apply border-rose-600 bg-rose-50 dark:border-rose-500 dark:bg-rose-950/40;
   }
   .journey-focus-target {
     @apply focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2;

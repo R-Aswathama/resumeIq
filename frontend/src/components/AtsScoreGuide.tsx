@@ -169,10 +169,10 @@ export default function AtsScoreGuide({ score }: { score: number }) {
           </button>
         </div>
         <div className="mt-1 flex flex-wrap items-end gap-2">
-          <span className="text-2xl font-bold tabular-nums text-slate-900">{normalized}%</span>
+          <span className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white">{normalized}%</span>
           <AtsScoreBadge score={normalized} />
         </div>
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">
           <div
             className={`h-full rounded-full ${normalized >= 75 ? 'bg-emerald-500' : normalized >= 60 ? 'bg-amber-500' : 'bg-rose-500'}`}
             style={{ width: `${normalized}%` }}
@@ -192,9 +192,9 @@ export default function AtsScoreGuide({ score }: { score: number }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="ats-guide-title"
-            className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:max-w-2xl sm:rounded-2xl"
+            className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl sm:max-w-2xl sm:rounded-2xl"
           >
-            <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
+            <header className="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 px-5 py-4 sm:px-6">
               <div>
                 <h2 id="ats-guide-title" className="journey-heading">How ATS alignment works</h2>
                 <p className="journey-copy mt-1">Understand your range, what TryResumeIQ measures, and what to do next.</p>
@@ -212,12 +212,12 @@ export default function AtsScoreGuide({ score }: { score: number }) {
 
             <div className="min-h-0 overflow-y-auto px-5 py-5 sm:px-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <p className="max-w-xl text-sm leading-6 text-slate-600">
-                  <span className="font-medium text-slate-800">{current.meaning}</span>{' '}
+                <p className="max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-400">
+                  <span className="font-medium text-slate-800 dark:text-slate-200">{current.meaning}</span>{' '}
                   {current.description}
                 </p>
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-slate-900">{normalized}/100</span>
+                  <span className="text-sm font-semibold text-slate-900 dark:text-white">{normalized}/100</span>
                   <AtsScoreBadge score={normalized} />
                 </div>
               </div>
@@ -236,7 +236,7 @@ export default function AtsScoreGuide({ score }: { score: number }) {
                       ref={active ? activeBandRef : undefined}
                       role="listitem"
                       aria-current={active ? 'true' : undefined}
-                      className={`min-w-32 shrink-0 border px-3 py-2 sm:min-w-0 ${active ? band.activeClass : 'border-slate-200 bg-slate-50 text-slate-500'}`}
+                      className={`min-w-32 shrink-0 border px-3 py-2 sm:min-w-0 ${active ? band.activeClass : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'}`}
                     >
                       <div className="text-xs font-semibold">{band.min}–{band.max}</div>
                       <div className="mt-0.5 text-xs">{band.label}</div>
@@ -245,57 +245,57 @@ export default function AtsScoreGuide({ score }: { score: number }) {
                 })}
               </div>
 
-              <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
-                <span className="font-semibold text-slate-900">What to do next: </span>
+              <div className="mt-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-4 py-3 text-sm leading-6 text-slate-700 dark:text-slate-300">
+                <span className="font-semibold text-slate-900 dark:text-white">What to do next: </span>
                 {current.nextStep}
               </div>
 
-              <div className="mt-5 grid gap-5 text-sm leading-6 text-slate-600 md:grid-cols-2">
+              <div className="mt-5 grid gap-5 text-sm leading-6 text-slate-600 dark:text-slate-400 md:grid-cols-2">
                 <div>
-                  <h3 className="font-semibold text-slate-900">What this number measures</h3>
+                  <h3 className="font-semibold text-slate-900 dark:text-white">What this number measures</h3>
                   <p className="mt-1">
                     How well your resume text lines up for automated screening against this job: clear sections and contact
                     info, skills and keywords from the job description, scannable bullets, and specific evidence. The separate
-                    <span className="font-medium text-slate-800"> resume score</span> is broader writing quality — not the same thing.
+                    <span className="font-medium text-slate-800 dark:text-slate-200"> resume score</span> is broader writing quality — not the same thing.
                   </p>
                 </div>
                 <div>
-                  <h3 className="font-semibold text-slate-900">What it cannot inspect</h3>
+                  <h3 className="font-semibold text-slate-900 dark:text-white">What it cannot inspect</h3>
                   <p className="mt-1">
                     We only see extracted text, so we cannot fully audit columns, graphics, headers/footers, or scanned PDFs —
                     or how one employer&apos;s ATS ranks you.
                   </p>
                 </div>
                 <p>
-                  <span className="font-semibold text-slate-700">Early-career evidence: </span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">Early-career evidence: </span>
                   Internships, projects, coursework, research, and extracurricular outcomes all count when they are relevant and specific.
                 </p>
                 <p>
-                  <span className="font-semibold text-slate-700">Fix order that works: </span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">Fix order that works: </span>
                   Standard headings and contact details → job-specific keywords you can honestly claim → quantified, outcome-focused bullets.
                 </p>
               </div>
 
-              <div className="mt-5 border-l-2 border-brand-300 bg-brand-50/60 px-4 py-3">
-                <h3 className="font-semibold text-slate-900">Reduce layout risk with Resume Builder</h3>
-                <p className="mt-1 text-sm leading-6 text-slate-600">
+              <div className="mt-5 border-l-2 border-brand-300 dark:border-brand-700 bg-brand-50/60 dark:bg-brand-950/40 px-4 py-3">
+                <h3 className="font-semibold text-slate-900 dark:text-white">Reduce layout risk with Resume Builder</h3>
+                <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">
                   TryResumeIQ&apos;s fixed template uses a conventional single-column structure, standard section headings,
                   consistent contact placement, and an exact one- or two-page PDF preview. This reduces common formatting
                   risks, but no template can guarantee how every employer&apos;s ATS will parse a resume.
                 </p>
-                <Link to="/resume-editor" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:text-brand-800">
+                <Link to="/resume-editor" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300">
                   Use the controlled template <span className="ml-1" aria-hidden="true">→</span>
                 </Link>
               </div>
 
-              <p className="mt-5 border-l-2 border-slate-300 pl-3 text-xs leading-5 text-slate-500" role="note">
+              <p className="mt-5 border-l-2 border-slate-300 dark:border-slate-700 pl-3 text-xs leading-5 text-slate-500 dark:text-slate-400" role="note">
                 These ranges are TryResumeIQ guidance, not employer cutoffs. Different checkers weigh factors differently —
                 treat repeated feedback as the signal, not a perfect score. No ATS number guarantees an interview.
               </p>
             </div>
 
-            <footer className="flex justify-end border-t border-slate-200 px-5 py-3 sm:px-6">
-              <button type="button" onClick={closeGuide} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <footer className="flex justify-end border-t border-slate-200 dark:border-slate-800 px-5 py-3 sm:px-6">
+              <button type="button" onClick={closeGuide} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                 Close
               </button>
             </footer>

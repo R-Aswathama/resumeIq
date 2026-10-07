@@ -196,38 +196,38 @@ export default function AnalyzeForm() {
             aria-invalid={Boolean(fileError)}
             aria-describedby={uploadDescription}
             data-drag-over={dragOver}
-            className={`journey-upload group relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed py-4 px-4 transition-all duration-300 ${dragOver ? 'border-brand-500 bg-brand-50/50 scale-[1.02] shadow-lg shadow-brand-500/10' : fileError ? 'border-rose-400 bg-rose-50' : 'border-slate-300 hover:border-brand-400 hover:bg-slate-50/50'}`}
+            className={`journey-upload group relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed py-4 px-4 transition-all duration-300 ${dragOver ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/40 scale-[1.02] shadow-lg shadow-brand-500/10' : fileError ? 'border-rose-400 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40' : 'border-slate-300 dark:border-slate-700 hover:border-brand-400 dark:hover:border-brand-500 hover:bg-slate-50/50 dark:hover:bg-slate-800/50'}`}
           >
             {file ? (
-              <div id="resume-selected-file" className="w-full min-w-0 text-slate-800 relative z-10 flex flex-col items-center text-center">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 mb-1.5 group-hover:scale-110 transition-transform duration-300 shadow-sm">
-                  <FileText className="h-5 w-5 text-brand-600" aria-hidden="true" />
+              <div id="resume-selected-file" className="w-full min-w-0 text-slate-800 dark:text-slate-200 relative z-10 flex flex-col items-center text-center">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-900/60 mb-1.5 group-hover:scale-110 transition-transform duration-300 shadow-sm">
+                  <FileText className="h-5 w-5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
                 </div>
-                <div className="text-sm font-bold text-slate-900">{file.name}</div>
-                <div className="mt-0.5 text-xs text-slate-500 font-medium">
+                <div className="text-sm font-bold text-slate-900 dark:text-white">{file.name}</div>
+                <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
                   {file.size < 1024 ? `${file.size} bytes` : `${Math.ceil(file.size / 1024)} KB`} · File selected
                 </div>
-                <div className="mt-2 inline-flex items-center text-[10px] font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded-full group-hover:bg-brand-100 transition-colors">Replace</div>
+                <div className="mt-2 inline-flex items-center text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60 px-2.5 py-0.5 rounded-full group-hover:bg-brand-100 dark:group-hover:bg-brand-900/60 transition-colors">Replace</div>
               </div>
             ) : (
               <div className="relative z-10 flex flex-col items-center text-center">
-                <div className={`flex h-8 w-8 items-center justify-center rounded-full mb-1.5 transition-all duration-300 shadow-sm ${dragOver ? 'bg-brand-600 text-white scale-110 shadow-brand-500/30' : 'bg-slate-100 text-slate-500 group-hover:bg-brand-50 group-hover:text-brand-600'}`}>
+                <div className={`flex h-8 w-8 items-center justify-center rounded-full mb-1.5 transition-all duration-300 shadow-sm ${dragOver ? 'bg-brand-600 text-white scale-110 shadow-brand-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-brand-50 dark:group-hover:bg-brand-950/60 group-hover:text-brand-600 dark:group-hover:text-brand-400'}`}>
                   <Upload className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <div className="mt-1 text-sm font-medium text-slate-700">
-                  <span className="text-brand-600 font-semibold group-hover:underline decoration-brand-300 underline-offset-4 transition-all">Click to browse</span> or drag and drop
+                <div className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+                  <span className="text-brand-600 dark:text-brand-400 font-semibold group-hover:underline decoration-brand-300 dark:decoration-brand-600 underline-offset-4 transition-all">Click to browse</span> or drag and drop
                 </div>
               </div>
             )}
           </button>
           <p id="resume-upload-help" className="journey-copy mt-2">PDF, DOCX, TXT, or MD · up to 10 MB</p>
-          {fileError && <p id="resume-upload-error" role="alert" className="journey-copy mt-2 text-rose-700">{fileError}</p>}
+          {fileError && <p id="resume-upload-error" role="alert" className="journey-copy mt-2 text-rose-700 dark:text-rose-400">{fileError}</p>}
         </div>
 
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <label htmlFor={jdMode === 'text' ? 'job-description-text' : 'job-description-url'} className="journey-label mb-0">Job description</label>
-            <div className="inline-flex max-w-full flex-wrap rounded-2xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Job description input method">
+            <div className="inline-flex max-w-full flex-wrap rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 p-0.5" role="group" aria-label="Job description input method">
               <button
                 type="button"
                 onClick={() => changeJdMode('text')}
@@ -251,7 +251,7 @@ export default function AnalyzeForm() {
               <textarea
                 id="job-description-text"
                 ref={jdTextRef}
-                className="journey-input min-h-[80px] resize-y w-full rounded-2xl border-2 border-slate-200 bg-white/50 px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 transition-all duration-300 text-sm"
+                className="journey-input min-h-[80px] resize-y w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 px-3 py-2 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-brand-500/10 transition-all duration-300 text-sm"
                 placeholder="Paste the full job description here…"
                 value={jdText}
                 aria-describedby={jdTouched && jdError ? 'job-description-help job-description-error' : 'job-description-help'}
@@ -268,7 +268,7 @@ export default function AnalyzeForm() {
                 ref={jdUrlRef}
                 type="url"
                 inputMode="url"
-                className="journey-input w-full rounded-xl border-2 border-slate-200 bg-white/50 px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 transition-all duration-300 text-sm"
+                className="journey-input w-full rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 px-3 py-2 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-brand-500/10 transition-all duration-300 text-sm"
                 placeholder="https://careers.company.com/job/12345"
                 value={jdUrl}
                 aria-describedby={jdTouched && jdError ? 'job-description-help job-description-error' : 'job-description-help'}
@@ -284,16 +284,16 @@ export default function AnalyzeForm() {
               ? 'Include the responsibilities and requirements, not just the job title.'
               : 'Use a public job posting. If the link cannot be read, switch to Paste text.'}
           </p>
-          {jdTouched && jdError && <p id="job-description-error" role="alert" className="journey-copy mt-2 text-rose-700">{jdError}</p>}
+          {jdTouched && jdError && <p id="job-description-error" role="alert" className="journey-copy mt-2 text-rose-700 dark:text-rose-400">{jdError}</p>}
         </div>
       </fieldset>
 
-      <div id="analysis-status" role="status" aria-label="Analysis progress" aria-live="polite" aria-atomic="true" className={loading ? 'flex gap-3 rounded-xl border border-brand-300 bg-brand-50 p-4' : 'sr-only'}>
+      <div id="analysis-status" role="status" aria-label="Analysis progress" aria-live="polite" aria-atomic="true" className={loading ? 'flex gap-3 rounded-xl border border-brand-300 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 p-4' : 'sr-only'}>
         {loading && (
           <>
-            <LoaderCircle className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-brand-600 motion-reduce:animate-none" aria-hidden="true" />
+            <LoaderCircle className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
             <div>
-              <p className="journey-subheading text-brand-700">{longWait ? 'Still waiting for your report' : 'Preparing your readiness review'}</p>
+              <p className="journey-subheading text-brand-700 dark:text-brand-300">{longWait ? 'Still waiting for your report' : 'Preparing your readiness review'}</p>
               <p className="journey-copy mt-1">
                 {longWait
                   ? 'The request is still in progress. Keep this page open; you do not need to submit again.'
@@ -305,14 +305,14 @@ export default function AnalyzeForm() {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700">
+        <div role="alert" className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 px-4 py-3 text-sm leading-6 text-rose-700 dark:text-rose-400">
           <p className="font-medium">{error}</p>
           <p className="mt-1 leading-6">Your resume selection and job description are still here. Review them or try the analysis again.</p>
         </div>
       )}
 
       {!loading && (
-        <p id="analysis-requirements" aria-live="polite" className={`text-sm font-medium transition-colors duration-300 ${canSubmit ? 'text-emerald-600' : 'text-slate-500'}`}>
+        <p id="analysis-requirements" aria-live="polite" className={`text-sm font-medium transition-colors duration-300 ${canSubmit ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`}>
           {requirements}
         </p>
       )}

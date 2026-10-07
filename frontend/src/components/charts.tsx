@@ -78,13 +78,13 @@ export function SkillsCoverage({ matched, missing }: { matched: number; missing:
             </PieChart>
           </ResponsiveContainer>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-3xl font-bold text-slate-900">
+            <span className="text-3xl font-bold text-slate-900 dark:text-white">
               {matched}/{total}
             </span>
-            <span className="text-xs text-slate-500">skills matched</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">skills matched</span>
           </div>
         </div>
-        <div className="mt-2 flex items-center justify-center gap-4 text-xs text-slate-500">
+        <div className="mt-2 flex items-center justify-center gap-4 text-xs text-slate-500 dark:text-slate-400">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full" style={{ background: '#10b981' }} /> Matched {matched}
           </span>
@@ -112,35 +112,35 @@ export function MatchClimb({
     : 'no roadmap contributions'
   return (
     <div
-      className="rounded-xl border border-slate-200 bg-slate-50 p-4"
+      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4"
       role="img"
       aria-label={`Projected match: ${rounded(current)} now, ${rounded(projected)} after the roadmap; ${contributions}.`}
     >
       <div aria-hidden="true">
         <div className="mb-2 flex items-center justify-between text-sm">
-          <span className="text-slate-500">
-            Now <span className="font-semibold text-slate-800">{current}%</span>
+          <span className="text-slate-500 dark:text-slate-400">
+            Now <span className="font-semibold text-slate-800 dark:text-slate-200">{current}%</span>
           </span>
-          <span className="text-slate-500">
-            Potential <span className="font-semibold text-emerald-600">{projected}%</span>
+          <span className="text-slate-500 dark:text-slate-400">
+            Potential <span className="font-semibold text-emerald-600 dark:text-emerald-400">{projected}%</span>
           </span>
         </div>
-        <div className="flex h-5 w-full overflow-hidden rounded-full bg-slate-200">
+        <div className="flex h-5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
           <div className="h-full bg-brand-500" style={{ width: `${current}%` }} title={`Current ${current}%`} />
           {roadmap.map((r) => (
             <div
               key={r.skill}
-              className="h-full border-l border-white bg-emerald-500"
+              className="h-full border-l border-white dark:border-slate-800 bg-emerald-500"
               style={{ width: `${r.match_gain}%` }}
               title={`${r.skill} +${r.match_gain}%`}
             />
           ))}
         </div>
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
           {roadmap.map((r) => (
             <span key={r.skill} className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              {r.skill} <span className="text-emerald-600">+{r.match_gain}%</span>
+              {r.skill} <span className="text-emerald-600 dark:text-emerald-400">+{r.match_gain}%</span>
             </span>
           ))}
         </div>
