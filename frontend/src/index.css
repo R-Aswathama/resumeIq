@@ -79,7 +79,7 @@ body {
 
   /* Shared application controls are opt-in; PDF document styling stays separate. */
   .journey-title {
-    @apply text-2xl font-semibold leading-8 tracking-tight text-slate-900 sm:text-3xl;
+    @apply text-2xl font-semibold leading-8 tracking-tight text-slate-900 dark:text-white sm:text-3xl;
     overflow-wrap: anywhere;
   }
   .marketing-page {
@@ -89,17 +89,17 @@ body {
     @apply grid items-center gap-10 py-3 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:py-8;
   }
   .marketing-eyebrow {
-    @apply text-xs font-semibold uppercase leading-5 tracking-widest text-brand-700;
+    @apply text-xs font-semibold uppercase leading-5 tracking-widest text-brand-700 dark:text-brand-400;
   }
   .marketing-title {
-    @apply mt-4 text-4xl font-bold leading-[1.12] tracking-tight text-slate-900 sm:text-5xl lg:text-[3.4rem];
+    @apply mt-4 text-4xl font-bold leading-[1.12] tracking-tight text-slate-900 dark:text-white sm:text-5xl lg:text-[3.4rem];
     overflow-wrap: anywhere;
   }
   .marketing-title > span {
-    @apply text-brand-600;
+    @apply text-brand-600 dark:text-brand-400;
   }
   .marketing-heading {
-    @apply mt-3 text-2xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-3xl;
+    @apply mt-3 text-2xl font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-3xl;
   }
   .marketing-section {
     @apply scroll-mt-24;
@@ -334,7 +334,7 @@ body {
     container-type: inline-size;
   }
   .editor-view-switch {
-    @apply flex gap-1 rounded-2xl border border-slate-200 bg-white p-1;
+    @apply flex gap-1 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1;
   }
   .editor-layout {
     @apply grid min-w-0 gap-5;
