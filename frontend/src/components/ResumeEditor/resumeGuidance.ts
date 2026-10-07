@@ -40,7 +40,9 @@ export function getResumeSectionGuidance(
     (addition) => addition.section.trim().toLowerCase() === sectionName,
   )
   const bulletImprovements = (guidance?.bullet_improvements ?? []).filter(
-    (improvement) => sectionText.has(normalizeEvidence(improvement.original)),
+    (improvement) =>
+      sectionText.has(normalizeEvidence(improvement.original)) ||
+      sectionText.has(normalizeEvidence(improvement.improved)),
   )
   const missingSkills = section === 'skills' ? guidance?.missing_skills ?? [] : []
   const missingProjects = section === 'projects' ? guidance?.missing_projects ?? [] : []
@@ -55,7 +57,10 @@ export function getResumeSectionGuidance(
       if (!additions.some((addition) => addition.add === fix.add)) additions.push(fix)
     }
     for (const improvement of review.bullet_improvements ?? []) {
-      if (!sectionText.has(normalizeEvidence(improvement.original))) continue
+      if (
+        !sectionText.has(normalizeEvidence(improvement.original)) &&
+        !sectionText.has(normalizeEvidence(improvement.improved))
+      ) continue
       if (!bulletImprovements.some((existing) => existing.original === improvement.original && existing.improved === improvement.improved)) {
         bulletImprovements.push(improvement)
       }

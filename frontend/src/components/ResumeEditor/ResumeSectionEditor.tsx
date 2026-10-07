@@ -1,9 +1,20 @@
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Bold, Copy, Lightbulb, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bold, Check, Copy, Lightbulb, Plus, Sparkles, Trash2 } from 'lucide-react'
 import type { BuiltInEditorTab } from './types'
-import type { StructuredResume, StructuredResumeBullet, AnalysisResult, ResumeReview } from '../../types'
-import { normalizeResumeUrl } from './resumeDraft'
-import { getResumeSectionGuidance } from './resumeGuidance'
+import type {
+  StructuredResume,
+  StructuredResumeBullet,
+  AnalysisResult,
+  ResumeReview,
+  ResumeAddition,
+  BulletImprovement,
+} from '../../types'
+import {
+  normalizeResumeUrl,
+  applyBulletImprovementToResume,
+  applyAdditionToResume,
+} from './resumeDraft'
+import { getResumeSectionGuidance, normalizeEvidence } from './resumeGuidance'
 import SuggestionQualityNotice from '../SuggestionQualityNotice'
 
 export interface HighlightTarget {
@@ -48,6 +59,8 @@ export default function ResumeSectionEditor({
   highlightTarget,
   onClearHighlight,
 }: ResumeSectionEditorProps) {
+  const [appliedKeys, setAppliedKeys] = useState<Set<string>>(() => new Set())
+
   useEffect(() => {
     if (!highlightTarget) return
 
@@ -94,7 +107,13 @@ export default function ResumeSectionEditor({
   const suggestionPanel = sectionGuidance.count > 0 ? (
     <div className="grid gap-3">
       <SuggestionQualityNotice quality={guidance?.suggestion_quality} />
-      <SectionSuggestions {...sectionGuidance} />
+      <SectionSuggestions
+        {...sectionGuidance}
+        document={document}
+        onChange={onChange}
+        appliedKeys={appliedKeys}
+        setAppliedKeys={setAppliedKeys}
+      />
     </div>
   ) : null
   
@@ -415,8 +434,102 @@ export default function ResumeSectionEditor({
   )
 }
 
-function SectionSuggestions({ additions, bulletImprovements, missingSkills, missingProjects, placementSuggestions, count }: ReturnType<typeof getResumeSectionGuidance>) {
+interface SectionSuggestionsProps extends ReturnType<typeof getResumeSectionGuidance> {
+  document: StructuredResume
+  onChange: (document: StructuredResume) => void
+  appliedKeys: Set<string>
+  setAppliedKeys: React.Dispatch<React.SetStateAction<Set<string>>>
+}
+
+function documentHasBullet(doc: StructuredResume, text: string): boolean {
+  const norm = normalizeEvidence(text)
+  return (
+    doc.experience.some((e) => e.bullets.some((b) => normalizeEvidence(b.text) === norm)) ||
+    doc.projects.some((p) => p.bullets.some((b) => normalizeEvidence(b.text) === norm)) ||
+    doc.education.some((ed) => ed.details.some((d) => normalizeEvidence(d.text) === norm)) ||
+    doc.achievements.some((a) => normalizeEvidence(a.text) === norm)
+  )
+}
+
+function SectionSuggestions({
+  additions,
+  bulletImprovements,
+  missingSkills,
+  missingProjects,
+  placementSuggestions,
+  count,
+  document,
+  onChange,
+  appliedKeys,
+  setAppliedKeys,
+}: SectionSuggestionsProps) {
   const [open, setOpen] = useState(true)
+
+  function highlightElement(selector: string) {
+    window.setTimeout(() => {
+      const el = window.document.querySelector(selector)
+      if (el) {
+        el.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+        el.classList.add(
+          'ring-2',
+          'ring-emerald-500',
+          'shadow-md',
+          'shadow-emerald-500/20',
+          'bg-emerald-50/60',
+          'dark:bg-emerald-950/40',
+        )
+        window.setTimeout(() => {
+          el.classList.remove(
+            'ring-2',
+            'ring-emerald-500',
+            'shadow-md',
+            'shadow-emerald-500/20',
+            'bg-emerald-50/60',
+            'dark:bg-emerald-950/40',
+          )
+        }, 3000)
+      }
+    }, 100)
+  }
+
+  function handleApplyBullet(bullet: BulletImprovement, key: string) {
+    if (appliedKeys.has(key)) return
+    const result = applyBulletImprovementToResume(document, bullet)
+    onChange(result.updated)
+    setAppliedKeys((prev: Set<string>) => new Set(prev).add(key))
+    if (result.bulletId) {
+      highlightElement(`[data-bullet-id="${result.bulletId}"]`)
+    }
+  }
+
+  function handleApplyAddition(addition: ResumeAddition, key: string) {
+    if (appliedKeys.has(key)) return
+    const result = applyAdditionToResume(document, addition)
+    onChange(result.updated)
+    setAppliedKeys((prev: Set<string>) => new Set(prev).add(key))
+    if (result.bulletId) {
+      highlightElement(`[data-bullet-id="${result.bulletId}"]`)
+    } else if (result.section) {
+      highlightElement(`[data-section="${result.section}"]`)
+    }
+  }
+
+  function handleAddMissingSkill(skill: string, key: string) {
+    if (appliedKeys.has(key)) return
+    const addition: ResumeAddition = {
+      section: 'skills',
+      add: skill,
+      reason: 'Suggested skill for target role.',
+    }
+    const result = applyAdditionToResume(document, addition)
+    onChange(result.updated)
+    setAppliedKeys((prev: Set<string>) => new Set(prev).add(key))
+    if (result.bulletId) {
+      highlightElement(`[data-bullet-id="${result.bulletId}"]`)
+    } else {
+      highlightElement(`[data-section="skills"]`)
+    }
+  }
 
   return (
     <details className="rounded-lg border border-amber-200 bg-amber-50 p-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
@@ -426,7 +539,7 @@ function SectionSuggestions({ additions, bulletImprovements, missingSkills, miss
         <span className="inline-flex items-center gap-2"><Lightbulb className="h-4 w-4" aria-hidden="true" /> {count} suggestion{count === 1 ? '' : 's'} for this section</span>
       </summary>
       <div className="mt-3 space-y-3 border-t border-amber-200 pt-3">
-        <p className="text-xs leading-5 text-amber-800">Review these ideas, then edit the fields below only when the details are accurate.</p>
+        <p className="text-xs leading-5 text-amber-800">Review these ideas, then apply or edit below when the details are accurate.</p>
         {placementSuggestions.map((suggestion, idx) => (
           <div key={`placement-${idx}`} className="rounded-md border border-amber-300 bg-white/70 p-3 text-sm">
             <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Bring here from {suggestion.source_section}</p>
@@ -436,29 +549,105 @@ function SectionSuggestions({ additions, bulletImprovements, missingSkills, miss
             <p className="mt-2 text-xs text-amber-700">Remove the original from {suggestion.source_section} only after you have recreated it here.</p>
           </div>
         ))}
-        {additions.map((suggestion, idx) => (
-          <div key={idx} className="text-sm">
-            <p className="font-medium text-amber-900">{suggestion.add}</p>
-            <p className="mt-1 text-amber-800">{suggestion.reason}</p>
-          </div>
-        ))}
-        {bulletImprovements.map((improvement) => (
-          <div key={`${improvement.original}-${improvement.improved}`} className="border-t border-amber-200 pt-3 text-sm">
-            <p className="text-xs font-semibold uppercase text-amber-800">Suggested bullet rewrite</p>
-            <p className="mt-2 text-amber-800 line-through decoration-rose-400">{improvement.original}</p>
-            <p className="mt-2 font-medium text-amber-950">{improvement.improved}</p>
-            {improvement.reason && <p className="mt-1 text-amber-800">{improvement.reason}</p>}
-          </div>
-        ))}
+        {additions.map((suggestion) => {
+          const key = `addition-${suggestion.section}-${suggestion.add}`
+          const isApplied = appliedKeys.has(key)
+          return (
+            <div key={key} className="rounded-md border border-amber-300/70 bg-white/70 p-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-medium text-amber-900">{suggestion.add}</p>
+                <button
+                  type="button"
+                  onClick={() => handleApplyAddition(suggestion, key)}
+                  disabled={isApplied}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all shadow-sm ${
+                    isApplied
+                      ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-default'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20 active:scale-95'
+                  }`}
+                >
+                  {isApplied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      Applied
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      Apply
+                    </>
+                  )}
+                </button>
+              </div>
+              {suggestion.reason && <p className="mt-1 text-amber-800">{suggestion.reason}</p>}
+            </div>
+          )
+        })}
+        {bulletImprovements.map((improvement) => {
+          const key = `bullet-${improvement.original}-${improvement.improved}`
+          const isApplied =
+            appliedKeys.has(key) ||
+            (documentHasBullet(document, improvement.improved) && !documentHasBullet(document, improvement.original))
+          return (
+            <div key={key} className="border-t border-amber-200 pt-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase text-amber-800">Suggested bullet rewrite</p>
+                <button
+                  type="button"
+                  onClick={() => handleApplyBullet(improvement, key)}
+                  disabled={isApplied}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all shadow-sm ${
+                    isApplied
+                      ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-default'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20 active:scale-95'
+                  }`}
+                >
+                  {isApplied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      Applied
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      Apply
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="mt-2 text-amber-800 line-through decoration-rose-400">{improvement.original}</p>
+              <p className="mt-2 font-medium text-amber-950">{improvement.improved}</p>
+              {improvement.reason && <p className="mt-1 text-amber-800">{improvement.reason}</p>}
+            </div>
+          )
+        })}
         {missingSkills.length > 0 && (
           <div>
             <p className="font-medium text-amber-900">Skills to add if truthful:</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {missingSkills.map((skill) => (
-                <span key={skill} className="rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-medium text-amber-900">
-                  {skill}
-                </span>
-              ))}
+              {missingSkills.map((skill) => {
+                const key = `skill-${skill}`
+                const isApplied =
+                  appliedKeys.has(key) ||
+                  document.skills.some((g) => g.skills.some((s) => s.trim().toLowerCase() === skill.trim().toLowerCase()))
+                return (
+                  <button
+                    key={skill}
+                    type="button"
+                    onClick={() => handleAddMissingSkill(skill, key)}
+                    disabled={isApplied}
+                    title={isApplied ? `${skill} added to skills` : `Click to add ${skill} to skills`}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-all ${
+                      isApplied
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 cursor-default'
+                        : 'border-amber-300 bg-white text-amber-900 hover:border-emerald-500 hover:bg-emerald-50/50 hover:text-emerald-900 active:scale-95'
+                    }`}
+                  >
+                    {isApplied ? <Check className="h-3 w-3" aria-hidden="true" /> : <Plus className="h-3 w-3" aria-hidden="true" />}
+                    {skill}
+                  </button>
+                )
+              })}
             </div>
           </div>
         )}

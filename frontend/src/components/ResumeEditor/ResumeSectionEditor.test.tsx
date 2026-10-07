@@ -81,3 +81,99 @@ describe('ResumeSectionEditor comma-separated fields', () => {
     expect(screen.getByLabelText('Skills')).toBeEnabled()
   })
 })
+
+describe('ResumeSectionEditor 1-click in-editor suggestions', () => {
+  it('applies bullet improvement rewrite directly in the editor', () => {
+    function customDoc(): StructuredResume {
+      const doc = baseDocument()
+      doc.experience = [
+        {
+          id: 'exp-1',
+          title: 'Software Engineer',
+          organization: 'Acme Corp',
+          title_bold: false,
+          bullets: [{ id: 'b-1', text: 'Worked on database queries and caching.' }],
+        },
+      ]
+      return doc
+    }
+
+    function CustomHarness({ guidance }: { guidance: AnalysisResult }) {
+      const [document, setDocument] = useState<StructuredResume>(customDoc)
+      return <ResumeSectionEditor activeTab="experience" document={document} onChange={setDocument} guidance={guidance} flexible />
+    }
+
+    const guidance: AnalysisResult = {
+      resume_score: 80, ats_score: 80, experience_match: 80, overall_match: 80,
+      interview_probability: 70, interview_risk: 'Low', referral_ready: true,
+      referral_recommendation: 'Ready', referral_reason: '',
+      strengths: [], missing_skills: [], missing_projects: [],
+      bullet_improvements: [
+        {
+          original: 'Worked on database queries and caching.',
+          improved: 'Architected Redis caching layer, decreasing p99 latency by 45%.',
+          reason: 'Quantifies performance gains.',
+        },
+      ],
+      resume_additions: [], roadmap: [], interview_questions: [], summary: '',
+    }
+
+    render(<CustomHarness guidance={guidance} />)
+
+    expect(screen.getByText('Suggested bullet rewrite')).toBeInTheDocument()
+    const applyButton = screen.getByRole('button', { name: /Apply/i })
+    fireEvent.click(applyButton)
+
+    // Bullet text in textarea should now be the improved version
+    expect(screen.getByDisplayValue('Architected Redis caching layer, decreasing p99 latency by 45%.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Applied/i })).toBeDisabled()
+  })
+
+  it('applies addition directly in the editor', () => {
+    function CustomHarness({ guidance }: { guidance: AnalysisResult }) {
+      const [document, setDocument] = useState<StructuredResume>(baseDocument)
+      return <ResumeSectionEditor activeTab="summary" document={document} onChange={setDocument} guidance={guidance} flexible />
+    }
+
+    const guidance: AnalysisResult = {
+      resume_score: 80, ats_score: 80, experience_match: 80, overall_match: 80,
+      interview_probability: 70, interview_risk: 'Low', referral_ready: true,
+      referral_recommendation: 'Ready', referral_reason: '',
+      strengths: [], missing_skills: [], missing_projects: [], bullet_improvements: [],
+      resume_additions: [
+        {
+          section: 'Summary',
+          add: 'Specialist in high-throughput backend microservices.',
+          reason: 'Strengthens summary positioning.',
+        },
+      ],
+      roadmap: [], interview_questions: [], summary: '',
+    }
+
+    render(<CustomHarness guidance={guidance} />)
+
+    const applyButton = screen.getByRole('button', { name: /Apply/i })
+    fireEvent.click(applyButton)
+
+    expect(screen.getByDisplayValue('Specialist in high-throughput backend microservices.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Applied/i })).toBeDisabled()
+  })
+
+  it('applies missing skill by clicking skill chip directly in the editor', () => {
+    const guidance: AnalysisResult = {
+      resume_score: 80, ats_score: 80, experience_match: 80, overall_match: 80,
+      interview_probability: 70, interview_risk: 'Low', referral_ready: true,
+      referral_recommendation: 'Ready', referral_reason: '',
+      strengths: [], missing_skills: ['Docker'], missing_projects: [], bullet_improvements: [],
+      resume_additions: [], roadmap: [], interview_questions: [], summary: '',
+    }
+
+    render(<Harness tab="skills" guidance={guidance} />)
+
+    const skillChip = screen.getByRole('button', { name: /Docker/i })
+    fireEvent.click(skillChip)
+
+    expect(screen.getByDisplayValue('Docker')).toBeInTheDocument()
+    expect(skillChip).toBeDisabled()
+  })
+})
