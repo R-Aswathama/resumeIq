@@ -880,30 +880,57 @@ export default function ResumeEditorPage() {
 
   return (
     <div className="editor-workspace flex flex-col min-h-0 h-full gap-3 sm:gap-4">
-      <header className="grid shrink-0 gap-3 border-b border-border-theme pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
+      <header className="grid shrink-0 gap-2 border-b border-border-theme pb-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
             <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="journey-btn-quiet -ml-2">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               {guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
             </Link>
-            <h1 className="journey-title">{draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'}</h1>
-            <p className="journey-copy mt-1">
-              {guestMode
-                ? 'Add your information, review the PDF, then download it.'
-                : standalone
-                  ? 'Add your information, review the PDF, then save or download.'
-                  : 'Review every claim and the PDF before saving or downloading.'}
-            </p>
-            <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`mt-3 inline-flex rounded-full border px-3 py-1 text-sm font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400'}`}>
+            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
+            <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+              {draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'}
+            </h1>
+            <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400'}`}>
               {saveMessage}
             </p>
           </div>
-          <div role="group" aria-label="Save and download" className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-            <button type="button" onClick={() => requireAuthForAction('save', () => { void save() })} disabled={!dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'} className="journey-btn-secondary">
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-slate-100/70 dark:bg-slate-800/70 p-1.5 sm:px-3 sm:py-2">
+          <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">Resume tools</span>
+            {templateGalleryEnabled && editor.presentation && (
+              <ResumeDesignPanel
+                presentation={editor.presentation}
+                stylePanelEnabled={stylePanelEnabled}
+                onSelectLayout={changeTemplate}
+                onChange={changePresentation}
+                canUndo={previousPresentation !== null}
+                onUndo={undoDesignChange}
+                disabled={upgradeStatus === 'upgrading'}
+              />
+            )}
+            <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))} className="journey-btn-quiet no-underline">
+              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {guidance ? 'View ATS guidance' : 'Tailor to a job'}
+            </button>
+            <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('review', () => { setReviewOpen(true); if (!review) void reviewResume() })} className="journey-btn-quiet no-underline">
+              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} Review my resume
+            </button>
+            {status?.cover_letter_available && (
+              <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} title={editor.cover_letter ? 'View your saved cover letter' : undefined} className="journey-btn-quiet no-underline">
+                {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+                {editor.cover_letter && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+                {editor.cover_letter ? 'Saved cover letter' : 'Cover letter'}
+              </button>
+            )}
+          </div>
+
+          <div role="group" aria-label="Save and download" className="flex items-center gap-2">
+            <button type="button" onClick={() => requireAuthForAction('save', () => { void save() })} disabled={!dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'} className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm">
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
             </button>
-            <button type="button" onClick={() => void download()} disabled={downloading || upgradeStatus === 'upgrading'} aria-busy={downloading} className="journey-btn-primary">
+            <button type="button" onClick={() => void download()} disabled={downloading || upgradeStatus === 'upgrading'} aria-busy={downloading} className="journey-btn-primary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm">
               {downloading ? (
                 <>
                   <LoaderCircle className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -914,33 +941,6 @@ export default function ResumeEditorPage() {
               )}
             </button>
           </div>
-        </div>
-        <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-slate-100/70 dark:bg-slate-800/70 px-3 py-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">Resume tools</span>
-          {templateGalleryEnabled && editor.presentation && (
-            <ResumeDesignPanel
-              presentation={editor.presentation}
-              stylePanelEnabled={stylePanelEnabled}
-              onSelectLayout={changeTemplate}
-              onChange={changePresentation}
-              canUndo={previousPresentation !== null}
-              onUndo={undoDesignChange}
-              disabled={upgradeStatus === 'upgrading'}
-            />
-          )}
-          <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))} className="journey-btn-quiet no-underline">
-            {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {guidance ? 'View ATS guidance' : 'Tailor to a job'}
-          </button>
-          <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('review', () => { setReviewOpen(true); if (!review) void reviewResume() })} className="journey-btn-quiet no-underline">
-            {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} Review my resume
-          </button>
-          {status?.cover_letter_available && (
-            <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} title={editor.cover_letter ? 'View your saved cover letter' : undefined} className="journey-btn-quiet no-underline">
-              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-              {editor.cover_letter && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
-              {editor.cover_letter ? 'Saved cover letter' : 'Cover letter'}
-            </button>
-          )}
         </div>
       </header>
 
