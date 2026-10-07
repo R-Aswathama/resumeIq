@@ -20,6 +20,7 @@ import {
   previewGuestResumePdf,
   previewManualResumePdf,
   previewResumePdf,
+  renameManualResume,
   reviewManualResume,
   saveCoverLetter,
   saveManualResume,
@@ -30,6 +31,7 @@ import {
 import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import ResumeReviewModal from '../components/ResumeEditor/ResumeReviewModal'
 import CoverLetterModal from '../components/ResumeEditor/CoverLetterModal'
+import SaveResumeModal from '../components/ResumeEditor/SaveResumeModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
@@ -122,6 +124,8 @@ export default function ResumeEditorPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [saveModalOpen, setSaveModalOpen] = useState(false)
+  const [resumeDisplayName, setResumeDisplayName] = useState('')
   const [upgradeStatus, setUpgradeStatus] = useState<'idle' | 'upgrading'>('idle')
   const [downloaded, setDownloaded] = useState<'current' | 'earlier' | null>(null)
   const [downloading, setDownloading] = useState(false)
@@ -196,6 +200,9 @@ export default function ResumeEditorPage() {
       .then((loaded) => {
         if (!active) return
         setEditor(loaded)
+        if (loaded.display_name) {
+          setResumeDisplayName(loaded.display_name)
+        }
         setCoverLetter(loaded.cover_letter ? { body: loaded.cover_letter } : null)
         if (loaded.document) {
           const synchronized = synchronizeResumeSectionOrder(loaded.document)
@@ -650,6 +657,31 @@ export default function ResumeEditorPage() {
     )
   }
 
+  function handleOpenSaveModal() {
+    if (!draft || !dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading') return
+    const prepared = prepareResumeForSubmission(draft)
+    if (!prepared.document) {
+      showDraftIssue(prepared.issue)
+      return
+    }
+    requireAuthForAction('save', () => {
+      setSaveModalOpen(true)
+    })
+  }
+
+  async function handleConfirmSave(name: string) {
+    const trimmed = name.trim()
+    if (!trimmed) return
+    setResumeDisplayName(trimmed)
+    setSaveModalOpen(false)
+
+    const targetResumeId = editor?.resume_id || (standalone ? id : null)
+    if (targetResumeId) {
+      void Promise.resolve().then(() => renameManualResume(targetResumeId, trimmed)).catch(() => {})
+    }
+    await save()
+  }
+
   async function save() {
     if (!id || !draft || !editor || saveRequest.current) return
     const prepared = prepareResumeForSubmission(draft)
@@ -712,7 +744,7 @@ export default function ResumeEditorPage() {
       const url = URL.createObjectURL(result.blob)
       const anchor = document.createElement('a')
       anchor.href = url
-      anchor.download = result.filename ?? safeLocalFilename(prepared.document.contact.full_name)
+      anchor.download = result.filename ?? safeLocalFilename(resumeDisplayName || prepared.document.contact.full_name)
       anchor.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 0)
       setDownloaded(editRevision.current === revision ? 'current' : 'earlier')
@@ -889,7 +921,7 @@ export default function ResumeEditorPage() {
             </Link>
             <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
             <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
-              {draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'}
+              {resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')}
             </h1>
             <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400'}`}>
               {saveMessage}
@@ -927,7 +959,7 @@ export default function ResumeEditorPage() {
           </div>
 
           <div role="group" aria-label="Save and download" className="flex items-center gap-2">
-            <button type="button" onClick={() => requireAuthForAction('save', () => { void save() })} disabled={!dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'} className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm">
+            <button type="button" onClick={handleOpenSaveModal} disabled={!dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'} className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm">
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
             </button>
             <button type="button" onClick={() => void download()} disabled={downloading || upgradeStatus === 'upgrading'} aria-busy={downloading} className="journey-btn-primary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm">
@@ -980,7 +1012,7 @@ export default function ResumeEditorPage() {
       {downloaded === 'current' && dirty && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           <span>PDF downloaded. Save this version to your account?</span>
-          <button type="button" disabled={saveStatus === 'saving'} onClick={() => requireAuthForAction('save', () => { void save() })} className="journey-btn-quiet">Save this version</button>
+          <button type="button" disabled={saveStatus === 'saving'} onClick={handleOpenSaveModal} className="journey-btn-quiet">Save this version</button>
         </div>
       )}
       {tailoringOpen && (
@@ -1013,6 +1045,13 @@ export default function ResumeEditorPage() {
           onClose={() => setCoverLetterOpen(false)}
         />
       )}
+      <SaveResumeModal
+        isOpen={saveModalOpen}
+        initialName={resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')}
+        saving={saveStatus === 'saving'}
+        onClose={() => setSaveModalOpen(false)}
+        onSave={handleConfirmSave}
+      />
 
       <div className="editor-view-switch shrink-0" role="group" aria-label="Editor view">
         {(['edit', 'preview'] as const).map((view) => (

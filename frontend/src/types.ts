@@ -407,6 +407,7 @@ export interface ResumeEditorDocument {
   proposals: ResumeProposal[]
   decisions: ResumeProposalDecision[]
   cover_letter?: string | null
+  display_name?: string | null
 }
 
 export interface ManualResumeSummary {
