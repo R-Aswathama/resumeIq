@@ -81,14 +81,14 @@ export default function ResumeDesignPanel({
               role="dialog"
               aria-modal="true"
               aria-labelledby="resume-design-dialog-title"
-              className="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border-theme bg-surface p-6 shadow-2xl"
+              className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border-theme bg-surface p-4 sm:p-5 shadow-2xl"
             >
-              <div className="flex items-start justify-between gap-4 border-b border-border-theme pb-4">
+              <div className="flex items-start justify-between gap-4 border-b border-border-theme pb-3">
                 <div>
-                  <h2 id="resume-design-dialog-title" className="text-xl font-bold text-content-primary">
+                  <h2 id="resume-design-dialog-title" className="text-lg font-bold text-content-primary">
                     Resume design & templates
                   </h2>
-                  <p className="mt-1 text-sm text-content-muted">
+                  <p className="mt-0.5 text-xs text-content-muted">
                     {summary} · Changes update the preview in real-time.
                   </p>
                 </div>
@@ -97,24 +97,24 @@ export default function ResumeDesignPanel({
                   onClick={closeSettings}
                   aria-label="Close dialog"
                   title="Close dialog"
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border-theme bg-surface-subtle text-xl text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border-theme bg-surface-subtle text-lg text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors"
                 >
                   ×
                 </button>
               </div>
 
-              <div className="grid gap-5 pt-4">
-                <div className="grid gap-2">
-                  <p className="journey-copy">Changes update the preview. Save to account to keep them.</p>
+              <div className="grid gap-3 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="journey-copy text-xs">Changes update the preview. Save to account to keep them.</p>
                   {onUndo && (
                     <button
                       type="button"
                       disabled={!canUndo}
                       onClick={onUndo}
-                      className="journey-btn-secondary justify-self-start"
+                      className="journey-btn-secondary !min-h-8 !py-1 !px-2.5 text-xs inline-flex items-center gap-1.5"
                       title="Undo the last layout or style change without changing resume text."
                     >
-                      <Undo2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <Undo2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       Undo design change
                     </button>
                   )}
@@ -131,12 +131,12 @@ export default function ResumeDesignPanel({
                     onChange={onChange}
                   />
                 )}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-4">
-                  <p className="journey-copy">Closing this panel does not save or discard changes.</p>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-3 mt-1">
+                  <p className="journey-copy text-xs">Closing this panel does not save or discard changes.</p>
                   <button
                     type="button"
                     onClick={closeSettings}
-                    className="journey-btn-secondary"
+                    className="journey-btn-secondary !min-h-8 !py-1 !px-3 text-xs"
                   >
                     Close
                   </button>
