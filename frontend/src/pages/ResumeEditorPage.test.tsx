@@ -570,6 +570,29 @@ describe('ResumeEditorPage', () => {
       expect(mocks.saveManualResume).not.toHaveBeenCalled()
       expect(mocks.renameManualResume).not.toHaveBeenCalled()
     })
+
+    it('allows rewriting the resume name directly in the header using the rename button', async () => {
+      mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1' }))
+      mocks.renameManualResume.mockResolvedValue({ id: 'resume-1', display_name: 'Custom Header Title', updated_at: '2026-01-01' })
+      renderPage('/resume/resume-1')
+
+      expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+
+      // Click inline Rename button
+      fireEvent.click(screen.getByRole('button', { name: 'Rename resume' }))
+
+      // Input field appears
+      const input = screen.getByLabelText('Resume name')
+      expect(input).toHaveValue("Jane Doe's resume")
+
+      // Type new name and save
+      fireEvent.change(input, { target: { value: 'Custom Header Title' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
+
+      // Heading updates
+      expect(await screen.findByRole('heading', { name: 'Custom Header Title' })).toBeInTheDocument()
+      expect(mocks.renameManualResume).toHaveBeenCalledWith('resume-1', 'Custom Header Title')
+    })
   })
 
   it('shows a downloading state on the button while the PDF renders', async () => {

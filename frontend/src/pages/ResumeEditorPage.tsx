@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, FileText, LoaderCircle, Lock, Upload } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -31,7 +31,6 @@ import {
 import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import ResumeReviewModal from '../components/ResumeEditor/ResumeReviewModal'
 import CoverLetterModal from '../components/ResumeEditor/CoverLetterModal'
-import SaveResumeModal from '../components/ResumeEditor/SaveResumeModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
@@ -126,6 +125,10 @@ export default function ResumeEditorPage() {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [saveModalOpen, setSaveModalOpen] = useState(false)
   const [resumeDisplayName, setResumeDisplayName] = useState('')
+  const [saveModalNameDraft, setSaveModalNameDraft] = useState('')
+  const [saveModalError, setSaveModalError] = useState<string | null>(null)
+  const [inlineRenaming, setInlineRenaming] = useState(false)
+  const [inlineNameDraft, setInlineNameDraft] = useState('')
   const [upgradeStatus, setUpgradeStatus] = useState<'idle' | 'upgrading'>('idle')
   const [downloaded, setDownloaded] = useState<'current' | 'earlier' | null>(null)
   const [downloading, setDownloading] = useState(false)
@@ -479,6 +482,17 @@ export default function ResumeEditorPage() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
+  useEffect(() => {
+    if (!saveModalOpen) return
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape' && saveStatus !== 'saving') {
+        setSaveModalOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [saveModalOpen, saveStatus])
+
   const resumingGuestDraft = guestMode && Boolean(user) && !handoffError && hasPendingEditorHandoff(location.pathname)
   if (authLoading || loading || resumingGuestDraft) {
     return (
@@ -665,13 +679,19 @@ export default function ResumeEditorPage() {
       return
     }
     requireAuthForAction('save', () => {
+      const defaultName = resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')
+      setSaveModalNameDraft(defaultName)
+      setSaveModalError(null)
       setSaveModalOpen(true)
     })
   }
 
   async function handleConfirmSave(name: string) {
     const trimmed = name.trim()
-    if (!trimmed) return
+    if (!trimmed) {
+      setSaveModalError('Please enter a name for your resume.')
+      return
+    }
     setResumeDisplayName(trimmed)
     setSaveModalOpen(false)
 
@@ -681,6 +701,20 @@ export default function ResumeEditorPage() {
     }
     await save()
   }
+
+  async function handleInlineRename(e: React.FormEvent) {
+    e.preventDefault()
+    const trimmed = inlineNameDraft.trim()
+    if (!trimmed) return
+    setResumeDisplayName(trimmed)
+    setInlineRenaming(false)
+    const targetResumeId = editor?.resume_id || (standalone ? id : null)
+    if (targetResumeId) {
+      void Promise.resolve().then(() => renameManualResume(targetResumeId, trimmed)).catch(() => {})
+    }
+  }
+
+
 
   async function save() {
     if (!id || !draft || !editor || saveRequest.current) return
@@ -920,9 +954,46 @@ export default function ResumeEditorPage() {
               {guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
             </Link>
             <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
-            <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
-              {resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')}
-            </h1>
+            {inlineRenaming ? (
+              <form onSubmit={handleInlineRename} className="flex items-center gap-1.5">
+                <label htmlFor="header-resume-name-input" className="sr-only">Resume name</label>
+                <input
+                  id="header-resume-name-input"
+                  type="text"
+                  value={inlineNameDraft}
+                  onChange={(e) => setInlineNameDraft(e.target.value)}
+                  maxLength={120}
+                  autoFocus
+                  className="rounded-md border border-border-theme bg-surface px-2.5 py-1 text-sm font-bold text-content-primary shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                />
+                <button type="submit" className="journey-btn-primary !min-h-8 !py-1 !px-2 text-xs" title="Save name">
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="sr-only">Save name</span>
+                </button>
+                <button type="button" onClick={() => setInlineRenaming(false)} className="journey-btn-secondary !min-h-8 !py-1 !px-2 text-xs" title="Cancel">
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="sr-only">Cancel</span>
+                </button>
+              </form>
+            ) : (
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+                  {resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')}
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInlineNameDraft(resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'))
+                    setInlineRenaming(true)
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
+                  title="Rename resume"
+                  aria-label="Rename resume"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400'}`}>
               {saveMessage}
             </p>
@@ -1045,13 +1116,89 @@ export default function ResumeEditorPage() {
           onClose={() => setCoverLetterOpen(false)}
         />
       )}
-      <SaveResumeModal
-        isOpen={saveModalOpen}
-        initialName={resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')}
-        saving={saveStatus === 'saving'}
-        onClose={() => setSaveModalOpen(false)}
-        onSave={handleConfirmSave}
-      />
+      {saveModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="save-resume-dialog-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && saveStatus !== 'saving') setSaveModalOpen(false)
+          }}
+        >
+          <div className="w-full max-w-md rounded-2xl border border-border-theme bg-surface p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="save-resume-dialog-title" className="text-lg font-bold text-content-primary">
+                  Name your resume
+                </h2>
+                <p className="mt-1 text-xs text-content-muted">
+                  Give this resume a memorable name to easily identify it in your account.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSaveModalOpen(false)}
+                disabled={saveStatus === 'saving'}
+                aria-label="Close modal"
+                className="grid h-8 w-8 place-items-center rounded-lg text-content-muted hover:bg-surface-subtle hover:text-content-primary transition-colors disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void handleConfirmSave(saveModalNameDraft)
+              }}
+              className="mt-4 space-y-4"
+            >
+              <div>
+                <label htmlFor="save-modal-resume-name-input" className="block text-xs font-semibold uppercase tracking-wider text-content-secondary mb-1.5">
+                  Resume name
+                </label>
+                <input
+                  id="save-modal-resume-name-input"
+                  type="text"
+                  value={saveModalNameDraft}
+                  onChange={(e) => {
+                    setSaveModalNameDraft(e.target.value)
+                    if (saveModalError) setSaveModalError(null)
+                  }}
+                  maxLength={120}
+                  disabled={saveStatus === 'saving'}
+                  autoFocus
+                  className="w-full rounded-xl border border-border-theme bg-surface px-3.5 py-2 text-sm text-content-primary shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                />
+                {saveModalError && (
+                  <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400" role="alert">
+                    {saveModalError}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSaveModalOpen(false)}
+                  disabled={saveStatus === 'saving'}
+                  className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saveStatus === 'saving'}
+                  className="journey-btn-primary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm"
+                >
+                  {saveStatus === 'saving' ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <div className="editor-view-switch shrink-0" role="group" aria-label="Editor view">
         {(['edit', 'preview'] as const).map((view) => (
