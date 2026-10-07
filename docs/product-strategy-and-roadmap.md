@@ -254,3 +254,36 @@ gantt
 | **30-Day Retention** | **Cohort Repeat Visit Rate** | > 25% within 30 days | Breaks the "1-and-done" resume builder churn cycle. |
 | **Interview Defense Studio** | **Practice Engagement** | > 35% of report viewers practice ≥ 1 question | Expands value proposition from document creation to interview success. |
 | **Grounded AI Quality** | **Hallucination Rejection Rate** | < 1% reports flagged for invented metrics | Protects candidate honesty and brand reputation. |
+
+---
+
+## 11. Core Feature Polish & Usability Backlog (Immediate Engineering Sprints)
+
+Before launching major new strategic initiatives, the existing core loops (Report, Editor, Parsing) must deliver frictionless usability. The following high-ROI improvements are tracked in the active backlog:
+
+```mermaid
+flowchart LR
+    subgraph S1["Report Experience"]
+        I91["#91: 1-Click Apply to Resume"]
+        I93["#93: Staged Progress Milestones"]
+    end
+    subgraph S2["Editor & Rendering"]
+        I92["#92: Live Page-Count & Auto-Fit"]
+        I94["#94: LaTeX PDF Cache & Debounce"]
+    end
+    subgraph S3["Input & Parsing"]
+        I95["#95: Smart JD URL Fallback"]
+        I96["#96: Canva / Image PDF Recovery"]
+    end
+
+    classDef issue fill:#f1f5f9,stroke:#0284c7,stroke-width:1.5px;
+    class I91,I92,I93,I94,I95,I96 issue;
+```
+
+1. **[Issue #91: 1-Click 'Apply to Resume' Action from Report Suggestions](https://github.com/R-Aswathama/resumeIq/issues/91)**: Eliminates manual copy-pasting by letting users apply bullet rewrites directly to their active draft with one click.
+2. **[Issue #92: Live Page-Count Badge & 'Fit to 1-Page' Spacing Optimizer](https://github.com/R-Aswathama/resumeIq/issues/92)**: Alerts candidates when a resume overflows onto page 2 and provides a 1-click action to compress margins/spacing within acceptable limits.
+3. **[Issue #93: Staged Progress Milestones for Resume Analysis](https://github.com/R-Aswathama/resumeIq/issues/93)**: Replaces the 25-second static spinner with an interactive, animated 4-step checklist to dramatically reduce perceived wait time.
+4. **[Issue #94: LaTeX PDF Compilation Caching (ETag / SHA256) & Debouncing](https://github.com/R-Aswathama/resumeIq/issues/94)**: Adds content hashing and 750ms typing debouncing to prevent redundant LaTeX container compilations.
+5. **[Issue #95: Smart Fallback & Assisted Input when JD URL Extraction Fails](https://github.com/R-Aswathama/resumeIq/issues/95)**: Gracefully switches to text paste with pre-filled company and role slugs when LinkedIn/Workday/SPA links block scraping.
+6. **[Issue #96: Scanned & Image PDF Detection with Visual Guidance / Vision OCR](https://github.com/R-Aswathama/resumeIq/issues/96)**: Prevents hard errors on flattened Canva/Illustrator PDFs by offering visual export instructions and OCR recovery.
+
