@@ -879,8 +879,8 @@ export default function ResumeEditorPage() {
   }
 
   return (
-    <div className="editor-workspace grid min-w-0 gap-5">
-      <header className="grid gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+    <div className="editor-workspace flex flex-col min-h-0 h-full gap-3 sm:gap-4">
+      <header className="grid shrink-0 gap-3 border-b border-border-theme pb-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="journey-btn-quiet -ml-2">
@@ -1003,7 +1003,7 @@ export default function ResumeEditorPage() {
         />
       )}
 
-      <div className="editor-view-switch" role="group" aria-label="Editor view">
+      <div className="editor-view-switch shrink-0" role="group" aria-label="Editor view">
         {(['edit', 'preview'] as const).map((view) => (
           <button key={view} type="button" aria-pressed={mobileView === view} aria-controls={`resume-${view}-pane`} onClick={() => setMobileView(view)} className="journey-tab flex-1">
             {view === 'edit' ? 'Edit resume' : 'PDF preview'}
@@ -1011,7 +1011,7 @@ export default function ResumeEditorPage() {
         ))}
       </div>
 
-      <div data-testid="resume-editor-columns" className="editor-layout">
+      <div data-testid="resume-editor-columns" className="editor-layout flex-1 min-h-0">
         <div id="resume-preview-pane" ref={previewPaneRef} role="group" aria-label="PDF preview pane" tabIndex={-1} data-testid="resume-preview-pane" data-active={mobileView === 'preview'} className="editor-preview-pane journey-focus-target scroll-mt-24 rounded-2xl">
           <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
         </div>
