@@ -7,12 +7,15 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  CheckCircle2,
   Copy,
   Download,
   FileCheck,
   FileText,
+  Lock,
   Mail,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
   Upload,
 } from 'lucide-react'
@@ -301,21 +304,59 @@ export default function CoverLetterPage() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-xl py-16 text-center">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-600">
-          <Mail className="h-7 w-7" />
+      <div className="relative min-h-[calc(100vh-10rem)] flex items-center justify-center px-4 py-8">
+        <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
+          <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-violet-100/35 blur-[120px]" />
+          <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-brand-100/30 blur-[130px]" />
         </div>
-        <h1 className="text-2xl font-bold text-slate-900">Sign in to write a cover letter</h1>
-        <p className="mt-3 text-sm leading-relaxed text-slate-600">
-          We tailor each cover letter to your real experience, skills, and the exact job description you are applying for.
-        </p>
-        <button
-          type="button"
-          className="btn-primary mt-6 px-6 py-2.5"
-          onClick={() => signIn(location.pathname + location.search)}
-        >
-          Continue to sign in
-        </button>
+
+        <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 bg-white/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 backdrop-blur-xl">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-violet-600 border border-violet-100 shadow-sm shadow-violet-500/10">
+            <Mail className="h-7 w-7" aria-hidden="true" />
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 border border-violet-200/60 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-violet-700 mb-3">
+            <Lock className="h-3 w-3 text-violet-500" aria-hidden="true" />
+            AI Cover Letter Studio
+          </span>
+
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Sign in to write a cover letter</h1>
+          <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 max-w-sm mx-auto">
+            We tailor each cover letter to your real experience, skills, and the exact job description you are applying for.
+          </p>
+
+          <div className="mt-6 rounded-2xl border border-slate-100 bg-slate-50/70 p-5 text-left">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Why sign in?</h2>
+            <ul className="mt-3 space-y-2.5">
+              <li className="flex items-start gap-2.5 text-sm text-slate-700">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" aria-hidden="true" />
+                <span className="leading-snug">Generate tailored cover letters for any job link or description.</span>
+              </li>
+              <li className="flex items-start gap-2.5 text-sm text-slate-700">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" aria-hidden="true" />
+                <span className="leading-snug">Ground content directly in your saved resumes or ATS analysis.</span>
+              </li>
+              <li className="flex items-start gap-2.5 text-sm text-slate-700">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" aria-hidden="true" />
+                <span className="leading-snug">Export interview-ready DOCX and copyable text with one click.</span>
+              </li>
+            </ul>
+          </div>
+
+          <button
+            type="button"
+            className="mt-6 w-full min-h-12 rounded-2xl bg-violet-600 hover:bg-violet-700 active:bg-violet-800 text-white font-bold text-sm shadow-md shadow-violet-500/20 hover:shadow-lg hover:shadow-violet-500/30 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+            onClick={() => signIn(location.pathname + location.search)}
+          >
+            <span>Continue to sign in</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400">
+            <ShieldCheck className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+            <span>Private & encrypted career workspace</span>
+          </div>
+        </section>
       </div>
     )
   }

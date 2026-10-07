@@ -36,6 +36,22 @@ describe('LoginPage destination intent', () => {
     expect(mocks.signIn).toHaveBeenCalledWith('/resume/resume-1?tab=preview')
   })
 
+  it('recognizes a cover letter destination', () => {
+    renderPage('/login?next=%2Fcover-letter')
+
+    expect(screen.getByRole('heading', { name: 'Sign in to write a cover letter' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
+    expect(mocks.signIn).toHaveBeenCalledWith('/cover-letter')
+  })
+
+  it('recognizes a reports destination', () => {
+    renderPage('/login?next=%2Freports')
+
+    expect(screen.getByRole('heading', { name: 'Sign in to view your reports' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
+    expect(mocks.signIn).toHaveBeenCalledWith('/reports')
+  })
+
   it('breaks recursive login return paths', () => {
     renderPage('/login?next=%2Flogin%3Fnext%3D%252Freports')
 
