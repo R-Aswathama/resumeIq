@@ -103,13 +103,36 @@ def _excerpt(text: str, needle: str) -> str | None:
 
 
 def _original_source_span(resume_text: str, original: str) -> str | None:
-    """Locate the full original text, allowing source line wrapping and spacing."""
+    """Locate the full original text, allowing source line wrapping, bullet prefixes, and spacing."""
     words = original.split()
     if not words:
         return None
     pattern = r"(?<!\w)" + r"\s+".join(re.escape(word) for word in words) + r"(?!\w)"
     match = re.search(pattern, resume_text, re.IGNORECASE)
-    return match.group(0) if match else None
+    if match:
+        return match.group(0)
+
+    # Clean leading bullet markers/numbering and trailing punctuation from the search query
+    cleaned = re.sub(r"^[\s•*\-–—\u2022\u25cf\u25aa\d.)]+", "", original).strip()
+    cleaned = re.sub(r"[\s.,;:]+$", "", cleaned).strip()
+    cleaned_words = cleaned.split()
+    if cleaned_words and len(cleaned_words) >= 2:
+        pattern = r"(?<!\w)" + r"\s+".join(re.escape(word) for word in cleaned_words) + r"(?!\w)"
+        match = re.search(pattern, resume_text, re.IGNORECASE)
+        if match:
+            return match.group(0)
+
+    # Search lines in resume_text for high token overlap
+    orig_tokens = _tokens(cleaned or original)
+    if len(orig_tokens) >= 3:
+        for raw_line in resume_text.splitlines():
+            line = raw_line.strip()
+            line_cleaned = re.sub(r"^[\s•*\-–—\u2022\u25cf\u25aa\d.)]+", "", line).strip()
+            line_tokens = _tokens(line_cleaned)
+            if line_tokens and len(orig_tokens & line_tokens) / len(orig_tokens) >= 0.85:
+                return line
+
+    return None
 
 
 def _evidence(source: EvidenceSource, locator: str, text: str, needle: str) -> SuggestionEvidence:
@@ -303,7 +326,11 @@ def _deterministic_evaluation(candidate: _Candidate, resume_text: str, jd_text: 
 
     resume_skills = knowledge.extract_skills(resume_text)
     jd_only_skills = knowledge.extract_skills(jd_text) - resume_skills
-    suggested_skills = knowledge.extract_skills(f"{suggestion.text} {suggestion.reason}")
+    suggested_skills = (
+        knowledge.extract_skills(suggestion.text)
+        if suggestion.category == "resume_bullet"
+        else knowledge.extract_skills(f"{suggestion.text} {suggestion.reason}")
+    )
     directs_resume_change = suggestion.category in {"keyword", "resume_bullet", "summary"}
     if directs_resume_change and suggested_skills & jd_only_skills and not _is_conditional(suggestion.text):
         flags.append("unsupported_skill_claim")

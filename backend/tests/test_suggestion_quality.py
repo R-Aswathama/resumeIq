@@ -351,6 +351,62 @@ def test_distinct_source_bullets_are_not_merged_by_boilerplate():
     assert len(result.bullet_improvements) == 2
 
 
+def test_original_bullet_matches_with_bullet_prefix_and_punctuation():
+    source_line = "• Billing Platform Ownership: Owned end-to-end implementation of Free Trial workflows."
+    original = "Billing Platform Ownership: Owned end-to-end implementation of Free Trial workflows"
+    improved = "Billing Platform Ownership: Owned end-to-end implementation of Free Trial workflows for enterprise admins."
+    jd = "Seeking a billing platform engineer to lead free trial workflows."
+    result = _result(summary="", bullet_improvements=[{
+        "original": original,
+        "improved": improved,
+        "reason": "Clarify target user audience.",
+    }])
+
+    quality = _run(result, _Evaluator(), resume=f"Experience\n{source_line}", jd=jd)
+
+    item = quality.suggestions[0]
+    assert item.verification_status == "verified"
+    assert "rewritten_bullet_not_in_resume" not in item.evaluation.flags
+    assert len(result.bullet_improvements) == 1
+
+
+def test_bullet_rewrite_reason_referencing_jd_skill_is_not_rejected():
+    resume = "Experience\n- Developed backend APIs using Python and PostgreSQL."
+    jd = "Role requires Python, PostgreSQL, and Kubernetes deployment experience."
+    original = "Developed backend APIs using Python and PostgreSQL."
+    improved = "Engineered robust backend APIs using Python and PostgreSQL for production workloads."
+    reason = "Strengthens phrasing to demonstrate reliability for Kubernetes and cloud environments."
+    result = _result(summary="", bullet_improvements=[{
+        "original": original,
+        "improved": improved,
+        "reason": reason,
+    }])
+
+    quality = _run(result, _Evaluator(), resume=resume, jd=jd)
+
+    item = quality.suggestions[0]
+    assert item.verification_status == "verified"
+    assert "unsupported_skill_claim" not in item.evaluation.flags
+    assert len(result.bullet_improvements) == 1
+
+
+def test_bullet_rewrite_with_metric_placeholder_is_not_invented_metric():
+    original = "Built a Python API for campus clubs."
+    improved = "Built a Python API for campus clubs, improving response times by [X%]."
+    result = _result(summary="", bullet_improvements=[{
+        "original": original,
+        "improved": improved,
+        "reason": "Guide candidate to insert their verified latency reduction metric.",
+    }])
+
+    quality = _run(result, _Evaluator(), resume=f"Projects\n- {original}")
+
+    item = quality.suggestions[0]
+    assert item.verification_status == "verified"
+    assert "invented_metric" not in item.evaluation.flags
+    assert len(result.bullet_improvements) == 1
+
+
 @pytest.mark.parametrize("group", ["resume_additions", "missing_projects"])
 def test_distinct_requirements_in_free_text_recommendations_are_preserved(group):
     skills = ["Redis", "Kafka", "Kubernetes"]

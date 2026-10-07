@@ -167,7 +167,11 @@ SENIORITY / LEVEL FIT — BE PRACTICAL (this matters most):
   evidence already exists in the target section, and never recommend BOTH an addition and a move for
   the same evidence. Return an empty list when nothing is clearly misplaced; nothing is moved
   automatically.
-- EVERY suggestion (strengths, gaps, roadmap, resume_additions, projects, questions) MUST
+- bullet_improvements: 2-4 high-leverage bullet rewrites targeting weak bullets from the candidate's Experience or Projects:
+  * In "original": quote the EXACT bullet text verbatim from the resume. Do NOT truncate, paraphrase, or edit the original line.
+  * In "improved": rewrite the bullet to lead with a strong action verb, emphasize relevant JD context/outcomes, and clarify business value for this role. Keep the claim truthful to what the candidate demonstrated — NEVER invent numbers, scale, percentages, or unbacked technologies. If suggesting quantification where the exact metric is not in the original text, use a bracketed placeholder like "[X%]" or "[N users]".
+  * In "reason": 1-2 plain sentences explaining WHY this rewrite makes the bullet stronger and more relevant to the target job description.
+- EVERY suggestion (strengths, gaps, roadmap, resume_additions, bullet_improvements, projects, questions) MUST
   reference real content from THIS resume and THIS JD. No generic, copy-paste advice — be specific.
 - roadmap: cover the missing skills you actually listed; match_gain values should be plausible
   (2-8 each). An overqualified candidate needs few or none.
