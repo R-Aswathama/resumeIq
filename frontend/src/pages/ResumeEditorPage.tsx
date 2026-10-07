@@ -529,15 +529,15 @@ export default function ResumeEditorPage() {
       >
         {savedResumes.length > 0 && (
           <div className="mx-auto mb-6 flex max-w-md justify-center">
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-xs">
+            <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-xs">
               <button
                 type="button"
                 aria-pressed={sourceChoiceMode === 'saved'}
                 onClick={() => setSourceChoiceMode('saved')}
                 className={`min-h-8 rounded-lg px-3 py-1 font-semibold transition-all ${
                   sourceChoiceMode === 'saved'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Saved resumes ({savedResumes.length})
@@ -548,8 +548,8 @@ export default function ResumeEditorPage() {
                 onClick={() => setSourceChoiceMode('upload')}
                 className={`min-h-8 rounded-lg px-3 py-1 font-semibold transition-all ${
                   sourceChoiceMode === 'upload'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Upload file
@@ -880,7 +880,7 @@ export default function ResumeEditorPage() {
 
   return (
     <div className="editor-workspace grid min-w-0 gap-5">
-      <header className="grid gap-4 border-b border-slate-200 pb-5">
+      <header className="grid gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="journey-btn-quiet -ml-2">
@@ -895,7 +895,7 @@ export default function ResumeEditorPage() {
                   ? 'Add your information, review the PDF, then save or download.'
                   : 'Review every claim and the PDF before saving or downloading.'}
             </p>
-            <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`mt-3 inline-flex rounded-full border px-3 py-1 text-sm font-medium ${saveStatus === 'error' ? 'border-rose-200 bg-rose-50 text-rose-800' : !dirty && !guestMode ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-600'}`}>
+            <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`mt-3 inline-flex rounded-full border px-3 py-1 text-sm font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400'}`}>
               {saveMessage}
             </p>
           </div>
@@ -915,8 +915,8 @@ export default function ResumeEditorPage() {
             </button>
           </div>
         </div>
-        <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-slate-100/70 px-3 py-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Resume tools</span>
+        <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-slate-100/70 dark:bg-slate-800/70 px-3 py-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">Resume tools</span>
           <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))} className="journey-btn-quiet no-underline">
             {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {guidance ? 'View ATS guidance' : 'Tailor to a job'}
           </button>
@@ -1027,10 +1027,10 @@ export default function ResumeEditorPage() {
             />
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span className="font-semibold text-slate-900">Guided resume setup</span>
-            <span className="text-slate-600">Step {activeTabIndex + 1} of {tabs.length}</span>
+            <span className="font-semibold text-slate-900 dark:text-white">Guided resume setup</span>
+            <span className="text-slate-600 dark:text-slate-400">Step {activeTabIndex + 1} of {tabs.length}</span>
           </div>
-          <nav className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1" aria-label="Resume sections">
+          <nav className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1" aria-label="Resume sections">
             {tabs.map((tab) => {
               const suggestionCount = tab.id === 'sections' ? 0 : sectionSuggestionCounts[tab.id] ?? 0
               return (
@@ -1045,14 +1045,14 @@ export default function ResumeEditorPage() {
                 >
                   <span>{tab.label}</span>
                   {suggestionCount > 0 && (
-                    <span aria-hidden="true" className="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">{suggestionCount}</span>
+                    <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">{suggestionCount}</span>
                   )}
                 </button>
               )
             })}
           </nav>
           <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid min-w-0 scroll-mt-24 gap-6">
-            <div className="border-b border-slate-200 pb-5">
+            <div className="border-b border-slate-200 dark:border-slate-800 pb-5">
               <p className="journey-copy">{SECTION_GUIDANCE[activeTab].description}</p>
               <details className="mt-3 text-sm">
                 <summary className="journey-btn-quiet -ml-2 cursor-pointer">What should I include?</summary>
@@ -1065,14 +1065,14 @@ export default function ResumeEditorPage() {
               <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={changeDraft} guidance={guidance} review={review} flexible={flexibleControlsEnabled} />
             )}
             {activeTab === 'summary' && draft.schema_version === '1' && (
-              <details className="border-t border-slate-200 pt-5">
+              <details className="border-t border-slate-200 dark:border-slate-800 pt-5">
                 <summary className="journey-btn-quiet -ml-2 cursor-pointer">Arrange PDF sections</summary>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Optional. Keep the most relevant evidence near the top of the finished resume.</p>
-                <ol className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">Optional. Keep the most relevant evidence near the top of the finished resume.</p>
+                <ol className="mt-3 divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
                   {draft.section_order.map((section, index) => (
                     <li key={section} className="flex min-h-12 items-center gap-3 py-2">
-                      <span className="w-6 text-sm text-slate-400">{index + 1}</span>
-                      <span className="min-w-0 flex-1 text-sm font-medium text-slate-800">{sectionLabel(section)}</span>
+                      <span className="w-6 text-sm text-slate-400 dark:text-slate-500">{index + 1}</span>
+                      <span className="min-w-0 flex-1 text-sm font-medium text-slate-800 dark:text-slate-200">{sectionLabel(section)}</span>
                       <button type="button" aria-label={`Move ${sectionLabel(section)} earlier`} title="Move earlier" className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline" disabled={index === 0} onClick={() => changeDraft(moveSection(draft, section, -1))}>
                         <ArrowUp className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -1084,7 +1084,7 @@ export default function ResumeEditorPage() {
                 </ol>
               </details>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800 pt-5">
               {previousTab ? (
                 <button type="button" className="journey-btn-quiet" onClick={() => selectSection(previousTab.id)}>
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {previousTab.label}
@@ -1175,7 +1175,7 @@ function sectionLabel(section: ResumeSection): string {
 }
 
 function StatePanel({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
-  return <section className="mx-auto max-w-lg py-16 text-center"><h1 className="text-2xl font-semibold text-slate-900">{title}</h1><p className="mt-3 text-slate-600">{body}</p>{children}</section>
+  return <section className="mx-auto max-w-lg py-16 text-center"><h1 className="text-2xl font-semibold text-slate-900 dark:text-white">{title}</h1><p className="mt-3 text-slate-600 dark:text-slate-300">{body}</p>{children}</section>
 }
 
 function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) => void }) {
@@ -1228,8 +1228,8 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
     <div className="relative flex-1 flex flex-col justify-center overflow-hidden -mx-4 sm:-mx-6 px-4 sm:px-6">
       {/* Premium Background Elements */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-[-1]">
-        <div className="absolute top-[-10%] left-[-10%] h-[500px] w-[500px] rounded-full bg-brand-200/50 blur-[120px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-indigo-200/40 blur-[140px]" />
+        <div className="absolute top-[-10%] left-[-10%] h-[500px] w-[500px] rounded-full bg-brand-200/50 blur-[120px] dark:bg-brand-950/20" />
+        <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-indigo-200/40 blur-[140px] dark:bg-indigo-950/20" />
       </div>
 
       <section className="relative z-10 mx-auto w-full max-w-4xl py-4">
@@ -1238,7 +1238,7 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         >
-          <Link to="/resume-editor" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800 transition-colors">
+          <Link to="/resume-editor" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800 transition-colors dark:text-brand-400 dark:hover:text-brand-300">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My resumes
           </Link>
         </motion.div>
@@ -1249,9 +1249,9 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
           transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
           className="mt-2 mb-6"
         >
-          <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-1.5">TRY WITHOUT AN ACCOUNT</div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Build and download a resume</h1>
-          <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600">
+          <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-1.5 dark:text-brand-400">TRY WITHOUT AN ACCOUNT</div>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">Build and download a resume</h1>
+          <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
             Import what you already have or begin with a guided blank resume, then download the finished PDF for free.
             Sign in only if you want to save it, tailor it to a job, or generate a cover letter.
           </p>
@@ -1267,26 +1267,26 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
             type="button"
             aria-pressed={method === 'upload'}
             onClick={() => { setMethod('upload'); setStartError(null) }}
-            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80'}`}
+            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
           >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'upload' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30'}`}>
+            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'upload' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
               <Upload className="h-5 w-5" aria-hidden="true" />
             </div>
-            <span className="mt-4 block text-lg font-bold text-slate-900">Use an existing resume</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600">Upload a file, then review and update the information before downloading.</span>
+            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Use an existing resume</span>
+            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">Upload a file, then review and update the information before downloading.</span>
           </button>
 
           <button
             type="button"
             aria-pressed={method === 'scratch'}
             onClick={() => { setMethod('scratch'); setStartError(null) }}
-            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80'}`}
+            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
           >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'scratch' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30'}`}>
+            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'scratch' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
               <FileText className="h-5 w-5" aria-hidden="true" />
             </div>
-            <span className="mt-4 block text-lg font-bold text-slate-900">Start from scratch</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600">Enter your details and experience one section at a time.</span>
+            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Start from scratch</span>
+            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">Enter your details and experience one section at a time.</span>
           </button>
         </motion.div>
 
@@ -1295,23 +1295,23 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
             initial={{ opacity: 0, height: 0, scale: 0.95 }}
             animate={{ opacity: 1, height: 'auto', scale: 1 }}
             transition={{ duration: 0.4 }}
-            className="mt-4 overflow-hidden rounded-3xl border border-white/60 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-lg shadow-slate-200/50" 
+            className="mt-4 overflow-hidden rounded-3xl border border-white/60 dark:border-slate-800 bg-white/60 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-lg shadow-slate-200/50 dark:shadow-none" 
             onSubmit={(event) => { event.preventDefault(); void startFromUpload() }}
           >
-            <h2 className="text-lg font-bold text-slate-900">Upload your current resume</h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-slate-600 max-w-2xl">We will use the file to prefill your resume. Review each field, especially if the original uses columns, tables, or unusual formatting.</p>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Upload your current resume</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">We will use the file to prefill your resume. Review each field, especially if the original uses columns, tables, or unusual formatting.</p>
             <label className="mt-4 block">
-              <span className="mb-1.5 block text-[13px] font-semibold text-slate-700">Resume file</span>
+              <span className="mb-1.5 block text-[13px] font-semibold text-slate-700 dark:text-slate-200">Resume file</span>
               <input
                 type="file"
                 accept={RESUME_FILE_ACCEPT}
-                className="block w-full text-sm text-slate-500 file:mr-4 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100 transition-colors file:cursor-pointer cursor-pointer border-2 border-dashed border-slate-300 p-4 rounded-2xl bg-white/50 hover:bg-slate-50/50 hover:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
+                className="block w-full text-sm text-slate-500 dark:text-slate-400 file:mr-4 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100 dark:file:bg-brand-950/60 dark:file:text-brand-300 dark:hover:file:bg-brand-900/60 transition-colors file:cursor-pointer cursor-pointer border-2 border-dashed border-slate-300 dark:border-slate-700 p-4 rounded-2xl bg-white/50 dark:bg-slate-800/50 hover:bg-slate-50/50 dark:hover:bg-slate-800/80 hover:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
                 aria-describedby="guest-resume-import-help"
                 onChange={(event) => selectFile(event.target.files?.[0] ?? null)}
               />
             </label>
-            <p id="guest-resume-import-help" className="mt-2 text-[11px] font-medium text-slate-500">PDF, DOCX, TXT, or MD. Maximum 10 MB. <span className="text-brand-600">Nothing is saved unless you sign in.</span></p>
-            {startError && <p className="mt-3 rounded-lg bg-rose-50 p-2.5 text-xs font-medium text-rose-700" role="alert">{startError}</p>}
+            <p id="guest-resume-import-help" className="mt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">PDF, DOCX, TXT, or MD. Maximum 10 MB. <span className="text-brand-600 dark:text-brand-400">Nothing is saved unless you sign in.</span></p>
+            {startError && <p className="mt-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300" role="alert">{startError}</p>}
             <button type="submit" className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 mt-4" disabled={!sourceFile || working}>
               {working ? 'Importing...' : 'Import and continue'}
             </button>
@@ -1323,15 +1323,15 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
             initial={{ opacity: 0, height: 0, scale: 0.95 }}
             animate={{ opacity: 1, height: 'auto', scale: 1 }}
             transition={{ duration: 0.4 }}
-            className="mt-4 overflow-hidden rounded-3xl border border-white/60 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-lg shadow-slate-200/50" 
+            className="mt-4 overflow-hidden rounded-3xl border border-white/60 dark:border-slate-800 bg-white/60 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-lg shadow-slate-200/50 dark:shadow-none" 
             onSubmit={(event) => { event.preventDefault(); void startFromScratch() }}
           >
-            <h2 className="text-lg font-bold text-slate-900">Start with your name</h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-slate-600 max-w-2xl">Use the name you want employers to see. You will add the rest one section at a time.</p>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Start with your name</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">Use the name you want employers to see. You will add the rest one section at a time.</p>
             <label className="mt-4 block max-w-lg">
-              <span className="mb-1.5 block text-[13px] font-semibold text-slate-700">Full name</span>
+              <span className="mb-1.5 block text-[13px] font-semibold text-slate-700 dark:text-slate-200">Full name</span>
               <input
-                className="w-full rounded-xl border-2 border-slate-200 bg-white/50 px-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 transition-all duration-300"
+                className="w-full rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-800 px-4 py-2.5 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-4 focus:ring-brand-500/10 transition-all duration-300"
                 value={fullName}
                 maxLength={200}
                 autoComplete="name"
@@ -1340,7 +1340,7 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
                 onChange={(event) => setFullName(event.target.value)}
               />
             </label>
-            {startError && <p className="mt-3 rounded-lg bg-rose-50 p-2.5 text-xs font-medium text-rose-700" role="alert">{startError}</p>}
+            {startError && <p className="mt-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300" role="alert">{startError}</p>}
             <button type="submit" className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 mt-4" disabled={!fullName.trim() || working}>
               {working ? 'Creating resume...' : 'Create resume and continue'}
             </button>

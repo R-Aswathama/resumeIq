@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import ThemeToggle from './ThemeToggle'
 
 export default function Nav() {
   const { user, status, loading, logout } = useAuth()
@@ -31,17 +32,17 @@ export default function Nav() {
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80 transition-colors">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <Link to="/" className="flex items-center gap-2 font-semibold text-slate-900">
+        <Link to="/" className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white shadow-glow">🎯</span>
           <span className="text-lg">
-            TryResume<span className="text-brand-600">IQ</span>
+            TryResume<span className="text-brand-600 dark:text-brand-400">IQ</span>
           </span>
         </Link>
         <nav className="flex items-center gap-2 sm:gap-4">
           {!loading && !user && (
-            <Link to="/analyze" className="text-xs font-medium text-slate-600 hover:text-brand-600 transition-colors sm:text-sm">
+            <Link to="/analyze" className="text-xs font-medium text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400 transition-colors sm:text-sm">
               <span className="sm:hidden">Analyze</span><span className="hidden sm:inline">Analyze resume</span>
             </Link>
           )}
@@ -49,28 +50,31 @@ export default function Nav() {
             <Link
               to={user ? '/resume-editor' : '/resume-editor/guest'}
               aria-current={user && resumeActive ? 'page' : undefined}
-              className={`text-xs font-medium transition-colors sm:text-sm ${user && resumeActive ? 'text-brand-600' : 'text-slate-600 hover:text-brand-600'}`}
+              className={`text-xs font-medium transition-colors sm:text-sm ${user && resumeActive ? 'text-brand-600 dark:text-brand-400 font-semibold' : 'text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400'}`}
             >
               {user ? 'My resumes' : 'Create resume'}
             </Link>
           )}
           {!loading && user && (
-            <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`hidden text-sm sm:inline font-medium transition-colors ${reportsActive ? 'text-brand-600' : 'text-slate-600 hover:text-brand-600'}`}>
+            <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`hidden text-sm sm:inline font-medium transition-colors ${reportsActive ? 'text-brand-600 dark:text-brand-400 font-semibold' : 'text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400'}`}>
               My reports
             </Link>
           )}
           {!loading && user && (
-            <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`hidden text-sm sm:inline font-medium transition-colors ${accountActive ? 'text-brand-600' : 'text-slate-600 hover:text-brand-600'}`}>
+            <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`hidden text-sm sm:inline font-medium transition-colors ${accountActive ? 'text-brand-600 dark:text-brand-400 font-semibold' : 'text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400'}`}>
               Account
             </Link>
           )}
+
+          <ThemeToggle />
+
           {!loading && !user && !onLoginPage && (
-            <Link to={`/login?next=${encodeURIComponent(nextPath)}`} className="text-xs sm:text-sm font-bold text-white bg-brand-600 hover:bg-brand-700 transition-colors px-4 py-2 rounded-full shadow-sm ml-2">
+            <Link to={`/login?next=${encodeURIComponent(nextPath)}`} className="text-xs sm:text-sm font-bold text-white bg-brand-600 hover:bg-brand-700 transition-colors px-4 py-2 rounded-full shadow-sm ml-1">
               Sign in
             </Link>
           )}
           {!loading && user && (
-            <button type="button" onClick={() => void handleLogout()} disabled={signingOut} className="hidden text-sm font-medium text-slate-700 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60 sm:inline">
+            <button type="button" onClick={() => void handleLogout()} disabled={signingOut} className="hidden text-sm font-medium text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white disabled:cursor-wait disabled:opacity-60 sm:inline">
               {signingOut ? 'Signing out...' : 'Sign out'}
             </button>
           )}
@@ -78,14 +82,14 @@ export default function Nav() {
             <details className="relative sm:hidden">
               <summary
                 aria-label="Account menu"
-                className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-slate-200 text-xl leading-none text-slate-700 [&::-webkit-details-marker]:hidden"
+                className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-slate-200 dark:border-slate-700 text-xl leading-none text-slate-700 dark:text-slate-300 [&::-webkit-details-marker]:hidden"
               >
                 <span aria-hidden="true">⋮</span>
               </summary>
-              <div className="absolute right-0 mt-2 grid w-40 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg">
-                <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 ${reportsActive ? 'bg-brand-50 font-semibold text-brand-700' : 'text-slate-700'}`}>My reports</Link>
-                <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 ${accountActive ? 'bg-brand-50 font-semibold text-brand-700' : 'text-slate-700'}`}>Account</Link>
-                <button type="button" onClick={() => void handleLogout()} disabled={signingOut} className="flex min-h-11 items-center px-4 py-2 text-left text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60">
+              <div className="absolute right-0 mt-2 grid w-40 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-1 text-sm shadow-lg">
+                <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${reportsActive ? 'bg-brand-50 dark:bg-brand-950 font-semibold text-brand-700 dark:text-brand-300' : 'text-slate-700 dark:text-slate-300'}`}>My reports</Link>
+                <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${accountActive ? 'bg-brand-50 dark:bg-brand-950 font-semibold text-brand-700 dark:text-brand-300' : 'text-slate-700 dark:text-slate-300'}`}>Account</Link>
+                <button type="button" onClick={() => void handleLogout()} disabled={signingOut} className="flex min-h-11 items-center px-4 py-2 text-left text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60">
                   {signingOut ? 'Signing out...' : 'Sign out'}
                 </button>
               </div>

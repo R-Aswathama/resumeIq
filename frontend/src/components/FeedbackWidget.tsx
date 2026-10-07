@@ -158,7 +158,7 @@ export default function FeedbackWidget() {
         ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
-        className={`fixed bottom-4 right-4 z-30 h-11 w-11 place-items-center rounded-lg border border-brand-200 bg-white text-sm font-semibold text-brand-700 shadow-lg transition hover:border-brand-300 hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 sm:flex sm:w-auto sm:px-4 ${primaryFlowVisible ? 'hidden sm:flex' : 'grid'}`}
+        className={`fixed bottom-4 right-4 z-30 h-11 w-11 place-items-center rounded-lg border border-border-theme bg-surface text-sm font-semibold text-brand-600 dark:text-brand-400 shadow-lg transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 sm:flex sm:w-auto sm:px-4 ${primaryFlowVisible ? 'hidden sm:flex' : 'grid'}`}
         aria-haspopup="dialog"
         aria-label="Send feedback"
         title="Send feedback"
@@ -178,15 +178,15 @@ export default function FeedbackWidget() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="feedback-title"
-            className="max-h-[92vh] w-full overflow-y-auto rounded-t-lg border border-slate-200 bg-white shadow-2xl sm:max-w-lg sm:rounded-lg"
+            className="modal-dialog sm:max-w-lg"
           >
             {submitted ? (
               <div className="px-6 py-10 text-center">
-                <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-100 text-xl font-bold text-emerald-700" aria-hidden="true">✓</div>
-                <h2 id="feedback-title" className="mt-4 text-xl font-semibold text-slate-900">
+                <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-xl font-bold text-emerald-700 dark:text-emerald-300" aria-hidden="true">✓</div>
+                <h2 id="feedback-title" className="mt-4 text-xl font-semibold text-content-primary">
                   {privacyContext ? 'Privacy question received' : 'Thanks for the feedback'}
                 </h2>
-                <p className="mt-2 text-sm text-slate-600">
+                <p className="mt-2 text-sm text-content-secondary">
                   {privacyContext
                     ? 'Your question has been received. If you included an email, we can reply there.'
                     : 'Your message has been received.'}
@@ -195,12 +195,12 @@ export default function FeedbackWidget() {
               </div>
             ) : (
               <form onSubmit={handleSubmit}>
-                <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
+                <div className="modal-header">
                   <div>
-                    <h2 id="feedback-title" className="text-lg font-semibold text-slate-900">
+                    <h2 id="feedback-title" className="text-lg font-semibold text-content-primary">
                       {privacyContext ? 'Ask a privacy question' : 'Help shape TryResumeIQ'}
                     </h2>
-                    <p className="mt-1 text-sm text-slate-500">
+                    <p className="mt-1 text-sm text-content-muted">
                       {privacyContext
                         ? 'Ask how TryResumeIQ handles, stores, shares, or deletes your data.'
                         : 'Share an idea, report a problem, or tell us what could be better.'}
@@ -210,7 +210,7 @@ export default function FeedbackWidget() {
                     type="button"
                     onClick={closeFeedback}
                     aria-label={privacyContext ? 'Close privacy question' : 'Close feedback'}
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-400"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-xl leading-none text-content-muted hover:bg-surface-hover hover:text-content-primary focus:outline-none focus:ring-2 focus:ring-brand-400"
                   >
                     ×
                   </button>
@@ -231,7 +231,7 @@ export default function FeedbackWidget() {
                               onChange={() => setCategory(option.value)}
                               className="sr-only"
                             />
-                            <span className={`grid min-h-11 place-items-center rounded-lg border px-2 text-sm font-semibold transition ${category === option.value ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-300 bg-white text-slate-600 hover:border-slate-400'}`}>
+                            <span className={`grid min-h-11 place-items-center rounded-lg border px-2 text-sm font-semibold transition ${category === option.value ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-500 dark:bg-brand-950/60 dark:text-brand-300' : 'border-border-theme-strong bg-surface text-content-secondary hover:border-brand-300 hover:bg-surface-hover'}`}>
                               {option.label}
                             </span>
                           </label>
@@ -257,7 +257,7 @@ export default function FeedbackWidget() {
                         ? 'What would you like to know about your data or privacy?'
                         : 'What should we improve?'}
                     />
-                    <div className="mt-1 flex justify-between gap-4 text-xs text-slate-500">
+                    <div className="mt-1 flex justify-between gap-4 text-xs text-content-muted">
                       <span>At least 10 characters</span>
                       <span>{message.length}/2000</span>
                     </div>
@@ -265,7 +265,7 @@ export default function FeedbackWidget() {
 
                   <div>
                     <label htmlFor="feedback-email" className="label">
-                      {privacyContext ? 'Email for a reply' : 'Reply email'} <span className="font-normal text-slate-400">(optional)</span>
+                      {privacyContext ? 'Email for a reply' : 'Reply email'} <span className="font-normal text-content-faint">(optional)</span>
                     </label>
                     <input
                       id="feedback-email"
@@ -279,17 +279,17 @@ export default function FeedbackWidget() {
                     />
                   </div>
 
-                  <p className="border-l-2 border-slate-300 pl-3 text-xs leading-relaxed text-slate-500">
+                  <p className="border-l-2 border-border-theme-strong pl-3 text-xs leading-relaxed text-content-muted">
                     {privacyContext
                       ? 'We include the privacy page as context. Your resume, job description, report IDs, and share links are never attached.'
                       : 'We include this page’s path for context. Your resume and job description are never attached.'}
                   </p>
 
-                  {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
+                  {error && <p role="alert" className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-800 dark:text-rose-300">{error}</p>}
                 </div>
 
-                <div className="flex items-center justify-end gap-3 border-t border-slate-200 px-5 py-4 sm:px-6">
-                  <button type="button" onClick={closeFeedback} className="min-h-11 px-3 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900">Cancel</button>
+                <div className="modal-footer">
+                  <button type="button" onClick={closeFeedback} className="min-h-11 px-3 py-2 text-sm font-semibold text-content-muted hover:text-content-primary">Cancel</button>
                   <button type="submit" disabled={submitting || message.trim().length < 10} className="btn-primary min-h-11 min-w-32 px-4 py-2.5 text-sm">
                     {submitting ? 'Sending...' : privacyContext ? 'Send question' : 'Send feedback'}
                   </button>

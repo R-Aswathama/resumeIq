@@ -70,14 +70,14 @@ export function ResumeBuilderExample() {
 
   return (
     <figure className="builder-example">
-      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
-        <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <FileText className="h-4 w-4 text-brand-600" aria-hidden="true" /> Your details, on the page
+      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+        <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+          <FileText className="h-4 w-4 text-brand-600 dark:text-brand-400" aria-hidden="true" /> Your details, on the page
         </span>
-        <span className="text-xs text-slate-600">Interactive sample</span>
+        <span className="text-xs text-slate-600 dark:text-slate-400">Interactive sample</span>
       </figcaption>
       <div className="p-4 sm:p-5">
-        <div role="group" aria-label="Explore sample resume sections" className="grid gap-1 rounded-xl bg-slate-100 p-1 [grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr))]">
+        <div role="group" aria-label="Explore sample resume sections" className="grid gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1 [grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr))]">
           {SAMPLE_SECTIONS.map((section, index) => (
             <button
               key={section.name}
@@ -93,14 +93,14 @@ export function ResumeBuilderExample() {
         </div>
         <div className="mt-5 grid items-start gap-4 [grid-template-columns:minmax(0,0.8fr)_minmax(0,1fr)]">
           <div id="builder-example-detail" aria-live="polite" aria-atomic="true" className="min-w-0 py-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">{sample.label}</p>
-            <p className="mt-3 text-sm font-semibold leading-6 text-slate-900">{sample.detail}</p>
-            <p className="mt-1 text-xs leading-5 text-slate-600">{sample.supporting}</p>
-            <p className="mt-5 border-l-2 border-brand-300 pl-3 text-xs leading-5 text-slate-600">{sample.note}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-brand-700 dark:text-brand-400">{sample.label}</p>
+            <p className="mt-3 text-sm font-semibold leading-6 text-slate-900 dark:text-white">{sample.detail}</p>
+            <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">{sample.supporting}</p>
+            <p className="mt-5 border-l-2 border-brand-300 dark:border-brand-700 pl-3 text-xs leading-5 text-slate-600 dark:text-slate-400">{sample.note}</p>
           </div>
-          <div className="relative aspect-[17/22] overflow-hidden rounded-sm border border-slate-200 bg-white shadow-sm">
+          <div className="relative aspect-[17/22] overflow-hidden rounded-sm border border-slate-200 dark:border-slate-800 bg-white shadow-sm">
             {imageFailed ? (
-              <p role="alert" className="p-4 text-sm leading-6 text-slate-700">Sample image unavailable. Open the sample PDF below to see the layout.</p>
+              <p role="alert" className="p-4 text-sm leading-6 text-slate-700 dark:text-slate-300">Sample image unavailable. Open the sample PDF below to see the layout.</p>
             ) : (
               <>
                 <img
@@ -122,7 +122,7 @@ export function ResumeBuilderExample() {
             )}
           </div>
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs leading-5 text-slate-600">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800 pt-3 text-xs leading-5 text-slate-600 dark:text-slate-400">
           <span>Sample content, not your saved resume.</span>
           <a href={preset.previewPdf} target="_blank" rel="noreferrer" className="journey-btn-quiet text-xs">
             Open sample PDF <span className="sr-only">(new tab)</span>

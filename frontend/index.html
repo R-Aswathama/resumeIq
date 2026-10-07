@@ -7,9 +7,24 @@
     <meta name="description" content="Build a resume from scratch with guided sections and a PDF preview, or check an existing resume against a job description. Free guest PDF downloads." />
     <meta property="og:title" content="TryResumeIQ | Resume Builder &amp; Job-Specific Feedback" />
     <meta property="og:description" content="Build a resume from scratch with guided sections and a PDF preview, or check an existing resume against a job description. Free guest PDF downloads." />
-    <meta property="og:type" content="website" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="twitter:card" content="summary" />
     <title>TryResumeIQ | Resume Builder &amp; Job-Specific Feedback</title>
+    <script>
+      (function() {
+        try {
+          var stored = localStorage.getItem('theme');
+          var isDark = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

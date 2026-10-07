@@ -28,20 +28,20 @@ const PRIORITY_TONE: Record<string, 'rose' | 'amber' | 'emerald'> = {
 
 const LEVEL_FIT_META: Record<string, { wrap: string; label: string; icon: string; title: string }> = {
   overqualified: {
-    wrap: 'border-brand-200 bg-brand-50',
-    label: 'text-brand-700',
+    wrap: 'border-brand-200 bg-brand-50 dark:border-brand-800 dark:bg-brand-950/50',
+    label: 'text-brand-700 dark:text-brand-300',
     icon: '⬆️',
     title: 'You exceed this role’s level',
   },
   underqualified: {
-    wrap: 'border-amber-200 bg-amber-50',
-    label: 'text-amber-700',
+    wrap: 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/50',
+    label: 'text-amber-700 dark:text-amber-300',
     icon: '⚠️',
     title: 'This role is a stretch',
   },
   'right-leveled': {
-    wrap: 'border-emerald-200 bg-emerald-50',
-    label: 'text-emerald-700',
+    wrap: 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/50',
+    label: 'text-emerald-700 dark:text-emerald-300',
     icon: '✓',
     title: 'Well-matched to this level',
   },
@@ -69,15 +69,15 @@ function InterviewPrepDetails({ interviewPrep }: { interviewPrep: InterviewPrep 
         {(interviewPrep.company_overview || interviewPrep.role_overview) && (
           <div className="grid gap-3 md:grid-cols-2">
             {interviewPrep.company_overview && (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-brand-600">🏢 About the company</div>
-                <p className="text-sm text-slate-600">{interviewPrep.company_overview}</p>
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4">
+                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">🏢 About the company</div>
+                <p className="text-sm text-slate-600 dark:text-slate-400">{interviewPrep.company_overview}</p>
               </div>
             )}
             {interviewPrep.role_overview && (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-brand-600">🎯 About the role</div>
-                <p className="text-sm text-slate-600">{interviewPrep.role_overview}</p>
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4">
+                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">🎯 About the role</div>
+                <p className="text-sm text-slate-600 dark:text-slate-400">{interviewPrep.role_overview}</p>
               </div>
             )}
           </div>
@@ -85,17 +85,17 @@ function InterviewPrepDetails({ interviewPrep }: { interviewPrep: InterviewPrep 
 
         {interviewPrep.focus_topics.length > 0 && (
           <div>
-            <h3 className="mb-2 text-sm font-semibold text-slate-800">What to focus on most</h3>
+            <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-200">What to focus on most</h3>
             <div className="grid gap-3 md:grid-cols-2">
               {interviewPrep.focus_topics.map((topic, index) => (
-                <div key={index} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-slate-900">{topic.topic}</span>
+                    <span className="font-medium text-slate-900 dark:text-white">{topic.topic}</span>
                     <Pill tone={PRIORITY_TONE[topic.priority.toLowerCase()] ?? 'slate'}>{topic.priority}</Pill>
                   </div>
-                  <p className="mt-2 text-sm text-slate-500">{topic.why}</p>
-                  <p className="mt-2 text-sm text-slate-600">
-                    <span className="font-medium text-emerald-600">▸ Practice:</span> {topic.practice}
+                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{topic.why}</p>
+                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                    <span className="font-medium text-emerald-600 dark:text-emerald-400">▸ Practice:</span> {topic.practice}
                   </p>
                 </div>
               ))}
@@ -106,11 +106,11 @@ function InterviewPrepDetails({ interviewPrep }: { interviewPrep: InterviewPrep 
         <div className="grid gap-5 md:grid-cols-2">
           {interviewPrep.practice_plan.length > 0 && (
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-slate-800">Your practice plan</h3>
+              <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-200">Your practice plan</h3>
               <ol className="grid gap-2">
                 {interviewPrep.practice_plan.map((step, index) => (
-                  <li key={index} className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
-                    <span className="grid h-6 w-6 flex-none place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
+                  <li key={index} className="flex gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3 text-sm text-slate-600 dark:text-slate-400">
+                    <span className="grid h-6 w-6 flex-none place-items-center rounded-full bg-brand-100 dark:bg-brand-900/60 text-xs font-bold text-brand-700 dark:text-brand-300">
                       {index + 1}
                     </span>
                     <span>{step}</span>
@@ -121,11 +121,11 @@ function InterviewPrepDetails({ interviewPrep }: { interviewPrep: InterviewPrep 
           )}
           {interviewPrep.company_talking_points.length > 0 && (
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-slate-800">Know this about the company</h3>
+              <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-200">Know this about the company</h3>
               <ul className="grid gap-2">
                 {interviewPrep.company_talking_points.map((point, index) => (
-                  <li key={index} className="flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
-                    <span className="flex-none text-brand-600">💡</span>
+                  <li key={index} className="flex gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3 text-sm text-slate-600 dark:text-slate-400">
+                    <span className="flex-none text-brand-600 dark:text-brand-400">💡</span>
                     <span>{point}</span>
                   </li>
                 ))}
@@ -180,7 +180,7 @@ function NextImprovements({
 
   return (
     <section aria-labelledby="next-improvements-heading" className="card overflow-hidden">
-      <div className="journey-panel border-b border-slate-200">
+      <div className="journey-panel border-b border-slate-200 dark:border-slate-800">
         <h2 id="next-improvements-heading" className="journey-heading">Your next improvements</h2>
         <p className="journey-copy mt-1">
           {priorities.length > 0
@@ -189,7 +189,7 @@ function NextImprovements({
         </p>
       </div>
       {priorities.length > 0 && (
-        <ol aria-label="Prioritized improvements" role="list" className="divide-y divide-slate-200">
+        <ol aria-label="Prioritized improvements" role="list" className="divide-y divide-slate-200 dark:divide-slate-800">
           {priorities.map((item, index) => {
             const { suggestion } = item
             const meta = IMPROVEMENT_META[suggestion.category]
@@ -201,22 +201,22 @@ function NextImprovements({
             const headingId = `next-improvement-${index}-heading`
 
             return (
-              <li key={suggestion.id} className={`journey-panel grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center ${index === 0 ? 'bg-brand-50/50' : ''}`}>
+              <li key={suggestion.id} className={`journey-panel grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center ${index === 0 ? 'bg-brand-50/50 dark:bg-brand-950/20' : ''}`}>
                 <div className="min-w-0">
                   <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-                    <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700">
+                    <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700 dark:bg-brand-900/60 dark:text-brand-300">
                       {index + 1}
                     </span>
-                    <span className="font-medium text-brand-700">{isSkillGap ? 'Build or demonstrate a skill' : meta.label}</span>
-                    <span className="text-slate-600">{suggestion.priority === 'high' ? 'High' : suggestion.priority === 'medium' ? 'Medium' : 'Low'} priority</span>
+                    <span className="font-medium text-brand-700 dark:text-brand-400">{isSkillGap ? 'Build or demonstrate a skill' : meta.label}</span>
+                    <span className="text-slate-600 dark:text-slate-400">{suggestion.priority === 'high' ? 'High' : suggestion.priority === 'medium' ? 'Medium' : 'Low'} priority</span>
                     <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
                   </div>
                   <h3 id={headingId} className="journey-subheading">{suggestion.text}</h3>
                   <p className="journey-copy mt-2">
-                    <span className="font-medium text-slate-700">Why it matters:</span> {suggestion.reason}
+                    <span className="font-medium text-slate-700 dark:text-slate-200">Why it matters:</span> {suggestion.reason}
                   </p>
                   <p className="journey-copy mt-1">
-                    <span className="font-medium text-slate-700">Where to look:</span> {locations.length > 0 ? locations.join('; ') : meta.location}
+                    <span className="font-medium text-slate-700 dark:text-slate-200">Where to look:</span> {locations.length > 0 ? locations.join('; ') : meta.location}
                   </p>
                   {isSkillGap && (
                     <p className="journey-copy mt-2">
@@ -239,7 +239,7 @@ function NextImprovements({
           })}
         </ol>
       )}
-      <div className={`px-5 py-3 sm:px-6 ${priorities.length > 0 ? 'border-t border-slate-200' : ''}`}>
+      <div className={`px-5 py-3 sm:px-6 ${priorities.length > 0 ? 'border-t border-slate-200 dark:border-slate-800' : ''}`}>
         {priorities.length > 0 && (
           <p className="journey-copy">Keep only wording that reflects your actual experience. No changes are applied automatically.</p>
         )}
@@ -293,8 +293,8 @@ function SuggestionQualityPanel({
         <Pill tone={quality?.status === 'unverified' ? 'slate' : quality?.status === 'partially_verified' ? 'amber' : 'emerald'}>
           {quality?.status === 'unverified' ? 'Unverified' : quality?.status === 'partially_verified' ? 'Partially verified' : 'Evidence checked'}
         </Pill>
-        {quality && <span className="text-slate-600">{quality.verified_count} checked · {quality.needs_review_count} need review</span>}
-        {(quality?.rejected_count ?? 0) > 0 && <span className="text-slate-600">{quality?.rejected_count} unsafe or duplicate item{quality?.rejected_count === 1 ? '' : 's'} removed</span>}
+        {quality && <span className="text-slate-600 dark:text-slate-400">{quality.verified_count} checked · {quality.needs_review_count} need review</span>}
+        {(quality?.rejected_count ?? 0) > 0 && <span className="text-slate-600 dark:text-slate-400">{quality?.rejected_count} unsafe or duplicate item{quality?.rejected_count === 1 ? '' : 's'} removed</span>}
       </div>
       {visible.length === 0 ? (
         <p className="journey-copy">No candidate-facing recommendations passed the quality gate for this report.</p>
@@ -309,7 +309,7 @@ function SuggestionQualityPanel({
                 id={suggestionDetailId(item.suggestion.id)}
                 aria-labelledby={`${suggestionDetailId(item.suggestion.id)}-heading`}
                 tabIndex={-1}
-                className="journey-focus-target min-w-0 scroll-mt-40 rounded-xl border border-slate-200 bg-slate-50 p-4"
+                className="journey-focus-target min-w-0 scroll-mt-40 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -320,7 +320,7 @@ function SuggestionQualityPanel({
                 </div>
                 <RecommendationEvidence suggestion={item.suggestion} mapping={report.result.requirement_evidence} />
                 {item.verification_status === 'needs_review' && (
-                  <p className="journey-copy mt-3 text-amber-800">{item.evaluation.explanation}</p>
+                  <p className="journey-copy mt-3 text-amber-800 dark:text-amber-300">{item.evaluation.explanation}</p>
                 )}
                 {canCollectFeedback && (
                   <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -329,12 +329,12 @@ function SuggestionQualityPanel({
                     <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'rejected')} className="journey-btn-secondary">Reject</button>
                     <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'ignored')} className="journey-btn-quiet">Skip for now</button>
                     <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'incorrect')} className="journey-btn-danger">Report incorrect</button>
-                    {feedback === 'saved' && <span role="status" className="text-xs text-emerald-700">Thanks — saved.</span>}
-                    {feedback === 'error' && <span role="alert" className="text-xs text-rose-700">Could not save feedback.</span>}
+                    {feedback === 'saved' && <span role="status" className="text-xs text-emerald-700 dark:text-emerald-400">Thanks — saved.</span>}
+                    {feedback === 'error' && <span role="alert" className="text-xs text-rose-700 dark:text-rose-400">Could not save feedback.</span>}
                   </div>
                 )}
                 {canCollectFeedback && isEditing && (
-                  <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
+                  <div className="mt-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
                     <label className="journey-label" htmlFor={`suggestion-edit-${item.suggestion.id}`}>How did you change this?</label>
                     <textarea id={`suggestion-edit-${item.suggestion.id}`} className="journey-input mt-1 min-h-20 resize-y" value={editedText} onChange={(event) => setEditedText(event.target.value)} maxLength={1600} />
                     <p className="journey-copy mt-1">We record only that you edited it and the character count, never this text.</p>
@@ -583,8 +583,8 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               onClick={() => setActiveAction('cover-letter')}
               className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
                 activeAction === 'cover-letter'
-                  ? 'border-violet-400 bg-violet-100 text-violet-900 shadow-inner'
-                  : 'border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 hover:border-violet-300'
+                  ? 'border-violet-400 bg-violet-100 text-violet-900 shadow-inner dark:border-violet-600 dark:bg-violet-900 dark:text-violet-100'
+                  : 'border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 hover:border-violet-300 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-300 dark:hover:bg-violet-900/50 dark:hover:border-violet-700'
               }`}
             >
               {activeAction === 'cover-letter' ? (
@@ -603,8 +603,8 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               }}
               className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
                 activeAction === 'cover-signin'
-                  ? 'border-violet-400 bg-violet-100 text-violet-900 shadow-inner'
-                  : 'border-violet-200 bg-violet-50/70 text-violet-700 hover:bg-violet-100 hover:border-violet-300'
+                  ? 'border-violet-400 bg-violet-100 text-violet-900 shadow-inner dark:border-violet-600 dark:bg-violet-900 dark:text-violet-100'
+                  : 'border-violet-200 bg-violet-50/70 text-violet-700 hover:bg-violet-100 hover:border-violet-300 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-300 dark:hover:bg-violet-900/50 dark:hover:border-violet-700'
               }`}
               title="Sign in to generate a tailored cover letter"
             >
@@ -674,7 +674,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
       </div>
 
       {canManageSharing && (
-        <div className="border-y border-slate-200 py-4">
+        <div className="border-y border-slate-200 dark:border-slate-800 py-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="journey-heading">Private sharing</h2>
@@ -687,15 +687,15 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               </button>
             )}
           </div>
-          {shareError && <p className="mt-3 text-sm text-rose-700">{shareError}</p>}
+          {shareError && <p className="mt-3 text-sm text-rose-700 dark:text-rose-400">{shareError}</p>}
           {shareLinks.length > 0 && (
             <div className="mt-4 grid gap-2">
               {shareLinks.map((link) => {
                 const revoked = Boolean(link.revoked_at)
                 const expired = new Date(link.expires_at).getTime() <= Date.now()
                 return (
-                  <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                    <span className="text-slate-600">
+                  <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 px-3 py-2 text-sm">
+                    <span className="text-slate-600 dark:text-slate-400">
                       {revoked ? 'Revoked' : expired ? 'Expired' : `Active until ${new Date(link.expires_at).toLocaleString()}`}
                     </span>
                     {!revoked && !expired && (
@@ -735,7 +735,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                 <div className={`text-sm font-semibold ${LEVEL_FIT_META[result.level_fit.toLowerCase()].label}`}>
                   {LEVEL_FIT_META[result.level_fit.toLowerCase()].title} · {result.level_fit}
                 </div>
-                {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600">{result.level_fit_note}</p>}
+                {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{result.level_fit_note}</p>}
               </div>
             </div>
           )}
@@ -743,7 +743,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
           <div className="card journey-panel grid items-center gap-6 md:grid-cols-[auto_1fr]">
             <div className="flex flex-col items-center">
               <ScoreRing value={result.overall_match} size={148} label="Overall match" />
-              <div className="mt-2 text-sm font-medium text-slate-600">Overall match</div>
+              <div className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-400">Overall match</div>
             </div>
             <div className="grid gap-4">
               <div className="flex flex-wrap items-center gap-2">
@@ -751,9 +751,9 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                 <Pill tone={referralTone}>{result.referral_recommendation}</Pill>
                 <Pill tone={riskTone}>Interview risk: {result.interview_risk}</Pill>
               </div>
-              <p className="journey-copy text-slate-700">{result.summary}</p>
+              <p className="journey-copy text-slate-700 dark:text-slate-300">{result.summary}</p>
               <p className="journey-copy">
-                <span className="font-medium text-slate-700">Referral rationale:</span> {result.referral_reason}
+                <span className="font-medium text-slate-700 dark:text-slate-200">Referral rationale:</span> {result.referral_reason}
               </p>
             </div>
           </div>
@@ -813,17 +813,17 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               <CompanyRadar dimensions={result.company_scoring.dimensions} />
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {result.company_scoring.dimensions.map((dimension) => (
-                  <div key={dimension.name} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div key={dimension.name} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
                     <div className="flex items-center justify-between">
-                      <span className="font-medium text-slate-800">{dimension.name}</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200">{dimension.name}</span>
                       <Pill tone={dimensionTone(dimension.score)}>{dimension.score}</Pill>
                     </div>
-                    {dimension.note && <p className="mt-2 text-xs text-slate-500">{dimension.note}</p>}
+                    {dimension.note && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{dimension.note}</p>}
                   </div>
                 ))}
               </div>
               {result.company_scoring.notes.length > 0 && (
-                <ul className="mt-4 space-y-1 text-sm text-slate-500">
+                <ul className="mt-4 space-y-1 text-sm text-slate-500 dark:text-slate-400">
                   {result.company_scoring.notes.map((note, index) => <li key={index}>• {note}</li>)}
                 </ul>
               )}
@@ -849,8 +849,8 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                 subtitle="Close these gaps to raise your match"
                 right={
                   <div className="text-right">
-                    <div className="text-xs text-slate-500">Projected match</div>
-                    <div className="text-xl font-bold text-emerald-600">{projected}%</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">Projected match</div>
+                    <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{projected}%</div>
                   </div>
                 }
               >
@@ -859,22 +859,22 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                 </div>
                 <div className="grid gap-3">
                   {result.roadmap.map((item) => (
-                    <div key={item.skill} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div key={item.skill} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-slate-900">{item.skill}</span>
-                          <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">+{item.match_gain}%</span>
+                          <span className="font-medium text-slate-900 dark:text-slate-100">{item.skill}</span>
+                          <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">+{item.match_gain}%</span>
                         </div>
-                        <div className="mt-1 text-sm text-slate-500">
+                        <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                           {item.resource_url ? (
-                            <a href={item.resource_url} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline">{item.resource}</a>
+                            <a href={item.resource_url} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline dark:text-brand-400">{item.resource}</a>
                           ) : (
                             item.resource
                           )}
                           {item.provider ? ` · ${item.provider}` : ''}
                         </div>
                       </div>
-                      <span className="whitespace-nowrap text-sm text-slate-500">~{item.hours}h</span>
+                      <span className="whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">~{item.hours}h</span>
                     </div>
                   ))}
                 </div>
@@ -885,12 +885,12 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               <Section title="What to add to your resume" subtitle="Concrete, job-specific additions to raise your fit">
                 <div className="grid gap-3">
                   {result.resume_additions.map((addition, index) => (
-                    <div key={index} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
                       <div className="flex items-start gap-3">
                         <Pill tone="brand">{addition.section}</Pill>
                         <div className="min-w-0">
-                          <p className="text-slate-800"><span className="mr-1 font-bold text-emerald-600">+</span>{addition.add}</p>
-                          <p className="mt-1 text-xs text-slate-500">{addition.reason}</p>
+                          <p className="text-slate-800 dark:text-slate-200"><span className="mr-1 font-bold text-emerald-600 dark:text-emerald-400">+</span>{addition.add}</p>
+                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{addition.reason}</p>
                         </div>
                       </div>
                     </div>
@@ -903,10 +903,10 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               <Section title="Bullet rewrites" subtitle="Stronger, quantified phrasing">
                 <div className="grid gap-4">
                   {result.bullet_improvements.map((bullet, index) => (
-                    <div key={index} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                      <div className="text-sm text-slate-500 line-through decoration-rose-400">{bullet.original}</div>
-                      <div className="mt-2 text-slate-900"><span className="mr-1 text-emerald-600">→</span>{bullet.improved}</div>
-                      {bullet.reason && <div className="mt-2 text-xs text-slate-500">{bullet.reason}</div>}
+                    <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
+                      <div className="text-sm text-slate-500 line-through decoration-rose-400 dark:text-slate-400">{bullet.original}</div>
+                      <div className="mt-2 text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-400">→</span>{bullet.improved}</div>
+                      {bullet.reason && <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">{bullet.reason}</div>}
                     </div>
                   ))}
                 </div>
@@ -917,7 +917,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               <Section title="Projects that would strengthen your profile">
                 <ul className="grid gap-2">
                   {result.missing_projects.map((project, index) => (
-                    <li key={index} className="flex gap-2 text-slate-700"><span className="text-brand-600">▹</span><span>{project}</span></li>
+                    <li key={index} className="flex gap-2 text-slate-700 dark:text-slate-300"><span className="text-brand-600 dark:text-brand-400">▹</span><span>{project}</span></li>
                   ))}
                 </ul>
               </Section>
@@ -942,9 +942,9 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                       <div className="mb-2"><Pill tone="brand">{category}</Pill></div>
                       <ul className="grid gap-2">
                         {questions.map((question, index) => (
-                          <li key={index} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                            <div className="text-slate-900">{question.question}</div>
-                            <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500">
+                          <li key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3">
+                            <div className="text-slate-900 dark:text-slate-100">{question.question}</div>
+                            <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500 dark:text-slate-400">
                               {question.based_on && <span>Based on: {question.based_on}</span>}
                               {question.hint && <span>💡 {question.hint}</span>}
                             </div>
@@ -961,16 +961,16 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
       </div>
 
       {(!readOnly && status?.cover_letter_available !== false) && (
-        <section aria-labelledby="report-cover-letter-callout-heading" className="card mt-2 overflow-hidden border-violet-100 bg-gradient-to-br from-violet-50/70 via-white to-brand-50/50 p-6 sm:p-8 shadow-sm">
+        <section aria-labelledby="report-cover-letter-callout-heading" className="card mt-2 overflow-hidden border-violet-100 bg-gradient-to-br from-violet-50/70 via-white to-brand-50/50 p-6 sm:p-8 shadow-sm dark:border-violet-900/40 dark:from-violet-950/40 dark:via-slate-900 dark:to-brand-950/30">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-700 mb-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300 mb-2">
                 <Sparkles className="h-3.5 w-3.5" /> Next Step for your Application
               </div>
-              <h2 id="report-cover-letter-callout-heading" className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+              <h2 id="report-cover-letter-callout-heading" className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">
                 Ready to apply for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                 Generate a job-tailored cover letter highlighting your matched strengths and directly addressing the key requirements identified in this report.
               </p>
             </div>

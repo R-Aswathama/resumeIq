@@ -97,9 +97,9 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
             ? document.custom_sections?.find((section) => section.id === item.section_id)
             : undefined
           return (
-            <li key={item.section_id} className="border-b border-slate-200 py-4 last:border-b-0">
+            <li key={item.section_id} className="border-b border-border-theme py-4 last:border-b-0">
               <div className="grid gap-3 sm:grid-cols-[2rem_minmax(12rem,1fr)_auto] sm:items-end">
-                <span className="text-sm text-slate-400">{index + 1}</span>
+                <span className="text-sm text-content-faint">{index + 1}</span>
                 <label>
                   <span className="journey-label">Section title {index + 1}</span>
                   <input
@@ -109,7 +109,7 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
                   />
                 </label>
                 <div className="flex flex-wrap items-center gap-1">
-                  <label className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-medium text-slate-700">
+                  <label className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-medium text-content-secondary">
                     <input
                       type="checkbox"
                       aria-label={`Show ${item.title || 'section'} in PDF`}
@@ -205,9 +205,9 @@ function CustomEntries({ entries, sectionTitle, onChange }: { entries: Structure
       </div>
 
       {entries.map((entry, index) => (
-        <section key={entry.id} className="border-t border-slate-200 pt-4 first:border-t-0 first:pt-0">
+        <section key={entry.id} className="border-t border-border-theme pt-4 first:border-t-0 first:pt-0">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-900">Entry {index + 1}</h3>
+            <h3 className="text-sm font-semibold text-content-primary">Entry {index + 1}</h3>
             <div className="flex gap-1">
               <IconButton label={`Move ${entryLabel} entry ${index + 1} earlier`} disabled={index === 0} onClick={() => move(index, -1)}>
                 <ArrowUp className="h-4 w-4" aria-hidden="true" />
@@ -250,8 +250,8 @@ function CustomLinks({ links, onChange, label }: { links: StructuredResumeLink[]
   return (
     <div className="mt-3 grid gap-2">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-slate-700">Links</span>
-        <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700" onClick={() => onChange([...links, { id: id('custom-link'), label: '', url: '' }])}>
+        <span className="text-sm font-medium text-content-secondary">Links</span>
+        <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...links, { id: id('custom-link'), label: '', url: '' }])}>
           <Plus className="h-4 w-4" aria-hidden="true" /> Add link
         </button>
       </div>
@@ -272,8 +272,8 @@ function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResume
   return (
     <div className="mt-3 grid gap-2">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-slate-700">Bullets</span>
-        <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700" onClick={() => onChange([...bullets, { id: id('custom-bullet'), text: '' }])}>
+        <span className="text-sm font-medium text-content-secondary">Bullets</span>
+        <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...bullets, { id: id('custom-bullet'), text: '' }])}>
           <Plus className="h-4 w-4" aria-hidden="true" /> Add bullet
         </button>
       </div>

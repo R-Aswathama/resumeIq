@@ -15,8 +15,8 @@ export default function ResumeTemplateGallery({
   const [failedImages, setFailedImages] = useState<Partial<Record<ResumeTemplateId, boolean>>>({})
 
   return (
-    <fieldset className={`min-w-0 ${embedded ? '' : 'border-y border-slate-200 py-4'}`}>
-      <legend className="px-1 text-sm font-semibold text-slate-900">Layout preset</legend>
+    <fieldset className={`min-w-0 ${embedded ? '' : 'border-y border-border-theme py-4'}`}>
+      <legend className="px-1 text-sm font-semibold text-content-primary">Layout preset</legend>
       <p className="journey-copy mt-1">Choose the overall layout. Your content and explicit style overrides stay unchanged.</p>
       <div className="mt-3 grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
         {Object.values(RESUME_DESIGN_PRESETS).map((option) => {
@@ -30,7 +30,7 @@ export default function ResumeTemplateGallery({
                 onClick={() => onSelect(option.id)}
                 className="journey-tab grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-3 whitespace-normal p-3 text-left"
               >
-                <span className="grid aspect-[17/22] w-full min-w-0 place-items-center overflow-hidden border border-slate-200 bg-white shadow-sm">
+                <span className="grid aspect-[17/22] w-full min-w-0 place-items-center overflow-hidden border border-border-theme bg-white shadow-sm">
                   {failedImages[option.id] ? (
                     <span role="alert" className="p-3 text-sm font-normal leading-5 text-rose-700">
                       {option.name} sample image unavailable. You can still select the layout or open its sample PDF.
@@ -49,11 +49,11 @@ export default function ResumeTemplateGallery({
                   )}
                 </span>
                 <span className="min-w-0">
-                  <span className="flex items-center gap-1 text-sm font-semibold text-slate-900">
+                  <span className="flex items-center gap-1 text-sm font-semibold text-content-primary">
                     <span className="min-w-0 [overflow-wrap:anywhere]">{option.name}</span>
-                    {active && <Check className="ml-auto h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />}
+                    {active && <Check className="ml-auto h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" aria-hidden="true" />}
                   </span>
-                  <span className="mt-1 block text-xs font-normal leading-5 text-slate-600">{option.description}</span>
+                  <span className="mt-1 block text-xs font-normal leading-5 text-content-muted">{option.description}</span>
                 </span>
               </button>
               <a

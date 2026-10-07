@@ -27,27 +27,27 @@ export default function ProposalCard({ document, proposal, decision, onApply, on
   const applyDisabled = !canApply || !text.trim() || (needsEvidence && !evidenceNote.trim())
 
   return (
-    <article className="rounded-lg border border-slate-200 bg-white p-4">
+    <article className="rounded-lg border border-border-theme bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={`text-xs font-semibold ${needsEvidence ? 'text-amber-700' : 'text-emerald-700'}`}>
+        <span className={`text-xs font-semibold ${needsEvidence ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
           {needsEvidence ? 'Needs your confirmation' : 'Supported by your resume'}
         </span>
         {decision && decision.state !== 'pending' && (
-          <span className="text-xs font-medium capitalize text-slate-500">{decision.state}</span>
+          <span className="text-xs font-medium capitalize text-content-muted">{decision.state}</span>
         )}
       </div>
       {proposal.original_text && (
-        <p className="mt-3 text-xs text-slate-500">Current: {proposal.original_text}</p>
+        <p className="mt-3 text-xs text-content-muted">Current: {proposal.original_text}</p>
       )}
-      <p className="mt-2 text-sm font-medium text-slate-900">{proposal.proposed_text}</p>
-      <p className="mt-2 text-sm text-slate-600">{proposal.reason}</p>
+      <p className="mt-2 text-sm font-medium text-content-primary">{proposal.proposed_text}</p>
+      <p className="mt-2 text-sm text-content-secondary">{proposal.reason}</p>
       {proposal.source_reference && (
-        <p className="mt-2 border-l-2 border-emerald-300 pl-3 text-xs text-slate-500">
+        <p className="mt-2 border-l-2 border-emerald-300 dark:border-emerald-600 pl-3 text-xs text-content-muted">
           Resume evidence: {proposal.source_reference}
         </p>
       )}
       {proposal.job_reference && (
-        <p className="mt-2 border-l-2 border-amber-300 pl-3 text-xs text-slate-500">
+        <p className="mt-2 border-l-2 border-amber-300 dark:border-amber-600 pl-3 text-xs text-content-muted">
           Job requirement: {proposal.job_reference}
         </p>
       )}
@@ -82,7 +82,7 @@ export default function ProposalCard({ document, proposal, decision, onApply, on
         </div>
       )}
       {!canApply && (
-        <p className="mt-3 text-xs text-amber-700">This suggestion needs to be entered manually in its section.</p>
+        <p className="mt-3 text-xs text-amber-700 dark:text-amber-400">This suggestion needs to be entered manually in its section.</p>
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -97,14 +97,14 @@ export default function ProposalCard({ document, proposal, decision, onApply, on
         <button
           type="button"
           onClick={() => setShowEdit((current) => !current)}
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="rounded-lg border border-border-theme-strong px-3 py-2 text-sm font-medium text-content-secondary hover:bg-surface-hover"
         >
           {showEdit ? 'Use suggested text' : 'Edit'}
         </button>
         <button
           type="button"
           onClick={onReject}
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="rounded-lg border border-border-theme-strong px-3 py-2 text-sm font-medium text-content-secondary hover:bg-surface-hover"
         >
           Reject
         </button>

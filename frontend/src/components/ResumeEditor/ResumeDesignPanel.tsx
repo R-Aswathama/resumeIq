@@ -61,18 +61,18 @@ export default function ResumeDesignPanel({
         onClick={() => setOpen((current) => !current)}
         className="journey-disclosure min-h-14 min-w-0 gap-3 px-4 py-3"
       >
-        <Palette className="h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" />
+        <Palette className="h-5 w-5 shrink-0 text-brand-600 dark:text-brand-400" aria-hidden="true" />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-slate-900">Design</span>
-          <span id={`${settingsId}-summary`} className="mt-1 block text-xs font-normal leading-5 text-slate-600 [overflow-wrap:anywhere]">{summary}</span>
+          <span className="block text-sm font-semibold text-content-primary">Design</span>
+          <span id={`${settingsId}-summary`} className="mt-1 block text-xs font-normal leading-5 text-content-muted [overflow-wrap:anywhere]">{summary}</span>
         </span>
-        <span className="shrink-0 text-sm font-semibold text-brand-700">{open ? 'Close' : 'Change'}</span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-600 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        <span className="shrink-0 text-sm font-semibold text-brand-600 dark:text-brand-400">{open ? 'Close' : 'Change'}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-content-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
       <div id={settingsId}>
         {open && (
-          <div className="journey-panel grid min-w-0 gap-5 border-t border-slate-200">
+          <div className="journey-panel grid min-w-0 gap-5 border-t border-border-theme">
             <div className="grid gap-2">
               <p className="journey-copy">Changes update the preview. Save to account to keep them.</p>
               {onUndo && (

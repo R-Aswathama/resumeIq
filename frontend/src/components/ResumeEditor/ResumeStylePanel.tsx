@@ -42,9 +42,9 @@ export default function ResumeStylePanel({
   }
 
   return (
-    <fieldset className={`min-w-0 ${embedded ? 'border-t border-slate-200 pt-4' : 'border-y border-slate-200 py-4'}`}>
-      <legend className="px-1 text-sm font-semibold text-slate-900">Styling</legend>
-      <p className="mt-1 text-xs leading-5 text-slate-500">
+    <fieldset className={`min-w-0 ${embedded ? 'border-t border-border-theme pt-4' : 'border-y border-border-theme py-4'}`}>
+      <legend className="px-1 text-sm font-semibold text-content-primary">Styling</legend>
+      <p className="mt-1 text-xs leading-5 text-content-muted">
         {customized ? 'Custom styling is active.' : 'Using layout defaults. Change any setting to customize.'}
       </p>
       <p className="journey-copy mt-1">
@@ -55,7 +55,7 @@ export default function ResumeStylePanel({
 
       <div className="mt-3 grid gap-4">
         <fieldset className="grid min-w-0 gap-3">
-          <legend className="mb-3 text-sm font-semibold text-slate-900">Appearance</legend>
+          <legend className="mb-3 text-sm font-semibold text-content-primary">Appearance</legend>
           <SelectField
             label="Font family"
             value={selectedResumeStyle(presentation, 'font_family')}
@@ -68,7 +68,7 @@ export default function ResumeStylePanel({
             onChange={(value) => updateStyle('font_family', value)}
           />
           <fieldset>
-            <legend className="text-sm font-semibold text-slate-700">Accent color</legend>
+            <legend className="text-sm font-semibold text-content-secondary">Accent color</legend>
             <div className={`mt-2 grid gap-2 ${canInherit ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
               {canInherit && (
                 <button
@@ -101,18 +101,18 @@ export default function ResumeStylePanel({
           </fieldset>
         </fieldset>
 
-        <details className="group min-w-0 rounded-xl border border-slate-200 bg-slate-50">
+        <details className="group min-w-0 rounded-xl border border-border-theme bg-surface-subtle">
           <summary className="journey-disclosure cursor-pointer gap-3 px-3 py-3">
             <span className="min-w-0 flex-1">
               <span className="block text-sm">Advanced layout settings</span>
-              <span className="mt-1 block text-xs font-normal leading-5 text-slate-600">
+              <span className="mt-1 block text-xs font-normal leading-5 text-content-muted">
                 Spacing, margins, dividers and contact icons
-                {advancedOverrides > 0 && <span className="block font-medium text-brand-700">{advancedOverrides} custom setting{advancedOverrides === 1 ? '' : 's'} active</span>}
+                {advancedOverrides > 0 && <span className="block font-medium text-brand-600 dark:text-brand-400">{advancedOverrides} custom setting{advancedOverrides === 1 ? '' : 's'} active</span>}
               </span>
             </span>
-            <ChevronDown className="h-4 w-4 shrink-0 text-slate-600 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+            <ChevronDown className="h-4 w-4 shrink-0 text-content-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
           </summary>
-          <div className="grid min-w-0 gap-4 border-t border-slate-200 p-4">
+          <div className="grid min-w-0 gap-4 border-t border-border-theme p-4">
             <p className="journey-copy">These settings adjust the selected preset. They do not choose a different layout or change your content.</p>
             <div className="grid min-w-0 gap-4 sm:grid-cols-2">
               <SelectField

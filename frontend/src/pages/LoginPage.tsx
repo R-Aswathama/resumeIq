@@ -104,34 +104,34 @@ export default function LoginPage() {
         <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-violet-100/30 blur-[130px]" />
       </div>
 
-      <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 bg-white/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 backdrop-blur-xl">
+      <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 dark:shadow-slate-950/60 backdrop-blur-xl">
         {/* Top Icon Badge */}
         {editorIntent ? (
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 border border-brand-100 shadow-sm shadow-brand-500/10">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-brand-800/60 shadow-sm shadow-brand-500/10">
             <FileEdit className="h-7 w-7" aria-hidden="true" />
           </div>
         ) : coverLetterIntent ? (
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-violet-600 border border-violet-100 shadow-sm shadow-violet-500/10">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 border border-violet-100 dark:border-violet-800/60 shadow-sm shadow-violet-500/10">
             <Mail className="h-7 w-7" aria-hidden="true" />
           </div>
         ) : reportsIntent ? (
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 border border-blue-100 shadow-sm shadow-blue-500/10">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800/60 shadow-sm shadow-blue-500/10">
             <BarChart3 className="h-7 w-7" aria-hidden="true" />
           </div>
         ) : (
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 border border-slate-200 shadow-sm">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-sm">
             <ShieldCheck className="h-7 w-7" aria-hidden="true" />
           </div>
         )}
 
         {/* Category Badge */}
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-3">
-          <Lock className="h-3 w-3 text-slate-500" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-3">
+          <Lock className="h-3 w-3 text-slate-500 dark:text-slate-400" aria-hidden="true" />
           {categoryBadge}
         </span>
 
         {/* Heading */}
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
           {editorIntent
             ? 'Sign in to improve your resume'
             : coverLetterIntent
@@ -144,7 +144,7 @@ export default function LoginPage() {
         </h1>
 
         {/* Subtitle */}
-        <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 max-w-sm mx-auto">
+        <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-400 max-w-sm mx-auto">
           {editorIntent
             ? 'Resume editing is private, so your drafts and saved versions stay with your account.'
             : coverLetterIntent
@@ -157,26 +157,26 @@ export default function LoginPage() {
         </p>
 
         {/* Why sign in benefits card */}
-        <div className="mt-6 rounded-2xl border border-slate-100 bg-slate-50/70 p-5 text-left">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Why sign in?</h2>
+        <div className="mt-6 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-5 text-left">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Why sign in?</h2>
           <ul className="mt-3 space-y-2.5">
             {benefits.map((benefit) => (
-              <li key={benefit} className="flex items-start gap-2.5 text-sm text-slate-700">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" aria-hidden="true" />
+              <li key={benefit} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
                 <span className="leading-snug">{benefit}</span>
               </li>
             ))}
           </ul>
           {status?.resume_editor_available && (
-            <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center gap-2 text-xs text-slate-500">
-              <Sparkles className="h-3.5 w-3.5 text-brand-600 shrink-0" aria-hidden="true" />
+            <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400 shrink-0" aria-hidden="true" />
               <span>AI changes stay as suggestions until you review and apply them.</span>
             </div>
           )}
         </div>
 
         {signInFailed && (
-          <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 text-left">
+          <p className="mt-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 px-4 py-3 text-sm text-rose-800 dark:text-rose-300 text-left">
             {failureMessage}
           </p>
         )}
@@ -206,17 +206,17 @@ export default function LoginPage() {
 
         {/* Secondary link for guest mode if resume editor */}
         {editorIntent && (
-          <p className="mt-4 text-xs sm:text-sm text-slate-500">
+          <p className="mt-4 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             Just want a quick PDF?{' '}
-            <Link to="/resume-editor/guest" className="font-semibold text-brand-700 hover:text-brand-800 hover:underline">
+            <Link to="/resume-editor/guest" className="font-semibold text-brand-700 dark:text-brand-400 hover:text-brand-800 dark:hover:text-brand-300 hover:underline">
               Try guest mode without an account →
             </Link>
           </p>
         )}
 
         {/* Security badge footer */}
-        <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400">
-          <ShieldCheck className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+        <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
+          <ShieldCheck className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
           <span>Private & encrypted career workspace</span>
         </div>
       </section>

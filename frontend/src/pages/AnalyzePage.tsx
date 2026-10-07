@@ -9,9 +9,9 @@ export default function AnalyzePage() {
   return (
     <div className="relative flex-1 flex flex-col justify-center overflow-hidden -mx-4 sm:-mx-6 px-4 sm:px-6">
       {/* Premium ambient background */}
-      <div className="absolute inset-0 z-0 bg-slate-50">
-        <div className="absolute top-[-10%] left-[-10%] h-[500px] w-[500px] rounded-full bg-brand-200/50 blur-[120px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-indigo-200/40 blur-[140px]" />
+      <div className="absolute inset-0 z-0 bg-slate-50 dark:bg-slate-950">
+        <div className="absolute top-[-10%] left-[-10%] h-[500px] w-[500px] rounded-full bg-brand-200/50 dark:bg-brand-900/20 blur-[120px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-indigo-200/40 dark:bg-indigo-900/20 blur-[140px]" />
       </div>
 
       <div className="relative z-10 mx-auto w-full max-w-3xl flex flex-col justify-center pt-4 pb-4">
@@ -21,10 +21,10 @@ export default function AnalyzePage() {
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           className="mb-4 text-center"
         >
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
             Analyze your resume
           </h1>
-          <p className="mx-auto mt-1 max-w-xl text-sm sm:text-base text-slate-600">
+          <p className="mx-auto mt-1 max-w-xl text-sm sm:text-base text-slate-600 dark:text-slate-400">
             Compare your resume with a real job description. Get ATS fit, missing skills, and evidence-based resume suggestions.
           </p>
         </motion.div>
@@ -33,11 +33,11 @@ export default function AnalyzePage() {
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="rounded-3xl border border-white/60 bg-white/60 p-4 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] backdrop-blur-xl"
+          className="rounded-3xl border border-white/60 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/60 p-4 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] backdrop-blur-xl"
         >
-          <div className="mb-4 border-b border-slate-200/50 pb-3">
-            <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-0.5">{user ? 'NEW ROLE' : 'START HERE'}</div>
-            <h2 className="text-lg font-bold text-slate-900">Upload your documents</h2>
+          <div className="mb-4 border-b border-slate-200/50 dark:border-slate-800/50 pb-3">
+            <div className="text-[10px] font-bold tracking-widest text-brand-600 dark:text-brand-400 uppercase mb-0.5">{user ? 'NEW ROLE' : 'START HERE'}</div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Upload your documents</h2>
           </div>
           
           <AnalyzeForm />
@@ -47,7 +47,7 @@ export default function AnalyzePage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.6 }}
-              className="mt-4 text-center text-xs leading-relaxed text-slate-500 bg-white/50 backdrop-blur-sm rounded-xl p-3 border border-white/60 shadow-sm"
+              className="mt-4 text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400 bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm rounded-xl p-3 border border-white/60 dark:border-slate-700/60 shadow-sm"
             >
               Free guest review. Your upload and report are not stored by TryResumeIQ. <br className="hidden sm:block" />Sign in before analyzing to save your work.
             </motion.p>
@@ -60,10 +60,10 @@ export default function AnalyzePage() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.8 }}
-        className="absolute bottom-4 inset-x-0 flex justify-center items-center gap-4 text-[11px] sm:text-xs text-slate-500 z-10"
+        className="absolute bottom-4 inset-x-0 flex justify-center items-center gap-4 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 z-10"
       >
         <span>© {new Date().getFullYear()} TryResumeIQ - Built independently by Rahul Sharma</span>
-        <Link to="/privacy" className="font-semibold text-slate-600 hover:text-brand-600 transition-colors">Privacy</Link>
+        <Link to="/privacy" className="font-semibold text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors">Privacy</Link>
       </motion.div>
     </div>
   )
