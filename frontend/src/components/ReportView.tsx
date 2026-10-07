@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Lock, Mail, Sparkles } from 'lucide-react'
+import { Loader2, Lock, Mail, Sparkles } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { claimTransientReport, createReportShareLink, getReportShareLinks, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
 import { clearTransientReview } from '../transientReview'
@@ -362,7 +362,12 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
   const [latestShareUrl, setLatestShareUrl] = useState<string | null>(null)
   const [shareLoading, setShareLoading] = useState(false)
   const [shareError, setShareError] = useState<string | null>(null)
+  const [activeAction, setActiveAction] = useState<string | null>(null)
   const pendingFocus = useRef<{ id: string; scroll: boolean } | null>(null)
+
+  useEffect(() => {
+    setActiveAction(null)
+  }, [location.pathname])
 
   const isEditorAvailable = status?.resume_editor_available !== false
   const isReportAccessible = !report.id || report.is_owner
@@ -517,8 +522,9 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
           {user && canEditResume ? (
             <Link 
               to={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'} 
-              className="journey-btn-secondary"
+              className={`journey-btn-secondary ${activeAction === 'edit' ? 'border-brand-500 bg-brand-50/70 text-brand-900 shadow-sm' : ''}`}
               onClick={() => {
+                setActiveAction('edit')
                 // Keep the one-time handoff in this browser tab only.
                 const guidanceData = {
                   ats_score: result.ats_score,
@@ -535,12 +541,14 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                 sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
               }}
             >
+              {activeAction === 'edit' && <Loader2 className="h-4 w-4 animate-spin text-brand-600" aria-hidden="true" />}
               Edit and improve resume
             </Link>
           ) : !user && !readOnly && isEditorAvailable ? (
             <button
               type="button"
               onClick={() => {
+                setActiveAction('edit-signin')
                 const guidanceData = {
                   ats_score: result.ats_score,
                   resume_additions: result.resume_additions || [],
@@ -556,10 +564,14 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                 sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
                 signIn(location.pathname + location.search)
               }}
-              className="journey-btn-secondary inline-flex items-center gap-1.5"
+              className={`journey-btn-secondary inline-flex items-center gap-1.5 ${activeAction === 'edit-signin' ? 'border-brand-500 bg-brand-50/70 text-brand-900 shadow-sm' : ''}`}
               title="Sign in to edit and improve your resume"
             >
-              <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              {activeAction === 'edit-signin' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-600" aria-hidden="true" />
+              ) : (
+                <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              )}
               Edit and improve resume
             </button>
           ) : null}
@@ -568,19 +580,39 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             <Link
               to={coverLetterUrl}
               state={coverLetterState}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-100 hover:border-violet-300 transition-colors"
+              onClick={() => setActiveAction('cover-letter')}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
+                activeAction === 'cover-letter'
+                  ? 'border-violet-400 bg-violet-100 text-violet-900 shadow-inner'
+                  : 'border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 hover:border-violet-300'
+              }`}
             >
-              <Mail className="h-4 w-4" aria-hidden="true" />
+              {activeAction === 'cover-letter' ? (
+                <Loader2 className="h-4 w-4 animate-spin text-violet-600" aria-hidden="true" />
+              ) : (
+                <Mail className="h-4 w-4" aria-hidden="true" />
+              )}
               Write tailored cover letter
             </Link>
           ) : !user && !readOnly && status?.cover_letter_available !== false ? (
             <button
               type="button"
-              onClick={() => signIn(location.pathname + location.search)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-200 bg-violet-50/70 px-4 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-100 hover:border-violet-300 transition-colors"
+              onClick={() => {
+                setActiveAction('cover-signin')
+                signIn(location.pathname + location.search)
+              }}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
+                activeAction === 'cover-signin'
+                  ? 'border-violet-400 bg-violet-100 text-violet-900 shadow-inner'
+                  : 'border-violet-200 bg-violet-50/70 text-violet-700 hover:bg-violet-100 hover:border-violet-300'
+              }`}
               title="Sign in to generate a tailored cover letter"
             >
-              <Lock className="h-3.5 w-3.5 text-violet-500" aria-hidden="true" />
+              {activeAction === 'cover-signin' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-600" aria-hidden="true" />
+              ) : (
+                <Lock className="h-3.5 w-3.5 text-violet-500" aria-hidden="true" />
+              )}
               <Mail className="h-4 w-4" aria-hidden="true" />
               Write tailored cover letter
             </button>
@@ -591,19 +623,35 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               type="button"
               onClick={() => void createShareLink()}
               disabled={shareLoading}
-              className="journey-btn-secondary"
+              className={`journey-btn-secondary ${
+                shareLoading
+                  ? 'border-brand-500 bg-brand-50/70 text-brand-900'
+                  : copied
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
+                    : ''
+              }`}
               title="Create a separate, expiring link that you can revoke"
             >
+              {shareLoading && <Loader2 className="h-4 w-4 animate-spin text-brand-600" aria-hidden="true" />}
               {shareLoading ? 'Preparing link…' : copied ? '✓ Link copied' : 'Create share link'}
             </button>
           ) : !user && !readOnly && status?.enforcement_mode !== 'disabled' ? (
             <button
               type="button"
-              onClick={() => signIn(location.pathname + location.search)}
-              className="journey-btn-secondary inline-flex items-center gap-1.5"
+              onClick={() => {
+                setActiveAction('share-signin')
+                signIn(location.pathname + location.search)
+              }}
+              className={`journey-btn-secondary inline-flex items-center gap-1.5 ${
+                activeAction === 'share-signin' ? 'border-slate-600 bg-slate-100 text-slate-900' : ''
+              }`}
               title="Sign in to create a private share link"
             >
-              <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              {activeAction === 'share-signin' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-600" aria-hidden="true" />
+              ) : (
+                <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              )}
               Create share link
             </button>
           ) : null}
@@ -614,7 +662,12 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             </button>
           )}
 
-          <Link to="/#analyze" className="journey-btn-secondary">
+          <Link 
+            to="/#analyze" 
+            onClick={() => setActiveAction('new-analysis')}
+            className={`journey-btn-secondary ${activeAction === 'new-analysis' ? 'border-slate-600 bg-slate-100 text-slate-900' : ''}`}
+          >
+            {activeAction === 'new-analysis' && <Loader2 className="h-4 w-4 animate-spin text-slate-600" aria-hidden="true" />}
             New analysis
           </Link>
         </div>
@@ -925,19 +978,41 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
               <Link
                 to={coverLetterUrl}
                 state={coverLetterState}
-                className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 hover:bg-violet-700 transition-all hover:shadow-lg hover:shadow-violet-500/30"
+                onClick={() => setActiveAction('callout-cover')}
+                className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 transition-all ${
+                  activeAction === 'callout-cover'
+                    ? 'bg-violet-800 shadow-inner'
+                    : 'hover:bg-violet-700 hover:shadow-lg hover:shadow-violet-500/30 active:scale-[0.98]'
+                }`}
               >
-                <Mail className="h-4 w-4" />
+                {activeAction === 'callout-cover' ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+                ) : (
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                )}
                 Generate Cover Letter
               </Link>
             ) : (
               <button
                 type="button"
-                onClick={() => signIn(location.pathname + location.search)}
-                className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 hover:bg-violet-700 transition-all hover:shadow-lg hover:shadow-violet-500/30"
+                onClick={() => {
+                  setActiveAction('callout-signin')
+                  signIn(location.pathname + location.search)
+                }}
+                className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 transition-all ${
+                  activeAction === 'callout-signin'
+                    ? 'bg-violet-800 shadow-inner'
+                    : 'hover:bg-violet-700 hover:shadow-lg hover:shadow-violet-500/30 active:scale-[0.98]'
+                }`}
               >
-                <Lock className="h-4 w-4 text-violet-200" />
-                <Mail className="h-4 w-4" />
+                {activeAction === 'callout-signin' ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+                ) : (
+                  <>
+                    <Lock className="h-4 w-4 text-violet-200" aria-hidden="true" />
+                    <Mail className="h-4 w-4" aria-hidden="true" />
+                  </>
+                )}
                 Sign in to Generate Cover Letter
               </button>
             )}

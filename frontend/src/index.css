@@ -221,16 +221,16 @@ body {
     @apply max-w-full justify-center border px-4 py-2 text-sm leading-5;
   }
   .journey-btn-primary {
-    @apply border-transparent bg-brand-600 text-white shadow-sm hover:bg-brand-700;
+    @apply border-transparent bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800 active:scale-[0.98];
   }
   .journey-btn-secondary {
-    @apply border-slate-500 bg-white text-slate-700 hover:bg-slate-50;
+    @apply border-slate-500 bg-white text-slate-700 hover:bg-slate-50 active:bg-slate-100 active:border-slate-600 active:scale-[0.98];
   }
   .journey-btn-quiet {
-    @apply border-transparent bg-transparent px-2 text-brand-700 underline underline-offset-4 hover:bg-brand-50 hover:text-brand-800;
+    @apply border-transparent bg-transparent px-2 text-brand-700 underline underline-offset-4 hover:bg-brand-50 hover:text-brand-800 active:bg-brand-100/70;
   }
   .journey-btn-danger {
-    @apply border-rose-600 bg-white text-rose-700 hover:bg-rose-50;
+    @apply border-rose-600 bg-white text-rose-700 hover:bg-rose-50 active:bg-rose-100 active:scale-[0.98];
   }
   .journey-tab {
     @apply justify-center whitespace-nowrap border border-transparent px-3 py-2 text-sm font-medium leading-5 text-slate-600 hover:bg-slate-100;
