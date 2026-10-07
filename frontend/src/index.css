@@ -344,6 +344,9 @@ body {
   .editor-edit-pane {
     @apply min-w-0;
   }
+  .editor-preview-pane {
+    @apply grid content-start gap-4;
+  }
   .editor-edit-pane {
     @apply grid content-start gap-5;
   }
@@ -364,12 +367,18 @@ body {
       flex: 1 1 0%;
     }
     .editor-preview-pane[data-active] {
-      display: block;
+      display: grid;
+      align-content: start;
+      gap: 1rem;
+      position: static;
       height: 100%;
       min-height: 0;
+      max-height: 100%;
       overflow-y: auto;
+      overscroll-behavior: contain;
       scrollbar-width: thin;
       scrollbar-color: var(--color-border-default) transparent;
+      padding-right: 0.375rem;
     }
     .editor-preview-pane > section {
       position: static;

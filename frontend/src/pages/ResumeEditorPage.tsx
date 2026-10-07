@@ -1013,9 +1013,6 @@ export default function ResumeEditorPage() {
 
       <div data-testid="resume-editor-columns" className="editor-layout flex-1 min-h-0">
         <div id="resume-preview-pane" ref={previewPaneRef} role="group" aria-label="PDF preview pane" tabIndex={-1} data-testid="resume-preview-pane" data-active={mobileView === 'preview'} className="editor-preview-pane journey-focus-target scroll-mt-24 rounded-2xl">
-          <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
-        </div>
-        <fieldset id="resume-edit-pane" disabled={upgradeStatus === 'upgrading'} aria-busy={upgradeStatus === 'upgrading'} data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
           {templateGalleryEnabled && editor.presentation && (
             <ResumeDesignPanel
               presentation={editor.presentation}
@@ -1026,6 +1023,9 @@ export default function ResumeEditorPage() {
               onUndo={undoDesignChange}
             />
           )}
+          <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
+        </div>
+        <fieldset id="resume-edit-pane" disabled={upgradeStatus === 'upgrading'} aria-busy={upgradeStatus === 'upgrading'} data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
           <div className="sticky top-0 z-10 grid gap-2.5 bg-page pb-2 pt-0.5 transition-colors">
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <span className="font-semibold text-slate-900 dark:text-white">Guided resume setup</span>
