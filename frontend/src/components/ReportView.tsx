@@ -397,7 +397,8 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
       getResumeDocument(report.id)
         .then((loaded) => {
           if (loaded.document) {
-            setActiveDraft((curr) => curr ?? loaded.document)
+            const loadedDoc = loaded.document
+            setActiveDraft((curr) => curr ?? loadedDoc)
           }
         })
         .catch(() => {})

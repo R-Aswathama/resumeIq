@@ -380,6 +380,7 @@ describe('1-Click Apply Suggestion to Resume', () => {
     const result = applyAdditionToResume(doc, {
       section: 'Skills',
       add: 'Python, FastAPI, PostgreSQL',
+      reason: 'Key technologies required for backend roles.',
     })
 
     expect(result.applied).toBe(true)
@@ -395,6 +396,7 @@ describe('1-Click Apply Suggestion to Resume', () => {
     const result = applyAdditionToResume(doc, {
       section: 'Summary',
       add: 'Track record of architecting scalable distributed systems.',
+      reason: 'Highlights system design background.',
     })
 
     expect(result.applied).toBe(true)
@@ -416,6 +418,7 @@ describe('1-Click Apply Suggestion to Resume', () => {
     const result = applyAdditionToResume(doc, {
       section: 'Experience',
       add: 'Optimized BigQuery ETL queries, trimming pipeline runtimes by 35%.',
+      reason: 'Adds measurable scope to project work.',
     })
 
     expect(result.applied).toBe(true)
