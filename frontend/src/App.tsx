@@ -31,7 +31,8 @@ function AppLayout() {
   const isSharedReportPage = useMatch('/share/:token') !== null
   const isReportResumeEditorPage = useMatch('/report/:id/resume') !== null
   const isStandaloneResumeEditorPage = useMatch('/resume/:id') !== null
-  const isResumeEditorPage = isReportResumeEditorPage || isStandaloneResumeEditorPage
+  const isGuestResumeEditorPage = useMatch('/resume-editor/guest') !== null
+  const isResumeEditorPage = isReportResumeEditorPage || isStandaloneResumeEditorPage || isGuestResumeEditorPage
   const isFocusedUtilityPage = ['/login', '/review', '/reports', '/account'].includes(location.pathname)
     || location.pathname.startsWith('/resume-editor')
 
@@ -51,7 +52,7 @@ function AppLayout() {
     <div className="flex min-h-[100dvh] flex-col overflow-hidden">
       <PageMetadata />
       <Nav />
-      <main className={`mx-auto w-full flex-1 flex flex-col ${isAnalyzePage ? 'px-4 py-0' : 'px-4 py-8'} ${isResumeEditorPage ? 'max-w-[1500px]' : 'max-w-6xl'}`}>
+      <main className={`mx-auto w-full flex-1 flex flex-col ${isAnalyzePage ? 'px-4 py-0' : isResumeEditorPage ? 'px-4 py-2 sm:py-3 lg:h-[calc(100dvh-3.75rem)] lg:max-h-[calc(100dvh-3.75rem)] lg:overflow-hidden' : 'px-4 py-8'} ${isResumeEditorPage ? 'max-w-[1500px]' : 'max-w-6xl'}`}>
         <Suspense
           fallback={
             <div className="grid place-items-center py-24">
@@ -80,8 +81,8 @@ function AppLayout() {
           </Routes>
         </Suspense>
       </main>
-      {location.pathname !== '/analyze' && (
-        <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isSharedReportPage || isResumeEditorPage} />
+      {location.pathname !== '/analyze' && !isResumeEditorPage && (
+        <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isSharedReportPage} />
       )}
       <FeedbackWidget />
     </div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, FileText, LoaderCircle, Lock, Upload } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -20,6 +20,7 @@ import {
   previewGuestResumePdf,
   previewManualResumePdf,
   previewResumePdf,
+  renameManualResume,
   reviewManualResume,
   saveCoverLetter,
   saveManualResume,
@@ -122,6 +123,12 @@ export default function ResumeEditorPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [saveModalOpen, setSaveModalOpen] = useState(false)
+  const [resumeDisplayName, setResumeDisplayName] = useState('')
+  const [saveModalNameDraft, setSaveModalNameDraft] = useState('')
+  const [saveModalError, setSaveModalError] = useState<string | null>(null)
+  const [inlineRenaming, setInlineRenaming] = useState(false)
+  const [inlineNameDraft, setInlineNameDraft] = useState('')
   const [upgradeStatus, setUpgradeStatus] = useState<'idle' | 'upgrading'>('idle')
   const [downloaded, setDownloaded] = useState<'current' | 'earlier' | null>(null)
   const [downloading, setDownloading] = useState(false)
@@ -196,6 +203,9 @@ export default function ResumeEditorPage() {
       .then((loaded) => {
         if (!active) return
         setEditor(loaded)
+        if (loaded.display_name) {
+          setResumeDisplayName(loaded.display_name)
+        }
         setCoverLetter(loaded.cover_letter ? { body: loaded.cover_letter } : null)
         if (loaded.document) {
           const synchronized = synchronizeResumeSectionOrder(loaded.document)
@@ -472,6 +482,17 @@ export default function ResumeEditorPage() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
+  useEffect(() => {
+    if (!saveModalOpen) return
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape' && saveStatus !== 'saving') {
+        setSaveModalOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [saveModalOpen, saveStatus])
+
   const resumingGuestDraft = guestMode && Boolean(user) && !handoffError && hasPendingEditorHandoff(location.pathname)
   if (authLoading || loading || resumingGuestDraft) {
     return (
@@ -650,6 +671,51 @@ export default function ResumeEditorPage() {
     )
   }
 
+  function handleOpenSaveModal() {
+    if (!draft || !dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading') return
+    const prepared = prepareResumeForSubmission(draft)
+    if (!prepared.document) {
+      showDraftIssue(prepared.issue)
+      return
+    }
+    requireAuthForAction('save', () => {
+      const defaultName = resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')
+      setSaveModalNameDraft(defaultName)
+      setSaveModalError(null)
+      setSaveModalOpen(true)
+    })
+  }
+
+  async function handleConfirmSave(name: string) {
+    const trimmed = name.trim()
+    if (!trimmed) {
+      setSaveModalError('Please enter a name for your resume.')
+      return
+    }
+    setResumeDisplayName(trimmed)
+    setSaveModalOpen(false)
+
+    const targetResumeId = editor?.resume_id || (standalone ? id : null)
+    if (targetResumeId) {
+      void Promise.resolve().then(() => renameManualResume(targetResumeId, trimmed)).catch(() => {})
+    }
+    await save()
+  }
+
+  async function handleInlineRename(e: React.FormEvent) {
+    e.preventDefault()
+    const trimmed = inlineNameDraft.trim()
+    if (!trimmed) return
+    setResumeDisplayName(trimmed)
+    setInlineRenaming(false)
+    const targetResumeId = editor?.resume_id || (standalone ? id : null)
+    if (targetResumeId) {
+      void Promise.resolve().then(() => renameManualResume(targetResumeId, trimmed)).catch(() => {})
+    }
+  }
+
+
+
   async function save() {
     if (!id || !draft || !editor || saveRequest.current) return
     const prepared = prepareResumeForSubmission(draft)
@@ -712,7 +778,7 @@ export default function ResumeEditorPage() {
       const url = URL.createObjectURL(result.blob)
       const anchor = document.createElement('a')
       anchor.href = url
-      anchor.download = result.filename ?? safeLocalFilename(prepared.document.contact.full_name)
+      anchor.download = result.filename ?? safeLocalFilename(resumeDisplayName || prepared.document.contact.full_name)
       anchor.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 0)
       setDownloaded(editRevision.current === revision ? 'current' : 'earlier')
@@ -879,31 +945,95 @@ export default function ResumeEditorPage() {
   }
 
   return (
-    <div className="editor-workspace grid min-w-0 gap-5">
-      <header className="grid gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
+    <div className="editor-workspace flex flex-col min-h-0 h-full gap-3 sm:gap-4">
+      <header className="grid shrink-0 gap-2 border-b border-border-theme pb-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
             <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="journey-btn-quiet -ml-2">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               {guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
             </Link>
-            <h1 className="journey-title">{draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'}</h1>
-            <p className="journey-copy mt-1">
-              {guestMode
-                ? 'Add your information, review the PDF, then download it.'
-                : standalone
-                  ? 'Add your information, review the PDF, then save or download.'
-                  : 'Review every claim and the PDF before saving or downloading.'}
-            </p>
-            <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`mt-3 inline-flex rounded-full border px-3 py-1 text-sm font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400'}`}>
+            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
+            {inlineRenaming ? (
+              <form onSubmit={handleInlineRename} className="flex items-center gap-1.5">
+                <label htmlFor="header-resume-name-input" className="sr-only">Resume name</label>
+                <input
+                  id="header-resume-name-input"
+                  type="text"
+                  value={inlineNameDraft}
+                  onChange={(e) => setInlineNameDraft(e.target.value)}
+                  maxLength={120}
+                  autoFocus
+                  className="rounded-md border border-border-theme bg-surface px-2.5 py-1 text-sm font-bold text-content-primary shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                />
+                <button type="submit" className="journey-btn-primary !min-h-8 !py-1 !px-2 text-xs" title="Save name">
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="sr-only">Save name</span>
+                </button>
+                <button type="button" onClick={() => setInlineRenaming(false)} className="journey-btn-secondary !min-h-8 !py-1 !px-2 text-xs" title="Cancel">
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="sr-only">Cancel</span>
+                </button>
+              </form>
+            ) : (
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+                  {resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')}
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInlineNameDraft(resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'))
+                    setInlineRenaming(true)
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
+                  title="Rename resume"
+                  aria-label="Rename resume"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+            <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400'}`}>
               {saveMessage}
             </p>
           </div>
-          <div role="group" aria-label="Save and download" className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-            <button type="button" onClick={() => requireAuthForAction('save', () => { void save() })} disabled={!dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'} className="journey-btn-secondary">
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-slate-100/70 dark:bg-slate-800/70 p-1.5 sm:px-3 sm:py-2">
+          <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">Resume tools</span>
+            {templateGalleryEnabled && editor.presentation && (
+              <ResumeDesignPanel
+                presentation={editor.presentation}
+                stylePanelEnabled={stylePanelEnabled}
+                onSelectLayout={changeTemplate}
+                onChange={changePresentation}
+                canUndo={previousPresentation !== null}
+                onUndo={undoDesignChange}
+                disabled={upgradeStatus === 'upgrading'}
+              />
+            )}
+            <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))} className="journey-btn-quiet no-underline">
+              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {guidance ? 'View ATS guidance' : 'Tailor to a job'}
+            </button>
+            <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('review', () => { setReviewOpen(true); if (!review) void reviewResume() })} className="journey-btn-quiet no-underline">
+              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} Review my resume
+            </button>
+            {status?.cover_letter_available && (
+              <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} title={editor.cover_letter ? 'View your saved cover letter' : undefined} className="journey-btn-quiet no-underline">
+                {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+                {editor.cover_letter && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+                {editor.cover_letter ? 'Saved cover letter' : 'Cover letter'}
+              </button>
+            )}
+          </div>
+
+          <div role="group" aria-label="Save and download" className="flex items-center gap-2">
+            <button type="button" onClick={handleOpenSaveModal} disabled={!dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'} className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm">
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
             </button>
-            <button type="button" onClick={() => void download()} disabled={downloading || upgradeStatus === 'upgrading'} aria-busy={downloading} className="journey-btn-primary">
+            <button type="button" onClick={() => void download()} disabled={downloading || upgradeStatus === 'upgrading'} aria-busy={downloading} className="journey-btn-primary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm">
               {downloading ? (
                 <>
                   <LoaderCircle className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -914,22 +1044,6 @@ export default function ResumeEditorPage() {
               )}
             </button>
           </div>
-        </div>
-        <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-slate-100/70 dark:bg-slate-800/70 px-3 py-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">Resume tools</span>
-          <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))} className="journey-btn-quiet no-underline">
-            {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {guidance ? 'View ATS guidance' : 'Tailor to a job'}
-          </button>
-          <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('review', () => { setReviewOpen(true); if (!review) void reviewResume() })} className="journey-btn-quiet no-underline">
-            {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} Review my resume
-          </button>
-          {status?.cover_letter_available && (
-            <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} title={editor.cover_letter ? 'View your saved cover letter' : undefined} className="journey-btn-quiet no-underline">
-              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-              {editor.cover_letter && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
-              {editor.cover_letter ? 'Saved cover letter' : 'Cover letter'}
-            </button>
-          )}
         </div>
       </header>
 
@@ -969,7 +1083,7 @@ export default function ResumeEditorPage() {
       {downloaded === 'current' && dirty && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           <span>PDF downloaded. Save this version to your account?</span>
-          <button type="button" disabled={saveStatus === 'saving'} onClick={() => requireAuthForAction('save', () => { void save() })} className="journey-btn-quiet">Save this version</button>
+          <button type="button" disabled={saveStatus === 'saving'} onClick={handleOpenSaveModal} className="journey-btn-quiet">Save this version</button>
         </div>
       )}
       {tailoringOpen && (
@@ -1002,8 +1116,91 @@ export default function ResumeEditorPage() {
           onClose={() => setCoverLetterOpen(false)}
         />
       )}
+      {saveModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="save-resume-dialog-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && saveStatus !== 'saving') setSaveModalOpen(false)
+          }}
+        >
+          <div className="w-full max-w-md rounded-2xl border border-border-theme bg-surface p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="save-resume-dialog-title" className="text-lg font-bold text-content-primary">
+                  Name your resume
+                </h2>
+                <p className="mt-1 text-xs text-content-muted">
+                  Give this resume a memorable name to easily identify it in your account.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSaveModalOpen(false)}
+                disabled={saveStatus === 'saving'}
+                aria-label="Close modal"
+                className="grid h-8 w-8 place-items-center rounded-lg text-content-muted hover:bg-surface-subtle hover:text-content-primary transition-colors disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
 
-      <div className="editor-view-switch" role="group" aria-label="Editor view">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void handleConfirmSave(saveModalNameDraft)
+              }}
+              className="mt-4 space-y-4"
+            >
+              <div>
+                <label htmlFor="save-modal-resume-name-input" className="block text-xs font-semibold uppercase tracking-wider text-content-secondary mb-1.5">
+                  Resume name
+                </label>
+                <input
+                  id="save-modal-resume-name-input"
+                  type="text"
+                  value={saveModalNameDraft}
+                  onChange={(e) => {
+                    setSaveModalNameDraft(e.target.value)
+                    if (saveModalError) setSaveModalError(null)
+                  }}
+                  maxLength={120}
+                  disabled={saveStatus === 'saving'}
+                  autoFocus
+                  className="w-full rounded-xl border border-border-theme bg-surface px-3.5 py-2 text-sm text-content-primary shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                />
+                {saveModalError && (
+                  <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400" role="alert">
+                    {saveModalError}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSaveModalOpen(false)}
+                  disabled={saveStatus === 'saving'}
+                  className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saveStatus === 'saving'}
+                  className="journey-btn-primary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm"
+                >
+                  {saveStatus === 'saving' ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <div className="editor-view-switch shrink-0" role="group" aria-label="Editor view">
         {(['edit', 'preview'] as const).map((view) => (
           <button key={view} type="button" aria-pressed={mobileView === view} aria-controls={`resume-${view}-pane`} onClick={() => setMobileView(view)} className="journey-tab flex-1">
             {view === 'edit' ? 'Edit resume' : 'PDF preview'}
@@ -1011,48 +1208,40 @@ export default function ResumeEditorPage() {
         ))}
       </div>
 
-      <div data-testid="resume-editor-columns" className="editor-layout">
+      <div data-testid="resume-editor-columns" className="editor-layout flex-1 min-h-0">
         <div id="resume-preview-pane" ref={previewPaneRef} role="group" aria-label="PDF preview pane" tabIndex={-1} data-testid="resume-preview-pane" data-active={mobileView === 'preview'} className="editor-preview-pane journey-focus-target scroll-mt-24 rounded-2xl">
           <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
         </div>
         <fieldset id="resume-edit-pane" disabled={upgradeStatus === 'upgrading'} aria-busy={upgradeStatus === 'upgrading'} data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
-          {templateGalleryEnabled && editor.presentation && (
-            <ResumeDesignPanel
-              presentation={editor.presentation}
-              stylePanelEnabled={stylePanelEnabled}
-              onSelectLayout={changeTemplate}
-              onChange={changePresentation}
-              canUndo={previousPresentation !== null}
-              onUndo={undoDesignChange}
-            />
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span className="font-semibold text-slate-900 dark:text-white">Guided resume setup</span>
-            <span className="text-slate-600 dark:text-slate-400">Step {activeTabIndex + 1} of {tabs.length}</span>
+          <div className="sticky top-0 z-10 grid gap-2.5 bg-page pb-2 pt-0.5 transition-colors">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <span className="font-semibold text-slate-900 dark:text-white">Guided resume setup</span>
+              <span className="text-slate-600 dark:text-slate-400">Step {activeTabIndex + 1} of {tabs.length}</span>
+            </div>
+            <nav className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-border-theme bg-surface p-1 shadow-sm" aria-label="Resume sections">
+              {tabs.map((tab) => {
+                const suggestionCount = tab.id === 'sections' ? 0 : sectionSuggestionCounts[tab.id] ?? 0
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
+                    title={suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
+                    aria-current={activeTab === tab.id ? 'step' : undefined}
+                    onClick={() => selectSection(tab.id)}
+                    className="journey-tab"
+                  >
+                    <span>{tab.label}</span>
+                    {suggestionCount > 0 && (
+                      <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">{suggestionCount}</span>
+                    )}
+                  </button>
+                )
+              })}
+            </nav>
           </div>
-          <nav className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1" aria-label="Resume sections">
-            {tabs.map((tab) => {
-              const suggestionCount = tab.id === 'sections' ? 0 : sectionSuggestionCounts[tab.id] ?? 0
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
-                  title={suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
-                  aria-current={activeTab === tab.id ? 'step' : undefined}
-                  onClick={() => selectSection(tab.id)}
-                  className="journey-tab"
-                >
-                  <span>{tab.label}</span>
-                  {suggestionCount > 0 && (
-                    <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">{suggestionCount}</span>
-                  )}
-                </button>
-              )
-            })}
-          </nav>
           <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid min-w-0 scroll-mt-24 gap-6">
-            <div className="border-b border-slate-200 dark:border-slate-800 pb-5">
+            <div className="border-b border-border-theme pb-5">
               <p className="journey-copy">{SECTION_GUIDANCE[activeTab].description}</p>
               <details className="mt-3 text-sm">
                 <summary className="journey-btn-quiet -ml-2 cursor-pointer">What should I include?</summary>
@@ -1084,7 +1273,7 @@ export default function ResumeEditorPage() {
                 </ol>
               </details>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-5">
               {previousTab ? (
                 <button type="button" className="journey-btn-quiet" onClick={() => selectSection(previousTab.id)}>
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {previousTab.label}

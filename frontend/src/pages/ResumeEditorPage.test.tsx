@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   previewGuestResumePdf: vi.fn(),
   downloadGuestResumePdf: vi.fn(),
   getManualResumes: vi.fn(),
+  renameManualResume: vi.fn().mockResolvedValue({ id: 'resume-1', display_name: 'Your resume', updated_at: '2026-01-01' }),
   linkSavedResumeToReport: vi.fn(),
 }))
 
@@ -227,6 +228,7 @@ describe('ResumeEditorPage', () => {
       const saveButton = screen.getByRole('button', { name: 'Save to account' })
       fireEvent.change(name, { target: { value: 'First edit' } })
       fireEvent.click(saveButton)
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
       fireEvent.change(name, { target: { value: 'Latest edit' } })
 
       expect(saveButton).toBeDisabled()
@@ -246,6 +248,7 @@ describe('ResumeEditorPage', () => {
       const name = await screen.findByLabelText('Full name')
       fireEvent.change(name, { target: { value: 'First edit' } })
       fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
       fireEvent.change(name, { target: { value: 'Latest edit' } })
       await act(async () => pending.resolve(editor({ version: 2, document: submitted })))
 
@@ -253,6 +256,7 @@ describe('ResumeEditorPage', () => {
       expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
       mocks.saveResumeDocument.mockResolvedValueOnce(editor({ version: 3, document: { ...submitted, contact: { ...submitted.contact, full_name: 'Latest edit' } } }))
       fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(mocks.saveResumeDocument).toHaveBeenLastCalledWith(
         'report-1',
         expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Latest edit' }) }),
@@ -433,6 +437,7 @@ describe('ResumeEditorPage', () => {
       const name = await screen.findByLabelText('Full name')
       fireEvent.change(name, { target: { value: 'Keep my edits' } })
       fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Saving is temporarily unavailable.')
       expect(screen.getByRole('status', { name: 'Resume save status' })).toHaveTextContent('Save not confirmed')
@@ -499,6 +504,7 @@ describe('ResumeEditorPage', () => {
     expect(save).toBeEnabled()
     expect(download).toBeEnabled()
     fireEvent.click(save)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(mocks.saveResumeDocument).toHaveBeenCalledOnce())
     expect(mocks.saveResumeDocument).toHaveBeenCalledWith(
@@ -511,6 +517,82 @@ describe('ResumeEditorPage', () => {
 
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane R. Doe' } })
     expect(download).toBeEnabled()
+  })
+
+  describe('Save to account naming flow', () => {
+    it('prompts to name the resume when clicking Save to account, updates title, and saves', async () => {
+      mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1' }))
+      mocks.saveManualResume.mockResolvedValue(editor({ resume_id: 'resume-1', version: 2 }))
+      renderPage('/resume/resume-1')
+
+      expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Updated' } })
+
+      // Click Save to account
+      fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+
+      // Verify naming modal is visible and pre-filled
+      expect(screen.getByRole('dialog', { name: 'Name your resume' })).toBeInTheDocument()
+      const nameInput = screen.getByLabelText('Resume name')
+      expect(nameInput).toHaveValue("Jane Updated's resume")
+
+      // Enter a custom name and submit
+      fireEvent.change(nameInput, { target: { value: 'Senior Backend Engineer 2026' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      // Modal closes
+      expect(screen.queryByRole('dialog', { name: 'Name your resume' })).not.toBeInTheDocument()
+
+      // Header title reflects the new custom name
+      expect(screen.getByRole('heading', { name: 'Senior Backend Engineer 2026' })).toBeInTheDocument()
+
+      // renameManualResume and saveManualResume were called
+      await waitFor(() => {
+        expect(mocks.renameManualResume).toHaveBeenCalledWith('resume-1', 'Senior Backend Engineer 2026')
+        expect(mocks.saveManualResume).toHaveBeenCalled()
+      })
+    })
+
+    it('allows canceling the save naming modal without saving', async () => {
+      mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1' }))
+      renderPage('/resume/resume-1')
+
+      await screen.findByRole('heading', { name: "Jane Doe's resume" })
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Edit' } })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+      expect(screen.getByRole('dialog', { name: 'Name your resume' })).toBeInTheDocument()
+
+      // Click Cancel
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.queryByRole('dialog', { name: 'Name your resume' })).not.toBeInTheDocument()
+
+      expect(mocks.saveManualResume).not.toHaveBeenCalled()
+      expect(mocks.renameManualResume).not.toHaveBeenCalled()
+    })
+
+    it('allows rewriting the resume name directly in the header using the rename button', async () => {
+      mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1' }))
+      mocks.renameManualResume.mockResolvedValue({ id: 'resume-1', display_name: 'Custom Header Title', updated_at: '2026-01-01' })
+      renderPage('/resume/resume-1')
+
+      expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
+
+      // Click inline Rename button
+      fireEvent.click(screen.getByRole('button', { name: 'Rename resume' }))
+
+      // Input field appears
+      const input = screen.getByLabelText('Resume name')
+      expect(input).toHaveValue("Jane Doe's resume")
+
+      // Type new name and save
+      fireEvent.change(input, { target: { value: 'Custom Header Title' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
+
+      // Heading updates
+      expect(await screen.findByRole('heading', { name: 'Custom Header Title' })).toBeInTheDocument()
+      expect(mocks.renameManualResume).toHaveBeenCalledWith('resume-1', 'Custom Header Title')
+    })
   })
 
   it('shows a downloading state on the button while the PDF renders', async () => {
@@ -848,6 +930,7 @@ describe('ResumeEditorPage', () => {
       target: { value: 'Cloud Developer Certification' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalled())
     const saveCall = mocks.saveManualResume.mock.calls[0]
@@ -934,6 +1017,7 @@ describe('ResumeEditorPage', () => {
     expect(previewCalls[previewCalls.length - 1][1]).toMatchObject(resume)
 
     fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledOnce())
     expect(mocks.saveManualResume.mock.calls[0][1]).toMatchObject(resume)
@@ -1011,6 +1095,7 @@ describe('ResumeEditorPage', () => {
     ), { timeout: 2000 })
 
     fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledOnce())
     expect(mocks.saveManualResume.mock.calls[0][1]).toMatchObject(resume)
@@ -1050,6 +1135,7 @@ describe('ResumeEditorPage', () => {
       'resume-1', prepared, [], presentation, expect.any(AbortSignal),
     ), { timeout: 2000 })
     fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledWith(
       'resume-1', prepared, [], 1, presentation,
     ))
@@ -1151,6 +1237,7 @@ describe('ResumeEditorPage', () => {
       await openDesign()
       fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
       fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
       fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
       await act(async () => pending.resolve({ ...loaded, presentation: navy, version: 2 }))
 
@@ -1158,6 +1245,7 @@ describe('ResumeEditorPage', () => {
       expect(screen.getByRole('status', { name: 'Resume save status' })).toHaveTextContent('Unsaved changes')
       mocks.saveManualResume.mockResolvedValueOnce({ ...loaded, version: 3 })
       fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(mocks.saveManualResume).toHaveBeenLastCalledWith(
         'resume-1', expect.any(Object), [], 2, professionalPresentation(),
       ))
@@ -1379,6 +1467,7 @@ describe('ResumeEditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Summary' }))
     expect(screen.queryByRole('heading', { name: 'Suggestions for this section' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
 
     await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledWith(

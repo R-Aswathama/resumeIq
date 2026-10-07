@@ -42,79 +42,81 @@ export default function ResumeStylePanel({
   }
 
   return (
-    <fieldset className={`min-w-0 ${embedded ? 'border-t border-border-theme pt-4' : 'border-y border-border-theme py-4'}`}>
+    <fieldset className={`min-w-0 ${embedded ? 'border-t border-border-theme pt-3 md:border-t-0 md:pt-0' : 'border-y border-border-theme py-4'}`}>
       <legend className="px-1 text-sm font-semibold text-content-primary">Styling</legend>
-      <p className="mt-1 text-xs leading-5 text-content-muted">
+      <p className="mt-0.5 text-xs leading-4 text-content-muted">
         {customized ? 'Custom styling is active.' : 'Using layout defaults. Change any setting to customize.'}
       </p>
-      <p className="journey-copy mt-1">
+      <p className="journey-copy mt-0.5 text-xs">
         {canInherit
           ? 'Layout default keeps that setting unchanged. Only the options you choose override the layout.'
           : 'This saved design keeps its original custom-style version. Restore layout defaults to start a new design with inherited settings.'}
       </p>
 
-      <div className="mt-3 grid gap-4">
-        <fieldset className="grid min-w-0 gap-3">
-          <legend className="mb-3 text-sm font-semibold text-content-primary">Appearance</legend>
-          <SelectField
-            label="Font family"
-            value={selectedResumeStyle(presentation, 'font_family')}
-            canInherit={canInherit}
-            options={[
-              ['lato', 'Lato'],
-              ['source-sans', 'Source Sans'],
-              ['libertinus', 'Libertinus'],
-            ]}
-            onChange={(value) => updateStyle('font_family', value)}
-          />
-          <fieldset>
-            <legend className="text-sm font-semibold text-content-secondary">Accent color</legend>
-            <div className={`mt-2 grid gap-2 ${canInherit ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
-              {canInherit && (
-                <button
-                  type="button"
-                  aria-label="Layout default accent"
-                  aria-pressed={selectedResumeStyle(presentation, 'accent_color') === null}
-                  onClick={() => updateStyle('accent_color', null)}
-                  className="journey-tab whitespace-normal"
-                >
-                  Layout default
-                </button>
-              )}
-              {ACCENTS.map((accent) => {
-                const active = selectedResumeStyle(presentation, 'accent_color') === accent.id
-                return (
+      <div className="mt-2.5 grid gap-3">
+        <fieldset className="grid min-w-0 gap-2.5">
+          <legend className="mb-1 text-sm font-semibold text-content-primary">Appearance</legend>
+          <div className="grid gap-3 sm:grid-cols-2 items-start">
+            <SelectField
+              label="Font family"
+              value={selectedResumeStyle(presentation, 'font_family')}
+              canInherit={canInherit}
+              options={[
+                ['lato', 'Lato'],
+                ['source-sans', 'Source Sans'],
+                ['libertinus', 'Libertinus'],
+              ]}
+              onChange={(value) => updateStyle('font_family', value)}
+            />
+            <fieldset>
+              <legend className="text-sm font-semibold text-content-secondary">Accent color</legend>
+              <div className={`mt-1 grid gap-1.5 ${canInherit ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                {canInherit && (
                   <button
-                    key={accent.id}
                     type="button"
-                    aria-label={`${accent.label} accent`}
-                    aria-pressed={active}
-                    onClick={() => updateStyle('accent_color', accent.id)}
-                    className="journey-tab whitespace-normal"
+                    aria-label="Layout default accent"
+                    aria-pressed={selectedResumeStyle(presentation, 'accent_color') === null}
+                    onClick={() => updateStyle('accent_color', null)}
+                    className="journey-tab !py-1.5 !px-2 text-xs whitespace-normal"
                   >
-                    <span className={`h-4 w-4 shrink-0 rounded-full border border-white shadow-sm ${accent.swatch}`} aria-hidden="true" />
-                    {accent.label}
+                    Layout default
                   </button>
-                )
-              })}
-            </div>
-          </fieldset>
+                )}
+                {ACCENTS.map((accent) => {
+                  const active = selectedResumeStyle(presentation, 'accent_color') === accent.id
+                  return (
+                    <button
+                      key={accent.id}
+                      type="button"
+                      aria-label={`${accent.label} accent`}
+                      aria-pressed={active}
+                      onClick={() => updateStyle('accent_color', accent.id)}
+                      className="journey-tab !py-1.5 !px-2 text-xs whitespace-normal"
+                    >
+                      <span className={`h-3.5 w-3.5 shrink-0 rounded-full border border-white shadow-sm ${accent.swatch}`} aria-hidden="true" />
+                      {accent.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+          </div>
         </fieldset>
 
         <details className="group min-w-0 rounded-xl border border-border-theme bg-surface-subtle">
-          <summary className="journey-disclosure cursor-pointer gap-3 px-3 py-3">
+          <summary className="journey-disclosure cursor-pointer gap-2 px-3 py-2">
             <span className="min-w-0 flex-1">
-              <span className="block text-sm">Advanced layout settings</span>
-              <span className="mt-1 block text-xs font-normal leading-5 text-content-muted">
+              <span className="block text-xs sm:text-sm font-medium">Advanced layout settings</span>
+              <span className="mt-0.5 block text-[11px] font-normal leading-4 text-content-muted">
                 Spacing, margins, dividers and contact icons
                 {advancedOverrides > 0 && <span className="block font-medium text-brand-600 dark:text-brand-400">{advancedOverrides} custom setting{advancedOverrides === 1 ? '' : 's'} active</span>}
               </span>
             </span>
             <ChevronDown className="h-4 w-4 shrink-0 text-content-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
           </summary>
-          <div className="grid min-w-0 gap-4 border-t border-border-theme p-4">
-            <p className="journey-copy">These settings adjust the selected preset. They do not choose a different layout or change your content.</p>
-            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <div className="grid min-w-0 gap-3 border-t border-border-theme p-3">
+            <p className="journey-copy text-xs">These settings adjust the selected preset. They do not choose a different layout or change your content.</p>
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <SelectField
                 label="Spacing"
                 hint="Adjusts the gaps between sections and entries within this preset."
