@@ -81,7 +81,7 @@ export default function ResumeDesignPanel({
               role="dialog"
               aria-modal="true"
               aria-labelledby="resume-design-dialog-title"
-              className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border-theme bg-surface p-4 sm:p-5 shadow-2xl"
+              className="max-h-[85vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-border-theme bg-surface p-4 sm:p-5 shadow-2xl"
             >
               <div className="flex items-start justify-between gap-4 border-b border-border-theme pb-3">
                 <div>
@@ -103,8 +103,8 @@ export default function ResumeDesignPanel({
                 </button>
               </div>
 
-              <div className="grid gap-3 pt-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-theme">
                   <p className="journey-copy text-xs">Changes update the preview. Save to account to keep them.</p>
                   {onUndo && (
                     <button
@@ -119,19 +119,27 @@ export default function ResumeDesignPanel({
                     </button>
                   )}
                 </div>
-                <ResumeTemplateGallery
-                  embedded
-                  selected={presentation.template_id}
-                  onSelect={onSelectLayout}
-                />
-                {stylePanelEnabled && (
-                  <ResumeStylePanel
-                    embedded
-                    presentation={presentation}
-                    onChange={onChange}
-                  />
-                )}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-3 mt-1">
+
+                <div className="grid gap-6 md:grid-cols-[1.3fr_1fr] items-start pt-3">
+                  <div>
+                    <ResumeTemplateGallery
+                      embedded
+                      selected={presentation.template_id}
+                      onSelect={onSelectLayout}
+                    />
+                  </div>
+                  <div>
+                    {stylePanelEnabled && (
+                      <ResumeStylePanel
+                        embedded
+                        presentation={presentation}
+                        onChange={onChange}
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-3 mt-4">
                   <p className="journey-copy text-xs">Closing this panel does not save or discard changes.</p>
                   <button
                     type="button"

@@ -30,7 +30,7 @@ export default function ResumeTemplateGallery({
                 onClick={() => onSelect(option.id)}
                 className={`journey-tab grid w-full min-w-0 grid-cols-[minmax(0,1fr)] ${embedded ? 'gap-1.5 p-2' : 'gap-3 p-3'} whitespace-normal text-left`}
               >
-                <span className={`grid ${embedded ? 'h-24 sm:h-28' : 'aspect-[17/22]'} w-full min-w-0 place-items-center overflow-hidden rounded-md border border-border-theme bg-white shadow-sm`}>
+                <span className="grid aspect-[17/22] w-full min-w-0 place-items-center overflow-hidden rounded-md border border-border-theme bg-white shadow-sm">
                   {failedImages[option.id] ? (
                     <span role="alert" className="p-2 text-xs font-normal leading-4 text-rose-700">
                       {option.name} sample image unavailable. You can still select the layout or open its sample PDF.
@@ -43,7 +43,7 @@ export default function ResumeTemplateGallery({
                       height={1056}
                       loading="lazy"
                       decoding="async"
-                      className="h-full w-full object-cover object-top"
+                      className="h-auto w-full"
                       onError={() => setFailedImages((current) => ({ ...current, [option.id]: true }))}
                     />
                   )}

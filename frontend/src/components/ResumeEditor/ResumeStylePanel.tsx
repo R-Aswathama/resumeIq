@@ -42,7 +42,7 @@ export default function ResumeStylePanel({
   }
 
   return (
-    <fieldset className={`min-w-0 ${embedded ? 'border-t border-border-theme pt-3' : 'border-y border-border-theme py-4'}`}>
+    <fieldset className={`min-w-0 ${embedded ? 'border-t border-border-theme pt-3 md:border-t-0 md:pt-0' : 'border-y border-border-theme py-4'}`}>
       <legend className="px-1 text-sm font-semibold text-content-primary">Styling</legend>
       <p className="mt-0.5 text-xs leading-4 text-content-muted">
         {customized ? 'Custom styling is active.' : 'Using layout defaults. Change any setting to customize.'}
