@@ -6,7 +6,7 @@ import { claimTransientReport, createReportShareLink, getReportShareLinks, getRe
 import { clearTransientReview } from '../transientReview'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import type { AnalysisResponse, BulletImprovement, EvaluatedSuggestion, InterviewPrep, InterviewQuestion, ReportShareLink, ResumeAddition, StructuredResume } from '../types'
-import { applyAdditionToResume, applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
+import { applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
 import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
@@ -451,42 +451,6 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
 
     const baseDraft = getBaseDraft()
     const appliedResult = applyBulletImprovementToResume(baseDraft, bullet)
-    setActiveDraft(appliedResult.updated)
-    setAppliedKeys((prev) => new Set(prev).add(key))
-
-    try {
-      sessionStorage.setItem(
-        'resumeEditor_appliedDraft',
-        JSON.stringify({
-          reportId: report.id ?? null,
-          document: appliedResult.updated,
-          updatedAt: Date.now(),
-        }),
-      )
-      sessionStorage.setItem(
-        'resumeEditor_highlightTarget',
-        JSON.stringify({
-          section: appliedResult.section,
-          bulletId: appliedResult.bulletId,
-          snippet: appliedResult.snippet,
-        }),
-      )
-    } catch {}
-
-    showApplyToast({
-      message: appliedResult.message,
-      snippet: appliedResult.snippet,
-      section: appliedResult.section,
-      bulletId: appliedResult.bulletId,
-    })
-  }
-
-  function handleApplyAddition(addition: ResumeAddition, index: number) {
-    const key = `addition-${index}`
-    if (appliedKeys.has(key)) return
-
-    const baseDraft = getBaseDraft()
-    const appliedResult = applyAdditionToResume(baseDraft, addition)
     setActiveDraft(appliedResult.updated)
     setAppliedKeys((prev) => new Set(prev).add(key))
 
@@ -1036,41 +1000,17 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             {result.resume_additions && result.resume_additions.length > 0 && (
               <Section title="What to add to your resume" subtitle="Concrete, job-specific additions to raise your fit">
                 <div className="grid gap-3">
-                  {result.resume_additions.map((addition, index) => {
-                    const isApplied = appliedKeys.has(`addition-${index}`)
-                    return (
-                      <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
-                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                          <div className="flex items-start gap-3 min-w-0">
-                            <Pill tone="brand">{addition.section}</Pill>
-                            <div className="min-w-0">
-                              <p className="text-slate-800 dark:text-slate-200"><span className="mr-1 font-bold text-emerald-600 dark:text-emerald-400">+</span>{addition.add}</p>
-                              {addition.reason && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{addition.reason}</p>}
-                            </div>
-                          </div>
-                          {!readOnly && (
-                            <div className="shrink-0 self-end sm:self-start">
-                              {isApplied ? (
-                                <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                  Applied
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleApplyAddition(addition, index)}
-                                  className="journey-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:text-brand-800"
-                                >
-                                  <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-                                  Apply to Resume
-                                </button>
-                              )}
-                            </div>
-                          )}
+                  {result.resume_additions.map((addition, index) => (
+                    <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <Pill tone="brand">{addition.section}</Pill>
+                        <div className="min-w-0">
+                          <p className="text-slate-800 dark:text-slate-200"><span className="mr-1 font-bold text-emerald-600 dark:text-emerald-400">+</span>{addition.add}</p>
+                          {addition.reason && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{addition.reason}</p>}
                         </div>
                       </div>
-                    )
-                  })}
+                    </div>
+                  ))}
                 </div>
               </Section>
             )}

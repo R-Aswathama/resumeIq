@@ -756,12 +756,16 @@ describe('ReportView tabs', () => {
       </MemoryRouter>,
     )
 
-    // Check both Apply to Resume buttons are present
-    const applyButtons = screen.getAllByRole('button', { name: /Apply to Resume/i })
-    expect(applyButtons).toHaveLength(2)
+    // Bullet rewrite has Apply to Resume button
+    const applyButton = screen.getByRole('button', { name: /Apply to Resume/i })
+    expect(applyButton).toBeInTheDocument()
 
-    // 1. Click apply on bullet rewrite
-    fireEvent.click(applyButtons[1])
+    // Resume additions are rendered as recommendations to consider, without an Apply button
+    expect(screen.getByText(/Docker, Kubernetes/i)).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: /Apply to Resume/i })).toHaveLength(1)
+
+    // Click apply on bullet rewrite
+    fireEvent.click(applyButton)
 
     // Should display Applied badge
     expect(screen.getByText('Applied')).toBeInTheDocument()
@@ -774,10 +778,5 @@ describe('ReportView tabs', () => {
       'href',
       '/report/rep-test-apply/resume',
     )
-
-    // 2. Click apply on addition
-    fireEvent.click(applyButtons[0])
-    expect(screen.getAllByText('Applied')).toHaveLength(2)
-    expect(screen.getByRole('status')).toHaveTextContent(/Added to Skills/i)
   })
 })

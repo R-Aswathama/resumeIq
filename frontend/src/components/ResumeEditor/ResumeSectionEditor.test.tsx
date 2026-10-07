@@ -129,7 +129,7 @@ describe('ResumeSectionEditor 1-click in-editor suggestions', () => {
     expect(screen.getByRole('button', { name: /Applied/i })).toBeDisabled()
   })
 
-  it('applies addition directly in the editor', () => {
+  it('renders additions as guidance recommendations without an apply button', () => {
     function CustomHarness({ guidance }: { guidance: AnalysisResult }) {
       const [document, setDocument] = useState<StructuredResume>(baseDocument)
       return <ResumeSectionEditor activeTab="summary" document={document} onChange={setDocument} guidance={guidance} flexible />
@@ -143,7 +143,7 @@ describe('ResumeSectionEditor 1-click in-editor suggestions', () => {
       resume_additions: [
         {
           section: 'Summary',
-          add: 'Specialist in high-throughput backend microservices.',
+          add: 'Replace keyword-style summary with a 1-line professional summary.',
           reason: 'Strengthens summary positioning.',
         },
       ],
@@ -152,14 +152,12 @@ describe('ResumeSectionEditor 1-click in-editor suggestions', () => {
 
     render(<CustomHarness guidance={guidance} />)
 
-    const applyButton = screen.getByRole('button', { name: /Apply/i })
-    fireEvent.click(applyButton)
-
-    expect(screen.getByDisplayValue('Specialist in high-throughput backend microservices.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Applied/i })).toBeDisabled()
+    expect(screen.getByText('Replace keyword-style summary with a 1-line professional summary.')).toBeInTheDocument()
+    expect(screen.getByText('Strengthens summary positioning.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Apply/i })).not.toBeInTheDocument()
   })
 
-  it('applies missing skill by clicking skill chip directly in the editor', () => {
+  it('applies clean missing skill by clicking skill chip directly in the editor', () => {
     const guidance: AnalysisResult = {
       resume_score: 80, ats_score: 80, experience_match: 80, overall_match: 80,
       interview_probability: 70, interview_risk: 'Low', referral_ready: true,
@@ -175,5 +173,30 @@ describe('ResumeSectionEditor 1-click in-editor suggestions', () => {
 
     expect(screen.getByDisplayValue('Docker')).toBeInTheDocument()
     expect(skillChip).toBeDisabled()
+  })
+
+  it('renders long observational skills as guidance notes without an add button', () => {
+    const guidance: AnalysisResult = {
+      resume_score: 80, ats_score: 80, experience_match: 80, overall_match: 80,
+      interview_probability: 70, interview_risk: 'Low', referral_ready: true,
+      referral_recommendation: 'Ready', referral_reason: '',
+      strengths: [],
+      missing_skills: [
+        'Docker',
+        'Language requirement for Belgium: fluency in English plus French or Dutch is not shown on the resume.',
+      ],
+      missing_projects: [], bullet_improvements: [],
+      resume_additions: [], roadmap: [], interview_questions: [], summary: '',
+    }
+
+    render(<Harness tab="skills" guidance={guidance} />)
+
+    // Clean skill gets interactive button
+    const dockerButton = screen.getByRole('button', { name: /Docker/i })
+    expect(dockerButton).toBeInTheDocument()
+
+    // Observational skill is rendered as guidance note, not an add button
+    expect(screen.getByText(/Language requirement for Belgium/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Language requirement/i })).not.toBeInTheDocument()
   })
 })

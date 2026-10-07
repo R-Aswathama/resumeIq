@@ -451,6 +451,24 @@ function documentHasBullet(doc: StructuredResume, text: string): boolean {
   )
 }
 
+function isCleanSkill(skill: string): boolean {
+  const trimmed = skill.trim()
+  if (trimmed.length > 40) return false
+  if (trimmed.includes(':') || trimmed.includes('.') || trimmed.includes(';') || trimmed.includes('\n')) return false
+  const lower = trimmed.toLowerCase()
+  if (
+    lower.includes('is not shown') ||
+    lower.includes('evidence of') ||
+    lower.includes('proof of') ||
+    lower.includes('requirement') ||
+    lower.includes('language:') ||
+    lower.includes('experience with')
+  ) {
+    return false
+  }
+  return true
+}
+
 function SectionSuggestions({
   additions,
   bulletImprovements,
@@ -502,18 +520,6 @@ function SectionSuggestions({
     }
   }
 
-  function handleApplyAddition(addition: ResumeAddition, key: string) {
-    if (appliedKeys.has(key)) return
-    const result = applyAdditionToResume(document, addition)
-    onChange(result.updated)
-    setAppliedKeys((prev: Set<string>) => new Set(prev).add(key))
-    if (result.bulletId) {
-      highlightElement(`[data-bullet-id="${result.bulletId}"]`)
-    } else if (result.section) {
-      highlightElement(`[data-section="${result.section}"]`)
-    }
-  }
-
   function handleAddMissingSkill(skill: string, key: string) {
     if (appliedKeys.has(key)) return
     const addition: ResumeAddition = {
@@ -530,6 +536,9 @@ function SectionSuggestions({
       highlightElement(`[data-section="skills"]`)
     }
   }
+
+  const cleanSkills = missingSkills.filter(isCleanSkill)
+  const guidanceNotes = missingSkills.filter((s) => !isCleanSkill(s))
 
   return (
     <details className="rounded-lg border border-amber-200 bg-amber-50 p-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
@@ -549,40 +558,12 @@ function SectionSuggestions({
             <p className="mt-2 text-xs text-amber-700">Remove the original from {suggestion.source_section} only after you have recreated it here.</p>
           </div>
         ))}
-        {additions.map((suggestion) => {
-          const key = `addition-${suggestion.section}-${suggestion.add}`
-          const isApplied = appliedKeys.has(key)
-          return (
-            <div key={key} className="rounded-md border border-amber-300/70 bg-white/70 p-3 text-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-medium text-amber-900">{suggestion.add}</p>
-                <button
-                  type="button"
-                  onClick={() => handleApplyAddition(suggestion, key)}
-                  disabled={isApplied}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all shadow-sm ${
-                    isApplied
-                      ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-default'
-                      : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20 active:scale-95'
-                  }`}
-                >
-                  {isApplied ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      Applied
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      Apply
-                    </>
-                  )}
-                </button>
-              </div>
-              {suggestion.reason && <p className="mt-1 text-amber-800">{suggestion.reason}</p>}
-            </div>
-          )
-        })}
+        {additions.map((suggestion, idx) => (
+          <div key={`addition-${idx}-${suggestion.add}`} className="rounded-md border border-amber-300/70 bg-white/70 p-3 text-sm">
+            <p className="font-medium text-amber-900">{suggestion.add}</p>
+            {suggestion.reason && <p className="mt-1 text-xs text-amber-800">{suggestion.reason}</p>}
+          </div>
+        ))}
         {bulletImprovements.map((improvement) => {
           const key = `bullet-${improvement.original}-${improvement.improved}`
           const isApplied =
@@ -621,11 +602,11 @@ function SectionSuggestions({
             </div>
           )
         })}
-        {missingSkills.length > 0 && (
+        {cleanSkills.length > 0 && (
           <div>
             <p className="font-medium text-amber-900">Skills to add if truthful:</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {missingSkills.map((skill) => {
+              {cleanSkills.map((skill) => {
                 const key = `skill-${skill}`
                 const isApplied =
                   appliedKeys.has(key) ||
@@ -649,6 +630,19 @@ function SectionSuggestions({
                 )
               })}
             </div>
+          </div>
+        )}
+        {guidanceNotes.length > 0 && (
+          <div>
+            {cleanSkills.length === 0 && <p className="font-medium text-amber-900">Skills to add if truthful:</p>}
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 mt-2">Job requirements to verify:</p>
+            <ul className="mt-1 space-y-1.5 text-xs leading-relaxed text-amber-900">
+              {guidanceNotes.map((note) => (
+                <li key={note} className="rounded-md border border-amber-300/60 bg-white/60 p-2.5">
+                  • {note}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {missingProjects.length > 0 && (
