@@ -1026,33 +1026,35 @@ export default function ResumeEditorPage() {
               onUndo={undoDesignChange}
             />
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span className="font-semibold text-slate-900 dark:text-white">Guided resume setup</span>
-            <span className="text-slate-600 dark:text-slate-400">Step {activeTabIndex + 1} of {tabs.length}</span>
+          <div className="sticky top-0 z-10 grid gap-2.5 bg-page pb-2 pt-0.5 transition-colors">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <span className="font-semibold text-slate-900 dark:text-white">Guided resume setup</span>
+              <span className="text-slate-600 dark:text-slate-400">Step {activeTabIndex + 1} of {tabs.length}</span>
+            </div>
+            <nav className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-border-theme bg-surface p-1 shadow-sm" aria-label="Resume sections">
+              {tabs.map((tab) => {
+                const suggestionCount = tab.id === 'sections' ? 0 : sectionSuggestionCounts[tab.id] ?? 0
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
+                    title={suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
+                    aria-current={activeTab === tab.id ? 'step' : undefined}
+                    onClick={() => selectSection(tab.id)}
+                    className="journey-tab"
+                  >
+                    <span>{tab.label}</span>
+                    {suggestionCount > 0 && (
+                      <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">{suggestionCount}</span>
+                    )}
+                  </button>
+                )
+              })}
+            </nav>
           </div>
-          <nav className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1" aria-label="Resume sections">
-            {tabs.map((tab) => {
-              const suggestionCount = tab.id === 'sections' ? 0 : sectionSuggestionCounts[tab.id] ?? 0
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
-                  title={suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
-                  aria-current={activeTab === tab.id ? 'step' : undefined}
-                  onClick={() => selectSection(tab.id)}
-                  className="journey-tab"
-                >
-                  <span>{tab.label}</span>
-                  {suggestionCount > 0 && (
-                    <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">{suggestionCount}</span>
-                  )}
-                </button>
-              )
-            })}
-          </nav>
           <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid min-w-0 scroll-mt-24 gap-6">
-            <div className="border-b border-slate-200 dark:border-slate-800 pb-5">
+            <div className="border-b border-border-theme pb-5">
               <p className="journey-copy">{SECTION_GUIDANCE[activeTab].description}</p>
               <details className="mt-3 text-sm">
                 <summary className="journey-btn-quiet -ml-2 cursor-pointer">What should I include?</summary>
@@ -1084,7 +1086,7 @@ export default function ResumeEditorPage() {
                 </ol>
               </details>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-5">
               {previousTab ? (
                 <button type="button" className="journey-btn-quiet" onClick={() => selectSection(previousTab.id)}>
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {previousTab.label}
