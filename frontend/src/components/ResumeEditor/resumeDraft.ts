@@ -1,5 +1,6 @@
-import type { ResumeSection, StructuredResume, StructuredResumeLink } from '../../types'
-import type { EditorTab } from './types'
+import type { BulletImprovement, ResumeAddition, ResumeSection, StructuredResume, StructuredResumeLink } from '../../types'
+import type { BuiltInEditorTab, EditorTab } from './types'
+import { normalizeEvidence } from './resumeGuidance'
 
 export interface ResumeDraftIssue {
   section: EditorTab
@@ -294,4 +295,341 @@ function defaultSectionTitle(sectionType: NonNullable<StructuredResume['section_
 function hasSectionContent(document: StructuredResume, section: ResumeSection): boolean {
   if (section === 'summary') return Boolean(document.summary?.trim())
   return document[section].length > 0
+}
+
+export function createResumeId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+    return `${prefix}-${suffix}`
+  }
+  return `${prefix}-${Math.random().toString(36).slice(2, 11)}`
+}
+
+export function truncateSnippet(value: string, maxLength = 50): string {
+  const cleaned = value.replace(/\s+/g, ' ').trim()
+  if (cleaned.length <= maxLength) return cleaned
+  return `${cleaned.slice(0, maxLength - 1)}…`
+}
+
+export interface ApplySuggestionResult {
+  updated: StructuredResume
+  applied: boolean
+  section: BuiltInEditorTab
+  parentTitle?: string
+  bulletId?: string
+  message: string
+  snippet: string
+}
+
+function wordTokens(text: string): Set<string> {
+  const words = normalizeEvidence(text).split(/[^a-z0-9]+/).filter(Boolean)
+  return new Set(words)
+}
+
+function tokenSimilarity(a: string, b: string): number {
+  const setA = wordTokens(a)
+  const setB = wordTokens(b)
+  if (setA.size === 0 || setB.size === 0) return 0
+  let intersection = 0
+  for (const token of setA) {
+    if (setB.has(token)) intersection += 1
+  }
+  return intersection / Math.max(setA.size, setB.size)
+}
+
+export function applyBulletImprovementToResume(
+  document: StructuredResume,
+  improvement: BulletImprovement,
+): ApplySuggestionResult {
+  const next = structuredClone(document)
+  const originalNorm = normalizeEvidence(improvement.original)
+  const snippet = truncateSnippet(improvement.improved, 50)
+
+  // 1. Try exact match in experience
+  for (const entry of next.experience) {
+    for (const bullet of entry.bullets) {
+      if (normalizeEvidence(bullet.text) === originalNorm) {
+        bullet.text = improvement.improved
+        const parentTitle = entry.organization || entry.title || 'Experience'
+        return {
+          updated: next,
+          applied: true,
+          section: 'experience',
+          parentTitle,
+          bulletId: bullet.id,
+          message: `Applied to Experience: ${parentTitle}`,
+          snippet,
+        }
+      }
+    }
+  }
+
+  // 2. Try exact match in projects
+  for (const entry of next.projects) {
+    for (const bullet of entry.bullets) {
+      if (normalizeEvidence(bullet.text) === originalNorm) {
+        bullet.text = improvement.improved
+        const parentTitle = entry.name || 'Projects'
+        return {
+          updated: next,
+          applied: true,
+          section: 'projects',
+          parentTitle,
+          bulletId: bullet.id,
+          message: `Applied to Projects: ${parentTitle}`,
+          snippet,
+        }
+      }
+    }
+  }
+
+  // 3. Try high token similarity (> 0.55) or substring match
+  let bestMatch: {
+    section: 'experience' | 'projects'
+    parentTitle: string
+    bullet: { id: string; text: string }
+    score: number
+  } | null = null
+
+  for (const entry of next.experience) {
+    for (const bullet of entry.bullets) {
+      const bulletNorm = normalizeEvidence(bullet.text)
+      const sim = (bulletNorm.includes(originalNorm) || originalNorm.includes(bulletNorm))
+        ? 0.95
+        : tokenSimilarity(bullet.text, improvement.original)
+      if (sim > 0.55 && (!bestMatch || sim > bestMatch.score)) {
+        bestMatch = {
+          section: 'experience',
+          parentTitle: entry.organization || entry.title || 'Experience',
+          bullet,
+          score: sim,
+        }
+      }
+    }
+  }
+
+  for (const entry of next.projects) {
+    for (const bullet of entry.bullets) {
+      const bulletNorm = normalizeEvidence(bullet.text)
+      const sim = (bulletNorm.includes(originalNorm) || originalNorm.includes(bulletNorm))
+        ? 0.95
+        : tokenSimilarity(bullet.text, improvement.original)
+      if (sim > 0.55 && (!bestMatch || sim > bestMatch.score)) {
+        bestMatch = {
+          section: 'projects',
+          parentTitle: entry.name || 'Projects',
+          bullet,
+          score: sim,
+        }
+      }
+    }
+  }
+
+  if (bestMatch) {
+    bestMatch.bullet.text = improvement.improved
+    return {
+      updated: next,
+      applied: true,
+      section: bestMatch.section,
+      parentTitle: bestMatch.parentTitle,
+      bulletId: bestMatch.bullet.id,
+      message: `Applied to ${bestMatch.section === 'experience' ? 'Experience' : 'Projects'}: ${bestMatch.parentTitle}`,
+      snippet,
+    }
+  }
+
+  // 4. Fallback: add as a new bullet to the first experience entry (or project if no experience)
+  if (next.experience.length > 0) {
+    const newBulletId = createResumeId('bullet')
+    next.experience[0].bullets.push({ id: newBulletId, text: improvement.improved })
+    const parentTitle = next.experience[0].organization || next.experience[0].title || 'Experience'
+    return {
+      updated: next,
+      applied: true,
+      section: 'experience',
+      parentTitle,
+      bulletId: newBulletId,
+      message: `Applied to Experience: ${parentTitle}`,
+      snippet,
+    }
+  }
+
+  if (next.projects.length > 0) {
+    const newBulletId = createResumeId('bullet')
+    next.projects[0].bullets.push({ id: newBulletId, text: improvement.improved })
+    const parentTitle = next.projects[0].name || 'Projects'
+    return {
+      updated: next,
+      applied: true,
+      section: 'projects',
+      parentTitle,
+      bulletId: newBulletId,
+      message: `Applied to Projects: ${parentTitle}`,
+      snippet,
+    }
+  }
+
+  const newBulletId = createResumeId('bullet')
+  next.experience.push({
+    id: createResumeId('experience'),
+    title: 'Experience',
+    organization: '',
+    bullets: [{ id: newBulletId, text: improvement.improved }],
+  })
+  return {
+    updated: next,
+    applied: true,
+    section: 'experience',
+    parentTitle: 'Experience',
+    bulletId: newBulletId,
+    message: 'Applied to Experience',
+    snippet,
+  }
+}
+
+export function applyAdditionToResume(
+  document: StructuredResume,
+  addition: ResumeAddition,
+): ApplySuggestionResult {
+  const next = structuredClone(document)
+  const targetSection = addition.section.trim().toLowerCase()
+  const snippet = truncateSnippet(addition.add, 50)
+
+  if (targetSection === 'skills') {
+    const rawSkills = addition.add
+      .replace(/^[*\-–—•◦▪‣+]+\s*/, '')
+      .split(/[,;\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+
+    if (next.skills.length === 0) {
+      const newGroupId = createResumeId('skill-group')
+      next.skills.push({
+        id: newGroupId,
+        label: 'Technical Skills',
+        skills: rawSkills.length > 0 ? rawSkills : [addition.add.trim()],
+      })
+      return {
+        updated: next,
+        applied: true,
+        section: 'skills',
+        bulletId: newGroupId,
+        message: 'Added to Skills',
+        snippet,
+      }
+    }
+
+    const existing = new Set(next.skills[0].skills.map((s) => s.toLowerCase()))
+    const toAdd = rawSkills.filter((s) => !existing.has(s.toLowerCase()))
+    if (toAdd.length > 0) {
+      next.skills[0].skills.push(...toAdd)
+    } else if (rawSkills.length === 0 && !existing.has(addition.add.trim().toLowerCase())) {
+      next.skills[0].skills.push(addition.add.trim())
+    }
+
+    return {
+      updated: next,
+      applied: true,
+      section: 'skills',
+      bulletId: next.skills[0].id,
+      message: 'Added to Skills',
+      snippet,
+    }
+  }
+
+  if (targetSection === 'summary') {
+    if (next.summary?.trim()) {
+      next.summary = `${next.summary.trim()} ${addition.add.trim()}`
+    } else {
+      next.summary = addition.add.trim()
+    }
+    return {
+      updated: next,
+      applied: true,
+      section: 'summary',
+      message: 'Added to Summary',
+      snippet,
+    }
+  }
+
+  if (targetSection === 'projects') {
+    const newBulletId = createResumeId('bullet')
+    if (next.projects.length > 0) {
+      next.projects[0].bullets.push({ id: newBulletId, text: addition.add.trim() })
+      const parentTitle = next.projects[0].name || 'Projects'
+      return {
+        updated: next,
+        applied: true,
+        section: 'projects',
+        parentTitle,
+        bulletId: newBulletId,
+        message: `Added to Projects: ${parentTitle}`,
+        snippet,
+      }
+    }
+    next.projects.push({
+      id: createResumeId('projects'),
+      name: 'Project',
+      technologies: [],
+      links: [],
+      bullets: [{ id: newBulletId, text: addition.add.trim() }],
+    })
+    return {
+      updated: next,
+      applied: true,
+      section: 'projects',
+      parentTitle: 'Project',
+      bulletId: newBulletId,
+      message: 'Added to Projects',
+      snippet,
+    }
+  }
+
+  if (targetSection === 'achievements') {
+    const newAchId = createResumeId('achievement')
+    next.achievements.push({
+      id: newAchId,
+      text: addition.add.trim(),
+      url: null,
+    })
+    return {
+      updated: next,
+      applied: true,
+      section: 'achievements',
+      bulletId: newAchId,
+      message: 'Added to Achievements',
+      snippet,
+    }
+  }
+
+  const newBulletId = createResumeId('bullet')
+  if (next.experience.length > 0) {
+    next.experience[0].bullets.push({ id: newBulletId, text: addition.add.trim() })
+    const parentTitle = next.experience[0].organization || next.experience[0].title || 'Experience'
+    return {
+      updated: next,
+      applied: true,
+      section: 'experience',
+      parentTitle,
+      bulletId: newBulletId,
+      message: `Added to Experience: ${parentTitle}`,
+      snippet,
+    }
+  }
+
+  next.experience.push({
+    id: createResumeId('experience'),
+    title: 'Experience',
+    organization: '',
+    bullets: [{ id: newBulletId, text: addition.add.trim() }],
+  })
+  return {
+    updated: next,
+    applied: true,
+    section: 'experience',
+    parentTitle: 'Experience',
+    bulletId: newBulletId,
+    message: 'Added to Experience',
+    snippet,
+  }
 }

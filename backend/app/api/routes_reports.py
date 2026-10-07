@@ -25,6 +25,7 @@ from app.schemas import (
     ReportCoverLetterRequest,
     ReportShareLinkResponse,
     ReportSummary,
+    ResumeProposal,
     StructuredResume,
     SuggestionFeedbackCreateRequest,
     SuggestionFeedbackResponse,
@@ -37,6 +38,7 @@ from app.services.jd_parser import JobDescriptionError, get_jd_text
 from app.services.report_ttl import expiry_cutoff
 from app.services.report_share_links import create_share_link, resolve_active_share_link, revoke_share_link
 from app.services.resume_document_service import new_resume_document_defaults
+from app.services.resume_extraction import normalize_structured_resume
 from app.services.user_analytics import track_suggestion_feedback
 
 logger = logging.getLogger("resumeiq.reports")
@@ -95,13 +97,40 @@ def get_report(
             row.user_id = auth_context.user.id
             db.commit()
 
+    is_owner = auth_context is not None and row.user_id == auth_context.user.id
+    structured_resume = None
+    proposals = None
+    if is_owner:
+        resume_doc = (
+            db.query(ResumeDocument)
+            .filter(
+                ResumeDocument.analysis_id == row.id,
+                ResumeDocument.user_id == auth_context.user.id,
+            )
+            .one_or_none()
+        )
+        if resume_doc is not None:
+            raw_data = resume_doc.saved_data or resume_doc.source_data
+            if raw_data:
+                try:
+                    structured_resume = StructuredResume.model_validate(raw_data)
+                except Exception as exc:
+                    logger.warning("Could not validate structured resume for report %s: %s", row.id, exc)
+            if resume_doc.proposals:
+                try:
+                    proposals = [ResumeProposal.model_validate(p) for p in resume_doc.proposals]
+                except Exception:
+                    logger.warning("Could not validate proposals for report %s", row.id)
+
     return AnalysisResponse(
         id=row.id,
         created_at=row.created_at,
         provider=row.provider,
         result=AnalysisResult.model_validate(row.result),
         persisted=True,
-        is_owner=auth_context is not None and row.user_id == auth_context.user.id,
+        is_owner=is_owner,
+        structured_resume=structured_resume,
+        proposals=proposals,
     )
 
 

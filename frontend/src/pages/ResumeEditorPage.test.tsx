@@ -1618,3 +1618,62 @@ describe('ResumeEditorPage guest mode', () => {
     expect(mocks.createGuestResume).not.toHaveBeenCalled()
   })
 })
+
+describe('ResumeEditorPage 1-click applied suggestions from report', () => {
+  it('adopts applied draft from sessionStorage, switches to target section, highlights bullet, and clears on save', async () => {
+    const baseResume = document()
+    baseResume.experience = [
+      {
+        id: 'exp-1',
+        title: 'Software Engineer',
+        organization: 'Microsoft',
+        title_bold: false,
+        bullets: [
+          { id: 'bullet-1', text: 'Old bullet text' },
+        ],
+      },
+    ]
+
+    mocks.getResumeDocument.mockResolvedValue(editor({ document: baseResume, source_data: baseResume }))
+    mocks.saveResumeDocument.mockResolvedValue(editor({ document: baseResume, source_data: baseResume, version: 2 }))
+
+    const updatedResume = structuredClone(baseResume)
+    updatedResume.experience[0].bullets[0].text = 'Owned end-to-end implementation of distributed caching.'
+
+    window.sessionStorage.setItem('resumeEditor_appliedDraft', JSON.stringify({
+      reportId: 'report-1',
+      document: updatedResume,
+      updatedAt: Date.now(),
+    }))
+    window.sessionStorage.setItem('resumeEditor_highlightTarget', JSON.stringify({
+      section: 'experience',
+      bulletId: 'bullet-1',
+      snippet: 'Owned end-to-end implementation of distributed caching.',
+    }))
+
+    renderPage('/report/report-1/resume')
+
+    // Wait for document to load and section to be Experience
+    expect(await screen.findByRole('button', { name: 'Add experience' })).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Owned end-to-end implementation of distributed caching.')).toBeInTheDocument()
+
+    // Bullet container should have data-bullet-id="bullet-1"
+    const targetElement = window.document.querySelector('[data-bullet-id="bullet-1"]')
+    expect(targetElement).toBeInTheDocument()
+
+    // Wait for the highlight effect (150ms timeout in ResumeSectionEditor)
+    await waitFor(() => {
+      expect(targetElement).toHaveClass('ring-2')
+      expect(targetElement).toHaveClass('ring-emerald-500')
+    })
+
+    // Click Save to account, confirm in modal
+    fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(mocks.saveResumeDocument).toHaveBeenCalled()
+      expect(window.sessionStorage.getItem('resumeEditor_appliedDraft')).toBeNull()
+    })
+  })
+})

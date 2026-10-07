@@ -1,10 +1,27 @@
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Bold, Copy, Lightbulb, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bold, Check, Copy, Lightbulb, Plus, Sparkles, Trash2 } from 'lucide-react'
 import type { BuiltInEditorTab } from './types'
-import type { StructuredResume, StructuredResumeBullet, AnalysisResult, ResumeReview } from '../../types'
-import { normalizeResumeUrl } from './resumeDraft'
-import { getResumeSectionGuidance } from './resumeGuidance'
+import type {
+  StructuredResume,
+  StructuredResumeBullet,
+  AnalysisResult,
+  ResumeReview,
+  ResumeAddition,
+  BulletImprovement,
+} from '../../types'
+import {
+  normalizeResumeUrl,
+  applyBulletImprovementToResume,
+  applyAdditionToResume,
+} from './resumeDraft'
+import { getResumeSectionGuidance, normalizeEvidence } from './resumeGuidance'
 import SuggestionQualityNotice from '../SuggestionQualityNotice'
+
+export interface HighlightTarget {
+  section: string
+  bulletId?: string
+  snippet?: string
+}
 
 interface ResumeSectionEditorProps {
   activeTab: BuiltInEditorTab
@@ -13,6 +30,8 @@ interface ResumeSectionEditorProps {
   guidance?: AnalysisResult | null
   review?: ResumeReview | null
   flexible?: boolean
+  highlightTarget?: HighlightTarget | null
+  onClearHighlight?: () => void
 }
 
 function id(prefix: string): string {
@@ -30,12 +49,71 @@ function text(value: string | null | undefined): string {
 
 const fieldClass = 'journey-input'
 
-export default function ResumeSectionEditor({ activeTab, document, onChange, guidance, review, flexible = false }: ResumeSectionEditorProps) {
+export default function ResumeSectionEditor({
+  activeTab,
+  document,
+  onChange,
+  guidance,
+  review,
+  flexible = false,
+  highlightTarget,
+  onClearHighlight,
+}: ResumeSectionEditorProps) {
+  const [appliedKeys, setAppliedKeys] = useState<Set<string>>(() => new Set())
+
+  useEffect(() => {
+    if (!highlightTarget) return
+
+    const timer = window.setTimeout(() => {
+      let targetEl: HTMLElement | null = null
+      if (highlightTarget.bulletId) {
+        targetEl = window.document.querySelector(`[data-bullet-id="${highlightTarget.bulletId}"]`)
+      }
+      if (!targetEl && highlightTarget.section) {
+        targetEl = window.document.querySelector(`[data-section="${highlightTarget.section}"]`)
+      }
+
+      if (targetEl) {
+        targetEl.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+        targetEl.classList.add(
+          'ring-2',
+          'ring-emerald-500',
+          'shadow-md',
+          'shadow-emerald-500/20',
+          'bg-emerald-50/60',
+          'dark:bg-emerald-950/40',
+        )
+
+        const fadeTimer = window.setTimeout(() => {
+          targetEl?.classList.remove(
+            'ring-2',
+            'ring-emerald-500',
+            'shadow-md',
+            'shadow-emerald-500/20',
+            'bg-emerald-50/60',
+            'dark:bg-emerald-950/40',
+          )
+          onClearHighlight?.()
+        }, 3000)
+
+        return () => window.clearTimeout(fadeTimer)
+      }
+    }, 150)
+
+    return () => window.clearTimeout(timer)
+  }, [highlightTarget, activeTab, onClearHighlight])
+
   const sectionGuidance = getResumeSectionGuidance(guidance, document, activeTab, review)
   const suggestionPanel = sectionGuidance.count > 0 ? (
     <div className="grid gap-3">
       <SuggestionQualityNotice quality={guidance?.suggestion_quality} />
-      <SectionSuggestions {...sectionGuidance} />
+      <SectionSuggestions
+        {...sectionGuidance}
+        document={document}
+        onChange={onChange}
+        appliedKeys={appliedKeys}
+        setAppliedKeys={setAppliedKeys}
+      />
     </div>
   ) : null
   
@@ -89,13 +167,18 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
 
   if (activeTab === 'summary') {
     return (
-      <div className="grid gap-4">
+      <div className="grid gap-4" data-section="summary">
         {suggestionPanel}
         <label>
           <span className="journey-label">Professional summary</span>
-          <textarea className="journey-input min-h-44 resize-y" value={text(document.summary)} onChange={(event) => {
-            const next = copy(document); next.summary = event.target.value || null; onChange(next)
-          }} />
+          <textarea
+            data-section="summary"
+            className="journey-input min-h-44 resize-y transition-all duration-700 rounded-lg"
+            value={text(document.summary)}
+            onChange={(event) => {
+              const next = copy(document); next.summary = event.target.value || null; onChange(next)
+            }}
+          />
         </label>
       </div>
     )
@@ -298,13 +381,13 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
 
   if (activeTab === 'achievements') {
     return (
-      <div className="grid gap-4">
+      <div className="grid gap-4" data-section="achievements">
         {suggestionPanel}
         <Entries title="Achievements" addLabel="Add achievement" onAdd={() => {
         const next = copy(document); next.achievements.push({ id: id('achievement'), text: '' }); onChange(next)
       }}>
         {document.achievements.map((entry, index) => (
-          <div key={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[minmax(0,1fr)_16rem_auto]">
+          <div key={entry.id} data-bullet-id={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[minmax(0,1fr)_16rem_auto] transition-all duration-700 rounded-lg p-1">
             <textarea aria-label={`Achievement ${index + 1}`} className="journey-input min-h-20 resize-y" value={entry.text} placeholder="Won first place at the 2026 campus hackathon" onChange={(event) => {
               const next = copy(document); next.achievements[index].text = event.target.value; onChange(next)
             }} />
@@ -325,13 +408,13 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4" data-section="skills">
       {suggestionPanel}
       <Entries title="Skills" addLabel="Add skill group" onAdd={() => {
         const next = copy(document); next.skills.push({ id: id('skill-group'), label: '', skills: [] }); onChange(next)
       }}>
       {document.skills.map((group, index) => (
-        <div key={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto]">
+        <div key={group.id} data-bullet-id={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] transition-all duration-700 rounded-lg p-1">
           <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
             const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
           }} />
@@ -351,8 +434,111 @@ export default function ResumeSectionEditor({ activeTab, document, onChange, gui
   )
 }
 
-function SectionSuggestions({ additions, bulletImprovements, missingSkills, missingProjects, placementSuggestions, count }: ReturnType<typeof getResumeSectionGuidance>) {
+interface SectionSuggestionsProps extends ReturnType<typeof getResumeSectionGuidance> {
+  document: StructuredResume
+  onChange: (document: StructuredResume) => void
+  appliedKeys: Set<string>
+  setAppliedKeys: React.Dispatch<React.SetStateAction<Set<string>>>
+}
+
+function documentHasBullet(doc: StructuredResume, text: string): boolean {
+  const norm = normalizeEvidence(text)
+  return (
+    doc.experience.some((e) => e.bullets.some((b) => normalizeEvidence(b.text) === norm)) ||
+    doc.projects.some((p) => p.bullets.some((b) => normalizeEvidence(b.text) === norm)) ||
+    doc.education.some((ed) => ed.details.some((d) => normalizeEvidence(d.text) === norm)) ||
+    doc.achievements.some((a) => normalizeEvidence(a.text) === norm)
+  )
+}
+
+function isCleanSkill(skill: string): boolean {
+  const trimmed = skill.trim()
+  if (trimmed.length > 40) return false
+  if (trimmed.includes(':') || trimmed.includes('.') || trimmed.includes(';') || trimmed.includes('\n')) return false
+  const lower = trimmed.toLowerCase()
+  if (
+    lower.includes('is not shown') ||
+    lower.includes('evidence of') ||
+    lower.includes('proof of') ||
+    lower.includes('requirement') ||
+    lower.includes('language:') ||
+    lower.includes('experience with')
+  ) {
+    return false
+  }
+  return true
+}
+
+function SectionSuggestions({
+  additions,
+  bulletImprovements,
+  missingSkills,
+  missingProjects,
+  placementSuggestions,
+  count,
+  document,
+  onChange,
+  appliedKeys,
+  setAppliedKeys,
+}: SectionSuggestionsProps) {
   const [open, setOpen] = useState(true)
+
+  function highlightElement(selector: string) {
+    window.setTimeout(() => {
+      const el = window.document.querySelector(selector)
+      if (el) {
+        el.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+        el.classList.add(
+          'ring-2',
+          'ring-emerald-500',
+          'shadow-md',
+          'shadow-emerald-500/20',
+          'bg-emerald-50/60',
+          'dark:bg-emerald-950/40',
+        )
+        window.setTimeout(() => {
+          el.classList.remove(
+            'ring-2',
+            'ring-emerald-500',
+            'shadow-md',
+            'shadow-emerald-500/20',
+            'bg-emerald-50/60',
+            'dark:bg-emerald-950/40',
+          )
+        }, 3000)
+      }
+    }, 100)
+  }
+
+  function handleApplyBullet(bullet: BulletImprovement, key: string) {
+    if (appliedKeys.has(key)) return
+    const result = applyBulletImprovementToResume(document, bullet)
+    onChange(result.updated)
+    setAppliedKeys((prev: Set<string>) => new Set(prev).add(key))
+    if (result.bulletId) {
+      highlightElement(`[data-bullet-id="${result.bulletId}"]`)
+    }
+  }
+
+  function handleAddMissingSkill(skill: string, key: string) {
+    if (appliedKeys.has(key)) return
+    const addition: ResumeAddition = {
+      section: 'skills',
+      add: skill,
+      reason: 'Suggested skill for target role.',
+    }
+    const result = applyAdditionToResume(document, addition)
+    onChange(result.updated)
+    setAppliedKeys((prev: Set<string>) => new Set(prev).add(key))
+    if (result.bulletId) {
+      highlightElement(`[data-bullet-id="${result.bulletId}"]`)
+    } else {
+      highlightElement(`[data-section="skills"]`)
+    }
+  }
+
+  const cleanSkills = missingSkills.filter(isCleanSkill)
+  const guidanceNotes = missingSkills.filter((s) => !isCleanSkill(s))
 
   return (
     <details className="rounded-lg border border-amber-200 bg-amber-50 p-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
@@ -362,7 +548,7 @@ function SectionSuggestions({ additions, bulletImprovements, missingSkills, miss
         <span className="inline-flex items-center gap-2"><Lightbulb className="h-4 w-4" aria-hidden="true" /> {count} suggestion{count === 1 ? '' : 's'} for this section</span>
       </summary>
       <div className="mt-3 space-y-3 border-t border-amber-200 pt-3">
-        <p className="text-xs leading-5 text-amber-800">Review these ideas, then edit the fields below only when the details are accurate.</p>
+        <p className="text-xs leading-5 text-amber-800">Review these ideas, then apply or edit below when the details are accurate.</p>
         {placementSuggestions.map((suggestion, idx) => (
           <div key={`placement-${idx}`} className="rounded-md border border-amber-300 bg-white/70 p-3 text-sm">
             <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Bring here from {suggestion.source_section}</p>
@@ -373,29 +559,90 @@ function SectionSuggestions({ additions, bulletImprovements, missingSkills, miss
           </div>
         ))}
         {additions.map((suggestion, idx) => (
-          <div key={idx} className="text-sm">
+          <div key={`addition-${idx}-${suggestion.add}`} className="rounded-md border border-amber-300/70 bg-white/70 p-3 text-sm">
             <p className="font-medium text-amber-900">{suggestion.add}</p>
-            <p className="mt-1 text-amber-800">{suggestion.reason}</p>
+            {suggestion.reason && <p className="mt-1 text-xs text-amber-800">{suggestion.reason}</p>}
           </div>
         ))}
-        {bulletImprovements.map((improvement) => (
-          <div key={`${improvement.original}-${improvement.improved}`} className="border-t border-amber-200 pt-3 text-sm">
-            <p className="text-xs font-semibold uppercase text-amber-800">Suggested bullet rewrite</p>
-            <p className="mt-2 text-amber-800 line-through decoration-rose-400">{improvement.original}</p>
-            <p className="mt-2 font-medium text-amber-950">{improvement.improved}</p>
-            {improvement.reason && <p className="mt-1 text-amber-800">{improvement.reason}</p>}
-          </div>
-        ))}
-        {missingSkills.length > 0 && (
+        {bulletImprovements.map((improvement) => {
+          const key = `bullet-${improvement.original}-${improvement.improved}`
+          const isApplied =
+            appliedKeys.has(key) ||
+            (documentHasBullet(document, improvement.improved) && !documentHasBullet(document, improvement.original))
+          return (
+            <div key={key} className="border-t border-amber-200 pt-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase text-amber-800">Suggested bullet rewrite</p>
+                <button
+                  type="button"
+                  onClick={() => handleApplyBullet(improvement, key)}
+                  disabled={isApplied}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all shadow-sm ${
+                    isApplied
+                      ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-default'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20 active:scale-95'
+                  }`}
+                >
+                  {isApplied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      Applied
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      Apply
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="mt-2 text-amber-800 line-through decoration-rose-400">{improvement.original}</p>
+              <p className="mt-2 font-medium text-amber-950">{improvement.improved}</p>
+              {improvement.reason && <p className="mt-1 text-amber-800">{improvement.reason}</p>}
+            </div>
+          )
+        })}
+        {cleanSkills.length > 0 && (
           <div>
             <p className="font-medium text-amber-900">Skills to add if truthful:</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {missingSkills.map((skill) => (
-                <span key={skill} className="rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-medium text-amber-900">
-                  {skill}
-                </span>
-              ))}
+              {cleanSkills.map((skill) => {
+                const key = `skill-${skill}`
+                const isApplied =
+                  appliedKeys.has(key) ||
+                  document.skills.some((g) => g.skills.some((s) => s.trim().toLowerCase() === skill.trim().toLowerCase()))
+                return (
+                  <button
+                    key={skill}
+                    type="button"
+                    onClick={() => handleAddMissingSkill(skill, key)}
+                    disabled={isApplied}
+                    title={isApplied ? `${skill} added to skills` : `Click to add ${skill} to skills`}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-all ${
+                      isApplied
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 cursor-default'
+                        : 'border-amber-300 bg-white text-amber-900 hover:border-emerald-500 hover:bg-emerald-50/50 hover:text-emerald-900 active:scale-95'
+                    }`}
+                  >
+                    {isApplied ? <Check className="h-3 w-3" aria-hidden="true" /> : <Plus className="h-3 w-3" aria-hidden="true" />}
+                    {skill}
+                  </button>
+                )
+              })}
             </div>
+          </div>
+        )}
+        {guidanceNotes.length > 0 && (
+          <div>
+            {cleanSkills.length === 0 && <p className="font-medium text-amber-900">Skills to add if truthful:</p>}
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 mt-2">Job requirements to verify:</p>
+            <ul className="mt-1 space-y-1.5 text-xs leading-relaxed text-amber-900">
+              {guidanceNotes.map((note) => (
+                <li key={note} className="rounded-md border border-amber-300/60 bg-white/60 p-2.5">
+                  • {note}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {missingProjects.length > 0 && (
@@ -458,7 +705,40 @@ function Entry({ title, onRemove, flexible = false, index = 0, count = 1, onMove
 }
 
 function BulletEditor({ label: bulletLabel, bullets, flexible = false, onChange }: { label: string; bullets: StructuredResumeBullet[]; flexible?: boolean; onChange: (bullets: StructuredResumeBullet[]) => void }) {
-  return <div className="grid min-w-0 gap-2"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium text-content-secondary">{bulletLabel}</span><button type="button" className="journey-btn-quiet no-underline" onClick={() => onChange([...bullets, { id: id('bullet'), text: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add bullet</button></div>{bullets.map((bullet, index) => <div key={bullet.id} className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto]"><textarea aria-label={`${bulletLabel} ${index + 1}`} className="journey-input min-h-20 resize-y" value={bullet.text} onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))} /><div className="flex flex-wrap gap-1">{flexible && <><IconButton label={`Move ${bulletLabel} ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(bullets, index, -1))}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move ${bulletLabel} ${index + 1} later`} disabled={index === bullets.length - 1} onClick={() => onChange(moveItem(bullets, index, 1))}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate ${bulletLabel} ${index + 1}`} onClick={() => { const next = [...bullets]; next.splice(index + 1, 0, { ...bullet, id: id('bullet') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}<RemoveButton label={`Remove ${bulletLabel} ${index + 1}`} onClick={() => onChange(bullets.filter((item) => item.id !== bullet.id))} compact={flexible} /></div></div>)}</div>
+  return (
+    <div className="grid min-w-0 gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-medium text-content-secondary">{bulletLabel}</span>
+        <button type="button" className="journey-btn-quiet no-underline" onClick={() => onChange([...bullets, { id: id('bullet'), text: '' }])}>
+          <Plus className="h-4 w-4" aria-hidden="true" /> Add bullet
+        </button>
+      </div>
+      {bullets.map((bullet, index) => (
+        <div
+          key={bullet.id}
+          data-bullet-id={bullet.id}
+          className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] transition-all duration-700 rounded-lg p-1"
+        >
+          <textarea
+            aria-label={`${bulletLabel} ${index + 1}`}
+            className="journey-input min-h-20 resize-y"
+            value={bullet.text}
+            onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))}
+          />
+          <div className="flex flex-wrap gap-1">
+            {flexible && (
+              <>
+                <IconButton label={`Move ${bulletLabel} ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(bullets, index, -1))}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton>
+                <IconButton label={`Move ${bulletLabel} ${index + 1} later`} disabled={index === bullets.length - 1} onClick={() => onChange(moveItem(bullets, index, 1))}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton>
+                <IconButton label={`Duplicate ${bulletLabel} ${index + 1}`} onClick={() => { const next = [...bullets]; next.splice(index + 1, 0, { ...bullet, id: id('bullet') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton>
+              </>
+            )}
+            <RemoveButton label={`Remove ${bulletLabel} ${index + 1}`} onClick={() => onChange(bullets.filter((item) => item.id !== bullet.id))} compact={flexible} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function LinkEditor({ label: linkLabel, links, onChange }: { label: string; links: Array<{ id: string; label: string; url: string }>; onChange: (links: Array<{ id: string; label: string; url: string }>) => void }) {
