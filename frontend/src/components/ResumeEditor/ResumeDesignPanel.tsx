@@ -31,6 +31,7 @@ export default function ResumeDesignPanel({
   onChange,
   canUndo = false,
   onUndo,
+  disabled = false,
 }: {
   presentation: ResumePresentation
   stylePanelEnabled: boolean
@@ -38,6 +39,7 @@ export default function ResumeDesignPanel({
   onChange: (presentation: ResumePresentation) => void
   canUndo?: boolean
   onUndo?: () => void
+  disabled?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const settingsId = useId()
@@ -50,65 +52,96 @@ export default function ResumeDesignPanel({
   }
 
   return (
-    <section aria-label="Resume design" className="card min-w-0 max-w-full">
+    <section aria-label="Resume design" className="inline-flex items-center">
       <button
         ref={toggleRef}
         type="button"
+        disabled={disabled}
         aria-expanded={open}
         aria-controls={settingsId}
         aria-describedby={`${settingsId}-summary`}
         aria-label={open ? 'Close design settings' : 'Change design settings'}
         onClick={() => setOpen((current) => !current)}
-        className="journey-disclosure min-h-14 min-w-0 gap-3 px-4 py-3"
+        className="journey-btn-quiet no-underline inline-flex items-center gap-1.5"
       >
-        <Palette className="h-5 w-5 shrink-0 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-content-primary">Design</span>
-          <span id={`${settingsId}-summary`} className="mt-1 block text-xs font-normal leading-5 text-content-muted [overflow-wrap:anywhere]">{summary}</span>
-        </span>
-        <span className="shrink-0 text-sm font-semibold text-brand-600 dark:text-brand-400">{open ? 'Close' : 'Change'}</span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-content-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        <Palette className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+        <span>Design:</span>
+        <span id={`${settingsId}-summary`} className="font-normal normal-case text-slate-600 dark:text-slate-300">{summary}</span>
       </button>
 
       <div id={settingsId}>
         {open && (
-          <div className="journey-panel grid min-w-0 gap-5 border-t border-border-theme">
-            <div className="grid gap-2">
-              <p className="journey-copy">Changes update the preview. Save to account to keep them.</p>
-              {onUndo && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeSettings()
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="resume-design-dialog-title"
+              className="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border-theme bg-surface p-6 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-border-theme pb-4">
+                <div>
+                  <h2 id="resume-design-dialog-title" className="text-xl font-bold text-content-primary">
+                    Resume design & templates
+                  </h2>
+                  <p className="mt-1 text-sm text-content-muted">
+                    {summary} · Changes update the preview in real-time.
+                  </p>
+                </div>
                 <button
                   type="button"
-                  disabled={!canUndo}
-                  onClick={onUndo}
-                  className="journey-btn-secondary justify-self-start"
-                  title="Undo the last layout or style change without changing resume text."
+                  onClick={closeSettings}
+                  aria-label="Close dialog"
+                  title="Close dialog"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border-theme bg-surface-subtle text-xl text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors"
                 >
-                  <Undo2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  Undo design change
+                  ×
                 </button>
-              )}
-            </div>
-            <ResumeTemplateGallery
-              embedded
-              selected={presentation.template_id}
-              onSelect={onSelectLayout}
-            />
-            {stylePanelEnabled && (
-              <ResumeStylePanel
-                embedded
-                presentation={presentation}
-                onChange={onChange}
-              />
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-              <p className="journey-copy">Closing this panel does not save or discard changes.</p>
-              <button
-                type="button"
-                onClick={closeSettings}
-                className="journey-btn-secondary"
-              >
-                Close
-              </button>
+              </div>
+
+              <div className="grid gap-5 pt-4">
+                <div className="grid gap-2">
+                  <p className="journey-copy">Changes update the preview. Save to account to keep them.</p>
+                  {onUndo && (
+                    <button
+                      type="button"
+                      disabled={!canUndo}
+                      onClick={onUndo}
+                      className="journey-btn-secondary justify-self-start"
+                      title="Undo the last layout or style change without changing resume text."
+                    >
+                      <Undo2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      Undo design change
+                    </button>
+                  )}
+                </div>
+                <ResumeTemplateGallery
+                  embedded
+                  selected={presentation.template_id}
+                  onSelect={onSelectLayout}
+                />
+                {stylePanelEnabled && (
+                  <ResumeStylePanel
+                    embedded
+                    presentation={presentation}
+                    onChange={onChange}
+                  />
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-4">
+                  <p className="journey-copy">Closing this panel does not save or discard changes.</p>
+                  <button
+                    type="button"
+                    onClick={closeSettings}
+                    className="journey-btn-secondary"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}

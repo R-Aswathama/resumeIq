@@ -917,6 +917,17 @@ export default function ResumeEditorPage() {
         </div>
         <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-slate-100/70 dark:bg-slate-800/70 px-3 py-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">Resume tools</span>
+          {templateGalleryEnabled && editor.presentation && (
+            <ResumeDesignPanel
+              presentation={editor.presentation}
+              stylePanelEnabled={stylePanelEnabled}
+              onSelectLayout={changeTemplate}
+              onChange={changePresentation}
+              canUndo={previousPresentation !== null}
+              onUndo={undoDesignChange}
+              disabled={upgradeStatus === 'upgrading'}
+            />
+          )}
           <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))} className="journey-btn-quiet no-underline">
             {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {guidance ? 'View ATS guidance' : 'Tailor to a job'}
           </button>
@@ -1013,16 +1024,6 @@ export default function ResumeEditorPage() {
 
       <div data-testid="resume-editor-columns" className="editor-layout flex-1 min-h-0">
         <div id="resume-preview-pane" ref={previewPaneRef} role="group" aria-label="PDF preview pane" tabIndex={-1} data-testid="resume-preview-pane" data-active={mobileView === 'preview'} className="editor-preview-pane journey-focus-target scroll-mt-24 rounded-2xl">
-          {templateGalleryEnabled && editor.presentation && (
-            <ResumeDesignPanel
-              presentation={editor.presentation}
-              stylePanelEnabled={stylePanelEnabled}
-              onSelectLayout={changeTemplate}
-              onChange={changePresentation}
-              canUndo={previousPresentation !== null}
-              onUndo={undoDesignChange}
-            />
-          )}
           <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
         </div>
         <fieldset id="resume-edit-pane" disabled={upgradeStatus === 'upgrading'} aria-busy={upgradeStatus === 'upgrading'} data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
