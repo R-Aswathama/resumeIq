@@ -82,11 +82,14 @@ describe('CoverLetterPage', () => {
     expect(mocks.signIn).toHaveBeenCalledWith('/cover-letter')
   })
 
-  it('renders saved resumes and selects the first one by default', async () => {
+  it('renders saved resumes in a scrollable container and selects the first one by default', async () => {
     renderPage()
 
     expect(await screen.findByText('Software Engineer Resume')).toBeInTheDocument()
     expect(screen.getByText('Backend Lead Resume')).toBeInTheDocument()
+    const container = screen.getByLabelText('Saved resumes')
+    expect(container).toHaveClass('overflow-y-auto')
+    expect(container).toHaveClass('max-h-72')
     expect(screen.getByRole('heading', { name: 'Generate a job-tailored cover letter' })).toBeInTheDocument()
   })
 

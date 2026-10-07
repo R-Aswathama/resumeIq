@@ -487,36 +487,44 @@ export default function CoverLetterPage() {
                         </button>
                       </div>
                     )}
-                    {!resumesLoading && resumes.map((resume) => {
-                      const isSelected = selectedResumeId === resume.id
-                      return (
-                        <label
-                          key={resume.id}
-                          className={`flex items-center justify-between gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                            isSelected
-                              ? 'border-violet-500 bg-violet-50/50 shadow-sm shadow-violet-500/10'
-                              : 'border-slate-200 bg-white/50 hover:bg-white hover:border-slate-300'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <input
-                              type="radio"
-                              name="resume-selection"
-                              value={resume.id}
-                              checked={isSelected}
-                              onChange={() => setSelectedResumeId(resume.id)}
-                              className="sr-only"
-                            />
-                            <FileText className={`h-4 w-4 shrink-0 ${isSelected ? 'text-violet-600' : 'text-slate-400'}`} />
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-slate-900 truncate">{resume.display_name}</p>
-                              <p className="text-[11px] text-slate-500">Updated {new Date(resume.updated_at).toLocaleDateString()}</p>
-                            </div>
-                          </div>
-                          {isSelected && <Check className="h-4 w-4 text-violet-600 shrink-0" />}
-                        </label>
-                      )
-                    })}
+                    {!resumesLoading && resumes.length > 0 && (
+                      <div
+                        className="max-h-72 overflow-y-auto space-y-2 pr-1.5 focus:outline-none rounded-xl"
+                        tabIndex={0}
+                        aria-label="Saved resumes"
+                      >
+                        {resumes.map((resume) => {
+                          const isSelected = selectedResumeId === resume.id
+                          return (
+                            <label
+                              key={resume.id}
+                              className={`flex items-center justify-between gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                                isSelected
+                                  ? 'border-violet-500 bg-violet-50/50 shadow-sm shadow-violet-500/10'
+                                  : 'border-slate-200 bg-white/50 hover:bg-white hover:border-slate-300'
+                              }`}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <input
+                                  type="radio"
+                                  name="resume-selection"
+                                  value={resume.id}
+                                  checked={isSelected}
+                                  onChange={() => setSelectedResumeId(resume.id)}
+                                  className="sr-only"
+                                />
+                                <FileText className={`h-4 w-4 shrink-0 ${isSelected ? 'text-violet-600' : 'text-slate-400'}`} />
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-slate-900 truncate">{resume.display_name}</p>
+                                  <p className="text-[11px] text-slate-500">Updated {new Date(resume.updated_at).toLocaleDateString()}</p>
+                                </div>
+                              </div>
+                              {isSelected && <Check className="h-4 w-4 text-violet-600 shrink-0" />}
+                            </label>
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
 
