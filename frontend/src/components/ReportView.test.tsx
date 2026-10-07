@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   revokeReportShareLink: vi.fn(),
   claimTransientReport: vi.fn(),
   submitSuggestionFeedback: vi.fn(),
+  getResumeDocument: vi.fn().mockResolvedValue({ status: 'ready', document: null }),
   scrollIntoView: vi.fn(),
   signIn: vi.fn(),
 }))
@@ -36,6 +37,7 @@ vi.mock('../api/client', () => ({
   revokeReportShareLink: mocks.revokeReportShareLink,
   claimTransientReport: mocks.claimTransientReport,
   submitSuggestionFeedback: mocks.submitSuggestionFeedback,
+  getResumeDocument: mocks.getResumeDocument,
 }))
 
 vi.mock('./charts', () => ({
@@ -706,5 +708,76 @@ describe('ReportView tabs', () => {
 
     const calloutLink = screen.getByRole('link', { name: /Generate Cover Letter/ })
     expect(calloutLink).toHaveAttribute('href', '/cover-letter')
+  })
+
+  it('renders Apply to Resume buttons on bullet rewrites and additions and shows toast on click', async () => {
+    mocks.signedIn = true
+    const reportWithSuggestions: AnalysisResponse = {
+      ...report,
+      id: 'rep-test-apply',
+      is_owner: true,
+      result: {
+        ...report.result,
+        resume_additions: [
+          { section: 'Skills', add: 'Docker, Kubernetes', reason: 'Cloud native requirement' },
+        ],
+        bullet_improvements: [
+          {
+            original: 'Managed team of engineers.',
+            improved: 'Led cross-functional team of 8 engineers delivering enterprise platform on schedule.',
+            reason: 'Quantify team size and outcome.',
+          },
+        ],
+      },
+      structured_resume: {
+        schema_version: '1',
+        contact: { full_name: 'Jane Doe', email: 'jane@example.com', links: [] },
+        summary: null,
+        education: [],
+        experience: [
+          {
+            id: 'exp-1',
+            organization: 'Microsoft',
+            title: 'Engineering Manager',
+            bullets: [{ id: 'b-1', text: 'Managed team of engineers.' }],
+          },
+        ],
+        projects: [],
+        skills: [{ id: 's-1', label: 'Skills', skills: ['Python'] }],
+        achievements: [],
+        section_order: ['experience', 'skills'],
+      },
+    }
+
+    window.location.hash = '#improve-resume'
+    render(
+      <MemoryRouter>
+        <ReportView report={reportWithSuggestions} readOnly={false} />
+      </MemoryRouter>,
+    )
+
+    // Check both Apply to Resume buttons are present
+    const applyButtons = screen.getAllByRole('button', { name: /Apply to Resume/i })
+    expect(applyButtons).toHaveLength(2)
+
+    // 1. Click apply on bullet rewrite
+    fireEvent.click(applyButtons[1])
+
+    // Should display Applied badge
+    expect(screen.getByText('Applied')).toBeInTheDocument()
+
+    // Toast should appear with status role
+    const toast = screen.getByRole('status')
+    expect(toast).toHaveTextContent(/Applied to Experience: Microsoft/i)
+    expect(toast).toHaveTextContent(/Led cross-functional team/i)
+    expect(within(toast).getByRole('link', { name: /Open in Editor/i })).toHaveAttribute(
+      'href',
+      '/report/rep-test-apply/resume',
+    )
+
+    // 2. Click apply on addition
+    fireEvent.click(applyButtons[0])
+    expect(screen.getAllByText('Applied')).toHaveLength(2)
+    expect(screen.getByRole('status')).toHaveTextContent(/Added to Skills/i)
   })
 })

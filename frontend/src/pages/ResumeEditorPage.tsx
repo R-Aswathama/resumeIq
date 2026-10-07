@@ -34,7 +34,7 @@ import CoverLetterModal from '../components/ResumeEditor/CoverLetterModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
-import ResumeSectionEditor from '../components/ResumeEditor/ResumeSectionEditor'
+import ResumeSectionEditor, { type HighlightTarget } from '../components/ResumeEditor/ResumeSectionEditor'
 import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuidance'
 import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/types'
 import { safeLocalFilename } from '../components/ResumeEditor/editorUtils'
@@ -114,7 +114,26 @@ export default function ResumeEditorPage() {
   const [decisions, setDecisions] = useState<ResumeProposalDecision[]>([])
   const [savedSignature, setSavedSignature] = useState('')
   const [previousPresentation, setPreviousPresentation] = useState<ResumePresentation | null>(null)
-  const [activeTab, setActiveTab] = useState<EditorTab>('contact')
+  const [highlightTarget, setHighlightTarget] = useState<HighlightTarget | null>(() => {
+    try {
+      const stored = sessionStorage.getItem('resumeEditor_highlightTarget')
+      if (stored) return JSON.parse(stored)
+    } catch {}
+    return null
+  })
+  const [activeTab, setActiveTab] = useState<EditorTab>(() => {
+    try {
+      const stored = sessionStorage.getItem('resumeEditor_highlightTarget')
+      if (stored) {
+        const parsed = JSON.parse(stored)
+        const validTabs: EditorTab[] = ['contact', 'summary', 'experience', 'education', 'projects', 'skills', 'achievements', 'sections']
+        if (parsed.section && validTabs.includes(parsed.section as EditorTab)) {
+          return parsed.section as EditorTab
+        }
+      }
+    } catch {}
+    return 'contact'
+  })
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit')
   const [focusTarget, setFocusTarget] = useState<'edit' | 'preview' | null>(null)
   const editPanelRef = useRef<HTMLDivElement>(null)
@@ -223,6 +242,15 @@ export default function ResumeEditorPage() {
             setError('The draft from sign-in could not be restored. Your saved resume is unchanged.')
             if (!(caught instanceof DOMException)) clearPendingEditorHandoff()
           }
+          try {
+            const appliedRaw = sessionStorage.getItem('resumeEditor_appliedDraft')
+            if (appliedRaw) {
+              const applied = JSON.parse(appliedRaw)
+              if (applied.document && (!applied.reportId || applied.reportId === id)) {
+                setDraft(synchronizeResumeSectionOrder(applied.document))
+              }
+            }
+          } catch {}
         }
       })
       .catch((caught: Error) => { if (active) setLoadError(caught.message) })
@@ -748,6 +776,9 @@ export default function ResumeEditorPage() {
       setSavedSignature(signature(saved.document, saved.decisions, saved.presentation))
       setSaveStatus('saved')
       setDownloaded(null)
+      try {
+        sessionStorage.removeItem('resumeEditor_appliedDraft')
+      } catch {}
     } catch (caught) {
       if (saveRequest.current !== request) return
       setError(caught instanceof Error ? caught.message : 'Could not save the resume.')
@@ -1251,7 +1282,21 @@ export default function ResumeEditorPage() {
             {activeTab === 'sections' ? (
               <FlexibleSectionsEditor document={draft} onChange={changeDraft} />
             ) : (
-              <ResumeSectionEditor activeTab={activeTab} document={draft} onChange={changeDraft} guidance={guidance} review={review} flexible={flexibleControlsEnabled} />
+              <ResumeSectionEditor
+                activeTab={activeTab}
+                document={draft}
+                onChange={changeDraft}
+                guidance={guidance}
+                review={review}
+                flexible={flexibleControlsEnabled}
+                highlightTarget={highlightTarget}
+                onClearHighlight={() => {
+                  setHighlightTarget(null)
+                  try {
+                    sessionStorage.removeItem('resumeEditor_highlightTarget')
+                  } catch {}
+                }}
+              />
             )}
             {activeTab === 'summary' && draft.schema_version === '1' && (
               <details className="border-t border-slate-200 dark:border-slate-800 pt-5">

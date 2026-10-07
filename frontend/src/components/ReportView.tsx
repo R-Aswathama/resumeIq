@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Loader2, Lock, Mail, Sparkles } from 'lucide-react'
+import { ArrowRight, Check, Loader2, Lock, Mail, Sparkles, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
-import { claimTransientReport, createReportShareLink, getReportShareLinks, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
+import { claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
 import { clearTransientReview } from '../transientReview'
 import { getAnalysisJdContext } from '../analysisJdStorage'
-import type { AnalysisResponse, EvaluatedSuggestion, InterviewPrep, InterviewQuestion, ReportShareLink } from '../types'
+import type { AnalysisResponse, BulletImprovement, EvaluatedSuggestion, InterviewPrep, InterviewQuestion, ReportShareLink, ResumeAddition, StructuredResume } from '../types'
+import { applyAdditionToResume, applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
 import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
@@ -364,6 +365,156 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
   const [shareError, setShareError] = useState<string | null>(null)
   const [activeAction, setActiveAction] = useState<string | null>(null)
   const pendingFocus = useRef<{ id: string; scroll: boolean } | null>(null)
+
+  const [activeDraft, setActiveDraft] = useState<StructuredResume | null>(() => {
+    if (report.structured_resume) return report.structured_resume
+    try {
+      const stored = sessionStorage.getItem('resumeEditor_appliedDraft')
+      if (stored) {
+        const parsed = JSON.parse(stored)
+        if (parsed.document && (!parsed.reportId || parsed.reportId === report.id)) {
+          return parsed.document
+        }
+      }
+    } catch {}
+    return null
+  })
+  const [appliedKeys, setAppliedKeys] = useState<Set<string>>(() => new Set())
+  const [toast, setToast] = useState<{
+    message: string
+    snippet: string
+    section: string
+    bulletId?: string
+  } | null>(null)
+  const toastTimeoutRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (report.structured_resume) {
+      setActiveDraft(report.structured_resume)
+      return
+    }
+    if (report.id && !readOnly && status?.resume_editor_available !== false && (!report.id || report.is_owner)) {
+      getResumeDocument(report.id)
+        .then((loaded) => {
+          if (loaded.document) {
+            setActiveDraft((curr) => curr ?? loaded.document)
+          }
+        })
+        .catch(() => {})
+    }
+  }, [report.id, report.is_owner, report.structured_resume, readOnly, status?.resume_editor_available])
+
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current) {
+        window.clearTimeout(toastTimeoutRef.current)
+      }
+    }
+  }, [])
+
+  function showApplyToast(data: { message: string; snippet: string; section: string; bulletId?: string }) {
+    if (toastTimeoutRef.current) {
+      window.clearTimeout(toastTimeoutRef.current)
+    }
+    setToast(data)
+    toastTimeoutRef.current = window.setTimeout(() => {
+      setToast(null)
+    }, 6000)
+  }
+
+  function getBaseDraft(): StructuredResume {
+    return (
+      activeDraft ?? {
+        schema_version: '1' as const,
+        contact: {
+          full_name: result.candidate_name || 'My Resume',
+          email: null,
+          phone: null,
+          location: null,
+          links: [],
+        },
+        summary: null,
+        education: [],
+        experience: [],
+        projects: [],
+        achievements: [],
+        skills: [],
+        section_order: ['summary', 'education', 'experience', 'projects', 'skills', 'achievements'],
+      }
+    )
+  }
+
+  function handleApplyBullet(bullet: BulletImprovement, index: number) {
+    const key = `bullet-${index}`
+    if (appliedKeys.has(key)) return
+
+    const baseDraft = getBaseDraft()
+    const appliedResult = applyBulletImprovementToResume(baseDraft, bullet)
+    setActiveDraft(appliedResult.updated)
+    setAppliedKeys((prev) => new Set(prev).add(key))
+
+    try {
+      sessionStorage.setItem(
+        'resumeEditor_appliedDraft',
+        JSON.stringify({
+          reportId: report.id ?? null,
+          document: appliedResult.updated,
+          updatedAt: Date.now(),
+        }),
+      )
+      sessionStorage.setItem(
+        'resumeEditor_highlightTarget',
+        JSON.stringify({
+          section: appliedResult.section,
+          bulletId: appliedResult.bulletId,
+          snippet: appliedResult.snippet,
+        }),
+      )
+    } catch {}
+
+    showApplyToast({
+      message: appliedResult.message,
+      snippet: appliedResult.snippet,
+      section: appliedResult.section,
+      bulletId: appliedResult.bulletId,
+    })
+  }
+
+  function handleApplyAddition(addition: ResumeAddition, index: number) {
+    const key = `addition-${index}`
+    if (appliedKeys.has(key)) return
+
+    const baseDraft = getBaseDraft()
+    const appliedResult = applyAdditionToResume(baseDraft, addition)
+    setActiveDraft(appliedResult.updated)
+    setAppliedKeys((prev) => new Set(prev).add(key))
+
+    try {
+      sessionStorage.setItem(
+        'resumeEditor_appliedDraft',
+        JSON.stringify({
+          reportId: report.id ?? null,
+          document: appliedResult.updated,
+          updatedAt: Date.now(),
+        }),
+      )
+      sessionStorage.setItem(
+        'resumeEditor_highlightTarget',
+        JSON.stringify({
+          section: appliedResult.section,
+          bulletId: appliedResult.bulletId,
+          snippet: appliedResult.snippet,
+        }),
+      )
+    } catch {}
+
+    showApplyToast({
+      message: appliedResult.message,
+      snippet: appliedResult.snippet,
+      section: appliedResult.section,
+      bulletId: appliedResult.bulletId,
+    })
+  }
 
   useEffect(() => {
     setActiveAction(null)
@@ -884,17 +1035,41 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             {result.resume_additions && result.resume_additions.length > 0 && (
               <Section title="What to add to your resume" subtitle="Concrete, job-specific additions to raise your fit">
                 <div className="grid gap-3">
-                  {result.resume_additions.map((addition, index) => (
-                    <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
-                      <div className="flex items-start gap-3">
-                        <Pill tone="brand">{addition.section}</Pill>
-                        <div className="min-w-0">
-                          <p className="text-slate-800 dark:text-slate-200"><span className="mr-1 font-bold text-emerald-600 dark:text-emerald-400">+</span>{addition.add}</p>
-                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{addition.reason}</p>
+                  {result.resume_additions.map((addition, index) => {
+                    const isApplied = appliedKeys.has(`addition-${index}`)
+                    return (
+                      <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <Pill tone="brand">{addition.section}</Pill>
+                            <div className="min-w-0">
+                              <p className="text-slate-800 dark:text-slate-200"><span className="mr-1 font-bold text-emerald-600 dark:text-emerald-400">+</span>{addition.add}</p>
+                              {addition.reason && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{addition.reason}</p>}
+                            </div>
+                          </div>
+                          {!readOnly && (
+                            <div className="shrink-0 self-end sm:self-start">
+                              {isApplied ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Applied
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleApplyAddition(addition, index)}
+                                  className="journey-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:text-brand-800"
+                                >
+                                  <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                                  Apply to Resume
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </Section>
             )}
@@ -902,13 +1077,37 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             {result.bullet_improvements.length > 0 && (
               <Section title="Bullet rewrites" subtitle="Stronger, quantified phrasing">
                 <div className="grid gap-4">
-                  {result.bullet_improvements.map((bullet, index) => (
-                    <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
-                      <div className="text-sm text-slate-500 line-through decoration-rose-400 dark:text-slate-400">{bullet.original}</div>
-                      <div className="mt-2 text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-400">→</span>{bullet.improved}</div>
-                      {bullet.reason && <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">{bullet.reason}</div>}
-                    </div>
-                  ))}
+                  {result.bullet_improvements.map((bullet, index) => {
+                    const isApplied = appliedKeys.has(`bullet-${index}`)
+                    return (
+                      <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
+                        <div className="text-sm text-slate-500 line-through decoration-rose-400 dark:text-slate-400">{bullet.original}</div>
+                        <div className="mt-2 text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-400">→</span>{bullet.improved}</div>
+                        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/60">
+                          {bullet.reason ? <div className="text-xs text-slate-500 dark:text-slate-400">{bullet.reason}</div> : <div />}
+                          {!readOnly && (
+                            <div className="shrink-0 self-end sm:self-auto">
+                              {isApplied ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Applied
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleApplyBullet(bullet, index)}
+                                  className="journey-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:text-brand-800"
+                                >
+                                  <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                                  Apply to Resume
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               </Section>
             )}
@@ -1018,6 +1217,63 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             )}
           </div>
         </section>
+      )}
+
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 right-6 z-50 max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 p-4 shadow-xl shadow-emerald-950/10 dark:shadow-black/60"
+        >
+          <div className="flex items-start gap-3">
+            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
+              <Check className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                {toast.message}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 italic">
+                &ldquo;{toast.snippet}&rdquo;
+              </p>
+              <div className="mt-2.5 flex items-center gap-3">
+                <Link
+                  to={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'}
+                  onClick={() => {
+                    const guidanceData = {
+                      ats_score: result.ats_score,
+                      resume_additions: result.resume_additions || [],
+                      bullet_improvements: result.bullet_improvements || [],
+                      missing_skills: result.missing_skills || [],
+                      missing_projects: result.missing_projects || [],
+                      strengths: result.strengths || [],
+                      target_role: result.target_role,
+                      target_company: result.target_company,
+                      suggestion_quality: result.suggestion_quality,
+                      evaluated_suggestions: result.evaluated_suggestions ?? [],
+                    }
+                    sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+                    sessionStorage.setItem(
+                      'resumeEditor_highlightTarget',
+                      JSON.stringify({ section: toast.section, bulletId: toast.bulletId, snippet: toast.snippet }),
+                    )
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                >
+                  Open in Editor <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Dismiss notification"
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       )}
     </div>
   )

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { StructuredResume } from '../../types'
 import {
+  applyAdditionToResume,
+  applyBulletImprovementToResume,
   prepareResumeForPreview,
   prepareResumeForSubmission,
   synchronizeResumeSectionOrder,
@@ -253,5 +255,176 @@ describe('resume draft preparation', () => {
         message: 'Add an entry to Leadership, or remove the section.',
       },
     })
+  })
+})
+
+describe('1-Click Apply Suggestion to Resume', () => {
+  it('applies bullet improvement to matching experience bullet', () => {
+    const doc = document()
+    doc.experience.push({
+      id: 'exp-1',
+      organization: 'Microsoft',
+      title: 'Software Engineer',
+      bullets: [
+        { id: 'b-1', text: 'Worked on backend APIs.' },
+        { id: 'b-2', text: 'Built user authentication service.' },
+      ],
+    })
+
+    const result = applyBulletImprovementToResume(doc, {
+      original: 'Worked on backend APIs.',
+      improved: 'Architected high-throughput REST APIs handling 10k req/sec with 99.9% uptime.',
+      reason: 'Quantify metrics.',
+    })
+
+    expect(result.applied).toBe(true)
+    expect(result.section).toBe('experience')
+    expect(result.parentTitle).toBe('Microsoft')
+    expect(result.bulletId).toBe('b-1')
+    expect(result.message).toBe('Applied to Experience: Microsoft')
+    expect(result.updated.experience[0].bullets[0].text).toBe(
+      'Architected high-throughput REST APIs handling 10k req/sec with 99.9% uptime.',
+    )
+    expect(result.updated.experience[0].bullets[1].text).toBe('Built user authentication service.')
+  })
+
+  it('applies bullet improvement to matching project bullet', () => {
+    const doc = document()
+    doc.projects.push({
+      id: 'proj-1',
+      name: 'Distributed Cache',
+      technologies: ['Go', 'Redis'],
+      links: [],
+      bullets: [{ id: 'pb-1', text: 'Created a cache in Go.' }],
+    })
+
+    const result = applyBulletImprovementToResume(doc, {
+      original: 'Created a cache in Go.',
+      improved: 'Engineered in-memory distributed LRU cache in Go with sub-millisecond retrieval.',
+    })
+
+    expect(result.applied).toBe(true)
+    expect(result.section).toBe('projects')
+    expect(result.parentTitle).toBe('Distributed Cache')
+    expect(result.bulletId).toBe('pb-1')
+    expect(result.message).toBe('Applied to Projects: Distributed Cache')
+    expect(result.updated.projects[0].bullets[0].text).toBe(
+      'Engineered in-memory distributed LRU cache in Go with sub-millisecond retrieval.',
+    )
+  })
+
+  it('matches bullet with token similarity even when punctuation or casing differs', () => {
+    const doc = document()
+    doc.experience.push({
+      id: 'exp-1',
+      organization: 'Stripe',
+      title: 'Infrastructure Intern',
+      bullets: [{ id: 'b-stripe', text: '• Built automated CI/CD pipeline using GitHub Actions and Docker.' }],
+    })
+
+    const result = applyBulletImprovementToResume(doc, {
+      original: 'Built automated CI/CD pipeline with GitHub Actions & Docker',
+      improved: 'Automated CI/CD workflows across 14 services via GitHub Actions and Docker, reducing build times by 40%.',
+    })
+
+    expect(result.applied).toBe(true)
+    expect(result.bulletId).toBe('b-stripe')
+    expect(result.parentTitle).toBe('Stripe')
+    expect(result.updated.experience[0].bullets[0].text).toContain('Automated CI/CD workflows')
+  })
+
+  it('appends new bullet to experience if original text is not found', () => {
+    const doc = document()
+    doc.experience.push({
+      id: 'exp-1',
+      organization: 'Amazon',
+      title: 'SDE',
+      bullets: [{ id: 'b-1', text: 'Existing unrelated bullet.' }],
+    })
+
+    const result = applyBulletImprovementToResume(doc, {
+      original: 'Completely different bullet not in resume.',
+      improved: 'Spearheaded event-driven AWS Lambda microservice processing 2M events daily.',
+    })
+
+    expect(result.applied).toBe(true)
+    expect(result.section).toBe('experience')
+    expect(result.parentTitle).toBe('Amazon')
+    expect(result.updated.experience[0].bullets).toHaveLength(2)
+    expect(result.updated.experience[0].bullets[1].text).toContain('Spearheaded event-driven AWS Lambda')
+  })
+
+  it('applies skills addition to existing skills group without duplicates', () => {
+    const doc = document()
+    doc.skills.push({
+      id: 'skill-grp-1',
+      label: 'Languages & Frameworks',
+      skills: ['TypeScript', 'React'],
+    })
+
+    const result = applyAdditionToResume(doc, {
+      section: 'Skills',
+      add: 'Docker, Kubernetes, React',
+      reason: 'Required for DevOps roles.',
+    })
+
+    expect(result.applied).toBe(true)
+    expect(result.section).toBe('skills')
+    expect(result.message).toBe('Added to Skills')
+    expect(result.updated.skills[0].skills).toEqual(['TypeScript', 'React', 'Docker', 'Kubernetes'])
+  })
+
+  it('creates a new skills group when resume has no skills', () => {
+    const doc = document()
+
+    const result = applyAdditionToResume(doc, {
+      section: 'Skills',
+      add: 'Python, FastAPI, PostgreSQL',
+    })
+
+    expect(result.applied).toBe(true)
+    expect(result.section).toBe('skills')
+    expect(result.updated.skills).toHaveLength(1)
+    expect(result.updated.skills[0].skills).toEqual(['Python', 'FastAPI', 'PostgreSQL'])
+  })
+
+  it('applies summary addition by appending to summary', () => {
+    const doc = document()
+    doc.summary = 'Passionate software engineer.'
+
+    const result = applyAdditionToResume(doc, {
+      section: 'Summary',
+      add: 'Track record of architecting scalable distributed systems.',
+    })
+
+    expect(result.applied).toBe(true)
+    expect(result.section).toBe('summary')
+    expect(result.updated.summary).toBe(
+      'Passionate software engineer. Track record of architecting scalable distributed systems.',
+    )
+  })
+
+  it('applies experience addition as a new bullet to top experience entry', () => {
+    const doc = document()
+    doc.experience.push({
+      id: 'exp-1',
+      organization: 'Google',
+      title: 'SWE Intern',
+      bullets: [{ id: 'b-1', text: 'Bullet 1.' }],
+    })
+
+    const result = applyAdditionToResume(doc, {
+      section: 'Experience',
+      add: 'Optimized BigQuery ETL queries, trimming pipeline runtimes by 35%.',
+    })
+
+    expect(result.applied).toBe(true)
+    expect(result.section).toBe('experience')
+    expect(result.parentTitle).toBe('Google')
+    expect(result.message).toBe('Added to Experience: Google')
+    expect(result.updated.experience[0].bullets).toHaveLength(2)
+    expect(result.updated.experience[0].bullets[1].text).toBe(
+      'Optimized BigQuery ETL queries, trimming pipeline runtimes by 35%.',
+    )
   })
 })

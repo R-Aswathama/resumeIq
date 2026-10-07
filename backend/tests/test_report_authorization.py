@@ -479,3 +479,26 @@ def test_link_saved_resume_to_report(monkeypatch, client, session_factory):
     data = link_resp.json()
     assert data["status"] == "ready"
     assert data["document"]["contact"]["full_name"] == "Tushar Soni (Saved)"
+
+
+def test_get_report_returns_structured_resume_for_owner(monkeypatch, client, session_factory):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "auth_enforcement_mode", "required")
+    monkeypatch.setattr(settings, "resume_editor_enabled", True)
+    monkeypatch.setattr(analysis_service, "get_provider", lambda: _PrivateOutputProvider())
+
+    session_token, csrf_token = _session_for(session_factory, "owner-structured-resume-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+    client.cookies.set(settings.auth_csrf_cookie_name, csrf_token)
+
+    resp = _analyze(client, csrf_token)
+    assert resp.status_code == 200
+    report_id = resp.json()["id"]
+
+    get_resp = client.get(f"/api/reports/{report_id}")
+    assert get_resp.status_code == 200
+    data = get_resp.json()
+    assert data["is_owner"] is True
+    assert data["structured_resume"] is not None
+    assert data["structured_resume"]["contact"]["full_name"] == "Alex Candidate"

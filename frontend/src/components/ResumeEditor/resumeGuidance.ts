@@ -101,7 +101,7 @@ function sectionEvidence(document: StructuredResume, section: BuiltInEditorTab):
   return []
 }
 
-function normalizeEvidence(value: string): string {
+export function normalizeEvidence(value: string): string {
   return value
     .trim()
     .replace(/^[*\-–—•◦▪‣]+\s*/, '')
