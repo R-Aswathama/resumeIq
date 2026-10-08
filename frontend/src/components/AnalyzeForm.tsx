@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
 import { FileText, LoaderCircle, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import AnalysisProgress from './AnalysisProgress'
 import { useAuth } from '../auth/AuthContext'
 import { analyze } from '../api/client'
 import { clearTransientReview, saveTransientReview } from '../transientReview'
@@ -288,21 +289,7 @@ export default function AnalyzeForm() {
         </div>
       </fieldset>
 
-      <div id="analysis-status" role="status" aria-label="Analysis progress" aria-live="polite" aria-atomic="true" className={loading ? 'flex gap-3 rounded-xl border border-brand-300 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 p-4' : 'sr-only'}>
-        {loading && (
-          <>
-            <LoaderCircle className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
-            <div>
-              <p className="journey-subheading text-brand-700 dark:text-brand-300">{longWait ? 'Still waiting for your report' : 'Preparing your readiness review'}</p>
-              <p className="journey-copy mt-1">
-                {longWait
-                  ? 'The request is still in progress. Keep this page open; you do not need to submit again.'
-                  : 'Keep this page open. We will open your report when it is ready.'}
-              </p>
-            </div>
-          </>
-        )}
-      </div>
+      <AnalysisProgress loading={loading} longWait={longWait} />
 
       {error && (
         <div role="alert" className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 px-4 py-3 text-sm leading-6 text-rose-700 dark:text-rose-400">
