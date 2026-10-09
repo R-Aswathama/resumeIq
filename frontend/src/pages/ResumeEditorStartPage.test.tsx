@@ -25,6 +25,12 @@ vi.mock('../api/client', () => ({
   getManualResumes: mocks.getManualResumes,
   getOwnedReports: mocks.getOwnedReports,
   renameManualResume: mocks.renameManualResume,
+  getCareerVault: vi.fn().mockResolvedValue({
+    id: 'vault-1',
+    user_id: 'user-1',
+    raw_content: 'Saved vault metrics',
+    updated_at: null,
+  }),
 }))
 
 function renderPage() {
@@ -172,5 +178,23 @@ describe('ResumeEditorStartPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(mocks.getOwnedReports).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
+  it('opens Career Vault modal when dashboard Career Vault button is clicked', async () => {
+    auth.user = { id: 'user-1' }
+    renderPage()
+
+    const vaultBtn = screen.getByRole('button', { name: /Career Vault/ })
+    expect(vaultBtn).toBeInTheDocument()
+
+    fireEvent.click(vaultBtn)
+    expect(await screen.findByText(/Career Vault: Master History & Brag Sheet/)).toBeInTheDocument()
+
+    const closeBtn = screen.getAllByRole('button', { name: 'Close' })[0]
+    fireEvent.click(closeBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Career Vault: Master History & Brag Sheet/)).not.toBeInTheDocument()
+    })
   })
 })

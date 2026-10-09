@@ -15,6 +15,18 @@ const auth = vi.hoisted(() => ({
 }))
 
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
+vi.mock('../api/client', async () => {
+  const actual = await vi.importActual('../api/client')
+  return {
+    ...actual,
+    getCareerVault: vi.fn().mockResolvedValue({
+      id: 'vault-1',
+      user_id: 'user-1',
+      raw_content: 'Led analytics pipeline optimization.',
+      updated_at: '2026-10-09T10:00:00Z',
+    }),
+  }
+})
 
 function LocationProbe() {
   const location = useLocation()
@@ -81,7 +93,27 @@ describe('Nav', () => {
     expect(screen.getByLabelText('Account menu')).toHaveClass('h-11', 'w-11')
 
     expect(screen.getAllByRole('button', { name: 'Sign out' })[1]).toHaveClass('min-h-11')
+    expect(screen.getAllByRole('button', { name: 'Career Vault' })[1]).toHaveClass('min-h-11')
     expect(screen.getAllByRole('link', { name: 'My reports' })[1]).toHaveClass('min-h-11')
     expect(screen.getAllByRole('link', { name: 'Account' })[1]).toHaveClass('min-h-11')
+  })
+
+  it('opens and closes Career Vault modal when Career Vault button is clicked', async () => {
+    auth.user = { id: 'user-1' }
+    renderNav('/reports')
+
+    const vaultBtn = screen.getAllByRole('button', { name: 'Career Vault' })[0]
+    expect(vaultBtn).toBeInTheDocument()
+
+    fireEvent.click(vaultBtn)
+
+    expect(await screen.findByText(/Career Vault: Master History & Brag Sheet/)).toBeInTheDocument()
+
+    const closeBtn = screen.getAllByRole('button', { name: 'Close' })[0]
+    fireEvent.click(closeBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Career Vault: Master History & Brag Sheet/)).not.toBeInTheDocument()
+    })
   })
 })
