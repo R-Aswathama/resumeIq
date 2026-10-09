@@ -163,5 +163,23 @@ describe('CareerVaultModal', () => {
     })
     expect(await screen.findByText(/Vault saved securely!/)).toBeInTheDocument()
   })
+
+  it('closes popup when backdrop is clicked', async () => {
+    vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      raw_content: 'Notes here',
+      updated_at: null,
+    })
+    const onClose = vi.fn()
+
+    render(<CareerVaultModal open={true} onClose={onClose} />)
+
+    const dialog = await screen.findByRole('dialog')
+    const backdrop = dialog.parentElement!
+
+    fireEvent.click(backdrop)
+
+    expect(onClose).toHaveBeenCalled()
+  })
 })
+
 

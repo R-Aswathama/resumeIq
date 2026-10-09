@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Archive,
+
   Check,
   ChevronDown,
   ChevronUp,
@@ -204,18 +206,26 @@ export default function CareerVaultModal({
     }, 0)
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/60 backdrop-blur-sm overflow-hidden">
+  const modalNode = (
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 md:p-8 bg-black/75 backdrop-blur-md overflow-hidden animate-fade-in"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose()
+        }
+      }}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="career-vault-title"
-        className={`flex flex-col w-full rounded-2xl border border-border-theme bg-surface shadow-2xl overflow-hidden transition-all duration-200 ${
+        className={`flex flex-col w-full rounded-2xl sm:rounded-3xl border border-slate-300/80 dark:border-slate-700/80 bg-surface shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] ring-1 ring-black/5 dark:ring-white/10 overflow-hidden transition-all duration-200 ${
           isMaximized
-            ? 'fixed inset-2 sm:inset-4 z-50 h-[calc(100vh-1rem)] sm:h-[calc(100vh-2rem)] max-w-none'
-            : 'h-[88vh] max-h-[850px] min-h-[500px] max-w-4xl lg:max-w-5xl'
+            ? 'fixed inset-2 sm:inset-4 z-[9999] h-[calc(100vh-1rem)] sm:h-[calc(100vh-2rem)] max-w-none'
+            : 'h-[82vh] max-h-[760px] min-h-[460px] max-w-3xl lg:max-w-4xl'
         }`}
       >
+
         {/* Header - Strictly shrink-0 so it NEVER scrolls off screen */}
         <div className="flex shrink-0 items-center justify-between border-b border-border-theme px-5 py-3.5 sm:px-6 bg-surface-elevated/70 backdrop-blur">
           <div className="flex items-center gap-3 min-w-0">
@@ -517,5 +527,10 @@ Example notes:
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalNode, document.body)
+    : modalNode
 }
+
 

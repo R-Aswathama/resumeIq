@@ -34,7 +34,9 @@ export default function Nav() {
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80 transition-colors">
+    <>
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80 transition-colors">
+
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <Link to="/" className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white shadow-glow">🎯</span>
@@ -124,12 +126,14 @@ export default function Nav() {
           {logoutError}
         </div>
       )}
-      {vaultModalOpen && (
-        <CareerVaultModal
-          open={vaultModalOpen}
-          onClose={() => setVaultModalOpen(false)}
-        />
-      )}
     </header>
+    {vaultModalOpen && (
+      <CareerVaultModal
+        open={vaultModalOpen}
+        onClose={() => setVaultModalOpen(false)}
+      />
+    )}
+    </>
   )
 }
+
