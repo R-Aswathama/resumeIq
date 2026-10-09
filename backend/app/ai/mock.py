@@ -111,21 +111,45 @@ def _extract_bullets(text: str) -> list[str]:
 def _improve_bullet(bullet: str) -> dict:
     text = bullet.lstrip("-•*▪‣◦ ").strip()
     has_metric = bool(re.search(r"\d", text))
-    first = text.split(" ", 1)[0].lower().strip(",.")
+    lower_text = text.lower()
     improved = text
     reasons: list[str] = []
-    if first not in ACTION_VERBS:
-        improved = "Led " + improved[0].lower() + improved[1:]
-        reasons.append("lead with a strong action verb")
+
+    weak_prefixes = [
+        ("worked on", "Engineered"),
+        ("responsible for", "Spearheaded"),
+        ("helped with", "Collaborated to architect"),
+        ("assisted with", "Implemented"),
+        ("helped", "Co-engineered"),
+        ("assisted", "Co-developed"),
+        ("handled", "Managed and scaled"),
+        ("participated in", "Contributed to engineering"),
+        ("supported", "Maintained and hardened"),
+    ]
+    replaced = False
+    for weak, strong in weak_prefixes:
+        if lower_text.startswith(weak):
+            improved = strong + text[len(weak):]
+            reasons.append(f"replace passive '{weak}' with the executive power verb '{strong.split()[0]}'")
+            replaced = True
+            break
+
+    if not replaced:
+        first = text.split(" ", 1)[0].lower().strip(",.")
+        if first not in ACTION_VERBS:
+            improved = "Spearheaded " + improved[0].lower() + improved[1:]
+            reasons.append("lead with a strong action verb (Google XYZ formula)")
+
     if not has_metric:
-        improved = improved.rstrip(".") + " — add a measured outcome if you can verify it."
-        reasons.append("add a measurable outcome only when you can verify it")
-    if not reasons:
-        reasons.append("tighten wording and front-load the result")
+        improved = improved.rstrip(".") + " (quantified by <X>% performance improvement or <Y> scale metric)."
+        reasons.append("quantify technical impact with measurable outcomes (<X>% or scale metric)")
+    else:
+        reasons.append("front-load technical impact and clarify implementation mechanism")
+
     return {
         "original": text,
         "improved": improved,
-        "reason": "Rewrite to " + " and ".join(reasons) + ".",
+        "reason": "Rewrite to " + "; ".join(reasons) + ".",
     }
 
 
@@ -904,3 +928,161 @@ class MockProvider(LLMProvider):
                 ),
             })
         return {"evaluations": evaluations}
+
+    async def upgrade_resume_with_vault(
+        self,
+        *,
+        resume_data: dict,
+        vault_text: str,
+        target_role: str | None = None,
+        jd_text: str | None = None,
+    ) -> dict:
+        """Deterministic vault upgrade engine for local testing and development."""
+        return upgrade_resume_from_vault_mock(
+            resume_data=resume_data,
+            vault_text=vault_text,
+            target_role=target_role,
+            jd_text=jd_text,
+        )
+
+
+def _synthesize_vault_bullet(original: str, vault_match: str) -> str:
+    orig = original.lstrip("-•*▪‣◦ ").strip().rstrip(".")
+    match = vault_match.lstrip("-•*▪‣◦ ").strip().rstrip(".")
+    orig_lower = orig.lower()
+
+    weak_prefixes = [
+        ("worked on", "Engineered"),
+        ("responsible for", "Spearheaded"),
+        ("helped with", "Collaborated to architect"),
+        ("assisted with", "Implemented"),
+        ("helped", "Co-engineered"),
+        ("assisted", "Co-developed"),
+        ("handled", "Managed and scaled"),
+        ("participated in", "Contributed to engineering"),
+    ]
+    for weak, strong in weak_prefixes:
+        if orig_lower.startswith(weak):
+            orig = strong + orig[len(weak):]
+            break
+
+    if match and match[0].isupper() and len(match.split()) >= 3:
+        first_word = match.split()[0].lower()
+        if first_word in ACTION_VERBS or first_word.endswith("ed") or first_word.endswith("ing"):
+            return f"{orig}, {match[0].lower() + match[1:]}."
+    return f"{orig} by integrating {match[0].lower() + match[1:]}."
+
+
+def upgrade_resume_from_vault_mock(
+    *,
+    resume_data: dict,
+    vault_text: str,
+    target_role: str | None = None,
+    jd_text: str | None = None,
+) -> dict:
+    if not vault_text or not vault_text.strip():
+        return {
+            "upgrades": [],
+            "recommended_additions": [],
+            "metric_prompts": [],
+        }
+
+    vault_clean = vault_text.strip()
+    vault_sentences = [s.strip() for s in re.split(r"[.\n;]+", vault_clean) if len(s.strip()) > 8]
+
+    metric_pattern = re.compile(
+        r"(\$?\d+(?:\.\d+)?(?:%|ms|s|k|M|B|x|\+)?\s*(?:MAU|DAU|QPS|users|reduction|increase|queries|revenue|cost|speedup|team)?|\d+\+?)",
+        re.IGNORECASE,
+    )
+    metric_sentences = [s for s in vault_sentences if metric_pattern.search(s)]
+
+    upgrades = []
+    used_sentences = set()
+
+    experiences = resume_data.get("experience") or []
+    for exp_idx, exp in enumerate(experiences):
+        if not isinstance(exp, dict):
+            continue
+        company = exp.get("organization") or exp.get("company") or "Experience"
+        bullets = exp.get("bullets") or []
+        for bullet_idx, bullet in enumerate(bullets):
+            bullet_text = bullet.get("text", "") if isinstance(bullet, dict) else str(bullet)
+            if not bullet_text.strip():
+                continue
+
+            bullet_words = set(re.findall(r"\b[A-Za-z]{4,}\b", bullet_text.lower()))
+            best_match = None
+            best_score = 0
+            for s in metric_sentences:
+                if s in used_sentences:
+                    continue
+                s_words = set(re.findall(r"\b[A-Za-z]{4,}\b", s.lower()))
+                overlap = len(bullet_words & s_words)
+                if overlap > best_score:
+                    best_score = overlap
+                    best_match = s
+
+            if not best_match and metric_sentences:
+                for s in metric_sentences:
+                    if s not in used_sentences:
+                        best_match = s
+                        break
+
+            if best_match:
+                used_sentences.add(best_match)
+                metrics_found = [m.group(0).strip() for m in metric_pattern.finditer(best_match) if m.group(0).strip()]
+                improved = _synthesize_vault_bullet(bullet_text, best_match)
+                bullet_id = bullet.get("id") if isinstance(bullet, dict) else f"exp-{exp_idx}-bullet-{bullet_idx}"
+                upgrades.append({
+                    "bullet_id": bullet_id,
+                    "section": "experience",
+                    "entry_title": company,
+                    "original": bullet_text,
+                    "improved": improved,
+                    "metrics_added": metrics_found or ["quantifiable impact from vault"],
+                    "jd_alignment_reason": f"Demonstrates quantifiable scale and execution relevant to {target_role or 'the target role'}.",
+                    "vault_source_excerpt": best_match,
+                })
+                if len(upgrades) >= 3:
+                    break
+        if len(upgrades) >= 3:
+            break
+
+    additions = []
+    unused_metric_sentences = [s for s in metric_sentences if s not in used_sentences]
+    if unused_metric_sentences:
+        candidate_s = unused_metric_sentences[0].lstrip("-•*▪‣◦ ").strip().rstrip(".")
+        first_word = candidate_s.split()[0].lower() if candidate_s.split() else ""
+        if first_word in ACTION_VERBS or first_word.endswith("ed"):
+            formatted_bullet = candidate_s[0].upper() + candidate_s[1:] + "."
+        else:
+            formatted_bullet = f"Spearheaded {candidate_s[0].lower() + candidate_s[1:]}."
+        additions.append({
+            "section": "projects",
+            "entry_title": "Key Vault Initiative",
+            "bullet": formatted_bullet,
+            "reason": f"High-impact quantified accomplishment mined from Career Vault that strengthens alignment for {target_role or 'the target role'}.",
+        })
+
+    prompts = []
+    non_metric_sentences = [s for s in vault_sentences if not metric_pattern.search(s) and len(s) > 20]
+    if non_metric_sentences:
+        snippet = non_metric_sentences[0].lstrip("-•*▪‣◦ ").strip()
+        proj_title = snippet[:36].rstrip(",.- ") + ("..." if len(snippet) > 36 else "")
+        prompts.append({
+            "project_name": proj_title,
+            "question": f"For your work on '{proj_title}': What was the measurable impact? (e.g. latency/runtime reduction, user/query scale, or infrastructure cost savings)",
+            "suggested_metric_types": [
+                "Latency / runtime reduction (ms or %)",
+                "System throughput / scale (QPS or DAU)",
+                "Cost / infrastructure savings ($)",
+                "Defect / incident reduction (%)",
+            ],
+        })
+
+    return {
+        "upgrades": upgrades,
+        "recommended_additions": additions,
+        "metric_prompts": prompts,
+    }
+

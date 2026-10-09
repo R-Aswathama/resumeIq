@@ -31,8 +31,11 @@ import {
 import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import ResumeReviewModal from '../components/ResumeEditor/ResumeReviewModal'
 import CoverLetterModal from '../components/ResumeEditor/CoverLetterModal'
+import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
+import VaultUpgradeModal from '../components/ResumeEditor/VaultUpgradeModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
+import { getAnalysisJdContext } from '../analysisJdStorage'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor, { type HighlightTarget } from '../components/ResumeEditor/ResumeSectionEditor'
 import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuidance'
@@ -176,6 +179,9 @@ export default function ResumeEditorPage() {
   const [coverLetter, setCoverLetter] = useState<CoverLetter | null>(null)
   const [coverLetterLoading, setCoverLetterLoading] = useState(false)
   const [coverLetterError, setCoverLetterError] = useState<string | null>(null)
+  const [careerVaultOpen, setCareerVaultOpen] = useState(false)
+  const [vaultUpgradeOpen, setVaultUpgradeOpen] = useState(false)
+  const [vaultBannerNotice, setVaultBannerNotice] = useState<string | null>(null)
   const editRevision = useRef(0)
   const saveRequest = useRef<symbol | null>(null)
   const downloadRequest = useRef<symbol | null>(null)
@@ -278,7 +284,10 @@ export default function ResumeEditorPage() {
     }
   }, [editor?.status, guestMode, standalone, user])
 
-  function requireAuthForAction(action: 'save' | 'analyze' | 'review' | 'cover-letter', callback: () => void) {
+  function requireAuthForAction(
+    action: 'save' | 'analyze' | 'review' | 'cover-letter' | 'career-vault' | 'upgrade-vault',
+    callback: () => void,
+  ) {
     if (user && !guestMode) {
       callback()
       return
@@ -323,6 +332,10 @@ export default function ResumeEditorPage() {
     } else if (action === 'review') {
       setReviewOpen(true)
       if (!review) void reviewResume()
+    } else if (action === 'career-vault') {
+      setCareerVaultOpen(true)
+    } else if (action === 'upgrade-vault') {
+      setVaultUpgradeOpen(true)
     } else {
       setError('The requested editor action could not be restored. Your draft is available to review.')
     }
@@ -333,6 +346,10 @@ export default function ResumeEditorPage() {
     const params = new URLSearchParams(location.search)
     if (params.get('tool') === 'cover-letter') {
       setCoverLetterOpen(true)
+    } else if (params.get('tool') === 'career-vault') {
+      setCareerVaultOpen(true)
+    } else if (params.get('tool') === 'upgrade-vault') {
+      setVaultUpgradeOpen(true)
     }
   }, [editor?.document, loading, location.search])
 
@@ -1059,6 +1076,24 @@ export default function ResumeEditorPage() {
             <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('review', () => { setReviewOpen(true); if (!review) void reviewResume() })} className="journey-btn-quiet no-underline">
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} Review my resume
             </button>
+            <button
+              type="button"
+              disabled={upgradeStatus === 'upgrading'}
+              onClick={() => requireAuthForAction('career-vault', () => setCareerVaultOpen(true))}
+              className="journey-btn-quiet no-underline"
+              title="Open your Career Vault master notes"
+            >
+              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} Career Vault
+            </button>
+            <button
+              type="button"
+              disabled={upgradeStatus === 'upgrading'}
+              onClick={() => requireAuthForAction('upgrade-vault', () => setVaultUpgradeOpen(true))}
+              className="journey-btn-quiet no-underline font-semibold !text-brand-600 dark:!text-brand-400"
+              title="Upgrade resume with quantifiable metrics and math from Career Vault"
+            >
+              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} ✨ Upgrade with Vault
+            </button>
             {status?.cover_letter_available && (
               <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} title={editor.cover_letter ? 'View your saved cover letter' : undefined} className="journey-btn-quiet no-underline">
                 {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -1085,6 +1120,22 @@ export default function ResumeEditorPage() {
           </div>
         </div>
       </header>
+
+      {vaultBannerNotice && (
+        <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-200" role="status">
+          <div className="flex items-center gap-2">
+            <span>✨</span>
+            <span className="font-medium">{vaultBannerNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setVaultBannerNotice(null)}
+            className="text-xs text-emerald-700 dark:text-emerald-300 hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {guestMode && !user && (
         <div className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm leading-6 text-brand-900" role="note">
@@ -1153,6 +1204,34 @@ export default function ResumeEditorPage() {
           onGenerate={(options) => void generateCoverLetterFor(options)}
           onSave={saveCoverLetterFor}
           onClose={() => setCoverLetterOpen(false)}
+        />
+      )}
+      {careerVaultOpen && (
+        <CareerVaultModal
+          open={careerVaultOpen}
+          onClose={() => setCareerVaultOpen(false)}
+          onUpgradeWithVault={() => {
+            setCareerVaultOpen(false)
+            setVaultUpgradeOpen(true)
+          }}
+        />
+      )}
+      {vaultUpgradeOpen && draft && (
+        <VaultUpgradeModal
+          open={vaultUpgradeOpen}
+          activeDraft={draft}
+          targetRole={guidance?.target_role || getAnalysisJdContext(editor?.report_id)?.targetRole || null}
+          jobDescription={getAnalysisJdContext(editor?.report_id)?.jdText || null}
+          onApplyDraft={(updatedDraft, message) => {
+            setDraft(updatedDraft)
+            setVaultBannerNotice(message)
+            setTimeout(() => setVaultBannerNotice(null), 6000)
+          }}
+          onOpenVault={() => {
+            setVaultUpgradeOpen(false)
+            setCareerVaultOpen(true)
+          }}
+          onClose={() => setVaultUpgradeOpen(false)}
         />
       )}
       {saveModalOpen && (

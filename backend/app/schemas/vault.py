@@ -1,0 +1,60 @@
+"""Schemas for the user Career Vault and AI Resume Upgrade Engine."""
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.resume import StructuredResume
+
+
+class CareerVaultResponse(BaseModel):
+    raw_content: str = ""
+    updated_at: datetime | None = None
+
+
+class CareerVaultUpdateRequest(BaseModel):
+    raw_content: str = Field(default="", max_length=200_000)
+
+
+class BulletUpgrade(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    bullet_id: str | None = None
+    section: str = "experience"
+    entry_title: str | None = None
+    original: str
+    improved: str
+    metrics_added: list[str] = Field(default_factory=list)
+    jd_alignment_reason: str = ""
+    vault_source_excerpt: str = ""
+
+
+class VaultAddition(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    section: str
+    entry_title: str
+    bullet: str
+    reason: str
+
+
+class MetricPrompt(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    project_name: str
+    question: str
+    suggested_metric_types: list[str] = Field(default_factory=list)
+
+
+class VaultUpgradeRequest(BaseModel):
+    resume: StructuredResume
+    target_role: str | None = None
+    job_description: str | None = None
+
+
+class VaultUpgradeResponse(BaseModel):
+    upgrades: list[BulletUpgrade] = Field(default_factory=list)
+    recommended_additions: list[VaultAddition] = Field(default_factory=list)
+    metric_prompts: list[MetricPrompt] = Field(default_factory=list)
+    vault_word_count: int = 0

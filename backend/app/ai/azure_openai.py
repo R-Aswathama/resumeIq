@@ -7,12 +7,14 @@ import logging
 from pydantic import ValidationError
 
 from app.ai.prompts import (
+    CAREER_VAULT_UPGRADE_SYSTEM_PROMPT,
     COVER_LETTER_SYSTEM_PROMPT,
     EDITOR_SYSTEM_PROMPT,
     REVIEW_SYSTEM_PROMPT,
     SUGGESTION_EVALUATION_SYSTEM_PROMPT,
     SOURCE_EXTRACTION_SYSTEM_PROMPT,
     SYSTEM_PROMPT,
+    build_career_vault_upgrade_user_prompt,
     build_cover_letter_user_prompt,
     build_editor_user_prompt,
     build_review_user_prompt,
@@ -145,6 +147,58 @@ class AzureOpenAIProvider(LLMProvider):
 
         content = response.choices[0].message.content or "{}"
         return json.loads(content)
+
+    async def upgrade_resume_with_vault(
+        self,
+        *,
+        resume_data: dict,
+        vault_text: str,
+        target_role: str | None = None,
+        jd_text: str | None = None,
+    ) -> dict:
+        from openai import BadRequestError, RateLimitError
+
+        messages = [
+            {"role": "system", "content": CAREER_VAULT_UPGRADE_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": build_career_vault_upgrade_user_prompt(
+                    resume_data=resume_data,
+                    vault_text=vault_text,
+                    target_role=target_role,
+                    jd_text=jd_text,
+                ),
+            },
+        ]
+        params: dict = {
+            "model": self._deployment,
+            "messages": messages,
+            "response_format": {"type": "json_object"},
+            "temperature": 0.2,
+            "max_completion_tokens": settings.azure_openai_max_output_tokens,
+        }
+        try:
+            response = await self._create(params)
+        except RateLimitError as exc:
+            retry_after = None
+            resp = getattr(exc, "response", None)
+            if resp is not None:
+                retry_after = resp.headers.get("retry-after")
+            raise ProviderRateLimitError(
+                "The AI model is rate-limited right now. Please retry in a few seconds.",
+                retry_after=retry_after,
+            ) from exc
+        except BadRequestError as exc:
+            msg = str(exc).lower()
+            if any(s in msg for s in ("content_filter", "content management policy", "responsibleaipolicyviolation", "jailbreak")):
+                raise ProviderContentFilterError(
+                    "The submitted content was blocked by the AI safety filter."
+                ) from exc
+            raise
+
+        content = response.choices[0].message.content or "{}"
+        return json.loads(content)
+
 
     async def evaluate_suggestions(self, data: AnalysisInput, suggestions: list[dict]) -> dict | None:
         """Run the bounded second-pass evaluator with structured JSON only.

@@ -33,3 +33,5 @@ Thumbs.db
 *.log
 traffic-queries.kql
 UsersData.sql
+scratch/
+

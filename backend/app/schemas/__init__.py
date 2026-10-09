@@ -23,6 +23,15 @@ from app.schemas.analysis import (
     SuggestionQualitySummary,
 )
 from app.schemas.evidence import RequirementEvidence, RequirementEvidenceReport, SourceCitation, SourcePassage
+from app.schemas.vault import (
+    BulletUpgrade,
+    CareerVaultResponse,
+    CareerVaultUpdateRequest,
+    MetricPrompt,
+    VaultAddition,
+    VaultUpgradeRequest,
+    VaultUpgradeResponse,
+)
 from app.schemas.auth import (
     AuthStatusResponse,
     AuthenticatedUserResponse,
@@ -150,4 +159,11 @@ __all__ = [
     "RequirementEvidenceReport",
     "SourceCitation",
     "SourcePassage",
+    "BulletUpgrade",
+    "CareerVaultResponse",
+    "CareerVaultUpdateRequest",
+    "MetricPrompt",
+    "VaultAddition",
+    "VaultUpgradeRequest",
+    "VaultUpgradeResponse",
 ]
