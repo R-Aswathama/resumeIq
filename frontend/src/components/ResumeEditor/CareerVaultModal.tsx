@@ -54,7 +54,7 @@ export default function CareerVaultModal({
   const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0
   const charCount = content.length
 
-  async function handleSave() {
+  async function handleSave(): Promise<boolean> {
     setSaving(true)
     setErrorMessage(null)
     setSavedSuccess(false)
@@ -65,17 +65,20 @@ export default function CareerVaultModal({
       setSavedSuccess(true)
       onVaultUpdated?.(Boolean(updated.raw_content && updated.raw_content.trim().length > 0))
       setTimeout(() => setSavedSuccess(false), 3000)
+      return true
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to save career vault.')
+      return false
     } finally {
       setSaving(false)
     }
   }
 
-  function handleSaveAndUpgrade() {
-    handleSave().then(() => {
+  async function handleSaveAndUpgrade() {
+    const success = await handleSave()
+    if (success) {
       onUpgradeWithVault?.()
-    })
+    }
   }
 
   return (

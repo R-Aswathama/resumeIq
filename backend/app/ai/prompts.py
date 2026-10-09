@@ -653,14 +653,18 @@ def build_career_vault_upgrade_user_prompt(
     jd_text: str | None = None,
 ) -> str:
     """Build the prompt for mining quantifiable metrics from the Career Vault."""
+    from app.services.sanitize import sanitize_for_prompt
+
     resume_json = json.dumps(resume_data, ensure_ascii=False)
-    role_str = f"Target Role: {target_role.strip()}\n" if target_role and target_role.strip() else ""
-    jd_str = f"<<<JOB_DESCRIPTION_START>>>\n{jd_text.strip()}\n<<<JOB_DESCRIPTION_END>>>" if jd_text and jd_text.strip() else ""
+    role_str = f"Target Role: {sanitize_for_prompt(target_role, max_chars=120).strip()}\n" if target_role and target_role.strip() else ""
+    jd_clean = sanitize_for_prompt(jd_text, max_chars=15_000).strip() if jd_text and jd_text.strip() else ""
+    jd_str = f"<<<JOB_DESCRIPTION_START>>>\n{jd_clean}\n<<<JOB_DESCRIPTION_END>>>" if jd_clean else ""
+    vault_clean = sanitize_for_prompt(vault_text, max_chars=50_000).strip()
 
     parts = [
         role_str,
         "<<<RESUME_START>>>\n" + resume_json + "\n<<<RESUME_END>>>",
-        "<<<CAREER_VAULT_START>>>\n" + vault_text.strip() + "\n<<<CAREER_VAULT_END>>>",
+        "<<<CAREER_VAULT_START>>>\n" + vault_clean + "\n<<<CAREER_VAULT_END>>>",
     ]
     if jd_str:
         parts.append(jd_str)

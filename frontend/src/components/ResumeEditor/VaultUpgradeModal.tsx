@@ -65,7 +65,9 @@ export default function VaultUpgradeModal({
     return () => {
       cancelled = true
     }
-  }, [open, activeDraft, targetRole, jobDescription])
+    // Only re-fetch when modal opens with active draft snapshot
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
 
   if (!open) return null
 
