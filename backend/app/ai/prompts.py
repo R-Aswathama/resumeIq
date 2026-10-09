@@ -559,8 +559,8 @@ For every project or bullet in the Career Vault notes, extract impact across thr
    - User/customer adoption expanded, enterprise/regulated scenarios enabled.
 2. BUSINESS IMPACT:
    - Product adoption increased, cross-product synergies/integrations unlocked, addressable market expanded.
-   - High-visibility launch commitments met (e.g. major releases, GA milestones, Microsoft Ignite / AWS re:Invent commitments).
-   - Enterprise, sovereign, or government cloud unblocked (e.g. Commercial, GCCH, DoD).
+   - High-visibility launch commitments met (e.g. major releases, GA milestones, annual product launches).
+   - Enterprise, sovereign, or multi-region cloud unblocked (e.g. isolated enterprise VPCs, global cloud tiers).
    - Operational/support costs slashed, revenue protected, customer-impacting outages prevented.
 3. ENGINEERING IMPACT:
    - Latency slashed (p95/p99), availability/uptime hardened (99.99%), throughput/scale expanded (QPS/RPS/events).
@@ -576,7 +576,7 @@ Example: "Diagnosed and eliminated distributed race condition in billing pipelin
 DIGGING FOR HIDDEN IMPACT IN RAW VAULT NOTES:
 - "Added retry mechanism / error handling" → Look for failures avoided, dropped customer events prevented, reliability gain.
 - "Migrated setup flow" → Look for customer entry points consolidated, dependencies removed, deployment risk decreased.
-- "Added sovereign cloud support" → Look for Commercial, GCCH, DoD environments, government/enterprise compliance unblocked.
+- "Added multi-region or enterprise cloud support" → Look for isolated cloud tiers, enterprise compliance unblocked, addressable market expansion.
 - "Fixed production incidents" → Look for Sev level, failure modes eliminated, recurring outages prevented, MTTR reduction.
 - "Integrated Product A with Product B" → Look for tool switching reduced, workflow consolidation, cross-product discovery/adoption.
 
@@ -594,10 +594,10 @@ SDE2 OWNERSHIP & PHRASING STANDARDS:
 FEW-SHOT EXAMPLES OF ELITE SDE2 TRANSFORMATIONS:
 
 Example 1: Cross-Product Integration & Workflow Efficiency (Customer + Business Impact)
-- Original: "Worked on connecting CC risk signals to IRM."
-- Vault Excerpt: "Integrated Communication Compliance policy risk signals into Insider Risk Management risk scoring. Cut investigator workflow steps from 7 to 2 and reduced investigation time by ~30% for 45 enterprise tenants. Delivered on schedule for Microsoft Ignite."
-- Improved: "Architected and shipped CC-IRM cross-product policy integration, surfacing compliance risk signals in IRM scoring to reduce customer investigation time by ~30% across 45 enterprise tenants."
-- Metrics Added: ["~30% customer investigation time reduction", "Workflow steps reduced from 7 to 2", "45 enterprise tenants"]
+- Original: "Worked on integrating our analytics service with the customer dashboard."
+- Vault Excerpt: "Integrated real-time streaming analytics pipeline directly into enterprise customer dashboard. Reduced customer report generation time from 8 minutes to 45 seconds and cut workflow steps from 6 to 2 across 120 enterprise accounts."
+- Improved: "Architected and shipped real-time streaming analytics integration within customer dashboard, reducing report generation latency by 90% (8m to 45s) across 120 enterprise accounts."
+- Metrics Added: ["90% report generation speedup (8m to 45s)", "Workflow steps reduced from 6 to 2", "120 enterprise accounts"]
 - JD Alignment: "Demonstrates cross-service distributed integration, customer workflow simplification, and high-visibility delivery."
 
 Example 2: Production Systems & Reliability (Problem → Scale → Diagnosis → Fix → Prevention)
@@ -607,12 +607,12 @@ Example 2: Production Systems & Reliability (Problem → Scale → Diagnosis →
 - Metrics Added: ["Prevented 30+ recurring production incidents", "45% MTTR reduction"]
 - JD Alignment: "Proves root-cause analysis, production systems reliability, and concurrency engineering required for Senior/SDE2 roles."
 
-Example 3: Cloud Infrastructure & Sovereign / Enterprise Expansion (Business + Engineering Impact)
-- Original: "Added cloud support for government customers."
-- Vault Excerpt: "Led platform expansion across Commercial, GCCH, and DoD sovereign cloud environments. Automated deployment via Terraform and Bicep, unblocking compliance certification for 12 federal government customers and expanding addressable market."
-- Improved: "Spearheaded platform deployment across Commercial, GCCH, and DoD environments via Terraform/Bicep, unblocking compliance certification for 12 federal customers and expanding addressable market."
-- Metrics Added: ["3 environments (Commercial, GCCH, DoD)", "12 federal customer unblocks"]
-- JD Alignment: "Directly validates government cloud compliance, multi-region architecture, and infrastructure-as-code expertise."
+Example 3: Cloud Infrastructure & Multi-Region Expansion (Business + Engineering Impact)
+- Original: "Helped deploy our services across multiple cloud regions."
+- Vault Excerpt: "Led platform expansion across 3 international AWS and Azure regions using Terraform and Kubernetes. Automated infrastructure provisioning, reducing regional onboarding time from 3 weeks to 2 days for global enterprise clients."
+- Improved: "Spearheaded multi-region platform infrastructure deployment across AWS and Azure via Terraform and Kubernetes, slashing regional onboarding time by 85% (3 weeks to 2 days)."
+- Metrics Added: ["3 cloud regions", "85% regional onboarding speedup (3 weeks to 2 days)"]
+- JD Alignment: "Directly validates multi-cloud architecture, IaC automation, and global scale engineering."
 
 Example 4: High-Throughput Performance & Caching (Engineering + Latency Impact)
 - Original: "Worked on database queries to make search faster on our platform."
