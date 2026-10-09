@@ -15,6 +15,9 @@ import type {
   ResumeProposalDecision,
   ResumeReview,
   StructuredResume,
+  CareerVaultResponse,
+  VaultUpgradeRequest,
+  VaultUpgradeResponse,
 } from '../types'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
@@ -539,6 +542,33 @@ export async function downloadManualResumePdf(
   presentation?: ResumePresentation | null,
 ): Promise<ResumePdfResult> {
   return renderResumePdf(`/resumes/${resumeId}`, 'pdf', document, decisions, presentation, true)
+}
+
+export async function getCareerVault(): Promise<CareerVaultResponse> {
+  try {
+    const { data } = await api.get<CareerVaultResponse>('/vault')
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not load Career Vault.'))
+  }
+}
+
+export async function updateCareerVault(rawContent: string): Promise<CareerVaultResponse> {
+  try {
+    const { data } = await api.put<CareerVaultResponse>('/vault', { raw_content: rawContent })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not save Career Vault.'))
+  }
+}
+
+export async function upgradeResumeWithVault(payload: VaultUpgradeRequest): Promise<VaultUpgradeResponse> {
+  try {
+    const { data } = await api.post<VaultUpgradeResponse>('/vault/upgrade-resume', payload)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not analyze resume with Career Vault.'))
+  }
 }
 
 async function renderResumePdf(

@@ -904,3 +904,123 @@ class MockProvider(LLMProvider):
                 ),
             })
         return {"evaluations": evaluations}
+
+    async def upgrade_resume_with_vault(
+        self,
+        *,
+        resume_data: dict,
+        vault_text: str,
+        target_role: str | None = None,
+        jd_text: str | None = None,
+    ) -> dict:
+        """Deterministic vault upgrade engine for local testing and development."""
+        return upgrade_resume_from_vault_mock(
+            resume_data=resume_data,
+            vault_text=vault_text,
+            target_role=target_role,
+            jd_text=jd_text,
+        )
+
+
+def upgrade_resume_from_vault_mock(
+    *,
+    resume_data: dict,
+    vault_text: str,
+    target_role: str | None = None,
+    jd_text: str | None = None,
+) -> dict:
+    if not vault_text or not vault_text.strip():
+        return {
+            "upgrades": [],
+            "recommended_additions": [],
+            "metric_prompts": [],
+        }
+
+    vault_clean = vault_text.strip()
+    vault_sentences = [s.strip() for s in re.split(r"[.\n;]+", vault_clean) if len(s.strip()) > 8]
+
+    metric_pattern = re.compile(
+        r"(\$?\d+(?:\.\d+)?(?:%|ms|s|k|M|B|x|\+)?\s*(?:MAU|DAU|QPS|users|reduction|increase|queries|revenue|cost|speedup|team)?|\d+\+?)",
+        re.IGNORECASE,
+    )
+    metric_sentences = [s for s in vault_sentences if metric_pattern.search(s)]
+
+    upgrades = []
+    used_sentences = set()
+
+    experiences = resume_data.get("experience") or []
+    for exp_idx, exp in enumerate(experiences):
+        if not isinstance(exp, dict):
+            continue
+        company = exp.get("organization") or exp.get("company") or "Experience"
+        bullets = exp.get("bullets") or []
+        for bullet_idx, bullet in enumerate(bullets):
+            bullet_text = bullet.get("text", "") if isinstance(bullet, dict) else str(bullet)
+            if not bullet_text.strip():
+                continue
+
+            bullet_words = set(re.findall(r"\b[A-Za-z]{4,}\b", bullet_text.lower()))
+            best_match = None
+            best_score = 0
+            for s in metric_sentences:
+                if s in used_sentences:
+                    continue
+                s_words = set(re.findall(r"\b[A-Za-z]{4,}\b", s.lower()))
+                overlap = len(bullet_words & s_words)
+                if overlap > best_score:
+                    best_score = overlap
+                    best_match = s
+
+            if not best_match and metric_sentences:
+                for s in metric_sentences:
+                    if s not in used_sentences:
+                        best_match = s
+                        break
+
+            if best_match:
+                used_sentences.add(best_match)
+                metrics_found = [m.group(0).strip() for m in metric_pattern.finditer(best_match) if m.group(0).strip()]
+                improved = f"{bullet_text.rstrip('.')} — {best_match.rstrip('.')}."
+                bullet_id = bullet.get("id") if isinstance(bullet, dict) else f"exp-{exp_idx}-bullet-{bullet_idx}"
+                upgrades.append({
+                    "bullet_id": bullet_id,
+                    "section": "experience",
+                    "entry_title": company,
+                    "original": bullet_text,
+                    "improved": improved,
+                    "metrics_added": metrics_found or ["quantifiable impact from vault"],
+                    "jd_alignment_reason": f"Demonstrates quantifiable scale and execution relevant to {target_role or 'the target role'}.",
+                    "vault_source_excerpt": best_match,
+                })
+                if len(upgrades) >= 3:
+                    break
+        if len(upgrades) >= 3:
+            break
+
+    additions = []
+    unused_metric_sentences = [s for s in metric_sentences if s not in used_sentences]
+    if unused_metric_sentences:
+        candidate_s = unused_metric_sentences[0]
+        additions.append({
+            "section": "projects",
+            "entry_title": "High-Impact Vault Initiative",
+            "bullet": candidate_s + ("." if not candidate_s.endswith(".") else ""),
+            "reason": "Notable quantified contribution extracted from career notes that strengthens core competencies.",
+        })
+
+    prompts = []
+    non_metric_sentences = [s for s in vault_sentences if not metric_pattern.search(s) and len(s) > 20]
+    if non_metric_sentences:
+        snippet = non_metric_sentences[0]
+        prompts.append({
+            "project_name": snippet[:40] + ("..." if len(snippet) > 40 else ""),
+            "question": f"Can you quantify the impact of '{snippet[:60]}...'? (e.g. latency, team size, cost savings, percentage improvement)",
+            "suggested_metric_types": ["percentage increase", "latency / speedup", "dollar impact", "user scale"],
+        })
+
+    return {
+        "upgrades": upgrades,
+        "recommended_additions": additions,
+        "metric_prompts": prompts,
+    }
+

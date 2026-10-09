@@ -7,6 +7,7 @@ This keeps the suite hermetic and free to run for anyone who clones the repo.
 import os
 
 os.environ["LLM_PROVIDER"] = "mock"
+os.environ["FLEXIBLE_RESUME_BUILDER_ENABLED"] = "false"
 
 from app.migrations import run_migrations
 

@@ -66,3 +66,15 @@ class LLMProvider(ABC):
     async def extract_resume_source(self, data: AnalysisInput) -> dict | None:
         """Optionally transcribe only the private structured source resume."""
         return None
+
+    async def upgrade_resume_with_vault(
+        self,
+        *,
+        resume_data: dict,
+        vault_text: str,
+        target_role: str | None = None,
+        jd_text: str | None = None,
+    ) -> dict:
+        """Mine metrics from career vault and suggest math-enriched bullet upgrades."""
+        raise NotImplementedError
+

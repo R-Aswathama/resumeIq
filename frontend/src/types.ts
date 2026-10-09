@@ -429,3 +429,46 @@ export interface ResumePdfResult {
   warning?: 'two_pages' | null
   filename?: string | null
 }
+
+export interface CareerVaultResponse {
+  raw_content: string
+  updated_at: string | null
+}
+
+export interface BulletUpgrade {
+  bullet_id?: string | null
+  section: string
+  entry_title?: string | null
+  original: string
+  improved: string
+  metrics_added: string[]
+  jd_alignment_reason: string
+  vault_source_excerpt: string
+}
+
+export interface VaultAddition {
+  section: string
+  entry_title: string
+  bullet: string
+  reason: string
+}
+
+export interface MetricPrompt {
+  project_name: string
+  question: string
+  suggested_metric_types: string[]
+}
+
+export interface VaultUpgradeRequest {
+  resume: StructuredResume
+  target_role?: string | null
+  job_description?: string | null
+}
+
+export interface VaultUpgradeResponse {
+  upgrades: BulletUpgrade[]
+  recommended_additions: VaultAddition[]
+  metric_prompts: MetricPrompt[]
+  vault_word_count: number
+}
+
