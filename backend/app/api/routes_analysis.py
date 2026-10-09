@@ -70,7 +70,7 @@ async def analyze_resume(
             company=company,
             role=role,
             candidate_name=candidate_name,
-            include_resume_editor=settings.resume_editor_enabled,
+            include_resume_editor=False,
         )
     except ProviderRateLimitError as exc:
         headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
@@ -123,6 +123,7 @@ async def analyze_resume(
         target_company=result.target_company,
         target_role=result.target_role,
         resume_filename=resume.filename,
+        resume_text=resume_text,
         overall_match=result.overall_match,
         provider=provider,
         result=result.model_dump(),

@@ -183,6 +183,7 @@ def claim_transient_report(
         provider=claim.provider or "auto",
         result=claim.result.model_dump(),
         user_id=context.user.id,
+        resume_text=claim.resume_text,
     )
     db.add(record)
     db.flush()

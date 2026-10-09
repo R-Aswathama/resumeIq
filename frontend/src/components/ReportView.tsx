@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRight, Check, Loader2, Lock, Mail, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Check, Loader2, LoaderCircle, Lock, Mail, Sparkles, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
 import { clearTransientReview } from '../transientReview'
@@ -380,6 +380,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
     return null
   })
   const [appliedKeys, setAppliedKeys] = useState<Set<string>>(() => new Set())
+  const [applyingIndex, setApplyingIndex] = useState<number | null>(null)
   const [toast, setToast] = useState<{
     message: string
     snippet: string
@@ -391,19 +392,8 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
   useEffect(() => {
     if (report.structured_resume) {
       setActiveDraft(report.structured_resume)
-      return
     }
-    if (report.id && !readOnly && status?.resume_editor_available !== false && (!report.id || report.is_owner)) {
-      getResumeDocument(report.id)
-        .then((loaded) => {
-          if (loaded.document) {
-            const loadedDoc = loaded.document
-            setActiveDraft((curr) => curr ?? loadedDoc)
-          }
-        })
-        .catch(() => {})
-    }
-  }, [report.id, report.is_owner, report.structured_resume, readOnly, status?.resume_editor_available])
+  }, [report.structured_resume])
 
   useEffect(() => {
     return () => {
@@ -445,11 +435,27 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
     )
   }
 
-  function handleApplyBullet(bullet: BulletImprovement, index: number) {
+  async function handleApplyBullet(bullet: BulletImprovement, index: number) {
     const key = `bullet-${index}`
-    if (appliedKeys.has(key)) return
+    if (appliedKeys.has(key) || applyingIndex !== null) return
 
-    const baseDraft = getBaseDraft()
+    let currentDraft = activeDraft
+    if (!currentDraft && report.id && status?.resume_editor_available !== false && (!report.id || report.is_owner)) {
+      setApplyingIndex(index)
+      try {
+        const loaded = await getResumeDocument(report.id)
+        if (loaded.document) {
+          currentDraft = loaded.document
+          setActiveDraft(loaded.document)
+        }
+      } catch {
+        // Fallback to base draft if extraction fails
+      } finally {
+        setApplyingIndex(null)
+      }
+    }
+
+    const baseDraft = currentDraft ?? getBaseDraft()
     const appliedResult = applyBulletImprovementToResume(baseDraft, bullet)
     setActiveDraft(appliedResult.updated)
     setAppliedKeys((prev) => new Set(prev).add(key))
@@ -1036,11 +1042,21 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                               ) : (
                                 <button
                                   type="button"
+                                  disabled={applyingIndex !== null}
                                   onClick={() => handleApplyBullet(bullet, index)}
-                                  className="journey-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:text-brand-800"
+                                  className="journey-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:text-brand-800 disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
-                                  <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-                                  Apply to Resume
+                                  {applyingIndex === index ? (
+                                    <>
+                                      <LoaderCircle className="h-3.5 w-3.5 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
+                                      Applying...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                                      Apply to Resume
+                                    </>
+                                  )}
                                 </button>
                               )}
                             </div>

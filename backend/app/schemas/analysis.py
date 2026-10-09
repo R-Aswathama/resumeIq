@@ -308,6 +308,7 @@ class ReportClaimRequest(BaseModel):
     target_company: str | None = None
     target_role: str | None = None
     resume_filename: str | None = None
+    resume_text: str | None = None
     overall_match: int | None = None
     provider: str | None = None
     structured_resume: StructuredResume | None = None
@@ -323,4 +324,5 @@ class AnalysisResponse(BaseModel):
     is_owner: bool = False
     structured_resume: StructuredResume | None = None
     proposals: list[ResumeProposal] | None = None
+
 

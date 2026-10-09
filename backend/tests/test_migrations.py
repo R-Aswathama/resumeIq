@@ -119,7 +119,7 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
             for row in database.execute("PRAGMA foreign_key_list(suggestion_feedback)")
         }
 
-    assert revision == ("20260907_0011",)
+    assert revision == ("20261009_0012",)
     assert {
         "analyses",
         "users",
@@ -131,6 +131,7 @@ def test_initial_alembic_migration_creates_analysis_schema(tmp_path):
         "suggestion_feedback",
     } <= tables
     assert "user_id" in analysis_columns
+    assert "resume_text" in analysis_columns
     assert "flow_ciphertext" in login_transaction_columns
     assert "browser_binding_digest" in login_transaction_columns
     assert {
@@ -187,8 +188,9 @@ def test_local_legacy_sqlite_schema_is_stamped_then_upgraded(tmp_path):
             for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
 
-    assert revision == ("20260907_0011",)
+    assert revision == ("20261009_0012",)
     assert "user_id" in analysis_columns
+    assert "resume_text" in analysis_columns
     assert "resume_documents" in tables
     assert "feedback_submissions" in tables
     assert "suggestion_feedback" in tables

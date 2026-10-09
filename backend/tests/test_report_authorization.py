@@ -55,6 +55,18 @@ class _PrivateOutputProvider(LLMProvider):
         }
         return result
 
+    async def extract_resume_source(self, data: AnalysisInput) -> dict:
+        return {
+            "schema_version": "1",
+            "contact": {"full_name": "Alex Candidate"},
+            "skills": [
+                {
+                    "label": "Skills",
+                    "skills": ["Python", "PostgreSQL", "Docker", "Azure"],
+                }
+            ],
+        }
+
 
 @pytest.fixture
 def session_factory(tmp_path):
@@ -139,6 +151,8 @@ def test_signed_in_analysis_persists_private_resume_without_exposing_it(monkeypa
     monkeypatch.setattr(settings, "auth_enforcement_mode", "observe")
     monkeypatch.setattr(settings, "resume_editor_enabled", True)
     monkeypatch.setattr(analysis_service, "get_provider", lambda: _PrivateOutputProvider())
+    from app.api import routes_resume
+    monkeypatch.setattr(routes_resume, "get_provider", lambda: _PrivateOutputProvider())
     session_token, csrf_token = _session_for(session_factory, "private-resume-subject")
 
     client.cookies.set(settings.auth_session_cookie_name, session_token)
@@ -147,13 +161,19 @@ def test_signed_in_analysis_persists_private_resume_without_exposing_it(monkeypa
     assert created.status_code == 200, created.text
     assert "resume_editor" not in created.json()
     assert "resume_editor" not in created.json()["result"]
+
+    # Open resume editor to trigger on-demand extraction
+    editor_resp = client.get(f"/api/reports/{created.json()['id']}/resume")
+    assert editor_resp.status_code == 200
+    assert editor_resp.json()["status"] == "ready"
+
     with session_factory() as db:
         document = db.query(ResumeDocument).filter(
             ResumeDocument.analysis_id == created.json()["id"]
         ).one()
         assert document.template_version == "standard-v2"
         assert document.source_data["contact"]["full_name"] == "Alex Candidate"
-        assert document.proposals[0]["id"] == "proposal-1"
+
 
 
 def test_signed_in_analysis_allows_forwarded_https_origin_for_test_app(monkeypatch, session_factory):
@@ -483,10 +503,12 @@ def test_link_saved_resume_to_report(monkeypatch, client, session_factory):
 
 def test_get_report_returns_structured_resume_for_owner(monkeypatch, client, session_factory):
     from app.config import settings
+    from app.api import routes_resume
 
     monkeypatch.setattr(settings, "auth_enforcement_mode", "required")
     monkeypatch.setattr(settings, "resume_editor_enabled", True)
     monkeypatch.setattr(analysis_service, "get_provider", lambda: _PrivateOutputProvider())
+    monkeypatch.setattr(routes_resume, "get_provider", lambda: _PrivateOutputProvider())
 
     session_token, csrf_token = _session_for(session_factory, "owner-structured-resume-user")
     client.cookies.set(settings.auth_session_cookie_name, session_token)
@@ -496,6 +518,16 @@ def test_get_report_returns_structured_resume_for_owner(monkeypatch, client, ses
     assert resp.status_code == 200
     report_id = resp.json()["id"]
 
+    # Before opening editor, structured_resume is not yet extracted
+    pre_resp = client.get(f"/api/reports/{report_id}")
+    assert pre_resp.json()["structured_resume"] is None
+
+    # Open editor to trigger on-demand extraction
+    editor_resp = client.get(f"/api/reports/{report_id}/resume")
+    assert editor_resp.status_code == 200
+    assert editor_resp.json()["status"] == "ready"
+
+    # Now get_report returns the extracted structured resume for the owner
     get_resp = client.get(f"/api/reports/{report_id}")
     assert get_resp.status_code == 200
     data = get_resp.json()

@@ -779,4 +779,77 @@ describe('ReportView tabs', () => {
       '/report/rep-test-apply/resume',
     )
   })
+
+  it('lazily fetches resume document on-demand when applying a bullet if not preloaded', async () => {
+    mocks.signedIn = true
+    const extractedDoc = {
+      schema_version: '1',
+      contact: { full_name: 'Jane Doe', email: 'jane@example.com', links: [] },
+      summary: null,
+      education: [],
+      experience: [
+        {
+          id: 'exp-1',
+          organization: 'Google',
+          title: 'Staff Engineer',
+          bullets: [{ id: 'b-1', text: 'Managed high-throughput backend services.' }],
+        },
+      ],
+      projects: [],
+      skills: [{ id: 's-1', label: 'Skills', skills: ['Go', 'Python'] }],
+      achievements: [],
+      section_order: ['experience', 'skills'],
+    }
+    mocks.getResumeDocument.mockResolvedValueOnce({
+      status: 'ready',
+      document: extractedDoc,
+    })
+
+    const reportWithoutResume: AnalysisResponse = {
+      ...report,
+      id: 'rep-lazy-apply',
+      is_owner: true,
+      result: {
+        ...report.result,
+        bullet_improvements: [
+          {
+            original: 'Managed high-throughput backend services.',
+            improved: 'Architected and operated high-throughput backend services handling 100k QPS.',
+            reason: 'Add quantifiable metric and action verb.',
+          },
+        ],
+      },
+      structured_resume: undefined,
+    }
+
+    window.location.hash = '#improve-resume'
+    render(
+      <MemoryRouter>
+        <ReportView report={reportWithoutResume} readOnly={false} />
+      </MemoryRouter>,
+    )
+
+    // Verify getResumeDocument was NOT called on mount (token saving)
+    expect(mocks.getResumeDocument).not.toHaveBeenCalled()
+
+    const applyButton = screen.getByRole('button', { name: /Apply to Resume/i })
+    expect(applyButton).toBeInTheDocument()
+
+    // Click Apply to Resume
+    fireEvent.click(applyButton)
+
+    // Verify on-demand extraction was called
+    await waitFor(() => {
+      expect(mocks.getResumeDocument).toHaveBeenCalledWith('rep-lazy-apply')
+      expect(screen.getByText('Applied')).toBeInTheDocument()
+    })
+
+    const toast = screen.getByRole('status')
+    expect(toast).toHaveTextContent(/Applied to Experience: Google/i)
+    expect(toast).toHaveTextContent(/Architected and operated high-throughput backend/i)
+    expect(within(toast).getByRole('link', { name: /Open in Editor/i })).toHaveAttribute(
+      'href',
+      '/report/rep-lazy-apply/resume',
+    )
+  })
 })

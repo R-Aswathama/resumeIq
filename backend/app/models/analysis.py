@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -31,6 +31,7 @@ class Analysis(Base):
     target_role: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
     resume_filename: Mapped[str | None] = mapped_column(String(400), nullable=True)
+    resume_text: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     overall_match: Mapped[int | None] = mapped_column(Integer, nullable=True)
     provider: Mapped[str | None] = mapped_column(String(50), nullable=True)
