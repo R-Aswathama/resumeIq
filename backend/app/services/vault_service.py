@@ -18,6 +18,7 @@ from app.schemas.vault import (
     VaultAddition,
     VaultUpgradeResponse,
 )
+from app.services.sanitize import scan_for_injection
 
 logger = logging.getLogger("resumeiq.vault")
 
@@ -76,6 +77,14 @@ async def run_vault_upgrade(
                 )
             ],
             vault_word_count=0,
+        )
+
+    injection_flags = scan_for_injection(vault_text)
+    if injection_flags:
+        logger.warning(
+            "Ignoring possible prompt-injection content in Career Vault for user_id=%s: %s",
+            user_id,
+            injection_flags[:5],
         )
 
     llm = provider or get_provider()
