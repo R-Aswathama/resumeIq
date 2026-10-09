@@ -720,17 +720,51 @@ async def download_standalone_resume_pdf(
 
 
 @router.get("/reports/{report_id}/resume", response_model=ResumeEditorDocument)
-def get_resume_document(
+async def get_resume_document(
     report_id: str,
     _editor_enabled: None = Depends(require_resume_editor_enabled),
     context: CurrentAuthContext = Depends(require_current_auth_context),
     db: Session = Depends(get_db),
 ) -> ResumeEditorDocument:
-    _owned_report_or_404(db, report_id, context.user.id)
-    return editor_document_response(
-        report_id,
-        _resume_document(db, report_id, context.user.id),
-    )
+    report = _owned_report_or_404(db, report_id, context.user.id)
+    stored = _resume_document(db, report_id, context.user.id)
+    if stored is not None:
+        return editor_document_response(report_id, stored)
+
+    if report.resume_text:
+        try:
+            structured_resume = await _extract_resume_text_source(
+                report.resume_text,
+                company=report.target_company,
+                role=report.target_role,
+                candidate_name=report.candidate_name,
+            )
+            defaults = new_resume_document_defaults(
+                structured_resume,
+                flexible_enabled=settings.flexible_resume_builder_enabled,
+            )
+            document = ResumeDocument(
+                id=uuid.uuid4().hex,
+                analysis_id=report.id,
+                user_id=context.user.id,
+                source_data=defaults.document.model_dump(mode="json"),
+                proposals=[],
+                template_version=defaults.template_version,
+                template_id=(defaults.presentation.template_id if defaults.presentation else None),
+                style_options=(
+                    defaults.presentation.style_options.model_dump(mode="json")
+                    if defaults.presentation
+                    else None
+                ),
+            )
+            db.add(document)
+            db.commit()
+            db.refresh(document)
+            return editor_document_response(report_id, document)
+        except Exception as exc:
+            logger.warning("On-demand resume extraction failed for report %s: %s", report_id, exc)
+
+    return editor_document_response(report_id, None)
 
 
 @router.post("/reports/{report_id}/resume/source", response_model=ResumeEditorDocument)
@@ -787,6 +821,47 @@ async def upload_resume_source(
     return editor_document_response(report_id, document)
 
 
+async def _extract_resume_text_source(
+    resume_text: str,
+    *,
+    company: str | None = None,
+    role: str | None = None,
+    candidate_name: str | None = None,
+) -> StructuredResume:
+    try:
+        source_payload = await get_provider().extract_resume_source(
+            AnalysisInput(
+                resume_text=resume_text,
+                jd_text="",
+                company=company,
+                role=role,
+                candidate_name=candidate_name,
+                include_resume_editor=False,
+            )
+        )
+        structured_resume = (
+            normalize_structured_resume(source_payload)
+            if source_payload is not None
+            else None
+        )
+    except Exception as exc:
+        logger.warning("Resume source extraction failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The resume source could not be processed. Please try again.",
+        ) from exc
+
+    if structured_resume is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "source_extraction_failed",
+                "message": "We could not read enough content from this resume. Try another file or start from scratch.",
+            },
+        )
+    return structured_resume
+
+
 async def _extract_uploaded_resume(
     resume: UploadFile,
     *,
@@ -807,38 +882,13 @@ async def _extract_uploaded_resume(
     except UnsupportedResumeError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    try:
-        source_payload = await get_provider().extract_resume_source(
-            AnalysisInput(
-                resume_text=resume_text,
-                jd_text="",
-                company=company,
-                role=role,
-                candidate_name=candidate_name,
-                include_resume_editor=False,
-            )
-        )
-        structured_resume = (
-            normalize_structured_resume(source_payload)
-            if source_payload is not None
-            else None
-        )
-    except Exception as exc:
-        logger.warning("Resume source extraction failed")
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="The resume source could not be processed. Please try again.",
-        ) from exc
+    return await _extract_resume_text_source(
+        resume_text,
+        company=company,
+        role=role,
+        candidate_name=candidate_name,
+    )
 
-    if structured_resume is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={
-                "code": "source_extraction_failed",
-                "message": "We could not read enough content from this resume. Try another file or start from scratch.",
-            },
-        )
-    return structured_resume
 
 
 @router.post("/reports/{report_id}/resume/from-saved", response_model=ResumeEditorDocument)

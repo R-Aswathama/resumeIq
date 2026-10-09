@@ -85,6 +85,7 @@ def _create_owner_data(
     *,
     with_document: bool = True,
     email: str | None = None,
+    resume_text: str | None = None,
 ):
     with session_factory() as db:
         user = get_or_create_user(
@@ -99,6 +100,7 @@ def _create_owner_data(
             id=f"report-{subject}"[:32],
             user_id=user.id,
             candidate_name="Resume Owner",
+            resume_text=resume_text,
             result={"summary": "Private report"},
         )
         db.add(report)
@@ -251,6 +253,58 @@ def test_legacy_report_returns_source_required(client, session_factory):
         "decisions": [],
         "cover_letter": None,
     }
+
+
+def test_on_demand_resume_extraction_from_saved_resume_text(monkeypatch, client, session_factory):
+    raw_text = "Lazy Candidate\nSoftware Engineer\nPython, FastAPI"
+    report_id, owner_token, _ = _create_owner_data(
+        session_factory,
+        "lazy-extract-owner",
+        with_document=False,
+        resume_text=raw_text,
+    )
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+
+    call_count = 0
+
+    class LazyProvider:
+        async def extract_resume_source(self, payload):
+            nonlocal call_count
+            call_count += 1
+            assert payload.resume_text == raw_text
+            return {
+                "schema_version": "1",
+                "contact": {
+                    "full_name": "Lazy Candidate",
+                    "email": "lazy@example.test",
+                    "phone": None,
+                    "location": None,
+                    "links": [],
+                },
+                "summary": None,
+                "education": [],
+                "experience": [],
+                "projects": [],
+                "achievements": [],
+                "skills": [{"label": "Languages", "skills": ["Python"]}],
+                "section_order": ["skills"],
+            }
+
+    monkeypatch.setattr(routes_resume, "get_provider", lambda: LazyProvider())
+
+    # First request: extracts resume on demand and creates ResumeDocument
+    first_response = client.get(f"/api/reports/{report_id}/resume")
+    assert first_response.status_code == 200
+    assert first_response.json()["status"] == "ready"
+    assert first_response.json()["document"]["contact"]["full_name"] == "Lazy Candidate"
+    assert call_count == 1
+
+    # Second request: reuses already extracted and persisted ResumeDocument without calling provider
+    second_response = client.get(f"/api/reports/{report_id}/resume")
+    assert second_response.status_code == 200
+    assert second_response.json()["status"] == "ready"
+    assert second_response.json()["document"]["contact"]["full_name"] == "Lazy Candidate"
+    assert call_count == 1
 
 
 def test_owner_can_save_and_load_cover_letter(monkeypatch, client, session_factory):
