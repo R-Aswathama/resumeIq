@@ -283,19 +283,40 @@ describe('AnalyzeForm', () => {
     await act(async () => pending.resolve(report))
   })
 
-  it('shows a truthful longer-wait message without fabricated stages or percentages', async () => {
+  it('shows staged progress milestones, rotating tips, and truthful longer-wait message', async () => {
     vi.useFakeTimers()
     const pending = pendingAnalysis()
     renderForm()
     fillForm()
     fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
-    act(() => vi.advanceTimersByTime(20_000))
 
     const progress = screen.getByRole('status', { name: 'Analysis progress' })
+    expect(progress).toHaveTextContent('Preparing your readiness review')
+    expect(progress).toHaveTextContent('Step 1 of 4')
+    expect(screen.getByText('Extracting resume text & validating credentials')).toBeInTheDocument()
+
+    // Advance to step 2 (3s)
+    act(() => vi.advanceTimersByTime(3500))
+    expect(progress).toHaveTextContent('Step 2 of 4')
+    expect(screen.getByText('Extracting JD requirements & matching core skills')).toBeInTheDocument()
+
+    // Advance to step 3 (8s)
+    act(() => vi.advanceTimersByTime(5000))
+    expect(progress).toHaveTextContent('Step 3 of 4')
+    expect(screen.getByText('Evaluating experience alignment & computing ATS readiness')).toBeInTheDocument()
+
+    // Advance to step 4 (16s)
+    act(() => vi.advanceTimersByTime(8000))
+    expect(progress).toHaveTextContent('Step 4 of 4')
+    expect(screen.getByText('Running claim safety & evidence verification on bullet rewrites')).toBeInTheDocument()
+
+    // Advance past 20s (longer wait reassurance)
+    act(() => vi.advanceTimersByTime(4000))
     expect(progress).toHaveTextContent('Still waiting for your report')
     expect(progress).toHaveTextContent('you do not need to submit again')
-    expect(progress).not.toHaveTextContent(/%|reading your resume|checking skills/i)
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(progress).toHaveTextContent('Refining suggestions')
+    expect(screen.getByRole('progressbar')).toBeInTheDocument()
+
     await act(async () => pending.resolve(report))
   })
 
@@ -335,13 +356,13 @@ describe('AnalyzeForm', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('cleans up the delayed feedback timer when leaving the form', () => {
+  it('cleans up all progress and delayed feedback timers when leaving the form', () => {
     vi.useFakeTimers()
     pendingAnalysis()
     const view = renderForm()
     fillForm()
     fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
-    expect(vi.getTimerCount()).toBe(1)
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
     view.unmount()
     expect(vi.getTimerCount()).toBe(0)
   })
