@@ -18,7 +18,7 @@ Users can access, generate, and edit tailored cover letters through three primar
 3. **Dedicated Cover Letter Studio (`/cover-letter`)**:
    - Supports selecting from **Report**, **Existing saved resumes**, or a **Fresh file upload**.
    - Allows fine-tuning **Tone** (`formal` vs `conversational`) and **Length** (`short`, `medium`, `long`).
-   - Supports instant Copy, Plain Text (`.txt`) download, and Word Document (`.docx`) export.
+   - Supports instant Copy, PDF (`.pdf`), Word Document (`.docx`), Plain Text (`.txt`), and Markdown (`.md`) exports.
 
 ---
 
@@ -58,5 +58,7 @@ If a report in the database does not have an attached `ResumeDocument` row (e.g.
 
 The Cover Letter Studio and editor modal support:
 - **One-click Copy**: Copies clean markdown/plain text to clipboard.
-- **Text File (.txt)**: Downloads UTF-8 text file.
+- **PDF Document (.pdf)**: Client-side generation using `jspdf` with standard US Letter dimensions (8.5" x 11"), 0.75" margins, clean professional Helvetica typography, automatic multi-page overflow, and zero server roundtrip/PII exposure.
 - **Word Document (.docx)**: Client-side generation using `docx` with standard margins, professional typography, and paragraph spacing.
+- **Plain Text (.txt)**: Downloads UTF-8 text file.
+- **Markdown (.md)**: Downloads formatted Markdown file.

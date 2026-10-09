@@ -54,7 +54,7 @@ export default function LoginPage() {
       ? [
           'Generate tailored cover letters for any job link or description.',
           'Ground content directly in your saved resumes or ATS analysis.',
-          'Export interview-ready DOCX and copyable text with one click.',
+          'Export interview-ready PDF, DOCX, and copyable text with one click.',
         ]
       : reportsIntent
         ? [

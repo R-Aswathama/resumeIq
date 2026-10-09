@@ -283,6 +283,18 @@ export default function CoverLetterPage() {
     URL.revokeObjectURL(url)
   }
 
+  async function handleDownloadPdf() {
+    if (!generatedLetter) return
+    const { coverLetterPdfBlob } = await import('../components/ResumeEditor/coverLetterPdf')
+    const blob = await coverLetterPdfBlob(generatedLetter.body)
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'cover-letter.pdf'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
   async function handleDownloadDocx() {
     if (!generatedLetter) return
     const blob = await coverLetterDocxBlob(generatedLetter.body)
@@ -338,7 +350,7 @@ export default function CoverLetterPage() {
               </li>
               <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
-                <span className="leading-snug">Export interview-ready DOCX and copyable text with one click.</span>
+                <span className="leading-snug">Export interview-ready PDF, DOCX, and copyable text with one click.</span>
               </li>
             </ul>
           </div>
@@ -737,6 +749,14 @@ export default function CoverLetterPage() {
                           {copied ? 'Copied to clipboard' : 'Copy text'}
                         </button>
                         <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => void handleDownloadPdf()}
+                            className="rounded-lg px-2 py-1 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            title="Download PDF (.pdf)"
+                          >
+                            .pdf
+                          </button>
                           <button
                             type="button"
                             onClick={() => void handleDownloadDocx()}

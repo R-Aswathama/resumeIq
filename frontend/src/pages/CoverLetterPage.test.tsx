@@ -159,6 +159,7 @@ describe('CoverLetterPage', () => {
     expect(screen.queryByRole('button', { name: /Save to resume/ })).not.toBeInTheDocument()
 
     // Verify format export options are available
+    expect(screen.getByTitle('Download PDF (.pdf)')).toBeInTheDocument()
     expect(screen.getByTitle('Download Word Document (.docx)')).toBeInTheDocument()
     expect(screen.getByTitle('Download Text (.txt)')).toBeInTheDocument()
     expect(screen.getByTitle('Download Markdown (.md)')).toBeInTheDocument()

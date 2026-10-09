@@ -71,6 +71,18 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
     URL.revokeObjectURL(url)
   }
 
+  async function downloadPdf() {
+    if (!letter) return
+    const { coverLetterPdfBlob } = await import('./coverLetterPdf')
+    const blob = await coverLetterPdfBlob(letter.body)
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'cover-letter.pdf'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
   async function downloadDocx() {
     if (!letter) return
     const { coverLetterDocxBlob } = await import('./coverLetterDocx')
@@ -154,6 +166,7 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
                 <button type="button" onClick={() => void copy()} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">{copied ? 'Copied' : 'Copy'}</button>
                 <button type="button" onClick={() => download('txt')} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Download .txt</button>
                 <button type="button" onClick={() => download('md')} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Download .md</button>
+                <button type="button" onClick={() => void downloadPdf()} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Download .pdf</button>
                 <button type="button" onClick={() => void downloadDocx()} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Download .docx</button>
               </div>
             </div>
