@@ -166,14 +166,95 @@ function suggestionDetailId(id: string) {
   return `report-suggestion-${encodeURIComponent(id)}`
 }
 
+export function resolveImprovementTarget(
+  suggestion: EvaluatedSuggestion['suggestion'],
+  result: AnalysisResult,
+  availableSections: Set<string>,
+): { section: string; targetId?: string } {
+  // 1. Bullet rewrites -> 'improve-resume' at specific bullet or bullet rewrites section
+  if (suggestion.category === 'resume_bullet' && availableSections.has('improve-resume') && result.bullet_improvements.length > 0) {
+    const cleanText = suggestion.text.trim().toLowerCase()
+    let matchIdx = result.bullet_improvements.findIndex(
+      (b) => b.improved.trim().toLowerCase() === cleanText
+    )
+    if (matchIdx < 0 && suggestion.id) {
+      const match = suggestion.id.match(/^resume-bullet-(\d+)$/)
+      if (match) {
+        const parsed = parseInt(match[1], 10) - 1
+        if (parsed >= 0 && parsed < result.bullet_improvements.length) {
+          matchIdx = parsed
+        }
+      }
+    }
+    return {
+      section: 'improve-resume',
+      targetId: matchIdx >= 0 ? `report-bullet-${matchIdx}` : 'report-section-bullet-rewrites',
+    }
+  }
+
+  // 2. Missing skill -> 'fit-and-gaps' (Missing skills section) or 'improve-resume' (Roadmap)
+  if (suggestion.category === 'missing_skill') {
+    if (suggestion.id.startsWith('roadmap') && availableSections.has('improve-resume') && result.roadmap.length > 0) {
+      return { section: 'improve-resume', targetId: 'report-section-roadmap' }
+    }
+    if (availableSections.has('fit-and-gaps')) {
+      const skillText = suggestion.text.toLowerCase()
+      const skillIdx = result.missing_skills.findIndex((s) => skillText.includes(s.toLowerCase()))
+      return {
+        section: 'fit-and-gaps',
+        targetId: skillIdx >= 0 ? `report-missing-skill-${skillIdx}` : 'report-section-missing-skills',
+      }
+    }
+  }
+
+  // 3. Keyword / Summary -> 'improve-resume' at specific addition or additions section
+  if ((suggestion.category === 'keyword' || suggestion.category === 'summary') && availableSections.has('improve-resume') && (result.resume_additions?.length ?? 0) > 0) {
+    const cleanText = suggestion.text.trim().toLowerCase()
+    let matchIdx = (result.resume_additions ?? []).findIndex(
+      (a) => a.add.trim().toLowerCase() === cleanText
+    )
+    if (matchIdx < 0 && suggestion.id) {
+      const match = suggestion.id.match(/^resume-addition-(\d+)$/)
+      if (match) {
+        const parsed = parseInt(match[1], 10) - 1
+        if (parsed >= 0 && parsed < (result.resume_additions?.length ?? 0)) {
+          matchIdx = parsed
+        }
+      }
+    }
+    return {
+      section: 'improve-resume',
+      targetId: matchIdx >= 0 ? `report-addition-${matchIdx}` : 'report-section-resume-additions',
+    }
+  }
+
+  // 4. Job fit / Missing projects -> 'improve-resume' (missing projects) or 'fit-and-gaps'
+  if (suggestion.category === 'job_fit') {
+    if (availableSections.has('improve-resume') && result.missing_projects.length > 0) {
+      return { section: 'improve-resume', targetId: 'report-section-missing-projects' }
+    }
+    if (availableSections.has('fit-and-gaps')) {
+      return { section: 'fit-and-gaps', targetId: 'report-panel-fit-and-gaps' }
+    }
+  }
+
+  // Fallback to quality tab if available
+  if (availableSections.has('quality')) {
+    return { section: 'quality', targetId: suggestionDetailId(suggestion.id) }
+  }
+  return { section: 'overview' }
+}
+
 function NextImprovements({
   suggestions,
   onReview,
+  onReviewEvidence,
   onExplore,
   exploreLabel,
 }: {
   suggestions: EvaluatedSuggestion[]
-  onReview: (id: string) => void
+  onReview: (suggestion: EvaluatedSuggestion['suggestion']) => void
+  onReviewEvidence?: (id: string) => void
   onExplore: () => void
   exploreLabel: string
 }) {
@@ -210,7 +291,18 @@ function NextImprovements({
                     </span>
                     <span className="font-medium text-brand-700 dark:text-brand-400">{isSkillGap ? 'Build or demonstrate a skill' : meta.label}</span>
                     <span className="text-slate-600 dark:text-slate-400">{suggestion.priority === 'high' ? 'High' : suggestion.priority === 'medium' ? 'Medium' : 'Low'} priority</span>
-                    <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
+                    {onReviewEvidence ? (
+                      <button
+                        type="button"
+                        onClick={() => onReviewEvidence(suggestion.id)}
+                        title="Review evidence and quality checks"
+                        className="rounded-full focus:outline-none focus:ring-2 focus:ring-brand-500 hover:opacity-80 transition-opacity"
+                      >
+                        <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
+                      </button>
+                    ) : (
+                      <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
+                    )}
                   </div>
                   <h3 id={headingId} className="journey-subheading">{suggestion.text}</h3>
                   <p className="journey-copy mt-2">
@@ -228,7 +320,7 @@ function NextImprovements({
                 <button
                   type="button"
                   aria-describedby={headingId}
-                  onClick={() => onReview(suggestion.id)}
+                  onClick={() => onReview(suggestion)}
                   className={index === 0
                     ? 'journey-btn-primary w-fit'
                     : 'journey-btn-secondary w-fit'}
@@ -532,6 +624,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
     ...(hasImprovementPlan ? [{ id: 'improve-resume', label: 'Improve resume' }] : []),
     ...(hasInterviewPrep ? [{ id: 'interview-prep', label: 'Interview prep' }] : []),
   ]
+  const availableSectionIds = new Set(navigationItems.map((item) => item.id))
   const navigationItemIds = navigationItems.map((item) => item.id).join('|')
   const [activeSection, setActiveSection] = useState(() => {
     const hash = typeof window === 'undefined' ? '' : window.location.hash.slice(1)
@@ -846,7 +939,11 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
         <div id="report-panel-overview" role="tabpanel" aria-labelledby="report-tab-overview" className="grid gap-6">
           <NextImprovements
             suggestions={result.evaluated_suggestions ?? []}
-            onReview={(id) => selectSection('quality', { id: suggestionDetailId(id), scroll: true })}
+            onReview={(suggestion) => {
+              const target = resolveImprovementTarget(suggestion, result, availableSectionIds)
+              selectSection(target.section, { id: target.targetId ?? `report-tab-${target.section}`, scroll: true })
+            }}
+            onReviewEvidence={(id) => selectSection('quality', { id: suggestionDetailId(id), scroll: true })}
             onExplore={() => selectSection(improvementDetails.section, { id: `report-tab-${improvementDetails.section}`, scroll: false })}
             exploreLabel={improvementDetails.label}
           />
@@ -915,15 +1012,21 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                 )}
               </div>
             </Section>
-            <Section title={result.requirement_evidence ? 'Skills to review' : 'Missing skills'} subtitle={result.requirement_evidence ? 'Model-identified gaps to compare with the source evidence' : 'Gaps to close before applying'}>
-              <div className="flex flex-wrap gap-2">
-                {result.missing_skills.length ? (
-                  result.missing_skills.map((skill) => <Pill key={skill} tone="rose">✕ {skill}</Pill>)
-                ) : (
-                  <p className="text-sm text-slate-500">No critical gaps — nice work.</p>
-                )}
-              </div>
-            </Section>
+            <div id="report-section-missing-skills" tabIndex={-1} className="journey-focus-target scroll-mt-28">
+              <Section title={result.requirement_evidence ? 'Skills to review' : 'Missing skills'} subtitle={result.requirement_evidence ? 'Model-identified gaps to compare with the source evidence' : 'Gaps to close before applying'}>
+                <div className="flex flex-wrap gap-2">
+                  {result.missing_skills.length ? (
+                    result.missing_skills.map((skill, index) => (
+                      <span key={skill} id={`report-missing-skill-${index}`} tabIndex={-1} className="journey-focus-target inline-block rounded-full">
+                        <Pill tone="rose">✕ {skill}</Pill>
+                      </span>
+                    ))
+                  ) : (
+                    <p className="text-sm text-slate-500">No critical gaps — nice work.</p>
+                  )}
+                </div>
+              </Section>
+            </div>
           </div>
 
           {result.company_scoring && (
@@ -966,117 +1069,135 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
         {activeSection === 'improve-resume' && hasImprovementPlan && (
           <div id="report-panel-improve-resume" role="tabpanel" aria-labelledby="report-tab-improve-resume" className="grid gap-6">
             {result.roadmap.length > 0 && (
-              <Section
-                title="Learning roadmap"
-                subtitle="Close these gaps to raise your match"
-                right={
-                  <div className="text-right">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">Projected match</div>
-                    <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{projected}%</div>
-                  </div>
-                }
-              >
-                <div className="mb-4">
-                  <MatchClimb current={result.overall_match} roadmap={result.roadmap} projected={projected} />
-                </div>
-                <div className="grid gap-3">
-                  {result.roadmap.map((item) => (
-                    <div key={item.skill} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-slate-900 dark:text-slate-100">{item.skill}</span>
-                          <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">+{item.match_gain}%</span>
-                        </div>
-                        <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                          {item.resource_url ? (
-                            <a href={item.resource_url} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline dark:text-brand-400">{item.resource}</a>
-                          ) : (
-                            item.resource
-                          )}
-                          {item.provider ? ` · ${item.provider}` : ''}
-                        </div>
-                      </div>
-                      <span className="whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">~{item.hours}h</span>
+              <div id="report-section-roadmap" tabIndex={-1} className="journey-focus-target scroll-mt-28">
+                <Section
+                  title="Learning roadmap"
+                  subtitle="Close these gaps to raise your match"
+                  right={
+                    <div className="text-right">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">Projected match</div>
+                      <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{projected}%</div>
                     </div>
-                  ))}
-                </div>
-              </Section>
+                  }
+                >
+                  <div className="mb-4">
+                    <MatchClimb current={result.overall_match} roadmap={result.roadmap} projected={projected} />
+                  </div>
+                  <div className="grid gap-3">
+                    {result.roadmap.map((item) => (
+                      <div key={item.skill} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-slate-900 dark:text-slate-100">{item.skill}</span>
+                            <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">+{item.match_gain}%</span>
+                          </div>
+                          <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                            {item.resource_url ? (
+                              <a href={item.resource_url} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline dark:text-brand-400">{item.resource}</a>
+                            ) : (
+                              item.resource
+                            )}
+                            {item.provider ? ` · ${item.provider}` : ''}
+                          </div>
+                        </div>
+                        <span className="whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">~{item.hours}h</span>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              </div>
             )}
 
             {result.resume_additions && result.resume_additions.length > 0 && (
-              <Section title="What to add to your resume" subtitle="Concrete, job-specific additions to raise your fit">
-                <div className="grid gap-3">
-                  {result.resume_additions.map((addition, index) => (
-                    <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
-                      <div className="flex items-start gap-3 min-w-0">
-                        <Pill tone="brand">{addition.section}</Pill>
-                        <div className="min-w-0">
-                          <p className="text-slate-800 dark:text-slate-200"><span className="mr-1 font-bold text-emerald-600 dark:text-emerald-400">+</span>{addition.add}</p>
-                          {addition.reason && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{addition.reason}</p>}
+              <div id="report-section-resume-additions" tabIndex={-1} className="journey-focus-target scroll-mt-28">
+                <Section title="What to add to your resume" subtitle="Concrete, job-specific additions to raise your fit">
+                  <div className="grid gap-3">
+                    {result.resume_additions.map((addition, index) => (
+                      <div
+                        key={index}
+                        id={`report-addition-${index}`}
+                        tabIndex={-1}
+                        className="journey-focus-target scroll-mt-28 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4"
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          <Pill tone="brand">{addition.section}</Pill>
+                          <div className="min-w-0">
+                            <p className="text-slate-800 dark:text-slate-200"><span className="mr-1 font-bold text-emerald-600 dark:text-emerald-400">+</span>{addition.add}</p>
+                            {addition.reason && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{addition.reason}</p>}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </Section>
+                    ))}
+                  </div>
+                </Section>
+              </div>
             )}
 
             {result.bullet_improvements.length > 0 && (
-              <Section title="Bullet rewrites" subtitle="Stronger, quantified phrasing">
-                <div className="grid gap-4">
-                  {result.bullet_improvements.map((bullet, index) => {
-                    const isApplied = appliedKeys.has(`bullet-${index}`)
-                    return (
-                      <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
-                        <div className="text-sm text-slate-500 line-through decoration-rose-400 dark:text-slate-400">{bullet.original}</div>
-                        <div className="mt-2 text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-400">→</span>{bullet.improved}</div>
-                        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/60">
-                          {bullet.reason ? <div className="text-xs text-slate-500 dark:text-slate-400">{bullet.reason}</div> : <div />}
-                          {!readOnly && (
-                            <div className="shrink-0 self-end sm:self-auto">
-                              {isApplied ? (
-                                <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                  Applied
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={applyingIndex !== null}
-                                  onClick={() => handleApplyBullet(bullet, index)}
-                                  className="journey-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:text-brand-800 disabled:opacity-60 disabled:cursor-not-allowed"
-                                >
-                                  {applyingIndex === index ? (
-                                    <>
-                                      <LoaderCircle className="h-3.5 w-3.5 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
-                                      Applying...
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-                                      Apply to Resume
-                                    </>
-                                  )}
-                                </button>
-                              )}
-                            </div>
-                          )}
+              <div id="report-section-bullet-rewrites" tabIndex={-1} className="journey-focus-target scroll-mt-28">
+                <Section title="Bullet rewrites" subtitle="Stronger, quantified phrasing">
+                  <div className="grid gap-4">
+                    {result.bullet_improvements.map((bullet, index) => {
+                      const isApplied = appliedKeys.has(`bullet-${index}`)
+                      return (
+                        <div
+                          key={index}
+                          id={`report-bullet-${index}`}
+                          tabIndex={-1}
+                          className="journey-focus-target scroll-mt-28 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4"
+                        >
+                          <div className="text-sm text-slate-500 line-through decoration-rose-400 dark:text-slate-400">{bullet.original}</div>
+                          <div className="mt-2 text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-400">→</span>{bullet.improved}</div>
+                          <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/60">
+                            {bullet.reason ? <div className="text-xs text-slate-500 dark:text-slate-400">{bullet.reason}</div> : <div />}
+                            {!readOnly && (
+                              <div className="shrink-0 self-end sm:self-auto">
+                                {isApplied ? (
+                                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                    Applied
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={applyingIndex !== null}
+                                    onClick={() => handleApplyBullet(bullet, index)}
+                                    className="journey-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:text-brand-800 disabled:opacity-60 disabled:cursor-not-allowed"
+                                  >
+                                    {applyingIndex === index ? (
+                                      <>
+                                        <LoaderCircle className="h-3.5 w-3.5 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
+                                        Applying...
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                                        Apply to Resume
+                                      </>
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </Section>
+                      )
+                    })}
+                  </div>
+                </Section>
+              </div>
             )}
 
             {result.missing_projects.length > 0 && (
-              <Section title="Projects that would strengthen your profile">
-                <ul className="grid gap-2">
-                  {result.missing_projects.map((project, index) => (
-                    <li key={index} className="flex gap-2 text-slate-700 dark:text-slate-300"><span className="text-brand-600 dark:text-brand-400">▹</span><span>{project}</span></li>
-                  ))}
-                </ul>
-              </Section>
+              <div id="report-section-missing-projects" tabIndex={-1} className="journey-focus-target scroll-mt-28">
+                <Section title="Projects that would strengthen your profile">
+                  <ul className="grid gap-2">
+                    {result.missing_projects.map((project, index) => (
+                      <li key={index} className="flex gap-2 text-slate-700 dark:text-slate-300"><span className="text-brand-600 dark:text-brand-400">▹</span><span>{project}</span></li>
+                    ))}
+                  </ul>
+                </Section>
+              </div>
             )}
           </div>
         )}
