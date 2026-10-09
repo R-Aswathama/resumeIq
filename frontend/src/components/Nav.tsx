@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import ThemeToggle from './ThemeToggle'
+import CareerVaultModal from './ResumeEditor/CareerVaultModal'
 
 export default function Nav() {
   const { user, status, loading, logout } = useAuth()
@@ -9,6 +10,7 @@ export default function Nav() {
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
   const [logoutError, setLogoutError] = useState<string | null>(null)
+  const [vaultModalOpen, setVaultModalOpen] = useState(false)
   const onLoginPage = location.pathname === '/login'
   const nextPath = onLoginPage ? '/' : `${location.pathname}${location.search}`
   const resumeActive = location.pathname.startsWith('/resume-editor')
@@ -61,6 +63,15 @@ export default function Nav() {
             </Link>
           )}
           {!loading && user && (
+            <button
+              type="button"
+              onClick={() => setVaultModalOpen(true)}
+              className="hidden text-sm sm:inline font-medium transition-colors text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400"
+            >
+              Career Vault
+            </button>
+          )}
+          {!loading && user && (
             <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`hidden text-sm sm:inline font-medium transition-colors ${accountActive ? 'text-brand-600 dark:text-brand-400 font-semibold' : 'text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400'}`}>
               Account
             </Link>
@@ -88,6 +99,17 @@ export default function Nav() {
               </summary>
               <div className="absolute right-0 mt-2 grid w-40 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-1 text-sm shadow-lg">
                 <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${reportsActive ? 'bg-brand-50 dark:bg-brand-950 font-semibold text-brand-700 dark:text-brand-300' : 'text-slate-700 dark:text-slate-300'}`}>My reports</Link>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    const details = e.currentTarget.closest('details')
+                    if (details) details.removeAttribute('open')
+                    setVaultModalOpen(true)
+                  }}
+                  className="flex min-h-11 w-full items-center px-4 py-2 text-left text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  Career Vault
+                </button>
                 <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${accountActive ? 'bg-brand-50 dark:bg-brand-950 font-semibold text-brand-700 dark:text-brand-300' : 'text-slate-700 dark:text-slate-300'}`}>Account</Link>
                 <button type="button" onClick={() => void handleLogout()} disabled={signingOut} className="flex min-h-11 items-center px-4 py-2 text-left text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60">
                   {signingOut ? 'Signing out...' : 'Sign out'}
@@ -101,6 +123,12 @@ export default function Nav() {
         <div className="border-t border-rose-200 bg-rose-50 px-4 py-2 text-center text-sm text-rose-800" role="alert">
           {logoutError}
         </div>
+      )}
+      {vaultModalOpen && (
+        <CareerVaultModal
+          open={vaultModalOpen}
+          onClose={() => setVaultModalOpen(false)}
+        />
       )}
     </header>
   )

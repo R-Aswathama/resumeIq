@@ -15,6 +15,7 @@ import {
 import { Link } from 'react-router-dom'
 import { getManualResumes, getOwnedReports, renameManualResume } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import type { ManualResumeSummary, ReportSummary } from '../types'
 
 function reportLabel(report: ReportSummary): string {
@@ -51,6 +52,7 @@ export default function ResumeEditorStartPage() {
   const [nameDraft, setNameDraft] = useState('')
   const [renameError, setRenameError] = useState<string | null>(null)
   const [renameSaving, setRenameSaving] = useState(false)
+  const [vaultModalOpen, setVaultModalOpen] = useState(false)
 
   function beginRename(resume: ManualResumeSummary) {
     setRenamingId(resume.id)
@@ -191,7 +193,14 @@ export default function ResumeEditorStartPage() {
           <h1 className="mt-1 text-3xl font-bold text-slate-900 dark:text-white">My resumes</h1>
           <p className="mt-2 text-slate-600 dark:text-slate-400">Create a new resume or continue editing saved work.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          <button
+            type="button"
+            onClick={() => setVaultModalOpen(true)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+          >
+            <span>📁</span> Career Vault
+          </button>
           <Link to="/#analyze" className="text-sm font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300">Analyze for a job</Link>
           <Link to="/resume-editor/new" className="btn-primary inline-flex items-center gap-2">
             <FilePlus2 className="h-4 w-4" aria-hidden="true" /> Create new resume
@@ -292,6 +301,12 @@ export default function ResumeEditorStartPage() {
           <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-400">Start from scratch or import an existing resume. You can tailor it to a job after the content is ready.</p>
           <Link to="/resume-editor/new" className="btn-primary mt-5">Create your first resume</Link>
         </section>
+      )}
+      {vaultModalOpen && (
+        <CareerVaultModal
+          open={vaultModalOpen}
+          onClose={() => setVaultModalOpen(false)}
+        />
       )}
     </section>
   )
