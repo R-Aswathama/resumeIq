@@ -420,11 +420,57 @@ describe('ReportView tabs', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
     fireEvent.click(screen.getByRole('button', { name: 'Review skill gap' }))
 
+    expect(screen.getByRole('tab', { name: 'Fit & gaps' })).toHaveAttribute('aria-selected', 'true')
+    expect(window.location.hash).toBe('#fit-and-gaps')
+    expect(screen.getByText('✕ Kubernetes')).toBeInTheDocument()
+    expect(mocks.submitSuggestionFeedback).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
+
+    // Test evidence pill opens Quality checks
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review before using' }))
     const skillDetail = screen.getByRole('article', { name: skillSuggestion.suggestion.text })
     await waitFor(() => expect(skillDetail).toHaveFocus())
     expect(within(skillDetail).getByText('Hands-on Kubernetes experience is required.')).toBeInTheDocument()
-    expect(mocks.submitSuggestionFeedback).not.toHaveBeenCalled()
-    expect(sessionStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
+  })
+
+  it('redirects to the actual location in the report when clicking next improvements buttons', async () => {
+    const reportWithActionableContent: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        bullet_improvements: [
+          {
+            original: 'Built a Python API.',
+            improved: 'Clarify your ownership of the Python API.',
+            reason: 'The job asks for engineers who own services.',
+          },
+        ],
+        missing_skills: ['Kubernetes'],
+        evaluated_suggestions: [rewriteSuggestion, skillSuggestion],
+        suggestion_quality: {
+          status: 'partially_verified', evaluator: 'deterministic', evaluated_count: 2,
+          verified_count: 1, needs_review_count: 1, rejected_count: 0, unverified_count: 0,
+        },
+      },
+    }
+
+    render(<MemoryRouter><ReportView report={reportWithActionableContent} readOnly={false} /></MemoryRouter>)
+
+    // 1. Clicking "Review suggested rewrite" redirects to "Improve resume" -> "Bullet rewrites"
+    fireEvent.click(screen.getByRole('button', { name: 'Review suggested rewrite' }))
+    expect(screen.getByRole('tab', { name: 'Improve resume' })).toHaveAttribute('aria-selected', 'true')
+    expect(window.location.hash).toBe('#improve-resume')
+    expect(screen.getByRole('heading', { name: 'Bullet rewrites' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Apply to Resume/i })).toBeInTheDocument()
+
+    // 2. Clicking "Review skill gap" redirects to "Fit & gaps" -> "Missing skills"
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review skill gap' }))
+    expect(screen.getByRole('tab', { name: 'Fit & gaps' })).toHaveAttribute('aria-selected', 'true')
+    expect(window.location.hash).toBe('#fit-and-gaps')
+    expect(screen.getByRole('heading', { name: 'Missing skills' })).toBeInTheDocument()
+    expect(screen.getByText('✕ Kubernetes')).toBeInTheDocument()
   })
 
   it.each([
