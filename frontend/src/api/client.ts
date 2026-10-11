@@ -397,7 +397,14 @@ export async function reviewManualResume(
 export async function generateReportCoverLetter(
   reportId: string,
   document: StructuredResume | null | undefined,
-  options: { jdText?: string; jdUrl?: string; tone: 'formal' | 'conversational'; length: 'short' | 'medium' | 'long' },
+  options: {
+    jdText?: string
+    jdUrl?: string
+    tone: 'formal' | 'conversational'
+    length: 'short' | 'medium' | 'long'
+    useVault?: boolean
+    vaultText?: string
+  },
 ): Promise<CoverLetter> {
   try {
     const { data } = await api.post<CoverLetter>(`/reports/${reportId}/cover-letter`, {
@@ -406,6 +413,8 @@ export async function generateReportCoverLetter(
       jd_url: options.jdUrl,
       tone: options.tone,
       length: options.length,
+      use_vault: options.useVault,
+      vault_text: options.vaultText,
     })
     return data
   } catch (err) {
@@ -416,7 +425,14 @@ export async function generateReportCoverLetter(
 export async function generateCoverLetter(
   resumeId: string,
   document: StructuredResume,
-  options: { jdText?: string; jdUrl?: string; tone: 'formal' | 'conversational'; length: 'short' | 'medium' | 'long' },
+  options: {
+    jdText?: string
+    jdUrl?: string
+    tone: 'formal' | 'conversational'
+    length: 'short' | 'medium' | 'long'
+    useVault?: boolean
+    vaultText?: string
+  },
 ): Promise<CoverLetter> {
   try {
     const { data } = await api.post<CoverLetter>(`/resumes/${resumeId}/cover-letter`, {
@@ -425,6 +441,8 @@ export async function generateCoverLetter(
       jd_url: options.jdUrl,
       tone: options.tone,
       length: options.length,
+      use_vault: options.useVault,
+      vault_text: options.vaultText,
     })
     return data
   } catch (err) {

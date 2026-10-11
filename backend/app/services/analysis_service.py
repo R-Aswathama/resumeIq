@@ -96,12 +96,15 @@ async def run_cover_letter(
     candidate_name: str | None = None,
     tone: str = "formal",
     length: str = "medium",
+    vault_text: str | None = None,
 ) -> tuple[CoverLetter, str]:
     """Generate a tailored, job-specific cover letter."""
     resolved_company = company or knowledge.extract_company_from_jd(jd_text)
     resolved_role = role or knowledge.extract_role_from_jd(jd_text)
 
     injection_flags = scan_for_injection(resume_text) + scan_for_injection(jd_text)
+    if vault_text:
+        injection_flags += scan_for_injection(vault_text)
     if injection_flags:
         logger.warning("Ignoring possible prompt-injection content in cover letter: %s", injection_flags[:5])
 
@@ -112,6 +115,7 @@ async def run_cover_letter(
         company=resolved_company,
         role=resolved_role,
         candidate_name=candidate_name,
+        vault_text=sanitize_for_prompt(vault_text) if vault_text else None,
     )
     try:
         raw = await provider.generate_cover_letter(payload, tone=tone, length=length)

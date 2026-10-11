@@ -185,6 +185,7 @@ export interface ResumeReview {
 
 export interface CoverLetter {
   body: string
+  vault_story_used?: string | null
 }
 
 export interface AnalysisResponse {

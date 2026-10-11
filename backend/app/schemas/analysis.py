@@ -289,6 +289,7 @@ class CoverLetter(BaseModel):
     """A generated cover letter body: plain text with blank-line-separated paragraphs."""
 
     body: str
+    vault_story_used: str | None = None
 
 
 class ReportSummary(BaseModel):

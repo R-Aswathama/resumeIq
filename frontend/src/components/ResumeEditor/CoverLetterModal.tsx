@@ -7,6 +7,7 @@ type CoverLetterOptions = {
   jdUrl?: string
   tone: 'formal' | 'conversational'
   length: 'short' | 'medium' | 'long'
+  useVault?: boolean
 }
 
 interface CoverLetterModalProps {
@@ -24,6 +25,7 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
   const [jobText, setJobText] = useState('')
   const [tone, setTone] = useState<'formal' | 'conversational'>('formal')
   const [length, setLength] = useState<'short' | 'medium' | 'long'>('medium')
+  const [useVault, setUseVault] = useState(true)
   const [copied, setCopied] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -32,7 +34,7 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!ready || loading) return
-    onGenerate({ ...(mode === 'url' ? { jdUrl: jobUrl.trim() } : { jdText: jobText.trim() }), tone, length })
+    onGenerate({ ...(mode === 'url' ? { jdUrl: jobUrl.trim() } : { jdText: jobText.trim() }), tone, length, useVault })
   }
 
   async function copy() {
@@ -145,6 +147,26 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
             </label>
           </div>
 
+          <div className="rounded-lg border border-purple-200 dark:border-purple-900/60 bg-purple-50/60 dark:bg-purple-950/20 p-3">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                id="cover-use-vault"
+                checked={useVault}
+                onChange={(event) => setUseVault(event.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-purple-300 dark:border-purple-700 text-purple-600 focus:ring-purple-500"
+              />
+              <div className="grid gap-0.5">
+                <span className="text-xs font-semibold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
+                  <span aria-hidden="true">🗄️</span> Weave Career Vault war stories
+                </span>
+                <span className="text-xs text-purple-700 dark:text-purple-300/80">
+                  Cross-reference your Career Vault master notes to cherry-pick authentic achievements matching this role.
+                </span>
+              </div>
+            </label>
+          </div>
+
           <div className="flex gap-3 pt-2">
             <button type="submit" className="btn-primary flex-1" disabled={!ready || loading}>
               {loading ? 'Generating...' : letter ? 'Regenerate' : 'Generate'}
@@ -157,6 +179,15 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
 
         {letter && (
           <div className="mt-6 border-t border-slate-200 dark:border-slate-800 pt-4">
+            {letter.vault_story_used && (
+              <div className="mb-3 flex items-start gap-2.5 rounded-lg border border-purple-200 dark:border-purple-800/70 bg-gradient-to-r from-purple-50 via-indigo-50/50 to-purple-50 dark:from-purple-950/30 dark:via-indigo-950/20 dark:to-purple-950/30 p-3 text-xs text-purple-900 dark:text-purple-200 shadow-sm">
+                <span className="text-base select-none" aria-hidden="true">🗄️</span>
+                <div className="min-w-0">
+                  <span className="font-semibold text-purple-800 dark:text-purple-300">Enhanced with Career Vault Story:</span>
+                  <p className="mt-0.5 text-slate-700 dark:text-slate-300 italic">"{letter.vault_story_used}"</p>
+                </div>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Your cover letter</h3>
               <div className="flex flex-wrap gap-2">

@@ -285,4 +285,46 @@ describe('CoverLetterPage', () => {
     const existingTab = screen.getByRole('button', { name: /Saved/ })
     expect(existingTab).toHaveAttribute('aria-pressed', 'true')
   })
+
+  it('displays the Career Vault story badge when returned from generation', async () => {
+    mocks.generateCoverLetter.mockResolvedValue({
+      body: 'Dear Hiring Manager,\n\nI am thrilled to apply for this role.\n\nSincerely,\nJane Doe',
+      vault_story_used: 'Engineered Kafka streaming pipeline sustaining 2.4M peak QPS with 0 downtime',
+    })
+
+    renderPage()
+    await screen.findByText('Software Engineer Resume')
+    const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345')
+    fireEvent.change(jobUrlInput, { target: { value: 'https://careers.example.com/job/backend-456' } })
+
+    const generateBtn = screen.getByRole('button', { name: /Generate Cover Letter/ })
+    fireEvent.click(generateBtn)
+
+    expect(await screen.findByRole('heading', { name: 'Your Tailored Cover Letter' })).toBeInTheDocument()
+    expect(screen.getByText(/Enhanced with Career Vault Story:/)).toBeInTheDocument()
+    expect(screen.getByText(/"Engineered Kafka streaming pipeline sustaining 2.4M peak QPS with 0 downtime"/)).toBeInTheDocument()
+    expect(mocks.generateCoverLetter).toHaveBeenCalledWith('resume-1', mockDoc, expect.objectContaining({
+      useVault: true,
+    }))
+  })
+
+  it('allows toggling off Career Vault inclusion', async () => {
+    renderPage()
+    await screen.findByText('Software Engineer Resume')
+    const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345')
+    fireEvent.change(jobUrlInput, { target: { value: 'https://careers.example.com/job/backend-456' } })
+
+    const vaultCheckbox = screen.getByLabelText(/Weave Career Vault war stories/)
+    expect(vaultCheckbox).toBeChecked()
+    fireEvent.click(vaultCheckbox)
+    expect(vaultCheckbox).not.toBeChecked()
+
+    const generateBtn = screen.getByRole('button', { name: /Generate Cover Letter/ })
+    fireEvent.click(generateBtn)
+
+    expect(await screen.findByRole('heading', { name: 'Your Tailored Cover Letter' })).toBeInTheDocument()
+    expect(mocks.generateCoverLetter).toHaveBeenCalledWith('resume-1', mockDoc, expect.objectContaining({
+      useVault: false,
+    }))
+  })
 })

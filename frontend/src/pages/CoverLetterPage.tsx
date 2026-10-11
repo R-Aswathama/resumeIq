@@ -85,6 +85,7 @@ export default function CoverLetterPage() {
   const [jobText, setJobText] = useState('')
   const [tone, setTone] = useState<ToneOption>('formal')
   const [length, setLength] = useState<LengthOption>('medium')
+  const [useVault, setUseVault] = useState(true)
 
   // Step 3: Generation & Output
   const [generating, setGenerating] = useState(false)
@@ -219,6 +220,7 @@ export default function CoverLetterPage() {
           ...(jobMode === 'url' ? { jdUrl: jobUrl.trim() } : { jdText: jobText.trim() }),
           tone,
           length,
+          useVault,
         })
       } else if (sourceMode === 'upload' && uploadedFile) {
         // Upload and parse the resume
@@ -235,6 +237,7 @@ export default function CoverLetterPage() {
           ...(jobMode === 'url' ? { jdUrl: jobUrl.trim() } : { jdText: jobText.trim() }),
           tone,
           length,
+          useVault,
         })
       } else {
         // Load the document for the selected existing resume
@@ -250,6 +253,7 @@ export default function CoverLetterPage() {
           ...(jobMode === 'url' ? { jdUrl: jobUrl.trim() } : { jdText: jobText.trim() }),
           tone,
           length,
+          useVault,
         })
       }
 
@@ -688,6 +692,27 @@ export default function CoverLetterPage() {
                   </div>
                 </div>
 
+                {/* Career Vault Story Toggle */}
+                <div className="mt-4 rounded-2xl border border-violet-200 dark:border-violet-900/60 bg-violet-50/50 dark:bg-violet-950/20 p-3.5">
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      id="cover-page-use-vault"
+                      checked={useVault}
+                      onChange={(event) => setUseVault(event.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-violet-300 dark:border-violet-700 text-violet-600 focus:ring-violet-500"
+                    />
+                    <div className="grid gap-0.5">
+                      <span className="text-xs font-semibold text-violet-900 dark:text-violet-200 flex items-center gap-1.5">
+                        <span aria-hidden="true">🗄️</span> Weave Career Vault war stories
+                      </span>
+                      <span className="text-xs text-violet-700 dark:text-violet-300/80">
+                        Cross-reference your Career Vault master notes to cherry-pick authentic achievements matching this role.
+                      </span>
+                    </div>
+                  </label>
+                </div>
+
                 {generateError && (
                   <div className="mt-4 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 p-3 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-start gap-2" role="alert">
                     <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -784,6 +809,16 @@ export default function CoverLetterPage() {
                         </div>
                       </div>
                     </div>
+
+                    {generatedLetter.vault_story_used && (
+                      <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-violet-200 dark:border-violet-800/70 bg-gradient-to-r from-violet-50 via-purple-50/50 to-indigo-50 dark:from-violet-950/40 dark:via-purple-950/30 dark:to-indigo-950/30 p-3.5 text-xs text-violet-900 dark:text-violet-200 shadow-sm">
+                        <span className="text-base select-none" aria-hidden="true">🗄️</span>
+                        <div className="min-w-0">
+                          <span className="font-semibold text-violet-800 dark:text-violet-300">Enhanced with Career Vault Story:</span>
+                          <p className="mt-0.5 text-slate-700 dark:text-slate-300 italic">"{generatedLetter.vault_story_used}"</p>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Letter Content Paper Area */}
                     <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/80 p-5 sm:p-6 text-sm leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap font-serif">

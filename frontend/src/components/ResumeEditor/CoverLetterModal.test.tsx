@@ -15,13 +15,30 @@ describe('CoverLetterModal', () => {
     fireEvent.change(screen.getByLabelText('Length'), { target: { value: 'long' } })
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
 
-    expect(onGenerate).toHaveBeenCalledWith({ jdUrl: 'https://careers.example.com/job/1', tone: 'conversational', length: 'long' })
+    expect(onGenerate).toHaveBeenCalledWith({ jdUrl: 'https://careers.example.com/job/1', tone: 'conversational', length: 'long', useVault: true })
   })
 
-  it('shows the generated letter with copy and download actions', () => {
-    render(<CoverLetterModal loading={false} letter={letter} error={null} onGenerate={vi.fn()} onClose={vi.fn()} />)
+  it('can toggle off Career Vault inclusion', () => {
+    const onGenerate = vi.fn()
+    render(<CoverLetterModal loading={false} letter={null} error={null} onGenerate={onGenerate} onClose={vi.fn()} />)
+
+    fireEvent.change(screen.getByLabelText('Job description'), { target: { value: 'https://careers.example.com/job/1' } })
+    fireEvent.click(screen.getByLabelText(/Weave Career Vault war stories/))
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+
+    expect(onGenerate).toHaveBeenCalledWith({ jdUrl: 'https://careers.example.com/job/1', tone: 'formal', length: 'medium', useVault: false })
+  })
+
+  it('shows the generated letter with copy and download actions and Career Vault story badge', () => {
+    const enrichedLetter: CoverLetter = {
+      ...letter,
+      vault_story_used: 'Architected Kafka event streaming handling 2.4M QPS',
+    }
+    render(<CoverLetterModal loading={false} letter={enrichedLetter} error={null} onGenerate={vi.fn()} onClose={vi.fn()} />)
 
     expect(screen.getByText(/I am excited to apply/)).toBeInTheDocument()
+    expect(screen.getByText(/Enhanced with Career Vault Story:/)).toBeInTheDocument()
+    expect(screen.getByText(/"Architected Kafka event streaming handling 2.4M QPS"/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download .txt' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download .md' })).toBeInTheDocument()
