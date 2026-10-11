@@ -118,6 +118,7 @@ async def run_vault_upgrade(
                     metrics_added=item.get("metrics_added") or [],
                     jd_alignment_reason=item.get("jd_alignment_reason") or "",
                     vault_source_excerpt=item.get("vault_source_excerpt") or "",
+                    matched_jd_requirement=item.get("matched_jd_requirement") or item.get("jd_alignment_reason") or "",
                 )
             )
 
@@ -130,6 +131,7 @@ async def run_vault_upgrade(
                     entry_title=item.get("entry_title") or "Vault Highlight",
                     bullet=item["bullet"],
                     reason=item.get("reason") or "High-impact achievement from career vault.",
+                    matched_jd_requirement=item.get("matched_jd_requirement") or item.get("reason") or "",
                 )
             )
 

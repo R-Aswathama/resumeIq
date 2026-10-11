@@ -973,6 +973,14 @@ def _synthesize_vault_bullet(original: str, vault_match: str) -> str:
     return f"{orig} by integrating {match[0].lower() + match[1:]}."
 
 
+def _simple_stem(w: str) -> str:
+    w = w.lower()
+    for s in ("ing", "ies", "ed", "es", "s"):
+        if w.endswith(s) and len(w) > len(s) + 2:
+            return w[:-len(s)]
+    return w
+
+
 def upgrade_resume_from_vault_mock(
     *,
     resume_data: dict,
@@ -999,6 +1007,9 @@ def upgrade_resume_from_vault_mock(
     upgrades = []
     used_sentences = set()
 
+    raw_jd_keywords = set(re.findall(r"\b[A-Za-z]{4,}\b", f"{target_role or ''} {jd_text or ''}".lower()))
+    jd_keywords = {_simple_stem(w) for w in raw_jd_keywords}
+
     experiences = resume_data.get("experience") or []
     for exp_idx, exp in enumerate(experiences):
         if not isinstance(exp, dict):
@@ -1010,16 +1021,20 @@ def upgrade_resume_from_vault_mock(
             if not bullet_text.strip():
                 continue
 
-            bullet_words = set(re.findall(r"\b[A-Za-z]{4,}\b", bullet_text.lower()))
+            bullet_words = {_simple_stem(w) for w in re.findall(r"\b[A-Za-z]{4,}\b", bullet_text)}
             best_match = None
             best_score = 0
             for s in metric_sentences:
                 if s in used_sentences:
                     continue
-                s_words = set(re.findall(r"\b[A-Za-z]{4,}\b", s.lower()))
+                s_words = {_simple_stem(w) for w in re.findall(r"\b[A-Za-z]{4,}\b", s)}
                 overlap = len(bullet_words & s_words)
-                if overlap > best_score:
-                    best_score = overlap
+                # Primary match is semantic topic overlap with the candidate's bullet;
+                # JD overlap acts as the relevance tie-breaker/booster
+                jd_overlap = len(jd_keywords & s_words)
+                total_score = (overlap * 10) + jd_overlap
+                if total_score > best_score:
+                    best_score = total_score
                     best_match = s
 
             if not best_match and metric_sentences:
@@ -1033,6 +1048,16 @@ def upgrade_resume_from_vault_mock(
                 metrics_found = [m.group(0).strip() for m in metric_pattern.finditer(best_match) if m.group(0).strip()]
                 improved = _synthesize_vault_bullet(bullet_text, best_match)
                 bullet_id = bullet.get("id") if isinstance(bullet, dict) else f"exp-{exp_idx}-bullet-{bullet_idx}"
+
+                # Compute matched requirement title
+                matching_kws = [kw.capitalize() for kw in raw_jd_keywords if kw in best_match.lower()][:2]
+                if matching_kws:
+                    matched_req = f"{' & '.join(matching_kws)} Experience"
+                elif target_role:
+                    matched_req = f"{target_role} Core Competency"
+                else:
+                    matched_req = "High-Impact Production Engineering"
+
                 upgrades.append({
                     "bullet_id": bullet_id,
                     "section": "experience",
@@ -1040,7 +1065,8 @@ def upgrade_resume_from_vault_mock(
                     "original": bullet_text,
                     "improved": improved,
                     "metrics_added": metrics_found or ["quantifiable impact from vault"],
-                    "jd_alignment_reason": f"Demonstrates quantifiable scale and execution relevant to {target_role or 'the target role'}.",
+                    "matched_jd_requirement": matched_req,
+                    "jd_alignment_reason": f"Directly proves {matched_req.lower()} required for {target_role or 'the target role'}.",
                     "vault_source_excerpt": best_match,
                 })
                 if len(upgrades) >= 3:
@@ -1057,11 +1083,16 @@ def upgrade_resume_from_vault_mock(
             formatted_bullet = candidate_s[0].upper() + candidate_s[1:] + "."
         else:
             formatted_bullet = f"Spearheaded {candidate_s[0].lower() + candidate_s[1:]}."
+
+        matching_kws = [kw.capitalize() for kw in raw_jd_keywords if kw in candidate_s.lower()][:2]
+        addition_req = f"{' & '.join(matching_kws)} Initiative" if matching_kws else (f"{target_role} Skill" if target_role else "Production Initiative")
+
         additions.append({
             "section": "projects",
             "entry_title": "Key Vault Initiative",
             "bullet": formatted_bullet,
-            "reason": f"High-impact quantified accomplishment mined from Career Vault that strengthens alignment for {target_role or 'the target role'}.",
+            "matched_jd_requirement": addition_req,
+            "reason": f"High-impact quantified accomplishment mined from Career Vault that substantiates {addition_req.lower()}.",
         })
 
     prompts = []

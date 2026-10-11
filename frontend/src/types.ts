@@ -444,6 +444,7 @@ export interface BulletUpgrade {
   metrics_added: string[]
   jd_alignment_reason: string
   vault_source_excerpt: string
+  matched_jd_requirement?: string
 }
 
 export interface VaultAddition {
@@ -451,6 +452,7 @@ export interface VaultAddition {
   entry_title: string
   bullet: string
   reason: string
+  matched_jd_requirement?: string
 }
 
 export interface MetricPrompt {

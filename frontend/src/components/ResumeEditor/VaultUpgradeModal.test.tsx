@@ -44,6 +44,7 @@ const mockUpgradeResponse: VaultUpgradeResponse = {
       original: 'Optimized database queries.',
       improved: 'Optimized PostgreSQL indexing, cutting p99 latency by 45% across 2M daily queries.',
       metrics_added: ['45% latency drop', '2M daily queries'],
+      matched_jd_requirement: 'Distributed Caching & Query Latency SLA',
       jd_alignment_reason: 'Matches distributed systems role',
       vault_source_excerpt: 'From 2024 performance review',
     },
@@ -53,6 +54,7 @@ const mockUpgradeResponse: VaultUpgradeResponse = {
       section: 'projects',
       entry_title: 'Real-Time Fraud Engine',
       bullet: 'Architected real-time fraud detector with Kafka preventing $300k in losses.',
+      matched_jd_requirement: 'Kafka Real-Time Streaming',
       reason: 'Key fintech competency',
     },
   ],
@@ -111,6 +113,7 @@ describe('VaultUpgradeModal', () => {
     expect(screen.getByText(/Optimized PostgreSQL indexing, cutting p99 latency by 45%/)).toBeInTheDocument()
     expect(screen.getByText('+45% latency drop')).toBeInTheDocument()
     expect(screen.getByText('+2M daily queries')).toBeInTheDocument()
+    expect(screen.getByText(/Distributed Caching & Query Latency SLA/)).toBeInTheDocument()
 
     // Accept individual upgrade
     const acceptBtn = screen.getByRole('button', { name: /Accept Upgrade/ })
@@ -159,5 +162,46 @@ describe('VaultUpgradeModal', () => {
       expect.stringContaining('bullet upgrades from Career Vault!'),
     )
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('displays target job lens and allows re-mining vault with customized job description', async () => {
+    const upgradeSpy = vi.spyOn(client, 'upgradeResumeWithVault').mockResolvedValue(mockUpgradeResponse)
+
+    render(
+      <VaultUpgradeModal
+        open={true}
+        activeDraft={mockDraft}
+        targetRole="Distributed Systems Engineer"
+        jobDescription="Looking for Kafka and Redis scaling experience"
+        onApplyDraft={vi.fn()}
+        onOpenVault={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText(/Role-Targeted Mode/)).toBeInTheDocument()
+    expect(screen.getByText(/Target Job Lens: Distributed Systems Engineer/)).toBeInTheDocument()
+
+    // Open Job Lens editor
+    const toggleBtn = screen.getByRole('button', { name: /Target Specific Job/ })
+    fireEvent.click(toggleBtn)
+
+    const roleInput = screen.getByLabelText(/Target Role Title/)
+    const jdTextarea = screen.getByLabelText(/Job Requirements or Posting Snippet/)
+
+    fireEvent.change(roleInput, { target: { value: 'Staff Platform Architect' } })
+    fireEvent.change(jdTextarea, { target: { value: 'Kubernetes multi-region automation and 99.99% SLAs' } })
+
+    const remineBtn = screen.getByRole('button', { name: /Re-mine Vault for this Job/ })
+    fireEvent.click(remineBtn)
+
+    await waitFor(() => {
+      expect(upgradeSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          target_role: 'Staff Platform Architect',
+          job_description: 'Kubernetes multi-region automation and 99.99% SLAs',
+        }),
+      )
+    })
   })
 })
