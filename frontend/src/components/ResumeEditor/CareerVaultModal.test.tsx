@@ -180,6 +180,97 @@ describe('CareerVaultModal', () => {
 
     expect(onClose).toHaveBeenCalled()
   })
+
+  it('renders outline drawer with parsed headings and section count', async () => {
+    const raw = `## Microsoft (2022-2025)
+Led indexing.
+
+### Search Pipeline Project
+Redesigned architecture.
+
+### Sev-1 Outage Post-Mortem
+Mitigated database connection leak.`
+
+    vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      raw_content: raw,
+      updated_at: null,
+    })
+
+    render(<CareerVaultModal open={true} onClose={vi.fn()} />)
+
+    expect(await screen.findByText('Document Outline')).toBeInTheDocument()
+    expect(screen.getByText('Microsoft (2022-2025)')).toBeInTheDocument()
+    expect(screen.getByText('Search Pipeline Project')).toBeInTheDocument()
+    expect(screen.getByText('Sev-1 Outage Post-Mortem')).toBeInTheDocument()
+  })
+
+  it('jumps to section in textarea when outline item is clicked', async () => {
+    const raw = `Introduction notes here.
+
+## Project Cosmos
+Details about Cosmos distributed storage.`
+
+    vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      raw_content: raw,
+      updated_at: null,
+    })
+
+    render(<CareerVaultModal open={true} onClose={vi.fn()} />)
+
+    const sectionBtn = await screen.findByRole('button', { name: /Project Cosmos/ })
+    fireEvent.click(sectionBtn)
+
+    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+    expect(document.activeElement).toBe(textarea)
+    expect(textarea.selectionStart).toBe(raw.indexOf('## Project Cosmos'))
+  })
+
+  it('filters outline sections when category chips are clicked', async () => {
+    const raw = `## Microsoft (2022-2025)
+Work notes.
+
+### Sev-1 Incident MTTR
+Mitigation notes.`
+
+    vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      raw_content: raw,
+      updated_at: null,
+    })
+
+    render(<CareerVaultModal open={true} onClose={vi.fn()} />)
+
+    await screen.findByText('Document Outline')
+    expect(screen.getByText('Microsoft (2022-2025)')).toBeInTheDocument()
+    expect(screen.getByText('Sev-1 Incident MTTR')).toBeInTheDocument()
+
+    // Filter by incident (count 1)
+    const incidentFilter = screen.getByTestId('outline-filter-incident')
+    fireEvent.click(incidentFilter)
+    expect(screen.getByText('Sev-1 Incident MTTR')).toBeInTheDocument()
+    expect(screen.queryByText('Microsoft (2022-2025)')).not.toBeInTheDocument()
+  })
+
+  it('toggles outline drawer visibility when outline button is clicked', async () => {
+    vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      raw_content: '## Microsoft\nNotes',
+      updated_at: null,
+    })
+
+    render(<CareerVaultModal open={true} onClose={vi.fn()} />)
+
+    expect(await screen.findByText('Document Outline')).toBeInTheDocument()
+
+    const toggleBtn = screen.getByTitle('Hide Document Outline')
+    fireEvent.click(toggleBtn)
+
+    expect(screen.queryByText('Document Outline')).not.toBeInTheDocument()
+
+    const showBtn = screen.getByTitle('Show Document Outline')
+    fireEvent.click(showBtn)
+
+    expect(screen.getByText('Document Outline')).toBeInTheDocument()
+  })
 })
+
 
 

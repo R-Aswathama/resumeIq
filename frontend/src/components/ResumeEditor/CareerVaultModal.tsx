@@ -1,24 +1,33 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Archive,
-
+  Award,
+  Building2,
   Check,
   ChevronDown,
   ChevronUp,
   Clock,
+  Compass,
   Copy,
   FileText,
+  Hash,
   Lightbulb,
   LoaderCircle,
   Maximize2,
   Minimize2,
+  PanelLeftClose,
+  Rocket,
   Save,
   Search,
+  ShieldAlert,
   Sparkles,
+  Tag,
   X,
 } from 'lucide-react'
 import { getCareerVault, updateCareerVault } from '../../api/client'
+import { parseVaultOutline, type VaultSection, type VaultSectionCategory } from './vaultOutline'
+
 
 interface CareerVaultModalProps {
   open: boolean
@@ -59,6 +68,45 @@ const TEMPLATES = [
   },
 ]
 
+const CATEGORY_META: Record<VaultSectionCategory, { label: string; icon: typeof Building2; color: string; badge: string }> = {
+  company: {
+    label: 'Companies',
+    icon: Building2,
+    color: 'text-blue-500',
+    badge: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
+  },
+  project: {
+    label: 'Projects',
+    icon: Rocket,
+    color: 'text-indigo-500',
+    badge: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20',
+  },
+  incident: {
+    label: 'Incidents & MTTR',
+    icon: ShieldAlert,
+    color: 'text-rose-500',
+    badge: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
+  },
+  review: {
+    label: 'Reviews',
+    icon: Award,
+    color: 'text-amber-500',
+    badge: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+  },
+  metric: {
+    label: 'Metrics',
+    icon: Tag,
+    color: 'text-emerald-500',
+    badge: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+  },
+  general: {
+    label: 'General',
+    icon: Hash,
+    color: 'text-slate-500',
+    badge: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
+  },
+}
+
 export default function CareerVaultModal({
   open,
   onClose,
@@ -73,6 +121,8 @@ export default function CareerVaultModal({
   const [savedSuccess, setSavedSuccess] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [showTips, setShowTips] = useState(false)
+  const [showOutline, setShowOutline] = useState(true)
+  const [selectedCategory, setSelectedCategory] = useState<VaultSectionCategory | 'all'>('all')
   const [isMaximized, setIsMaximized] = useState(false)
   const [fontMono, setFontMono] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -80,6 +130,14 @@ export default function CareerVaultModal({
   const [showSearch, setShowSearch] = useState(false)
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  const sections = useMemo(() => parseVaultOutline(content), [content])
+
+  const filteredSections = useMemo(() => {
+    if (selectedCategory === 'all') return sections
+    return sections.filter((s) => s.category === selectedCategory)
+  }, [sections, selectedCategory])
+
 
   useEffect(() => {
     if (!open) return
@@ -206,6 +264,33 @@ export default function CareerVaultModal({
     }, 0)
   }
 
+  const jumpToSection = (sec: VaultSection) => {
+    const textarea = textareaRef.current
+    if (!textarea) return
+    textarea.focus()
+    textarea.setSelectionRange(sec.charIndex, sec.charIndex + sec.title.length)
+
+    // Calculate approximate line scroll position
+    const totalLines = content.split('\n').length
+    const targetRatio = sec.lineIndex / Math.max(1, totalLines)
+    const targetScrollTop = targetRatio * textarea.scrollHeight
+    textarea.scrollTop = Math.max(0, targetScrollTop - 60)
+  }
+
+  const insertSectionHeader = (type: 'company' | 'project' | 'incident' | 'review') => {
+    let snippet = ''
+    if (type === 'company') {
+      snippet = `\n\n## 🏢 Company / Organization (2024-Present):\n- Role: Senior Software Engineer\n- Focus: `
+    } else if (type === 'project') {
+      snippet = `\n\n### 🚀 Project: [System Name]\n- Ownership: Lead architect\n- Tech Stack: \n- Impact: `
+    } else if (type === 'incident') {
+      snippet = `\n\n### 🛡️ Incident: [Sev-1 / Sev-2 Outage Title]\n- Impact & Duration: \n- Root Cause: \n- MTTR & Post-Mortem Fix: `
+    } else if (type === 'review') {
+      snippet = `\n\n### ⭐ Performance Review ([Cycle / Year]):\n- Key Feedback: \n- Promotion / Commendation: `
+    }
+    handleInsertTemplate(snippet)
+  }
+
   const modalNode = (
     <div
       className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 md:p-8 bg-black/75 backdrop-blur-md overflow-hidden animate-fade-in"
@@ -222,7 +307,7 @@ export default function CareerVaultModal({
         className={`flex flex-col w-full rounded-2xl sm:rounded-3xl border border-slate-300/80 dark:border-slate-700/80 bg-surface shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] ring-1 ring-black/5 dark:ring-white/10 overflow-hidden transition-all duration-200 ${
           isMaximized
             ? 'fixed inset-2 sm:inset-4 z-[9999] h-[calc(100vh-1rem)] sm:h-[calc(100vh-2rem)] max-w-none'
-            : 'h-[82vh] max-h-[760px] min-h-[460px] max-w-3xl lg:max-w-4xl'
+            : 'h-[85vh] max-h-[820px] min-h-[480px] max-w-4xl lg:max-w-5xl xl:max-w-6xl'
         }`}
       >
 
@@ -242,11 +327,30 @@ export default function CareerVaultModal({
                 Drop raw metrics, latency numbers, and project wins. Persistent across all resume variants.
               </p>
             </div>
-
           </div>
 
           {/* Header Action Controls */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 ml-3">
+            {/* Outline Toggle */}
+            <button
+              type="button"
+              onClick={() => setShowOutline(!showOutline)}
+              title={showOutline ? 'Hide Document Outline' : 'Show Document Outline'}
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition flex items-center gap-1.5 ${
+                showOutline
+                  ? 'border-brand-500 bg-brand-500/10 text-brand-600 dark:text-brand-400'
+                  : 'border-border-theme bg-surface-subtle text-content-secondary hover:bg-surface-hover hover:text-content-primary'
+              }`}
+            >
+              <Compass className="h-4 w-4" />
+              <span className="hidden sm:inline">Outline</span>
+              {sections.length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-surface border border-border-theme text-content-secondary font-mono">
+                  {sections.length}
+                </span>
+              )}
+            </button>
+
             {/* Search Toggle */}
             <button
               type="button"
@@ -342,96 +446,254 @@ export default function CareerVaultModal({
           </div>
         )}
 
-        {/* Modal Body - Strictly flex-1 min-h-0 so textarea fills exact room */}
-        <div className="flex-1 min-h-0 flex flex-col p-4 sm:p-5 md:p-6 gap-3 overflow-hidden bg-surface">
-          {/* Helpful Guidance Toggle Bar */}
-          <div className="shrink-0 rounded-xl border border-border-theme bg-surface-subtle/70 transition overflow-hidden">
-            <div className="flex items-center justify-between p-2.5 sm:px-3 text-xs">
-              <button
-                type="button"
-                onClick={() => setShowTips(!showTips)}
-                className="flex items-center gap-2 font-medium text-content-primary hover:text-brand-500 transition text-left"
-              >
-                <Lightbulb className="h-4 w-4 text-amber-500 shrink-0" />
-                <span>Writing Tips & Metrics Framework</span>
-                {showTips ? <ChevronUp className="h-3.5 w-3.5 text-content-muted" /> : <ChevronDown className="h-3.5 w-3.5 text-content-muted" />}
-              </button>
+        {/* Modal Body - Strictly flex-1 min-h-0 with side-by-side Outline Drawer and Editor */}
+        <div className="flex-1 min-h-0 flex flex-row overflow-hidden bg-surface">
+          {/* Left: Document Outline Drawer */}
+          {showOutline && (
+            <div className="w-56 sm:w-64 md:w-72 shrink-0 border-r border-border-theme flex flex-col min-h-0 bg-surface-subtle/40 overflow-hidden animate-fade-in">
+              {/* Outline Drawer Header */}
+              <div className="p-3 border-b border-border-theme flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-1.5 font-semibold text-xs text-content-primary">
+                  <Compass className="h-4 w-4 text-brand-500" />
+                  <span>Document Outline</span>
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400">
+                    {sections.length}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowOutline(false)}
+                  title="Close outline drawer"
+                  aria-label="Close outline drawer"
+                  className="p-1 rounded text-content-muted hover:text-content-primary transition"
+                >
+                  <PanelLeftClose className="h-4 w-4" />
+                </button>
+              </div>
 
-              <div className="hidden md:flex items-center gap-1.5 overflow-x-auto py-0.5">
-                <span className="text-[11px] text-content-muted mr-1">Quick insert:</span>
-                {TEMPLATES.map((tmpl) => (
+              {/* Filter Tags Row */}
+              <div className="p-2 border-b border-border-theme flex items-center gap-1 overflow-x-auto text-[11px] shrink-0 scrollbar-none">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory('all')}
+                  className={`px-2 py-0.5 rounded-md font-medium transition ${
+                    selectedCategory === 'all'
+                      ? 'bg-brand-600 text-white'
+                      : 'text-content-muted hover:text-content-primary hover:bg-surface-hover'
+                  }`}
+                >
+                  All ({sections.length})
+                </button>
+                {(['company', 'project', 'incident', 'review'] as VaultSectionCategory[]).map((cat) => {
+                  const count = sections.filter((s) => s.category === cat).length
+                  if (count === 0) return null
+                  const meta = CATEGORY_META[cat]
+                  const Icon = meta.icon
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(selectedCategory === cat ? 'all' : cat)}
+                      title={`Filter by ${meta.label}`}
+                      aria-label={`Filter by ${meta.label}`}
+                      data-testid={`outline-filter-${cat}`}
+                      className={`px-2 py-0.5 rounded-md font-medium transition flex items-center gap-1 shrink-0 ${
+                        selectedCategory === cat
+                          ? 'bg-brand-600 text-white'
+                          : 'text-content-muted hover:text-content-primary hover:bg-surface-hover'
+                      }`}
+                    >
+                      <Icon className="h-3 w-3" />
+                      <span>{count}</span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Section Items List */}
+              <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1">
+                {filteredSections.length === 0 ? (
+                  <div className="py-6 px-3 text-center text-xs text-content-muted">
+                    <p className="font-medium text-content-secondary mb-1">No section headings found</p>
+                    <p className="text-[11px] leading-relaxed mb-3 text-content-muted">
+                      Add <code className="bg-surface px-1 py-0.5 rounded border border-border-theme">## Heading</code> or bullet titles to jump across long notes.
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => insertSectionHeader('company')}
+                        className="p-1.5 rounded border border-border-theme bg-surface hover:bg-surface-hover text-left flex items-center gap-1 text-content-secondary"
+                      >
+                        <Building2 className="h-3 w-3 text-blue-500" />
+                        <span>+ Company</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => insertSectionHeader('project')}
+                        className="p-1.5 rounded border border-border-theme bg-surface hover:bg-surface-hover text-left flex items-center gap-1 text-content-secondary"
+                      >
+                        <Rocket className="h-3 w-3 text-indigo-500" />
+                        <span>+ Project</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => insertSectionHeader('incident')}
+                        className="p-1.5 rounded border border-border-theme bg-surface hover:bg-surface-hover text-left flex items-center gap-1 text-content-secondary"
+                      >
+                        <ShieldAlert className="h-3 w-3 text-rose-500" />
+                        <span>+ Incident</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => insertSectionHeader('review')}
+                        className="p-1.5 rounded border border-border-theme bg-surface hover:bg-surface-hover text-left flex items-center gap-1 text-content-secondary"
+                      >
+                        <Award className="h-3 w-3 text-amber-500" />
+                        <span>+ Review</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  filteredSections.map((sec) => {
+                    const meta = CATEGORY_META[sec.category]
+                    const Icon = meta.icon
+                    return (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => jumpToSection(sec)}
+                        className="w-full text-left p-1.5 rounded-lg hover:bg-surface-hover transition group flex items-start gap-2 border border-transparent hover:border-border-theme"
+                      >
+                        <Icon className={`h-3.5 w-3.5 shrink-0 mt-0.5 ${meta.color}`} />
+                        <div className="flex-1 min-w-0">
+                          <span className="block text-xs font-medium text-content-primary truncate group-hover:text-brand-500">
+                            {sec.cleanTitle}
+                          </span>
+                          <span className="text-[10px] text-content-muted">
+                            Line {sec.lineIndex + 1}
+                          </span>
+                        </div>
+                      </button>
+                    )
+                  })
+                )}
+              </div>
+
+              {/* Outline Quick Add Footer */}
+              <div className="p-2 border-t border-border-theme bg-surface/50 text-[11px] flex items-center justify-between shrink-0">
+                <span className="text-content-muted">Add section:</span>
+                <div className="flex items-center gap-1">
                   <button
-                    key={tmpl.label}
                     type="button"
-                    onClick={() => handleInsertTemplate(tmpl.template)}
-                    className="rounded-lg border border-border-theme bg-surface px-2 py-0.5 text-[11px] font-medium text-content-secondary hover:border-brand-500/50 hover:bg-brand-500/10 hover:text-brand-600 dark:hover:text-brand-400 transition"
+                    onClick={() => insertSectionHeader('project')}
+                    title="Add Project Section"
+                    className="px-1.5 py-0.5 rounded border border-border-theme bg-surface hover:bg-surface-hover text-content-secondary transition"
                   >
-                    {tmpl.label}
+                    + Project
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => insertSectionHeader('incident')}
+                    title="Add Incident Section"
+                    className="px-1.5 py-0.5 rounded border border-border-theme bg-surface hover:bg-surface-hover text-content-secondary transition"
+                  >
+                    + Incident
+                  </button>
+                </div>
               </div>
             </div>
+          )}
 
-            {/* Expandable Tips Panel */}
-            {showTips && (
-              <div className="border-t border-border-theme p-3 text-xs bg-surface/50">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-content-secondary">
-                  <div className="p-2.5 rounded-lg border border-border-theme bg-surface-subtle/50">
-                    <span className="font-semibold text-content-primary block mb-1">📊 Quantifiable Math</span>
-                    <p className="text-[11px] leading-relaxed text-content-muted">QPS, DAU/MAU, latency drops (ms), $ revenue or cloud savings, % improvements.</p>
-                  </div>
-                  <div className="p-2.5 rounded-lg border border-border-theme bg-surface-subtle/50">
-                    <span className="font-semibold text-content-primary block mb-1">🏗️ Architecture & Scale</span>
-                    <p className="text-[11px] leading-relaxed text-content-muted">Design choices, trade-offs, technologies used (Kafka, Postgres, Go, React, Kubernetes).</p>
-                  </div>
-                  <div className="p-2.5 rounded-lg border border-border-theme bg-surface-subtle/50">
-                    <span className="font-semibold text-content-primary block mb-1">🛡️ Incidents & Ownership</span>
-                    <p className="text-[11px] leading-relaxed text-content-muted">Sev1/Sev2 mitigations, post-mortems, MTTR reduction, reliability guardrails.</p>
-                  </div>
-                  <div className="p-2.5 rounded-lg border border-border-theme bg-surface-subtle/50">
-                    <span className="font-semibold text-content-primary block mb-1">⭐ Performance Reviews</span>
-                    <p className="text-[11px] leading-relaxed text-content-muted">Manager feedback, promotions, peer commendations, leadership accomplishments.</p>
-                  </div>
-                </div>
+          {/* Right: Main Editor Canvas */}
+          <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-5 gap-3 overflow-hidden">
+            {/* Helpful Guidance Toggle Bar */}
+            <div className="shrink-0 rounded-xl border border-border-theme bg-surface-subtle/70 transition overflow-hidden">
+              <div className="flex items-center justify-between p-2.5 sm:px-3 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setShowTips(!showTips)}
+                  className="flex items-center gap-2 font-medium text-content-primary hover:text-brand-500 transition text-left"
+                >
+                  <Lightbulb className="h-4 w-4 text-amber-500 shrink-0" />
+                  <span>Writing Tips & Metrics Framework</span>
+                  {showTips ? <ChevronUp className="h-3.5 w-3.5 text-content-muted" /> : <ChevronDown className="h-3.5 w-3.5 text-content-muted" />}
+                </button>
 
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 md:hidden">
-                  <span className="text-[11px] text-content-muted mr-1">Insert template:</span>
+                <div className="hidden md:flex items-center gap-1.5 overflow-x-auto py-0.5">
+                  <span className="text-[11px] text-content-muted mr-1">Quick insert:</span>
                   {TEMPLATES.map((tmpl) => (
                     <button
                       key={tmpl.label}
                       type="button"
                       onClick={() => handleInsertTemplate(tmpl.template)}
-                      className="rounded-lg border border-border-theme bg-surface px-2 py-0.5 text-[11px] font-medium text-content-secondary hover:bg-surface-hover"
+                      className="rounded-lg border border-border-theme bg-surface px-2 py-0.5 text-[11px] font-medium text-content-secondary hover:border-brand-500/50 hover:bg-brand-500/10 hover:text-brand-600 dark:hover:text-brand-400 transition"
                     >
                       {tmpl.label}
                     </button>
                   ))}
                 </div>
               </div>
-            )}
-          </div>
 
-          {/* Feedback & Error states */}
-          {errorMessage && (
-            <div className="shrink-0 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400">
-              {errorMessage}
+              {/* Expandable Tips Panel */}
+              {showTips && (
+                <div className="border-t border-border-theme p-3 text-xs bg-surface/50">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-content-secondary">
+                    <div className="p-2.5 rounded-lg border border-border-theme bg-surface-subtle/50">
+                      <span className="font-semibold text-content-primary block mb-1">📊 Quantifiable Math</span>
+                      <p className="text-[11px] leading-relaxed text-content-muted">QPS, DAU/MAU, latency drops (ms), $ revenue or cloud savings, % improvements.</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg border border-border-theme bg-surface-subtle/50">
+                      <span className="font-semibold text-content-primary block mb-1">🏗️ Architecture & Scale</span>
+                      <p className="text-[11px] leading-relaxed text-content-muted">Design choices, trade-offs, technologies used (Kafka, Postgres, Go, React, Kubernetes).</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg border border-border-theme bg-surface-subtle/50">
+                      <span className="font-semibold text-content-primary block mb-1">🛡️ Incidents & Ownership</span>
+                      <p className="text-[11px] leading-relaxed text-content-muted">Sev1/Sev2 mitigations, post-mortems, MTTR reduction, reliability guardrails.</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg border border-border-theme bg-surface-subtle/50">
+                      <span className="font-semibold text-content-primary block mb-1">⭐ Performance Reviews</span>
+                      <p className="text-[11px] leading-relaxed text-content-muted">Manager feedback, promotions, peer commendations, leadership accomplishments.</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 md:hidden">
+                    <span className="text-[11px] text-content-muted mr-1">Insert template:</span>
+                    {TEMPLATES.map((tmpl) => (
+                      <button
+                        key={tmpl.label}
+                        type="button"
+                        onClick={() => handleInsertTemplate(tmpl.template)}
+                        className="rounded-lg border border-border-theme bg-surface px-2 py-0.5 text-[11px] font-medium text-content-secondary hover:bg-surface-hover"
+                      >
+                        {tmpl.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
 
-          {/* Text Area Container - Fills all available vertical space inside flex-1 */}
-          <div className="relative flex-1 min-h-0 flex flex-col rounded-xl border border-border-theme-strong bg-surface-subtle focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20 transition overflow-hidden">
-            {loading ? (
-              <div className="flex-1 flex flex-col items-center justify-center gap-3 text-content-muted">
-                <LoaderCircle className="h-6 w-6 animate-spin text-brand-500" />
-                <span className="text-xs">Loading career vault...</span>
+            {/* Feedback & Error states */}
+            {errorMessage && (
+              <div className="shrink-0 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400">
+                {errorMessage}
               </div>
-            ) : (
-              <textarea
-                ref={textareaRef}
-                id="career-vault-input"
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder={`Paste your complete career history, performance reviews, and brag sheets here...
+            )}
+
+            {/* Text Area Container - Fills all available vertical space inside flex-1 */}
+            <div className="relative flex-1 min-h-0 flex flex-col rounded-xl border border-border-theme-strong bg-surface-subtle focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20 transition overflow-hidden">
+              {loading ? (
+                <div className="flex-1 flex flex-col items-center justify-center gap-3 text-content-muted">
+                  <LoaderCircle className="h-6 w-6 animate-spin text-brand-500" />
+                  <span className="text-xs">Loading career vault...</span>
+                </div>
+              ) : (
+                <textarea
+                  ref={textareaRef}
+                  id="career-vault-input"
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  placeholder={`Paste your complete career history, performance reviews, and brag sheets here...
 
 Example notes:
 • Microsoft (2022-2025):
@@ -442,13 +704,15 @@ Example notes:
 • Side Projects & Incidents:
   - Mitigated critical Sev-1 authentication outage; introduced distributed circuit-breakers cutting MTTR to 3 mins.
   - Built full-stack AI image generator with 35k active signups in first month.`}
-                className={`w-full h-full flex-1 min-h-0 p-4 bg-transparent resize-none focus:outline-none text-content-primary placeholder:text-content-muted/60 leading-relaxed overflow-y-auto ${
-                  fontMono ? 'font-mono text-xs sm:text-[13px]' : 'font-sans text-sm'
-                }`}
-              />
-            )}
+                  className={`w-full h-full flex-1 min-h-0 p-4 bg-transparent resize-none focus:outline-none text-content-primary placeholder:text-content-muted/60 leading-relaxed overflow-y-auto ${
+                    fontMono ? 'font-mono text-xs sm:text-[13px]' : 'font-sans text-sm'
+                  }`}
+                />
+              )}
+            </div>
           </div>
         </div>
+
 
         {/* Modal Footer - Strictly shrink-0, pinned at bottom */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border-theme px-5 py-3.5 sm:px-6 bg-surface-subtle/50">
