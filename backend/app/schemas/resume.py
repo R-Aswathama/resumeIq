@@ -464,6 +464,8 @@ class CoverLetterRequest(StrictResumeModel):
     jd_url: HttpUrl | None = None
     tone: Literal["formal", "conversational"] = "formal"
     length: Literal["short", "medium", "long"] = "medium"
+    use_vault: bool = True
+    vault_text: Annotated[str, Field(max_length=50_000)] | None = None
 
     @model_validator(mode="after")
     def require_one_job_source(self) -> "CoverLetterRequest":
@@ -480,6 +482,8 @@ class ReportCoverLetterRequest(StrictResumeModel):
     jd_url: HttpUrl | None = None
     tone: Literal["formal", "conversational"] = "formal"
     length: Literal["short", "medium", "long"] = "medium"
+    use_vault: bool = True
+    vault_text: Annotated[str, Field(max_length=50_000)] | None = None
 
     @model_validator(mode="after")
     def require_one_job_source(self) -> "ReportCoverLetterRequest":

@@ -39,6 +39,7 @@ from app.services.report_ttl import expiry_cutoff
 from app.services.report_share_links import create_share_link, resolve_active_share_link, revoke_share_link
 from app.services.resume_document_service import new_resume_document_defaults
 from app.services.resume_extraction import normalize_structured_resume
+from app.services.vault_service import get_user_vault
 from app.services.user_analytics import track_suggestion_feedback
 
 logger = logging.getLogger("resumeiq.reports")
@@ -314,6 +315,17 @@ async def generate_report_cover_letter(
             payload.jd_text,
             str(payload.jd_url) if payload.jd_url is not None else None,
         )
+        use_vault = getattr(payload, "use_vault", True)
+        vault_text = getattr(payload, "vault_text", None)
+        resolved_vault = None
+        if use_vault:
+            if vault_text is not None and vault_text.strip():
+                resolved_vault = vault_text.strip()
+            else:
+                vault_record = get_user_vault(db, context.user.id)
+                if vault_record and vault_record.raw_content and vault_record.raw_content.strip():
+                    resolved_vault = vault_record.raw_content.strip()
+
         result, _provider = await run_cover_letter(
             resume_text=resume_text,
             jd_text=job_description,
@@ -324,6 +336,7 @@ async def generate_report_cover_letter(
             candidate_name=candidate_name,
             tone=payload.tone,
             length=payload.length,
+            vault_text=resolved_vault,
         )
     except JobDescriptionError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

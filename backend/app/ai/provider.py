@@ -24,6 +24,7 @@ class AnalysisInput:
     company_profile: dict | None = None
     include_resume_editor: bool = False
     evidence_context: EvidenceContext | None = field(default=None, repr=False)
+    vault_text: str | None = None
 
 
 class ProviderRateLimitError(RuntimeError):

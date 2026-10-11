@@ -838,10 +838,57 @@ def review(data: AnalysisInput) -> dict:
     }
 
 
+def _pick_vault_cover_letter_story(vault_text: str, jd_text: str) -> dict[str, str] | None:
+    if not vault_text or not vault_text.strip():
+        return None
+
+    raw_sentences = [
+        s.strip().lstrip("-•*▪‣◦ ").strip()
+        for s in re.split(r"(?<=[.!?\n])\s+", vault_text)
+        if len(s.strip()) > 15
+    ]
+    candidates = [
+        s for s in raw_sentences
+        if not s.startswith(("#", "---", "===")) and not s.startswith("#")
+    ]
+    if not candidates:
+        return None
+
+    metric_pattern = re.compile(
+        r"(\$?\d+(?:\.\d+)?(?:%|ms|s|k|M|B|x|\+)?\s*(?:MAU|DAU|QPS|users|reduction|increase|queries|revenue|cost|speedup|team)?|\d+\+?)",
+        re.IGNORECASE,
+    )
+
+    raw_jd_keywords = set(re.findall(r"\b[A-Za-z]{4,}\b", (jd_text or "").lower()))
+    jd_keywords = {_simple_stem(w) for w in raw_jd_keywords if w not in _STOPWORDS}
+
+    best_cand = candidates[0]
+    best_score = -1.0
+
+    for cand in candidates:
+        cand_words = {_simple_stem(w) for w in re.findall(r"\b[A-Za-z]{4,}\b", cand.lower()) if w not in _STOPWORDS}
+        jd_overlap = len(cand_words & jd_keywords)
+        has_metric = bool(metric_pattern.search(cand))
+        metric_score = 3.0 if has_metric else 0.0
+        score = (jd_overlap * 5.0) + metric_score
+        if 35 <= len(cand) <= 220:
+            score += 0.5
+        if score > best_score:
+            best_score = score
+            best_cand = cand
+
+    summary = best_cand[:120] + ("..." if len(best_cand) > 120 else "")
+    return {
+        "text": best_cand,
+        "summary": summary,
+    }
+
+
 def cover_letter(data: AnalysisInput, *, tone: str, length: str) -> dict:
     """Heuristic, deterministic cover letter from the resume + JD (fallback)."""
     resume_text = data.resume_text or ""
     jd_text = data.jd_text or ""
+    vault_text = data.vault_text or ""
     name = data.candidate_name or _guess_name(resume_text) or "Candidate"
     company = data.company or "your team"
     role = data.role or "this role"
@@ -870,11 +917,32 @@ def cover_letter(data: AnalysisInput, *, tone: str, length: str) -> dict:
     else:
         evidence_line = "I've consistently delivered practical, production-ready work."
 
+    vault_story_used: str | None = None
+    vault_evidence_line: str | None = None
+    if vault_text.strip():
+        chosen_story = _pick_vault_cover_letter_story(vault_text, jd_text)
+        if chosen_story:
+            vault_story_used = chosen_story["summary"]
+            clean_text = chosen_story["text"].rstrip(".")
+            if tone == "formal":
+                vault_evidence_line = (
+                    f"In particular, my career vault records highlight a relevant milestone: {clean_text}. "
+                    f"This experience directly reinforces my ability to deliver results for {company}."
+                )
+            else:
+                vault_evidence_line = (
+                    f"One project I'm especially proud of from my vault: {clean_text}. "
+                    f"I'm eager to bring that same hands-on problem-solving to {company}."
+                )
+
     closing_para = f"I'd welcome the chance to discuss how I can contribute to {company}."
 
     paragraphs = [f"{opening} {skills_line}"]
+    if vault_evidence_line:
+        paragraphs.append(vault_evidence_line)
     if length != "short":
-        paragraphs.append(evidence_line)
+        if not vault_evidence_line or length == "long":
+            paragraphs.append(evidence_line)
     if length == "long":
         paragraphs.append(
             "Beyond the specific tools, I care about writing clear, maintainable code and shipping "
@@ -883,7 +951,10 @@ def cover_letter(data: AnalysisInput, *, tone: str, length: str) -> dict:
     paragraphs.append(closing_para)
 
     body = greeting + "\n\n" + "\n\n".join(paragraphs) + "\n\n" + closing + "\n" + name
-    return {"body": body}
+    return {
+        "body": body,
+        "vault_story_used": vault_story_used,
+    }
 
 
 class MockProvider(LLMProvider):
