@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ChevronDown, ChevronUp, RefreshCw, Target } from 'lucide-react'
 import type { BulletUpgrade, StructuredResume, VaultAddition, VaultUpgradeResponse } from '../../types'
 import { upgradeResumeWithVault } from '../../api/client'
 import { applyAllUpgradesToResume, applyBulletUpgradeToResume, applyVaultAdditionToResume } from './vaultUpgradeApply'
@@ -26,6 +27,11 @@ export default function VaultUpgradeModal({
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<VaultUpgradeResponse | null>(null)
 
+  // Target Job Lens state
+  const [customRole, setCustomRole] = useState(targetRole || '')
+  const [customJd, setCustomJd] = useState(jobDescription || '')
+  const [showJdEditor, setShowJdEditor] = useState(!targetRole && !jobDescription)
+
   // Staged state for tracking accepted/edited upgrades
   const [stagedDraft, setStagedDraft] = useState<StructuredResume>(activeDraft)
   const [acceptedUpgradeIds, setAcceptedUpgradeIds] = useState<Set<string>>(new Set())
@@ -33,12 +39,9 @@ export default function VaultUpgradeModal({
   const [customTextMap, setCustomTextMap] = useState<Record<string, string>>({})
   const [acceptedAdditions, setAcceptedAdditions] = useState<Set<string>>(new Set())
 
-  useEffect(() => {
-    if (!open) return
-    let cancelled = false
+  const runUpgrade = (roleToUse: string, jdToUse: string) => {
     setLoading(true)
     setError(null)
-    setResult(null)
     setAcceptedUpgradeIds(new Set())
     setAcceptedAdditions(new Set())
     setEditingUpgradeId(null)
@@ -47,24 +50,26 @@ export default function VaultUpgradeModal({
 
     upgradeResumeWithVault({
       resume: activeDraft,
-      target_role: targetRole || null,
-      job_description: jobDescription || null,
+      target_role: roleToUse.trim() || null,
+      job_description: jdToUse.trim() || null,
     })
       .then((data) => {
-        if (cancelled) return
         setResult(data)
       })
       .catch((err) => {
-        if (cancelled) return
         setError(err instanceof Error ? err.message : 'Could not upgrade resume with vault.')
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        setLoading(false)
       })
+  }
 
-    return () => {
-      cancelled = true
-    }
+  useEffect(() => {
+    if (!open) return
+    setCustomRole(targetRole || '')
+    setCustomJd(jobDescription || '')
+    setShowJdEditor(!targetRole && !jobDescription)
+    runUpgrade(targetRole || '', jobDescription || '')
     // Only re-fetch when modal opens with active draft snapshot
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -204,6 +209,96 @@ export default function VaultUpgradeModal({
           {/* Upgrades Results */}
           {!loading && !error && wordCount > 0 && (
             <div className="space-y-6">
+              {/* Target Job Requirement Lens Banner */}
+              <div className="rounded-2xl border border-brand-500/25 bg-gradient-to-br from-brand-500/5 via-surface to-brand-500/5 p-4 text-xs shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400">
+                      <Target className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-content-primary">
+                          {customRole || customJd ? `Target Job Lens: ${customRole || 'Custom Job Description'}` : 'Target Job Requirement Lens'}
+                        </span>
+                        {customRole || customJd ? (
+                          <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            🎯 Role-Targeted Mode
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-surface border border-border-theme px-2 py-0.5 text-[10px] font-medium text-content-muted">
+                            General Mode
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-content-muted mt-0.5">
+                        {customRole || customJd
+                          ? 'Filtering your Career Vault to cherry-pick ONLY accomplishments that directly match this job.'
+                          : 'Mining general metrics from your vault. Specify a job below to filter for relevant skills only.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowJdEditor(!showJdEditor)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-theme bg-surface text-content-secondary hover:text-content-primary hover:bg-surface-hover text-xs font-medium transition"
+                  >
+                    <span>{showJdEditor ? 'Hide Job Lens' : '🎯 Target Specific Job / JD'}</span>
+                    {showJdEditor ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+
+                {/* Collapsible Job Description / Role Editor */}
+                {showJdEditor && (
+                  <div className="mt-3.5 pt-3.5 border-t border-border-theme/70 space-y-3 animate-fade-in">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="md:col-span-1">
+                        <label htmlFor="vault-target-role" className="block text-[11px] font-semibold text-content-primary mb-1">
+                          Target Role Title
+                        </label>
+                        <input
+                          id="vault-target-role"
+                          type="text"
+                          value={customRole}
+                          onChange={(e) => setCustomRole(e.target.value)}
+                          placeholder="e.g. Senior Backend Engineer"
+                          className="w-full px-3 py-1.5 rounded-lg border border-border-theme bg-surface text-content-primary text-xs focus:outline-none focus:border-brand-500"
+                        />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label htmlFor="vault-target-jd" className="block text-[11px] font-semibold text-content-primary mb-1">
+                          Job Requirements or Posting Snippet
+                        </label>
+                        <textarea
+                          id="vault-target-jd"
+                          rows={2}
+                          value={customJd}
+                          onChange={(e) => setCustomJd(e.target.value)}
+                          placeholder="Paste key requirements (e.g. distributed systems, Kafka, low-latency APIs, 99.99% SLAs)..."
+                          className="w-full px-3 py-1.5 rounded-lg border border-border-theme bg-surface text-content-primary text-xs focus:outline-none focus:border-brand-500 resize-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[11px] text-content-muted italic">
+                        Tip: Adding requirements ensures your resume highlights the exact skills hiring managers search for.
+                      </span>
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => runUpgrade(customRole, customJd)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand-600 text-white font-semibold text-xs shadow-sm hover:bg-brand-700 disabled:opacity-50 transition"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        <span>Re-mine Vault for this Job</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Bullet Upgrades Section */}
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -267,6 +362,16 @@ export default function VaultUpgradeModal({
                               </div>
                             )}
                           </div>
+
+                          {/* Matched JD Requirement Badge */}
+                          {up.matched_jd_requirement && (
+                            <div className="mb-3 inline-flex items-center gap-1.5 rounded-lg border border-brand-500/25 bg-brand-500/10 px-2.5 py-1 text-xs font-semibold text-brand-700 dark:text-brand-300">
+                              <Target className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
+                              <span>
+                                Matches Job Requirement: <span className="font-bold underline decoration-brand-500/40">{up.matched_jd_requirement}</span>
+                              </span>
+                            </div>
+                          )}
 
                           {/* Original Bullet */}
                           <div className="mb-2 text-xs">
@@ -378,6 +483,12 @@ export default function VaultUpgradeModal({
                             </span>
                             <span className="text-[11px] text-content-muted">{addition.reason}</span>
                           </div>
+                          {addition.matched_jd_requirement && (
+                            <div className="inline-flex items-center gap-1.5 rounded-md border border-brand-500/25 bg-brand-500/10 px-2 py-0.5 text-[11px] font-semibold text-brand-700 dark:text-brand-300">
+                              <Target className="h-3 w-3 text-brand-600 dark:text-brand-400 shrink-0" />
+                              <span>Matches Requirement: {addition.matched_jd_requirement}</span>
+                            </div>
+                          )}
                           <div className="text-sm font-medium text-content-secondary">
                             • {addition.bullet}
                           </div>

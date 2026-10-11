@@ -28,6 +28,7 @@ class BulletUpgrade(BaseModel):
     metrics_added: list[str] = Field(default_factory=list)
     jd_alignment_reason: str = ""
     vault_source_excerpt: str = ""
+    matched_jd_requirement: str = ""
 
 
 class VaultAddition(BaseModel):
@@ -37,6 +38,7 @@ class VaultAddition(BaseModel):
     entry_title: str
     bullet: str
     reason: str
+    matched_jd_requirement: str = ""
 
 
 class MetricPrompt(BaseModel):

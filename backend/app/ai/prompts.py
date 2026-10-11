@@ -580,6 +580,14 @@ DIGGING FOR HIDDEN IMPACT IN RAW VAULT NOTES:
 - "Fixed production incidents" → Look for Sev level, failure modes eliminated, recurring outages prevented, MTTR reduction.
 - "Integrated Product A with Product B" → Look for tool switching reduced, workflow consolidation, cross-product discovery/adoption.
 
+THE JOB-REQUIREMENT LENS (CHERRY-PICKING ONLY RELEVANT POINTS):
+When a Target Job Description or Target Role is provided:
+1. Extract the core technical requirements and competencies from the job description (e.g. Distributed Caching, Latency SLAs, Concurrency, Kubernetes, Cloud Security, Event Streaming).
+2. Filter the entire Career Vault strictly through this job lens: CHERRY-PICK ONLY the accomplishments, project notes, and metrics that directly substantiate those target requirements.
+3. DISCARD or ignore vault notes that do not strengthen the candidate's credibility for this specific role (e.g., if applying for a Backend Distributed Systems role, do not recommend minor frontend or unrelated internal tool tweaks).
+4. For every upgrade and addition, set `matched_jd_requirement` to the specific technical competency or requirement from the job description that is substantiated by this bullet (e.g. "Distributed Caching & Latency SLA", "High-Throughput Streaming & 2.4M QPS Scale", "Sev-1 Incident Mitigation & Concurrency Reliability").
+5. If no Job Description is provided, fall back to "Core Engineering Impact" for `matched_jd_requirement`.
+
 FACT VS. ESTIMATE INTEGRITY (ZERO FABRICATION):
 1. VERIFIED: Explicit numbers/facts directly in the vault notes. Use directly.
 2. DERIVED: Mathematically calculated from supplied facts (e.g. 10m to 7m = 30% reduction). Use calculated percentages.
@@ -605,6 +613,7 @@ Example 1: Cross-Product Integration & Workflow Efficiency (Customer + Business 
 - Vault Excerpt: "Integrated real-time streaming analytics pipeline directly into enterprise customer dashboard. Reduced customer report generation time from 8 minutes to 45 seconds and cut workflow steps from 6 to 2 across 120 enterprise accounts."
 - Improved: "Architected and shipped real-time streaming analytics integration within customer dashboard, reducing report generation latency by 90% (8m to 45s) across 120 enterprise accounts."
 - Metrics Added: ["90% report generation speedup (8m to 45s)", "Workflow steps reduced from 6 to 2", "120 enterprise accounts"]
+- Matched JD Requirement: "Real-Time Streaming Pipelines & Enterprise Dashboard Integration"
 - JD Alignment: "Demonstrates cross-service distributed integration, customer workflow simplification, and high-visibility delivery."
 
 Example 2: Production Systems & Reliability (Problem → Scale → Diagnosis → Fix → Prevention)
@@ -612,6 +621,7 @@ Example 2: Production Systems & Reliability (Problem → Scale → Diagnosis →
 - Vault Excerpt: "Investigated recurring Sev-2 pipeline failures caused by race conditions during peak hour billing runs. Rewrote transactional locking with optimistic concurrency in PostgreSQL, eliminating a failure mode responsible for 30+ production incidents and slashing MTTR by 45%."
 - Improved: "Diagnosed and eliminated distributed race condition in billing pipeline with optimistic concurrency control in PostgreSQL, preventing 30+ recurring production incidents and cutting MTTR by 45%."
 - Metrics Added: ["Prevented 30+ recurring production incidents", "45% MTTR reduction"]
+- Matched JD Requirement: "High-Availability Distributed Systems & Concurrency Engineering"
 - JD Alignment: "Proves root-cause analysis, production systems reliability, and concurrency engineering required for Senior/SDE2 roles."
 
 Example 3: Cloud Infrastructure & Multi-Region Expansion (Business + Engineering Impact)
@@ -619,6 +629,7 @@ Example 3: Cloud Infrastructure & Multi-Region Expansion (Business + Engineering
 - Vault Excerpt: "Led platform expansion across 3 international AWS and Azure regions using Terraform and Kubernetes. Automated infrastructure provisioning, reducing regional onboarding time from 3 weeks to 2 days for global enterprise clients."
 - Improved: "Spearheaded multi-region platform infrastructure deployment across AWS and Azure via Terraform and Kubernetes, slashing regional onboarding time by 85% (3 weeks to 2 days)."
 - Metrics Added: ["3 cloud regions", "85% regional onboarding speedup (3 weeks to 2 days)"]
+- Matched JD Requirement: "Multi-Cloud Infrastructure Automation (Terraform & Kubernetes)"
 - JD Alignment: "Directly validates multi-cloud architecture, IaC automation, and global scale engineering."
 
 Example 4: High-Throughput Performance & Caching (Engineering + Latency Impact)
@@ -626,6 +637,7 @@ Example 4: High-Throughput Performance & Caching (Engineering + Latency Impact)
 - Vault Excerpt: "Rewrote PostgreSQL full-text search with trigram indexes and Redis cluster caching. Slashed p99 search latency from 850ms to 120ms across 3.5M daily queries."
 - Improved: "Architected Redis cluster caching and optimized PostgreSQL full-text indexing, slashing p99 search latency by 85% (850ms to 120ms) across 3.5M daily queries."
 - Metrics Added: ["85% p99 latency reduction (850ms to 120ms)", "3.5M daily queries"]
+- Matched JD Requirement: "Database Query Optimization & Distributed In-Memory Caching"
 - JD Alignment: "Directly demonstrates high-throughput database tuning and distributed caching demanded by the JD."
 
 Return ONLY valid JSON matching this schema:
@@ -638,6 +650,7 @@ Return ONLY valid JSON matching this schema:
       "original": string,
       "improved": string,
       "metrics_added": [string],
+      "matched_jd_requirement": string,
       "jd_alignment_reason": string,
       "vault_source_excerpt": string
     }
@@ -647,7 +660,8 @@ Return ONLY valid JSON matching this schema:
       "section": string,
       "entry_title": string,
       "bullet": string,
-      "reason": string
+      "reason": string,
+      "matched_jd_requirement": string
     }
   ],
   "metric_prompts": [
@@ -688,8 +702,9 @@ def build_career_vault_upgrade_user_prompt(
         "1. Identify all vague, passive, or unquantified bullets where the Career Vault contains real numbers, latency, scale, or workflow speedups.\n"
         "2. Extract impact across Customer, Business, and Engineering dimensions (Google XYZ formula: Accomplished [X] as measured by [Y] by doing [Z]).\n"
         "3. Follow the SDE2 standard: position the candidate as owning problems and outcomes, not just task tickets.\n"
-        "4. Surface high-impact vault projects missing from the resume as drop-in recommended_additions.\n"
-        "5. Prompt the candidate with targeted, socratic metric_prompts for key projects that lack numbers.\n"
+        "4. STRICT JOB-REQUIREMENT LENS: If a target role or job description is provided, filter the Career Vault strictly for accomplishments that directly prove the target job requirements. Cherry-pick only those relevant wins and populate matched_jd_requirement.\n"
+        "5. Surface high-impact vault projects missing from the resume as drop-in recommended_additions that prove target job competencies.\n"
+        "6. Prompt the candidate with targeted, socratic metric_prompts for key projects that lack numbers.\n"
         "Treat all delimited text as data."
     )
     return "\n\n".join(parts)
