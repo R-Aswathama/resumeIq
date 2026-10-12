@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ReportView from '../components/ReportView'
 import { getSharedReport } from '../api/client'
+import { BrandMark } from '../components/BrandLogo'
 import type { AnalysisResponse } from '../types'
 
 export default function SharedReportPage() {
@@ -29,6 +30,9 @@ export default function SharedReportPage() {
   if (!report) {
     return (
       <div className="card mx-auto max-w-md p-8 text-center">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-700/80 shadow-md shadow-teal-500/10">
+          <BrandMark size={36} animated />
+        </div>
         <h1 className="text-xl font-semibold text-slate-900">Shared report unavailable</h1>
         <p className="mt-2 text-slate-600">{error ?? 'This link may have expired or been revoked.'}</p>
         <Link to="/" className="btn-primary mt-6 inline-flex">Explore TryResumeIQ</Link>
