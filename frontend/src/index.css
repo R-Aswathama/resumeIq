@@ -415,3 +415,35 @@ body {
     }
   }
 }
+
+/* Brand mark: the career trajectory draws itself and milestone nodes pop in on hover/focus. */
+.brand-mark-animated .brand-trajectory {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.brand-mark-animated .brand-node {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.brand-logo:hover .brand-mark-animated .brand-trajectory,
+a:focus-visible .brand-mark-animated .brand-trajectory {
+  animation: brand-trajectory-draw 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.brand-logo:hover .brand-mark-animated .brand-node,
+a:focus-visible .brand-mark-animated .brand-node {
+  animation: brand-node-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes brand-trajectory-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes brand-node-pop {
+  from { transform: scale(0.3); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark-animated .brand-trajectory,
+  .brand-mark-animated .brand-node {
+    animation: none !important;
+  }
+}

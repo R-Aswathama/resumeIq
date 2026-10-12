@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import ThemeToggle from './ThemeToggle'
 import CareerVaultModal from './ResumeEditor/CareerVaultModal'
+import BrandLogo from './BrandLogo'
 
 export default function Nav() {
   const { user, status, loading, logout } = useAuth()
@@ -38,11 +39,8 @@ export default function Nav() {
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80 transition-colors">
 
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <Link to="/" className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white shadow-glow">🎯</span>
-          <span className="text-lg">
-            TryResume<span className="text-brand-600 dark:text-brand-400">IQ</span>
-          </span>
+        <Link to="/" className="flex items-center" aria-label="TryResumeIQ Home">
+          <BrandLogo variant="full" size="md" />
         </Link>
         <nav className="flex items-center gap-2 sm:gap-4">
           {!loading && !user && (
