@@ -36,10 +36,11 @@ describe('LoginPage destination intent', () => {
     expect(mocks.signIn).toHaveBeenCalledWith('/resume/resume-1?tab=preview')
   })
 
-  it('recognizes a cover letter destination', () => {
+  it('recognizes a cover letter destination and renders the kinetic brand SVG mark', () => {
     renderPage('/login?next=%2Fcover-letter')
 
     expect(screen.getByRole('heading', { name: 'Sign in to write a cover letter' })).toBeInTheDocument()
+    expect(screen.getByTestId('brand-mark')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
     expect(mocks.signIn).toHaveBeenCalledWith('/cover-letter')
   })
