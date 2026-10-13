@@ -8,6 +8,11 @@ import QuizWidget from './components/QuizWidget'
 import RelatedTopicsPanel from './components/RelatedTopicsPanel'
 import SystemDesignHubPage from './pages/SystemDesignHubPage'
 import LessonDetailPage from './pages/LessonDetailPage'
+import FailureModeExplorerPage from './pages/FailureModeExplorerPage'
+import PatternLibraryPage from './pages/PatternLibraryPage'
+import CaseStudiesPage from './pages/CaseStudiesPage'
+import CaseStudyDetailPage from './pages/CaseStudyDetailPage'
+import LabsPage from './pages/LabsPage'
 
 describe('System Design Data & Modules', () => {
   it('defines the core module catalogue with lessons', () => {
@@ -125,5 +130,141 @@ describe('SystemDesignHubPage & LessonDetailPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: /Cache Stampede/i })).toBeInTheDocument()
     expect(screen.getByText(/The Cafeteria Menu on the Bulletin Board/i)).toBeInTheDocument()
     expect(screen.getByText('SingleFlightCoalescer.ts')).toBeInTheDocument()
+  })
+
+  it('renders the LessonDetailPage for The Celebrity Problem', () => {
+    render(
+      <MemoryRouter initialEntries={['/system-design/news-feeds/celebrity-problem']}>
+        <Routes>
+          <Route path="/system-design/:moduleSlug/:lessonSlug" element={<LessonDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: /The Celebrity Problem/i })).toBeInTheDocument()
+    expect(screen.getByText(/The Stadium Megaphone vs The Neighborhood Mailbox/i)).toBeInTheDocument()
+    expect(screen.getByText('hybridFeedService.ts')).toBeInTheDocument()
+  })
+
+  it('renders the LessonDetailPage for The Dual Write Problem & Outbox', () => {
+    render(
+      <MemoryRouter initialEntries={['/system-design/transactions/dual-write-problem']}>
+        <Routes>
+          <Route path="/system-design/:moduleSlug/:lessonSlug" element={<LessonDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: /The Dual Write Problem & Transactional Outbox/i })).toBeInTheDocument()
+    expect(screen.getByText(/The Restaurant Cash Register and Kitchen Ticket/i)).toBeInTheDocument()
+    expect(screen.getByText('transactionalOutbox.ts')).toBeInTheDocument()
+  })
+
+  it('renders the LessonDetailPage for The Retry Storm', () => {
+    render(
+      <MemoryRouter initialEntries={['/system-design/reliability/retry-storm']}>
+        <Routes>
+          <Route path="/system-design/:moduleSlug/:lessonSlug" element={<LessonDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: /The Retry Storm & Cascading Failures/i })).toBeInTheDocument()
+    expect(screen.getByText(/The Crowded Elevator Button/i)).toBeInTheDocument()
+    expect(screen.getByText('resilientClient.ts')).toBeInTheDocument()
+  })
+})
+
+describe('FailureModeExplorerPage Component', () => {
+  it('renders failure modes list and allows searching symptoms', () => {
+    render(
+      <MemoryRouter initialEntries={['/system-design/failure-modes']}>
+        <FailureModeExplorerPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: /Failure Mode/i })).toBeInTheDocument()
+    expect(screen.getByText('Cache Stampede (Thundering Herd)')).toBeInTheDocument()
+    expect(screen.getByText('The Celebrity Problem (High-Follower Fan-out)')).toBeInTheDocument()
+
+    // Search for a specific symptom
+    const searchInput = screen.getByPlaceholderText(/Search symptoms/i)
+    fireEvent.change(searchInput, { target: { value: 'payment succeeded' } })
+
+    expect(screen.getByText('Dual Write Problem (DB vs Message Broker Inconsistency)')).toBeInTheDocument()
+    expect(screen.queryByText('The Celebrity Problem (High-Follower Fan-out)')).not.toBeInTheDocument()
+  })
+})
+
+describe('PatternLibraryPage Component', () => {
+  it('renders architectural patterns with code snippets and trade-offs', () => {
+    render(
+      <MemoryRouter initialEntries={['/system-design/patterns']}>
+        <PatternLibraryPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: /Pattern/i })).toBeInTheDocument()
+    expect(screen.getByText('Request Coalescing (Single-Flight)')).toBeInTheDocument()
+    expect(screen.getByText('Transactional Outbox & CDC')).toBeInTheDocument()
+    expect(screen.getByText('Exponential Backoff with Full Jitter')).toBeInTheDocument()
+    expect(screen.getByText('Circuit Breaker Pattern')).toBeInTheDocument()
+  })
+})
+
+describe('CaseStudiesPage & CaseStudyDetailPage Components', () => {
+  it('renders case studies overview catalog', () => {
+    render(
+      <MemoryRouter initialEntries={['/system-design/case-studies']}>
+        <CaseStudiesPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: /System Design Case Studies/i })).toBeInTheDocument()
+    expect(screen.getByText('Twitter / X Real-Time Feed')).toBeInTheDocument()
+    expect(screen.getByText('Stripe-Grade Payment Engine')).toBeInTheDocument()
+    expect(screen.getByText('Uber Geospatial Ride Matching')).toBeInTheDocument()
+    expect(screen.getByText('YouTube-Scale Video Streaming Platform')).toBeInTheDocument()
+  })
+
+  it('renders CaseStudyDetailPage for Twitter / X with architecture steps', () => {
+    render(
+      <MemoryRouter initialEntries={['/system-design/case-studies/twitter-feed']}>
+        <Routes>
+          <Route path="/system-design/case-studies/:studyId" element={<CaseStudyDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: /Twitter \/ X Real-Time Feed/i })).toBeInTheDocument()
+    expect(screen.getByText(/Celebrity Exception \(Pull Path\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Dynamic Feed Merge on Read/i)).toBeInTheDocument()
+    expect(screen.getByText(/Senior Interview Playbook & Pro Tips/i)).toBeInTheDocument()
+  })
+})
+
+describe('LabsPage Component', () => {
+  it('renders Cache Stampede simulator and triggers simulation', () => {
+    render(
+      <MemoryRouter initialEntries={['/system-design/labs']}>
+        <LabsPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: /Interactive Labs/i })).toBeInTheDocument()
+    expect(screen.getByText(/Cache Stampede & Single-Flight Simulator/i)).toBeInTheDocument()
+
+    // Trigger stampede button
+    const expireButton = screen.getByRole('button', { name: /Expire Cache Key Now!/i })
+    expect(expireButton).toBeInTheDocument()
+    fireEvent.click(expireButton)
+
+    // Check log output appears
+    expect(screen.getByText(/THUNDERING HERD/i)).toBeInTheDocument()
+
+    // Switch to Retry Storm Lab
+    const retryTabButton = screen.getByRole('button', { name: /Lab 2: The Retry Storm/i })
+    fireEvent.click(retryTabButton)
+    expect(screen.getByText(/The Retry Storm & Full Jitter Simulator/i)).toBeInTheDocument()
   })
 })

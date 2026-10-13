@@ -126,6 +126,48 @@ export interface LearningTrack {
   highlights: string[]
 }
 
+export interface FailureModeItem {
+  id: string
+  title: string
+  category: 'Scaling' | 'Consistency' | 'Concurrency' | 'Reliability' | 'Transactions' | 'Messaging'
+  symptoms: string[]
+  rootCause: string
+  triggerExample: string
+  standardPattern: string
+  lessonPath: string
+  severity: 'critical' | 'high' | 'medium'
+}
+
+export interface PatternItem {
+  id: string
+  title: string
+  category: string
+  problemSolved: string
+  mechanism: string
+  tradeoffs: string
+  codeSnippet?: string
+  relatedFailureModes: string[]
+}
+
+export interface CaseStudyItem {
+  id: string
+  title: string
+  companyRef: string
+  category: string
+  difficulty: Difficulty
+  scaleContext: string
+  coreChallenge: string
+  functionalRequirements: string[]
+  nonFunctionalRequirements: string[]
+  keyBottlenecks: string[]
+  failureModesEncountered: string[]
+  architecturalPatternsUsed: string[]
+  architectureSummary: string
+  architectureSteps: { step: number; title: string; detail: string }[]
+  tradeoffs: string[]
+  interviewTips: string[]
+}
+
 export interface ProgressState {
   completedLessons: string[]
   bookmarkedLessons: string[]

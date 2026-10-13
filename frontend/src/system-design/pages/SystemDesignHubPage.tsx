@@ -64,6 +64,61 @@ export default function SystemDesignHubPage() {
               Browse All 14 Modules ({totalLessons} Lessons)
             </Link>
           </div>
+
+          {/* Quick Access Pillar Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-8 text-left">
+            <Link
+              to="/system-design/failure-modes"
+              className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 hover:border-rose-500/50 hover:shadow-md transition-all group"
+            >
+              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500 w-fit mb-2.5">
+                <ShieldAlert className="h-4 w-4" />
+              </div>
+              <p className="text-xs font-black text-slate-900 dark:text-white group-hover:text-rose-500 transition-colors">
+                Failure Modes
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Symptom discovery matrix</p>
+            </Link>
+
+            <Link
+              to="/system-design/patterns"
+              className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 hover:border-teal-500/50 hover:shadow-md transition-all group"
+            >
+              <div className="p-2 rounded-xl bg-teal-500/10 text-teal-500 w-fit mb-2.5">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <p className="text-xs font-black text-slate-900 dark:text-white group-hover:text-teal-500 transition-colors">
+                Pattern Library
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Code blueprints & trade-offs</p>
+            </Link>
+
+            <Link
+              to="/system-design/case-studies"
+              className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 hover:border-indigo-500/50 hover:shadow-md transition-all group"
+            >
+              <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 w-fit mb-2.5">
+                <Layers className="h-4 w-4" />
+              </div>
+              <p className="text-xs font-black text-slate-900 dark:text-white group-hover:text-indigo-500 transition-colors">
+                Case Studies
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Twitter, Uber, Stripe, etc.</p>
+            </Link>
+
+            <Link
+              to="/system-design/labs"
+              className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 hover:border-amber-500/50 hover:shadow-md transition-all group"
+            >
+              <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 w-fit mb-2.5">
+                <Terminal className="h-4 w-4" />
+              </div>
+              <p className="text-xs font-black text-slate-900 dark:text-white group-hover:text-amber-500 transition-colors">
+                Interactive Labs
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Live failure simulators</p>
+            </Link>
+          </div>
         </div>
 
         {/* The 3 Learning Tracks */}
@@ -125,7 +180,7 @@ export default function SystemDesignHubPage() {
               <h2 className="text-2xl font-black text-white">Must-Know System Design Failures</h2>
             </div>
             <Link
-              to="/system-design/caching/cache-stampede"
+              to="/system-design/failure-modes"
               className="text-xs font-bold text-teal-400 hover:text-teal-300 flex items-center gap-1"
             >
               <span>View Interactive Catalog</span>

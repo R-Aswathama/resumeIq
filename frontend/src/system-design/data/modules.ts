@@ -41,7 +41,7 @@ export const MODULES: ModuleItem[] = [
     tagline: 'Fan-out on write vs read, hybrid fan-out, timeline merging, and high-follower bottlenecks.',
     lessons: [
       { slug: 'fanout-write-vs-read', title: 'Fan-out on Write vs Fan-out on Read', difficulty: 'intermediate', estimatedMinutes: 12 },
-      { slug: 'celebrity-problem', title: 'The Celebrity Problem (100M Follower Write Amplification)', difficulty: 'advanced', badge: 'failure-mode', estimatedMinutes: 18 },
+      { slug: 'celebrity-problem', title: 'The Celebrity Problem (100M Follower Write Amplification)', difficulty: 'advanced', badge: 'failure-mode', estimatedMinutes: 18, isGoldStandard: true },
       { slug: 'feed-pagination', title: 'Feed Caching & Cursor-Based Pagination', difficulty: 'intermediate', badge: 'pattern', estimatedMinutes: 11 },
     ],
   },
@@ -70,7 +70,7 @@ export const MODULES: ModuleItem[] = [
     title: 'Module 6 — Distributed Transactions & Outbox',
     tagline: 'Dual write problem, 2-phase commit drawbacks, and the Transactional Outbox pattern.',
     lessons: [
-      { slug: 'dual-write-problem', title: 'The Dual Write Problem (DB vs Message Broker)', difficulty: 'advanced', badge: 'failure-mode', estimatedMinutes: 16 },
+      { slug: 'dual-write-problem', title: 'The Dual Write Problem (DB vs Message Broker)', difficulty: 'advanced', badge: 'failure-mode', estimatedMinutes: 16, isGoldStandard: true },
       { slug: 'transactional-outbox', title: 'Transactional Outbox & Change Data Capture (CDC)', difficulty: 'advanced', badge: 'pattern', estimatedMinutes: 18 },
     ],
   },
@@ -98,7 +98,7 @@ export const MODULES: ModuleItem[] = [
     title: 'Module 9 — Reliability & Cascading Failures',
     tagline: 'Cascading outages, retry storms, exponential backoff + jitter, circuit breakers, and bulkheads.',
     lessons: [
-      { slug: 'retry-storm', title: 'The Retry Storm & Exponential Backoff with Jitter', difficulty: 'intermediate', badge: 'failure-mode', estimatedMinutes: 15 },
+      { slug: 'retry-storm', title: 'The Retry Storm & Exponential Backoff with Jitter', difficulty: 'intermediate', badge: 'failure-mode', estimatedMinutes: 15, isGoldStandard: true },
       { slug: 'cascading-failure', title: 'Cascading Failures & The Thundering Herd', difficulty: 'advanced', badge: 'failure-mode', estimatedMinutes: 16 },
       { slug: 'circuit-breaker-bulkhead', title: 'Circuit Breakers & Bulkhead Isolation', difficulty: 'advanced', badge: 'pattern', estimatedMinutes: 18 },
     ],

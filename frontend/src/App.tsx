@@ -25,6 +25,11 @@ const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 const CoverLetterPage = lazy(() => import('./pages/CoverLetterPage'))
 const SystemDesignHubPage = lazy(() => import('./system-design/pages/SystemDesignHubPage'))
 const SystemDesignLearnPage = lazy(() => import('./system-design/pages/SystemDesignLearnPage'))
+const FailureModeExplorerPage = lazy(() => import('./system-design/pages/FailureModeExplorerPage'))
+const PatternLibraryPage = lazy(() => import('./system-design/pages/PatternLibraryPage'))
+const CaseStudiesPage = lazy(() => import('./system-design/pages/CaseStudiesPage'))
+const CaseStudyDetailPage = lazy(() => import('./system-design/pages/CaseStudyDetailPage'))
+const LabsPage = lazy(() => import('./system-design/pages/LabsPage'))
 const LessonDetailPage = lazy(() => import('./system-design/pages/LessonDetailPage'))
 
 function AppLayout() {
@@ -83,6 +88,11 @@ function AppLayout() {
             <Route path="/share/:token" element={<SharedReportPage />} />
             <Route path="/system-design" element={<SystemDesignHubPage />} />
             <Route path="/system-design/learn" element={<SystemDesignLearnPage />} />
+            <Route path="/system-design/failure-modes" element={<FailureModeExplorerPage />} />
+            <Route path="/system-design/patterns" element={<PatternLibraryPage />} />
+            <Route path="/system-design/case-studies" element={<CaseStudiesPage />} />
+            <Route path="/system-design/case-studies/:studyId" element={<CaseStudyDetailPage />} />
+            <Route path="/system-design/labs" element={<LabsPage />} />
             <Route path="/system-design/:moduleSlug/:lessonSlug" element={<LessonDetailPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
