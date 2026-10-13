@@ -106,51 +106,29 @@ export default function LoginPage() {
       </div>
 
       <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 dark:shadow-slate-950/60 backdrop-blur-xl">
-        {/* Top Hero Brand Mark Badge with Moving Flow */}
-        <div className="relative mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 border border-slate-700/80 shadow-xl shadow-teal-500/20 group transition-all duration-300 hover:scale-105 hover:border-teal-500/50 hover:shadow-teal-500/40 cursor-pointer">
-          <BrandMark size={54} animated />
-          <div className="absolute inset-0 rounded-3xl bg-teal-400/20 filter blur-lg pointer-events-none opacity-60 group-hover:opacity-100 transition-opacity" />
-
-          {/* Contextual corner indicator badge */}
-          {coverLetterIntent && (
-            <span
-              className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-violet-600 text-white shadow-md ring-2 ring-white dark:ring-slate-900"
-              title="AI Cover Letter Studio"
-            >
-              <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-          )}
-          {editorIntent && (
-            <span
-              className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-teal-600 text-white shadow-md ring-2 ring-white dark:ring-slate-900"
-              title="Resume Builder Workspace"
-            >
-              <FileEdit className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-          )}
-          {reportsIntent && (
-            <span
-              className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-white shadow-md ring-2 ring-white dark:ring-slate-900"
-              title="Readiness Reports"
-            >
-              <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-          )}
-        </div>
+        {/* Top Icon Badge */}
+        {editorIntent ? (
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-brand-800/60 shadow-sm shadow-brand-500/10">
+            <FileEdit className="h-7 w-7" aria-hidden="true" />
+          </div>
+        ) : coverLetterIntent ? (
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 border border-violet-100 dark:border-violet-800/60 shadow-sm shadow-violet-500/10">
+            <Mail className="h-7 w-7" aria-hidden="true" />
+          </div>
+        ) : reportsIntent ? (
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800/60 shadow-sm shadow-blue-500/10">
+            <BarChart3 className="h-7 w-7" aria-hidden="true" />
+          </div>
+        ) : (
+          <div className="relative mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 border border-slate-700/80 shadow-xl shadow-teal-500/20 group transition-all duration-300 hover:scale-105 hover:border-teal-500/50 hover:shadow-teal-500/40 cursor-pointer">
+            <BrandMark size={54} animated />
+            <div className="absolute inset-0 rounded-3xl bg-teal-400/20 filter blur-lg pointer-events-none opacity-60 group-hover:opacity-100 transition-opacity" />
+          </div>
+        )}
 
         {/* Category Badge */}
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider mb-3 ${
-            coverLetterIntent
-              ? 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60'
-              : editorIntent
-                ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60'
-                : reportsIntent
-                  ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-          }`}
-        >
-          <Lock className="h-3 w-3 opacity-70" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-3">
+          <Lock className="h-3 w-3 text-slate-500 dark:text-slate-400" aria-hidden="true" />
           {categoryBadge}
         </span>
 
