@@ -23,6 +23,9 @@ const SharedReportPage = lazy(() => import('./pages/SharedReportPage'))
 const TransientReviewPage = lazy(() => import('./pages/TransientReviewPage'))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 const CoverLetterPage = lazy(() => import('./pages/CoverLetterPage'))
+const SystemDesignHubPage = lazy(() => import('./system-design/pages/SystemDesignHubPage'))
+const SystemDesignLearnPage = lazy(() => import('./system-design/pages/SystemDesignLearnPage'))
+const LessonDetailPage = lazy(() => import('./system-design/pages/LessonDetailPage'))
 
 function AppLayout() {
   const { user } = useAuth()
@@ -33,6 +36,7 @@ function AppLayout() {
   const isStandaloneResumeEditorPage = useMatch('/resume/:id') !== null
   const isGuestResumeEditorPage = useMatch('/resume-editor/guest') !== null
   const isResumeEditorPage = isReportResumeEditorPage || isStandaloneResumeEditorPage || isGuestResumeEditorPage
+  const isSystemDesignPage = location.pathname.startsWith('/system-design')
   const isFocusedUtilityPage = ['/login', '/review', '/reports', '/account'].includes(location.pathname)
     || location.pathname.startsWith('/resume-editor')
 
@@ -52,7 +56,7 @@ function AppLayout() {
     <div className="flex min-h-[100dvh] flex-col overflow-hidden">
       <PageMetadata />
       <Nav />
-      <main className={`mx-auto w-full flex-1 flex flex-col ${isAnalyzePage ? 'px-4 py-0' : isResumeEditorPage ? 'px-4 py-2 sm:py-3 lg:h-[calc(100dvh-3.75rem)] lg:max-h-[calc(100dvh-3.75rem)] lg:overflow-hidden' : 'px-4 py-8'} ${isResumeEditorPage ? 'max-w-[1500px]' : 'max-w-6xl'}`}>
+      <main className={`mx-auto w-full flex-1 flex flex-col ${isAnalyzePage ? 'px-4 py-0' : isResumeEditorPage ? 'px-4 py-2 sm:py-3 lg:h-[calc(100dvh-3.75rem)] lg:max-h-[calc(100dvh-3.75rem)] lg:overflow-hidden' : isSystemDesignPage ? 'px-2 sm:px-4 py-4 sm:py-6' : 'px-4 py-8'} ${isResumeEditorPage ? 'max-w-[1500px]' : isSystemDesignPage ? 'max-w-7xl' : 'max-w-6xl'}`}>
         <Suspense
           fallback={
             <div className="grid place-items-center py-24">
@@ -77,6 +81,9 @@ function AppLayout() {
             <Route path="/resume/:id" element={<ResumeEditorPage />} />
             <Route path="/cover-letter" element={<CoverLetterPage />} />
             <Route path="/share/:token" element={<SharedReportPage />} />
+            <Route path="/system-design" element={<SystemDesignHubPage />} />
+            <Route path="/system-design/learn" element={<SystemDesignLearnPage />} />
+            <Route path="/system-design/:moduleSlug/:lessonSlug" element={<LessonDetailPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>

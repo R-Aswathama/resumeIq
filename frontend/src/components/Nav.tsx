@@ -20,6 +20,7 @@ export default function Nav() {
   const reportsActive = location.pathname === '/reports'
     || (/^\/report\/[^/]+$/.test(location.pathname) && !resumeActive)
   const accountActive = location.pathname === '/account'
+  const systemDesignActive = location.pathname.startsWith('/system-design')
 
   async function handleLogout() {
     if (signingOut) return
@@ -57,6 +58,18 @@ export default function Nav() {
               {user ? 'My resumes' : 'Create resume'}
             </Link>
           )}
+          <Link
+            to="/system-design"
+            aria-current={systemDesignActive ? 'page' : undefined}
+            className={`text-xs font-medium transition-colors sm:text-sm ${
+              systemDesignActive
+                ? 'text-teal-600 dark:text-teal-400 font-bold'
+                : 'text-slate-600 hover:text-teal-600 dark:text-slate-300 dark:hover:text-teal-400'
+            }`}
+          >
+            <span className="sm:hidden">Learn</span>
+            <span className="hidden sm:inline">System Design</span>
+          </Link>
           {!loading && user && (
             <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`hidden text-sm sm:inline font-medium transition-colors ${reportsActive ? 'text-brand-600 dark:text-brand-400 font-semibold' : 'text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400'}`}>
               My reports

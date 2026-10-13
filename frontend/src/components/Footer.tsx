@@ -48,6 +48,7 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
             <nav className="flex flex-col space-y-1.5 text-sm font-medium text-slate-500 dark:text-slate-400" aria-label="Footer product links">
               <Link to="/resume-editor/guest" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors w-fit">Resume builder</Link>
               <Link to="/analyze" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors w-fit">Resume checker</Link>
+              <Link to="/system-design" className="hover:text-teal-600 dark:hover:text-teal-400 transition-colors w-fit">System Design Hub</Link>
               <Link to="/" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors w-fit">All tools</Link>
               <Link to="/privacy" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors w-fit">Privacy</Link>
             </nav>
