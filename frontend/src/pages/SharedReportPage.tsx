@@ -44,7 +44,7 @@ export default function SharedReportPage() {
 
         <div className="w-full max-w-lg rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-2xl p-8 sm:p-12 text-center shadow-2xl shadow-slate-900/15 dark:shadow-slate-950/60">
           {/* Prominent Large Hero Logo Badge */}
-          <div className="relative mx-auto mb-6 flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 border border-slate-700/80 shadow-2xl shadow-teal-500/25 group transition-transform duration-300 hover:scale-105">
+          <div className="relative mx-auto mb-6 flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 border border-slate-700/80 shadow-2xl shadow-teal-500/25 group transition-all duration-300 hover:scale-105 hover:border-teal-500/50 hover:shadow-teal-500/40 cursor-pointer">
             <BrandMark size={88} animated />
             <div className="absolute inset-0 rounded-3xl bg-teal-400/20 filter blur-xl pointer-events-none opacity-70 group-hover:opacity-100 transition-opacity" />
           </div>

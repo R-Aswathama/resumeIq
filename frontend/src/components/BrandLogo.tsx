@@ -50,6 +50,7 @@ export function BrandMark({
   // Unique per instance so Nav + Footer logos never share gradient/mask/filter IDs.
   const uid = useId().replace(/:/g, '')
   const gradientId = `brand-r-fill-${uid}`
+  const streamGradientId = `brand-stream-${uid}`
   const maskId = `brand-r-gap-${uid}`
   const glowId = `brand-glow-${uid}`
   const lastIndex = NODES.length - 1
@@ -69,6 +70,13 @@ export function BrandMark({
         <linearGradient id={gradientId} x1="10" y1="8" x2="38" y2="40" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#2DD4BF" />
           <stop offset="1" stopColor="#0D9488" />
+        </linearGradient>
+
+        {/* High-contrast luminous gradient for the kinetic moving flow beam */}
+        <linearGradient id={streamGradientId} x1="5" y1="34" x2="43" y2="9" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#5EEAD4" />
+          <stop offset="50%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#2DD4BF" />
         </linearGradient>
 
         {/* Cuts a clean gap into the R wherever the trajectory crosses it — works on any background. */}
@@ -96,8 +104,9 @@ export function BrandMark({
         </filter>
       </defs>
 
-      <path d={R_PATH} fillRule="evenodd" fill={`url(#${gradientId})`} mask={`url(#${maskId})`} />
+      <path className="brand-r-path" d={R_PATH} fillRule="evenodd" fill={`url(#${gradientId})`} mask={`url(#${maskId})`} />
 
+      {/* Trajectory base line */}
       <polyline
         className="brand-trajectory stroke-teal-500 dark:stroke-teal-300"
         points={TRAJECTORY_POINTS}
@@ -106,6 +115,28 @@ export function BrandMark({
         strokeLinecap="round"
         strokeLinejoin="round"
         filter={`url(#${glowId})`}
+      />
+
+      {/* Kinetic stream flow (active energized light beam moving forward on hover) */}
+      <polyline
+        className="brand-trajectory-stream"
+        points={TRAJECTORY_POINTS}
+        pathLength={1}
+        stroke={`url(#${streamGradientId})`}
+        strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        filter={`url(#${glowId})`}
+      />
+
+      {/* Apex beacon ring (radiates outward at milestone offer apex on hover) */}
+      <circle
+        className="brand-apex-ping stroke-teal-400 dark:stroke-teal-200"
+        cx={43}
+        cy={9}
+        r={3.4}
+        fill="none"
+        strokeWidth="1.4"
       />
 
       {NODES.map(([x, y], i) => (

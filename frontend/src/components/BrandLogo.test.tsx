@@ -45,4 +45,11 @@ describe('BrandLogo', () => {
     render(<BrandLogo size="lg" showTagline />)
     expect(screen.getByText(/Resume to career trajectory/i)).toBeInTheDocument()
   })
+
+  it('includes kinetic stream and apex beacon elements for the moving flow hover animation', () => {
+    render(<BrandLogo />)
+    const mark = screen.getByTestId('brand-mark')
+    expect(mark.querySelector('polyline.brand-trajectory-stream')).toBeInTheDocument()
+    expect(mark.querySelector('circle.brand-apex-ping')).toBeInTheDocument()
+  })
 })
