@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuth } from '../auth/AuthContext'
 import { getManualResumes, getOwnedReports } from '../api/client'
+import { BrandMark } from '../components/BrandLogo'
 import type { ManualResumeSummary, ReportSummary } from '../types'
 
 const FEATURES = [
@@ -144,6 +145,10 @@ export default function HomePage() {
           <div className="absolute top-1/2 right-1/4 translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-indigo-400/20 rounded-full blur-[100px] -z-10 pointer-events-none" />
 
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="text-center mb-16">
+            <div className="inline-flex items-center gap-2 rounded-full border border-teal-500/30 bg-teal-500/10 dark:bg-teal-950/40 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300 mb-6 backdrop-blur group cursor-pointer transition-all hover:border-teal-500/60 hover:bg-teal-500/20">
+              <BrandMark size={16} animated />
+              <span>Career Trajectory Engine</span>
+            </div>
             <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight mb-6 bg-gradient-to-br from-slate-900 via-brand-900 to-indigo-900 dark:from-white dark:via-slate-100 dark:to-indigo-200 bg-clip-text text-transparent pb-1">
               Get past the ATS.<br className="hidden sm:block" /> Land the interview.
             </h1>

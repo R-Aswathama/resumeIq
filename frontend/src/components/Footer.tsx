@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
+import BrandLogo from './BrandLogo'
 
 const LINKS = {
   linkedin: 'https://www.linkedin.com/in/rasharma5076/',
@@ -34,12 +35,7 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
         <div className="grid gap-8 md:grid-cols-3">
           {/* Brand & Description */}
           <motion.div variants={{ hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0, transition: { type: 'spring' } } }}>
-            <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white mb-2">
-              <span className="grid h-7 w-7 place-items-center rounded-[6px] bg-gradient-to-br from-brand-500 to-indigo-600 text-white shadow-sm text-sm">🎯</span>
-              <span className="text-lg tracking-tight">
-                TryResume<span className="text-brand-600 dark:text-brand-400">IQ</span>
-              </span>
-            </div>
+            <BrandLogo variant="full" size="md" className="mb-2" />
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Build your resume. Prepare for your next opportunity.</p>
             <p className="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
               Start from scratch, download a readable PDF, and review job-specific feedback before deciding what to change.

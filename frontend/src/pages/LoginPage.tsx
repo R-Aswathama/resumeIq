@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
+import { BrandMark } from '../components/BrandLogo'
 
 function safeNextPath(value: string | null): string {
   if (!value?.startsWith('/') || value.startsWith('//')) return '/'
@@ -119,8 +120,9 @@ export default function LoginPage() {
             <BarChart3 className="h-7 w-7" aria-hidden="true" />
           </div>
         ) : (
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-sm">
-            <ShieldCheck className="h-7 w-7" aria-hidden="true" />
+          <div className="relative mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 border border-slate-700/80 shadow-xl shadow-teal-500/20 group transition-all duration-300 hover:scale-105 hover:border-teal-500/50 hover:shadow-teal-500/40 cursor-pointer">
+            <BrandMark size={54} animated />
+            <div className="absolute inset-0 rounded-3xl bg-teal-400/20 filter blur-lg pointer-events-none opacity-60 group-hover:opacity-100 transition-opacity" />
           </div>
         )}
 
