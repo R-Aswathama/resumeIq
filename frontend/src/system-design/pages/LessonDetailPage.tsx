@@ -41,7 +41,7 @@ const TOC_SECTIONS = [
 
 export default function LessonDetailPage() {
   const { moduleSlug = 'caching', lessonSlug = 'cache-stampede' } = useParams()
-  const lesson = getLessonBySlug(lessonSlug)
+  const lesson = getLessonBySlug(lessonSlug, moduleSlug)
 
   // Fallback for lessons currently being authored in curriculum
   if (!lesson) {

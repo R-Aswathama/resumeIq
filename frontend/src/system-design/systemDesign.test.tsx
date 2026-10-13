@@ -173,6 +173,21 @@ describe('SystemDesignHubPage & LessonDetailPage', () => {
     expect(screen.getByText(/The Crowded Elevator Button/i)).toBeInTheDocument()
     expect(screen.getByText('resilientClient.ts')).toBeInTheDocument()
   })
+
+  it('renders the LessonDetailPage for Cross-Shard Joins & Distributed Queries without falling back', () => {
+    render(
+      <MemoryRouter initialEntries={['/system-design/partitioning/cross-shard-queries']}>
+        <Routes>
+          <Route path="/system-design/:moduleSlug/:lessonSlug" element={<LessonDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: /Cross-Shard Joins & Distributed Queries/i })).toBeInTheDocument()
+    expect(screen.getByText(/The Multi-Building School Assembly/i)).toBeInTheDocument()
+    expect(screen.getByText('scatterGatherCoordinator.ts')).toBeInTheDocument()
+    expect(screen.queryByText(/Curriculum In Progress/i)).not.toBeInTheDocument()
+  })
 })
 
 describe('FailureModeExplorerPage Component', () => {
