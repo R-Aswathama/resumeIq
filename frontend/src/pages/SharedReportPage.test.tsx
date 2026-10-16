@@ -1,0 +1,165 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import SharedReportPage from './SharedReportPage'
+import type { AnalysisResponse } from '../types'
+
+const mockReport: AnalysisResponse = {
+  id: 'shared-report-1',
+  created_at: '2026-07-20T00:00:00Z',
+  persisted: true,
+  is_owner: false,
+  result: {
+    candidate_name: 'Alex Developer',
+    target_company: 'Acme Corp',
+    target_role: 'Senior Platform Engineer',
+    level_fit: 'Right-leveled',
+    level_fit_note: 'Strong seniority match.',
+    resume_score: 85,
+    ats_score: 82,
+    experience_match: 88,
+    overall_match: 86,
+    interview_probability: 80,
+    interview_risk: 'Low',
+    referral_ready: true,
+    referral_recommendation: 'Highly Recommended',
+    referral_reason: 'Excellent background and strong skill alignment.',
+    strengths: ['Go', 'Kubernetes', 'Cloud Architecture'],
+    missing_skills: ['Rust'],
+    missing_projects: ['Distributed key-value store'],
+    bullet_improvements: [
+      {
+        original: 'Maintained servers.',
+        improved: 'Maintained 500+ production servers with 99.99% uptime.',
+        reason: 'Quantify impact.',
+      },
+    ],
+    resume_additions: [
+      { section: 'Skills', add: 'Rust', reason: 'Requested by role' },
+    ],
+    roadmap: [],
+    interview_questions: [
+      { question: 'Explain Raft consensus.', category: 'Distributed Systems' },
+    ],
+    company_scoring: null,
+    interview_prep: null,
+    summary: 'Alex is an exceptional candidate for the Senior Platform Engineer role.',
+  },
+}
+
+const mockGetSharedReport = vi.fn()
+
+vi.mock('../auth/AuthContext', () => ({
+  useAuth: () => ({
+    user: null,
+    status: {
+      sign_in_available: true,
+      enforcement_mode: 'observe',
+      resume_editor_available: true,
+      cover_letter_available: true,
+    },
+    signIn: vi.fn(),
+  }),
+}))
+
+vi.mock('../api/client', () => ({
+  getSharedReport: (token: string) => mockGetSharedReport(token),
+}))
+
+vi.mock('../components/charts', () => ({
+  CompanyRadar: () => <div>Company radar</div>,
+  MatchClimb: () => <div>Match climb</div>,
+  ScoreRadar: () => <div>Score radar</div>,
+  SkillsCoverage: () => <div>Skills coverage</div>,
+}))
+
+describe('SharedReportPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    document.title = 'TryResumeIQ'
+  })
+
+  it('renders loading state initially', () => {
+    mockGetSharedReport.mockReturnValue(new Promise(() => {}))
+    render(
+      <MemoryRouter initialEntries={['/share/token-123']}>
+        <Routes>
+          <Route path="/share/:token" element={<SharedReportPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Loading shared report…')).toBeInTheDocument()
+  })
+
+  it('renders error state when token is invalid or report fetch fails', async () => {
+    mockGetSharedReport.mockRejectedValue(new Error('This shared report was not found.'))
+    render(
+      <MemoryRouter initialEntries={['/share/expired-token']}>
+        <Routes>
+          <Route path="/share/:token" element={<SharedReportPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Shared report unavailable' })).toBeInTheDocument()
+      expect(screen.getByText('This shared report was not found.')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('link', { name: 'Explore TryResumeIQ' })).toHaveAttribute('href', '/')
+  })
+
+  it('renders candidate showcase report and excludes private coaching, rewrites, and interview prep', async () => {
+    mockGetSharedReport.mockResolvedValue(mockReport)
+    render(
+      <MemoryRouter initialEntries={['/share/token-valid']}>
+        <Routes>
+          <Route path="/share/:token" element={<SharedReportPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('Candidate Fit Showcase')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: "Alex Developer's Candidate Fit Profile" })).toBeInTheDocument()
+    })
+
+    // Document title updated
+    expect(document.title).toBe('Alex Developer - Candidate Profile | TryResumeIQ')
+
+    // Candidate scorecard and strengths are visible
+    expect(screen.getByText(/Alex is an exceptional candidate/)).toBeInTheDocument()
+    expect(screen.getByText('✓ Referral ready')).toBeInTheDocument()
+    expect(screen.getByText('Highly Recommended')).toBeInTheDocument()
+    expect(screen.getByText('Interview risk: Low')).toBeInTheDocument()
+    expect(screen.getByText('Demonstrated skills')).toBeInTheDocument()
+    expect(screen.getByText('✓ Go')).toBeInTheDocument()
+    expect(screen.getByText('✓ Kubernetes')).toBeInTheDocument()
+    expect(screen.getByText('✓ Cloud Architecture')).toBeInTheDocument()
+
+    // Showcase evaluation footer is visible with TryResumeIQ CTA
+    expect(
+      screen.getByRole('heading', {
+        name: 'Evaluating Alex Developer for Senior Platform Engineer at Acme Corp?',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Explore TryResumeIQ' })).toHaveLength(2)
+
+    // Navigation items contain only Overview and Strengths & Role Fit
+    expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Strengths & Role Fit' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Improve resume/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Interview prep/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Quality checks/i })).not.toBeInTheDocument()
+
+    // Private coaching, rewrites, and gaps are NOT rendered
+    expect(screen.queryByText(/Next high-impact improvements/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Maintained 500\+ production servers/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Explain Raft consensus/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Missing skills/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('✕ Rust')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Edit and improve resume/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Write tailored cover letter/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Create share link/i)).not.toBeInTheDocument()
+  })
+})

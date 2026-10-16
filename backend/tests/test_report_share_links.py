@@ -114,6 +114,17 @@ def test_owner_can_create_read_and_revoke_a_share_token(monkeypatch, client, ses
     assert "proposals" not in shared.json()
     assert "resume_editor" not in shared.json()["result"]
     assert (shared.json()["result"]["requirement_evidence"] is not None) == evidence_enabled
+    # External sharing strips internal coaching, rewrites, missing gaps, and interview prep
+    assert shared.json()["result"]["bullet_improvements"] == []
+    assert shared.json()["result"]["resume_additions"] == []
+    assert shared.json()["result"]["missing_skills"] == []
+    assert shared.json()["result"]["missing_projects"] == []
+    assert shared.json()["result"]["roadmap"] == []
+    assert shared.json()["result"]["interview_questions"] == []
+    assert shared.json()["result"]["interview_prep"] is None
+    # Scorecard, strengths, and summary are preserved for candidate showcase
+    assert shared.json()["result"]["overall_match"] > 0
+    assert len(shared.json()["result"]["strengths"]) > 0
 
     client.cookies.set(settings.auth_session_cookie_name, session_token)
     revoked = client.delete(
