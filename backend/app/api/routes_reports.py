@@ -29,6 +29,7 @@ from app.schemas import (
     StructuredResume,
     SuggestionFeedbackCreateRequest,
     SuggestionFeedbackResponse,
+    SuggestionQualitySummary,
 )
 from app.services.analysis_service import (
     resume_text_for_analysis,
@@ -459,6 +460,34 @@ def delete_report_share_link(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+def _sanitize_for_shared_showcase(raw_result: dict | AnalysisResult) -> AnalysisResult:
+    """Sanitize report data for external sharing into a candidate showcase.
+
+    External reviewers, hiring managers, and recruiters should see the candidate's
+    scorecard, demonstrated strengths, and role alignment, while internal coaching
+    advice (bullet rewrites, missing gaps, resume additions, and interview prep) is excluded.
+    """
+    if isinstance(raw_result, AnalysisResult):
+        data = raw_result.model_dump()
+    elif isinstance(raw_result, dict):
+        data = dict(raw_result)
+    else:
+        data = {}
+
+    data["bullet_improvements"] = []
+    data["resume_additions"] = []
+    data["placement_suggestions"] = []
+    data["missing_skills"] = []
+    data["missing_projects"] = []
+    data["roadmap"] = []
+    data["interview_questions"] = []
+    data["interview_prep"] = None
+    data["evaluated_suggestions"] = []
+    data["suggestion_quality"] = SuggestionQualitySummary().model_dump()
+
+    return AnalysisResult.model_validate(data)
+
+
 @router.get(
     "/share/{share_token}",
     response_model=AnalysisResponse,
@@ -475,7 +504,8 @@ def get_shared_report(share_token: str, db: Session = Depends(get_db)) -> Analys
         id=row.id,
         created_at=row.created_at,
         provider=row.provider,
-        result=AnalysisResult.model_validate(row.result),
+        result=_sanitize_for_shared_showcase(row.result),
         persisted=True,
         is_owner=False,
     )
+

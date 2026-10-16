@@ -446,7 +446,15 @@ function SuggestionQualityPanel({
   )
 }
 
-export default function ReportView({ report, readOnly = false }: { report: AnalysisResponse; readOnly?: boolean }) {
+export default function ReportView({
+  report,
+  readOnly = false,
+  isSharedView = false,
+}: {
+  report: AnalysisResponse
+  readOnly?: boolean
+  isSharedView?: boolean
+}) {
   const { result } = report
   const { status, user, signIn } = useAuth()
   const location = useLocation()
@@ -606,24 +614,30 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
     result.overall_match + result.roadmap.reduce((sum, item) => sum + item.match_gain, 0),
   )
   const hasResumeImprovements =
-    (result.resume_additions?.length ?? 0) > 0 ||
-    result.bullet_improvements.length > 0 ||
-    result.missing_projects.length > 0
-  const hasImprovementPlan = result.roadmap.length > 0 || hasResumeImprovements
-  const hasInterviewPrep = Boolean(result.interview_prep) || result.interview_questions.length > 0
-  const hasQualitySuggestions = (result.evaluated_suggestions?.length ?? 0) > 0
+    !isSharedView &&
+    ((result.resume_additions?.length ?? 0) > 0 ||
+      result.bullet_improvements.length > 0 ||
+      result.missing_projects.length > 0)
+  const hasImprovementPlan = !isSharedView && (result.roadmap.length > 0 || hasResumeImprovements)
+  const hasInterviewPrep = !isSharedView && (Boolean(result.interview_prep) || result.interview_questions.length > 0)
+  const hasQualitySuggestions = !isSharedView && (result.evaluated_suggestions?.length ?? 0) > 0
   const improvementDetails = hasQualitySuggestions
     ? { section: 'quality', label: 'Review all recommendations' }
     : hasImprovementPlan
       ? { section: 'improve-resume', label: 'Review improvement guidance' }
       : { section: 'fit-and-gaps', label: 'Review fit and gaps' }
-  const navigationItems: ReportNavItem[] = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'fit-and-gaps', label: 'Fit & gaps' },
-    ...(hasQualitySuggestions ? [{ id: 'quality', label: 'Quality checks' }] : []),
-    ...(hasImprovementPlan ? [{ id: 'improve-resume', label: 'Improve resume' }] : []),
-    ...(hasInterviewPrep ? [{ id: 'interview-prep', label: 'Interview prep' }] : []),
-  ]
+  const navigationItems: ReportNavItem[] = isSharedView
+    ? [
+        { id: 'overview', label: 'Overview' },
+        { id: 'fit-and-gaps', label: 'Strengths & Role Fit' },
+      ]
+    : [
+        { id: 'overview', label: 'Overview' },
+        { id: 'fit-and-gaps', label: 'Fit & gaps' },
+        ...(hasQualitySuggestions ? [{ id: 'quality', label: 'Quality checks' }] : []),
+        ...(hasImprovementPlan ? [{ id: 'improve-resume', label: 'Improve resume' }] : []),
+        ...(hasInterviewPrep ? [{ id: 'interview-prep', label: 'Interview prep' }] : []),
+      ]
   const availableSectionIds = new Set(navigationItems.map((item) => item.id))
   const navigationItemIds = navigationItems.map((item) => item.id).join('|')
   const [activeSection, setActiveSection] = useState(() => {
@@ -725,8 +739,19 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
+          {isSharedView && (
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/70 px-2.5 py-0.5 text-xs font-semibold text-teal-700 dark:text-teal-300">
+                <Sparkles className="h-3 w-3 text-teal-600 dark:text-teal-400" />
+                Candidate Fit Showcase
+              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                Verified Candidate Profile
+              </span>
+            </div>
+          )}
           <h1 className="journey-title">
-            {result.candidate_name ? `${result.candidate_name}'s ` : ''}Readiness Report
+            {result.candidate_name ? `${result.candidate_name}'s ` : ''}{isSharedView ? 'Candidate Fit Profile' : 'Readiness Report'}
           </h1>
           <p className="journey-copy mt-1">
             {result.target_role || 'Target role'}
@@ -734,6 +759,15 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
           </p>
         </div>
         <div className="flex max-w-full flex-wrap gap-2">
+          {isSharedView ? (
+            <Link
+              to="/"
+              className="btn-outline px-4 py-2 text-xs sm:text-sm font-semibold inline-flex items-center gap-2"
+            >
+              Explore TryResumeIQ
+            </Link>
+          ) : (
+            <>
           {user && canEditResume ? (
             <Link 
               to={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'} 
@@ -885,6 +919,8 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             {activeAction === 'new-analysis' && <Loader2 className="h-4 w-4 animate-spin text-slate-600" aria-hidden="true" />}
             New analysis
           </Link>
+            </>
+          )}
         </div>
       </div>
 
@@ -894,6 +930,9 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             <div>
               <h2 className="journey-heading">Private sharing</h2>
               <p className="journey-copy mt-1">Share links are separate from this report ID and can be revoked at any time.</p>
+              <p className="journey-copy mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Shared links display an executive candidate showcase of your match score and strengths. Private rewrites, missing skills, and interview prep are excluded.
+              </p>
               {result.requirement_evidence && <p className="journey-copy mt-1">Anyone with an active share link can also read the cited resume and job-description excerpts in this report.</p>}
             </div>
             {latestShareUrl && (
@@ -929,24 +968,28 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
       <ReportNavigator items={navigationItems} activeId={activeSection} onSelect={selectSection} />
 
       <div className="grid min-w-0 gap-6">
-        <SuggestionQualityNotice
-          quality={result.suggestion_quality}
-          onReviewEvidence={hasQualitySuggestions && activeSection !== 'quality' ? () => selectSection('quality') : undefined}
-          actionClassName="journey-btn-quiet -ml-2"
-          className="leading-6"
-        />
+        {!isSharedView && (
+          <SuggestionQualityNotice
+            quality={result.suggestion_quality}
+            onReviewEvidence={hasQualitySuggestions && activeSection !== 'quality' ? () => selectSection('quality') : undefined}
+            actionClassName="journey-btn-quiet -ml-2"
+            className="leading-6"
+          />
+        )}
         {activeSection === 'overview' && (
         <div id="report-panel-overview" role="tabpanel" aria-labelledby="report-tab-overview" className="grid gap-6">
-          <NextImprovements
-            suggestions={result.evaluated_suggestions ?? []}
-            onReview={(suggestion) => {
-              const target = resolveImprovementTarget(suggestion, result, availableSectionIds)
-              selectSection(target.section, { id: target.targetId ?? `report-tab-${target.section}`, scroll: true })
-            }}
-            onReviewEvidence={(id) => selectSection('quality', { id: suggestionDetailId(id), scroll: true })}
-            onExplore={() => selectSection(improvementDetails.section, { id: `report-tab-${improvementDetails.section}`, scroll: false })}
-            exploreLabel={improvementDetails.label}
-          />
+          {!isSharedView && (
+            <NextImprovements
+              suggestions={result.evaluated_suggestions ?? []}
+              onReview={(suggestion) => {
+                const target = resolveImprovementTarget(suggestion, result, availableSectionIds)
+                selectSection(target.section, { id: target.targetId ?? `report-tab-${target.section}`, scroll: true })
+              }}
+              onReviewEvidence={(id) => selectSection('quality', { id: suggestionDetailId(id), scroll: true })}
+              onExplore={() => selectSection(improvementDetails.section, { id: `report-tab-${improvementDetails.section}`, scroll: false })}
+              exploreLabel={improvementDetails.label}
+            />
+          )}
           {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
             <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
               <span className="mt-0.5 text-lg">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
@@ -992,9 +1035,23 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
             <Section title="Profile at a glance" subtitle="Compare five readiness signals">
               <ScoreRadar result={result} />
             </Section>
-            <Section title="Skills coverage" subtitle="Matched vs missing">
-              <SkillsCoverage matched={result.strengths.length} missing={result.missing_skills.length} />
-            </Section>
+            {isSharedView ? (
+              <Section title="Demonstrated skills" subtitle="Verified matches against role requirements">
+                <div className="flex flex-wrap gap-2">
+                  {result.strengths.length ? (
+                    result.strengths.map((skill) => (
+                      <Pill key={skill} tone="emerald">✓ {skill}</Pill>
+                    ))
+                  ) : (
+                    <p className="text-sm text-slate-500">Skills analyzed against role requirements.</p>
+                  )}
+                </div>
+              </Section>
+            ) : (
+              <Section title="Skills coverage" subtitle="Matched vs missing">
+                <SkillsCoverage matched={result.strengths.length} missing={result.missing_skills.length} />
+              </Section>
+            )}
           </div>
         </div>
         )}
@@ -1002,7 +1059,7 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
         {activeSection === 'fit-and-gaps' && (
         <div id="report-panel-fit-and-gaps" role="tabpanel" aria-labelledby="report-tab-fit-and-gaps" className="grid gap-6">
           {result.requirement_evidence && <RequirementEvidenceView mapping={result.requirement_evidence} />}
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className={`grid gap-6 ${isSharedView ? 'grid-cols-1' : 'md:grid-cols-2'}`}>
             <Section title="Strengths" subtitle="Skills that match the job description">
               <div className="flex flex-wrap gap-2">
                 {result.strengths.length ? (
@@ -1012,21 +1069,23 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
                 )}
               </div>
             </Section>
-            <div id="report-section-missing-skills" tabIndex={-1} className="journey-focus-target scroll-mt-28">
-              <Section title={result.requirement_evidence ? 'Skills to review' : 'Missing skills'} subtitle={result.requirement_evidence ? 'Model-identified gaps to compare with the source evidence' : 'Gaps to close before applying'}>
-                <div className="flex flex-wrap gap-2">
-                  {result.missing_skills.length ? (
-                    result.missing_skills.map((skill, index) => (
-                      <span key={skill} id={`report-missing-skill-${index}`} tabIndex={-1} className="journey-focus-target inline-block rounded-full">
-                        <Pill tone="rose">✕ {skill}</Pill>
-                      </span>
-                    ))
-                  ) : (
-                    <p className="text-sm text-slate-500">No critical gaps — nice work.</p>
-                  )}
-                </div>
-              </Section>
-            </div>
+            {!isSharedView && (
+              <div id="report-section-missing-skills" tabIndex={-1} className="journey-focus-target scroll-mt-28">
+                <Section title={result.requirement_evidence ? 'Skills to review' : 'Missing skills'} subtitle={result.requirement_evidence ? 'Model-identified gaps to compare with the source evidence' : 'Gaps to close before applying'}>
+                  <div className="flex flex-wrap gap-2">
+                    {result.missing_skills.length ? (
+                      result.missing_skills.map((skill, index) => (
+                        <span key={skill} id={`report-missing-skill-${index}`} tabIndex={-1} className="journey-focus-target inline-block rounded-full">
+                          <Pill tone="rose">✕ {skill}</Pill>
+                        </span>
+                      ))
+                    ) : (
+                      <p className="text-sm text-slate-500">No critical gaps — nice work.</p>
+                    )}
+                  </div>
+                </Section>
+              </div>
+            )}
           </div>
 
           {result.company_scoring && (
@@ -1237,64 +1296,88 @@ export default function ReportView({ report, readOnly = false }: { report: Analy
         )}
       </div>
 
-      {(!readOnly && status?.cover_letter_available !== false) && (
-        <section aria-labelledby="report-cover-letter-callout-heading" className="card mt-2 overflow-hidden border-violet-100 bg-gradient-to-br from-violet-50/70 via-white to-brand-50/50 p-6 sm:p-8 shadow-sm dark:border-violet-900/40 dark:from-violet-950/40 dark:via-slate-900 dark:to-brand-950/30">
+      {isSharedView ? (
+        <section aria-labelledby="showcase-footer-heading" className="card mt-2 overflow-hidden border-teal-100 bg-gradient-to-br from-teal-50/70 via-white to-brand-50/50 p-6 sm:p-8 shadow-sm dark:border-teal-900/40 dark:from-teal-950/40 dark:via-slate-900 dark:to-brand-950/30">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300 mb-2">
-                <Sparkles className="h-3.5 w-3.5" /> Next Step for your Application
+            <div className="max-w-xl">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300 mb-2">
+                <Sparkles className="h-3.5 w-3.5" /> Candidate Qualification Showcase
               </div>
-              <h2 id="report-cover-letter-callout-heading" className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">
-                Ready to apply for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
+              <h2 id="showcase-footer-heading" className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">
+                Evaluating {result.candidate_name || 'this candidate'} for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Generate a job-tailored cover letter highlighting your matched strengths and directly addressing the key requirements identified in this report.
+                This shared profile highlights verified qualifications, demonstrated strengths, and overall role match. Resume editing coaching, bullet rewrites, and interview preparation remain private to the candidate.
               </p>
             </div>
-            {user ? (
-              <Link
-                to={coverLetterUrl}
-                state={coverLetterState}
-                onClick={() => setActiveAction('callout-cover')}
-                className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 transition-all ${
-                  activeAction === 'callout-cover'
-                    ? 'bg-violet-800 shadow-inner'
-                    : 'hover:bg-violet-700 hover:shadow-lg hover:shadow-violet-500/30 active:scale-[0.98]'
-                }`}
-              >
-                {activeAction === 'callout-cover' ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
-                ) : (
-                  <Mail className="h-4 w-4" aria-hidden="true" />
-                )}
-                Generate Cover Letter
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveAction('callout-signin')
-                  signIn(location.pathname + location.search)
-                }}
-                className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 transition-all ${
-                  activeAction === 'callout-signin'
-                    ? 'bg-violet-800 shadow-inner'
-                    : 'hover:bg-violet-700 hover:shadow-lg hover:shadow-violet-500/30 active:scale-[0.98]'
-                }`}
-              >
-                {activeAction === 'callout-signin' ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
-                ) : (
-                  <>
-                    <Lock className="h-4 w-4 text-violet-200" aria-hidden="true" />
-                    <Mail className="h-4 w-4" aria-hidden="true" />
-                  </>
-                )}
-                Sign in to Generate Cover Letter
-              </button>
-            )}
+            <Link
+              to="/"
+              className="btn-primary px-5 py-3 text-sm font-bold shadow-lg shadow-teal-500/20 shrink-0"
+            >
+              Explore TryResumeIQ
+            </Link>
           </div>
         </section>
+      ) : (
+        !readOnly && status?.cover_letter_available !== false && (
+          <section aria-labelledby="report-cover-letter-callout-heading" className="card mt-2 overflow-hidden border-violet-100 bg-gradient-to-br from-violet-50/70 via-white to-brand-50/50 p-6 sm:p-8 shadow-sm dark:border-violet-900/40 dark:from-violet-950/40 dark:via-slate-900 dark:to-brand-950/30">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+              <div className="max-w-2xl">
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300 mb-2">
+                  <Sparkles className="h-3.5 w-3.5" /> Next Step for your Application
+                </div>
+                <h2 id="report-cover-letter-callout-heading" className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">
+                  Ready to apply for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  Generate a job-tailored cover letter highlighting your matched strengths and directly addressing the key requirements identified in this report.
+                </p>
+              </div>
+              {user ? (
+                <Link
+                  to={coverLetterUrl}
+                  state={coverLetterState}
+                  onClick={() => setActiveAction('callout-cover')}
+                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 transition-all ${
+                    activeAction === 'callout-cover'
+                      ? 'bg-violet-800 shadow-inner'
+                      : 'hover:bg-violet-700 hover:shadow-lg hover:shadow-violet-500/30 active:scale-[0.98]'
+                  }`}
+                >
+                  {activeAction === 'callout-cover' ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+                  ) : (
+                    <Mail className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  Generate Cover Letter
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveAction('callout-signin')
+                    signIn(location.pathname + location.search)
+                  }}
+                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 transition-all ${
+                    activeAction === 'callout-signin'
+                      ? 'bg-violet-800 shadow-inner'
+                      : 'hover:bg-violet-700 hover:shadow-lg hover:shadow-violet-500/30 active:scale-[0.98]'
+                  }`}
+                >
+                  {activeAction === 'callout-signin' ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+                  ) : (
+                    <>
+                      <Lock className="h-4 w-4 text-violet-200" aria-hidden="true" />
+                      <Mail className="h-4 w-4" aria-hidden="true" />
+                    </>
+                  )}
+                  Sign in to Generate Cover Letter
+                </button>
+              )}
+            </div>
+          </section>
+        )
       )}
 
       {toast && (

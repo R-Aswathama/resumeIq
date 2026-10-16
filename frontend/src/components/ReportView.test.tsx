@@ -899,3 +899,69 @@ describe('ReportView tabs', () => {
     )
   })
 })
+
+describe('ReportView shared candidate showcase', () => {
+  it('renders executive showcase view and suppresses private rewrites, coaching, and gaps', () => {
+    const showcaseReport: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        candidate_name: 'Morgan Showcase',
+        target_role: 'Lead Architect',
+        target_company: 'Stripe',
+        overall_match: 91,
+        strengths: ['Architecture', 'Distributed Systems'],
+        missing_skills: ['Legacy Fortran'],
+        missing_projects: ['Legacy migration'],
+        bullet_improvements: [
+          {
+            original: 'Wrote microservices.',
+            improved: 'Designed ultra-low-latency microservices with 99.999% availability.',
+            reason: 'Add reliability metrics.',
+          },
+        ],
+        resume_additions: [{ section: 'Skills', add: 'Fortran', reason: 'Old system' }],
+        roadmap: [{ skill: 'Fortran', hours: 40, match_gain: 5, resource: 'Book' }],
+        interview_questions: [{ question: 'What is CAP theorem?', category: 'Architecture' }],
+        summary: 'Morgan is an outstanding architect.',
+      },
+    }
+
+    render(
+      <MemoryRouter>
+        <ReportView report={showcaseReport} readOnly isSharedView />
+      </MemoryRouter>,
+    )
+
+    // Header badge and title
+    expect(screen.getByText('Candidate Fit Showcase')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: "Morgan Showcase's Candidate Fit Profile" })).toBeInTheDocument()
+
+    // Navigation tabs limited to Overview and Strengths & Role Fit
+    expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Strengths & Role Fit' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Improve resume/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Interview prep/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Quality checks/i })).not.toBeInTheDocument()
+
+    // Strengths visible in overview
+    expect(screen.getByText('Demonstrated skills')).toBeInTheDocument()
+    expect(screen.getByText('✓ Architecture')).toBeInTheDocument()
+    expect(screen.getByText('✓ Distributed Systems')).toBeInTheDocument()
+
+    // No private rewrites or coaching
+    expect(screen.queryByText(/Next high-impact improvements/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/ultra-low-latency microservices/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/What is CAP theorem/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Missing skills/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('✕ Legacy Fortran')).not.toBeInTheDocument()
+
+    // Showcase evaluation card rendered
+    expect(
+      screen.getByRole('heading', {
+        name: 'Evaluating Morgan Showcase for Lead Architect at Stripe?',
+      }),
+    ).toBeInTheDocument()
+  })
+})
+

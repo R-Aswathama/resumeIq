@@ -18,7 +18,11 @@ export default function SharedReportPage() {
       return
     }
     getSharedReport(token)
-      .then(setReport)
+      .then((data) => {
+        setReport(data)
+        const name = data.result?.candidate_name
+        document.title = name ? `${name} - Candidate Profile | TryResumeIQ` : 'Candidate Fit Showcase | TryResumeIQ'
+      })
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false))
   }, [token])
@@ -79,5 +83,5 @@ export default function SharedReportPage() {
     )
   }
 
-  return <ReportView report={report} readOnly />
+  return <ReportView report={report} readOnly isSharedView />
 }
