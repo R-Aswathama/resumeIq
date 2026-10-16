@@ -9,5 +9,6 @@ Disallow: /resume/
 Disallow: /resume-editor
 Disallow: /review
 Disallow: /share/
+Disallow: /showcase/
 
 Sitemap: https://tryresumeiq.com/sitemap.xml

@@ -82,8 +82,9 @@ describe('SharedReportPage', () => {
   it('renders loading state initially', () => {
     mockGetSharedReport.mockReturnValue(new Promise(() => {}))
     render(
-      <MemoryRouter initialEntries={['/share/token-123']}>
+      <MemoryRouter initialEntries={['/showcase/token-123']}>
         <Routes>
+          <Route path="/showcase/:token" element={<SharedReportPage />} />
           <Route path="/share/:token" element={<SharedReportPage />} />
         </Routes>
       </MemoryRouter>,
@@ -95,8 +96,9 @@ describe('SharedReportPage', () => {
   it('renders error state when token is invalid or report fetch fails', async () => {
     mockGetSharedReport.mockRejectedValue(new Error('This shared report was not found.'))
     render(
-      <MemoryRouter initialEntries={['/share/expired-token']}>
+      <MemoryRouter initialEntries={['/showcase/expired-token']}>
         <Routes>
+          <Route path="/showcase/:token" element={<SharedReportPage />} />
           <Route path="/share/:token" element={<SharedReportPage />} />
         </Routes>
       </MemoryRouter>,
@@ -112,8 +114,9 @@ describe('SharedReportPage', () => {
   it('renders candidate showcase report and excludes private coaching, rewrites, and interview prep', async () => {
     mockGetSharedReport.mockResolvedValue(mockReport)
     render(
-      <MemoryRouter initialEntries={['/share/token-valid']}>
+      <MemoryRouter initialEntries={['/showcase/token-valid']}>
         <Routes>
+          <Route path="/showcase/:token" element={<SharedReportPage />} />
           <Route path="/share/:token" element={<SharedReportPage />} />
         </Routes>
       </MemoryRouter>,

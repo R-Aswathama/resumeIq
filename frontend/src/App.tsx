@@ -28,7 +28,7 @@ function AppLayout() {
   const { user } = useAuth()
   const location = useLocation()
   const isReportPage = useMatch('/report/:id') !== null
-  const isSharedReportPage = useMatch('/share/:token') !== null
+  const isSharedReportPage = useMatch('/share/:token') !== null || useMatch('/showcase/:token') !== null
   const isReportResumeEditorPage = useMatch('/report/:id/resume') !== null
   const isStandaloneResumeEditorPage = useMatch('/resume/:id') !== null
   const isGuestResumeEditorPage = useMatch('/resume-editor/guest') !== null
@@ -76,6 +76,7 @@ function AppLayout() {
             <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
             <Route path="/resume/:id" element={<ResumeEditorPage />} />
             <Route path="/cover-letter" element={<CoverLetterPage />} />
+            <Route path="/showcase/:token" element={<SharedReportPage />} />
             <Route path="/share/:token" element={<SharedReportPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

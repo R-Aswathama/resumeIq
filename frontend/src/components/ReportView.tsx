@@ -14,6 +14,7 @@ import SuggestionQualityNotice from './SuggestionQualityNotice'
 import AtsScoreGuide from './AtsScoreGuide'
 import { getNextImprovements, getSourceEvidence } from './reportSuggestions'
 import RecommendationEvidence, { RequirementEvidenceView } from './RecommendationEvidence'
+import { buildShowcaseUrl } from '../showcaseUrl'
 
 const RISK_TONE: Record<string, 'emerald' | 'amber' | 'rose'> = {
   low: 'emerald',
@@ -709,7 +710,7 @@ export default function ReportView({
       }
       const created = await createReportShareLink(activeReportId)
       setShareLinks((current) => [created, ...current])
-      const shareUrl = `${window.location.origin}/share/${created.token}`
+      const shareUrl = buildShowcaseUrl(created.token)
       setLatestShareUrl(shareUrl)
       await copyText(shareUrl)
     } catch (err) {
@@ -1058,7 +1059,7 @@ export default function ReportView({
 
         {activeSection === 'fit-and-gaps' && (
         <div id="report-panel-fit-and-gaps" role="tabpanel" aria-labelledby="report-tab-fit-and-gaps" className="grid gap-6">
-          {result.requirement_evidence && <RequirementEvidenceView mapping={result.requirement_evidence} />}
+          {result.requirement_evidence && <RequirementEvidenceView mapping={result.requirement_evidence} onlySupported={isSharedView} />}
           <div className={`grid gap-6 ${isSharedView ? 'grid-cols-1' : 'md:grid-cols-2'}`}>
             <Section title="Strengths" subtitle="Skills that match the job description">
               <div className="flex flex-wrap gap-2">

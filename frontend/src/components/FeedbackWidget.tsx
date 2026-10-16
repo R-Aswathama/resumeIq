@@ -29,6 +29,7 @@ function feedbackPagePath(pathname: string): string {
   if (/^\/report\/[^/]+\/resume$/.test(pathname)) return '/report/:id/resume'
   if (/^\/report\/[^/]+$/.test(pathname)) return '/report/:id'
   if (/^\/resume\/[^/]+$/.test(pathname)) return '/resume/:id'
+  if (/^\/showcase\/[^/]+$/.test(pathname)) return '/showcase/:token'
   if (/^\/share\/[^/]+$/.test(pathname)) return '/share/:token'
   return pathname
 }

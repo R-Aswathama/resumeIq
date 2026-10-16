@@ -108,6 +108,9 @@ def test_owner_can_create_read_and_revoke_a_share_token(monkeypatch, client, ses
     client.cookies.clear()
     shared = client.get(f"/api/share/{share_link['token']}")
     assert shared.status_code == 200
+    showcase = client.get(f"/api/showcase/{share_link['token']}")
+    assert showcase.status_code == 200
+    assert showcase.json() == shared.json()
     assert shared.json()["id"] == report_id
     assert "source_data" not in shared.json()
     assert "saved_data" not in shared.json()
@@ -135,6 +138,7 @@ def test_owner_can_create_read_and_revoke_a_share_token(monkeypatch, client, ses
 
     client.cookies.clear()
     assert client.get(f"/api/share/{share_link['token']}").status_code == 404
+    assert client.get(f"/api/showcase/{share_link['token']}").status_code == 404
 
 
 def test_foreign_user_cannot_manage_another_users_share_links(monkeypatch, client, session_factory):
