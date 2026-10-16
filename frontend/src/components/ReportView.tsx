@@ -1058,7 +1058,7 @@ export default function ReportView({
 
         {activeSection === 'fit-and-gaps' && (
         <div id="report-panel-fit-and-gaps" role="tabpanel" aria-labelledby="report-tab-fit-and-gaps" className="grid gap-6">
-          {result.requirement_evidence && <RequirementEvidenceView mapping={result.requirement_evidence} />}
+          {result.requirement_evidence && <RequirementEvidenceView mapping={result.requirement_evidence} onlySupported={isSharedView} />}
           <div className={`grid gap-6 ${isSharedView ? 'grid-cols-1' : 'md:grid-cols-2'}`}>
             <Section title="Strengths" subtitle="Skills that match the job description">
               <div className="flex flex-wrap gap-2">

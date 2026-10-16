@@ -99,4 +99,46 @@ describe('Job requirement evidence map', () => {
     render(<RequirementEvidenceView mapping={{ ...mapping, requirements: [] }} />)
     expect(screen.getByText(/No clear requirement passages were identified/)).toBeVisible()
   })
+
+  it('filters only supported requirements when onlySupported is true', () => {
+    const supportedRequirement = {
+      ...mapping.requirements[0],
+      id: 'req-supported',
+      match_status: 'potential_support' as const,
+    }
+    const mixedMapping: RequirementEvidenceReport = {
+      ...mapping,
+      requirements: [mapping.requirements[0], supportedRequirement],
+    }
+    const { rerender } = render(<RequirementEvidenceView mapping={mixedMapping} onlySupported />)
+    expect(screen.getByText('Verified requirement evidence')).toBeVisible()
+    expect(screen.queryByText(/Experience needs clarification/)).not.toBeInTheDocument()
+
+    // When none are supported, renders null
+    rerender(<RequirementEvidenceView mapping={mapping} onlySupported />)
+    expect(screen.queryByText('Verified requirement evidence')).not.toBeInTheDocument()
+  })
+
+  it('formats role requirement and responsibility labels cleanly without duplicate titles', () => {
+    const customJob: SourcePassage = {
+      ...job,
+      locator: 'Responsibilities / Backend',
+      text: 'Build APIs.',
+    }
+    const customMapping: RequirementEvidenceReport = {
+      ...mapping,
+      requirements: [{
+        id: 'req-custom',
+        topic: 'Build APIs',
+        importance: 'unspecified',
+        requirement: customJob,
+        resume_evidence: [],
+        match_status: 'not_found',
+      }],
+    }
+    render(<RequirementEvidenceView mapping={customMapping} />)
+    expect(screen.getByText(/Responsibility/)).toBeVisible()
+    expect(screen.queryByText(/Priority not stated/)).not.toBeInTheDocument()
+  })
 })
+

@@ -21,11 +21,27 @@ function passageEvidence(passage: SourcePassage): SuggestionEvidence {
 
 export function SourceQuotation({ evidence }: { evidence: SuggestionEvidence }) {
   const { citation } = evidence
+  const sourceLabel = SOURCE_LABELS[evidence.source] || evidence.source
+  const cleanLocator = evidence.locator
+    ? evidence.locator.replace(/^(?:Job description|Resume)\s*\/\s*/i, '').trim()
+    : ''
+  const isDuplicateLocator =
+    !cleanLocator ||
+    cleanLocator.toLowerCase() === sourceLabel.toLowerCase() ||
+    cleanLocator.toLowerCase() === 'job description' ||
+    cleanLocator.toLowerCase() === 'resume'
+
   return (
     <div className="min-w-0 border-l-2 border-brand-200 dark:border-brand-800 pl-3">
-      <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{SOURCE_LABELS[evidence.source]}</p>
-      <p className="journey-copy">{evidence.locator}</p>
-      <blockquote className="journey-copy mt-1 whitespace-pre-wrap">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{sourceLabel}</p>
+        {!isDuplicateLocator && (
+          <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+            {cleanLocator}
+          </span>
+        )}
+      </div>
+      <blockquote className="journey-copy mt-1.5 whitespace-pre-wrap">
         {evidenceCopy(evidence.source, evidence.excerpt)}
       </blockquote>
       {citation && (
@@ -82,44 +98,73 @@ export default function RecommendationEvidence({
   )
 }
 
-export function RequirementEvidenceView({ mapping }: { mapping: RequirementEvidenceReport }) {
+export function RequirementEvidenceView({
+  mapping,
+  onlySupported = false,
+}: {
+  mapping: RequirementEvidenceReport
+  onlySupported?: boolean
+}) {
+  const requirements = onlySupported
+    ? mapping.requirements.filter((item) => item.match_status === 'potential_support')
+    : mapping.requirements
+
+  if (onlySupported && requirements.length === 0) {
+    return null
+  }
+
   const limited = mapping.resume_truncated || mapping.job_description_truncated || mapping.requirements_truncated
   return (
-    <Section title="Job requirements and your evidence" subtitle="Compare source passages before deciding what to change">
+    <Section
+      title={onlySupported ? 'Verified requirement evidence' : 'Job requirements and your evidence'}
+      subtitle={onlySupported ? 'Matching experience from your resume aligned with job requirements' : 'Compare source passages before deciding what to change'}
+    >
       <p className="journey-copy">
         Matches use words and known skill aliases, not vector search. Related wording can help you find evidence,
         but does not establish the required depth of experience.
       </p>
       {limited && <p role="note" className="journey-copy mt-3 text-amber-800 dark:text-amber-300">This map covers only part of the supplied text or requirements. Do not interpret missing matches as missing skills.</p>}
       <div className="mt-4 grid min-w-0 gap-3">
-        {mapping.requirements.length === 0 && (
+        {requirements.length === 0 && (
           <p className="journey-copy">No clear requirement passages were identified. Review the job description directly.</p>
         )}
-        {mapping.requirements.map((item) => (
-          <details key={item.id} className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
-            <summary className="journey-disclosure cursor-pointer gap-3 px-4 py-3">
-              <span className="min-w-0">
-                <span className="block text-sm [overflow-wrap:anywhere]">{item.topic}</span>
-                <span className="mt-1 block text-xs font-normal leading-5 text-slate-600 dark:text-slate-400">
-                  {item.importance === 'unspecified' ? 'Priority not stated' : item.importance === 'required' ? 'Required' : 'Preferred'}
-                  {' · '}{MATCH_LABELS[item.match_status]}
+        {requirements.map((item) => {
+          const importanceLabel =
+            item.importance === 'required'
+              ? 'Required'
+              : item.importance === 'preferred'
+                ? 'Preferred'
+                : item.requirement.locator.toLowerCase().includes('responsibilit')
+                  ? 'Responsibility'
+                  : 'Role requirement'
+
+          return (
+            <details key={item.id} className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
+              <summary className="journey-disclosure cursor-pointer gap-3 px-4 py-3">
+                <span className="min-w-0">
+                  <span className="block text-sm [overflow-wrap:anywhere]">{item.topic}</span>
+                  <span className="mt-1 block text-xs font-normal leading-5 text-slate-600 dark:text-slate-400">
+                    {importanceLabel}
+                    {' · '}{MATCH_LABELS[item.match_status]}
+                  </span>
                 </span>
-              </span>
-            </summary>
-            <div className="grid min-w-0 gap-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-              <SourceQuotation evidence={passageEvidence(item.requirement)} />
-              {item.resume_evidence.map((passage) => <SourceQuotation key={passage.passage_id} evidence={passageEvidence(passage)} />)}
-              <p className="journey-copy">
-                {item.match_status === 'not_found'
-                  ? 'No matching resume passage was located in the reviewed text. This does not mean you lack the skill; it may be omitted or not captured during extraction.'
-                  : item.match_status === 'needs_clarification'
-                    ? 'A mention, course, plan, or negative statement is not proof of hands-on experience. Confirm what you actually did before rewriting it.'
-                    : 'Check the scope, dates, and context of this candidate statement against the full requirement before claiming a match.'}
-              </p>
-            </div>
-          </details>
-        ))}
+              </summary>
+              <div className="grid min-w-0 gap-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+                <SourceQuotation evidence={passageEvidence(item.requirement)} />
+                {item.resume_evidence.map((passage) => <SourceQuotation key={passage.passage_id} evidence={passageEvidence(passage)} />)}
+                <p className="journey-copy">
+                  {item.match_status === 'not_found'
+                    ? 'No matching resume passage was located in the reviewed text. This does not mean you lack the skill; it may be omitted or not captured during extraction.'
+                    : item.match_status === 'needs_clarification'
+                      ? 'A mention, course, plan, or negative statement is not proof of hands-on experience. Confirm what you actually did before rewriting it.'
+                      : 'Check the scope, dates, and context of this candidate statement against the full requirement before claiming a match.'}
+                </p>
+              </div>
+            </details>
+          )
+        })}
       </div>
     </Section>
   )
 }
+
