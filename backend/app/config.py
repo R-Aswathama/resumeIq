@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     resume_style_panel_enabled: bool = False
     cover_letter_enabled: bool = False
     resume_renderer_url: str | None = None
-    resume_renderer_timeout_seconds: int = 25
+    resume_renderer_timeout_seconds: int = 45
 
     # AI provider
     llm_provider: str = "auto"  # auto | azure_openai | mock

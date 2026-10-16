@@ -1,8 +1,12 @@
 """PII-safe HTTP client for the internal fixed-template renderer."""
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass
+import hashlib
+import json
 import re
+import threading
 
 import httpx
 
@@ -11,6 +15,10 @@ from app.schemas.resume import ResumePresentation, ResumeTemplateVersion, Struct
 
 
 _request_id_pattern = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+_CLIENT_CACHE_LOCK = threading.Lock()
+_CLIENT_PDF_CACHE: OrderedDict[str, RenderedResumePdf] = OrderedDict()
+_CLIENT_CACHE_MAX_SIZE = 32
 
 
 class RendererClientError(RuntimeError):
@@ -29,6 +37,52 @@ class RenderedResumePdf:
     warning: str | None = None
 
 
+def _cache_key(
+    document: StructuredResume,
+    template_version: ResumeTemplateVersion,
+    presentation: ResumePresentation | None,
+) -> str:
+    raw = {
+        "template_version": template_version,
+        "presentation": presentation.model_dump(mode="json") if presentation else None,
+        "document": document.model_dump(mode="json"),
+    }
+    dumped = json.dumps(raw, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(dumped.encode("utf-8")).hexdigest()
+
+
+def get_cached_rendered_pdf(
+    document: StructuredResume,
+    template_version: ResumeTemplateVersion,
+    presentation: ResumePresentation | None,
+) -> RenderedResumePdf | None:
+    key = _cache_key(document, template_version, presentation)
+    with _CLIENT_CACHE_LOCK:
+        if key in _CLIENT_PDF_CACHE:
+            _CLIENT_PDF_CACHE.move_to_end(key)
+            return _CLIENT_PDF_CACHE[key]
+    return None
+
+
+def store_cached_rendered_pdf(
+    document: StructuredResume,
+    template_version: ResumeTemplateVersion,
+    presentation: ResumePresentation | None,
+    rendered: RenderedResumePdf,
+) -> None:
+    key = _cache_key(document, template_version, presentation)
+    with _CLIENT_CACHE_LOCK:
+        _CLIENT_PDF_CACHE[key] = rendered
+        _CLIENT_PDF_CACHE.move_to_end(key)
+        while len(_CLIENT_PDF_CACHE) > _CLIENT_CACHE_MAX_SIZE:
+            _CLIENT_PDF_CACHE.popitem(last=False)
+
+
+def clear_client_pdf_cache() -> None:
+    with _CLIENT_CACHE_LOCK:
+        _CLIENT_PDF_CACHE.clear()
+
+
 async def render_resume_pdf(
     document: StructuredResume,
     request_id: str | None,
@@ -37,6 +91,12 @@ async def render_resume_pdf(
     presentation: ResumePresentation | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> RenderedResumePdf:
+    # Fast path: in-memory cache check before network call (only when using default transport)
+    if transport is None:
+        cached = get_cached_rendered_pdf(document, template_version, presentation)
+        if cached is not None:
+            return cached
+
     if not settings.resume_renderer_url:
         raise RendererClientError(
             "renderer_unavailable",
@@ -101,13 +161,16 @@ async def render_resume_pdf(
             raise RendererClientError("invalid_renderer_response", "PDF generation failed.", 502)
 
     warning = response.headers.get("x-resume-warning")
-    return RenderedResumePdf(
+    result = RenderedResumePdf(
         content=response.content,
         page_count=page_count,
         template_version=template_version,
         presentation=presentation,
         warning=warning if warning == "two_pages" else None,
     )
+    if transport is None:
+        store_cached_rendered_pdf(document, template_version, presentation, result)
+    return result
 
 
 def _safe_request_id(value: str | None) -> str:

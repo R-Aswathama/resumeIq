@@ -153,3 +153,29 @@ def test_validation_response_does_not_echo_resume_content():
     assert "Sensitive Candidate" not in body
     assert "secret" not in body
     assert response.json()["detail"]["code"] == "invalid_request"
+
+
+def test_render_reuses_cached_pdf_without_recompiling(monkeypatch):
+    from app.compiler import clear_pdf_cache
+
+    clear_pdf_cache()
+    calls = []
+
+    def mock_render(_document, _template_version, _presentation):
+        calls.append(True)
+        return RenderedPdf(content=b"%PDF-cached-test", page_count=1, duration_ms=10)
+
+    monkeypatch.setattr(renderer_main, "render_pdf", mock_render)
+
+    payload = _payload()
+    res1 = client.post("/render", json=payload)
+    assert res1.status_code == 200
+    assert res1.content == b"%PDF-cached-test"
+    assert len(calls) == 1
+
+    # Second identical request hits cache and does not call mock_render
+    res2 = client.post("/render", json=payload)
+    assert res2.status_code == 200
+    assert res2.content == b"%PDF-cached-test"
+    assert len(calls) == 1
+    clear_pdf_cache()

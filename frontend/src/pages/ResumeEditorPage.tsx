@@ -185,6 +185,8 @@ export default function ResumeEditorPage() {
   const editRevision = useRef(0)
   const saveRequest = useRef<symbol | null>(null)
   const downloadRequest = useRef<symbol | null>(null)
+  const renderedSignatureRef = useRef<string>('')
+  const renderedNonceRef = useRef<number>(-1)
   const [handoffError, setHandoffError] = useState<string | null>(null)
   const [handoffAttempt, setHandoffAttempt] = useState(0)
   const guestPromotion = useRef<{
@@ -435,9 +437,15 @@ export default function ResumeEditorPage() {
       setPreviewError(null)
       return
     }
+    const currentDraftSignature = signature(draft, decisions, editor.presentation)
+    const isRetry = previewNonce !== renderedNonceRef.current && previewNonce > 0
+    if (!isRetry && currentDraftSignature === renderedSignatureRef.current && previewUrl && previewStatus === 'current') {
+      return
+    }
     const controller = new AbortController()
     setPreviewStatus('updating')
     setPreviewError(null)
+    const delay = isRetry ? 0 : 900
     const timeout = window.setTimeout(() => {
       const request = guestMode
         ? previewGuestResumePdf(previewDocument, editor.presentation, controller.signal)
@@ -445,6 +453,8 @@ export default function ResumeEditorPage() {
       request
         .then((result) => {
           if (controller.signal.aborted) return
+          renderedSignatureRef.current = currentDraftSignature
+          renderedNonceRef.current = previewNonce
           const nextUrl = URL.createObjectURL(result.blob)
           setPreviewUrl(nextUrl)
           setPageCount(result.pageCount)
@@ -464,7 +474,7 @@ export default function ResumeEditorPage() {
           setPreviewError(message)
           setPreviewStatus('error')
         })
-    }, 900)
+    }, delay)
     return () => {
       window.clearTimeout(timeout)
       controller.abort()

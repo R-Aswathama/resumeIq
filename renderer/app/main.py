@@ -10,7 +10,15 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
-from app.compiler import RendererError, render_pdf
+from app.compiler import (
+    RenderedPdf,
+    RendererError,
+    clear_pdf_cache,
+    get_cached_pdf,
+    render_pdf_async,
+    store_cached_pdf,
+)
+from app.latex import build_latex
 from app.schemas import RenderRequest
 
 
@@ -19,6 +27,9 @@ app = FastAPI(title="ResumeIQ Renderer", docs_url=None, redoc_url=None, openapi_
 _compile_slot = asyncio.Semaphore(1)
 _request_id_pattern = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _max_request_bytes = 512 * 1024
+
+# Default rendering engine (can be monkeypatched by tests as sync or async)
+render_pdf = render_pdf_async
 
 
 @app.middleware("http")
@@ -49,31 +60,7 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "resumeiq-renderer", "template": "standard-v1"}
 
 
-@app.post("/render")
-async def render(payload: RenderRequest, request: Request) -> Response:
-    request_id = _safe_request_id(request.headers.get("x-request-id"))
-    try:
-        async with _compile_slot:
-            rendered = await asyncio.to_thread(
-                render_pdf,
-                payload.document,
-                payload.template_version,
-                payload.presentation,
-            )
-    except RendererError as exc:
-        logger.warning("Resume render failed request_id=%s code=%s", request_id, exc.code)
-        raise HTTPException(
-            status_code=exc.status_code,
-            detail={"code": exc.code, "message": str(exc)},
-        ) from exc
-
-    logger.info(
-        "Resume render completed request_id=%s pages=%s bytes=%s duration_ms=%s",
-        request_id,
-        rendered.page_count,
-        len(rendered.content),
-        rendered.duration_ms,
-    )
+def _build_render_response(rendered: RenderedPdf, payload: RenderRequest, request_id: str) -> Response:
     headers = {
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
@@ -86,6 +73,67 @@ async def render(payload: RenderRequest, request: Request) -> Response:
     if rendered.warning:
         headers["X-Resume-Warning"] = rendered.warning
     return Response(content=rendered.content, media_type="application/pdf", headers=headers)
+
+
+@app.post("/render")
+async def render(payload: RenderRequest, request: Request) -> Response:
+    request_id = _safe_request_id(request.headers.get("x-request-id"))
+
+    latex = None
+    # Fast path: check in-memory cache before taking the compile lock
+    try:
+        latex = build_latex(payload.document, payload.template_version, payload.presentation)
+        cached = get_cached_pdf(latex)
+        if cached is not None:
+            logger.info("Resume render cache hit request_id=%s pages=%s", request_id, cached.page_count)
+            return _build_render_response(cached, payload, request_id)
+    except Exception:
+        latex = None
+
+    if await request.is_disconnected():
+        logger.info("Client disconnected before render request_id=%s", request_id)
+        return Response(status_code=499)
+
+    try:
+        async with _compile_slot:
+            if await request.is_disconnected():
+                logger.info("Client disconnected while waiting for compile slot request_id=%s", request_id)
+                return Response(status_code=499)
+
+            if asyncio.iscoroutinefunction(render_pdf):
+                rendered = await render_pdf(
+                    payload.document,
+                    payload.template_version,
+                    payload.presentation,
+                )
+            else:
+                rendered = await asyncio.to_thread(
+                    render_pdf,
+                    payload.document,
+                    payload.template_version,
+                    payload.presentation,
+                )
+    except RendererError as exc:
+        logger.warning("Resume render failed request_id=%s code=%s", request_id, exc.code)
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+
+    if latex is not None:
+        try:
+            store_cached_pdf(latex, rendered)
+        except Exception:
+            pass
+
+    logger.info(
+        "Resume render completed request_id=%s pages=%s bytes=%s duration_ms=%s",
+        request_id,
+        rendered.page_count,
+        len(rendered.content),
+        rendered.duration_ms,
+    )
+    return _build_render_response(rendered, payload, request_id)
 
 
 def _safe_request_id(value: str | None) -> str:

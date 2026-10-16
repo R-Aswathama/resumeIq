@@ -196,3 +196,24 @@ def test_renderer_url_is_restricted_to_localhost_or_internal_container_apps():
         resume_renderer_url="https://resumeiq-renderer.internal.example.eastus.azurecontainerapps.io",
     )
     assert configured.resume_renderer_configured is True
+
+
+def test_renderer_client_cache_stores_and_reuses_rendered_pdf():
+    from app.services.renderer_client import (
+        RenderedResumePdf,
+        clear_client_pdf_cache,
+        get_cached_rendered_pdf,
+        store_cached_rendered_pdf,
+    )
+
+    clear_client_pdf_cache()
+    doc = _document()
+    assert get_cached_rendered_pdf(doc, "standard-v2", None) is None
+
+    sample = RenderedResumePdf(content=b"%PDF-sample", page_count=1, template_version="standard-v2")
+    store_cached_rendered_pdf(doc, "standard-v2", None, sample)
+
+    hit = get_cached_rendered_pdf(doc, "standard-v2", None)
+    assert hit is not None
+    assert hit.content == b"%PDF-sample"
+    clear_client_pdf_cache()

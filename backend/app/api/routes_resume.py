@@ -366,7 +366,7 @@ async def preview_guest_resume_pdf(
     _rate_limited: None = Depends(rate_limit_guest_resume_render),
 ) -> Response:
     validated = _validated_guest_render_document(payload)
-    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None))
+    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None), request=request)
     return _pdf_response(
         rendered.content,
         rendered.page_count,
@@ -385,7 +385,7 @@ async def download_guest_resume_pdf(
     _rate_limited: None = Depends(rate_limit_guest_resume_render),
 ) -> Response:
     validated = _validated_guest_render_document(payload)
-    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None))
+    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None), request=request)
     filename = resume_pdf_filename(validated.document.contact.full_name)
     ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").strip() or "TryResumeIQ Resume.pdf"
     disposition = (
@@ -687,7 +687,7 @@ async def preview_standalone_resume_pdf(
     validated = _validated_standalone_render_document(
         resume_id, payload, request, context, db
     )
-    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None))
+    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None), request=request)
     return _pdf_response(
         rendered.content,
         rendered.page_count,
@@ -711,7 +711,7 @@ async def download_standalone_resume_pdf(
     validated = _validated_standalone_render_document(
         resume_id, payload, request, context, db
     )
-    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None))
+    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None), request=request)
     filename = resume_pdf_filename(validated.document.contact.full_name)
     ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").strip() or "TryResumeIQ Resume.pdf"
     disposition = (
@@ -1035,7 +1035,7 @@ async def preview_resume_pdf(
 ) -> Response:
     rate_limit_resume_render(context.user.id)
     validated = _validated_render_document(report_id, payload, request, context, db)
-    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None))
+    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None), request=request)
     return _pdf_response(
         rendered.content,
         rendered.page_count,
@@ -1057,7 +1057,7 @@ async def download_resume_pdf(
 ) -> Response:
     rate_limit_resume_render(context.user.id)
     validated = _validated_render_document(report_id, payload, request, context, db)
-    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None))
+    rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None), request=request)
     filename = resume_pdf_filename(validated.document.contact.full_name)
     ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").strip() or "TryResumeIQ Resume.pdf"
     disposition = (
@@ -1155,7 +1155,13 @@ def _validated_standalone_render_document(
 async def _render_or_http_error(
     validated: ValidatedResumeRender,
     request_id: str | None,
+    request: Request | None = None,
 ):
+    if request is not None and await request.is_disconnected():
+        raise HTTPException(
+            status_code=499,
+            detail={"code": "client_closed", "message": "Client closed request."},
+        )
     try:
         return await render_resume_pdf(
             validated.document,
