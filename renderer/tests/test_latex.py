@@ -580,3 +580,15 @@ def test_renderer_rejects_non_http_links():
 
     with pytest.raises(ValidationError):
         StructuredResume.model_validate(payload)
+
+
+def test_flexible_section_without_title_omits_section_heading():
+    payload = _flexible_document()
+    for item in payload["section_layout"]:
+        if item["section_id"] == "summary":
+            item["title"] = ""
+    latex = build_latex(StructuredResume.model_validate(payload))
+    assert r"\section{Summary}" not in latex
+    assert r"\section{}" not in latex
+    assert payload["summary"] in latex
+

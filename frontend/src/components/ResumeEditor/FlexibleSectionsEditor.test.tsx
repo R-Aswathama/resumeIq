@@ -96,4 +96,15 @@ describe('FlexibleSectionsEditor', () => {
     expect(screen.getByLabelText('ChildHood entry 1 heading')).toBeInTheDocument()
     expect(screen.queryByLabelText('Custom entry 1 heading')).not.toBeInTheDocument()
   })
+
+  it('allows clearing a section title to hide the header and renders helpful placeholder', () => {
+    render(<Harness />)
+
+    const titleInput = screen.getByLabelText('Section title 1')
+    expect(titleInput).toHaveAttribute('placeholder', 'Summary (leave blank to hide header)')
+
+    fireEvent.change(titleInput, { target: { value: '' } })
+    expect(state().section_layout?.[0].title).toBe('')
+  })
 })
+

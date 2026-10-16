@@ -192,8 +192,6 @@ def save_resume_document(
 def _validate_saved_flexible_document(document: StructuredResume) -> None:
     if document.schema_version != "2":
         return
-    if any(not item.title.strip() for item in document.section_layout):
-        raise ResumeDocumentError("Every resume section needs a title.")
     custom_titles = {
         item.section_id: item.title
         for item in document.section_layout
@@ -201,8 +199,9 @@ def _validate_saved_flexible_document(document: StructuredResume) -> None:
     }
     for section in document.custom_sections:
         if not section.entries:
+            name = custom_titles.get(section.id, "").strip() or "the custom section"
             raise ResumeDocumentError(
-                f"Add an entry to {custom_titles.get(section.id, 'the custom section')}, or remove it."
+                f"Add an entry to {name}, or remove it."
             )
 
 

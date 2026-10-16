@@ -256,6 +256,31 @@ describe('resume draft preparation', () => {
       },
     })
   })
+
+  it('allows blank section titles for preview and submission without reverting to defaults', () => {
+    const source: StructuredResume = {
+      ...document(),
+      schema_version: '2',
+      summary: 'Experienced developer.',
+      section_layout: [
+        { section_id: 'summary', section_type: 'summary', title: '', visible: true },
+        { section_id: 'education', section_type: 'education', title: '   ', visible: true },
+        { section_id: 'experience', section_type: 'experience', title: 'Work History', visible: true },
+        { section_id: 'projects', section_type: 'projects', title: 'Projects', visible: true },
+        { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
+        { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: true },
+      ],
+    }
+
+    const preview = prepareResumeForPreview(source)
+    expect(preview?.section_layout?.[0].title).toBe('')
+    expect(preview?.section_layout?.[1].title).toBe('')
+
+    const submission = prepareResumeForSubmission(source)
+    expect(submission.issue).toBeNull()
+    expect(submission.document?.section_layout?.[0].title).toBe('')
+    expect(submission.document?.section_layout?.[1].title).toBe('')
+  })
 })
 
 describe('1-Click Apply Suggestion to Resume', () => {
