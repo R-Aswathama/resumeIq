@@ -12,6 +12,7 @@ _DYNAMIC_PAGE_PATHS = (
     (re.compile(r"^/report/[^/]+/resume$"), "/report/:id/resume"),
     (re.compile(r"^/report/[^/]+$"), "/report/:id"),
     (re.compile(r"^/resume/[^/]+$"), "/resume/:id"),
+    (re.compile(r"^/showcase/[^/]+$"), "/showcase/:token"),
     (re.compile(r"^/share/[^/]+$"), "/share/:token"),
 )
 

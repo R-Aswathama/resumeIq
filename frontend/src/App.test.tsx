@@ -52,4 +52,18 @@ describe('Public anchor navigation', () => {
     render(<MemoryRouter initialEntries={['/#analyze']}><App /></MemoryRouter>)
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
   })
+
+  it('recognizes both /showcase/:token and /share/:token routes', () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/showcase/token-abc']}>
+        <App />
+      </MemoryRouter>,
+    )
+    unmount()
+    render(
+      <MemoryRouter initialEntries={['/share/token-abc']}>
+        <App />
+      </MemoryRouter>,
+    )
+  })
 })

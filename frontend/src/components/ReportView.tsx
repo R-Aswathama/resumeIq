@@ -14,6 +14,7 @@ import SuggestionQualityNotice from './SuggestionQualityNotice'
 import AtsScoreGuide from './AtsScoreGuide'
 import { getNextImprovements, getSourceEvidence } from './reportSuggestions'
 import RecommendationEvidence, { RequirementEvidenceView } from './RecommendationEvidence'
+import { buildShowcaseUrl } from '../showcaseUrl'
 
 const RISK_TONE: Record<string, 'emerald' | 'amber' | 'rose'> = {
   low: 'emerald',
@@ -709,7 +710,7 @@ export default function ReportView({
       }
       const created = await createReportShareLink(activeReportId)
       setShareLinks((current) => [created, ...current])
-      const shareUrl = `${window.location.origin}/share/${created.token}`
+      const shareUrl = buildShowcaseUrl(created.token)
       setLatestShareUrl(shareUrl)
       await copyText(shareUrl)
     } catch (err) {

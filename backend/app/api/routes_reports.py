@@ -489,6 +489,11 @@ def _sanitize_for_shared_showcase(raw_result: dict | AnalysisResult) -> Analysis
 
 
 @router.get(
+    "/showcase/{share_token}",
+    response_model=AnalysisResponse,
+    response_model_exclude={"proposals", "structured_resume"},
+)
+@router.get(
     "/share/{share_token}",
     response_model=AnalysisResponse,
     response_model_exclude={"proposals", "structured_resume"},

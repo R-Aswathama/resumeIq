@@ -122,7 +122,7 @@ export async function getReport(id: string): Promise<AnalysisResponse> {
 
 export async function getSharedReport(token: string): Promise<AnalysisResponse> {
   try {
-    const { data } = await api.get<AnalysisResponse>(`/share/${encodeURIComponent(token)}`)
+    const { data } = await api.get<AnalysisResponse>(`/showcase/${encodeURIComponent(token)}`)
     return data
   } catch (err) {
     throw new Error(extractError(err, 'This shared report is unavailable.'))
