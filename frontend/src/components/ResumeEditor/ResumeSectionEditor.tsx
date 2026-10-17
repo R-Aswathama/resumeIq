@@ -852,10 +852,23 @@ function Entry({ title, onRemove, flexible = false, index = 0, count = 1, onMove
 }
 
 function BulletEditor({ label: bulletLabel, bullets, flexible = false, onChange }: { label: string; bullets: StructuredResumeBullet[]; flexible?: boolean; onChange: (bullets: StructuredResumeBullet[]) => void }) {
+  const isEducation = bulletLabel.toLowerCase().includes('education')
+  const placeholder = isEducation
+    ? 'Relevant coursework, academic honor, or key thesis milestone...'
+    : 'Accomplished [X] as measured by [Y], by doing [Z]...'
+  const helperText = isEducation
+    ? 'Academic achievements, coursework, honors, or thesis milestones'
+    : 'XYZ formula: Accomplished [X], measured by [Y], by doing [Z]'
+
   return (
     <div className="grid min-w-0 gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium text-content-secondary">{bulletLabel}</span>
+        <div className="flex flex-wrap items-baseline gap-2">
+          <span className="text-sm font-medium text-content-secondary">{bulletLabel}</span>
+          <span className="text-xs text-content-muted">
+            ({helperText})
+          </span>
+        </div>
         <button type="button" className="journey-btn-quiet no-underline" onClick={() => onChange([...bullets, { id: id('bullet'), text: '' }])}>
           <Plus className="h-4 w-4" aria-hidden="true" /> Add bullet
         </button>
@@ -864,15 +877,23 @@ function BulletEditor({ label: bulletLabel, bullets, flexible = false, onChange 
         <div
           key={bullet.id}
           data-bullet-id={bullet.id}
-          className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] transition-all duration-700 rounded-lg p-1"
+          className="group grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] items-start transition-all duration-300 rounded-lg p-1"
         >
-          <textarea
-            aria-label={`${bulletLabel} ${index + 1}`}
-            className="journey-input min-h-20 resize-y"
-            value={bullet.text}
-            onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))}
-          />
-          <div className="flex flex-wrap gap-1">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <span
+              data-testid="bullet-marker"
+              className="mt-3.5 flex h-2 w-2 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500 group-focus-within:bg-brand-500 dark:group-focus-within:bg-brand-400 group-focus-within:scale-125 transition-all"
+              aria-hidden="true"
+            />
+            <textarea
+              aria-label={`${bulletLabel} ${index + 1}`}
+              className="journey-input min-h-20 resize-y flex-1"
+              placeholder={placeholder}
+              value={bullet.text}
+              onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))}
+            />
+          </div>
+          <div className="flex flex-wrap gap-1 shrink-0 pt-0.5">
             {flexible && (
               <>
                 <IconButton label={`Move ${bulletLabel} ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(bullets, index, -1))}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton>

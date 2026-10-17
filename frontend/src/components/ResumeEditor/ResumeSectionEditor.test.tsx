@@ -273,3 +273,44 @@ describe('ResumeSectionEditor section heading controls', () => {
     expect(screen.getByRole('heading', { name: 'Experience' })).toBeInTheDocument()
   })
 })
+
+describe('ResumeSectionEditor bullet polish', () => {
+  it('renders visual bullet marker, helper guidance, and XYZ formula placeholder for experience bullets', () => {
+    function ExperienceHarness() {
+      const [document, setDocument] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        experience: [
+          {
+            id: 'exp-1',
+            organization: 'Acme Corp',
+            title: 'Software Engineer',
+            title_bold: false,
+            bullets: [{ id: 'b-1', text: '' }],
+          },
+        ],
+      }))
+      return <ResumeSectionEditor activeTab="experience" document={document} onChange={setDocument} flexible />
+    }
+
+    render(<ExperienceHarness />)
+
+    expect(screen.getByText('(XYZ formula: Accomplished [X], measured by [Y], by doing [Z])')).toBeInTheDocument()
+    const marker = screen.getByTestId('bullet-marker')
+    expect(marker).toBeInTheDocument()
+
+    const bulletTextarea = screen.getByLabelText('Experience bullets 1')
+    expect(bulletTextarea).toHaveAttribute('placeholder', 'Accomplished [X] as measured by [Y], by doing [Z]...')
+  })
+
+  it('renders academic placeholder for education details bullets', () => {
+    render(<Harness tab="education" />)
+
+    const addBulletButton = screen.getByRole('button', { name: /Add bullet/i })
+    fireEvent.click(addBulletButton)
+
+    const bulletTextarea = screen.getByLabelText('Education details 1')
+    expect(bulletTextarea).toHaveAttribute('placeholder', 'Relevant coursework, academic honor, or key thesis milestone...')
+    expect(screen.getByText('(Academic achievements, coursework, honors, or thesis milestones)')).toBeInTheDocument()
+  })
+})
+
