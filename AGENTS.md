@@ -45,6 +45,11 @@ Detailed skills and rules are packaged in the **`resumeiq` plugin** under [`.age
    - Update related issues with comments documenting work done and verification details.
    - Ensure the issue is closed upon task completion (e.g., `Closes #<issue>` in PR).
 
+7. **Strict PR Merging & Closure Policy**:
+   - **NEVER** merge, squash-merge, auto-merge, or close any pull request without explicit, unambiguous permission from the user for that specific PR.
+   - Always leave pull requests open after creation and test verification so the user can review diffs, test deployments, and approve.
+   - Only execute `gh pr merge` or `git merge` if the user explicitly commands it in the conversation (e.g., "merge PR #...", "go ahead and merge").
+
 ---
 
 ## Skills in the ResumeIQ Plugin

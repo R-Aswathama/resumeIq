@@ -47,3 +47,9 @@ Never report a task as complete without executing and verifying the relevant tes
 - **Check for Related Issues**: Before and after implementing a feature or bug fix, check GitHub (`gh issue list`) to identify any open issues related to the task.
 - **Update Progress**: If a matching issue exists, update it with comments or progress notes detailing the implementation, architectural decisions, and verification status.
 - **Close Upon Completion**: Always link issues in PR descriptions using GitHub closing keywords (e.g., `Closes #94`), and ensure the issue is closed once the PR is merged and work is verified.
+
+## 7. Strict PR Merging & Closure Policy
+- **Never Auto-Merge or Close PRs**: AI agents must **NEVER** merge, squash-merge, auto-merge, or close any pull request on their own initiative.
+- **Leave PRs Open for User Review**: After creating a PR (`gh pr create`) and verifying CI/test status, the PR must remain open. Present the PR link and test verification summary to the user.
+- **Explicit User Consent Required**: Merging (`gh pr merge` or `git merge`) or closing is strictly prohibited unless the user gives an explicit, unambiguous command for that specific PR (e.g., "merge PR #123" or "merge it").
+
