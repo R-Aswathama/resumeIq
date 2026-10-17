@@ -200,3 +200,72 @@ describe('ResumeSectionEditor 1-click in-editor suggestions', () => {
     expect(screen.queryByRole('button', { name: /Language requirement/i })).not.toBeInTheDocument()
   })
 })
+
+describe('ResumeSectionEditor section heading controls', () => {
+  function FlexibleHarness({ tab }: { tab: BuiltInEditorTab }) {
+    const [document, setDocument] = useState<StructuredResume>(() => ({
+      ...baseDocument(),
+      section_layout: [
+        { section_id: 'summary', section_type: 'summary', title: 'Summary', visible: true },
+        { section_id: 'experience', section_type: 'experience', title: 'Experience', visible: true },
+        { section_id: 'projects', section_type: 'projects', title: 'Projects', visible: true },
+        { section_id: 'education', section_type: 'education', title: 'Education', visible: true },
+        { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: true },
+        { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
+      ],
+    }))
+    return (
+      <>
+        <ResumeSectionEditor activeTab={tab} document={document} onChange={setDocument} flexible />
+        <pre data-testid="flexible-state">{JSON.stringify(document)}</pre>
+      </>
+    )
+  }
+
+  function getFlexibleState(): StructuredResume {
+    return JSON.parse(screen.getByTestId('flexible-state').textContent ?? '{}') as StructuredResume
+  }
+
+  it('allows hiding and restoring the summary heading directly from the summary tab', () => {
+    render(<FlexibleHarness tab="summary" />)
+
+    expect(screen.getByTestId('section-heading-control-summary')).toBeInTheDocument()
+    const headingInput = screen.getByLabelText('Section heading in PDF for Summary')
+    expect(headingInput).toHaveValue('Summary')
+
+    const hideButton = screen.getByRole('button', { name: 'Hide heading & line' })
+    fireEvent.click(hideButton)
+
+    expect(getFlexibleState().section_layout?.[0].title).toBe('')
+    expect(screen.getByText('Heading and divider line are omitted in the finished PDF.')).toBeInTheDocument()
+
+    const restoreButton = screen.getByRole('button', { name: 'Restore heading ("Summary")' })
+    fireEvent.click(restoreButton)
+
+    expect(getFlexibleState().section_layout?.[0].title).toBe('Summary')
+  })
+
+  it('allows customizing the heading text directly from the tab', () => {
+    render(<FlexibleHarness tab="summary" />)
+
+    const headingInput = screen.getByLabelText('Section heading in PDF for Summary')
+    fireEvent.change(headingInput, { target: { value: 'Executive Profile' } })
+
+    expect(getFlexibleState().section_layout?.[0].title).toBe('Executive Profile')
+  })
+
+  it('allows renaming and resetting section heading from experience tab', () => {
+    render(<FlexibleHarness tab="experience" />)
+
+    expect(screen.getByTestId('section-heading-control-experience')).toBeInTheDocument()
+    const headingInput = screen.getByLabelText('Section heading in PDF for Experience')
+    expect(headingInput).toHaveValue('Experience')
+
+    fireEvent.change(headingInput, { target: { value: 'Work History' } })
+    expect(getFlexibleState().section_layout?.[1].title).toBe('Work History')
+
+    const resetButton = screen.getByRole('button', { name: 'Reset to default ("Experience")' })
+    fireEvent.click(resetButton)
+    expect(getFlexibleState().section_layout?.[1].title).toBe('Experience')
+  })
+})

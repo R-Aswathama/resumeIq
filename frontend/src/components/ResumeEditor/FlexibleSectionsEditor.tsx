@@ -103,15 +103,40 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
             <li key={item.section_id} className="border-b border-border-theme py-4 last:border-b-0">
               <div className="grid gap-3 sm:grid-cols-[2rem_minmax(12rem,1fr)_auto] sm:items-end">
                 <span className="text-sm text-content-faint">{index + 1}</span>
-                <label>
-                  <span className="journey-label">Section title {index + 1}</span>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label htmlFor={`section-title-${index + 1}`} className="journey-label !mb-0">
+                      Section title {index + 1}
+                    </label>
+                    {item.title ? (
+                      <button
+                        type="button"
+                        onClick={() => changeLayout(index, { title: '' })}
+                        className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+                        title="Hide header and divider line in PDF"
+                      >
+                        Hide header
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => changeLayout(index, { title: defaultSectionTitle(item.section_type) })}
+                        className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+                        title="Restore default header"
+                      >
+                        Restore default
+                      </button>
+                    )}
+                  </div>
                   <input
-                    className={fieldClass}
+                    id={`section-title-${index + 1}`}
+                    aria-label={`Section title ${index + 1}`}
+                    className={`${fieldClass} mt-1`}
                     value={item.title}
                     placeholder={`${defaultSectionTitle(item.section_type)} (leave blank to hide header)`}
                     onChange={(event) => changeLayout(index, { title: event.target.value })}
                   />
-                </label>
+                </div>
                 <div className="flex flex-wrap items-center gap-1">
                   <label className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-medium text-content-secondary">
                     <input

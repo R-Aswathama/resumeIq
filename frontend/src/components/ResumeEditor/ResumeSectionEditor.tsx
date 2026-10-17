@@ -13,6 +13,7 @@ import {
   normalizeResumeUrl,
   applyBulletImprovementToResume,
   applyAdditionToResume,
+  defaultSectionTitle,
 } from './resumeDraft'
 import { getResumeSectionGuidance, normalizeEvidence } from './resumeGuidance'
 import SuggestionQualityNotice from '../SuggestionQualityNotice'
@@ -48,6 +49,103 @@ function text(value: string | null | undefined): string {
 }
 
 const fieldClass = 'journey-input'
+
+function SectionHeadingControl({
+  sectionId,
+  document,
+  onChange,
+  isSummary = false,
+}: {
+  sectionId: string
+  document: StructuredResume
+  onChange: (document: StructuredResume) => void
+  isSummary?: boolean
+}) {
+  const layoutItem = document.section_layout?.find((item) => item.section_id === sectionId)
+  if (!layoutItem) return null
+
+  const defaultTitle = defaultSectionTitle(layoutItem.section_type)
+  const isHidden = layoutItem.title.trim() === ''
+  const isCustomized = !isHidden && layoutItem.title !== defaultTitle
+
+  const handleTitleChange = (newTitle: string) => {
+    const next = copy(document)
+    const target = next.section_layout?.find((item) => item.section_id === sectionId)
+    if (target) {
+      target.title = newTitle
+    }
+    onChange(next)
+  }
+
+  return (
+    <div
+      data-testid={`section-heading-control-${sectionId}`}
+      className="rounded-xl border border-border-theme bg-surface p-3.5 shadow-sm"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label
+          htmlFor={`section-heading-input-${sectionId}`}
+          className="text-xs font-semibold uppercase tracking-wider text-content-secondary"
+        >
+          Section heading in PDF
+        </label>
+        <div className="flex items-center gap-2">
+          {isHidden ? (
+            <button
+              type="button"
+              onClick={() => handleTitleChange(defaultTitle)}
+              className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+            >
+              Restore heading ("{defaultTitle}")
+            </button>
+          ) : isSummary ? (
+            <button
+              type="button"
+              onClick={() => handleTitleChange('')}
+              className="text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+            >
+              Hide heading & line
+            </button>
+          ) : isCustomized ? (
+            <button
+              type="button"
+              onClick={() => handleTitleChange(defaultTitle)}
+              className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+            >
+              Reset to default ("{defaultTitle}")
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleTitleChange('')}
+              className="text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+            >
+              Hide heading
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="mt-1.5 flex items-center gap-2">
+        <input
+          id={`section-heading-input-${sectionId}`}
+          aria-label={`Section heading in PDF for ${defaultTitle}`}
+          type="text"
+          className="journey-input !py-1.5 text-sm"
+          value={layoutItem.title}
+          placeholder={`${defaultTitle} (leave blank to hide header and line)`}
+          onChange={(event) => handleTitleChange(event.target.value)}
+        />
+      </div>
+      <p className="mt-1 text-xs text-content-secondary">
+        {isHidden
+          ? 'Heading and divider line are omitted in the finished PDF.'
+          : isSummary
+            ? 'Shown as a section header with divider line. Click "Hide heading & line" or leave blank to blend into the top of the resume without a header line.'
+            : 'Appears as the section title and dividing line in the PDF. You can rename it or leave it blank to omit the header.'}
+      </p>
+    </div>
+  )
+}
 
 export default function ResumeSectionEditor({
   activeTab,
@@ -169,6 +267,14 @@ export default function ResumeSectionEditor({
     return (
       <div className="grid gap-4" data-section="summary">
         {suggestionPanel}
+        {flexible && document.section_layout && (
+          <SectionHeadingControl
+            sectionId="summary"
+            document={document}
+            onChange={onChange}
+            isSummary
+          />
+        )}
         <label>
           <span className="journey-label">Professional summary</span>
           <textarea
@@ -188,6 +294,13 @@ export default function ResumeSectionEditor({
     return (
       <div className="grid gap-4">
         {suggestionPanel}
+        {flexible && document.section_layout && (
+          <SectionHeadingControl
+            sectionId="experience"
+            document={document}
+            onChange={onChange}
+          />
+        )}
         <Entries title="Experience" addLabel="Add experience" onAdd={() => {
           const next = copy(document)
           next.experience.push({ id: id('experience'), organization: '', title: '', title_bold: false, bullets: [] })
@@ -245,6 +358,13 @@ export default function ResumeSectionEditor({
     return (
       <div className="grid gap-4">
         {suggestionPanel}
+        {flexible && document.section_layout && (
+          <SectionHeadingControl
+            sectionId="education"
+            document={document}
+            onChange={onChange}
+          />
+        )}
         <Entries title="Education" addLabel="Add education" onAdd={() => {
         const next = copy(document)
         next.education.push({ id: id('education'), institution: '', credential: '', details: [] })
@@ -306,6 +426,13 @@ export default function ResumeSectionEditor({
     return (
       <div className="grid gap-4">
         {suggestionPanel}
+        {flexible && document.section_layout && (
+          <SectionHeadingControl
+            sectionId="projects"
+            document={document}
+            onChange={onChange}
+          />
+        )}
         <Entries title="Projects" addLabel="Add project" onAdd={() => {
         const next = copy(document)
         next.projects.push({ id: id('project'), name: '', summary: null, links: [], technologies: [], bullets: [] })
@@ -383,6 +510,13 @@ export default function ResumeSectionEditor({
     return (
       <div className="grid gap-4" data-section="achievements">
         {suggestionPanel}
+        {flexible && document.section_layout && (
+          <SectionHeadingControl
+            sectionId="achievements"
+            document={document}
+            onChange={onChange}
+          />
+        )}
         <Entries title="Achievements" addLabel="Add achievement" onAdd={() => {
         const next = copy(document); next.achievements.push({ id: id('achievement'), text: '' }); onChange(next)
       }}>
@@ -410,6 +544,13 @@ export default function ResumeSectionEditor({
   return (
     <div className="grid gap-4" data-section="skills">
       {suggestionPanel}
+      {flexible && document.section_layout && (
+        <SectionHeadingControl
+          sectionId="skills"
+          document={document}
+          onChange={onChange}
+        />
+      )}
       <Entries title="Skills" addLabel="Add skill group" onAdd={() => {
         const next = copy(document); next.skills.push({ id: id('skill-group'), label: '', skills: [] }); onChange(next)
       }}>
