@@ -177,5 +177,15 @@ def test_render_reuses_cached_pdf_without_recompiling(monkeypatch):
     res2 = client.post("/render", json=payload)
     assert res2.status_code == 200
     assert res2.content == b"%PDF-cached-test"
+    assert "etag" in res2.headers
     assert len(calls) == 1
+
+    # Third request with matching If-None-Match returns 304 Not Modified
+    etag = res2.headers["etag"]
+    res3 = client.post("/render", json=payload, headers={"If-None-Match": etag})
+    assert res3.status_code == 304
+    assert res3.content == b""
+    assert res3.headers["etag"] == etag
+    assert len(calls) == 1
+
     clear_pdf_cache()

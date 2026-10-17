@@ -41,7 +41,11 @@ from app.schemas.resume import (
 from app.ai import AnalysisInput, get_provider
 from app.services.analysis_service import run_analysis, run_cover_letter, run_review
 from app.services.jd_parser import JobDescriptionError, get_jd_text
-from app.services.renderer_client import RendererClientError, render_resume_pdf
+from app.services.renderer_client import (
+    RendererClientError,
+    compute_cache_key,
+    render_resume_pdf,
+)
 from app.services.ratelimit import rate_limit_analyze, rate_limit_guest_resume_render, rate_limit_resume_render
 from app.services.resume_document_service import (
     ResumeDocumentConflictError,
@@ -367,14 +371,7 @@ async def preview_guest_resume_pdf(
 ) -> Response:
     validated = _validated_guest_render_document(payload)
     rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None), request=request)
-    return _pdf_response(
-        rendered.content,
-        rendered.page_count,
-        rendered.warning,
-        template_version=rendered.template_version,
-        template_id=None,
-        disposition="inline",
-    )
+    return _preview_pdf_response(rendered, validated, request)
 
 
 @router.post("/guest-resumes/pdf", response_class=Response)
@@ -403,6 +400,7 @@ async def download_guest_resume_pdf(
         template_version=rendered.template_version,
         template_id=None,
         disposition=disposition,
+        etag=rendered.etag,
     )
 
 
@@ -688,14 +686,7 @@ async def preview_standalone_resume_pdf(
         resume_id, payload, request, context, db
     )
     rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None), request=request)
-    return _pdf_response(
-        rendered.content,
-        rendered.page_count,
-        rendered.warning,
-        template_version=rendered.template_version,
-        template_id=(rendered.presentation.template_id if rendered.presentation else None),
-        disposition="inline",
-    )
+    return _preview_pdf_response(rendered, validated, request)
 
 
 @router.post("/resumes/{resume_id}/pdf", response_class=Response)
@@ -729,6 +720,7 @@ async def download_standalone_resume_pdf(
         template_version=rendered.template_version,
         template_id=(rendered.presentation.template_id if rendered.presentation else None),
         disposition=disposition,
+        etag=rendered.etag,
     )
 
 
@@ -1036,14 +1028,7 @@ async def preview_resume_pdf(
     rate_limit_resume_render(context.user.id)
     validated = _validated_render_document(report_id, payload, request, context, db)
     rendered = await _render_or_http_error(validated, getattr(request.state, "request_id", None), request=request)
-    return _pdf_response(
-        rendered.content,
-        rendered.page_count,
-        rendered.warning,
-        template_version=rendered.template_version,
-        template_id=(rendered.presentation.template_id if rendered.presentation else None),
-        disposition="inline",
-    )
+    return _preview_pdf_response(rendered, validated, request)
 
 
 @router.post("/reports/{report_id}/resume/pdf", response_class=Response)
@@ -1071,6 +1056,7 @@ async def download_resume_pdf(
         template_version=rendered.template_version,
         template_id=(rendered.presentation.template_id if rendered.presentation else None),
         disposition=disposition,
+        etag=rendered.etag,
     )
 
 
@@ -1176,6 +1162,42 @@ async def _render_or_http_error(
         ) from exc
 
 
+def _preview_pdf_response(
+    rendered: RenderedResumePdf,
+    validated: ValidatedResumeRender,
+    request: Request,
+) -> Response:
+    etag = rendered.etag or compute_cache_key(validated.document, validated.template_version, validated.presentation)
+    client_etag = request.headers.get("if-none-match")
+    if client_etag:
+        normalized_client = client_etag.strip()
+        weak_etag = f'W/"{etag}"'
+        strong_etag = f'"{etag}"'
+        if normalized_client in {weak_etag, strong_etag, etag}:
+            headers = {
+                "Cache-Control": "no-store",
+                "ETag": weak_etag,
+                "X-Content-Type-Options": "nosniff",
+                "X-Resume-Page-Count": str(rendered.page_count),
+                "X-Resume-Template-Version": rendered.template_version,
+            }
+            if rendered.presentation is not None:
+                headers["X-Resume-Template-ID"] = rendered.presentation.template_id
+            if rendered.warning:
+                headers["X-Resume-Warning"] = rendered.warning
+            return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+
+    return _pdf_response(
+        rendered.content,
+        rendered.page_count,
+        rendered.warning,
+        template_version=rendered.template_version,
+        template_id=(rendered.presentation.template_id if rendered.presentation else None),
+        disposition="inline",
+        etag=etag,
+    )
+
+
 def _pdf_response(
     content: bytes,
     page_count: int,
@@ -1184,6 +1206,7 @@ def _pdf_response(
     template_version: ResumeTemplateVersion,
     template_id: str | None,
     disposition: str,
+    etag: str | None = None,
 ) -> Response:
     headers = {
         "Cache-Control": "no-store",
@@ -1196,4 +1219,6 @@ def _pdf_response(
         headers["X-Resume-Template-ID"] = template_id
     if warning:
         headers["X-Resume-Warning"] = warning
+    if etag:
+        headers["ETag"] = f'W/"{etag}"'
     return Response(content=content, media_type="application/pdf", headers=headers)

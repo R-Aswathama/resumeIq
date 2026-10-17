@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import re
 import uuid
@@ -61,12 +62,14 @@ def health() -> dict[str, str]:
 
 
 def _build_render_response(rendered: RenderedPdf, payload: RenderRequest, request_id: str) -> Response:
+    etag = hashlib.sha256(rendered.content).hexdigest()
     headers = {
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
         "X-Resume-Page-Count": str(rendered.page_count),
         "X-Resume-Template-Version": payload.template_version,
         "X-Request-ID": request_id,
+        "ETag": f'W/"{etag}"',
     }
     if payload.presentation is not None:
         headers["X-Resume-Template-ID"] = payload.presentation.template_id
@@ -86,6 +89,22 @@ async def render(payload: RenderRequest, request: Request) -> Response:
         cached = get_cached_pdf(latex)
         if cached is not None:
             logger.info("Resume render cache hit request_id=%s pages=%s", request_id, cached.page_count)
+            client_etag = request.headers.get("if-none-match")
+            etag = hashlib.sha256(cached.content).hexdigest()
+            if client_etag and client_etag.strip() in {f'W/"{etag}"', f'"{etag}"', etag}:
+                headers = {
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "X-Resume-Page-Count": str(cached.page_count),
+                    "X-Resume-Template-Version": payload.template_version,
+                    "X-Request-ID": request_id,
+                    "ETag": f'W/"{etag}"',
+                }
+                if payload.presentation is not None:
+                    headers["X-Resume-Template-ID"] = payload.presentation.template_id
+                if cached.warning:
+                    headers["X-Resume-Warning"] = cached.warning
+                return Response(status_code=304, headers=headers)
             return _build_render_response(cached, payload, request_id)
     except Exception:
         latex = None

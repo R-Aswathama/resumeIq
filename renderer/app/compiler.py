@@ -26,8 +26,10 @@ MAX_PAGES = 2
 DEFAULT_TIMEOUT_SECONDS = 35
 
 _CACHE_LOCK = threading.Lock()
-_PDF_CACHE: OrderedDict[str, RenderedPdf] = OrderedDict()
-_CACHE_MAX_SIZE = 64
+# key -> (timestamp, RenderedPdf)
+_PDF_CACHE: OrderedDict[str, tuple[float, RenderedPdf]] = OrderedDict()
+_CACHE_MAX_SIZE = 128
+_CACHE_TTL_SECONDS = 1800  # 30 minutes
 
 
 class RendererError(RuntimeError):
@@ -50,18 +52,22 @@ class RenderedPdf:
 
 def get_cached_pdf(latex: str) -> RenderedPdf | None:
     cache_key = hashlib.sha256(latex.encode("utf-8")).hexdigest()
+    now = time.monotonic()
     with _CACHE_LOCK:
         if cache_key in _PDF_CACHE:
-            _PDF_CACHE.move_to_end(cache_key)
-            hit = _PDF_CACHE[cache_key]
-            return RenderedPdf(content=hit.content, page_count=hit.page_count, duration_ms=0)
+            ts, hit = _PDF_CACHE[cache_key]
+            if now - ts <= _CACHE_TTL_SECONDS:
+                _PDF_CACHE.move_to_end(cache_key)
+                return RenderedPdf(content=hit.content, page_count=hit.page_count, duration_ms=0)
+            del _PDF_CACHE[cache_key]
     return None
 
 
 def store_cached_pdf(latex: str, rendered: RenderedPdf) -> None:
     cache_key = hashlib.sha256(latex.encode("utf-8")).hexdigest()
+    now = time.monotonic()
     with _CACHE_LOCK:
-        _PDF_CACHE[cache_key] = rendered
+        _PDF_CACHE[cache_key] = (now, rendered)
         _PDF_CACHE.move_to_end(cache_key)
         while len(_PDF_CACHE) > _CACHE_MAX_SIZE:
             _PDF_CACHE.popitem(last=False)

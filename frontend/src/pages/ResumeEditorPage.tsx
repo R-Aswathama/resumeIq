@@ -194,6 +194,7 @@ export default function ResumeEditorPage() {
   const downloadRequest = useRef<symbol | null>(null)
   const renderedSignatureRef = useRef<string>('')
   const renderedNonceRef = useRef<number>(-1)
+  const lastEtagRef = useRef<string | null>(null)
   const [handoffError, setHandoffError] = useState<string | null>(null)
   const [handoffAttempt, setHandoffAttempt] = useState(0)
   const guestPromotion = useRef<{
@@ -232,6 +233,7 @@ export default function ResumeEditorPage() {
     setSaveStatus('idle')
     setDownloading(false)
     setDownloaded(null)
+    lastEtagRef.current = null
     const loadDocument = standalone ? getManualResume : getResumeDocument
     loadDocument(id)
       .then((loaded) => {
@@ -452,18 +454,31 @@ export default function ResumeEditorPage() {
     const controller = new AbortController()
     setPreviewStatus('updating')
     setPreviewError(null)
-    const delay = isRetry ? 0 : 900
+    const delay = isRetry ? 0 : 750
     const timeout = window.setTimeout(() => {
+      const etag = lastEtagRef.current
       const request = guestMode
-        ? previewGuestResumePdf(previewDocument, editor.presentation, controller.signal)
-        : (standalone ? previewManualResumePdf : previewResumePdf)(id as string, previewDocument, decisions, editor.presentation, controller.signal)
+        ? previewGuestResumePdf(previewDocument, editor.presentation, controller.signal, ...(etag ? [etag] : []))
+        : (standalone ? previewManualResumePdf : previewResumePdf)(
+            id as string,
+            previewDocument,
+            decisions,
+            editor.presentation,
+            controller.signal,
+            ...(etag ? [etag] : []),
+          )
       request
         .then((result) => {
           if (controller.signal.aborted) return
           renderedSignatureRef.current = currentDraftSignature
           renderedNonceRef.current = previewNonce
-          const nextUrl = URL.createObjectURL(result.blob)
-          setPreviewUrl(nextUrl)
+          if (result.etag) {
+            lastEtagRef.current = result.etag
+          }
+          if (!result.notModified && result.blob) {
+            const nextUrl = URL.createObjectURL(result.blob)
+            setPreviewUrl(nextUrl)
+          }
           setPageCount(result.pageCount)
           setPreviewWarning(result.warning ?? null)
           setPreviewStatus('current')
@@ -871,6 +886,9 @@ export default function ResumeEditorPage() {
         ? await downloadGuestResumePdf(prepared.document, editor?.presentation)
         : await (standalone ? downloadManualResumePdf : downloadResumePdf)(id as string, prepared.document, decisions, editor?.presentation)
       if (downloadRequest.current !== request) return
+      if (!result.blob) {
+        throw new Error('PDF download payload was empty.')
+      }
       const url = URL.createObjectURL(result.blob)
       const anchor = document.createElement('a')
       anchor.href = url
