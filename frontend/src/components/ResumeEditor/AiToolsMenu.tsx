@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Briefcase,
   CheckCircle2,
   ChevronDown,
   FileSearch,
@@ -14,7 +13,6 @@ import {
 export interface AiToolsMenuProps {
   onOpenTailoring: () => void
   onOpenReview: () => void
-  onOpenCareerVault: () => void
   onOpenVaultUpgrade: () => void
   onOpenCoverLetter: () => void
   guidanceActive?: boolean
@@ -26,7 +24,6 @@ export interface AiToolsMenuProps {
 export default function AiToolsMenu({
   onOpenTailoring,
   onOpenReview,
-  onOpenCareerVault,
   onOpenVaultUpgrade,
   onOpenCoverLetter,
   guidanceActive = false,
@@ -95,13 +92,6 @@ export default function AiToolsMenu({
       description: 'Draft or edit a tailored application letter matching this resume',
       badge: hasSavedCoverLetter ? 'Saved' : undefined,
       onClick: () => handleAction(onOpenCoverLetter),
-    },
-    {
-      id: 'career-vault',
-      icon: Briefcase,
-      title: 'Career Vault',
-      description: 'Manage your master inventory of accomplishments, projects, and notes',
-      onClick: () => handleAction(onOpenCareerVault),
     },
   ]
 

@@ -540,9 +540,9 @@ describe('ResumeEditorPage', () => {
     const aiToolsBtn = within(tools).getByRole('button', { name: /AI Tools/i })
     fireEvent.click(aiToolsBtn)
 
-    const vaultItem = screen.getByRole('menuitem', { name: /Career Vault/i })
-    fireEvent.click(vaultItem)
-    expect(await screen.findByRole('heading', { name: /Career Vault/i })).toBeInTheDocument()
+    const reviewItem = screen.getByRole('menuitem', { name: /Review my resume/i })
+    fireEvent.click(reviewItem)
+    expect(await screen.findByRole('heading', { name: 'Review my resume' })).toBeInTheDocument()
   })
 
   it('saves drafts and allows PDF download without confirmation', async () => {

@@ -6,7 +6,6 @@ describe('AiToolsMenu', () => {
   const defaultProps = {
     onOpenTailoring: vi.fn(),
     onOpenReview: vi.fn(),
-    onOpenCareerVault: vi.fn(),
     onOpenVaultUpgrade: vi.fn(),
     onOpenCoverLetter: vi.fn(),
   }
@@ -25,7 +24,7 @@ describe('AiToolsMenu', () => {
     expect(screen.getByRole('menuitem', { name: /Review my resume/i })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /Upgrade with Vault/i })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /Cover letter generator/i })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /Career Vault/i })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /Career Vault/i })).not.toBeInTheDocument()
   })
 
   it('triggers item callbacks and closes menu on selection', () => {

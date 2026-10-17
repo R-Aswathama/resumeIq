@@ -1179,7 +1179,6 @@ export default function ResumeEditorPage() {
             <AiToolsMenu
               onOpenTailoring={() => requireAuthForAction('analyze', () => setTailoringOpen(true))}
               onOpenReview={() => requireAuthForAction('review', () => { setReviewOpen(true); if (!review) void reviewResume() })}
-              onOpenCareerVault={() => requireAuthForAction('career-vault', () => setCareerVaultOpen(true))}
               onOpenVaultUpgrade={() => requireAuthForAction('upgrade-vault', () => setVaultUpgradeOpen(true))}
               onOpenCoverLetter={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))}
               guidanceActive={Boolean(guidance)}
