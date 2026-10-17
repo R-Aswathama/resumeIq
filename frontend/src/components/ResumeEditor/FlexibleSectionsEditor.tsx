@@ -11,6 +11,8 @@ import type {
 interface FlexibleSectionsEditorProps {
   document: StructuredResume
   onChange: (document: StructuredResume) => void
+  onSelectTab?: (tab: string) => void
+  onAddCustomSection?: () => void
 }
 
 const fieldClass = 'journey-input'
@@ -28,7 +30,12 @@ function text(value: string | null | undefined): string {
   return value ?? ''
 }
 
-export default function FlexibleSectionsEditor({ document, onChange }: FlexibleSectionsEditorProps) {
+export default function FlexibleSectionsEditor({
+  document,
+  onChange,
+  onSelectTab,
+  onAddCustomSection,
+}: FlexibleSectionsEditorProps) {
   const layout = document.section_layout ?? []
 
   function changeLayout(index: number, updates: Partial<StructuredResumeSectionLayout>) {
@@ -47,6 +54,10 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
   }
 
   function addCustomSection() {
+    if (onAddCustomSection) {
+      onAddCustomSection()
+      return
+    }
     const sectionId = id('custom')
     const next = copy(document)
     next.custom_sections = [
@@ -63,6 +74,7 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
       },
     ]
     onChange(next)
+    onSelectTab?.(sectionId)
   }
 
   function removeCustomSection(sectionId: string) {
@@ -138,6 +150,16 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
+                  {customSection && onSelectTab && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectTab(item.section_id)}
+                      className="journey-btn-quiet text-xs font-semibold px-2.5 h-11 inline-flex items-center gap-1"
+                      title="Edit entries in dedicated tab"
+                    >
+                      Edit content →
+                    </button>
+                  )}
                   <label className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-medium text-content-secondary">
                     <input
                       type="checkbox"
@@ -189,7 +211,7 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
   )
 }
 
-function CustomEntries({ entries, sectionTitle, onChange }: { entries: StructuredResumeCustomEntry[]; sectionTitle: string; onChange: (entries: StructuredResumeCustomEntry[]) => void }) {
+export function CustomEntries({ entries, sectionTitle, onChange }: { entries: StructuredResumeCustomEntry[]; sectionTitle: string; onChange: (entries: StructuredResumeCustomEntry[]) => void }) {
   const entryLabel = sectionTitle.trim() || 'Custom'
 
   function update(index: number, updates: Partial<StructuredResumeCustomEntry>) {

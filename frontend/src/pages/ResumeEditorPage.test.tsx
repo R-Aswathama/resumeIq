@@ -924,7 +924,7 @@ describe('ResumeEditorPage', () => {
     fireEvent.change(screen.getByLabelText('Section title 1'), { target: { value: 'Profile' } })
     fireEvent.click(screen.getByRole('button', { name: 'Move Profile later' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add custom section' }))
-    fireEvent.change(screen.getByLabelText('Section title 7'), { target: { value: 'Certifications' } })
+    fireEvent.change(screen.getByLabelText('Section heading in PDF'), { target: { value: 'Certifications' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add entry' }))
     fireEvent.change(screen.getByLabelText('Certifications entry 1 heading'), {
       target: { value: 'Cloud Developer Certification' },
@@ -1675,5 +1675,56 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
       expect(mocks.saveResumeDocument).toHaveBeenCalled()
       expect(window.sessionStorage.getItem('resumeEditor_appliedDraft')).toBeNull()
     })
+  })
+
+  it('manages custom sections through top-level navigation tabs and supports jump from sections list', async () => {
+    const resume = flexibleDocument()
+    const loaded = editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    })
+    mocks.getManualResume.mockResolvedValue(loaded)
+    auth.status.flexible_resume_builder_available = true
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByRole('button', { name: 'Sections' })).toBeInTheDocument()
+
+    // 1. Click "+ Add section" in top tabs navigation
+    fireEvent.click(screen.getByRole('button', { name: 'Add section' }))
+
+    // Active tab switches immediately to the new custom section
+    expect(screen.getByLabelText('Section heading in PDF')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Custom section' })).toHaveAttribute('aria-current', 'step')
+
+    // 2. Rename heading in PDF -> tab updates in real-time
+    fireEvent.change(screen.getByLabelText('Section heading in PDF'), {
+      target: { value: 'Speaking Engagements' },
+    })
+    expect(screen.getByRole('button', { name: 'Speaking Engagements' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Speaking Engagements' })).toHaveAttribute('aria-current', 'step')
+
+    // 3. Navigate to Sections tab
+    fireEvent.click(screen.getByRole('button', { name: 'Sections' }))
+    expect(screen.getByRole('button', { name: 'Sections' })).toHaveAttribute('aria-current', 'step')
+
+    // Sections list shows Speaking Engagements with "Edit content →" button
+    const editContentBtn = screen.getByRole('button', { name: 'Edit content →' })
+    expect(editContentBtn).toBeInTheDocument()
+    fireEvent.click(editContentBtn)
+
+    // Jumps back to the custom section tab
+    expect(screen.getByRole('button', { name: 'Speaking Engagements' })).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByLabelText('Section heading in PDF')).toHaveValue('Speaking Engagements')
+
+    // 4. Delete section from within its editor tab
+    fireEvent.click(screen.getByRole('button', { name: /Delete section/i }))
+
+    // Tab is removed from top nav, navigated back to Sections
+    expect(screen.queryByRole('button', { name: 'Speaking Engagements' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sections' })).toHaveAttribute('aria-current', 'step')
   })
 })

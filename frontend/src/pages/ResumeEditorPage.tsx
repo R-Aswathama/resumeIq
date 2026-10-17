@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Plus, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -34,6 +34,7 @@ import CoverLetterModal from '../components/ResumeEditor/CoverLetterModal'
 import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import VaultUpgradeModal from '../components/ResumeEditor/VaultUpgradeModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
+import CustomSectionEditor from '../components/ResumeEditor/CustomSectionEditor'
 import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
@@ -43,6 +44,7 @@ import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/typ
 import { safeLocalFilename } from '../components/ResumeEditor/editorUtils'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import {
+  defaultSectionTitle,
   prepareResumeForPreview,
   prepareResumeForSubmission,
   synchronizeResumeSectionOrder,
@@ -70,7 +72,7 @@ const BASE_TABS: Array<{ id: BuiltInEditorTab; label: string }> = [
   { id: 'summary', label: 'Summary' },
 ]
 
-const SECTION_GUIDANCE: Record<EditorTab, { description: string; example: string }> = {
+const SECTION_GUIDANCE: Record<BuiltInEditorTab | 'sections', { description: string; example: string }> = {
   contact: {
     description: 'Add the details a recruiter can use to identify and contact you. A city or region is enough; do not include a full street address.',
     example: 'Use a professional email and include one or two relevant links, such as LinkedIn, GitHub, or a portfolio.',
@@ -103,6 +105,11 @@ const SECTION_GUIDANCE: Record<EditorTab, { description: string; example: string
     description: 'Control the structure of the finished PDF without deleting hidden content. Add custom sections for certifications, leadership, volunteering, research, publications, coursework, languages, or other relevant evidence.',
     example: 'Use familiar, specific section names. Keep the strongest evidence near the top and hide sections that do not help this version of the resume.',
   },
+}
+
+const CUSTOM_SECTION_GUIDANCE = {
+  description: 'Add custom categories such as Certifications, Leadership, Volunteering, Publications, or Speaking Engagements with dates, descriptions, and bullet points.',
+  example: 'Use the section heading field to customize how this category appears in the PDF, or hide the heading if desired.',
 }
 
 export default function ResumeEditorPage() {
@@ -500,9 +507,23 @@ export default function ResumeEditorPage() {
     && templateGalleryEnabled
     && editor?.presentation,
   )
+  const customTabs = flexibleControlsEnabled && draft?.custom_sections
+    ? draft.custom_sections.map((section) => {
+        const layoutItem = draft.section_layout?.find((item) => item.section_id === section.id)
+        const label = layoutItem?.title?.trim() || defaultSectionTitle('custom')
+        return {
+          id: section.id,
+          label,
+        }
+      })
+    : []
   const tabs = flexibleControlsEnabled
-    ? [...BASE_TABS, { id: 'sections' as const, label: 'Sections' }]
+    ? [...BASE_TABS, ...customTabs, { id: 'sections' as const, label: 'Sections' }]
     : BASE_TABS
+  const isCustomSection = Boolean(draft?.custom_sections?.some((section) => section.id === activeTab))
+  const activeGuidance = (activeTab in SECTION_GUIDANCE)
+    ? SECTION_GUIDANCE[activeTab as BuiltInEditorTab | 'sections']
+    : CUSTOM_SECTION_GUIDANCE
   const sectionSuggestionCounts = draft && (guidance || review)
     ? Object.fromEntries(
         BASE_TABS.map((tab) => [tab.id, getResumeSectionGuidance(guidance, draft, tab.id, review).count]),
@@ -514,7 +535,7 @@ export default function ResumeEditorPage() {
         return count > 0 ? [{ ...tab, count }] : []
       })
     : []
-  const activeTabIndex = tabs.findIndex((tab) => tab.id === activeTab)
+  const activeTabIndex = Math.max(0, tabs.findIndex((tab) => tab.id === activeTab))
   const previousTab = activeTabIndex > 0 ? tabs[activeTabIndex - 1] : null
   const nextTab = activeTabIndex < tabs.length - 1 ? tabs[activeTabIndex + 1] : null
   const saveMessage = guestMode || !user
@@ -958,6 +979,43 @@ export default function ResumeEditorPage() {
     setFocusTarget('edit')
   }
 
+  function addCustomSection() {
+    if (!draft) return
+    const next = structuredClone(draft)
+    const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+    const sectionId = `custom-${suffix}`
+
+    next.custom_sections = [
+      ...(next.custom_sections ?? []),
+      {
+        id: sectionId,
+        entries: [],
+      },
+    ]
+    next.section_layout = [
+      ...(next.section_layout ?? []),
+      {
+        section_id: sectionId,
+        section_type: 'custom',
+        title: defaultSectionTitle('custom'),
+        visible: true,
+      },
+    ]
+    changeDraft(next)
+    selectSection(sectionId)
+  }
+
+  function deleteCustomSection(sectionId: string) {
+    if (!draft) return
+    const next = structuredClone(draft)
+    next.custom_sections = (next.custom_sections ?? []).filter((item) => item.id !== sectionId)
+    next.section_layout = (next.section_layout ?? []).filter((item) => item.section_id !== sectionId)
+    changeDraft(next)
+    if (activeTab === sectionId) {
+      selectSection('sections')
+    }
+  }
+
   function reviewPreview() {
     setMobileView('preview')
     setFocusTarget('preview')
@@ -1348,7 +1406,9 @@ export default function ResumeEditorPage() {
             </div>
             <nav className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-border-theme bg-surface p-1 shadow-sm" aria-label="Resume sections">
               {tabs.map((tab) => {
-                const suggestionCount = tab.id === 'sections' ? 0 : sectionSuggestionCounts[tab.id] ?? 0
+                const suggestionCount = (tab.id in sectionSuggestionCounts)
+                  ? sectionSuggestionCounts[tab.id as BuiltInEditorTab] ?? 0
+                  : 0
                 return (
                   <button
                     key={tab.id}
@@ -1366,21 +1426,44 @@ export default function ResumeEditorPage() {
                   </button>
                 )
               })}
+              {flexibleControlsEnabled && (
+                <button
+                  type="button"
+                  onClick={addCustomSection}
+                  className="journey-tab inline-flex items-center gap-1 text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium whitespace-nowrap cursor-pointer shrink-0"
+                  title="Add a new custom section"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Add section</span>
+                </button>
+              )}
             </nav>
           </div>
           <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid min-w-0 scroll-mt-24 gap-6">
             <div className="border-b border-border-theme pb-5">
-              <p className="journey-copy">{SECTION_GUIDANCE[activeTab].description}</p>
+              <p className="journey-copy">{activeGuidance.description}</p>
               <details className="mt-3 text-sm">
                 <summary className="journey-btn-quiet -ml-2 cursor-pointer">What should I include?</summary>
-                <p className="journey-copy mt-2">{SECTION_GUIDANCE[activeTab].example}</p>
+                <p className="journey-copy mt-2">{activeGuidance.example}</p>
               </details>
             </div>
             {activeTab === 'sections' ? (
-              <FlexibleSectionsEditor document={draft} onChange={changeDraft} />
+              <FlexibleSectionsEditor
+                document={draft}
+                onChange={changeDraft}
+                onSelectTab={selectSection}
+                onAddCustomSection={addCustomSection}
+              />
+            ) : isCustomSection ? (
+              <CustomSectionEditor
+                sectionId={activeTab}
+                document={draft}
+                onChange={changeDraft}
+                onDelete={deleteCustomSection}
+              />
             ) : (
               <ResumeSectionEditor
-                activeTab={activeTab}
+                activeTab={activeTab as BuiltInEditorTab}
                 document={draft}
                 onChange={changeDraft}
                 guidance={guidance}
