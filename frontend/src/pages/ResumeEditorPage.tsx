@@ -96,8 +96,8 @@ const SECTION_GUIDANCE: Record<EditorTab, { description: string; example: string
     example: 'Name the achievement, issuing organization, and year. Add an evidence link when one is publicly available.',
   },
   summary: {
-    description: 'Write this last, after the evidence sections are complete. Keep it to two or three specific sentences, or skip it when it would only repeat the page.',
-    example: 'State your current level, target area, and strongest relevant evidence. Avoid generic objectives and unsupported claims.',
+    description: 'Write this last, after the evidence sections are complete. Keep it to two or three specific sentences, or skip it when it would only repeat the page. You can hide the heading and line to blend it seamlessly into the top of the resume.',
+    example: 'State your current level, target area, and strongest relevant evidence. Use "Hide heading & line" if you prefer an untitled executive introduction.',
   },
   sections: {
     description: 'Control the structure of the finished PDF without deleting hidden content. Add custom sections for certifications, leadership, volunteering, research, publications, coursework, languages, or other relevant evidence.',

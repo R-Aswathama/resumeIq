@@ -106,5 +106,18 @@ describe('FlexibleSectionsEditor', () => {
     fireEvent.change(titleInput, { target: { value: '' } })
     expect(state().section_layout?.[0].title).toBe('')
   })
+
+  it('toggles section heading omission via Hide header and Restore default buttons', () => {
+    render(<Harness />)
+
+    const hideButtons = screen.getAllByRole('button', { name: 'Hide header' })
+    fireEvent.click(hideButtons[0]) // hide summary
+
+    expect(state().section_layout?.[0].title).toBe('')
+    expect(screen.getByRole('button', { name: 'Restore default' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore default' }))
+    expect(state().section_layout?.[0].title).toBe('Summary')
+  })
 })
 
