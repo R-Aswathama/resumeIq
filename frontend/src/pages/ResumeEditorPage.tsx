@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Plus, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Plus, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -36,6 +36,7 @@ import VaultUpgradeModal from '../components/ResumeEditor/VaultUpgradeModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import CustomSectionEditor from '../components/ResumeEditor/CustomSectionEditor'
 import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
+import AiToolsMenu from '../components/ResumeEditor/AiToolsMenu'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor, { type HighlightTarget } from '../components/ResumeEditor/ResumeSectionEditor'
@@ -1152,8 +1153,8 @@ export default function ResumeEditorPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-slate-100/70 dark:bg-slate-800/70 p-1.5 sm:px-3 sm:py-2">
-          <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">Resume tools</span>
+          <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mr-0.5">Resume tools</span>
             {templateGalleryEnabled && editor.presentation && (
               <ResumeDesignPanel
                 presentation={editor.presentation}
@@ -1165,44 +1166,58 @@ export default function ResumeEditorPage() {
                 disabled={upgradeStatus === 'upgrading'}
               />
             )}
-            <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))} className="journey-btn-quiet no-underline">
-              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {guidance ? 'View ATS guidance' : 'Tailor to a job'}
-            </button>
-            <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('review', () => { setReviewOpen(true); if (!review) void reviewResume() })} className="journey-btn-quiet no-underline">
-              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} Review my resume
-            </button>
             <button
               type="button"
               disabled={upgradeStatus === 'upgrading'}
-              onClick={() => requireAuthForAction('career-vault', () => setCareerVaultOpen(true))}
-              className="journey-btn-quiet no-underline"
-              title="Open your Career Vault master notes"
+              onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))}
+              className="journey-btn-quiet no-underline inline-flex items-center gap-1.5 font-medium"
             >
-              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} Career Vault
+              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+              <Target className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+              <span>{guidance ? 'View ATS guidance' : 'Tailor to a job'}</span>
             </button>
-            <button
-              type="button"
+            <AiToolsMenu
+              onOpenTailoring={() => requireAuthForAction('analyze', () => setTailoringOpen(true))}
+              onOpenReview={() => requireAuthForAction('review', () => { setReviewOpen(true); if (!review) void reviewResume() })}
+              onOpenCareerVault={() => requireAuthForAction('career-vault', () => setCareerVaultOpen(true))}
+              onOpenVaultUpgrade={() => requireAuthForAction('upgrade-vault', () => setVaultUpgradeOpen(true))}
+              onOpenCoverLetter={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))}
+              guidanceActive={Boolean(guidance)}
+              hasSavedCoverLetter={Boolean(editor.cover_letter)}
+              isAuthenticated={Boolean(user)}
               disabled={upgradeStatus === 'upgrading'}
-              onClick={() => requireAuthForAction('upgrade-vault', () => setVaultUpgradeOpen(true))}
-              className="journey-btn-quiet no-underline font-semibold !text-brand-600 dark:!text-brand-400"
-              title="Upgrade resume with quantifiable metrics and math from Career Vault"
-            >
-              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} ✨ Upgrade with Vault
-            </button>
-            {status?.cover_letter_available && (
-              <button type="button" disabled={upgradeStatus === 'upgrading'} onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))} title={editor.cover_letter ? 'View your saved cover letter' : undefined} className="journey-btn-quiet no-underline">
+            />
+            {status?.cover_letter_available && editor.cover_letter && (
+              <button
+                type="button"
+                disabled={upgradeStatus === 'upgrading'}
+                onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))}
+                title="View your saved cover letter"
+                className="journey-btn-quiet no-underline inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium"
+              >
                 {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-                {editor.cover_letter && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
-                {editor.cover_letter ? 'Saved cover letter' : 'Cover letter'}
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>Saved cover letter</span>
               </button>
             )}
           </div>
 
           <div role="group" aria-label="Save and download" className="flex items-center gap-2">
-            <button type="button" onClick={handleOpenSaveModal} disabled={!dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'} className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm">
+            <button
+              type="button"
+              onClick={handleOpenSaveModal}
+              disabled={!dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'}
+              className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm font-medium"
+            >
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
             </button>
-            <button type="button" onClick={() => void download()} disabled={downloading || upgradeStatus === 'upgrading'} aria-busy={downloading} className="journey-btn-primary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm">
+            <button
+              type="button"
+              onClick={() => void download()}
+              disabled={downloading || upgradeStatus === 'upgrading'}
+              aria-busy={downloading}
+              className="journey-btn-primary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm font-semibold shadow-sm shadow-brand-500/20"
+            >
               {downloading ? (
                 <>
                   <LoaderCircle className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
