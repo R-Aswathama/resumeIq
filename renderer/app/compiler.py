@@ -6,6 +6,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 import hashlib
 from io import BytesIO
+import logging
 import os
 from pathlib import Path
 import subprocess
@@ -19,6 +20,7 @@ from app.latex import build_latex
 from app.schemas import ResumePresentation, StructuredResume, TemplateVersion
 
 
+logger = logging.getLogger("resumeiq.renderer.compiler")
 MAX_PDF_BYTES = 5 * 1024 * 1024
 MAX_PAGES = 2
 DEFAULT_TIMEOUT_SECONDS = 35
@@ -148,6 +150,9 @@ def render_pdf(
             raise RendererError("render_timeout", "PDF generation took too long.", 504) from exc
 
         if completed.returncode != 0:
+            err = completed.stderr.decode("utf-8", errors="replace") if completed.stderr else ""
+            out = completed.stdout.decode("utf-8", errors="replace") if completed.stdout else ""
+            logger.error("Tectonic compilation failed returncode=%s stderr=%s stdout=%s", completed.returncode, err[:500], out[:500])
             raise RendererError("compile_failed", "The resume could not be rendered.", 422)
 
         pdf_path = workdir / "resume.pdf"
@@ -222,6 +227,9 @@ async def render_pdf_async(
             raise RendererError("render_timeout", "PDF generation took too long.", 504) from exc
 
         if proc.returncode != 0:
+            err = stderr.decode("utf-8", errors="replace") if stderr else ""
+            out = stdout.decode("utf-8", errors="replace") if stdout else ""
+            logger.error("Tectonic async compilation failed returncode=%s stderr=%s stdout=%s", proc.returncode, err[:500], out[:500])
             raise RendererError("compile_failed", "The resume could not be rendered.", 422)
 
         pdf_path = workdir / "resume.pdf"

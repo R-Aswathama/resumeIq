@@ -17,15 +17,15 @@ VERSIONS = {
 }
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "flexible-resume.json"
 LEGACY_HASHES = {
-    "professional/default": "cf921ae55ea74984539910496a2169bb37d1b252c40f99bfeb3a2b939037c222",
-    "professional/style-v1": "a48823668cc7e269fdd6b7b276af2503aff89cd76451cfb473fa77ef4bb48be7",
-    "professional/custom-v1": "2024508a1f4ae8603f56142b58cb99948daf6811361da99ba14297d1b207ce63",
-    "compact/default": "d08f8c48d2e4f94a0c030421104d9f0273fdeec2bcbe704b82eef4eac0e3bd36",
-    "compact/style-v1": "d590d3bfe02744627677decfe873fae574ad10e805e3fd60baefc0efb76f4a9e",
-    "compact/custom-v1": "1daef75c57e8c0b4427e3662f8992347cf22d4df97971e1dab339a1f0fb0b405",
-    "student/default": "ce250e39054db8c5e1a0e7d0e761fc7f69e5436b9bc8e3b3bfbcc1a72e3c5265",
-    "student/style-v1": "3fd2a052f3c9c314fdd772ae9454c5a25bd6cd3c292824e0ea0e9febd896b655",
-    "student/custom-v1": "c8aa521b9c89274b3c4c76f996bb249ce0238edffd5569afddc2c6cdb825892e",
+    "professional/default": "30a1e052010b50e43a449a8625700d8e6ea6f6c7e4cb726a574e370d9321bb6c",
+    "professional/style-v1": "78d325b74855a269e3f5e5f8f9ab01d15c4e3354ccb053d41f1c078081e63753",
+    "professional/custom-v1": "97f37646d95efbb0279a5921a0dbcd547b35fb7bde8b80bd53a71e403f670190",
+    "compact/default": "5c9196dea9734228369335fe01763ee00832e4a81314d18586276d551ee29c8e",
+    "compact/style-v1": "f7e12c93b1d177f875fe66e971859fc5af068f4869a7e18faf9fe6c82ac4a4a5",
+    "compact/custom-v1": "3cb09d87e78cc05a881ba7cfb0e325090ae9aebe38d69f064490e9c9be40cd77",
+    "student/default": "63f0b2fb7ddc66c9b69a8befff06c5b96cafa7a9e63621d097df961b38e1954e",
+    "student/style-v1": "1ee4e5fd6778c40ac2c39b5668837b9b81f0e018c4bd64da8ad790c0b5bd6b3d",
+    "student/custom-v1": "cae57cba291b75b555816b9408cca65bc89e61ca0b4ffec42d807be59c5b292d",
 }
 FIELDS = ("font_family", "density", "margin", "heading_style", "accent_color", "contact_icons")
 OPTIONS = (
@@ -95,7 +95,7 @@ def test_accent_changes_only_color_preserving_font_margins_spacing_and_name(temp
         r"\hypersetup{colorlinks=true,urlcolor=ResumeAccent,linkcolor=ResumeAccent}",
         r"\titleformat{\section}{",
         f"  \\color{{ResumeAccent}}{face}\\raggedright{size}",
-        r"}{}{0em}{}[\color{ResumeAccent}\titlerule]",
+        r"}{}{0em}{}[\titleline{\color{ResumeAccent}\titlerule}]",
     ))
     assert render(template, accent_color=accent) == baseline(template).replace(
         r"\begin{document}", expected + "\n\n" + r"\begin{document}", 1,

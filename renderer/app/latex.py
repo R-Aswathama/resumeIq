@@ -185,7 +185,7 @@ def _style_preamble(styles: ResumeStyleOptions, template_id: str) -> str:
     heading_size = r"\normalsize" if template_id == "compact" else r"\large"
     if styles.heading_style == "ruled":
         heading_face = r"\bfseries"
-        heading_rule = r"[\color{ResumeAccent}\titlerule]"
+        heading_rule = r"[\titleline{\color{ResumeAccent}\titlerule}]"
     else:
         heading_face = r"\bfseries"
         heading_rule = ""
@@ -228,7 +228,7 @@ def _style_overrides_preamble(styles: ResumeStyleOverrides, template_id: str) ->
         size = r"\normalsize" if template_id == "compact" else r"\large"
         color = "ResumeAccent" if styles.accent_color is not None else "black"
         heading_color = rf"\color{{{color}}}" if styles.accent_color is not None else ""
-        rule = "" if styles.heading_style == "clean" else rf"[\color{{{color}}}\titlerule]"
+        rule = "" if styles.heading_style == "clean" else rf"[\titleline{{\color{{{color}}}\titlerule}}]"
         fragments.append("\n".join((
             r"\titleformat{\section}{",
             f"  {heading_color}{face}\\raggedright{size}",

@@ -5,6 +5,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 import hashlib
 import json
+import logging
 import re
 import threading
 
@@ -14,6 +15,7 @@ from app.config import settings
 from app.schemas.resume import ResumePresentation, ResumeTemplateVersion, StructuredResume
 
 
+logger = logging.getLogger("resumeiq.renderer_client")
 _request_id_pattern = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 _CLIENT_CACHE_LOCK = threading.Lock()
@@ -138,6 +140,12 @@ async def render_resume_pdf(
         ) from exc
 
     if response.status_code != 200:
+        logger.warning(
+            "Resume renderer returned error status=%s response=%s request_id=%s",
+            response.status_code,
+            response.text[:500],
+            headers.get("X-Request-ID"),
+        )
         code, message = _safe_renderer_error(response)
         status_code = response.status_code if response.status_code in {413, 422, 504} else 503
         raise RendererClientError(code, message, status_code)
