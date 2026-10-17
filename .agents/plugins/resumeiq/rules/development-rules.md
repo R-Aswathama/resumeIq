@@ -42,3 +42,8 @@ Never report a task as complete without executing and verifying the relevant tes
   - `perf/<optimization-description>`
   - `chore/<maintenance-task>`
 - **Commits**: Use Conventional Commits and reference associated GitHub issues (e.g., `feat(editor): add custom section tabs (#95)`).
+
+## 6. GitHub Issue Lifecycle & Tracking
+- **Check for Related Issues**: Before and after implementing a feature or bug fix, check GitHub (`gh issue list`) to identify any open issues related to the task.
+- **Update Progress**: If a matching issue exists, update it with comments or progress notes detailing the implementation, architectural decisions, and verification status.
+- **Close Upon Completion**: Always link issues in PR descriptions using GitHub closing keywords (e.g., `Closes #94`), and ensure the issue is closed once the PR is merged and work is verified.

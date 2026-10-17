@@ -39,3 +39,8 @@ Detailed skills and rules are packaged in the **`resumeiq` plugin** under [`.age
 5. **Branching & PRs**:
    - Work on prefixed branches: `feat/*`, `fix/*`, `perf/*`, `chore/*`.
    - Use conventional commit messages referencing issue numbers (e.g., `feat(editor): custom sections (#94)`).
+
+6. **GitHub Issue Lifecycle**:
+   - Check `gh issue list` for existing issues related to the task before/after implementation.
+   - Update related issues with comments documenting work done and verification details.
+   - Ensure the issue is closed upon task completion (e.g., `Closes #<issue>` in PR).
