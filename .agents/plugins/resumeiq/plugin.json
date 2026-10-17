@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "resumeiq",
+  "version": "1.0.0",
+  "description": "Standardized development guidelines, test commands, architectural rules, and verification runbooks for the ResumeIQ codebase.",
+  "author": {
+    "name": "ResumeIQ Team"
+  },
+  "license": "MIT",
+  "keywords": [
+    "resumeiq",
+    "fastapi",
+    "react",
+    "latex",
+    "testing",
+    "standards"
+  ]
+}
