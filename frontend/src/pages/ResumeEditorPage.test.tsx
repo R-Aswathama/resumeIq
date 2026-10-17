@@ -1727,4 +1727,48 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     expect(screen.queryByRole('button', { name: 'Speaking Engagements' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sections' })).toHaveAttribute('aria-current', 'step')
   })
+
+  it('reflects customized built-in section titles in top navigation tabs and falls back to default when empty', async () => {
+    const resume = flexibleDocument()
+    const loaded = editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    })
+    mocks.getManualResume.mockResolvedValue(loaded)
+    auth.status.flexible_resume_builder_available = true
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByRole('button', { name: 'Achievements' })).toBeInTheDocument()
+
+    // 1. Navigate to Achievements tab
+    fireEvent.click(screen.getByRole('button', { name: 'Achievements' }))
+    expect(screen.getByRole('button', { name: 'Achievements' })).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByRole('heading', { name: 'Achievements' })).toBeInTheDocument()
+
+    // 2. Rename heading in PDF to "Achiev"
+    const headingInput = screen.getByLabelText('Section heading in PDF for Achievements')
+    fireEvent.change(headingInput, { target: { value: 'Achiev' } })
+
+    // Top tab immediately reflects "Achiev"
+    expect(screen.getByRole('button', { name: 'Achiev' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Achiev' })).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByRole('heading', { name: 'Achiev' })).toBeInTheDocument()
+
+    // 3. Clear heading -> top tab falls back to default "Achievements"
+    fireEvent.change(headingInput, { target: { value: '' } })
+    expect(screen.getByRole('button', { name: 'Achievements' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Achievements' })).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByRole('heading', { name: 'Achievements' })).toBeInTheDocument()
+
+    // 4. Reset to default restores original heading value
+    fireEvent.change(headingInput, { target: { value: 'Awards & Honors' } })
+    expect(screen.getByRole('button', { name: 'Awards & Honors' })).toBeInTheDocument()
+    const resetButton = screen.getByRole('button', { name: 'Reset to default ("Achievements")' })
+    fireEvent.click(resetButton)
+    expect(screen.getByRole('button', { name: 'Achievements' })).toBeInTheDocument()
+  })
 })

@@ -214,6 +214,12 @@ export default function ResumeSectionEditor({
       />
     </div>
   ) : null
+
+  const sectionTitle = (sectionId: string, fallback: string) => {
+    if (!flexible || !document.section_layout) return fallback
+    const item = document.section_layout.find((layout) => layout.section_id === sectionId)
+    return item?.title?.trim() || fallback
+  }
   
   if (activeTab === 'contact') {
     const updateContact = (field: 'full_name' | 'email' | 'phone' | 'location', value: string) => {
@@ -301,7 +307,7 @@ export default function ResumeSectionEditor({
             onChange={onChange}
           />
         )}
-        <Entries title="Experience" addLabel="Add experience" onAdd={() => {
+        <Entries title={sectionTitle('experience', 'Experience')} addLabel="Add experience" onAdd={() => {
           const next = copy(document)
           next.experience.push({ id: id('experience'), organization: '', title: '', title_bold: false, bullets: [] })
           onChange(next)
@@ -365,7 +371,7 @@ export default function ResumeSectionEditor({
             onChange={onChange}
           />
         )}
-        <Entries title="Education" addLabel="Add education" onAdd={() => {
+        <Entries title={sectionTitle('education', 'Education')} addLabel="Add education" onAdd={() => {
         const next = copy(document)
         next.education.push({ id: id('education'), institution: '', credential: '', details: [] })
         onChange(next)
@@ -433,7 +439,7 @@ export default function ResumeSectionEditor({
             onChange={onChange}
           />
         )}
-        <Entries title="Projects" addLabel="Add project" onAdd={() => {
+        <Entries title={sectionTitle('projects', 'Projects')} addLabel="Add project" onAdd={() => {
         const next = copy(document)
         next.projects.push({ id: id('project'), name: '', summary: null, links: [], technologies: [], bullets: [] })
         onChange(next)
@@ -517,7 +523,7 @@ export default function ResumeSectionEditor({
             onChange={onChange}
           />
         )}
-        <Entries title="Achievements" addLabel="Add achievement" onAdd={() => {
+        <Entries title={sectionTitle('achievements', 'Achievements')} addLabel="Add achievement" onAdd={() => {
         const next = copy(document); next.achievements.push({ id: id('achievement'), text: '' }); onChange(next)
       }}>
         {document.achievements.map((entry, index) => (
@@ -551,7 +557,7 @@ export default function ResumeSectionEditor({
           onChange={onChange}
         />
       )}
-      <Entries title="Skills" addLabel="Add skill group" onAdd={() => {
+      <Entries title={sectionTitle('skills', 'Skills')} addLabel="Add skill group" onAdd={() => {
         const next = copy(document); next.skills.push({ id: id('skill-group'), label: '', skills: [] }); onChange(next)
       }}>
       {document.skills.map((group, index) => (

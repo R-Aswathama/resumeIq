@@ -507,6 +507,15 @@ export default function ResumeEditorPage() {
     && templateGalleryEnabled
     && editor?.presentation,
   )
+  const builtInTabs = BASE_TABS.map((tab) => {
+    if (!flexibleControlsEnabled || tab.id === 'contact') return tab
+    const layoutItem = draft?.section_layout?.find((item) => item.section_id === tab.id)
+    const customTitle = layoutItem?.title?.trim()
+    return {
+      id: tab.id,
+      label: customTitle || tab.label,
+    }
+  })
   const customTabs = flexibleControlsEnabled && draft?.custom_sections
     ? draft.custom_sections.map((section) => {
         const layoutItem = draft.section_layout?.find((item) => item.section_id === section.id)
@@ -518,7 +527,7 @@ export default function ResumeEditorPage() {
       })
     : []
   const tabs = flexibleControlsEnabled
-    ? [...BASE_TABS, ...customTabs, { id: 'sections' as const, label: 'Sections' }]
+    ? [...builtInTabs, ...customTabs, { id: 'sections' as const, label: 'Sections' }]
     : BASE_TABS
   const isCustomSection = Boolean(draft?.custom_sections?.some((section) => section.id === activeTab))
   const activeGuidance = (activeTab in SECTION_GUIDANCE)
@@ -530,7 +539,7 @@ export default function ResumeEditorPage() {
       ) as Record<BuiltInEditorTab, number>
     : {} as Partial<Record<BuiltInEditorTab, number>>
   const guidanceSections = draft && guidance
-    ? BASE_TABS.flatMap((tab) => {
+    ? builtInTabs.flatMap((tab) => {
         const count = getResumeSectionGuidance(guidance, draft, tab.id).count
         return count > 0 ? [{ ...tab, count }] : []
       })
