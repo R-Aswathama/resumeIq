@@ -143,4 +143,20 @@ describe('CustomSectionEditor', () => {
 
     expect(screen.getByText('This custom section was not found.')).toBeInTheDocument()
   })
+
+  it('renders visual bullet marker and XYZ placeholder for custom section bullets', () => {
+    render(<Harness />)
+
+    const markers = screen.getAllByTestId('bullet-marker')
+    expect(markers.length).toBeGreaterThan(0)
+
+    expect(screen.getByText('(XYZ formula: Accomplished [X], measured by [Y], by doing [Z])')).toBeInTheDocument()
+
+    const addBulletButton = screen.getAllByRole('button', { name: 'Add bullet' })[0]
+    fireEvent.click(addBulletButton)
+
+    const newBullet = screen.getByLabelText('Certifications entry 1 bullet 2')
+    expect(newBullet).toHaveAttribute('placeholder', 'Accomplished [X] as measured by [Y], by doing [Z]...')
+  })
 })
+
