@@ -425,10 +425,12 @@ export interface GuestResumeDocument {
 }
 
 export interface ResumePdfResult {
-  blob: Blob
+  blob?: Blob | null
+  notModified?: boolean
   pageCount: 1 | 2
   warning?: 'two_pages' | null
   filename?: string | null
+  etag?: string | null
 }
 
 export interface CareerVaultResponse {

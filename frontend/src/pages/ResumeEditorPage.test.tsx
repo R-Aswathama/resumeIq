@@ -301,6 +301,54 @@ describe('ResumeEditorPage', () => {
       expect(vi.mocked(URL.createObjectURL).mock.calls[0][0]).toBe(newBlob)
     })
 
+    it('handles 304 Not Modified responses without creating a redundant Blob URL and passing ETag', async () => {
+      vi.useFakeTimers()
+      const initialBlob = new Blob(['pdf-initial'], { type: 'application/pdf' })
+      vi.mocked(URL.createObjectURL).mockReturnValue('blob:initial-preview')
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      mocks.previewResumePdf
+        .mockResolvedValueOnce({
+          blob: initialBlob,
+          pageCount: 1,
+          warning: null,
+          etag: 'W/"hash-initial"',
+          notModified: false,
+        })
+        .mockResolvedValueOnce({
+          blob: null,
+          pageCount: 1,
+          warning: null,
+          etag: 'W/"hash-initial"',
+          notModified: true,
+        })
+
+      renderPage()
+      await act(async () => {})
+      await act(async () => { vi.advanceTimersByTime(900) })
+
+      expect(screen.getByText('Preview current')).toBeInTheDocument()
+      expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:initial-preview#zoom=page-fit')
+      expect(URL.createObjectURL).toHaveBeenCalledOnce()
+
+      fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Edit' } })
+      expect(screen.getByText('Updating preview...')).toBeInTheDocument()
+
+      await act(async () => { vi.advanceTimersByTime(900) })
+
+      expect(mocks.previewResumePdf).toHaveBeenLastCalledWith(
+        'report-1',
+        expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Jane Edit' }) }),
+        [],
+        undefined,
+        expect.any(AbortSignal),
+        'W/"hash-initial"',
+      )
+
+      expect(screen.getByText('Preview current')).toBeInTheDocument()
+      expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:initial-preview#zoom=page-fit')
+      expect(URL.createObjectURL).toHaveBeenCalledOnce()
+    })
+
     it('does not describe an earlier downloaded snapshot as the current draft', async () => {
       const pending = deferred<ResumePdfResult>()
       mocks.getResumeDocument.mockResolvedValue(editor())

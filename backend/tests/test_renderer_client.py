@@ -217,3 +217,42 @@ def test_renderer_client_cache_stores_and_reuses_rendered_pdf():
     assert hit is not None
     assert hit.content == b"%PDF-sample"
     clear_client_pdf_cache()
+
+
+def test_renderer_client_cache_expires_after_ttl(monkeypatch):
+    import time
+    from app.services.renderer_client import (
+        RenderedResumePdf,
+        clear_client_pdf_cache,
+        get_cached_rendered_pdf,
+        store_cached_rendered_pdf,
+    )
+
+    clear_client_pdf_cache()
+    doc = _document()
+    sample = RenderedResumePdf(content=b"%PDF-sample", page_count=1, template_version="standard-v2")
+
+    current_time = [1000.0]
+    monkeypatch.setattr(time, "monotonic", lambda: current_time[0])
+
+    store_cached_rendered_pdf(doc, "standard-v2", None, sample)
+    assert get_cached_rendered_pdf(doc, "standard-v2", None) is not None
+
+    # Advance beyond TTL (1800s)
+    current_time[0] += 1801.0
+    assert get_cached_rendered_pdf(doc, "standard-v2", None) is None
+    clear_client_pdf_cache()
+
+
+def test_renderer_client_computes_etag_deterministically():
+    from app.services.renderer_client import compute_cache_key
+    doc1 = _document()
+    doc2 = _document()
+    key1 = compute_cache_key(doc1, "standard-v2", None)
+    key2 = compute_cache_key(doc2, "standard-v2", None)
+    assert key1 == key2
+    assert len(key1) == 64
+
+    doc2.contact.full_name = "Modified Name"
+    key3 = compute_cache_key(doc2, "standard-v2", None)
+    assert key1 != key3

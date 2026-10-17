@@ -331,8 +331,9 @@ export async function previewGuestResumePdf(
   document: StructuredResume,
   presentation?: ResumePresentation | null,
   signal?: AbortSignal,
+  etag?: string | null,
 ): Promise<ResumePdfResult> {
-  return renderResumePdf('/guest-resumes', 'preview', document, [], presentation, false, signal)
+  return renderResumePdf('/guest-resumes', 'preview', document, [], presentation, false, signal, etag)
 }
 
 export async function downloadGuestResumePdf(
@@ -530,8 +531,9 @@ export async function previewResumePdf(
   decisions: ResumeProposalDecision[],
   presentation?: ResumePresentation | null,
   signal?: AbortSignal,
+  etag?: string | null,
 ): Promise<ResumePdfResult> {
-  return renderResumePdf(reportId, 'preview', document, decisions, presentation, false, signal)
+  return renderResumePdf(reportId, 'preview', document, decisions, presentation, false, signal, etag)
 }
 
 export async function previewManualResumePdf(
@@ -540,8 +542,9 @@ export async function previewManualResumePdf(
   decisions: ResumeProposalDecision[],
   presentation?: ResumePresentation | null,
   signal?: AbortSignal,
+  etag?: string | null,
 ): Promise<ResumePdfResult> {
-  return renderResumePdf(`/resumes/${resumeId}`, 'preview', document, decisions, presentation, false, signal)
+  return renderResumePdf(`/resumes/${resumeId}`, 'preview', document, decisions, presentation, false, signal, etag)
 }
 
 export async function downloadResumePdf(
@@ -597,23 +600,44 @@ async function renderResumePdf(
   presentation: ResumePresentation | null | undefined,
   truthfulnessConfirmed: boolean,
   signal?: AbortSignal,
+  etag?: string | null,
 ): Promise<ResumePdfResult> {
   try {
     const body: Record<string, unknown> = { document, decisions }
     if (presentation) body.presentation = presentation
     if (truthfulnessConfirmed) body.truthfulness_confirmed = true
     const path = resourcePath.startsWith('/') ? resourcePath : `/reports/${resourcePath}/resume`
+    const headers: Record<string, string> = {}
+    if (etag) {
+      headers['If-None-Match'] = etag.startsWith('W/') || etag.startsWith('"') ? etag : `W/"${etag}"`
+    }
     const response = await api.post<Blob>(`${path}/${endpoint}`, body, {
       responseType: 'blob',
+      headers,
       signal,
+      validateStatus: (status) => (status >= 200 && status < 300) || status === 304,
     })
+    const responseEtag = response.headers['etag'] ?? null
+    if (response.status === 304) {
+      const pageCountHeader = Number(response.headers['x-resume-page-count'])
+      const pageCount = (pageCountHeader === 1 || pageCountHeader === 2) ? pageCountHeader : 1
+      return {
+        blob: null,
+        notModified: true,
+        pageCount,
+        warning: response.headers['x-resume-warning'] === 'two_pages' ? 'two_pages' : null,
+        etag: responseEtag || etag,
+      }
+    }
     const pageCount = Number(response.headers['x-resume-page-count'])
     if (pageCount !== 1 && pageCount !== 2) throw new Error('The PDF response was invalid.')
     return {
       blob: response.data,
+      notModified: false,
       pageCount,
       warning: response.headers['x-resume-warning'] === 'two_pages' ? 'two_pages' : null,
       filename: filenameFromDisposition(response.headers['content-disposition']),
+      etag: responseEtag,
     }
   } catch (err) {
     if (axios.isCancel(err)) throw err

@@ -1913,3 +1913,43 @@ def test_resume_render_is_rate_limited_per_authenticated_user(monkeypatch, clien
     assert first.status_code == 200
     assert limited.status_code == 429
     assert int(limited.headers["retry-after"]) >= 1
+
+
+def test_preview_supports_etag_and_304_not_modified(monkeypatch, client, session_factory):
+    report_id, owner_token, csrf_token = _create_owner_data(session_factory, "etag-preview-owner")
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+
+    async def fake_render(_document, _request_id, *, template_version, presentation=None):
+        return RenderedResumePdf(
+            content=b"%PDF-etag-test",
+            page_count=1,
+            template_version="standard-v1",
+            etag="etag1234567890abcdef",
+        )
+
+    monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
+    payload = {"document": _save_payload()["document"], "decisions": []}
+    headers = _csrf_headers(csrf_token)
+
+    # 1. First preview returns 200 with ETag header
+    res1 = client.post(f"/api/reports/{report_id}/resume/preview", json=payload, headers=headers)
+    assert res1.status_code == 200
+    assert res1.content == b"%PDF-etag-test"
+    assert "etag" in res1.headers
+    etag = res1.headers["etag"]
+    assert "etag1234567890abcdef" in etag
+
+    # 2. Subsequent request with matching If-None-Match returns 304 Not Modified with empty body
+    headers_with_etag = {**headers, "If-None-Match": etag}
+    res2 = client.post(f"/api/reports/{report_id}/resume/preview", json=payload, headers=headers_with_etag)
+    assert res2.status_code == 304
+    assert res2.content == b""
+    assert res2.headers["etag"] == etag
+    assert res2.headers["x-resume-page-count"] == "1"
+
+    # 3. Subsequent request with non-matching If-None-Match returns 200 with new content
+    headers_mismatch = {**headers, "If-None-Match": 'W/"other-etag"'}
+    res3 = client.post(f"/api/reports/{report_id}/resume/preview", json=payload, headers=headers_mismatch)
+    assert res3.status_code == 200
+    assert res3.content == b"%PDF-etag-test"
+

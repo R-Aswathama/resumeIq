@@ -8,6 +8,7 @@ import json
 import logging
 import re
 import threading
+import time
 
 import httpx
 
@@ -19,8 +20,10 @@ logger = logging.getLogger("resumeiq.renderer_client")
 _request_id_pattern = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 _CLIENT_CACHE_LOCK = threading.Lock()
-_CLIENT_PDF_CACHE: OrderedDict[str, RenderedResumePdf] = OrderedDict()
-_CLIENT_CACHE_MAX_SIZE = 32
+# key -> (timestamp, RenderedResumePdf)
+_CLIENT_PDF_CACHE: OrderedDict[str, tuple[float, RenderedResumePdf]] = OrderedDict()
+_CLIENT_CACHE_MAX_SIZE = 128
+_CLIENT_CACHE_TTL_SECONDS = 1800  # 30 minutes
 
 
 class RendererClientError(RuntimeError):
@@ -37,9 +40,11 @@ class RenderedResumePdf:
     template_version: ResumeTemplateVersion
     presentation: ResumePresentation | None = None
     warning: str | None = None
+    etag: str | None = None
+    cached_at: float = 0.0
 
 
-def _cache_key(
+def compute_cache_key(
     document: StructuredResume,
     template_version: ResumeTemplateVersion,
     presentation: ResumePresentation | None,
@@ -53,16 +58,23 @@ def _cache_key(
     return hashlib.sha256(dumped.encode("utf-8")).hexdigest()
 
 
+_cache_key = compute_cache_key
+
+
 def get_cached_rendered_pdf(
     document: StructuredResume,
     template_version: ResumeTemplateVersion,
     presentation: ResumePresentation | None,
 ) -> RenderedResumePdf | None:
     key = _cache_key(document, template_version, presentation)
+    now = time.monotonic()
     with _CLIENT_CACHE_LOCK:
         if key in _CLIENT_PDF_CACHE:
-            _CLIENT_PDF_CACHE.move_to_end(key)
-            return _CLIENT_PDF_CACHE[key]
+            cached_time, item = _CLIENT_PDF_CACHE[key]
+            if now - cached_time <= _CLIENT_CACHE_TTL_SECONDS:
+                _CLIENT_PDF_CACHE.move_to_end(key)
+                return item
+            del _CLIENT_PDF_CACHE[key]
     return None
 
 
@@ -73,8 +85,9 @@ def store_cached_rendered_pdf(
     rendered: RenderedResumePdf,
 ) -> None:
     key = _cache_key(document, template_version, presentation)
+    now = time.monotonic()
     with _CLIENT_CACHE_LOCK:
-        _CLIENT_PDF_CACHE[key] = rendered
+        _CLIENT_PDF_CACHE[key] = (now, rendered)
         _CLIENT_PDF_CACHE.move_to_end(key)
         while len(_CLIENT_PDF_CACHE) > _CLIENT_CACHE_MAX_SIZE:
             _CLIENT_PDF_CACHE.popitem(last=False)
@@ -169,12 +182,15 @@ async def render_resume_pdf(
             raise RendererClientError("invalid_renderer_response", "PDF generation failed.", 502)
 
     warning = response.headers.get("x-resume-warning")
+    key = compute_cache_key(document, template_version, presentation)
     result = RenderedResumePdf(
         content=response.content,
         page_count=page_count,
         template_version=template_version,
         presentation=presentation,
         warning=warning if warning == "two_pages" else None,
+        etag=key,
+        cached_at=time.monotonic(),
     )
     if transport is None:
         store_cached_rendered_pdf(document, template_version, presentation, result)
