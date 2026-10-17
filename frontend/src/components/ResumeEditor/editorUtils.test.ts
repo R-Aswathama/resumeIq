@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ResumeProposal, StructuredResume } from '../../types'
-import { applyProposal, canApplyProposal, revertProposal, safeLocalFilename } from './editorUtils'
+import { applyProposal, canApplyProposal, isSectionComplete, revertProposal, safeLocalFilename } from './editorUtils'
 
 function document(): StructuredResume {
   return {
@@ -121,5 +121,84 @@ describe('resume editor proposal utilities', () => {
   it('creates a path-safe local PDF fallback name', () => {
     expect(safeLocalFilename(' Jane / Doe:* ')).toBe('Jane Doe.pdf')
     expect(safeLocalFilename('///')).toBe('TryResumeIQ Resume.pdf')
+  })
+
+  describe('isSectionComplete', () => {
+    it('evaluates contact completion correctly', () => {
+      const doc = document()
+      expect(isSectionComplete(doc, 'contact')).toBe(true)
+
+      // Incomplete without email/phone/location/links
+      const noChannel = { ...doc, contact: { full_name: 'Jane Doe', links: [] } }
+      expect(isSectionComplete(noChannel, 'contact')).toBe(false)
+
+      // Incomplete without name
+      const noName = { ...doc, contact: { full_name: '  ', email: 'jane@example.com', links: [] } }
+      expect(isSectionComplete(noName, 'contact')).toBe(false)
+    })
+
+    it('evaluates experience completion correctly', () => {
+      const doc = document()
+      expect(isSectionComplete(doc, 'experience')).toBe(true)
+
+      // Empty experience
+      expect(isSectionComplete({ ...doc, experience: [] }, 'experience')).toBe(false)
+
+      // Experience without bullets
+      const noBullets = {
+        ...doc,
+        experience: [{ id: 'e1', title: 'Developer', organization: 'Corp', bullets: [] }],
+      }
+      expect(isSectionComplete(noBullets, 'experience')).toBe(false)
+    })
+
+    it('evaluates education, skills, projects, achievements, and summary completion', () => {
+      const doc = document()
+      expect(isSectionComplete(doc, 'education')).toBe(false)
+      expect(isSectionComplete({ ...doc, education: [{ id: 'ed1', institution: 'MIT', credential: 'BS', details: [] }] }, 'education')).toBe(true)
+
+      expect(isSectionComplete(doc, 'skills')).toBe(true)
+      expect(isSectionComplete({ ...doc, skills: [] }, 'skills')).toBe(false)
+      expect(isSectionComplete({ ...doc, skills: [{ id: 's1', label: 'Tech', skills: [] }] }, 'skills')).toBe(false)
+
+      expect(isSectionComplete(doc, 'projects')).toBe(false)
+      expect(isSectionComplete({ ...doc, projects: [{ id: 'p1', name: 'ResumeIQ', technologies: [], links: [], bullets: [] }] }, 'projects')).toBe(true)
+
+      expect(isSectionComplete(doc, 'achievements')).toBe(false)
+      expect(isSectionComplete({ ...doc, achievements: [{ id: 'a1', text: 'Hackathon Winner' }] }, 'achievements')).toBe(true)
+
+      expect(isSectionComplete(doc, 'summary')).toBe(false)
+      expect(isSectionComplete({ ...doc, summary: 'Experienced engineer.' }, 'summary')).toBe(true)
+    })
+
+    it('evaluates custom section completion', () => {
+      const doc = document()
+      expect(isSectionComplete(doc, 'custom-123')).toBe(false)
+
+      const withCustom: StructuredResume = {
+        ...doc,
+        custom_sections: [
+          {
+            id: 'custom-123',
+            entries: [
+              {
+                id: 'c1',
+                heading: 'Patent',
+                description: 'System for fast rendering',
+                links: [],
+                bullets: [],
+              },
+            ],
+          },
+        ],
+      }
+      expect(isSectionComplete(withCustom, 'custom-123')).toBe(true)
+
+      const emptyCustom: StructuredResume = {
+        ...doc,
+        custom_sections: [{ id: 'custom-123', entries: [] }],
+      }
+      expect(isSectionComplete(emptyCustom, 'custom-123')).toBe(false)
+    })
   })
 })

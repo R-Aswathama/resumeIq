@@ -42,7 +42,7 @@ import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import ResumeSectionEditor, { type HighlightTarget } from '../components/ResumeEditor/ResumeSectionEditor'
 import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuidance'
 import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/types'
-import { safeLocalFilename } from '../components/ResumeEditor/editorUtils'
+import { isSectionComplete, safeLocalFilename } from '../components/ResumeEditor/editorUtils'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import {
   defaultSectionTitle,
@@ -1471,17 +1471,33 @@ export default function ResumeEditorPage() {
                 const suggestionCount = (tab.id in sectionSuggestionCounts)
                   ? sectionSuggestionCounts[tab.id as BuiltInEditorTab] ?? 0
                   : 0
+                const isComplete = isSectionComplete(draft, tab.id)
                 return (
                   <button
                     key={tab.id}
                     type="button"
                     aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
-                    title={suggestionCount > 0 ? `${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : undefined}
+                    title={
+                      suggestionCount > 0
+                        ? `${tab.label} · ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}${isComplete ? ' · Completed' : ''}`
+                        : isComplete
+                          ? `${tab.label} · Completed`
+                          : undefined
+                    }
                     aria-current={activeTab === tab.id ? 'step' : undefined}
                     onClick={() => selectSection(tab.id)}
-                    className="journey-tab"
+                    className="journey-tab inline-flex items-center gap-1.5"
                   >
                     <span>{tab.label}</span>
+                    {isComplete && (
+                      <span
+                        data-testid={`section-complete-${tab.id}`}
+                        aria-hidden="true"
+                        className="inline-flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0"
+                      >
+                        <Check className="h-3 w-3 stroke-[2.5]" />
+                      </span>
+                    )}
                     {suggestionCount > 0 && (
                       <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">{suggestionCount}</span>
                     )}

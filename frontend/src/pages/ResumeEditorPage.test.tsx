@@ -853,6 +853,36 @@ describe('ResumeEditorPage', () => {
     expect(screen.getByText('Step 1 of 7 · Contact')).toBeInTheDocument()
   })
 
+  it('displays section completion checkmarks dynamically when minimum valid data is entered', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    renderPage()
+
+    // Contact, Skills, and Summary are complete initially
+    expect(await screen.findByTestId('section-complete-contact')).toBeInTheDocument()
+    expect(screen.getByTestId('section-complete-skills')).toBeInTheDocument()
+    expect(screen.getByTestId('section-complete-summary')).toBeInTheDocument()
+
+    // Education and Experience are incomplete initially
+    expect(screen.queryByTestId('section-complete-education')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('section-complete-experience')).not.toBeInTheDocument()
+
+    // Clearing full name marks Contact incomplete
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: '' } })
+    expect(screen.queryByTestId('section-complete-contact')).not.toBeInTheDocument()
+
+    // Restoring full name completes Contact again
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
+    expect(screen.getByTestId('section-complete-contact')).toBeInTheDocument()
+
+    // Navigate to Education and add an entry
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Education' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add education' }))
+    fireEvent.change(screen.getByLabelText('Institution'), { target: { value: 'MIT' } })
+
+    // Education is now complete!
+    expect(screen.getByTestId('section-complete-education')).toBeInTheDocument()
+  })
+
   it('keeps the segmented editor layout until both desktop columns fit', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
