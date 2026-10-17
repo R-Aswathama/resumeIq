@@ -261,11 +261,15 @@ describe('ResumeSectionEditor section heading controls', () => {
     const headingInput = screen.getByLabelText('Section heading in PDF for Experience')
     expect(headingInput).toHaveValue('Experience')
 
+    expect(screen.getByRole('heading', { name: 'Experience' })).toBeInTheDocument()
+
     fireEvent.change(headingInput, { target: { value: 'Work History' } })
     expect(getFlexibleState().section_layout?.[1].title).toBe('Work History')
+    expect(screen.getByRole('heading', { name: 'Work History' })).toBeInTheDocument()
 
     const resetButton = screen.getByRole('button', { name: 'Reset to default ("Experience")' })
     fireEvent.click(resetButton)
     expect(getFlexibleState().section_layout?.[1].title).toBe('Experience')
+    expect(screen.getByRole('heading', { name: 'Experience' })).toBeInTheDocument()
   })
 })

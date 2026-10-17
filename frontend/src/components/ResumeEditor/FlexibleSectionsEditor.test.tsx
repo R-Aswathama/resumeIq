@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { StructuredResume } from '../../types'
 import FlexibleSectionsEditor from './FlexibleSectionsEditor'
 
@@ -27,11 +27,11 @@ function flexibleDocument(): StructuredResume {
   }
 }
 
-function Harness() {
+function Harness({ onSelectTab }: { onSelectTab?: (tab: string) => void }) {
   const [document, setDocument] = useState(flexibleDocument())
   return (
     <>
-      <FlexibleSectionsEditor document={document} onChange={setDocument} />
+      <FlexibleSectionsEditor document={document} onChange={setDocument} onSelectTab={onSelectTab} />
       <pre data-testid="document-state">{JSON.stringify(document)}</pre>
     </>
   )
@@ -58,20 +58,14 @@ describe('FlexibleSectionsEditor', () => {
     })
   })
 
-  it('adds and edits a custom section with duplicate-safe entry IDs', () => {
-    render(<Harness />)
+  it('adds and renames a custom section in the layout and provides Edit content button', () => {
+    const onSelectTab = vi.fn()
+    render(<Harness onSelectTab={onSelectTab} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Add custom section' }))
+    expect(onSelectTab).toHaveBeenCalled()
+
     fireEvent.change(screen.getByLabelText('Section title 7'), { target: { value: 'Certifications' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add entry' }))
-    fireEvent.change(screen.getByLabelText('Certifications entry 1 heading'), {
-      target: { value: 'Cloud Developer Certification' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Add bullet' }))
-    fireEvent.change(screen.getByLabelText('Certifications entry 1 bullet 1'), {
-      target: { value: 'Validated cloud application development skills.' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Duplicate Certifications entry 1' }))
 
     const custom = state().custom_sections?.[0]
     expect(state().section_layout?.[6]).toMatchObject({
@@ -79,22 +73,24 @@ describe('FlexibleSectionsEditor', () => {
       title: 'Certifications',
       visible: true,
     })
-    expect(custom?.entries).toHaveLength(2)
-    expect(custom?.entries[0].heading).toBe('Cloud Developer Certification')
-    expect(custom?.entries[0].bullets[0].text).toBe('Validated cloud application development skills.')
-    expect(custom?.entries[1].id).not.toBe(custom?.entries[0].id)
-    expect(custom?.entries[1].bullets[0].id).not.toBe(custom?.entries[0].bullets[0].id)
+    expect(custom).toBeDefined()
+
+    const editBtn = screen.getByRole('button', { name: 'Edit content →' })
+    expect(editBtn).toBeInTheDocument()
+    fireEvent.click(editBtn)
+    expect(onSelectTab).toHaveBeenLastCalledWith(custom?.id)
   })
 
-  it('labels custom entry fields with the section name', () => {
+  it('removes custom section from layout and custom_sections list', () => {
     render(<Harness />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Add custom section' }))
-    fireEvent.change(screen.getByLabelText('Section title 7'), { target: { value: 'ChildHood' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add entry' }))
+    expect(state().custom_sections).toHaveLength(1)
+    expect(state().section_layout).toHaveLength(7)
 
-    expect(screen.getByLabelText('ChildHood entry 1 heading')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Custom entry 1 heading')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Custom section' }))
+    expect(state().custom_sections).toHaveLength(0)
+    expect(state().section_layout).toHaveLength(6)
   })
 
   it('allows clearing a section title to hide the header and renders helpful placeholder', () => {
@@ -114,10 +110,9 @@ describe('FlexibleSectionsEditor', () => {
     fireEvent.click(hideButtons[0]) // hide summary
 
     expect(state().section_layout?.[0].title).toBe('')
-    expect(screen.getByRole('button', { name: 'Restore default' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Restore default/i })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Restore default' }))
+    fireEvent.click(screen.getByRole('button', { name: /Restore default/i }))
     expect(state().section_layout?.[0].title).toBe('Summary')
   })
 })
-
