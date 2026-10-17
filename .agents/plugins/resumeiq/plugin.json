@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "resumeiq",
-  "version": "1.0.0",
-  "description": "Standardized development guidelines, test commands, architectural rules, and verification runbooks for the ResumeIQ codebase.",
+  "version": "1.1.0",
+  "description": "Standardized development guidelines, test commands, document engineering (PDF/DOCX), design standards, and verification runbooks for ResumeIQ.",
   "author": {
     "name": "ResumeIQ Team"
   },
@@ -12,6 +12,9 @@
     "fastapi",
     "react",
     "latex",
+    "pdf",
+    "docx",
+    "design-standards",
     "testing",
     "standards"
   ]
