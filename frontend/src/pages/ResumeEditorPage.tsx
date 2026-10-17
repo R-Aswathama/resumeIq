@@ -563,6 +563,7 @@ export default function ResumeEditorPage() {
   const activeTabIndex = Math.max(0, tabs.findIndex((tab) => tab.id === activeTab))
   const previousTab = activeTabIndex > 0 ? tabs[activeTabIndex - 1] : null
   const nextTab = activeTabIndex < tabs.length - 1 ? tabs[activeTabIndex + 1] : null
+  const progressPercent = tabs.length > 0 ? Math.round(((activeTabIndex + 1) / tabs.length) * 100) : 0
   const saveMessage = guestMode || !user
     ? 'Not saved to an account'
     : saveStatus === 'saving'
@@ -1441,9 +1442,29 @@ export default function ResumeEditorPage() {
         </div>
         <fieldset id="resume-edit-pane" disabled={upgradeStatus === 'upgrading'} aria-busy={upgradeStatus === 'upgrading'} data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
           <div className="sticky top-0 z-10 grid gap-2.5 bg-page pb-2 pt-0.5 transition-colors">
-            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-              <span className="font-semibold text-slate-900 dark:text-white">Guided resume setup</span>
-              <span className="text-slate-600 dark:text-slate-400">Step {activeTabIndex + 1} of {tabs.length}</span>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                <span className="font-semibold text-slate-900 dark:text-white">Guided resume setup</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-600 dark:text-slate-400">Step {activeTabIndex + 1} of {tabs.length}</span>
+                  <span className="text-xs font-semibold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60 px-2 py-0.5 rounded-full border border-brand-200/50 dark:border-brand-800/50">
+                    {progressPercent}%
+                  </span>
+                </div>
+              </div>
+              <div
+                role="progressbar"
+                aria-valuenow={activeTabIndex + 1}
+                aria-valuemin={1}
+                aria-valuemax={tabs.length}
+                aria-label="Resume completion progress"
+                className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700/80"
+              >
+                <div
+                  className="h-full rounded-full bg-brand-600 dark:bg-brand-500 transition-all duration-300 ease-out"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
             </div>
             <nav className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-border-theme bg-surface p-1 shadow-sm" aria-label="Resume sections">
               {tabs.map((tab) => {
@@ -1541,17 +1562,48 @@ export default function ResumeEditorPage() {
             )}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-5">
               {previousTab ? (
-                <button type="button" className="journey-btn-quiet" onClick={() => selectSection(previousTab.id)}>
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {previousTab.label}
-                </button>
-              ) : <span />}
-              {nextTab ? (
-                <button type="button" className="journey-btn-secondary" onClick={() => selectSection(nextTab.id)}>
-                  Next: {nextTab.label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="journey-btn-secondary !min-h-10 !py-2 !px-3.5 inline-flex items-center gap-2 text-xs sm:text-sm font-medium"
+                  onClick={() => selectSection(previousTab.id)}
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>Previous: {previousTab.label}</span>
                 </button>
               ) : (
-                <button type="button" className="journey-btn-secondary" onClick={reviewPreview}>
-                  Review PDF <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className="journey-btn-quiet opacity-40 cursor-not-allowed inline-flex items-center gap-2 text-xs sm:text-sm font-medium"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>Previous</span>
+                </button>
+              )}
+
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 hidden sm:flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
+                <span>Step {activeTabIndex + 1} of {tabs.length} · {tabs[activeTabIndex]?.label}</span>
+              </div>
+
+              {nextTab ? (
+                <button
+                  type="button"
+                  className="journey-btn-primary !min-h-10 !py-2 !px-4 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold shadow-sm shadow-brand-500/20"
+                  onClick={() => selectSection(nextTab.id)}
+                >
+                  <span>Next: {nextTab.label}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="journey-btn-primary !min-h-10 !py-2 !px-4 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold shadow-sm shadow-brand-500/20"
+                  onClick={reviewPreview}
+                >
+                  <span>Review PDF</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
             </div>

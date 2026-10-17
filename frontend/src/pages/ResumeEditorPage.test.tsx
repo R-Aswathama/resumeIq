@@ -825,6 +825,34 @@ describe('ResumeEditorPage', () => {
     expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Education' })).toHaveAttribute('aria-current', 'step')
   })
 
+  it('navigates bidirectionally with previous, next, progress bar, and central status indicator', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    renderPage()
+
+    const progressbar = await screen.findByRole('progressbar', { name: 'Resume completion progress' })
+    expect(progressbar).toHaveAttribute('aria-valuenow', '1')
+    expect(progressbar).toHaveAttribute('aria-valuemax', '7')
+    expect(screen.getByText('14%')).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 7 · Contact')).toBeInTheDocument()
+
+    const prevFirst = screen.getByRole('button', { name: 'Previous' })
+    expect(prevFirst).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Education' }))
+
+    expect(progressbar).toHaveAttribute('aria-valuenow', '2')
+    expect(screen.getByText('29%')).toBeInTheDocument()
+    expect(screen.getByText('Step 2 of 7 · Education')).toBeInTheDocument()
+
+    const prevContact = screen.getByRole('button', { name: 'Previous: Contact' })
+    expect(prevContact).toBeEnabled()
+
+    fireEvent.click(prevContact)
+    expect(progressbar).toHaveAttribute('aria-valuenow', '1')
+    expect(screen.getByRole('region', { name: 'Contact details' })).toHaveFocus()
+    expect(screen.getByText('Step 1 of 7 · Contact')).toBeInTheDocument()
+  })
+
   it('keeps the segmented editor layout until both desktop columns fit', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
