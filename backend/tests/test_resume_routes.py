@@ -1002,10 +1002,6 @@ def test_flexible_resume_contract_is_hidden_while_rollout_flag_is_off(client, se
             ),
             "Add an entry to Leadership",
         ),
-        (
-            lambda document: document["section_layout"][0].update({"title": "   "}),
-            "Every resume section needs a title",
-        ),
     ],
 )
 def test_flexible_save_rejects_incomplete_section_management_payloads(
@@ -1034,6 +1030,32 @@ def test_flexible_save_rejects_incomplete_section_management_payloads(
 
     assert response.status_code == 422
     assert message in response.json()["detail"]["message"]
+
+
+def test_flexible_save_allows_empty_section_title(
+    monkeypatch,
+    client,
+    session_factory,
+):
+    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+    report_id, owner_token, csrf_token = _create_owner_data(session_factory, "flexible-empty-title")
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    doc = _flexible_document()
+    doc["section_layout"][0]["title"] = ""
+    response = client.put(
+        f"/api/reports/{report_id}/resume",
+        headers=_csrf_headers(csrf_token),
+        json={
+            "document": doc,
+            "presentation": {"template_id": "professional"},
+            "decisions": [],
+            "base_version": 1,
+        },
+    )
+    assert response.status_code == 200
+    saved = response.json()["document"]["section_layout"][0]
+    assert saved["title"] == ""
+
 
 
 def test_existing_flexible_resume_remains_saveable_when_rollout_flag_is_off(

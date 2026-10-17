@@ -206,7 +206,7 @@ class ResumeCustomSection(StrictRendererModel):
 class ResumeSectionLayout(StrictRendererModel):
     section_id: StableId
     section_type: ResumeSectionType
-    title: ShortText
+    title: Annotated[str, Field(max_length=200)] = ""
     visible: bool = True
 
     @model_validator(mode="after")

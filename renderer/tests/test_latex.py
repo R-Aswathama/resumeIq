@@ -356,7 +356,7 @@ def test_every_bounded_style_combination_generates_owned_latex(template_id, temp
         ({"accent_color": "navy"}, r"\definecolor{ResumeAccent}{rgb}{0.122,0.227,0.373}"),
         ({"accent_color": "teal"}, r"\definecolor{ResumeAccent}{rgb}{0.059,0.384,0.400}"),
         ({"heading_style": "clean"}, r"\color{ResumeAccent}\bfseries"),
-        ({"heading_style": "ruled"}, r"[\color{ResumeAccent}\titlerule]"),
+        ({"heading_style": "ruled"}, r"[\titleline{\color{ResumeAccent}\titlerule}]"),
     ],
 )
 def test_styled_latex_uses_only_selected_owned_fragments(style_overrides, expected):
@@ -580,3 +580,26 @@ def test_renderer_rejects_non_http_links():
 
     with pytest.raises(ValidationError):
         StructuredResume.model_validate(payload)
+
+
+def test_flexible_section_without_title_omits_section_heading():
+    payload = _flexible_document()
+    for item in payload["section_layout"]:
+        if item["section_id"] == "summary":
+            item["title"] = ""
+    latex = build_latex(StructuredResume.model_validate(payload))
+    assert r"\section{Summary}" not in latex
+    assert r"\section{}" not in latex
+    assert payload["summary"] in latex
+    assert r"\titleline{\color{black}\titlerule}" in latex
+
+
+def test_flexible_section_without_title_all_sections_omits_headings():
+    payload = _flexible_document()
+    for item in payload["section_layout"]:
+        item["title"] = ""
+    latex = build_latex(StructuredResume.model_validate(payload))
+    assert r"\section{" not in latex
+    assert payload["summary"] in latex
+
+

@@ -208,7 +208,7 @@ resource renderer 'Microsoft.App/containerApps@2024-03-01' = if (resumeRendererE
             }
           ]
           env: [
-            { name: 'RENDER_TIMEOUT_SECONDS', value: '20' }
+            { name: 'RENDER_TIMEOUT_SECONDS', value: '35' }
           ]
         }
       ]
@@ -284,7 +284,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'RESUME_TEMPLATE_GALLERY_ENABLED', value: string(effectiveResumeEditorEnabled && flexibleResumeBuilderEnabled && resumeTemplateGalleryEnabled) }
             { name: 'RESUME_STYLE_PANEL_ENABLED', value: string(effectiveResumeEditorEnabled && flexibleResumeBuilderEnabled && resumeTemplateGalleryEnabled && resumeStylePanelEnabled) }
             { name: 'RESUME_RENDERER_URL', value: resumeRendererEnabled ? 'https://${rendererName}.internal.${managedEnv.properties.defaultDomain}' : '' }
-            { name: 'RESUME_RENDERER_TIMEOUT_SECONDS', value: '25' }
+            { name: 'RESUME_RENDERER_TIMEOUT_SECONDS', value: '45' }
             { name: 'DATABASE_URL', secretRef: 'database-url' }
             ...authEnvironment
             ...authSecretEnvironment

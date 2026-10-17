@@ -133,7 +133,7 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
     })),
     section_layout: document.section_layout?.map((item) => ({
       ...item,
-      title: item.title.trim() || defaultSectionTitle(item.section_type),
+      title: item.title.trim(),
     })),
   })
 }
@@ -159,11 +159,6 @@ function firstDraftIssue(document: StructuredResume): ResumeDraftIssue | null {
   }
 
   if (document.schema_version === '2') {
-    for (const [index, item] of (document.section_layout ?? []).entries()) {
-      if (!item.title.trim()) {
-        return issue('sections', `Enter a title for Section ${index + 1}.`)
-      }
-    }
     for (const section of document.custom_sections ?? []) {
       const layout = document.section_layout?.find((item) => item.section_id === section.id)
       const sectionName = layout?.title.trim() || 'Custom section'
@@ -280,7 +275,7 @@ function hasCustomEntryContent(entry: NonNullable<StructuredResume['custom_secti
   )
 }
 
-function defaultSectionTitle(sectionType: NonNullable<StructuredResume['section_layout']>[number]['section_type']): string {
+export function defaultSectionTitle(sectionType: NonNullable<StructuredResume['section_layout']>[number]['section_type']): string {
   return {
     summary: 'Summary',
     education: 'Education',

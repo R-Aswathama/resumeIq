@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.43.1.21952",
-      "templateHash": "16791279584797346354"
+      "templateHash": "17808374513895464627"
     }
   },
   "parameters": {
@@ -75,6 +75,13 @@
       "defaultValue": false,
       "metadata": {
         "description": "Expose bounded resume style controls after renderer compatibility is deployed."
+      }
+    },
+    "coverLetterEnabled": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Expose the AI cover letter generator after the resume editor is generally available."
       }
     },
     "openAiAccountName": {
@@ -375,7 +382,7 @@
               "env": [
                 {
                   "name": "RENDER_TIMEOUT_SECONDS",
-                  "value": "20"
+                  "value": "35"
                 }
               ]
             }
@@ -438,7 +445,7 @@
                 "cpu": "[json('0.5')]",
                 "memory": "1Gi"
               },
-              "env": "[flatten(createArray(createArray(createObject('name', 'ENVIRONMENT', 'value', 'production'), createObject('name', 'LLM_PROVIDER', 'value', 'auto'), createObject('name', 'AZURE_OPENAI_ENDPOINT', 'value', reference(resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiAccountName')), '2023-05-01').endpoint), createObject('name', 'AZURE_OPENAI_DEPLOYMENT', 'value', parameters('openAiDeploymentName')), createObject('name', 'RESUME_EDITOR_ENABLED', 'value', string(variables('effectiveResumeEditorEnabled'))), createObject('name', 'FLEXIBLE_RESUME_BUILDER_ENABLED', 'value', string(and(variables('effectiveResumeEditorEnabled'), parameters('flexibleResumeBuilderEnabled')))), createObject('name', 'RESUME_TEMPLATE_GALLERY_ENABLED', 'value', string(and(and(variables('effectiveResumeEditorEnabled'), parameters('flexibleResumeBuilderEnabled')), parameters('resumeTemplateGalleryEnabled')))), createObject('name', 'RESUME_STYLE_PANEL_ENABLED', 'value', string(and(and(and(variables('effectiveResumeEditorEnabled'), parameters('flexibleResumeBuilderEnabled')), parameters('resumeTemplateGalleryEnabled')), parameters('resumeStylePanelEnabled')))), createObject('name', 'RESUME_RENDERER_URL', 'value', if(parameters('resumeRendererEnabled'), format('https://{0}.internal.{1}', variables('rendererName'), reference(resourceId('Microsoft.App/managedEnvironments', format('{0}-env-{1}', parameters('namePrefix'), variables('suffix'))), '2024-03-01').defaultDomain), '')), createObject('name', 'RESUME_RENDERER_TIMEOUT_SECONDS', 'value', '25')), variables('databaseEnvironment'), variables('authEnvironment'), variables('authSecretEnvironment'), createArray(createObject('name', 'AZURE_CLIENT_ID', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), '2023-01-31').clientId))))]"
+              "env": "[flatten(createArray(createArray(createObject('name', 'ENVIRONMENT', 'value', 'production'), createObject('name', 'LLM_PROVIDER', 'value', 'auto'), createObject('name', 'AZURE_OPENAI_ENDPOINT', 'value', reference(resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiAccountName')), '2023-05-01').endpoint), createObject('name', 'AZURE_OPENAI_DEPLOYMENT', 'value', parameters('openAiDeploymentName')), createObject('name', 'RESUME_EDITOR_ENABLED', 'value', string(variables('effectiveResumeEditorEnabled'))), createObject('name', 'FLEXIBLE_RESUME_BUILDER_ENABLED', 'value', string(and(variables('effectiveResumeEditorEnabled'), parameters('flexibleResumeBuilderEnabled')))), createObject('name', 'RESUME_TEMPLATE_GALLERY_ENABLED', 'value', string(and(and(variables('effectiveResumeEditorEnabled'), parameters('flexibleResumeBuilderEnabled')), parameters('resumeTemplateGalleryEnabled')))), createObject('name', 'RESUME_STYLE_PANEL_ENABLED', 'value', string(and(and(and(variables('effectiveResumeEditorEnabled'), parameters('flexibleResumeBuilderEnabled')), parameters('resumeTemplateGalleryEnabled')), parameters('resumeStylePanelEnabled')))), createObject('name', 'COVER_LETTER_ENABLED', 'value', string(and(variables('effectiveResumeEditorEnabled'), parameters('coverLetterEnabled')))), createObject('name', 'RESUME_RENDERER_URL', 'value', if(parameters('resumeRendererEnabled'), format('https://{0}.internal.{1}', variables('rendererName'), reference(resourceId('Microsoft.App/managedEnvironments', format('{0}-env-{1}', parameters('namePrefix'), variables('suffix'))), '2024-03-01').defaultDomain), '')), createObject('name', 'RESUME_RENDERER_TIMEOUT_SECONDS', 'value', '45')), variables('databaseEnvironment'), variables('authEnvironment'), variables('authSecretEnvironment'), createArray(createObject('name', 'AZURE_CLIENT_ID', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('namePrefix'), variables('suffix'))), '2023-01-31').clientId))))]"
             }
           ],
           "scale": {

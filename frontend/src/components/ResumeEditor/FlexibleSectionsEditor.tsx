@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react'
+import { defaultSectionTitle } from './resumeDraft'
 import type {
   StructuredResume,
   StructuredResumeBullet,
@@ -84,7 +85,9 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="journey-heading">Sections</h2>
-          <p className="journey-copy mt-1">Rename, show, hide, and arrange sections without deleting their content.</p>
+          <p className="journey-copy mt-1">
+            Rename, show, hide, and arrange sections without deleting their content. Leave a title blank to hide its header and line in the PDF.
+          </p>
         </div>
         <button type="button" onClick={addCustomSection} className="journey-btn-quiet no-underline">
           <Plus className="h-4 w-4" aria-hidden="true" /> Add custom section
@@ -105,6 +108,7 @@ export default function FlexibleSectionsEditor({ document, onChange }: FlexibleS
                   <input
                     className={fieldClass}
                     value={item.title}
+                    placeholder={`${defaultSectionTitle(item.section_type)} (leave blank to hide header)`}
                     onChange={(event) => changeLayout(index, { title: event.target.value })}
                   />
                 </label>

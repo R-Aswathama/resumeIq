@@ -185,7 +185,7 @@ def _style_preamble(styles: ResumeStyleOptions, template_id: str) -> str:
     heading_size = r"\normalsize" if template_id == "compact" else r"\large"
     if styles.heading_style == "ruled":
         heading_face = r"\bfseries"
-        heading_rule = r"[\color{ResumeAccent}\titlerule]"
+        heading_rule = r"[\titleline{\color{ResumeAccent}\titlerule}]"
     else:
         heading_face = r"\bfseries"
         heading_rule = ""
@@ -228,7 +228,7 @@ def _style_overrides_preamble(styles: ResumeStyleOverrides, template_id: str) ->
         size = r"\normalsize" if template_id == "compact" else r"\large"
         color = "ResumeAccent" if styles.accent_color is not None else "black"
         heading_color = rf"\color{{{color}}}" if styles.accent_color is not None else ""
-        rule = "" if styles.heading_style == "clean" else rf"[\color{{{color}}}\titlerule]"
+        rule = "" if styles.heading_style == "clean" else rf"[\titleline{{\color{{{color}}}\titlerule}}]"
         fragments.append("\n".join((
             r"\titleformat{\section}{",
             f"  {heading_color}{face}\\raggedright{size}",
@@ -311,10 +311,15 @@ def _date_range(start_date: str | None, end_date: str | None) -> str:
     return escape_latex(start_date or end_date or "")
 
 
+def _section_header(title: str) -> str:
+    cleaned = title.strip()
+    return rf"\section{{{escape_latex(cleaned)}}}" + "\n" if cleaned else ""
+
+
 def _summary_section(document: StructuredResume, title: str = "Summary") -> str:
     if not document.summary:
         return ""
-    return rf"\section{{{escape_latex(title)}}}" + "\n" + rf"\small{{{escape_latex(document.summary)}}}"
+    return _section_header(title) + rf"\small{{{escape_latex(document.summary)}}}"
 
 
 def _education_section(document: StructuredResume, title: str = "Education") -> str:
@@ -341,7 +346,7 @@ def _education_section(document: StructuredResume, title: str = "Education") -> 
         if details:
             lines.append(_bullet_list(details))
         entries.append("\n".join(lines))
-    return rf"\section{{{escape_latex(title)}}}" + "\n\\resumeSubHeadingListStart\n" + "\n".join(entries) + "\n\\resumeSubHeadingListEnd"
+    return _section_header(title) + "\\resumeSubHeadingListStart\n" + "\n".join(entries) + "\n\\resumeSubHeadingListEnd"
 
 
 def _experience_section(document: StructuredResume, title: str = "Experience") -> str:
@@ -373,7 +378,7 @@ def _experience_section(document: StructuredResume, title: str = "Experience") -
         if entry.bullets:
             lines.append(_bullet_list([bullet.text for bullet in entry.bullets]))
         entries.append("\n".join(lines))
-    return rf"\section{{{escape_latex(title)}}}" + "\n\\resumeSubHeadingListStart\n" + "\n".join(entries) + "\n\\resumeSubHeadingListEnd"
+    return _section_header(title) + "\\resumeSubHeadingListStart\n" + "\n".join(entries) + "\n\\resumeSubHeadingListEnd"
 
 
 def _projects_section(document: StructuredResume, title: str = "Projects") -> str:
@@ -405,7 +410,7 @@ def _projects_section(document: StructuredResume, title: str = "Projects") -> st
         if bullets:
             lines.append(_bullet_list(bullets))
         entries.append("\n".join(lines))
-    return rf"\section{{{escape_latex(title)}}}" + "\n\\resumeSubHeadingListStart\n" + "\n".join(entries) + "\n\\resumeSubHeadingListEnd"
+    return _section_header(title) + "\\resumeSubHeadingListStart\n" + "\n".join(entries) + "\n\\resumeSubHeadingListEnd"
 
 
 def _achievements_section(document: StructuredResume, title: str = "Achievements") -> str:
@@ -418,8 +423,8 @@ def _achievements_section(document: StructuredResume, title: str = "Achievements
             content += rf" \href{{{escape_latex_url(str(achievement.url))}}}{{\faIcon{{link}}}}"
         items.append(rf"    \item \small{{{content}}}")
     return (
-        rf"\section{{{escape_latex(title)}}}" + "\n"
-        "\\resumeAchievementListStart\n"
+        _section_header(title)
+        + "\\resumeAchievementListStart\n"
         + "\n".join(items)
         + "\n\\resumeAchievementListEnd"
     )
@@ -436,8 +441,8 @@ def _skills_section(document: StructuredResume, title: str = "Skills") -> str:
     if not items:
         return ""
     return (
-        rf"\section{{{escape_latex(title)}}}" + "\n"
-        "\\resumeSkillsListStart\n"
+        _section_header(title)
+        + "\\resumeSkillsListStart\n"
         + "\n".join(items)
         + "\n\\resumeSkillsListEnd"
     )
@@ -481,7 +486,7 @@ def _custom_section(title: str, entries) -> str:
             rendered_entries.append("\n".join(lines))
     if not rendered_entries:
         return ""
-    return rf"\section{{{escape_latex(title)}}}" + "\n" + "\n".join(rendered_entries)
+    return _section_header(title) + "\n".join(rendered_entries)
 
 
 def _bullet_list(items: list[str]) -> str:
