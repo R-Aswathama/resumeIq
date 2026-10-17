@@ -190,3 +190,75 @@ export function safeLocalFilename(fullName: string): string {
   const cleaned = fullName.replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, '').replace(/\s+/g, ' ').trim()
   return `${cleaned || 'TryResumeIQ Resume'}.pdf`
 }
+
+export function isSectionComplete(document: StructuredResume | null | undefined, tabId: string): boolean {
+  if (!document) return false
+
+  if (tabId === 'contact') {
+    const contact = document.contact
+    if (!contact) return false
+    const hasName = Boolean(contact.full_name && contact.full_name.trim().length > 0)
+    const hasChannel = Boolean(
+      (contact.email && contact.email.trim().length > 0) ||
+      (contact.phone && contact.phone.trim().length > 0) ||
+      (contact.location && contact.location.trim().length > 0) ||
+      (contact.links && contact.links.some((l) => l.url && l.url.trim().length > 0)),
+    )
+    return hasName && hasChannel
+  }
+
+  if (tabId === 'experience') {
+    const list = document.experience ?? []
+    return list.some(
+      (entry) =>
+        Boolean(
+          (entry.title && entry.title.trim().length > 0) ||
+          (entry.organization && entry.organization.trim().length > 0),
+        ) && (entry.bullets ?? []).some((b) => b.text && b.text.trim().length > 0),
+    )
+  }
+
+  if (tabId === 'education') {
+    const list = document.education ?? []
+    return list.some(
+      (entry) =>
+        Boolean(
+          (entry.institution && entry.institution.trim().length > 0) ||
+          (entry.credential && entry.credential.trim().length > 0),
+        ),
+    )
+  }
+
+  if (tabId === 'skills') {
+    const groups = document.skills ?? []
+    return groups.some((group) => (group.skills ?? []).some((s) => s && s.trim().length > 0))
+  }
+
+  if (tabId === 'projects') {
+    const list = document.projects ?? []
+    return list.some((p) => Boolean(p.name && p.name.trim().length > 0))
+  }
+
+  if (tabId === 'achievements') {
+    const list = document.achievements ?? []
+    return list.some((a) => Boolean(a.text && a.text.trim().length > 0))
+  }
+
+  if (tabId === 'summary') {
+    return Boolean(document.summary && document.summary.trim().length > 0)
+  }
+
+  if (tabId.startsWith('custom-')) {
+    const custom = (document.custom_sections ?? []).find((s) => s.id === tabId)
+    if (!custom || !custom.entries || custom.entries.length === 0) return false
+    return custom.entries.some(
+      (e) =>
+        Boolean(e.heading && e.heading.trim().length > 0) ||
+        Boolean(e.description && e.description.trim().length > 0) ||
+        (e.bullets ?? []).some((b) => b.text && b.text.trim().length > 0),
+    )
+  }
+
+  return false
+}
+
