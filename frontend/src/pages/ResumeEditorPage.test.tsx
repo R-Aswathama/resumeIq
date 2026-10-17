@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   getManualResumes: vi.fn(),
   renameManualResume: vi.fn().mockResolvedValue({ id: 'resume-1', display_name: 'Your resume', updated_at: '2026-01-01' }),
   linkSavedResumeToReport: vi.fn(),
+  reviewManualResume: vi.fn().mockResolvedValue({ overall_score: 85, summary: 'Solid resume', strengths: [], areas_for_improvement: [] }),
+  getCareerVault: vi.fn().mockResolvedValue({ raw_text: '# Career Notes\n\nSome accomplishments', updated_at: '2026-01-01' }),
 }))
 
 const auth = vi.hoisted(() => ({
@@ -530,6 +532,19 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByRole('heading', { name: 'Your cover letter' })).toBeInTheDocument()
   })
 
+  it('opens modals through the streamlined AI Tools menu', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    renderPage()
+
+    const tools = await screen.findByRole('group', { name: 'Resume tools' })
+    const aiToolsBtn = within(tools).getByRole('button', { name: /AI Tools/i })
+    fireEvent.click(aiToolsBtn)
+
+    const reviewItem = screen.getByRole('menuitem', { name: /Review my resume/i })
+    fireEvent.click(reviewItem)
+    expect(await screen.findByRole('heading', { name: 'Review my resume' })).toBeInTheDocument()
+  })
+
   it('saves drafts and allows PDF download without confirmation', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     mocks.saveResumeDocument.mockImplementation(
@@ -837,8 +852,9 @@ describe('ResumeEditorPage', () => {
     const tools = screen.getByRole('group', { name: 'Resume tools' })
     expect(within(primary).getByRole('button', { name: 'Save to account' })).toBeInTheDocument()
     expect(within(primary).getByRole('button', { name: 'Download PDF' })).toBeInTheDocument()
-    expect(within(primary).queryByRole('button', { name: 'Review my resume' })).not.toBeInTheDocument()
-    expect(within(tools).getByRole('button', { name: 'Review my resume' })).toBeInTheDocument()
+    expect(within(tools).getByRole('button', { name: /AI Tools/i })).toBeInTheDocument()
+    fireEvent.click(within(tools).getByRole('button', { name: /AI Tools/i }))
+    expect(screen.getByRole('menuitem', { name: /Review my resume/i })).toBeInTheDocument()
     expect(within(tools).getByRole('button', { name: 'Tailor to a job' })).toBeInTheDocument()
   })
 
