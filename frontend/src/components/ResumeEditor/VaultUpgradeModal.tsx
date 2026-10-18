@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, ChevronUp, RefreshCw, Target } from 'lucide-react'
+import { Archive, ChevronDown, ChevronUp, Lightbulb, RefreshCw, Rocket, Sparkles, Target, Zap } from 'lucide-react'
 import type { BulletUpgrade, StructuredResume, VaultAddition, VaultUpgradeResponse } from '../../types'
 import { upgradeResumeWithVault } from '../../api/client'
 import { applyAllUpgradesToResume, applyBulletUpgradeToResume, applyVaultAdditionToResume } from './vaultUpgradeApply'
@@ -127,8 +127,8 @@ export default function VaultUpgradeModal({
         {/* Header */}
         <div className="flex items-start justify-between border-b border-border-theme p-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-2xl text-amber-500">
-              ✨
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
+              <Sparkles className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -136,8 +136,9 @@ export default function VaultUpgradeModal({
                   Upgrade Resume with Career Vault
                 </h2>
                 {wordCount > 0 && (
-                  <span className="rounded-full bg-surface-subtle px-2.5 py-0.5 text-xs font-medium text-content-secondary border border-border-theme">
-                    🗄️ {wordCount} words in Vault
+                  <span className="inline-flex items-center gap-1 rounded-full bg-surface-subtle px-2.5 py-0.5 text-xs font-medium text-content-secondary border border-border-theme">
+                    <Archive className="h-3 w-3 text-content-muted" />
+                    <span>{wordCount} words in Vault</span>
                   </span>
                 )}
               </div>
@@ -222,8 +223,9 @@ export default function VaultUpgradeModal({
                           {customRole || customJd ? `Target Job Lens: ${customRole || 'Custom Job Description'}` : 'Target Job Requirement Lens'}
                         </span>
                         {customRole || customJd ? (
-                          <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                            🎯 Role-Targeted Mode
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            <Target className="h-3 w-3" />
+                            <span>Role-Targeted Mode</span>
                           </span>
                         ) : (
                           <span className="rounded-full bg-surface border border-border-theme px-2 py-0.5 text-[10px] font-medium text-content-muted">
@@ -244,7 +246,10 @@ export default function VaultUpgradeModal({
                     onClick={() => setShowJdEditor(!showJdEditor)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-theme bg-surface text-content-secondary hover:text-content-primary hover:bg-surface-hover text-xs font-medium transition"
                   >
-                    <span>{showJdEditor ? 'Hide Job Lens' : '🎯 Target Specific Job / JD'}</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Target className="h-3.5 w-3.5 text-brand-500" />
+                      <span>{showJdEditor ? 'Hide Job Lens' : 'Target Specific Job / JD'}</span>
+                    </span>
                     {showJdEditor ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                   </button>
                 </div>
@@ -303,7 +308,7 @@ export default function VaultUpgradeModal({
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-base font-bold text-content-primary flex items-center gap-2">
-                    <span>⚡</span>
+                    <Zap className="h-4 w-4 text-amber-500" />
                     <span>Quantified Bullet Upgrades</span>
                     <span className="rounded-full bg-brand-500/10 text-brand-600 dark:text-brand-400 px-2 py-0.5 text-xs font-semibold">
                       {upgrades.length}
@@ -413,13 +418,19 @@ export default function VaultUpgradeModal({
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs rounded-xl bg-surface-subtle p-3 text-content-secondary mb-3">
                             {up.vault_source_excerpt && (
                               <div>
-                                <span className="font-semibold text-content-primary">💡 Grounded in Vault:</span>
+                                <span className="inline-flex items-center gap-1 font-semibold text-content-primary">
+                                  <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
+                                  <span>Grounded in Vault:</span>
+                                </span>
                                 <div className="italic text-content-muted mt-0.5">"{up.vault_source_excerpt}"</div>
                               </div>
                             )}
                             {up.jd_alignment_reason && (
                               <div>
-                                <span className="font-semibold text-content-primary">🎯 Role Relevance:</span>
+                                <span className="inline-flex items-center gap-1 font-semibold text-content-primary">
+                                  <Target className="h-3.5 w-3.5 text-brand-500" />
+                                  <span>Role Relevance:</span>
+                                </span>
                                 <div className="text-content-muted mt-0.5">{up.jd_alignment_reason}</div>
                               </div>
                             )}
@@ -570,9 +581,9 @@ export default function VaultUpgradeModal({
               <button
                 type="button"
                 onClick={handleApplyAll}
-                className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 transition"
+                className="flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 transition"
               >
-                <span>🚀</span>
+                <Rocket className="h-4 w-4" />
                 <span>Apply All Upgrades ({upgrades.length})</span>
               </button>
             )}

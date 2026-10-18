@@ -688,27 +688,27 @@ function SectionSuggestions({
   const guidanceNotes = missingSkills.filter((s) => !isCleanSkill(s))
 
   return (
-    <details className="rounded-lg border border-amber-200 bg-amber-50 p-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800/60 dark:bg-amber-950/40 p-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary
-        className="cursor-pointer select-none font-semibold text-amber-900 hover:text-amber-950"
+        className="cursor-pointer select-none font-semibold text-amber-900 dark:text-amber-200 hover:text-amber-950 dark:hover:text-amber-100"
       >
         <span className="inline-flex items-center gap-2"><Lightbulb className="h-4 w-4" aria-hidden="true" /> {count} suggestion{count === 1 ? '' : 's'} for this section</span>
       </summary>
-      <div className="mt-3 space-y-3 border-t border-amber-200 pt-3">
-        <p className="text-xs leading-5 text-amber-800">Review these ideas, then apply or edit below when the details are accurate.</p>
+      <div className="mt-3 space-y-3 border-t border-amber-200 dark:border-amber-800/60 pt-3">
+        <p className="text-xs leading-5 text-amber-800 dark:text-amber-300">Review these ideas, then apply or edit below when the details are accurate.</p>
         {placementSuggestions.map((suggestion, idx) => (
-          <div key={`placement-${idx}`} className="rounded-md border border-amber-300 bg-white/70 p-3 text-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Bring here from {suggestion.source_section}</p>
-            <p className="mt-2 italic text-amber-900">“{suggestion.source_text}”</p>
-            <p className="mt-2 text-amber-900">{suggestion.recommendation}</p>
-            {suggestion.reason && <p className="mt-1 text-amber-800">{suggestion.reason}</p>}
-            <p className="mt-2 text-xs text-amber-700">Remove the original from {suggestion.source_section} only after you have recreated it here.</p>
+          <div key={`placement-${idx}`} className="rounded-md border border-amber-300 bg-white/70 dark:border-amber-800/60 dark:bg-slate-900/70 p-3 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">Bring here from {suggestion.source_section}</p>
+            <p className="mt-2 italic text-amber-900 dark:text-amber-200">“{suggestion.source_text}”</p>
+            <p className="mt-2 text-amber-900 dark:text-amber-200">{suggestion.recommendation}</p>
+            {suggestion.reason && <p className="mt-1 text-amber-800 dark:text-amber-300">{suggestion.reason}</p>}
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">Remove the original from {suggestion.source_section} only after you have recreated it here.</p>
           </div>
         ))}
         {additions.map((suggestion, idx) => (
-          <div key={`addition-${idx}-${suggestion.add}`} className="rounded-md border border-amber-300/70 bg-white/70 p-3 text-sm">
-            <p className="font-medium text-amber-900">{suggestion.add}</p>
-            {suggestion.reason && <p className="mt-1 text-xs text-amber-800">{suggestion.reason}</p>}
+          <div key={`addition-${idx}-${suggestion.add}`} className="rounded-md border border-amber-300/70 bg-white/70 dark:border-amber-800/60 dark:bg-slate-900/70 p-3 text-sm">
+            <p className="font-medium text-amber-900 dark:text-amber-200">{suggestion.add}</p>
+            {suggestion.reason && <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">{suggestion.reason}</p>}
           </div>
         ))}
         {bulletImprovements.map((improvement) => {
@@ -717,9 +717,9 @@ function SectionSuggestions({
             appliedKeys.has(key) ||
             (documentHasBullet(document, improvement.improved) && !documentHasBullet(document, improvement.original))
           return (
-            <div key={key} className="border-t border-amber-200 pt-3 text-sm">
+            <div key={key} className="border-t border-amber-200 dark:border-amber-800/60 pt-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase text-amber-800">Suggested bullet rewrite</p>
+                <p className="text-xs font-semibold uppercase text-amber-800 dark:text-amber-300">Suggested bullet rewrite</p>
                 <button
                   type="button"
                   onClick={() => handleApplyBullet(improvement, key)}
@@ -743,15 +743,15 @@ function SectionSuggestions({
                   )}
                 </button>
               </div>
-              <p className="mt-2 text-amber-800 line-through decoration-rose-400">{improvement.original}</p>
-              <p className="mt-2 font-medium text-amber-950">{improvement.improved}</p>
-              {improvement.reason && <p className="mt-1 text-amber-800">{improvement.reason}</p>}
+              <p className="mt-2 text-amber-800 dark:text-amber-300 line-through decoration-rose-400">{improvement.original}</p>
+              <p className="mt-2 font-medium text-amber-950 dark:text-amber-100">{improvement.improved}</p>
+              {improvement.reason && <p className="mt-1 text-amber-800 dark:text-amber-300">{improvement.reason}</p>}
             </div>
           )
         })}
         {cleanSkills.length > 0 && (
           <div>
-            <p className="font-medium text-amber-900">Skills to add if truthful:</p>
+            <p className="font-medium text-amber-900 dark:text-amber-200">Skills to add if truthful:</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {cleanSkills.map((skill) => {
                 const key = `skill-${skill}`
@@ -768,7 +768,7 @@ function SectionSuggestions({
                     className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-all ${
                       isApplied
                         ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 cursor-default'
-                        : 'border-amber-300 bg-white text-amber-900 hover:border-emerald-500 hover:bg-emerald-50/50 hover:text-emerald-900 active:scale-95'
+                        : 'border-amber-300 bg-white text-amber-900 hover:border-emerald-500 hover:bg-emerald-50/50 hover:text-emerald-900 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200 dark:hover:border-emerald-500 dark:hover:bg-emerald-950/40 active:scale-95'
                     }`}
                   >
                     {isApplied ? <Check className="h-3 w-3" aria-hidden="true" /> : <Plus className="h-3 w-3" aria-hidden="true" />}
@@ -781,11 +781,11 @@ function SectionSuggestions({
         )}
         {guidanceNotes.length > 0 && (
           <div>
-            {cleanSkills.length === 0 && <p className="font-medium text-amber-900">Skills to add if truthful:</p>}
-            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 mt-2">Job requirements to verify:</p>
-            <ul className="mt-1 space-y-1.5 text-xs leading-relaxed text-amber-900">
+            {cleanSkills.length === 0 && <p className="font-medium text-amber-900 dark:text-amber-200">Skills to add if truthful:</p>}
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300 mt-2">Job requirements to verify:</p>
+            <ul className="mt-1 space-y-1.5 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
               {guidanceNotes.map((note) => (
-                <li key={note} className="rounded-md border border-amber-300/60 bg-white/60 p-2.5">
+                <li key={note} className="rounded-md border border-amber-300/60 bg-white/60 dark:border-amber-800/60 dark:bg-slate-900/60 p-2.5">
                   • {note}
                 </li>
               ))}
@@ -794,8 +794,8 @@ function SectionSuggestions({
         )}
         {missingProjects.length > 0 && (
           <div>
-            <p className="font-medium text-amber-900">Projects to consider:</p>
-            <ul className="mt-2 grid gap-2 text-sm text-amber-900">
+            <p className="font-medium text-amber-900 dark:text-amber-200">Projects to consider:</p>
+            <ul className="mt-2 grid gap-2 text-sm text-amber-900 dark:text-amber-200">
               {missingProjects.map((project) => <li key={project}>• {project}</li>)}
             </ul>
           </div>
@@ -882,7 +882,7 @@ function BulletEditor({ label: bulletLabel, bullets, flexible = false, onChange 
           <div className="flex items-start gap-2.5 min-w-0">
             <span
               data-testid="bullet-marker"
-              className="mt-3.5 flex h-2 w-2 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500 group-focus-within:bg-brand-500 dark:group-focus-within:bg-brand-400 group-focus-within:scale-125 transition-all"
+              className="mt-3.5 flex h-2 w-2 shrink-0 rounded-full bg-slate-500 dark:bg-slate-400 group-focus-within:bg-brand-500 dark:group-focus-within:bg-brand-400 group-focus-within:scale-125 transition-all"
               aria-hidden="true"
             />
             <textarea

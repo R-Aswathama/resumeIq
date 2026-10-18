@@ -1,24 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
   <defs>
-    <linearGradient id="r" x1="10" y1="8" x2="38" y2="40" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#2DD4BF" />
-      <stop offset="1" stop-color="#0D9488" />
+    <linearGradient id="r-grad" x1="10" y1="8" x2="38" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#4338CA" />
     </linearGradient>
-    <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">
+    <linearGradient id="stream-grad" x1="5" y1="34" x2="43" y2="9" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A5B4FC" />
+      <stop offset="50%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+    <mask id="gap-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">
       <rect width="48" height="48" fill="white" />
       <polyline points="5,34 15,26 21,29 29,19 34,22 43,9" stroke="black" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="5" cy="34" r="4.4" fill="black" />
+      <circle cx="15" cy="26" r="4.4" fill="black" />
+      <circle cx="21" cy="29" r="4.4" fill="black" />
+      <circle cx="29" cy="19" r="4.4" fill="black" />
+      <circle cx="34" cy="22" r="4.4" fill="black" />
       <circle cx="43" cy="9" r="5.4" fill="black" />
     </mask>
   </defs>
   <!-- Dark tile keeps the mark legible on both light and dark browser chrome -->
   <rect width="48" height="48" rx="11" fill="#0B1120" />
-  <path fill-rule="evenodd" fill="url(#r)" mask="url(#gap)"
+  <path fill-rule="evenodd" fill="url(#r-grad)" mask="url(#gap-mask)"
     d="M10 8H26C32.6 8 37 12.4 37 18C37 22.4 34.4 25.6 30.6 26.8L38 40H29L22.4 27.6H18V40H10ZM18 15V21H25.5C27.4 21 28.8 19.7 28.8 18C28.8 16.3 27.4 15 25.5 15Z" />
-  <polyline points="5,34 15,26 21,29 29,19 34,22 43,9" stroke="#5EEAD4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="5" cy="34" r="2.6" fill="#F0FDFA" stroke="#2DD4BF" stroke-width="1.6" />
-  <circle cx="15" cy="26" r="2.6" fill="#F0FDFA" stroke="#2DD4BF" stroke-width="1.6" />
-  <circle cx="21" cy="29" r="2.6" fill="#F0FDFA" stroke="#2DD4BF" stroke-width="1.6" />
-  <circle cx="29" cy="19" r="2.6" fill="#F0FDFA" stroke="#2DD4BF" stroke-width="1.6" />
-  <circle cx="34" cy="22" r="2.6" fill="#F0FDFA" stroke="#2DD4BF" stroke-width="1.6" />
-  <circle cx="43" cy="9" r="3.6" fill="#F0FDFA" stroke="#2DD4BF" stroke-width="1.6" />
+  <polyline points="5,34 15,26 21,29 29,19 34,22 43,9" stroke="#6366F1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="5,34 15,26 21,29 29,19 34,22 43,9" stroke="url(#stream-grad)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="5" cy="34" r="2.4" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.6" />
+  <circle cx="15" cy="26" r="2.4" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.6" />
+  <circle cx="21" cy="29" r="2.4" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.6" />
+  <circle cx="29" cy="19" r="2.4" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.6" />
+  <circle cx="34" cy="22" r="2.4" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.6" />
+  <circle cx="43" cy="9" r="3.4" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.8" />
 </svg>

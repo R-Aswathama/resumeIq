@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRight, Check, Loader2, LoaderCircle, Lock, Mail, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Building2, Check, Lightbulb, Loader2, LoaderCircle, Lock, Mail, Sparkles, Target, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
 import { clearTransientReview } from '../transientReview'
@@ -72,13 +72,19 @@ function InterviewPrepDetails({ interviewPrep }: { interviewPrep: InterviewPrep 
           <div className="grid gap-3 md:grid-cols-2">
             {interviewPrep.company_overview && (
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4">
-                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">🏢 About the company</div>
+                <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">
+                  <Building2 className="h-3.5 w-3.5" />
+                  About the company
+                </div>
                 <p className="text-sm text-slate-600 dark:text-slate-400">{interviewPrep.company_overview}</p>
               </div>
             )}
             {interviewPrep.role_overview && (
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4">
-                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">🎯 About the role</div>
+                <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">
+                  <Target className="h-3.5 w-3.5" />
+                  About the role
+                </div>
                 <p className="text-sm text-slate-600 dark:text-slate-400">{interviewPrep.role_overview}</p>
               </div>
             )}
@@ -127,7 +133,7 @@ function InterviewPrepDetails({ interviewPrep }: { interviewPrep: InterviewPrep 
               <ul className="grid gap-2">
                 {interviewPrep.company_talking_points.map((point, index) => (
                   <li key={index} className="flex gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3 text-sm text-slate-600 dark:text-slate-400">
-                    <span className="flex-none text-brand-600 dark:text-brand-400">💡</span>
+                    <Lightbulb className="h-4 w-4 flex-none text-amber-500 mt-0.5" />
                     <span>{point}</span>
                   </li>
                 ))}
@@ -1283,7 +1289,12 @@ export default function ReportView({
                             <div className="text-slate-900 dark:text-slate-100">{question.question}</div>
                             <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500 dark:text-slate-400">
                               {question.based_on && <span>Based on: {question.based_on}</span>}
-                              {question.hint && <span>💡 {question.hint}</span>}
+                              {question.hint && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Lightbulb className="h-3 w-3 text-amber-500 shrink-0" />
+                                  {question.hint}
+                                </span>
+                              )}
                             </div>
                           </li>
                         ))}
@@ -1298,11 +1309,11 @@ export default function ReportView({
       </div>
 
       {isSharedView ? (
-        <section aria-labelledby="showcase-footer-heading" className="card mt-2 overflow-hidden border-teal-100 bg-gradient-to-br from-teal-50/70 via-white to-brand-50/50 p-6 sm:p-8 shadow-sm dark:border-teal-900/40 dark:from-teal-950/40 dark:via-slate-900 dark:to-brand-950/30">
+        <section aria-labelledby="showcase-footer-heading" className="card mt-2 overflow-hidden border-brand-100 bg-gradient-to-br from-brand-50/70 via-white to-indigo-50/50 p-6 sm:p-8 shadow-sm dark:border-brand-900/40 dark:from-brand-950/40 dark:via-slate-900 dark:to-indigo-950/30">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div className="max-w-xl">
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300 mb-2">
-                <Sparkles className="h-3.5 w-3.5" /> Candidate Qualification Showcase
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300 mb-2">
+                <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" /> Candidate Qualification Showcase
               </div>
               <h2 id="showcase-footer-heading" className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">
                 Evaluating {result.candidate_name || 'this candidate'} for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
@@ -1313,7 +1324,7 @@ export default function ReportView({
             </div>
             <Link
               to="/"
-              className="btn-primary px-5 py-3 text-sm font-bold shadow-lg shadow-teal-500/20 shrink-0"
+              className="btn-primary px-5 py-3 text-sm font-bold shadow-lg shadow-brand-500/20 shrink-0"
             >
               Explore TryResumeIQ
             </Link>

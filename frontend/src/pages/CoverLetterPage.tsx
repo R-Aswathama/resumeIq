@@ -12,6 +12,7 @@ import {
   Download,
   FileCheck,
   FileText,
+  Lightbulb,
   Lock,
   Mail,
   RefreshCw,
@@ -826,8 +827,9 @@ export default function CoverLetterPage() {
                     </div>
                   </div>
 
-                  <p className="mt-4 text-[11px] text-slate-400 dark:text-slate-500 text-center">
-                    💡 Tip: Proofread the company details and greeting before submitting your application.
+                  <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 text-center">
+                    <Lightbulb className="h-3 w-3 text-amber-500 shrink-0" />
+                    <span>Tip: Proofread the company details and greeting before submitting your application.</span>
                   </p>
                 </motion.div>
               ) : (
