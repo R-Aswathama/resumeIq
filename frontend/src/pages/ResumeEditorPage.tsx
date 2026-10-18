@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Plus, Target, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Plus, Sparkles, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -1234,7 +1234,7 @@ export default function ResumeEditorPage() {
       {vaultBannerNotice && (
         <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-200" role="status">
           <div className="flex items-center gap-2">
-            <span>✨</span>
+            <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span className="font-medium">{vaultBannerNotice}</span>
           </div>
           <button
