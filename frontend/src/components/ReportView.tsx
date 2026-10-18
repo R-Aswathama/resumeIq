@@ -1298,11 +1298,11 @@ export default function ReportView({
       </div>
 
       {isSharedView ? (
-        <section aria-labelledby="showcase-footer-heading" className="card mt-2 overflow-hidden border-teal-100 bg-gradient-to-br from-teal-50/70 via-white to-brand-50/50 p-6 sm:p-8 shadow-sm dark:border-teal-900/40 dark:from-teal-950/40 dark:via-slate-900 dark:to-brand-950/30">
+        <section aria-labelledby="showcase-footer-heading" className="card mt-2 overflow-hidden border-brand-100 bg-gradient-to-br from-brand-50/70 via-white to-indigo-50/50 p-6 sm:p-8 shadow-sm dark:border-brand-900/40 dark:from-brand-950/40 dark:via-slate-900 dark:to-indigo-950/30">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div className="max-w-xl">
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300 mb-2">
-                <Sparkles className="h-3.5 w-3.5" /> Candidate Qualification Showcase
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300 mb-2">
+                <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" /> Candidate Qualification Showcase
               </div>
               <h2 id="showcase-footer-heading" className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">
                 Evaluating {result.candidate_name || 'this candidate'} for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
@@ -1313,7 +1313,7 @@ export default function ReportView({
             </div>
             <Link
               to="/"
-              className="btn-primary px-5 py-3 text-sm font-bold shadow-lg shadow-teal-500/20 shrink-0"
+              className="btn-primary px-5 py-3 text-sm font-bold shadow-lg shadow-brand-500/20 shrink-0"
             >
               Explore TryResumeIQ
             </Link>

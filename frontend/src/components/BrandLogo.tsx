@@ -68,15 +68,15 @@ export function BrandMark({
     >
       <defs>
         <linearGradient id={gradientId} x1="10" y1="8" x2="38" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#2DD4BF" />
-          <stop offset="1" stopColor="#0D9488" />
+          <stop offset="0" stopColor="#6366F1" />
+          <stop offset="1" stopColor="#4338CA" />
         </linearGradient>
 
         {/* High-contrast luminous gradient for the kinetic moving flow beam */}
         <linearGradient id={streamGradientId} x1="5" y1="34" x2="43" y2="9" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#5EEAD4" />
+          <stop offset="0%" stopColor="#A5B4FC" />
           <stop offset="50%" stopColor="#FFFFFF" />
-          <stop offset="100%" stopColor="#2DD4BF" />
+          <stop offset="100%" stopColor="#6366F1" />
         </linearGradient>
 
         {/* Cuts a clean gap into the R wherever the trajectory crosses it — works on any background. */}
@@ -108,7 +108,7 @@ export function BrandMark({
 
       {/* Trajectory base line */}
       <polyline
-        className="brand-trajectory stroke-teal-500 dark:stroke-teal-300"
+        className="brand-trajectory stroke-brand-500 dark:stroke-brand-400"
         points={TRAJECTORY_POINTS}
         pathLength={1}
         strokeWidth="2.4"
@@ -131,7 +131,7 @@ export function BrandMark({
 
       {/* Apex beacon ring (radiates outward at milestone offer apex on hover) */}
       <circle
-        className="brand-apex-ping stroke-teal-400 dark:stroke-teal-200"
+        className="brand-apex-ping stroke-brand-400 dark:stroke-brand-300"
         cx={43}
         cy={9}
         r={3.4}
@@ -142,7 +142,7 @@ export function BrandMark({
       {NODES.map(([x, y], i) => (
         <circle
           key={`node-${x}-${y}`}
-          className="brand-node fill-white stroke-teal-500 dark:fill-teal-50 dark:stroke-teal-300"
+          className="brand-node fill-white stroke-brand-500 dark:fill-brand-950 dark:stroke-brand-400"
           style={{ animationDelay: `${i * 100}ms` }}
           cx={x}
           cy={y}
@@ -170,7 +170,7 @@ export default function BrandLogo({
       {variant === 'full' ? (
         <span className="flex flex-col leading-none">
           <span className={`${s.text} font-bold tracking-tight text-slate-900 dark:text-white`}>
-            TryResume<span className="text-teal-600 dark:text-teal-400">IQ</span>
+            TryResume<span className="text-brand-600 dark:text-brand-400">IQ</span>
           </span>
           {showTagline && (
             <span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
