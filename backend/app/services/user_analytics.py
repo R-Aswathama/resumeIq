@@ -6,7 +6,11 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+import uuid
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 from app.auth import CurrentAuthContext
 
@@ -305,19 +309,40 @@ def track_report_shared(user_id: str, report_id: str, share_type: str) -> None:
     UserActivityTracker.log_report_shared(user_id, report_id, share_type)
 
 
+def record_guest_activity(event_type: str) -> None:
+    """Persist an anonymized unauthenticated activity event counter."""
+    try:
+        from app.database import SessionLocal
+        from app.models.guest_activity import GuestActivityEvent
+
+        event = GuestActivityEvent(
+            id=uuid.uuid4().hex,
+            event_type=event_type,
+            created_at=datetime.now(timezone.utc),
+        )
+        with SessionLocal() as session:
+            session.add(event)
+            session.commit()
+    except Exception as exc:  # pragma: no cover - non-fatal telemetry
+        logger.warning("Failed to record guest activity event (%s): %s", event_type, exc)
+
+
 def track_guest_resume_created(method: Literal["scratch", "import"]) -> None:
     """Track guest resume creation."""
     UserActivityTracker.log_guest_resume_created(method)
+    record_guest_activity(f"resume_created_{method}")
 
 
 def track_guest_pdf_generated(page_count: int) -> None:
     """Track guest PDF generation."""
     UserActivityTracker.log_guest_pdf_generated(page_count)
+    record_guest_activity("pdf_generated")
 
 
 def track_guest_report_analyzed(provider: str, ats_score: float) -> None:
     """Track guest job-fit analysis."""
     UserActivityTracker.log_guest_report_analyzed(provider, ats_score)
+    record_guest_activity("report_analyzed")
 
 
 def track_suggestion_quality(

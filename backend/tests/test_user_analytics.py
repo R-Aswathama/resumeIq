@@ -97,3 +97,15 @@ def test_guest_activity_logs_carry_no_identifiers(caplog, monkeypatch):
     assert "event=guest_report_analyzed provider=mock ats_score=82.0" in messages
     assert "user_id=" not in messages
     assert "resume_id=" not in messages
+
+
+def test_guest_activity_persists_counter_event():
+    from app.database import SessionLocal
+    from app.models.guest_activity import GuestActivityEvent
+    from app.services.user_analytics import record_guest_activity
+
+    with SessionLocal() as db:
+        initial_count = db.query(GuestActivityEvent).filter(GuestActivityEvent.event_type == "test_counter").count()
+        record_guest_activity("test_counter")
+        updated_count = db.query(GuestActivityEvent).filter(GuestActivityEvent.event_type == "test_counter").count()
+        assert updated_count == initial_count + 1
