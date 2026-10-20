@@ -59,3 +59,21 @@ Detailed skills and rules are packaged in the **`resumeiq` plugin** under [`.age
 - [`docx-document-standards`](file:///.agents/plugins/resumeiq/skills/docx-document-standards/SKILL.md): Cross-platform Word export rules and `docx-js` gotchas.
 - [`frontend-design-standards`](file:///.agents/plugins/resumeiq/skills/frontend-design-standards/SKILL.md): Intentional typography, contrast ratios, and avoiding generic AI design tells.
 
+---
+
+## Response Style
+
+Detailed rule file: [`response-style.md`](file:///.agents/plugins/resumeiq/rules/response-style.md).
+
+| Rule | Meaning |
+|---|---|
+| No over-explain | Get to the point. Skip extra background. |
+| Simple words | Use easy words. Avoid heavy jargon. |
+| No long paragraphs | Break the answer into short pieces. |
+| Points and tables | Use bullets or tables. |
+| Proper spacing | Leave space between lines. Do not pack text together. |
+| Crisp | Say only what is needed. |
+| No em-dashes | Do not use an em-dash. Use a comma or a period. |
+
+Apply this to every response: code, explanation, and discussion.
+
