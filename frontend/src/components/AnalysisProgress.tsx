@@ -114,7 +114,7 @@ export default function AnalysisProgress({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label={`Progress: ${progressPercent}%`}
-          className="h-full bg-gradient-to-r from-brand-600 via-indigo-600 to-emerald-500 transition-all duration-500 ease-out"
+          className="h-full bg-gradient-to-r from-brand-600 via-sky-400 to-[#ff2d95] transition-all duration-500 ease-out"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
@@ -141,7 +141,7 @@ export default function AnalysisProgress({
             </div>
           </div>
           <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-slate-400 dark:text-slate-500">
-            <Sparkles className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5 text-[#ff2d95]" aria-hidden="true" />
             AI Audit in progress
           </div>
         </div>
