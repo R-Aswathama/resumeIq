@@ -156,4 +156,33 @@ describe('HomePage resume editor discovery', () => {
       auth.status.cover_letter_available = false
     }
   })
+
+  it('shows liquid shimmer loading state when clicking guest build resume action', () => {
+    auth.user = null
+    renderPage()
+
+    const buildLink = screen.getByRole('link', { name: /Build a Resume/ })
+    expect(screen.getByText('Start Building')).toBeInTheDocument()
+
+    fireEvent.click(buildLink)
+
+    expect(screen.getByText('Opening Resume Builder...')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(buildLink).toHaveAttribute('aria-busy', 'true')
+    expect(buildLink).toHaveClass('pointer-events-none')
+  })
+
+  it('shows liquid shimmer loading state when clicking analyze resume action for signed-in user', async () => {
+    auth.user = { id: 'user-1', display_name: 'Jane Doe' }
+    renderPage()
+
+    const analyzeLink = await screen.findByRole('link', { name: /Analyze Resume/ })
+    expect(screen.getByText('Start Analysis')).toBeInTheDocument()
+
+    fireEvent.click(analyzeLink)
+
+    expect(screen.getByText('Opening Analyzer...')).toBeInTheDocument()
+    expect(analyzeLink).toHaveAttribute('aria-busy', 'true')
+  })
 })
+
