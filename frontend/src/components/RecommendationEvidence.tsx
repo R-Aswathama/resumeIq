@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import type { QualitySuggestion, RequirementEvidenceReport, SourcePassage, SuggestionEvidence } from '../types'
 import { evidenceCopy } from './reportSuggestions'
 import { Section } from './ui'
@@ -9,10 +11,34 @@ const SOURCE_LABELS: Record<SuggestionEvidence['source'], string> = {
   inference: 'Inference - not source evidence',
 }
 
+const MATCH_CONFIG = {
+  not_found: {
+    label: 'Not found in reviewed text',
+    filterLabel: 'No match found',
+    badgeTone: 'border-rose-300/80 bg-rose-50 text-rose-800 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-300',
+    cardBorder: 'border-l-4 border-l-rose-500 border-slate-200 dark:border-slate-800 bg-rose-50/20 dark:bg-rose-950/10',
+    icon: '✕',
+  },
+  needs_clarification: {
+    label: 'Experience needs clarification',
+    filterLabel: 'Needs clarification',
+    badgeTone: 'border-amber-300/80 bg-amber-50 text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300',
+    cardBorder: 'border-l-4 border-l-amber-500 border-slate-200 dark:border-slate-800 bg-amber-50/20 dark:bg-amber-950/10',
+    icon: '⚠',
+  },
+  potential_support: {
+    label: 'Possible supporting evidence',
+    filterLabel: 'Supported in resume',
+    badgeTone: 'border-emerald-300/80 bg-emerald-50 text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300',
+    cardBorder: 'border-l-4 border-l-emerald-500 border-slate-200 dark:border-slate-800 bg-emerald-50/20 dark:bg-emerald-950/10',
+    icon: '✓',
+  },
+} as const
+
 const MATCH_LABELS = {
-  potential_support: 'Possible supporting evidence',
-  needs_clarification: 'Experience needs clarification',
-  not_found: 'Not found in reviewed text',
+  potential_support: MATCH_CONFIG.potential_support.label,
+  needs_clarification: MATCH_CONFIG.needs_clarification.label,
+  not_found: MATCH_CONFIG.not_found.label,
 } as const
 
 function passageEvidence(passage: SourcePassage): SuggestionEvidence {
@@ -64,8 +90,11 @@ export default function RecommendationEvidence({
 }) {
   const requirements = mapping?.requirements.filter((item) => suggestion.requirement_ids?.includes(item.id)) ?? []
   return (
-    <details className="mt-3 min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-      <summary className="journey-disclosure cursor-pointer px-3 py-2">Why this suggestion?</summary>
+    <details className="group mt-3 min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <summary className="journey-disclosure cursor-pointer list-none justify-between px-3 py-2 [&::-webkit-details-marker]:hidden">
+        <span className="text-sm font-medium">Why this suggestion?</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+      </summary>
       <div className="grid min-w-0 gap-4 border-t border-slate-200 dark:border-slate-800 p-4">
         {requirements.length > 0 && (
           <div>
@@ -105,13 +134,23 @@ export function RequirementEvidenceView({
   mapping: RequirementEvidenceReport
   onlySupported?: boolean
 }) {
-  const requirements = onlySupported
+  const [filter, setFilter] = useState<'all' | 'not_found' | 'potential_support' | 'needs_clarification'>('all')
+
+  const baseRequirements = onlySupported
     ? mapping.requirements.filter((item) => item.match_status === 'potential_support')
     : mapping.requirements
 
-  if (onlySupported && requirements.length === 0) {
+  if (onlySupported && baseRequirements.length === 0) {
     return null
   }
+
+  const notFoundCount = mapping.requirements.filter((r) => r.match_status === 'not_found').length
+  const supportedCount = mapping.requirements.filter((r) => r.match_status === 'potential_support').length
+  const clarificationCount = mapping.requirements.filter((r) => r.match_status === 'needs_clarification').length
+
+  const filteredRequirements = filter === 'all'
+    ? baseRequirements
+    : baseRequirements.filter((item) => item.match_status === filter)
 
   const limited = mapping.resume_truncated || mapping.job_description_truncated || mapping.requirements_truncated
   return (
@@ -124,45 +163,142 @@ export function RequirementEvidenceView({
         but does not establish the required depth of experience.
       </p>
       {limited && <p role="note" className="journey-copy mt-3 text-amber-800 dark:text-amber-300">This map covers only part of the supplied text or requirements. Do not interpret missing matches as missing skills.</p>}
-      <div className="mt-4 grid min-w-0 gap-3">
-        {requirements.length === 0 && (
-          <p className="journey-copy">No clear requirement passages were identified. Review the job description directly.</p>
-        )}
-        {requirements.map((item) => {
-          const importanceLabel =
-            item.importance === 'required'
-              ? 'Required'
-              : item.importance === 'preferred'
-                ? 'Preferred'
-                : item.requirement.locator.toLowerCase().includes('responsibilit')
-                  ? 'Responsibility'
-                  : 'Role requirement'
 
-          return (
-            <details key={item.id} className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
-              <summary className="journey-disclosure cursor-pointer gap-3 px-4 py-3">
-                <span className="min-w-0">
-                  <span className="block text-sm [overflow-wrap:anywhere]">{item.topic}</span>
-                  <span className="mt-1 block text-xs font-normal leading-5 text-slate-600 dark:text-slate-400">
-                    {importanceLabel}
-                    {' · '}{MATCH_LABELS[item.match_status]}
-                  </span>
-                </span>
-              </summary>
-              <div className="grid min-w-0 gap-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-                <SourceQuotation evidence={passageEvidence(item.requirement)} />
-                {item.resume_evidence.map((passage) => <SourceQuotation key={passage.passage_id} evidence={passageEvidence(passage)} />)}
-                <p className="journey-copy">
-                  {item.match_status === 'not_found'
-                    ? 'No matching resume passage was located in the reviewed text. This does not mean you lack the skill; it may be omitted or not captured during extraction.'
-                    : item.match_status === 'needs_clarification'
-                      ? 'A mention, course, plan, or negative statement is not proof of hands-on experience. Confirm what you actually did before rewriting it.'
-                      : 'Check the scope, dates, and context of this candidate statement against the full requirement before claiming a match.'}
-                </p>
-              </div>
-            </details>
-          )
-        })}
+      {!onlySupported && mapping.requirements.length > 1 && (
+        <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter requirements by match status">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
+            Filter:
+          </span>
+          <button
+            type="button"
+            aria-pressed={filter === 'all'}
+            onClick={() => setFilter('all')}
+            className={`rounded-lg border px-3 py-1 text-xs font-semibold transition-all ${
+              filter === 'all'
+                ? 'border-brand-500 bg-brand-600 text-white shadow-sm'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/60'
+            }`}
+          >
+            All ({mapping.requirements.length})
+          </button>
+          {notFoundCount > 0 && (
+            <button
+              type="button"
+              aria-pressed={filter === 'not_found'}
+              onClick={() => setFilter('not_found')}
+              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1 text-xs font-semibold transition-all ${
+                filter === 'not_found'
+                  ? 'border-rose-500 bg-rose-600 text-white shadow-sm'
+                  : 'border-rose-200 bg-rose-50/70 text-rose-800 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70'
+              }`}
+            >
+              <span>✕ No match found ({notFoundCount})</span>
+            </button>
+          )}
+          {supportedCount > 0 && (
+            <button
+              type="button"
+              aria-pressed={filter === 'potential_support'}
+              onClick={() => setFilter('potential_support')}
+              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1 text-xs font-semibold transition-all ${
+                filter === 'potential_support'
+                  ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm'
+                  : 'border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70'
+              }`}
+            >
+              <span>✓ Supported ({supportedCount})</span>
+            </button>
+          )}
+          {clarificationCount > 0 && (
+            <button
+              type="button"
+              aria-pressed={filter === 'needs_clarification'}
+              onClick={() => setFilter('needs_clarification')}
+              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1 text-xs font-semibold transition-all ${
+                filter === 'needs_clarification'
+                  ? 'border-amber-500 bg-amber-600 text-white shadow-sm'
+                  : 'border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70'
+              }`}
+            >
+              <span>⚠ Needs clarification ({clarificationCount})</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="mt-4 grid min-w-0 gap-3">
+        {filteredRequirements.length === 0 ? (
+          <p className="journey-copy">
+            {baseRequirements.length === 0
+              ? 'No clear requirement passages were identified. Review the job description directly.'
+              : 'No requirements matching the selected filter.'}
+          </p>
+        ) : (
+          filteredRequirements.map((item) => {
+            const importanceLabel =
+              item.importance === 'required'
+                ? 'Required'
+                : item.importance === 'preferred'
+                  ? 'Preferred'
+                  : item.requirement.locator.toLowerCase().includes('responsibilit')
+                    ? 'Responsibility'
+                    : 'Role requirement'
+
+            const statusConfig = MATCH_CONFIG[item.match_status]
+
+            return (
+              <details
+                key={item.id}
+                className={`group min-w-0 rounded-xl border transition-all ${statusConfig.cardBorder}`}
+              >
+                <summary
+                  title="Click to toggle details"
+                  className="journey-disclosure cursor-pointer list-none gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden"
+                >
+                  <div className="flex flex-1 flex-wrap items-start justify-between gap-3 min-w-0">
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">
+                        {item.topic}
+                      </span>
+                      <span className="mt-1 block text-xs font-normal leading-5 text-slate-600 dark:text-slate-400">
+                        {importanceLabel}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusConfig.badgeTone}`}
+                      >
+                        <span aria-hidden="true">{statusConfig.icon}</span>
+                        <span>{statusConfig.label}</span>
+                      </span>
+                      <span
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 shadow-sm group-hover:border-slate-300 dark:group-hover:border-slate-600 group-hover:text-slate-900 dark:group-hover:text-slate-100 transition-colors"
+                        aria-hidden="true"
+                      >
+                        <span className="hidden sm:inline group-open:hidden">Details</span>
+                        <span className="hidden sm:group-open:inline">Close</span>
+                        <ChevronDown className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" />
+                      </span>
+                    </div>
+                  </div>
+                </summary>
+                <div className="grid min-w-0 gap-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+                  <SourceQuotation evidence={passageEvidence(item.requirement)} />
+                  {item.resume_evidence.map((passage) => (
+                    <SourceQuotation key={passage.passage_id} evidence={passageEvidence(passage)} />
+                  ))}
+                  <p className="journey-copy">
+                    {item.match_status === 'not_found'
+                      ? 'No matching resume passage was located in the reviewed text. This does not mean you lack the skill; it may be omitted or not captured during extraction.'
+                      : item.match_status === 'needs_clarification'
+                        ? 'A mention, course, plan, or negative statement is not proof of hands-on experience. Confirm what you actually did before rewriting it.'
+                        : 'Check the scope, dates, and context of this candidate statement against the full requirement before claiming a match.'}
+                  </p>
+                </div>
+              </details>
+            )
+          })
+        )}
       </div>
     </Section>
   )
