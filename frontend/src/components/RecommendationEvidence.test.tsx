@@ -193,5 +193,20 @@ describe('Job requirement evidence map', () => {
     expect(screen.getByText('Incident response leadership')).toBeVisible()
     expect(screen.getByText('Python')).toBeVisible()
   })
+
+  it('renders interactive toggle indicators on requirement cards with expandable affordances', () => {
+    render(<RequirementEvidenceView mapping={mapping} />)
+    const summary = screen.getByTitle('Click to toggle details')
+    expect(summary).toBeInTheDocument()
+    expect(summary).toHaveTextContent('Details')
+
+    const details = summary.closest('details')
+    expect(details).toHaveClass('group')
+    expect(summary).toHaveClass('cursor-pointer')
+
+    const chevron = summary.querySelector('svg')
+    expect(chevron).toBeInTheDocument()
+  })
 })
+
 

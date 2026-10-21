@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import type { QualitySuggestion, RequirementEvidenceReport, SourcePassage, SuggestionEvidence } from '../types'
 import { evidenceCopy } from './reportSuggestions'
 import { Section } from './ui'
@@ -89,8 +90,11 @@ export default function RecommendationEvidence({
 }) {
   const requirements = mapping?.requirements.filter((item) => suggestion.requirement_ids?.includes(item.id)) ?? []
   return (
-    <details className="mt-3 min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-      <summary className="journey-disclosure cursor-pointer px-3 py-2">Why this suggestion?</summary>
+    <details className="group mt-3 min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <summary className="journey-disclosure cursor-pointer list-none justify-between px-3 py-2 [&::-webkit-details-marker]:hidden">
+        <span className="text-sm font-medium">Why this suggestion?</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+      </summary>
       <div className="grid min-w-0 gap-4 border-t border-slate-200 dark:border-slate-800 p-4">
         {requirements.length > 0 && (
           <div>
@@ -245,9 +249,12 @@ export function RequirementEvidenceView({
             return (
               <details
                 key={item.id}
-                className={`min-w-0 rounded-xl border transition-all ${statusConfig.cardBorder}`}
+                className={`group min-w-0 rounded-xl border transition-all ${statusConfig.cardBorder}`}
               >
-                <summary className="journey-disclosure cursor-pointer gap-3 px-4 py-3">
+                <summary
+                  title="Click to toggle details"
+                  className="journey-disclosure cursor-pointer list-none gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden"
+                >
                   <div className="flex flex-1 flex-wrap items-start justify-between gap-3 min-w-0">
                     <div className="min-w-0 flex-1">
                       <span className="block text-sm font-medium text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">
@@ -257,12 +264,22 @@ export function RequirementEvidenceView({
                         {importanceLabel}
                       </span>
                     </div>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold shrink-0 ${statusConfig.badgeTone}`}
-                    >
-                      <span aria-hidden="true">{statusConfig.icon}</span>
-                      <span>{statusConfig.label}</span>
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusConfig.badgeTone}`}
+                      >
+                        <span aria-hidden="true">{statusConfig.icon}</span>
+                        <span>{statusConfig.label}</span>
+                      </span>
+                      <span
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 shadow-sm group-hover:border-slate-300 dark:group-hover:border-slate-600 group-hover:text-slate-900 dark:group-hover:text-slate-100 transition-colors"
+                        aria-hidden="true"
+                      >
+                        <span className="hidden sm:inline group-open:hidden">Details</span>
+                        <span className="hidden sm:group-open:inline">Close</span>
+                        <ChevronDown className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" />
+                      </span>
+                    </div>
                   </div>
                 </summary>
                 <div className="grid min-w-0 gap-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
