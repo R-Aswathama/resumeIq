@@ -36,7 +36,7 @@ export default function Nav() {
 
   return (
     <>
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80 transition-colors">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-white/10 dark:bg-[#0a0a0a]/85 transition-colors">
 
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <Link to="/" className="flex items-center" aria-label="TryResumeIQ Home">

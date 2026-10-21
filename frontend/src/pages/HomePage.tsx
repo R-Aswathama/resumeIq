@@ -58,7 +58,7 @@ interface LiquidActionButtonProps {
   isNavigating: boolean
   defaultText: string
   loadingText: string
-  theme: 'brand' | 'indigo' | 'violet'
+  theme: 'brand' | 'indigo' | 'violet' | 'rose'
   className?: string
 }
 
@@ -71,20 +71,23 @@ function LiquidActionButton({
 }: LiquidActionButtonProps) {
   const themeDarkBg = {
     brand: 'dark:bg-brand-600',
-    indigo: 'dark:bg-indigo-600',
+    indigo: 'dark:bg-sky-600',
     violet: 'dark:bg-violet-600',
+    rose: 'dark:bg-[#ff2d95]',
   }[theme]
 
   const themeHoverClasses = {
     brand: 'group-hover:bg-brand-600 dark:group-hover:bg-brand-500 group-hover:shadow-brand-500/25 group-hover:shadow-lg',
-    indigo: 'group-hover:bg-indigo-600 dark:group-hover:bg-indigo-500 group-hover:shadow-indigo-500/25 group-hover:shadow-lg',
+    indigo: 'group-hover:bg-sky-600 dark:group-hover:bg-sky-500 group-hover:shadow-sky-500/25 group-hover:shadow-lg',
     violet: 'group-hover:bg-violet-600 dark:group-hover:bg-violet-500 group-hover:shadow-violet-500/25 group-hover:shadow-lg',
+    rose: 'group-hover:bg-[#ff2d95] dark:group-hover:bg-[#ff2d95] group-hover:shadow-pink-500/30 group-hover:shadow-lg',
   }[theme]
 
   const themeLiquidGradients = {
-    brand: 'from-brand-600 via-indigo-600 to-brand-500',
-    indigo: 'from-indigo-600 via-violet-600 to-indigo-500',
+    brand: 'from-brand-600 via-sky-600 to-brand-500',
+    indigo: 'from-sky-600 via-brand-600 to-sky-500',
     violet: 'from-violet-600 via-purple-600 to-violet-500',
+    rose: 'from-[#ff2d95] via-pink-600 to-[#ff2d95]',
   }[theme]
 
   if (isNavigating) {
@@ -259,15 +262,15 @@ export default function HomePage() {
           className="relative flex flex-col items-center justify-center min-h-[calc(100vh-120px)] -mt-8 px-4"
         >
           {/* Subtle background decorative orbs */}
-          <div className="absolute top-1/2 left-1/4 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-brand-400/20 rounded-full blur-[100px] -z-10 pointer-events-none" />
-          <div className="absolute top-1/2 right-1/4 translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-indigo-400/20 rounded-full blur-[100px] -z-10 pointer-events-none" />
+          <div className="absolute top-1/2 left-1/4 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-[#ff2d95]/15 rounded-full blur-[110px] -z-10 pointer-events-none" />
+          <div className="absolute top-1/2 right-1/4 translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-brand-400/25 rounded-full blur-[110px] -z-10 pointer-events-none" />
 
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="text-center mb-16">
             <div className="inline-flex items-center gap-2 rounded-full border border-brand-500/30 bg-brand-500/10 dark:bg-brand-950/40 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-300 mb-6 backdrop-blur group cursor-pointer transition-all hover:border-brand-500/60 hover:bg-brand-500/20">
               <BrandMark size={16} animated />
               <span>Career Trajectory Engine</span>
             </div>
-            <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight mb-6 bg-gradient-to-br from-slate-900 via-brand-900 to-indigo-900 dark:from-white dark:via-slate-100 dark:to-indigo-200 bg-clip-text text-transparent pb-1">
+            <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight mb-6 bg-gradient-to-br from-slate-900 via-brand-800 to-slate-900 dark:from-white dark:via-sky-100 dark:to-[#ff2d95] bg-clip-text text-transparent pb-1">
               Get past the ATS.<br className="hidden sm:block" /> Land the interview.
             </h1>
             <p className="text-xl text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-medium">
@@ -312,10 +315,10 @@ export default function HomePage() {
               className={`group p-6 sm:p-8 rounded-3xl bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl border border-white/60 dark:border-slate-800/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 dark:hover:bg-slate-900/90 transition-all duration-300 text-center flex flex-col items-center h-full active:scale-[0.99] ${
                 navigatingPath ? 'pointer-events-none' : ''
               } ${
-                navigatingPath === '/analyze' ? 'ring-2 ring-indigo-500/70 shadow-lg shadow-indigo-500/20' : ''
+                navigatingPath === '/analyze' ? 'ring-2 ring-sky-500/70 shadow-lg shadow-sky-500/20' : ''
               }`}
             >
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/50 dark:from-indigo-950/60 dark:to-indigo-900/40 border border-indigo-100/50 dark:border-indigo-800/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-indigo-500/20 transition-all duration-300">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-50 to-sky-100/50 dark:from-sky-950/60 dark:to-sky-900/40 border border-sky-100/50 dark:border-sky-800/60 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-sky-500/20 transition-all duration-300">
                 <ScanSearch className="h-8 w-8" />
               </div>
               <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Analyze Resume</h2>
@@ -340,10 +343,10 @@ export default function HomePage() {
               className={`group p-6 sm:p-8 rounded-3xl bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl border border-white/60 dark:border-slate-800/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 dark:hover:bg-slate-900/90 transition-all duration-300 text-center flex flex-col items-center h-full active:scale-[0.99] ${
                 navigatingPath ? 'pointer-events-none' : ''
               } ${
-                navigatingPath === '/cover-letter' ? 'ring-2 ring-violet-500/70 shadow-lg shadow-violet-500/20' : ''
+                navigatingPath === '/cover-letter' ? 'ring-2 ring-[#ff2d95]/70 shadow-lg shadow-pink-500/20' : ''
               }`}
             >
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-50 to-violet-100/50 dark:from-violet-950/60 dark:to-violet-900/40 border border-violet-100/50 dark:border-violet-800/60 text-violet-600 dark:text-violet-400 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-violet-500/20 transition-all duration-300">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-pink-50 to-rose-100/50 dark:from-rose-950/60 dark:to-pink-900/40 border border-pink-100/50 dark:border-pink-800/60 text-[#ff2d95] dark:text-[#ff2d95] flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-pink-500/20 transition-all duration-300">
                 <Mail className="h-8 w-8" />
               </div>
               <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Write Cover Letter</h2>
@@ -354,7 +357,7 @@ export default function HomePage() {
                 isNavigating={navigatingPath === '/cover-letter'}
                 defaultText="Start Cover Letter"
                 loadingText="Opening Cover Letter..."
-                theme="violet"
+                theme="rose"
               />
             </Link>
           </motion.div>
