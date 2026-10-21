@@ -15,7 +15,12 @@ import {
   applyAdditionToResume,
   defaultSectionTitle,
 } from './resumeDraft'
-import { getResumeSectionGuidance, normalizeEvidence } from './resumeGuidance'
+import {
+  getResumeSectionGuidance,
+  normalizeEvidence,
+  isCleanSkill,
+  documentHasSkill,
+} from './resumeGuidance'
 import SuggestionQualityNotice from '../SuggestionQualityNotice'
 
 export interface HighlightTarget {
@@ -598,24 +603,6 @@ function documentHasBullet(doc: StructuredResume, text: string): boolean {
   )
 }
 
-function isCleanSkill(skill: string): boolean {
-  const trimmed = skill.trim()
-  if (trimmed.length > 40) return false
-  if (trimmed.includes(':') || trimmed.includes('.') || trimmed.includes(';') || trimmed.includes('\n')) return false
-  const lower = trimmed.toLowerCase()
-  if (
-    lower.includes('is not shown') ||
-    lower.includes('evidence of') ||
-    lower.includes('proof of') ||
-    lower.includes('requirement') ||
-    lower.includes('language:') ||
-    lower.includes('experience with')
-  ) {
-    return false
-  }
-  return true
-}
-
 function SectionSuggestions({
   additions,
   bulletImprovements,
@@ -757,7 +744,7 @@ function SectionSuggestions({
                 const key = `skill-${skill}`
                 const isApplied =
                   appliedKeys.has(key) ||
-                  document.skills.some((g) => g.skills.some((s) => s.trim().toLowerCase() === skill.trim().toLowerCase()))
+                  documentHasSkill(document, skill)
                 return (
                   <button
                     key={skill}

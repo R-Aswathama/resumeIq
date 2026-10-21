@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRight, Building2, Check, Lightbulb, Loader2, LoaderCircle, Lock, Mail, Sparkles, Target, X } from 'lucide-react'
+import { ArrowRight, Building2, Check, Lightbulb, Loader2, LoaderCircle, Lock, Mail, Plus, Sparkles, Target, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
 import { clearTransientReview } from '../transientReview'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import type { AnalysisResponse, AnalysisResult, BulletImprovement, EvaluatedSuggestion, InterviewPrep, InterviewQuestion, ReportShareLink, ResumeAddition, StructuredResume } from '../types'
-import { applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
+import { applyBulletImprovementToResume, applyAdditionToResume } from './ResumeEditor/resumeDraft'
+import { isCleanSkill, documentHasSkill } from './ResumeEditor/resumeGuidance'
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
 import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
@@ -488,6 +489,7 @@ export default function ReportView({
   })
   const [appliedKeys, setAppliedKeys] = useState<Set<string>>(() => new Set())
   const [applyingIndex, setApplyingIndex] = useState<number | null>(null)
+  const [applyingSkillIndex, setApplyingSkillIndex] = useState<number | null>(null)
   const [toast, setToast] = useState<{
     message: string
     snippet: string
@@ -588,6 +590,62 @@ export default function ReportView({
 
     showApplyToast({
       message: appliedResult.message,
+      snippet: appliedResult.snippet,
+      section: appliedResult.section,
+      bulletId: appliedResult.bulletId,
+    })
+  }
+
+  async function handleApplySkill(skill: string, index: number) {
+    const key = `skill-${index}`
+    if (appliedKeys.has(key) || applyingSkillIndex !== null || documentHasSkill(activeDraft, skill)) return
+
+    let currentDraft = activeDraft
+    if (!currentDraft && report.id && status?.resume_editor_available !== false && (!report.id || report.is_owner)) {
+      setApplyingSkillIndex(index)
+      try {
+        const loaded = await getResumeDocument(report.id)
+        if (loaded.document) {
+          currentDraft = loaded.document
+          setActiveDraft(loaded.document)
+        }
+      } catch {
+        // Fallback to base draft if extraction fails
+      } finally {
+        setApplyingSkillIndex(null)
+      }
+    }
+
+    const baseDraft = currentDraft ?? getBaseDraft()
+    const appliedResult = applyAdditionToResume(baseDraft, {
+      section: 'skills',
+      add: skill,
+      reason: 'Missing skill from job analysis',
+    })
+    setActiveDraft(appliedResult.updated)
+    setAppliedKeys((prev) => new Set(prev).add(key))
+
+    try {
+      sessionStorage.setItem(
+        'resumeEditor_appliedDraft',
+        JSON.stringify({
+          reportId: report.id ?? null,
+          document: appliedResult.updated,
+          updatedAt: Date.now(),
+        }),
+      )
+      sessionStorage.setItem(
+        'resumeEditor_highlightTarget',
+        JSON.stringify({
+          section: appliedResult.section,
+          bulletId: appliedResult.bulletId,
+          snippet: appliedResult.snippet,
+        }),
+      )
+    } catch {}
+
+    showApplyToast({
+      message: `Added "${skill}" to Skills`,
       snippet: appliedResult.snippet,
       section: appliedResult.section,
       bulletId: appliedResult.bulletId,
@@ -1079,17 +1137,80 @@ export default function ReportView({
             {!isSharedView && (
               <div id="report-section-missing-skills" tabIndex={-1} className="journey-focus-target scroll-mt-28">
                 <Section title={result.requirement_evidence ? 'Skills to review' : 'Missing skills'} subtitle={result.requirement_evidence ? 'Model-identified gaps to compare with the source evidence' : 'Gaps to close before applying'}>
-                  <div className="flex flex-wrap gap-2">
-                    {result.missing_skills.length ? (
-                      result.missing_skills.map((skill, index) => (
-                        <span key={skill} id={`report-missing-skill-${index}`} tabIndex={-1} className="journey-focus-target inline-block rounded-full">
-                          <Pill tone="rose">✕ {skill}</Pill>
-                        </span>
-                      ))
-                    ) : (
-                      <p className="text-sm text-slate-500">No critical gaps — nice work.</p>
-                    )}
-                  </div>
+                  {(() => {
+                    const cleanSkills = result.missing_skills.filter(isCleanSkill)
+                    const guidanceNotes = result.missing_skills.filter((s) => !isCleanSkill(s))
+                    return (
+                      <div className="space-y-3">
+                        {cleanSkills.length === 0 && guidanceNotes.length === 0 ? (
+                          <p className="text-sm text-slate-500">No critical gaps — nice work.</p>
+                        ) : (
+                          cleanSkills.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {cleanSkills.map((skill, index) => {
+                                const key = `skill-${index}`
+                                const isApplied = appliedKeys.has(key) || documentHasSkill(activeDraft, skill)
+                                if (readOnly) {
+                                  return (
+                                    <span key={skill} id={`report-missing-skill-${index}`} tabIndex={-1} className="journey-focus-target inline-block rounded-full">
+                                      <Pill tone="rose">✕ {skill}</Pill>
+                                    </span>
+                                  )
+                                }
+                                if (isApplied) {
+                                  return (
+                                    <span
+                                      key={skill}
+                                      id={`report-missing-skill-${index}`}
+                                      tabIndex={-1}
+                                      className="journey-focus-target inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 cursor-default"
+                                      title={`${skill} added to resume skills`}
+                                    >
+                                      <Check className="h-3 w-3" aria-hidden="true" />
+                                      {skill} Added
+                                    </span>
+                                  )
+                                }
+                                return (
+                                  <button
+                                    key={skill}
+                                    id={`report-missing-skill-${index}`}
+                                    type="button"
+                                    disabled={applyingSkillIndex !== null}
+                                    onClick={() => void handleApplySkill(skill, index)}
+                                    className="journey-focus-target inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-800 hover:border-emerald-500 hover:bg-emerald-50/70 hover:text-emerald-900 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:border-emerald-500 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-200 transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
+                                    title={`Click to add "${skill}" to your resume skills`}
+                                    aria-label={`Add ${skill} to skills`}
+                                  >
+                                    {applyingSkillIndex === index ? (
+                                      <LoaderCircle className="h-3 w-3 animate-spin text-rose-700 dark:text-rose-300 motion-reduce:animate-none" aria-hidden="true" />
+                                    ) : (
+                                      <Plus className="h-3 w-3 text-rose-700 dark:text-rose-300" aria-hidden="true" />
+                                    )}
+                                    {skill}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          )
+                        )}
+                        {guidanceNotes.length > 0 && (
+                          <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                              Job requirements to verify:
+                            </p>
+                            <ul className="mt-1.5 space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                              {guidanceNotes.map((note, noteIdx) => (
+                                <li key={noteIdx} className="rounded-lg border border-amber-200/80 bg-amber-50/60 dark:border-amber-900/40 dark:bg-amber-950/20 p-2.5">
+                                  • {note}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })()}
                 </Section>
               </div>
             )}

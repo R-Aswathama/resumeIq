@@ -470,7 +470,7 @@ describe('ReportView tabs', () => {
     expect(screen.getByRole('tab', { name: 'Fit & gaps' })).toHaveAttribute('aria-selected', 'true')
     expect(window.location.hash).toBe('#fit-and-gaps')
     expect(screen.getByRole('heading', { name: 'Missing skills' })).toBeInTheDocument()
-    expect(screen.getByText('✕ Kubernetes')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add Kubernetes to skills' })).toBeInTheDocument()
   })
 
   it.each([
@@ -898,9 +898,84 @@ describe('ReportView tabs', () => {
       '/report/rep-lazy-apply/resume',
     )
   })
+
+  it('applies missing skill to resume draft with 1-click and updates badge and toast', async () => {
+    const reportWithMissingSkills: AnalysisResponse = {
+      ...report,
+      id: 'rep-skill-apply',
+      is_owner: true,
+      structured_resume: {
+        schema_version: '1',
+        contact: { full_name: 'Test Candidate', links: [] },
+        summary: 'Engineer',
+        education: [],
+        experience: [],
+        projects: [],
+        achievements: [],
+        skills: [{ id: 's-1', label: 'Technical Skills', skills: ['Python'] }],
+        section_order: ['summary', 'skills'],
+      },
+      result: {
+        ...report.result,
+        missing_skills: ['Docker', 'Professional proficiency in German is not shown'],
+      },
+    }
+
+    render(
+      <MemoryRouter>
+        <ReportView report={reportWithMissingSkills} readOnly={false} />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Fit & gaps' }))
+
+    const skillBtn = screen.getByRole('button', { name: 'Add Docker to skills' })
+    expect(skillBtn).toBeInTheDocument()
+
+    expect(screen.getByText(/Job requirements to verify:/i)).toBeInTheDocument()
+    expect(screen.getByText(/Professional proficiency in German is not shown/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /German/i })).not.toBeInTheDocument()
+
+    fireEvent.click(skillBtn)
+
+    expect(screen.getByText('Docker Added')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add Docker to skills' })).not.toBeInTheDocument()
+
+    const toast = screen.getByRole('status')
+    expect(toast).toHaveTextContent(/Added "Docker" to Skills/i)
+    expect(within(toast).getByRole('link', { name: /Open in Editor/i })).toHaveAttribute(
+      'href',
+      '/report/rep-skill-apply/resume',
+    )
+
+    const stored = JSON.parse(sessionStorage.getItem('resumeEditor_appliedDraft') || '{}')
+    expect(stored.document.skills[0].skills).toContain('Docker')
+  })
+
+  it('renders missing skills as static pills in read-only mode', () => {
+    const readOnlyReport: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        missing_skills: ['Kubernetes'],
+      },
+    }
+    render(
+      <MemoryRouter>
+        <ReportView report={readOnlyReport} readOnly={true} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('tab', { name: 'Fit & gaps' }))
+    expect(screen.getByText('✕ Kubernetes')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add Kubernetes to skills' })).not.toBeInTheDocument()
+  })
 })
 
 describe('ReportView shared candidate showcase', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/')
+  })
+
   it('renders executive showcase view and suppresses private rewrites, coaching, and gaps', () => {
     const showcaseReport: AnalysisResponse = {
       ...report,

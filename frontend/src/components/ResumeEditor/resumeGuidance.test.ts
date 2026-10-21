@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AnalysisResult, PlacementSuggestion, ResumeReview, StructuredResume } from '../../types'
-import { getResumeSectionGuidance } from './resumeGuidance'
+import { getResumeSectionGuidance, isCleanSkill, documentHasSkill } from './resumeGuidance'
 
 function document(): StructuredResume {
   return {
@@ -195,4 +195,28 @@ describe('resume section guidance', () => {
     const matches = experience.placementSuggestions.filter((suggestion) => suggestion.source_text === 'Interned at Microsoft.')
     expect(matches).toHaveLength(1)
   })
+
+  it('validates clean skills versus observational notes', () => {
+    expect(isCleanSkill('Docker')).toBe(true)
+    expect(isCleanSkill('Node.js')).toBe(true)
+    expect(isCleanSkill('FastAPI')).toBe(true)
+    expect(isCleanSkill('Kubernetes')).toBe(true)
+    expect(isCleanSkill('.NET Core')).toBe(true)
+    expect(isCleanSkill('Professional proficiency in German is not shown')).toBe(false)
+    expect(isCleanSkill('Evidence of distributed caching')).toBe(false)
+    expect(isCleanSkill('Language: fluent German')).toBe(false)
+    expect(isCleanSkill('5+ years experience with Kubernetes')).toBe(false)
+    expect(isCleanSkill('Demonstrates active security clearance.')).toBe(false)
+    expect(isCleanSkill('A very long skill requirement that exceeds forty characters in total length')).toBe(false)
+  })
+
+  it('checks if a document contains a skill case-insensitively', () => {
+    const resume = document()
+    expect(documentHasSkill(resume, 'Python')).toBe(true)
+    expect(documentHasSkill(resume, 'python')).toBe(true)
+    expect(documentHasSkill(resume, 'PYTHON')).toBe(true)
+    expect(documentHasSkill(resume, 'Kubernetes')).toBe(false)
+    expect(documentHasSkill(null, 'Python')).toBe(false)
+  })
 })
+

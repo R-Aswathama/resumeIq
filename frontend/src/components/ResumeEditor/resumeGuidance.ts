@@ -113,3 +113,32 @@ export function normalizeEvidence(value: string): string {
     .replace(/\s+/g, ' ')
     .toLowerCase()
 }
+
+export function isCleanSkill(skill: string): boolean {
+  const trimmed = skill.trim()
+  if (!trimmed || trimmed.length > 40) return false
+  if (trimmed.includes(':') || trimmed.includes(';') || trimmed.includes('\n')) return false
+  if (trimmed.endsWith('.') || /\.\s+/.test(trimmed)) return false
+  const lower = trimmed.toLowerCase()
+  if (
+    lower.includes('is not shown') ||
+    lower.includes('evidence of') ||
+    lower.includes('proof of') ||
+    lower.includes('requirement') ||
+    lower.includes('language:') ||
+    lower.includes('experience with')
+  ) {
+    return false
+  }
+  return true
+}
+
+export function documentHasSkill(document: StructuredResume | null | undefined, skill: string): boolean {
+  if (!document) return false
+  const norm = skill.trim().toLowerCase()
+  if (!norm) return false
+  return document.skills.some((group) =>
+    group.skills.some((s) => s.trim().toLowerCase() === norm)
+  )
+}
+

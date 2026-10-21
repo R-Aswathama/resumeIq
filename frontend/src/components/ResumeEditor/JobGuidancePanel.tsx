@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import type { AnalysisResult, ResumeAddition } from '../../types'
+import { Check, Plus } from 'lucide-react'
+import type { AnalysisResult, ResumeAddition, StructuredResume } from '../../types'
 import type { EditorTab } from './types'
 import { AtsScoreBadge } from '../AtsScoreGuide'
+import { isCleanSkill, documentHasSkill } from './resumeGuidance'
 
 interface JobGuidancePanelProps {
   guidance: AnalysisResult | null
@@ -12,6 +14,8 @@ interface JobGuidancePanelProps {
   onAnalyze: (source: { jdText?: string; jdUrl?: string }) => void
   onEditSection: (section: EditorTab) => void
   onClose: () => void
+  onAddSkill?: (skill: string) => void
+  document?: StructuredResume | null
 }
 
 const SECTION_TABS: Record<string, EditorTab> = {
@@ -36,10 +40,13 @@ export default function JobGuidancePanel({
   onAnalyze,
   onEditSection,
   onClose,
+  onAddSkill,
+  document,
 }: JobGuidancePanelProps) {
   const [mode, setMode] = useState<'url' | 'text'>('url')
   const [jobUrl, setJobUrl] = useState('')
   const [jobText, setJobText] = useState('')
+  const [addedSkills, setAddedSkills] = useState<Set<string>>(() => new Set())
   const ready = mode === 'url' ? jobUrl.trim().length > 5 : jobText.trim().length >= 30
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -137,9 +144,69 @@ export default function JobGuidancePanel({
                 {guidance.missing_skills.length > 0 && <button type="button" onClick={() => onEditSection('skills')} className="text-sm font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300">Edit Skills</button>}
               </div>
               <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">Add a skill only when it reflects your real experience.</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {guidance.missing_skills.length === 0 ? <span className="text-sm text-slate-600 dark:text-slate-400">No clear missing skills.</span> : guidance.missing_skills.map((skill) => <span key={skill} className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">{skill}</span>)}
-              </div>
+              {(() => {
+                const cleanSkills = guidance.missing_skills.filter(isCleanSkill)
+                const guidanceNotes = guidance.missing_skills.filter((s) => !isCleanSkill(s))
+                return (
+                  <div className="mt-3 space-y-3">
+                    {cleanSkills.length === 0 && guidanceNotes.length === 0 ? (
+                      <span className="text-sm text-slate-600 dark:text-slate-400">No clear missing skills.</span>
+                    ) : (
+                      cleanSkills.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {cleanSkills.map((skill) => {
+                            const isPresent = addedSkills.has(skill.toLowerCase()) || documentHasSkill(document, skill)
+                            if (!onAddSkill) {
+                              return (
+                                <span
+                                  key={skill}
+                                  className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+                                >
+                                  {skill}
+                                </span>
+                              )
+                            }
+                            return (
+                              <button
+                                key={skill}
+                                type="button"
+                                disabled={isPresent}
+                                onClick={() => {
+                                  onAddSkill(skill)
+                                  setAddedSkills((prev) => new Set(prev).add(skill.toLowerCase()))
+                                }}
+                                title={isPresent ? `${skill} added to skills` : `Click to add ${skill} to skills`}
+                                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-all ${
+                                  isPresent
+                                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 cursor-default'
+                                    : 'border-amber-300 bg-white text-amber-900 hover:border-emerald-500 hover:bg-emerald-50/50 hover:text-emerald-900 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200 dark:hover:border-emerald-500 dark:hover:bg-emerald-950/40 active:scale-95'
+                                }`}
+                              >
+                                {isPresent ? <Check className="h-3 w-3" aria-hidden="true" /> : <Plus className="h-3 w-3" aria-hidden="true" />}
+                                {skill}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )
+                    )}
+                    {guidanceNotes.length > 0 && (
+                      <div className="pt-2 border-t border-brand-200/60 dark:border-brand-800/60">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                          Job requirements to verify:
+                        </p>
+                        <ul className="mt-1 space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                          {guidanceNotes.map((note, noteIdx) => (
+                            <li key={noteIdx} className="rounded-md border border-amber-300/60 bg-white/60 dark:border-amber-800/60 dark:bg-slate-900/60 p-2.5">
+                              • {note}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
             </section>
           </div>
         </div>
