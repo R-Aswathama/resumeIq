@@ -140,5 +140,58 @@ describe('Job requirement evidence map', () => {
     expect(screen.getByText(/Responsibility/)).toBeVisible()
     expect(screen.queryByText(/Priority not stated/)).not.toBeInTheDocument()
   })
+
+  it('renders semantic status badges and card border highlights for missing and supported requirements', () => {
+    const multiMapping: RequirementEvidenceReport = {
+      ...mapping,
+      requirements: [
+        {
+          id: 'req-missing',
+          topic: 'Incident response leadership',
+          importance: 'required',
+          requirement: job,
+          resume_evidence: [],
+          match_status: 'not_found',
+        },
+        {
+          id: 'req-supported',
+          topic: 'Python',
+          importance: 'required',
+          requirement: job,
+          resume_evidence: [resume],
+          match_status: 'potential_support',
+        },
+      ],
+    }
+
+    const { container } = render(<RequirementEvidenceView mapping={multiMapping} />)
+
+    // Unmatched requirement has rose badge and rose border
+    expect(screen.getByText(/Not found in reviewed text/)).toBeVisible()
+    const missingCard = container.querySelector('.border-l-rose-500')
+    expect(missingCard).toBeInTheDocument()
+    expect(missingCard).toHaveTextContent('Incident response leadership')
+
+    // Supported requirement has emerald badge and emerald border
+    expect(screen.getByText(/Possible supporting evidence/)).toBeVisible()
+    const supportedCard = container.querySelector('.border-l-emerald-500')
+    expect(supportedCard).toBeInTheDocument()
+    expect(supportedCard).toHaveTextContent('Python')
+
+    // Filter controls are present
+    expect(screen.getByRole('button', { name: /No match found \(1\)/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Supported \(1\)/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /All \(2\)/i })).toBeInTheDocument()
+
+    // Clicking "No match found" filters to only missing requirements
+    fireEvent.click(screen.getByRole('button', { name: /No match found \(1\)/i }))
+    expect(screen.getByText('Incident response leadership')).toBeVisible()
+    expect(screen.queryByText('Python')).not.toBeInTheDocument()
+
+    // Clicking "All" restores all requirements
+    fireEvent.click(screen.getByRole('button', { name: /All \(2\)/i }))
+    expect(screen.getByText('Incident response leadership')).toBeVisible()
+    expect(screen.getByText('Python')).toBeVisible()
+  })
 })
 
