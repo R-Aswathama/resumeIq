@@ -839,14 +839,14 @@ export default function ReportView({
               onClick={() => setActiveAction('cover-letter')}
               className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
                 activeAction === 'cover-letter'
-                  ? 'border-violet-400 bg-violet-100 text-violet-900 shadow-inner dark:border-violet-600 dark:bg-violet-900 dark:text-violet-100'
-                  : 'border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 hover:border-violet-300 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-300 dark:hover:bg-violet-900/50 dark:hover:border-violet-700'
+                  ? 'border-[#ff2d95]/50 bg-[#ff2d95]/20 text-[#ff2d95] shadow-inner dark:border-[#ff2d95]/60 dark:bg-[#ff2d95]/25 dark:text-rose-200'
+                  : 'border-rose-200/80 bg-rose-50/60 text-rose-700 hover:bg-rose-100 hover:border-rose-300 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 dark:hover:border-rose-800'
               }`}
             >
               {activeAction === 'cover-letter' ? (
-                <Loader2 className="h-4 w-4 animate-spin text-violet-600" aria-hidden="true" />
+                <Loader2 className="h-4 w-4 animate-spin text-[#ff2d95]" aria-hidden="true" />
               ) : (
-                <Mail className="h-4 w-4" aria-hidden="true" />
+                <Mail className="h-4 w-4 text-[#ff2d95]" aria-hidden="true" />
               )}
               Write tailored cover letter
             </Link>
@@ -859,17 +859,17 @@ export default function ReportView({
               }}
               className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
                 activeAction === 'cover-signin'
-                  ? 'border-violet-400 bg-violet-100 text-violet-900 shadow-inner dark:border-violet-600 dark:bg-violet-900 dark:text-violet-100'
-                  : 'border-violet-200 bg-violet-50/70 text-violet-700 hover:bg-violet-100 hover:border-violet-300 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-300 dark:hover:bg-violet-900/50 dark:hover:border-violet-700'
+                  ? 'border-[#ff2d95]/50 bg-[#ff2d95]/20 text-[#ff2d95] shadow-inner dark:border-[#ff2d95]/60 dark:bg-[#ff2d95]/25 dark:text-rose-200'
+                  : 'border-rose-200/80 bg-rose-50/60 text-rose-700 hover:bg-rose-100 hover:border-rose-300 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 dark:hover:border-rose-800'
               }`}
               title="Sign in to generate a tailored cover letter"
             >
               {activeAction === 'cover-signin' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-600" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ff2d95]" aria-hidden="true" />
               ) : (
-                <Lock className="h-3.5 w-3.5 text-violet-500" aria-hidden="true" />
+                <Lock className="h-3.5 w-3.5 text-rose-400 dark:text-rose-500" aria-hidden="true" />
               )}
-              <Mail className="h-4 w-4" aria-hidden="true" />
+              <Mail className="h-4 w-4 text-[#ff2d95]" aria-hidden="true" />
               Write tailored cover letter
             </button>
           ) : null}
@@ -1309,7 +1309,7 @@ export default function ReportView({
       </div>
 
       {isSharedView ? (
-        <section aria-labelledby="showcase-footer-heading" className="card mt-2 overflow-hidden border-brand-100 bg-gradient-to-br from-brand-50/70 via-white to-indigo-50/50 p-6 sm:p-8 shadow-sm dark:border-brand-900/40 dark:from-brand-950/40 dark:via-slate-900 dark:to-indigo-950/30">
+        <section aria-labelledby="showcase-footer-heading" className="card mt-2 overflow-hidden border-brand-100 bg-gradient-to-br from-brand-50/70 via-white to-sky-50/50 p-6 sm:p-8 shadow-sm dark:border-brand-900/40 dark:from-brand-950/40 dark:via-slate-900 dark:to-sky-950/30">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div className="max-w-xl">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300 mb-2">
@@ -1332,11 +1332,11 @@ export default function ReportView({
         </section>
       ) : (
         !readOnly && status?.cover_letter_available !== false && (
-          <section aria-labelledby="report-cover-letter-callout-heading" className="card mt-2 overflow-hidden border-violet-100 bg-gradient-to-br from-violet-50/70 via-white to-brand-50/50 p-6 sm:p-8 shadow-sm dark:border-violet-900/40 dark:from-violet-950/40 dark:via-slate-900 dark:to-brand-950/30">
+          <section aria-labelledby="report-cover-letter-callout-heading" className="card mt-2 overflow-hidden border-rose-200/70 bg-gradient-to-br from-rose-50/60 via-white to-pink-50/40 p-6 sm:p-8 shadow-sm dark:border-rose-900/40 dark:from-rose-950/40 dark:via-slate-900 dark:to-pink-950/20">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
               <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300 mb-2">
-                  <Sparkles className="h-3.5 w-3.5" /> Next Step for your Application
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 mb-2">
+                  <Sparkles className="h-3.5 w-3.5 text-[#ff2d95]" /> Next Step for your Application
                 </div>
                 <h2 id="report-cover-letter-callout-heading" className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">
                   Ready to apply for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
@@ -1350,10 +1350,10 @@ export default function ReportView({
                   to={coverLetterUrl}
                   state={coverLetterState}
                   onClick={() => setActiveAction('callout-cover')}
-                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 transition-all ${
+                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-[#ff2d95] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 transition-all ${
                     activeAction === 'callout-cover'
-                      ? 'bg-violet-800 shadow-inner'
-                      : 'hover:bg-violet-700 hover:shadow-lg hover:shadow-violet-500/30 active:scale-[0.98]'
+                      ? 'bg-pink-700 shadow-inner'
+                      : 'hover:bg-pink-600 hover:shadow-xl hover:shadow-pink-500/35 active:scale-[0.98]'
                   }`}
                 >
                   {activeAction === 'callout-cover' ? (
@@ -1370,17 +1370,17 @@ export default function ReportView({
                     setActiveAction('callout-signin')
                     signIn(location.pathname + location.search)
                   }}
-                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-violet-500/20 transition-all ${
+                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-[#ff2d95] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 transition-all ${
                     activeAction === 'callout-signin'
-                      ? 'bg-violet-800 shadow-inner'
-                      : 'hover:bg-violet-700 hover:shadow-lg hover:shadow-violet-500/30 active:scale-[0.98]'
+                      ? 'bg-pink-700 shadow-inner'
+                      : 'hover:bg-pink-600 hover:shadow-xl hover:shadow-pink-500/35 active:scale-[0.98]'
                   }`}
                 >
                   {activeAction === 'callout-signin' ? (
                     <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
                   ) : (
                     <>
-                      <Lock className="h-4 w-4 text-violet-200" aria-hidden="true" />
+                      <Lock className="h-4 w-4 text-pink-200" aria-hidden="true" />
                       <Mail className="h-4 w-4" aria-hidden="true" />
                     </>
                   )}

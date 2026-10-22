@@ -101,8 +101,8 @@ export default function LoginPage() {
     <div className="relative min-h-[calc(100vh-10rem)] flex items-center justify-center px-4 py-8">
       {/* Ambient background decoration */}
       <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
-        <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-brand-100/35 blur-[120px]" />
-        <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-violet-100/30 blur-[130px]" />
+        <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-brand-400/15 blur-[120px] dark:bg-brand-500/10" />
+        <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-[#ff2d95]/10 blur-[130px] dark:bg-[#ff2d95]/10" />
       </div>
 
       <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 dark:shadow-slate-950/60 backdrop-blur-xl">
@@ -112,7 +112,7 @@ export default function LoginPage() {
             <FileEdit className="h-7 w-7" aria-hidden="true" />
           </div>
         ) : coverLetterIntent ? (
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 border border-violet-100 dark:border-violet-800/60 shadow-sm shadow-violet-500/10">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-[#ff2d95] border border-rose-100 dark:border-rose-900/60 shadow-sm shadow-pink-500/10">
             <Mail className="h-7 w-7" aria-hidden="true" />
           </div>
         ) : reportsIntent ? (
@@ -191,7 +191,7 @@ export default function LoginPage() {
             setIsSigningIn(true)
             signIn(nextPath)
           }}
-          className="mt-6 w-full min-h-12 rounded-2xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-sm shadow-md shadow-brand-500/20 hover:shadow-lg hover:shadow-brand-500/30 transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-70"
+          className="mt-6 w-full min-h-12 rounded-2xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 hover:from-brand-500 hover:to-sky-500 text-white font-bold text-sm shadow-lg shadow-brand-500/25 hover:shadow-xl hover:shadow-brand-500/35 transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-70"
         >
           {isSigningIn ? (
             <>

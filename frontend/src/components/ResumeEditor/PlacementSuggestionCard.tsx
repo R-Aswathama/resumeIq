@@ -24,23 +24,23 @@ export function PlacementSuggestionCard({
 }) {
   const tab = targetTab(suggestion.target_section)
   return (
-    <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3">
-      <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-indigo-900">
+    <div className="rounded-lg border border-brand-200 bg-brand-50/70 p-3 dark:border-brand-800/60 dark:bg-brand-950/40">
+      <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-brand-950 dark:text-brand-200">
         <span>{suggestion.source_section}</span>
         <span aria-hidden="true">→</span>
         <span className="sr-only">to</span>
         <span>{suggestion.target_section}</span>
-        <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium capitalize text-indigo-700">{suggestion.action}</span>
+        <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium capitalize text-brand-700 shadow-sm dark:border dark:border-brand-800/60 dark:bg-slate-900 dark:text-brand-300">{suggestion.action}</span>
       </div>
-      <p className="mt-2 text-sm italic text-slate-700">“{suggestion.source_text}”</p>
-      <p className="mt-2 text-sm text-slate-700">{suggestion.recommendation}</p>
-      {suggestion.reason && <p className="mt-1 text-xs text-slate-500">{suggestion.reason}</p>}
+      <p className="mt-2 text-sm italic text-slate-700 dark:text-slate-300">“{suggestion.source_text}”</p>
+      <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">{suggestion.recommendation}</p>
+      {suggestion.reason && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{suggestion.reason}</p>}
       {tab && (
         <div className="mt-3">
           <button
             type="button"
             onClick={() => onReview(tab)}
-            className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-indigo-300 bg-white px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
+            className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-brand-300 bg-white px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100 dark:border-brand-700/60 dark:bg-slate-900 dark:text-brand-300 dark:hover:bg-brand-950/50"
           >
             Review in {suggestion.target_section}
             <span aria-hidden="true">→</span>
