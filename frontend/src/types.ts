@@ -487,3 +487,20 @@ export interface VaultUpgradeResponse {
   vault_word_count: number
 }
 
+export interface VaultPolishResponse {
+  polished_content: string
+  original_word_count: number
+  polished_word_count: number
+  reduction_percentage: number
+  removed_code_blocks_count: number
+  summary: string
+}
+
+export interface VaultImportResponse {
+  extracted_text: string
+  filename: string
+  character_count: number
+  word_count: number
+}
+
+

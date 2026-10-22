@@ -2,19 +2,30 @@
 from __future__ import annotations
 
 import logging
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.auth import CurrentAuthContext, require_csrf, require_current_auth_context
+from app.config import settings
 from app.database import get_db
 from app.schemas.vault import (
     CareerVaultResponse,
     CareerVaultUpdateRequest,
+    VaultImportResponse,
+    VaultPolishRequest,
+    VaultPolishResponse,
     VaultUpgradeRequest,
     VaultUpgradeResponse,
 )
 from app.services.ratelimit import rate_limit_analyze
-from app.services.vault_service import get_user_vault, run_vault_upgrade, save_user_vault
+from app.services.resume_parser import UnsupportedResumeError
+from app.services.vault_service import (
+    get_user_vault,
+    import_vault_document,
+    run_vault_polish,
+    run_vault_upgrade,
+    save_user_vault,
+)
 
 router = APIRouter(prefix="/vault", tags=["vault"])
 logger = logging.getLogger("resumeiq.api.vault")
@@ -62,3 +73,44 @@ async def upgrade_resume(
         target_role=payload.target_role,
         job_description=payload.job_description,
     )
+
+
+@router.post("/polish", response_model=VaultPolishResponse)
+async def polish_vault(
+    payload: VaultPolishRequest,
+    request: Request,
+    _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> VaultPolishResponse:
+    """Strip code snippets, stack traces, and noise; organize vault notes into clean Markdown."""
+    require_csrf(request, auth_context)
+    raw_content = payload.raw_content
+    if not raw_content.strip():
+        vault = get_user_vault(db, auth_context.user.id)
+        raw_content = vault.raw_content if vault else ""
+    return await run_vault_polish(raw_content=raw_content)
+
+
+@router.post("/import-document", response_model=VaultImportResponse)
+async def import_document(
+    request: Request,
+    file: UploadFile = File(...),
+    _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+) -> VaultImportResponse:
+    """Extract plain text from an uploaded document (PDF, DOCX, TXT, MD) to populate the Career Vault."""
+    require_csrf(request, auth_context)
+    raw = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
+    if not raw:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The uploaded document is empty.")
+    if len(raw) > settings.max_upload_mb * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Document exceeds the {settings.max_upload_mb} MB limit.",
+        )
+    try:
+        return import_vault_document(filename=file.filename or "document.txt", file_bytes=raw)
+    except UnsupportedResumeError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
