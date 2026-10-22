@@ -116,6 +116,28 @@ def escape_latex(value: str) -> str:
     return "".join(_LATEX_ESCAPES.get(character, character) for character in normalized)
 
 
+_BOLD_ITALIC_PATTERN = re.compile(
+    r"(?<!\*)\*\*\*(?!\*)(?=\S)(.+?)(?<=\S)(?<!\*)\*\*\*(?!\*)"
+)
+_BOLD_PATTERN = re.compile(
+    r"(?<!\*)\*\*(?!\*)(?=\S)(.+?)(?<=\S)(?<!\*)\*\*(?!\*)"
+)
+_ITALIC_PATTERN = re.compile(
+    r"(?<!\*)\*(?!\*)(?=\S)(.+?)(?<=\S)(?<!\*)\*(?!\*)"
+)
+
+
+def format_latex_text(value: str) -> str:
+    """Escapes user input and converts standard Markdown bold and italics to LaTeX."""
+    escaped = escape_latex(value)
+    escaped = _BOLD_ITALIC_PATTERN.sub(
+        lambda m: rf"\textbf{{\textit{{{m.group(1)}}}}}", escaped
+    )
+    escaped = _BOLD_PATTERN.sub(lambda m: rf"\textbf{{{m.group(1)}}}", escaped)
+    escaped = _ITALIC_PATTERN.sub(lambda m: rf"\textit{{{m.group(1)}}}", escaped)
+    return escaped
+
+
 def escape_latex_url(value: str) -> str:
     encoded = quote(value, safe=":/?=&%#@+.,;~-[]!")
     return "".join(_URL_ESCAPES.get(character, character) for character in encoded)
@@ -319,7 +341,7 @@ def _section_header(title: str) -> str:
 def _summary_section(document: StructuredResume, title: str = "Summary") -> str:
     if not document.summary:
         return ""
-    return _section_header(title) + rf"\small{{{escape_latex(document.summary)}}}"
+    return _section_header(title) + rf"\small{{{format_latex_text(document.summary)}}}"
 
 
 def _education_section(document: StructuredResume, title: str = "Education") -> str:
@@ -394,7 +416,7 @@ def _projects_section(document: StructuredResume, title: str = "Projects") -> st
             lines = [
                 "\\resumeSubheading",
                 rf"    {{{heading}}}{{{escape_latex(project.location or '')}}}",
-                rf"    {{{escape_latex(project.subtitle or '')}}}{{{date_range}}}",
+                rf"    {{{format_latex_text(project.subtitle or '')}}}{{{date_range}}}",
             ]
         elif project.location or date_range:
             lines = [rf"\resumeSingleSubheading{{{heading}}}{{{escape_latex(project.location or '') or date_range}}}"]
@@ -418,7 +440,7 @@ def _achievements_section(document: StructuredResume, title: str = "Achievements
         return ""
     items = []
     for achievement in document.achievements:
-        content = escape_latex(achievement.text)
+        content = format_latex_text(achievement.text)
         if achievement.url:
             content += rf" \href{{{escape_latex_url(str(achievement.url))}}}{{\faIcon{{link}}}}"
         items.append(rf"    \item \small{{{content}}}")
@@ -490,7 +512,7 @@ def _custom_section(title: str, entries) -> str:
 
 
 def _bullet_list(items: list[str]) -> str:
-    rendered = "\n".join(rf"    \resumePlainItem{{{escape_latex(item)}}}" for item in items)
+    rendered = "\n".join(rf"    \resumePlainItem{{{format_latex_text(item)}}}" for item in items)
     return "\\resumeItemListStart\n" + rendered + "\n\\resumeItemListEnd"
 
 

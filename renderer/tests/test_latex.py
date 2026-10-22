@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.latex import build_latex, escape_latex
+from app.latex import build_latex, escape_latex, format_latex_text
 from app.schemas import RenderRequest, ResumePresentation, StructuredResume
 
 
@@ -601,5 +601,61 @@ def test_flexible_section_without_title_all_sections_omits_headings():
     latex = build_latex(StructuredResume.model_validate(payload))
     assert r"\section{" not in latex
     assert payload["summary"] in latex
+
+
+def test_format_latex_text_markdown_bold_italic_and_combined():
+    assert format_latex_text("**bold text**") == r"\textbf{bold text}"
+    assert format_latex_text("*italic text*") == r"\textit{italic text}"
+    assert format_latex_text("***bold and italic***") == r"\textbf{\textit{bold and italic}}"
+    assert (
+        format_latex_text("Built **service** with *high availability*")
+        == r"Built \textbf{service} with \textit{high availability}"
+    )
+
+
+def test_format_latex_text_preserves_unpaired_stars_and_math():
+    assert format_latex_text("Calculated 4 * 2 = 8") == "Calculated 4 * 2 = 8"
+    assert format_latex_text("* single star leading") == "* single star leading"
+    assert format_latex_text("trailing star *") == "trailing star *"
+    assert format_latex_text("***unmatched**") == "***unmatched**"
+    assert format_latex_text("**unmatched*") == "**unmatched*"
+
+
+def test_format_latex_text_prevents_latex_injection():
+    injected = r"**\input{/etc/passwd} & $5M #1_{test} % \write18{whoami}**"
+    formatted = format_latex_text(injected)
+    assert r"\textbackslash{}input\{/etc/passwd\}" in formatted
+    assert r"\textbackslash{}write18\{whoami\}" in formatted
+    assert r"\$5M" in formatted
+    assert r"\#1\_\{test\}" in formatted
+    assert r"\%" in formatted
+    assert r"\input{" not in formatted
+    assert r"\write18{" not in formatted
+    assert formatted.startswith(r"\textbf{")
+    assert formatted.endswith("}")
+
+
+def test_build_latex_renders_markdown_in_resume_sections():
+    payload = _document()
+    payload["summary"] = "Experienced engineer with **10+ years** in *cloud architectures*."
+    payload["experience"][0]["bullets"][0]["text"] = (
+        "Built a *shared-memory architecture* using **LangChain** and Mem0."
+    )
+    payload["projects"][0]["subtitle"] = "**Open Source** *Distributed System*"
+    payload["projects"][0]["bullets"][0]["text"] = "Analyzed **41K usage records** with *zero latency*."
+    payload["achievements"][0]["text"] = "Received **Gold Award** for *outstanding contribution*."
+
+    latex = build_latex(StructuredResume.model_validate(payload))
+
+    assert r"\textbf{10+ years}" in latex
+    assert r"\textit{cloud architectures}" in latex
+    assert r"\textit{shared-memory architecture}" in latex
+    assert r"\textbf{LangChain}" in latex
+    assert r"\textbf{Open Source}" in latex
+    assert r"\textit{Distributed System}" in latex
+    assert r"\textbf{41K usage records}" in latex
+    assert r"\textit{zero latency}" in latex
+    assert r"\textbf{Gold Award}" in latex
+    assert r"\textit{outstanding contribution}" in latex
 
 
