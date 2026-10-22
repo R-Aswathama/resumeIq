@@ -46,6 +46,7 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getByRole('link', { name: /Build a Resume/ })).toHaveAttribute('href', '/resume-editor/guest')
     expect(screen.getByRole('link', { name: /Analyze Resume/ })).toHaveAttribute('href', '/analyze')
     expect(screen.getByRole('link', { name: /Write Cover Letter/ })).toHaveAttribute('href', '/cover-letter')
+    expect(screen.getByRole('link', { name: /Recruiter Outreach/ })).toHaveAttribute('href', '/outreach')
   })
 
   it('gives signed-in users a direct new-resume action', async () => {
@@ -55,6 +56,7 @@ describe('HomePage resume editor discovery', () => {
     expect(await screen.findByRole('heading', { name: 'Build a Resume' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Build a Resume/ })).toHaveAttribute('href', '/resume-editor/new')
     expect(screen.getByRole('link', { name: /Analyze Resume/ })).toHaveAttribute('href', '/analyze')
+    expect(screen.getByRole('link', { name: /Recruiter Outreach/ })).toHaveAttribute('href', '/outreach')
     expect(screen.queryByRole('heading', { name: 'Get past the ATS. Land the interview.' })).not.toBeInTheDocument()
     await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalledOnce())
   })
@@ -113,20 +115,21 @@ describe('HomePage resume editor discovery', () => {
     await waitFor(() => expect(api.getManualResumes).toHaveBeenCalledTimes(2))
   })
 
-  it('keeps the signed-out homepage focused on its three primary actions', () => {
+  it('keeps the signed-out homepage focused on its primary action pillars', () => {
     auth.user = null
     renderPage()
 
-    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(screen.getAllByRole('link')).toHaveLength(4)
     expect(screen.getByRole('link', { name: /Build a Resume/ })).toHaveAttribute('href', '/resume-editor/guest')
     expect(screen.getByRole('link', { name: /Analyze Resume/ })).toHaveAttribute('href', '/analyze')
     expect(screen.getByRole('link', { name: /Write Cover Letter/ })).toHaveAttribute('href', '/cover-letter')
+    expect(screen.getByRole('link', { name: /Recruiter Outreach/ })).toHaveAttribute('href', '/outreach')
   })
 
   it('does not add secondary tools to the focused signed-out homepage', () => {
     auth.user = null
     renderPage()
-    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(screen.getAllByRole('link')).toHaveLength(4)
     expect(screen.queryByRole('link', { name: /Review a resume/ })).not.toBeInTheDocument()
   })
 
@@ -137,10 +140,11 @@ describe('HomePage resume editor discovery', () => {
     expect(screen.getByRole('heading', { name: 'Your resume toolkit' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Start building/ })).toHaveAttribute('href', '/resume-editor/new')
     expect(screen.getByRole('link', { name: /Review a resume/ })).toHaveAttribute('href', '/resume-editor')
+    expect(screen.getByRole('link', { name: /Draft outreach kit/ })).toHaveAttribute('href', '/outreach')
     await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalled())
   })
 
-  it('shows signed-in users the 3 primary action pillars when cover letter is available', async () => {
+  it('shows signed-in users the 4 primary action pillars when cover letter is available', async () => {
     auth.user = { id: 'user-1', display_name: 'Jane Doe' }
     auth.status.cover_letter_available = true
     api.getManualResumes.mockResolvedValue([
@@ -151,7 +155,9 @@ describe('HomePage resume editor discovery', () => {
       expect(await screen.findByRole('heading', { name: 'Build a Resume' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Analyze Resume' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Write a Cover Letter' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Recruiter Outreach' })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: /Write a Cover Letter/ })).toHaveAttribute('href', '/cover-letter')
+      expect(screen.getByRole('link', { name: /Recruiter Outreach/ })).toHaveAttribute('href', '/outreach')
     } finally {
       auth.status.cover_letter_available = false
     }

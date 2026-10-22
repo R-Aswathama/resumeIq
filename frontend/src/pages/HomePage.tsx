@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, BarChart3, ClipboardCheck, FilePlus2, FileText, LayoutTemplate, Mail, RefreshCw, ScanSearch, Sparkles, Target } from 'lucide-react'
+import { ArrowRight, BarChart3, ClipboardCheck, FilePlus2, FileText, LayoutTemplate, Mail, RefreshCw, ScanSearch, Send, Sparkles, Target } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuth } from '../auth/AuthContext'
@@ -50,6 +50,9 @@ const prefetchResumeEditorNew = () => {
 const prefetchCoverLetter = () => {
   void import('./CoverLetterPage').catch(() => {})
 }
+const prefetchOutreach = () => {
+  void import('./OutreachPage').catch(() => {})
+}
 const prefetchReport = () => {
   void import('./ReportPage').catch(() => {})
 }
@@ -58,7 +61,7 @@ interface LiquidActionButtonProps {
   isNavigating: boolean
   defaultText: string
   loadingText: string
-  theme: 'brand' | 'indigo' | 'violet' | 'rose'
+  theme: 'brand' | 'indigo' | 'violet' | 'rose' | 'emerald'
   className?: string
 }
 
@@ -74,6 +77,7 @@ function LiquidActionButton({
     indigo: 'dark:bg-sky-600',
     violet: 'dark:bg-sky-600',
     rose: 'dark:bg-[#ff2d95]',
+    emerald: 'dark:bg-emerald-600',
   }[theme]
 
   const themeHoverClasses = {
@@ -81,6 +85,7 @@ function LiquidActionButton({
     indigo: 'group-hover:bg-sky-600 dark:group-hover:bg-sky-500 group-hover:shadow-sky-500/25 group-hover:shadow-lg',
     violet: 'group-hover:bg-sky-600 dark:group-hover:bg-sky-500 group-hover:shadow-sky-500/25 group-hover:shadow-lg',
     rose: 'group-hover:bg-[#ff2d95] dark:group-hover:bg-[#ff2d95] group-hover:shadow-pink-500/30 group-hover:shadow-lg',
+    emerald: 'group-hover:bg-emerald-600 dark:group-hover:bg-emerald-500 group-hover:shadow-emerald-500/25 group-hover:shadow-lg',
   }[theme]
 
   const themeLiquidGradients = {
@@ -88,6 +93,7 @@ function LiquidActionButton({
     indigo: 'from-sky-600 via-brand-600 to-sky-500',
     violet: 'from-brand-600 via-sky-600 to-brand-500',
     rose: 'from-[#ff2d95] via-pink-600 to-[#ff2d95]',
+    emerald: 'from-emerald-600 via-teal-600 to-emerald-500',
   }[theme]
 
   if (isNavigating) {
@@ -186,6 +192,7 @@ export default function HomePage() {
     { key: 'tailor', show: !!status?.resume_editor_available, Icon: Target, title: 'Tailor to a job', body: 'Paste a job link to get ATS keyword guidance and section-by-section placement tips.', href: authPath('/resume-editor'), cta: 'Tailor a resume' },
     { key: 'review', show: !!status?.resume_editor_available, Icon: ClipboardCheck, title: 'Review my resume', body: 'Get a job-agnostic quality and structure review, with fixes you can apply inline.', href: authPath('/resume-editor'), cta: 'Review a resume' },
     { key: 'cover-letter', show: !!status?.cover_letter_available, Icon: Mail, title: 'Cover letter', body: 'Generate a tailored cover letter from your resume and a job description in seconds.', href: '/cover-letter', cta: 'Write a cover letter' },
+    { key: 'outreach', show: true, Icon: Send, title: 'Recruiter outreach', body: 'Generate high-converting LinkedIn connection notes (< 300 chars) and cold emails.', href: '/outreach', cta: 'Draft outreach kit' },
     { key: 'templates', show: !!(status?.resume_template_gallery_available || status?.resume_style_panel_available), Icon: LayoutTemplate, title: 'Templates & style', body: 'Switch between ATS-safe templates and adjust bounded styling without breaking your layout.', href: authPath('/resume-editor'), cta: 'Browse templates' },
   ].filter((card) => card.show)
 
@@ -278,7 +285,7 @@ export default function HomePage() {
             </p>
           </motion.div>
           
-          <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="grid md:grid-cols-3 gap-6 w-full max-w-6xl relative z-10">
+          <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 w-full max-w-7xl relative z-10">
             {/* Option 1: Builder */}
             <Link
               to="/resume-editor/guest"
@@ -360,6 +367,34 @@ export default function HomePage() {
                 theme="rose"
               />
             </Link>
+
+            {/* Option 4: Recruiter Outreach */}
+            <Link
+              to="/outreach"
+              aria-busy={navigatingPath === '/outreach'}
+              onClick={(e) => handleNavigate(e, '/outreach')}
+              onMouseEnter={prefetchOutreach}
+              onFocus={prefetchOutreach}
+              className={`group p-6 sm:p-8 rounded-3xl bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl border border-white/60 dark:border-slate-800/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 dark:hover:bg-slate-900/90 transition-all duration-300 text-center flex flex-col items-center h-full active:scale-[0.99] ${
+                navigatingPath ? 'pointer-events-none' : ''
+              } ${
+                navigatingPath === '/outreach' ? 'ring-2 ring-emerald-500/70 shadow-lg shadow-emerald-500/20' : ''
+              }`}
+            >
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-100/50 dark:from-emerald-950/60 dark:to-teal-900/40 border border-emerald-100/50 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-emerald-500/20 transition-all duration-300">
+                <Send className="h-8 w-8" />
+              </div>
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Recruiter Outreach</h2>
+              <p className="text-slate-600 dark:text-slate-400 mb-8 flex-1 leading-relaxed text-sm">
+                Generate high-converting LinkedIn connection notes (&lt; 300 chars) and cold emails tailored to hiring managers.
+              </p>
+              <LiquidActionButton
+                isNavigating={navigatingPath === '/outreach'}
+                defaultText="Start Outreach"
+                loadingText="Opening Outreach..."
+                theme="emerald"
+              />
+            </Link>
           </motion.div>
         </motion.div>
       )}
@@ -384,7 +419,7 @@ export default function HomePage() {
               <div className="absolute top-12 left-1/4 -translate-x-1/2 w-96 h-96 bg-[#ff2d95]/15 rounded-full blur-[110px] -z-10 pointer-events-none" />
               <div className="absolute top-12 right-1/4 translate-x-1/2 w-96 h-96 bg-brand-400/20 rounded-full blur-[110px] -z-10 pointer-events-none" />
 
-              <section aria-label="Quick actions" className={`grid gap-6 ${status?.cover_letter_available ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+              <section aria-label="Quick actions" className={`grid gap-6 ${status?.cover_letter_available ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
                 {/* Option 1: Builder */}
                 <Link
                   to="/resume-editor/new"
@@ -498,6 +533,44 @@ export default function HomePage() {
                     />
                   </Link>
                 )}
+
+                {/* Option 4: Recruiter Outreach */}
+                <Link
+                  to="/outreach"
+                  aria-busy={navigatingPath === '/outreach'}
+                  onClick={(e) => handleNavigate(e, '/outreach')}
+                  onMouseEnter={prefetchOutreach}
+                  onFocus={prefetchOutreach}
+                  className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:border-emerald-300 dark:hover:border-emerald-700 hover:bg-white/95 dark:hover:bg-slate-900/90 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] active:scale-[0.99] ${
+                    navigatingPath ? 'pointer-events-none' : ''
+                  } ${
+                    navigatingPath === '/outreach' ? 'ring-2 ring-emerald-500/70 shadow-lg shadow-emerald-500/20' : ''
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-4 mb-6">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-100/60 dark:from-emerald-950/60 dark:to-teal-900/40 border border-emerald-100 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-emerald-500/20 transition-all duration-300">
+                        <Send className="h-7 w-7" />
+                      </div>
+                      <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+                        Recruiter Kit
+                      </span>
+                    </div>
+                    <h2 className="text-2xl font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                      Recruiter Outreach
+                    </h2>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                      Generate punchy LinkedIn notes (&lt; 300 chars), InMails, and cold emails tailored to hiring managers.
+                    </p>
+                  </div>
+                  <LiquidActionButton
+                    isNavigating={navigatingPath === '/outreach'}
+                    defaultText="Draft Kit"
+                    loadingText="Opening Outreach..."
+                    theme="emerald"
+                    className="mt-6"
+                  />
+                </Link>
               </section>
             </div>
           )}
