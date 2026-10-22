@@ -305,14 +305,20 @@ export default function AnalyzeForm() {
       )}
       <button 
         type="submit" 
-        className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 px-6 py-2.5 font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50" 
         disabled={!canSubmit} 
         aria-describedby={loading ? 'analysis-status' : 'analysis-requirements'}
+        className={`group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl px-6 py-3 font-bold transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 ${
+          canSubmit
+            ? 'bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 text-white shadow-lg shadow-brand-500/25 hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 active:scale-[0.99]'
+            : 'border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none'
+        }`}
       >
-        <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)]">
-          <div className="relative h-full w-8 bg-white/20" />
-        </div>
-        <span className="relative z-10 flex items-center gap-2 text-lg">
+        {canSubmit && (
+          <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)]">
+            <div className="relative h-full w-8 bg-white/20" />
+          </div>
+        )}
+        <span className="relative z-10 flex items-center gap-2 text-base sm:text-lg">
           {loading ? (
             <>
               <LoaderCircle className="h-5 w-5 animate-spin" />

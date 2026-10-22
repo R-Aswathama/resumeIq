@@ -18,13 +18,13 @@
 }
 
 .dark {
-  --color-bg-page: #020617;
-  --color-bg-surface: #0f172a;
-  --color-bg-surface-elevated: #1e293b;
-  --color-bg-surface-subtle: #1e293b;
-  --color-bg-surface-hover: #334155;
-  --color-border-subtle: #1e293b;
-  --color-border-default: #334155;
+  --color-bg-page: #0a0a0a;
+  --color-bg-surface: #141414;
+  --color-bg-surface-elevated: #1e1e1e;
+  --color-bg-surface-subtle: #181818;
+  --color-bg-surface-hover: #262626;
+  --color-border-subtle: #222222;
+  --color-border-default: #333333;
   --color-text-primary: #f8fafc;
   --color-text-secondary: #cbd5e1;
   --color-text-muted: #94a3b8;
@@ -40,15 +40,15 @@ body,
 body {
   @apply bg-page text-content-primary antialiased;
   background-image:
-    radial-gradient(60rem 40rem at 80% -10%, rgba(99, 102, 241, 0.06), transparent 60%),
-    radial-gradient(50rem 30rem at 0% 0%, rgba(139, 92, 246, 0.05), transparent 55%);
+    radial-gradient(60rem 40rem at 85% -10%, rgba(0, 123, 167, 0.07), transparent 60%),
+    radial-gradient(50rem 30rem at 0% 0%, rgba(255, 45, 149, 0.04), transparent 55%);
   background-attachment: fixed;
 }
 
 .dark body {
   background-image:
-    radial-gradient(60rem 40rem at 80% -10%, rgba(99, 102, 241, 0.12), transparent 60%),
-    radial-gradient(50rem 30rem at 0% 0%, rgba(139, 92, 246, 0.10), transparent 55%);
+    radial-gradient(60rem 45rem at 85% -10%, rgba(0, 123, 167, 0.18), transparent 60%),
+    radial-gradient(50rem 35rem at 0% 0%, rgba(255, 45, 149, 0.12), transparent 55%);
 }
 
 @layer components {

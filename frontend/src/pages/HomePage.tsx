@@ -58,7 +58,7 @@ interface LiquidActionButtonProps {
   isNavigating: boolean
   defaultText: string
   loadingText: string
-  theme: 'brand' | 'indigo' | 'violet'
+  theme: 'brand' | 'indigo' | 'violet' | 'rose'
   className?: string
 }
 
@@ -71,20 +71,23 @@ function LiquidActionButton({
 }: LiquidActionButtonProps) {
   const themeDarkBg = {
     brand: 'dark:bg-brand-600',
-    indigo: 'dark:bg-indigo-600',
+    indigo: 'dark:bg-sky-600',
     violet: 'dark:bg-violet-600',
+    rose: 'dark:bg-[#ff2d95]',
   }[theme]
 
   const themeHoverClasses = {
     brand: 'group-hover:bg-brand-600 dark:group-hover:bg-brand-500 group-hover:shadow-brand-500/25 group-hover:shadow-lg',
-    indigo: 'group-hover:bg-indigo-600 dark:group-hover:bg-indigo-500 group-hover:shadow-indigo-500/25 group-hover:shadow-lg',
+    indigo: 'group-hover:bg-sky-600 dark:group-hover:bg-sky-500 group-hover:shadow-sky-500/25 group-hover:shadow-lg',
     violet: 'group-hover:bg-violet-600 dark:group-hover:bg-violet-500 group-hover:shadow-violet-500/25 group-hover:shadow-lg',
+    rose: 'group-hover:bg-[#ff2d95] dark:group-hover:bg-[#ff2d95] group-hover:shadow-pink-500/30 group-hover:shadow-lg',
   }[theme]
 
   const themeLiquidGradients = {
-    brand: 'from-brand-600 via-indigo-600 to-brand-500',
-    indigo: 'from-indigo-600 via-violet-600 to-indigo-500',
+    brand: 'from-brand-600 via-sky-600 to-brand-500',
+    indigo: 'from-sky-600 via-brand-600 to-sky-500',
     violet: 'from-violet-600 via-purple-600 to-violet-500',
+    rose: 'from-[#ff2d95] via-pink-600 to-[#ff2d95]',
   }[theme]
 
   if (isNavigating) {
@@ -259,15 +262,15 @@ export default function HomePage() {
           className="relative flex flex-col items-center justify-center min-h-[calc(100vh-120px)] -mt-8 px-4"
         >
           {/* Subtle background decorative orbs */}
-          <div className="absolute top-1/2 left-1/4 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-brand-400/20 rounded-full blur-[100px] -z-10 pointer-events-none" />
-          <div className="absolute top-1/2 right-1/4 translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-indigo-400/20 rounded-full blur-[100px] -z-10 pointer-events-none" />
+          <div className="absolute top-1/2 left-1/4 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-[#ff2d95]/15 rounded-full blur-[110px] -z-10 pointer-events-none" />
+          <div className="absolute top-1/2 right-1/4 translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-brand-400/25 rounded-full blur-[110px] -z-10 pointer-events-none" />
 
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="text-center mb-16">
             <div className="inline-flex items-center gap-2 rounded-full border border-brand-500/30 bg-brand-500/10 dark:bg-brand-950/40 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-300 mb-6 backdrop-blur group cursor-pointer transition-all hover:border-brand-500/60 hover:bg-brand-500/20">
               <BrandMark size={16} animated />
               <span>Career Trajectory Engine</span>
             </div>
-            <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight mb-6 bg-gradient-to-br from-slate-900 via-brand-900 to-indigo-900 dark:from-white dark:via-slate-100 dark:to-indigo-200 bg-clip-text text-transparent pb-1">
+            <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight mb-6 bg-gradient-to-br from-slate-900 via-brand-800 to-slate-900 dark:from-white dark:via-sky-100 dark:to-[#ff2d95] bg-clip-text text-transparent pb-1">
               Get past the ATS.<br className="hidden sm:block" /> Land the interview.
             </h1>
             <p className="text-xl text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-medium">
@@ -312,10 +315,10 @@ export default function HomePage() {
               className={`group p-6 sm:p-8 rounded-3xl bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl border border-white/60 dark:border-slate-800/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 dark:hover:bg-slate-900/90 transition-all duration-300 text-center flex flex-col items-center h-full active:scale-[0.99] ${
                 navigatingPath ? 'pointer-events-none' : ''
               } ${
-                navigatingPath === '/analyze' ? 'ring-2 ring-indigo-500/70 shadow-lg shadow-indigo-500/20' : ''
+                navigatingPath === '/analyze' ? 'ring-2 ring-sky-500/70 shadow-lg shadow-sky-500/20' : ''
               }`}
             >
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/50 dark:from-indigo-950/60 dark:to-indigo-900/40 border border-indigo-100/50 dark:border-indigo-800/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-indigo-500/20 transition-all duration-300">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-50 to-sky-100/50 dark:from-sky-950/60 dark:to-sky-900/40 border border-sky-100/50 dark:border-sky-800/60 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-sky-500/20 transition-all duration-300">
                 <ScanSearch className="h-8 w-8" />
               </div>
               <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Analyze Resume</h2>
@@ -340,10 +343,10 @@ export default function HomePage() {
               className={`group p-6 sm:p-8 rounded-3xl bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl border border-white/60 dark:border-slate-800/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:-translate-y-1 hover:bg-white/90 dark:hover:bg-slate-900/90 transition-all duration-300 text-center flex flex-col items-center h-full active:scale-[0.99] ${
                 navigatingPath ? 'pointer-events-none' : ''
               } ${
-                navigatingPath === '/cover-letter' ? 'ring-2 ring-violet-500/70 shadow-lg shadow-violet-500/20' : ''
+                navigatingPath === '/cover-letter' ? 'ring-2 ring-[#ff2d95]/70 shadow-lg shadow-pink-500/20' : ''
               }`}
             >
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-50 to-violet-100/50 dark:from-violet-950/60 dark:to-violet-900/40 border border-violet-100/50 dark:border-violet-800/60 text-violet-600 dark:text-violet-400 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-violet-500/20 transition-all duration-300">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-pink-50 to-rose-100/50 dark:from-rose-950/60 dark:to-pink-900/40 border border-pink-100/50 dark:border-pink-800/60 text-[#ff2d95] dark:text-[#ff2d95] flex items-center justify-center mb-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-pink-500/20 transition-all duration-300">
                 <Mail className="h-8 w-8" />
               </div>
               <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Write Cover Letter</h2>
@@ -354,7 +357,7 @@ export default function HomePage() {
                 isNavigating={navigatingPath === '/cover-letter'}
                 defaultText="Start Cover Letter"
                 loadingText="Opening Cover Letter..."
-                theme="violet"
+                theme="rose"
               />
             </Link>
           </motion.div>
@@ -376,121 +379,127 @@ export default function HomePage() {
           )}
 
           {!loading && !workspaceError && (
-            <section aria-label="Quick actions" className={`grid gap-6 ${status?.cover_letter_available ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
-              {/* Option 1: Builder */}
-              <Link
-                to="/resume-editor/new"
-                aria-busy={navigatingPath === '/resume-editor/new'}
-                onClick={(e) => handleNavigate(e, '/resume-editor/new')}
-                onMouseEnter={prefetchResumeEditorNew}
-                onFocus={prefetchResumeEditorNew}
-                className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:border-brand-300 dark:hover:border-brand-700 hover:bg-white/95 dark:hover:bg-slate-900/90 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] active:scale-[0.99] ${
-                  navigatingPath ? 'pointer-events-none' : ''
-                } ${
-                  navigatingPath === '/resume-editor/new' ? 'ring-2 ring-brand-500/70 shadow-lg shadow-brand-500/20' : ''
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-4 mb-6">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-50 to-brand-100/60 dark:from-brand-950/60 dark:to-brand-900/40 border border-brand-100 dark:border-brand-800/60 text-brand-600 dark:text-brand-400 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-brand-500/20 transition-all duration-300">
-                      <FilePlus2 className="h-7 w-7" />
-                    </div>
-                    <span className="rounded-full bg-brand-50 dark:bg-brand-950/60 px-3 py-1 text-xs font-semibold text-brand-700 dark:text-brand-300 border border-brand-200/60 dark:border-brand-800/60">
-                      Resume Builder
-                    </span>
-                  </div>
-                  <h2 className="text-2xl font-bold text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
-                    Build a Resume
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                    Start from scratch or upload an existing file. Use our intelligent editor to format your experience perfectly.
-                  </p>
-                </div>
-                <LiquidActionButton
-                  isNavigating={navigatingPath === '/resume-editor/new'}
-                  defaultText="Start Building"
-                  loadingText="Opening Resume Builder..."
-                  theme="brand"
-                  className="mt-6"
-                />
-              </Link>
+            <div className="relative">
+              {/* Subtle background decorative orbs */}
+              <div className="absolute top-12 left-1/4 -translate-x-1/2 w-96 h-96 bg-[#ff2d95]/15 rounded-full blur-[110px] -z-10 pointer-events-none" />
+              <div className="absolute top-12 right-1/4 translate-x-1/2 w-96 h-96 bg-brand-400/20 rounded-full blur-[110px] -z-10 pointer-events-none" />
 
-              {/* Option 2: Analyzer */}
-              <Link
-                to="/analyze"
-                aria-busy={navigatingPath === '/analyze'}
-                onClick={(e) => handleNavigate(e, '/analyze')}
-                className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-white/95 dark:hover:bg-slate-900/90 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] active:scale-[0.99] ${
-                  navigatingPath ? 'pointer-events-none' : ''
-                } ${
-                  navigatingPath === '/analyze' ? 'ring-2 ring-indigo-500/70 shadow-lg shadow-indigo-500/20' : ''
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-4 mb-6">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/60 dark:from-indigo-950/60 dark:to-indigo-900/40 border border-indigo-100 dark:border-indigo-800/60 text-indigo-600 dark:text-indigo-400 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-indigo-500/20 transition-all duration-300">
-                      <ScanSearch className="h-7 w-7" />
-                    </div>
-                    <span className="rounded-full bg-indigo-50 dark:bg-indigo-950/60 px-3 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
-                      Job Fit Match
-                    </span>
-                  </div>
-                  <h2 className="text-2xl font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                    Analyze Resume
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                    Already have a resume? Compare it against a job description to find missing skills and ATS gaps.
-                  </p>
-                </div>
-                <LiquidActionButton
-                  isNavigating={navigatingPath === '/analyze'}
-                  defaultText="Start Analysis"
-                  loadingText="Opening Analyzer..."
-                  theme="indigo"
-                  className="mt-6"
-                />
-              </Link>
-
-              {/* Option 3: Cover Letter */}
-              {status?.cover_letter_available && (
+              <section aria-label="Quick actions" className={`grid gap-6 ${status?.cover_letter_available ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+                {/* Option 1: Builder */}
                 <Link
-                  to="/cover-letter"
-                  aria-busy={navigatingPath === '/cover-letter'}
-                  onClick={(e) => handleNavigate(e, '/cover-letter')}
-                  onMouseEnter={prefetchCoverLetter}
-                  onFocus={prefetchCoverLetter}
-                  className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:border-violet-300 dark:hover:border-violet-700 hover:bg-white/95 dark:hover:bg-slate-900/90 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] active:scale-[0.99] ${
+                  to="/resume-editor/new"
+                  aria-busy={navigatingPath === '/resume-editor/new'}
+                  onClick={(e) => handleNavigate(e, '/resume-editor/new')}
+                  onMouseEnter={prefetchResumeEditorNew}
+                  onFocus={prefetchResumeEditorNew}
+                  className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:border-brand-300 dark:hover:border-brand-700 hover:bg-white/95 dark:hover:bg-slate-900/90 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] active:scale-[0.99] ${
                     navigatingPath ? 'pointer-events-none' : ''
                   } ${
-                    navigatingPath === '/cover-letter' ? 'ring-2 ring-violet-500/70 shadow-lg shadow-violet-500/20' : ''
+                    navigatingPath === '/resume-editor/new' ? 'ring-2 ring-brand-500/70 shadow-lg shadow-brand-500/20' : ''
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-4 mb-6">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-50 to-violet-100/60 dark:from-violet-950/60 dark:to-violet-900/40 border border-violet-100 dark:border-violet-800/60 text-violet-600 dark:text-violet-400 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-violet-500/20 transition-all duration-300">
-                        <Mail className="h-7 w-7" />
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-50 to-brand-100/60 dark:from-brand-950/60 dark:to-brand-900/40 border border-brand-100 dark:border-brand-800/60 text-brand-600 dark:text-brand-400 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-brand-500/20 transition-all duration-300">
+                        <FilePlus2 className="h-7 w-7" />
                       </div>
-                      <span className="rounded-full bg-violet-50 dark:bg-violet-950/60 px-3 py-1 text-xs font-semibold text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60">
-                        AI Cover Letter
+                      <span className="rounded-full bg-brand-50 dark:bg-brand-950/60 px-3 py-1 text-xs font-semibold text-brand-700 dark:text-brand-300 border border-brand-200/60 dark:border-brand-800/60">
+                        Resume Builder
                       </span>
                     </div>
-                    <h2 className="text-2xl font-bold text-slate-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
-                      Write a Cover Letter
+                    <h2 className="text-2xl font-bold text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
+                      Build a Resume
                     </h2>
                     <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                      Generate a tailored, persuasive cover letter from your resume and any job description in seconds.
+                      Start from scratch or upload an existing file. Use our intelligent editor to format your experience perfectly.
                     </p>
                   </div>
                   <LiquidActionButton
-                    isNavigating={navigatingPath === '/cover-letter'}
-                    defaultText="Write Letter"
-                    loadingText="Opening Cover Letter..."
-                    theme="violet"
+                    isNavigating={navigatingPath === '/resume-editor/new'}
+                    defaultText="Start Building"
+                    loadingText="Opening Resume Builder..."
+                    theme="brand"
                     className="mt-6"
                   />
                 </Link>
-              )}
-            </section>
+
+                {/* Option 2: Analyzer */}
+                <Link
+                  to="/analyze"
+                  aria-busy={navigatingPath === '/analyze'}
+                  onClick={(e) => handleNavigate(e, '/analyze')}
+                  className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:border-sky-300 dark:hover:border-sky-700 hover:bg-white/95 dark:hover:bg-slate-900/90 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] active:scale-[0.99] ${
+                    navigatingPath ? 'pointer-events-none' : ''
+                  } ${
+                    navigatingPath === '/analyze' ? 'ring-2 ring-sky-500/70 shadow-lg shadow-sky-500/20' : ''
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-4 mb-6">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-50 to-sky-100/60 dark:from-sky-950/60 dark:to-sky-900/40 border border-sky-100 dark:border-sky-800/60 text-sky-600 dark:text-sky-400 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-sky-500/20 transition-all duration-300">
+                        <ScanSearch className="h-7 w-7" />
+                      </div>
+                      <span className="rounded-full bg-sky-50 dark:bg-sky-950/60 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300 border border-sky-200/60 dark:border-sky-800/60">
+                        Job Fit Match
+                      </span>
+                    </div>
+                    <h2 className="text-2xl font-bold text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
+                      Analyze Resume
+                    </h2>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                      Already have a resume? Compare it against a job description to find missing skills and ATS gaps.
+                    </p>
+                  </div>
+                  <LiquidActionButton
+                    isNavigating={navigatingPath === '/analyze'}
+                    defaultText="Start Analysis"
+                    loadingText="Opening Analyzer..."
+                    theme="indigo"
+                    className="mt-6"
+                  />
+                </Link>
+
+                {/* Option 3: Cover Letter */}
+                {status?.cover_letter_available && (
+                  <Link
+                    to="/cover-letter"
+                    aria-busy={navigatingPath === '/cover-letter'}
+                    onClick={(e) => handleNavigate(e, '/cover-letter')}
+                    onMouseEnter={prefetchCoverLetter}
+                    onFocus={prefetchCoverLetter}
+                    className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-6 sm:p-8 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:border-pink-300 dark:hover:border-[#ff2d95]/50 hover:bg-white/95 dark:hover:bg-slate-900/90 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] active:scale-[0.99] ${
+                      navigatingPath ? 'pointer-events-none' : ''
+                    } ${
+                      navigatingPath === '/cover-letter' ? 'ring-2 ring-[#ff2d95]/70 shadow-lg shadow-pink-500/20' : ''
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-4 mb-6">
+                        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-50 to-rose-100/60 dark:from-rose-950/60 dark:to-pink-900/40 border border-pink-100 dark:border-pink-800/60 text-[#ff2d95] dark:text-[#ff2d95] group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-pink-500/20 transition-all duration-300">
+                          <Mail className="h-7 w-7" />
+                        </div>
+                        <span className="rounded-full bg-pink-50 dark:bg-rose-950/60 px-3 py-1 text-xs font-semibold text-[#ff2d95] dark:text-pink-300 border border-pink-200/60 dark:border-pink-800/60">
+                          AI Cover Letter
+                        </span>
+                      </div>
+                      <h2 className="text-2xl font-bold text-slate-900 dark:text-white group-hover:text-[#ff2d95] dark:group-hover:text-[#ff2d95] transition-colors">
+                        Write a Cover Letter
+                      </h2>
+                      <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                        Generate a tailored, persuasive cover letter from your resume and any job description in seconds.
+                      </p>
+                    </div>
+                    <LiquidActionButton
+                      isNavigating={navigatingPath === '/cover-letter'}
+                      defaultText="Write Letter"
+                      loadingText="Opening Cover Letter..."
+                      theme="rose"
+                      className="mt-6"
+                    />
+                  </Link>
+                )}
+              </section>
+            </div>
           )}
 
           {/* Your Recent Resumes */}
@@ -576,7 +585,7 @@ export default function HomePage() {
                     className={`group card overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-4 transition hover:border-brand-300 dark:hover:border-brand-700 hover:shadow-md active:scale-[0.99] ${
                       navigatingPath ? 'pointer-events-none' : ''
                     } ${
-                      navigatingPath === `/report/${report.id}` ? 'ring-2 ring-indigo-500/70 shadow-indigo-500/20' : ''
+                      navigatingPath === `/report/${report.id}` ? 'ring-2 ring-sky-500/70 shadow-sky-500/20' : ''
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -596,10 +605,10 @@ export default function HomePage() {
                     </div>
                     <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 group-hover:text-brand-700 dark:group-hover:text-brand-300">
                       {navigatingPath === `/report/${report.id}` ? (
-                        <span className="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-medium">
+                        <span className="inline-flex items-center gap-1.5 text-sky-600 dark:text-sky-400 font-medium">
                           <span className="relative flex h-2 w-2">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-500 opacity-75" />
-                            <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-600" />
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-500 opacity-75" />
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-600" />
                           </span>
                           Opening report...
                         </span>

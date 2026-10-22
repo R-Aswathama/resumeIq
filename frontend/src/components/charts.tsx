@@ -30,10 +30,10 @@ export function ScoreRadar({ result }: { result: AnalysisResult }) {
       <div className="h-full w-full" aria-hidden="true">
         <ResponsiveContainer>
           <RadarChart data={data} outerRadius="70%">
-            <PolarGrid stroke="#e2e8f0" />
-            <PolarAngleAxis dataKey="axis" tick={{ fill: '#64748b', fontSize: 12 }} />
+            <PolarGrid stroke="#94a3b8" strokeOpacity={0.25} />
+            <PolarAngleAxis dataKey="axis" tick={{ fill: '#94a3b8', fontSize: 12 }} />
             <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-            <Radar dataKey="value" stroke="#6366f1" fill="#6366f1" fillOpacity={0.35} />
+            <Radar dataKey="value" stroke="#007ba7" fill="#007ba7" fillOpacity={0.35} />
           </RadarChart>
         </ResponsiveContainer>
       </div>
@@ -52,8 +52,8 @@ export function SkillsCoverage({ matched, missing }: { matched: number; missing:
     )
   }
   const data = [
-    { name: 'Matched', value: matched, color: '#10b981' },
-    { name: 'Missing', value: missing, color: '#f43f5e' },
+    { name: 'Matched', value: matched, color: '#007ba7' },
+    { name: 'Missing', value: missing, color: '#ff2d95' },
   ]
   return (
     <div className="w-full" role="img" aria-label={`Skills coverage: ${matched} matched and ${missing} missing out of ${total} identified skills.`}>
@@ -86,10 +86,10 @@ export function SkillsCoverage({ matched, missing }: { matched: number; missing:
         </div>
         <div className="mt-2 flex items-center justify-center gap-4 text-xs text-slate-500 dark:text-slate-400">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ background: '#10b981' }} /> Matched {matched}
+            <span className="h-2 w-2 rounded-full" style={{ background: '#007ba7' }} /> Matched {matched}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ background: '#f43f5e' }} /> Missing {missing}
+            <span className="h-2 w-2 rounded-full" style={{ background: '#ff2d95' }} /> Missing {missing}
           </span>
         </div>
       </div>
