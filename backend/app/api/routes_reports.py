@@ -21,8 +21,10 @@ from app.schemas import (
     AnalysisResult,
     CoverLetter,
     CreatedReportShareLinkResponse,
+    OutreachKit,
     ReportClaimRequest,
     ReportCoverLetterRequest,
+    ReportOutreachRequest,
     ReportShareLinkResponse,
     ReportSummary,
     ResumeProposal,
@@ -34,6 +36,7 @@ from app.schemas import (
 from app.services.analysis_service import (
     resume_text_for_analysis,
     run_cover_letter,
+    run_outreach_kit,
 )
 from app.services.jd_parser import JobDescriptionError, get_jd_text
 from app.services.report_ttl import expiry_cutoff
@@ -351,6 +354,79 @@ async def generate_report_cover_letter(
     if resume_doc is not None:
         resume_doc.cover_letter = result.body
         db.commit()
+
+    return result
+
+
+@router.post(
+    "/reports/{report_id}/outreach",
+    response_model=OutreachKit,
+)
+async def generate_report_outreach_kit(
+    report_id: str,
+    payload: ReportOutreachRequest,
+    request: Request,
+    _cover_letter_enabled: None = Depends(require_cover_letter_enabled),
+    _rate_limited: None = Depends(rate_limit_analyze),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> OutreachKit:
+    require_csrf(request, context)
+    report = _owned_report_or_404(db, report_id, context.user.id)
+    resume_doc = (
+        db.query(ResumeDocument)
+        .filter(ResumeDocument.analysis_id == report_id, ResumeDocument.user_id == context.user.id)
+        .first()
+    )
+
+    if payload.document is not None:
+        resume_text = resume_text_for_analysis(payload.document)
+        candidate_name = payload.document.contact.full_name
+    elif resume_doc is not None and (resume_doc.saved_data or resume_doc.source_data):
+        structured = StructuredResume.model_validate(resume_doc.saved_data or resume_doc.source_data)
+        resume_text = resume_text_for_analysis(structured)
+        candidate_name = structured.contact.full_name
+    else:
+        resume_text = _build_resume_text_from_report(report)
+        candidate_name = report.candidate_name or (
+            report.result.get("candidate_name") if isinstance(report.result, dict) else None
+        )
+
+    try:
+        job_description = get_jd_text(
+            payload.jd_text,
+            str(payload.jd_url) if payload.jd_url is not None else None,
+        )
+        use_vault = getattr(payload, "use_vault", True)
+        vault_text = getattr(payload, "vault_text", None)
+        resolved_vault = None
+        if use_vault:
+            if vault_text is not None and vault_text.strip():
+                resolved_vault = vault_text.strip()
+            else:
+                vault_record = get_user_vault(db, context.user.id)
+                if vault_record and vault_record.raw_content and vault_record.raw_content.strip():
+                    resolved_vault = vault_record.raw_content.strip()
+
+        result, _provider = await run_outreach_kit(
+            resume_text=resume_text,
+            jd_text=job_description,
+            company=report.target_company
+            or (report.result.get("target_company") if isinstance(report.result, dict) else None),
+            role=report.target_role
+            or (report.result.get("target_role") if isinstance(report.result, dict) else None),
+            candidate_name=candidate_name,
+            recipient_role=payload.recipient_role,
+            vault_text=resolved_vault,
+        )
+    except JobDescriptionError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.error("Report outreach kit generation failed category=%s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not generate an outreach kit right now. Please try again.",
+        ) from exc
 
     return result
 
