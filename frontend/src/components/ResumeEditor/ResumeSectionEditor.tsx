@@ -868,6 +868,10 @@ function BulletEditor({ label: bulletLabel, bullets, flexible = false, onChange 
           <span className="text-xs text-content-muted">
             ({helperText})
           </span>
+          <span className="inline-flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+            <span>**bold**</span>
+            <span>*italic*</span>
+          </span>
         </div>
         <button type="button" className="journey-btn-quiet no-underline" onClick={() => onChange([...bullets, { id: id('bullet'), text: '' }])}>
           <Plus className="h-4 w-4" aria-hidden="true" /> Add bullet

@@ -270,6 +270,10 @@ function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResume
           <span className="text-xs text-content-muted">
             (XYZ formula: Accomplished [X], measured by [Y], by doing [Z])
           </span>
+          <span className="inline-flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+            <span>**bold**</span>
+            <span>*italic*</span>
+          </span>
         </div>
         <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...bullets, { id: id('custom-bullet'), text: '' }])}>
           <Plus className="h-4 w-4" aria-hidden="true" /> Add bullet
