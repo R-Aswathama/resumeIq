@@ -9,9 +9,9 @@ export default function AnalyzePage() {
   return (
     <div className="relative flex-1 flex flex-col justify-center overflow-hidden -mx-4 sm:-mx-6 px-4 sm:px-6">
       {/* Premium ambient background */}
-      <div className="absolute inset-0 z-0 bg-slate-50 dark:bg-slate-950">
-        <div className="absolute top-[-10%] left-[-10%] h-[500px] w-[500px] rounded-full bg-brand-200/50 dark:bg-brand-900/20 blur-[120px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-indigo-200/40 dark:bg-indigo-900/20 blur-[140px]" />
+      <div className="absolute inset-0 z-0 pointer-events-none">
+        <div className="absolute top-[-10%] left-[-10%] h-[500px] w-[500px] rounded-full bg-brand-400/20 blur-[130px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-[#ff2d95]/15 blur-[140px]" />
       </div>
 
       <div className="relative z-10 mx-auto w-full max-w-3xl flex flex-col justify-center pt-4 pb-4">
@@ -36,7 +36,10 @@ export default function AnalyzePage() {
           className="rounded-3xl border border-white/60 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/60 p-4 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] backdrop-blur-xl"
         >
           <div className="mb-4 border-b border-slate-200/50 dark:border-slate-800/50 pb-3">
-            <div className="text-[10px] font-bold tracking-widest text-brand-600 dark:text-brand-400 uppercase mb-0.5">{user ? 'NEW ROLE' : 'START HERE'}</div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-pink-500/10 dark:bg-rose-950/40 border border-[#ff2d95]/30 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[#ff2d95] dark:text-pink-300 uppercase mb-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#ff2d95]" />
+              {user ? 'NEW ROLE' : 'START HERE'}
+            </span>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">Upload your documents</h2>
           </div>
           
