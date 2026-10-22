@@ -23,6 +23,7 @@ const SharedReportPage = lazy(() => import('./pages/SharedReportPage'))
 const TransientReviewPage = lazy(() => import('./pages/TransientReviewPage'))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 const CoverLetterPage = lazy(() => import('./pages/CoverLetterPage'))
+const OutreachPage = lazy(() => import('./pages/OutreachPage'))
 
 function AppLayout() {
   const { user } = useAuth()
@@ -76,6 +77,7 @@ function AppLayout() {
             <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
             <Route path="/resume/:id" element={<ResumeEditorPage />} />
             <Route path="/cover-letter" element={<CoverLetterPage />} />
+            <Route path="/outreach" element={<OutreachPage />} />
             <Route path="/showcase/:token" element={<SharedReportPage />} />
             <Route path="/share/:token" element={<SharedReportPage />} />
             <Route path="*" element={<NotFoundPage />} />

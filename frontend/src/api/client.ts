@@ -5,6 +5,7 @@ import type {
   CompanyProfile,
   CoverLetter,
   CreatedReportShareLink,
+  OutreachKit,
   ReportSummary,
   ReportShareLink,
   GuestResumeDocument,
@@ -448,6 +449,58 @@ export async function generateCoverLetter(
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Could not generate a cover letter right now.'))
+  }
+}
+
+export async function generateReportOutreach(
+  reportId: string,
+  document: StructuredResume | null | undefined,
+  options: {
+    jdText?: string
+    jdUrl?: string
+    recipientRole?: 'recruiter' | 'hiring_manager' | 'alumni_peer'
+    useVault?: boolean
+    vaultText?: string
+  },
+): Promise<OutreachKit> {
+  try {
+    const { data } = await api.post<OutreachKit>(`/reports/${reportId}/outreach`, {
+      document: document ?? undefined,
+      jd_text: options.jdText,
+      jd_url: options.jdUrl,
+      recipient_role: options.recipientRole ?? 'recruiter',
+      use_vault: options.useVault,
+      vault_text: options.vaultText,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not generate an outreach kit right now.'))
+  }
+}
+
+export async function generateOutreach(
+  resumeId: string,
+  document: StructuredResume,
+  options: {
+    jdText?: string
+    jdUrl?: string
+    recipientRole?: 'recruiter' | 'hiring_manager' | 'alumni_peer'
+    useVault?: boolean
+    vaultText?: string
+  },
+): Promise<OutreachKit> {
+  try {
+    const { data } = await api.post<OutreachKit>(`/resumes/${resumeId}/outreach`, {
+      document,
+      jd_text: options.jdText,
+      jd_url: options.jdUrl,
+      recipient_role: options.recipientRole ?? 'recruiter',
+      use_vault: options.useVault,
+      vault_text: options.vaultText,
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not generate an outreach kit right now.'))
   }
 }
 
