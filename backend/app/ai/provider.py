@@ -56,6 +56,10 @@ class LLMProvider(ABC):
         """Produce a cover letter dict matching CoverLetter. Optional."""
         raise NotImplementedError
 
+    async def generate_outreach_kit(self, data: AnalysisInput, *, recipient_role: str = "recruiter") -> dict:
+        """Produce an outreach kit dict matching OutreachKit. Optional."""
+        raise NotImplementedError
+
     async def evaluate_suggestions(self, data: AnalysisInput, suggestions: list[dict]) -> dict | None:
         """Score already-generated public suggestions against their source documents.
 

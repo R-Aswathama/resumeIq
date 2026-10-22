@@ -8,6 +8,7 @@ import {
   Loader2,
   Lock,
   Mail,
+  Send,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react'
@@ -34,6 +35,7 @@ export default function LoginPage() {
   const nextPath = safeNextPath(search.get('next'))
   const editorIntent = isEditorPath(nextPath)
   const coverLetterIntent = nextPath.startsWith('/cover-letter')
+  const outreachIntent = nextPath.startsWith('/outreach')
   const reportsIntent = nextPath === '/reports' || nextPath.startsWith('/report/')
   const accountIntent = nextPath === '/account'
   const signInFailed = search.get('auth_error') === 'sign-in-failed'
@@ -57,27 +59,35 @@ export default function LoginPage() {
           'Ground content directly in your saved resumes or ATS analysis.',
           'Export interview-ready PDF, DOCX, and copyable text with one click.',
         ]
-      : reportsIntent
+      : outreachIntent
         ? [
-            'Revisit your private readiness reports.',
-            'Continue from report-specific resume suggestions.',
-            'Create and revoke secure share links.',
+            'Generate punchy notes under LinkedIn\'s strict 300-character limit.',
+            'Ground hooks directly in your saved resumes and verified achievements.',
+            'Open directly in Gmail or copy clean formatted pitches with one click.',
           ]
-        : [
-            'Save resumes and readiness reports to your account.',
-            'Continue your work from any signed-in session.',
-            'Control when a report is shared and revoke access.',
-          ]
+        : reportsIntent
+          ? [
+              'Revisit your private readiness reports.',
+              'Continue from report-specific resume suggestions.',
+              'Create and revoke secure share links.',
+            ]
+          : [
+              'Save resumes and readiness reports to your account.',
+              'Continue your work from any signed-in session.',
+              'Control when a report is shared and revoke access.',
+            ]
 
   const categoryBadge = editorIntent
     ? 'Resume Workspace'
     : coverLetterIntent
       ? 'AI Cover Letter Studio'
-      : reportsIntent
-        ? 'Readiness Reports'
-        : accountIntent
-          ? 'Account Settings'
-          : 'Private Access'
+      : outreachIntent
+        ? 'Recruiter Outreach Studio'
+        : reportsIntent
+          ? 'Readiness Reports'
+          : accountIntent
+            ? 'Account Settings'
+            : 'Private Access'
 
   useEffect(() => {
     if (user) navigate(nextPath, { replace: true })
@@ -115,6 +125,10 @@ export default function LoginPage() {
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-[#ff2d95] border border-rose-100 dark:border-rose-900/60 shadow-sm shadow-pink-500/10">
             <Mail className="h-7 w-7" aria-hidden="true" />
           </div>
+        ) : outreachIntent ? (
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-brand-800/60 shadow-sm shadow-brand-500/10">
+            <Send className="h-7 w-7" aria-hidden="true" />
+          </div>
         ) : reportsIntent ? (
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800/60 shadow-sm shadow-blue-500/10">
             <BarChart3 className="h-7 w-7" aria-hidden="true" />
@@ -138,11 +152,13 @@ export default function LoginPage() {
             ? 'Sign in to improve your resume'
             : coverLetterIntent
               ? 'Sign in to write a cover letter'
-              : reportsIntent
-                ? 'Sign in to view your reports'
-                : accountIntent
-                  ? 'Sign in to manage your account'
-                  : 'Sign in to TryResumeIQ'}
+              : outreachIntent
+                ? 'Sign in for Recruiter Outreach'
+                : reportsIntent
+                  ? 'Sign in to view your reports'
+                  : accountIntent
+                    ? 'Sign in to manage your account'
+                    : 'Sign in to TryResumeIQ'}
         </h1>
 
         {/* Subtitle */}
@@ -151,11 +167,13 @@ export default function LoginPage() {
             ? 'Resume editing is private, so your drafts and saved versions stay with your account.'
             : coverLetterIntent
               ? 'Craft job-tailored cover letters grounded in your verified experience and target roles.'
-              : reportsIntent
-                ? 'Your readiness reports and share controls are private to your account.'
-                : accountIntent
-                  ? 'Manage your private TryResumeIQ data and account settings securely.'
-                  : 'Keep your resumes and readiness reports private and available from your account.'}
+              : outreachIntent
+                ? 'Generate tailored LinkedIn notes, InMails, and cold emails grounded in your real resume.'
+                : reportsIntent
+                  ? 'Your readiness reports and share controls are private to your account.'
+                  : accountIntent
+                    ? 'Manage your private TryResumeIQ data and account settings securely.'
+                    : 'Keep your resumes and readiness reports private and available from your account.'}
         </p>
 
         {/* Why sign in benefits card */}

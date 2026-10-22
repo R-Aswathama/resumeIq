@@ -183,6 +183,10 @@ describe('CoverLetterPage', () => {
     expect(screen.getByText('Backend Engineer')).toBeInTheDocument()
     expect(screen.getByText('Acme Corp')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to report →' })).toHaveAttribute('href', '/report/rep-123')
+    expect(screen.getByRole('link', { name: /Recruiter outreach kit/ })).toHaveAttribute(
+      'href',
+      '/outreach?reportId=rep-123',
+    )
 
     // Verify getResumeDocument called with reportId
     expect(mocks.getResumeDocument).toHaveBeenCalledWith('rep-123')

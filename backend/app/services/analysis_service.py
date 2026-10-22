@@ -12,7 +12,7 @@ from app.ai import (
     get_provider,
 )
 from app.ai.mock import MockProvider
-from app.schemas import AnalysisResult, CoverLetter, ResumeReview
+from app.schemas import AnalysisResult, CoverLetter, OutreachKit, ResumeReview
 from app.schemas.resume import ResumeProposal, StructuredResume
 from app.config import settings
 from app.services import knowledge
@@ -125,6 +125,45 @@ async def run_cover_letter(
         provider_name = f"{provider.name} (heuristic cover letter)"
 
     return CoverLetter.model_validate(raw), provider_name
+
+
+async def run_outreach_kit(
+    *,
+    resume_text: str,
+    jd_text: str,
+    company: str | None = None,
+    role: str | None = None,
+    candidate_name: str | None = None,
+    recipient_role: str = "recruiter",
+    vault_text: str | None = None,
+) -> tuple[OutreachKit, str]:
+    """Generate a tailored recruiter outreach suite."""
+    resolved_company = company or knowledge.extract_company_from_jd(jd_text)
+    resolved_role = role or knowledge.extract_role_from_jd(jd_text)
+
+    injection_flags = scan_for_injection(resume_text) + scan_for_injection(jd_text)
+    if vault_text:
+        injection_flags += scan_for_injection(vault_text)
+    if injection_flags:
+        logger.warning("Ignoring possible prompt-injection content in outreach kit: %s", injection_flags[:5])
+
+    provider = get_provider()
+    payload = AnalysisInput(
+        resume_text=sanitize_for_prompt(resume_text),
+        jd_text=sanitize_for_prompt(jd_text),
+        company=resolved_company,
+        role=resolved_role,
+        candidate_name=candidate_name,
+        vault_text=sanitize_for_prompt(vault_text) if vault_text else None,
+    )
+    try:
+        raw = await provider.generate_outreach_kit(payload, recipient_role=recipient_role)
+        provider_name = provider.name
+    except (ProviderRateLimitError, ProviderContentFilterError, NotImplementedError):
+        raw = await MockProvider().generate_outreach_kit(payload, recipient_role=recipient_role)
+        provider_name = f"{provider.name} (heuristic outreach kit)"
+
+    return OutreachKit.model_validate(raw), provider_name
 
 
 def resume_text_for_analysis(document: StructuredResume) -> str:

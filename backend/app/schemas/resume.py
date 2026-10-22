@@ -494,6 +494,40 @@ class ReportCoverLetterRequest(StrictResumeModel):
         return self
 
 
+class OutreachRequest(StrictResumeModel):
+    document: StructuredResume
+    jd_text: Annotated[str, Field(min_length=30, max_length=50_000)] | None = None
+    jd_url: HttpUrl | None = None
+    recipient_role: Literal["recruiter", "hiring_manager", "alumni_peer"] = "recruiter"
+    use_vault: bool = True
+    vault_text: Annotated[str, Field(max_length=50_000)] | None = None
+
+    @model_validator(mode="after")
+    def require_one_job_source(self) -> "OutreachRequest":
+        if self.jd_text is not None:
+            self.jd_text = self.jd_text.strip() or None
+        if (self.jd_text is None) == (self.jd_url is None):
+            raise ValueError("Provide exactly one job description source")
+        return self
+
+
+class ReportOutreachRequest(StrictResumeModel):
+    document: StructuredResume | None = None
+    jd_text: Annotated[str, Field(min_length=30, max_length=50_000)] | None = None
+    jd_url: HttpUrl | None = None
+    recipient_role: Literal["recruiter", "hiring_manager", "alumni_peer"] = "recruiter"
+    use_vault: bool = True
+    vault_text: Annotated[str, Field(max_length=50_000)] | None = None
+
+    @model_validator(mode="after")
+    def require_one_job_source(self) -> "ReportOutreachRequest":
+        if self.jd_text is not None:
+            self.jd_text = self.jd_text.strip() or None
+        if (self.jd_text is None) == (self.jd_url is None):
+            raise ValueError("Provide exactly one job description source")
+        return self
+
+
 class CoverLetterSaveRequest(StrictResumeModel):
     body: Annotated[str, Field(max_length=20_000)] = ""
 

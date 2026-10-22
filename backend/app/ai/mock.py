@@ -957,6 +957,110 @@ def cover_letter(data: AnalysisInput, *, tone: str, length: str) -> dict:
     }
 
 
+def outreach_kit(data: AnalysisInput, *, recipient_role: str = "recruiter") -> dict:
+    """Heuristic, deterministic recruiter outreach messages from resume + JD."""
+    resume_text = data.resume_text or ""
+    jd_text = data.jd_text or ""
+    vault_text = data.vault_text or ""
+    name = data.candidate_name or _guess_name(resume_text) or "Candidate"
+    company = data.company or "your team"
+    role = data.role or "this role"
+
+    resume_skills = knowledge.extract_skills(resume_text)
+    jd_skills = knowledge.extract_skills(jd_text)
+    top_skills = (sorted(resume_skills & jd_skills) or sorted(resume_skills))[:3]
+    skills_phrase = (
+        f"{', '.join(top_skills[:-1])} and {top_skills[-1]}"
+        if len(top_skills) >= 2
+        else (top_skills[0] if top_skills else "modern software engineering")
+    )
+
+    bullets = _extract_bullets(resume_text)
+    evidence = bullets[0].lstrip("-•*▪‣◦ ").strip() if bullets else ""
+
+    vault_story_used: str | None = None
+    proof_point: str = ""
+    if vault_text.strip():
+        chosen_story = _pick_vault_cover_letter_story(vault_text, jd_text)
+        if chosen_story:
+            vault_story_used = chosen_story["summary"]
+            proof_point = chosen_story["text"].rstrip(".")
+    if not proof_point and evidence:
+        proof_point = evidence.rstrip(".")
+    if not proof_point:
+        proof_point = f"built production-ready systems using {skills_phrase}"
+
+    # 1. LinkedIn connection note: strictly <= 300 characters
+    if recipient_role == "hiring_manager":
+        note = f"Hi, noticed your engineering team at {company} is hiring for {role}. I recently {proof_point[:85].strip()}. Just applied and would love to connect!"
+    elif recipient_role == "alumni_peer":
+        note = f"Hi, came across your work at {company} while exploring the {role} opening. I specialize in {skills_phrase[:70]}. Would love to connect and follow your team's updates!"
+    else:  # recruiter
+        note = f"Hi, saw you lead hiring at {company} for {role}. My background centers on {skills_phrase[:70]}. I just submitted my application and would love to connect!"
+
+    if len(note) > 300:
+        note = note[:297].rstrip() + "..."
+
+    # 2. LinkedIn InMail / Short DM (under 100 words)
+    if recipient_role == "hiring_manager":
+        inmail = (
+            f"Hi [Name],\n\n"
+            f"Noticed you are leading the team for the {role} position at {company}. "
+            f"My technical background centers on {skills_phrase}, and I recently {proof_point}.\n\n"
+            f"I just applied through the portal. Would you be open to a 5-minute chat this week on what your team is prioritizing?"
+        )
+    elif recipient_role == "alumni_peer":
+        inmail = (
+            f"Hi [Name],\n\n"
+            f"I came across your profile while researching the {role} role at {company}. "
+            f"I've been working extensively with {skills_phrase} and recently {proof_point}.\n\n"
+            f"Would you be open to sharing a quick tip on what makes an engineer thrive on your team?"
+        )
+    else:
+        inmail = (
+            f"Hi [Name],\n\n"
+            f"I saw you are recruiting for the {role} role at {company}. "
+            f"My experience directly matches your core stack ({skills_phrase}), and I recently {proof_point}.\n\n"
+            f"I've submitted my application online. Would you be open to a quick 5-minute conversation to see if my background fits your current pipeline?"
+        )
+
+    # 3. Email Subject
+    email_subject = f"Application follow-up: {role} - {name}"
+
+    # 4. Cold Email Body
+    cold_email = (
+        f"Hi [Name],\n\n"
+        f"I recently applied for the {role} position at {company} and wanted to reach out directly. "
+        f"With hands-on experience in {skills_phrase}, I've focused on shipping reliable software that drives measurable results:\n\n"
+        f"- {proof_point}\n\n"
+        f"I've attached my resume for your convenience. Would you be open to a brief 5-minute call this Thursday or Friday to discuss how I can contribute to {company}?\n\n"
+        f"Best regards,\n{name}"
+    )
+
+    # 5. Follow-Up Email Body (3-5 days later)
+    follow_up = (
+        f"Hi [Name],\n\n"
+        f"Following up briefly on my note below regarding the {role} opening at {company}. "
+        f"I remain very interested in the team's work with {skills_phrase} and would love to connect if my background aligns with your current hiring priorities.\n\n"
+        f"Thanks again for your time and consideration,\n{name}"
+    )
+
+    # 6. LinkedIn search query
+    company_query = company if company != "your team" else "tech"
+    role_query = role if role != "this role" else "software engineer"
+    search_query = f'site:linkedin.com/in "{company_query}" recruiter OR "talent acquisition" "{role_query}"'
+
+    return {
+        "linkedin_connection_note": note,
+        "linkedin_inmail": inmail,
+        "email_subject": email_subject,
+        "cold_email_body": cold_email,
+        "follow_up_email_body": follow_up,
+        "search_query_linkedin": search_query,
+        "vault_story_used": vault_story_used,
+    }
+
+
 class MockProvider(LLMProvider):
     name = "mock"
 
@@ -968,6 +1072,9 @@ class MockProvider(LLMProvider):
 
     async def generate_cover_letter(self, data: AnalysisInput, *, tone: str, length: str) -> dict:
         return cover_letter(data, tone=tone, length=length)
+
+    async def generate_outreach_kit(self, data: AnalysisInput, *, recipient_role: str = "recruiter") -> dict:
+        return outreach_kit(data, recipient_role=recipient_role)
 
     async def evaluate_suggestions(self, data: AnalysisInput, suggestions: list[dict]) -> dict | None:
         """Deterministic local evaluator for zero-key development and tests.

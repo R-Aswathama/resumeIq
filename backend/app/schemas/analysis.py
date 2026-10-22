@@ -292,6 +292,18 @@ class CoverLetter(BaseModel):
     vault_story_used: str | None = None
 
 
+class OutreachKit(BaseModel):
+    """A generated recruiter outreach suite with tailored messages across channels."""
+
+    linkedin_connection_note: str
+    linkedin_inmail: str
+    email_subject: str
+    cold_email_body: str
+    follow_up_email_body: str
+    search_query_linkedin: str
+    vault_story_used: str | None = None
+
+
 class ReportSummary(BaseModel):
     """Lightweight record used for listings."""
 

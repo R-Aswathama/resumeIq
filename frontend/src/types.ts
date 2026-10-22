@@ -188,6 +188,16 @@ export interface CoverLetter {
   vault_story_used?: string | null
 }
 
+export interface OutreachKit {
+  linkedin_connection_note: string
+  linkedin_inmail: string
+  email_subject: string
+  cold_email_body: string
+  follow_up_email_body: string
+  search_query_linkedin: string
+  vault_story_used?: string | null
+}
+
 export interface AnalysisResponse {
   id?: string | null
   created_at: string
