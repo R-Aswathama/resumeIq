@@ -216,3 +216,92 @@ def test_vault_upgrade_resume_with_vault_notes(client, session_factory):
     assert "45%" in upgrade["improved"] or "2M" in upgrade["improved"]
     assert len(upgrade["metrics_added"]) > 0
     assert len(upgrade["vault_source_excerpt"]) > 0
+
+
+def test_vault_polish_requires_auth(client):
+    response = client.post("/api/vault/polish", json={"raw_content": "some notes"})
+    assert response.status_code == 401
+
+
+def test_vault_polish_requires_csrf(client, session_factory):
+    _, session_token, _ = _create_user_with_session(session_factory, "polish-csrf-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    response = client.post("/api/vault/polish", json={"raw_content": "some notes"})
+    assert response.status_code == 403
+
+
+def test_vault_polish_strips_code_blocks_and_structures_markdown(client, session_factory):
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "polish-active-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    raw_messy_vault = (
+        "Project: Search query optimization at Microsoft.\n"
+        "```python\n"
+        "def run_query(query: str):\n"
+        "    cursor.execute('SELECT * FROM large_index WHERE id = 123')\n"
+        "    return cursor.fetchall()\n"
+        "```\n"
+        "Traceback (most recent call last):\n"
+        "  File \"server.py\", line 42, in handle_request\n"
+        "ZeroDivisionError: division by zero\n"
+        "Rewrote indexing pipeline in Go, dropping search p99 latency from 850ms to 90ms across 2.4M queries.\n"
+        "$ kubectl get pods -n prod\n"
+        "Migrated 14 microservices to Kubernetes, saving $120k annually in cloud infrastructure."
+    )
+
+    response = client.post(
+        "/api/vault/polish",
+        json={"raw_content": raw_messy_vault},
+        headers=_csrf_headers(csrf_token),
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["removed_code_blocks_count"] >= 2
+    assert data["polished_word_count"] > 0
+    assert data["polished_word_count"] < data["original_word_count"]
+    assert data["reduction_percentage"] > 0
+    assert "850ms to 90ms" in data["polished_content"]
+    assert "$120k" in data["polished_content"]
+    assert "def run_query" not in data["polished_content"]
+    assert "Traceback" not in data["polished_content"]
+    assert "## " in data["polished_content"]
+
+
+def test_vault_import_document_txt(client, session_factory):
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "import-doc-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    doc_text = (
+        "Career Accomplishments and Brag Sheet\n"
+        "- Scaled distributed messaging bus handling 15M messages/sec.\n"
+        "- Reduced latency from 120ms to 18ms across all core endpoints."
+    )
+    files = {"file": ("brag_sheet.txt", doc_text.encode("utf-8"), "text/plain")}
+
+    response = client.post(
+        "/api/vault/import-document",
+        files=files,
+        headers=_csrf_headers(csrf_token),
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["filename"] == "brag_sheet.txt"
+    assert "15M messages/sec" in data["extracted_text"]
+    assert data["character_count"] == len(doc_text)
+    assert data["word_count"] == len(doc_text.split())
+
+
+def test_vault_import_document_unsupported_type(client, session_factory):
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "import-bad-type-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    files = {"file": ("archive.zip", b"fake zip content", "application/zip")}
+    response = client.post(
+        "/api/vault/import-document",
+        files=files,
+        headers=_csrf_headers(csrf_token),
+    )
+    assert response.status_code == 400
+    assert "Unsupported file type" in response.json()["detail"]
+

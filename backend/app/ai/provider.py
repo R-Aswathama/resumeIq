@@ -83,3 +83,12 @@ class LLMProvider(ABC):
         """Mine metrics from career vault and suggest math-enriched bullet upgrades."""
         raise NotImplementedError
 
+    async def polish_career_vault(
+        self,
+        *,
+        vault_text: str,
+    ) -> dict:
+        """Strip source code, stack traces, and noise; organize vault notes into high-impact Markdown."""
+        raise NotImplementedError
+
+

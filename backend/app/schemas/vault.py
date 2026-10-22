@@ -60,3 +60,28 @@ class VaultUpgradeResponse(BaseModel):
     recommended_additions: list[VaultAddition] = Field(default_factory=list)
     metric_prompts: list[MetricPrompt] = Field(default_factory=list)
     vault_word_count: int = 0
+
+
+class VaultPolishRequest(BaseModel):
+    raw_content: str = Field(default="", max_length=200_000)
+
+
+class VaultPolishResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    polished_content: str
+    original_word_count: int
+    polished_word_count: int
+    reduction_percentage: float
+    removed_code_blocks_count: int
+    summary: str = ""
+
+
+class VaultImportResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    extracted_text: str
+    filename: str
+    character_count: int
+    word_count: int
+

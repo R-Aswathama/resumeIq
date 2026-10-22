@@ -270,7 +270,89 @@ Mitigation notes.`
 
     expect(screen.getByText('Document Outline')).toBeInTheDocument()
   })
+
+  it('imports text from an uploaded document and appends it to vault content', async () => {
+    vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      raw_content: 'Existing initial notes.',
+      updated_at: null,
+    })
+    const importSpy = vi.spyOn(client, 'importVaultDocument').mockResolvedValue({
+      extracted_text: 'Imported brag sheet text with $150k metrics.',
+      filename: 'brag_sheet.docx',
+      character_count: 44,
+      word_count: 7,
+    })
+
+    render(<CareerVaultModal open={true} onClose={vi.fn()} />)
+
+    await screen.findByDisplayValue('Existing initial notes.')
+
+    const fileInput = screen.getByTestId('vault-file-input')
+    const file = new File(['dummy content'], 'brag_sheet.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+
+    fireEvent.change(fileInput, { target: { files: [file] } })
+
+    await waitFor(() => {
+      expect(importSpy).toHaveBeenCalledWith(file)
+    })
+
+    expect(await screen.findByText(/Imported "brag_sheet.docx" \(7 words\)/)).toBeInTheDocument()
+    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+    expect(textarea.value).toContain('Existing initial notes.')
+    expect(textarea.value).toContain('Imported from brag_sheet.docx')
+    expect(textarea.value).toContain('Imported brag sheet text with $150k metrics.')
+  })
+
+  it('polishes vault content with AI, reviews comparison, and applies polished notes', async () => {
+    vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      raw_content: 'Raw messy notes with def foo(): pass and 2.4M queries.',
+      updated_at: null,
+    })
+    const polishSpy = vi.spyOn(client, 'polishCareerVault').mockResolvedValue({
+      polished_content: '## 🏢 Microsoft\n### 🚀 Search Pipeline\n- Scaled queries to 2.4M.',
+      original_word_count: 50,
+      polished_word_count: 20,
+      reduction_percentage: 60.0,
+      removed_code_blocks_count: 2,
+      summary: 'Stripped 2 code blocks and organized into standard sections.',
+    })
+    const updateSpy = vi.spyOn(client, 'updateCareerVault').mockResolvedValue({
+      raw_content: '## 🏢 Microsoft\n### 🚀 Search Pipeline\n- Scaled queries to 2.4M.',
+      updated_at: '2026-10-22T21:00:00Z',
+    })
+
+    render(<CareerVaultModal open={true} onClose={vi.fn()} />)
+
+    await screen.findByDisplayValue(/Raw messy notes/)
+
+    const polishBtn = screen.getByRole('button', { name: /Polish with AI/ })
+    fireEvent.click(polishBtn)
+
+    await waitFor(() => {
+      expect(polishSpy).toHaveBeenCalledWith('Raw messy notes with def foo(): pass and 2.4M queries.')
+    })
+
+    // Polish dialog should appear
+    expect(await screen.findByText('AI Career Vault Polish & Code Reducer')).toBeInTheDocument()
+    expect(screen.getByText(/50 → 20 words/)).toBeInTheDocument()
+    expect(screen.getByText(/2 code blocks \/ traces stripped/)).toBeInTheDocument()
+    expect(screen.getByText('Stripped 2 code blocks and organized into standard sections.')).toBeInTheDocument()
+
+    // Apply to Career Vault
+    const applyBtn = screen.getByRole('button', { name: 'Apply to Career Vault' })
+    fireEvent.click(applyBtn)
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith('## 🏢 Microsoft\n### 🚀 Search Pipeline\n- Scaled queries to 2.4M.')
+    })
+
+    // Dialog should be dismissed and textarea updated
+    expect(screen.queryByText('AI Career Vault Polish & Code Reducer')).not.toBeInTheDocument()
+    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+    expect(textarea.value).toBe('## 🏢 Microsoft\n### 🚀 Search Pipeline\n- Scaled queries to 2.4M.')
+  })
 })
+
 
 
 

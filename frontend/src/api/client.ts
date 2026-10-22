@@ -19,6 +19,8 @@ import type {
   CareerVaultResponse,
   VaultUpgradeRequest,
   VaultUpgradeResponse,
+  VaultPolishResponse,
+  VaultImportResponse,
 } from '../types'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
@@ -644,6 +646,33 @@ export async function upgradeResumeWithVault(payload: VaultUpgradeRequest): Prom
     throw new Error(extractError(err, 'Could not analyze resume with Career Vault.'))
   }
 }
+
+export async function polishCareerVault(rawContent?: string): Promise<VaultPolishResponse> {
+  try {
+    const { data } = await api.post<VaultPolishResponse>('/vault/polish', {
+      raw_content: rawContent ?? '',
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not polish Career Vault notes.'))
+  }
+}
+
+export async function importVaultDocument(file: File): Promise<VaultImportResponse> {
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    const { data } = await api.post<VaultImportResponse>('/vault/import-document', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not import document.'))
+  }
+}
+
 
 async function renderResumePdf(
   resourcePath: string,

@@ -16,6 +16,8 @@ from app.schemas.vault import (
     CareerVaultResponse,
     MetricPrompt,
     VaultAddition,
+    VaultImportResponse,
+    VaultPolishResponse,
     VaultUpgradeResponse,
 )
 from app.services.sanitize import scan_for_injection
@@ -152,3 +154,63 @@ async def run_vault_upgrade(
         metric_prompts=prompts,
         vault_word_count=word_count,
     )
+
+
+async def run_vault_polish(
+    *,
+    raw_content: str,
+    provider: LLMProvider | None = None,
+) -> VaultPolishResponse:
+    """Strip code snippets, stack traces, and noise; organize vault notes into clean Markdown."""
+    cleaned = raw_content.strip()
+    if not cleaned:
+        return VaultPolishResponse(
+            polished_content="",
+            original_word_count=0,
+            polished_word_count=0,
+            reduction_percentage=0.0,
+            removed_code_blocks_count=0,
+            summary="Career Vault was empty.",
+        )
+
+    orig_word_count = len(cleaned.split())
+    llm = provider or get_provider()
+
+    try:
+        raw_result = await llm.polish_career_vault(vault_text=cleaned)
+    except Exception as exc:
+        logger.exception("AI vault polish failed: %s", exc)
+        raise
+
+    polished_text = (raw_result.get("polished_content") or "").strip()
+    polished_word_count = len(polished_text.split()) if polished_text else 0
+    removed_code_blocks = int(raw_result.get("removed_code_blocks_count") or 0)
+    summary = raw_result.get("summary") or "Cleaned and formatted vault notes into structured markdown."
+
+    reduction = 0.0
+    if orig_word_count > 0:
+        raw_reduction = (1.0 - (polished_word_count / orig_word_count)) * 100.0
+        reduction = round(max(0.0, raw_reduction), 1)
+
+    return VaultPolishResponse(
+        polished_content=polished_text,
+        original_word_count=orig_word_count,
+        polished_word_count=polished_word_count,
+        reduction_percentage=reduction,
+        removed_code_blocks_count=removed_code_blocks,
+        summary=summary,
+    )
+
+
+def import_vault_document(*, filename: str, file_bytes: bytes) -> VaultImportResponse:
+    """Extract plain text from an uploaded document (PDF, DOCX, TXT, MD) for the Career Vault."""
+    from app.services.resume_parser import extract_text
+
+    text = extract_text(filename, file_bytes)
+    return VaultImportResponse(
+        extracted_text=text,
+        filename=filename,
+        character_count=len(text),
+        word_count=len(text.split()),
+    )
+

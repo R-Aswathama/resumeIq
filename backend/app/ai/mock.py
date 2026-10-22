@@ -1123,6 +1123,15 @@ class MockProvider(LLMProvider):
             jd_text=jd_text,
         )
 
+    async def polish_career_vault(
+        self,
+        *,
+        vault_text: str,
+    ) -> dict:
+        """Deterministic vault noise stripper and markdown formatter for local testing."""
+        return polish_career_vault_mock(vault_text)
+
+
 
 def _synthesize_vault_bullet(original: str, vault_match: str) -> str:
     orig = original.lstrip("-•*▪‣◦ ").strip().rstrip(".")
@@ -1294,4 +1303,102 @@ def upgrade_resume_from_vault_mock(
         "recommended_additions": additions,
         "metric_prompts": prompts,
     }
+
+
+def polish_career_vault_mock(vault_text: str) -> dict:
+    """Deterministic vault noise stripper and markdown formatter for local testing."""
+    import re
+
+    if not vault_text or not vault_text.strip():
+        return {
+            "polished_content": "",
+            "removed_code_blocks_count": 0,
+            "summary": "Vault content was empty.",
+        }
+
+    text = vault_text.strip()
+    removed_count = 0
+
+    # 1. Strip fenced code blocks ``` ... ```
+    fenced_blocks = re.findall(r"```[\w]*\n?[\s\S]*?```", text)
+    if fenced_blocks:
+        removed_count += len(fenced_blocks)
+        text = re.sub(r"```[\w]*\n?[\s\S]*?```", "", text)
+
+    # 2. Filter line by line
+    lines = text.split("\n")
+    kept_lines: list[str] = []
+    in_stack_trace = False
+
+    code_keywords = (
+        "def ", "class ", "import ", "from ", "export ", "const ", "let ", "var ",
+        "function(", "function ", "SELECT ", "INSERT INTO ", "UPDATE ", "DELETE FROM ",
+        "CREATE TABLE ", "curl ", "http://", "https://localhost", "{\"error\":",
+    )
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            if kept_lines and kept_lines[-1] != "":
+                kept_lines.append("")
+            continue
+
+        # Detect stack trace start
+        if any(tr in stripped for tr in ("Traceback (most recent call last):", "Exception in thread", "Caused by:")):
+            in_stack_trace = True
+            removed_count += 1
+            continue
+        if in_stack_trace:
+            if stripped.startswith("File \"") or stripped.startswith("at ") or "Error:" in stripped:
+                continue
+            else:
+                in_stack_trace = False
+
+        # Detect terminal commands / log lines
+        if stripped.startswith(("$ ", ">>> ", "> git ", "npm run ", "docker run ", "kubectl ")):
+            removed_count += 1
+            continue
+
+        # Detect pure code lines
+        if any(stripped.startswith(kw) for kw in code_keywords) and not stripped.startswith("-"):
+            removed_count += 1
+            continue
+
+        kept_lines.append(line)
+
+    cleaned_text = "\n".join(kept_lines).strip()
+
+    # Format into standard section headings if none exist
+    if "## " in cleaned_text or "### " in cleaned_text:
+        polished_markdown = cleaned_text
+    else:
+        bullets = []
+        for line in cleaned_text.splitlines():
+            line_str = line.strip()
+            if not line_str:
+                continue
+            if line_str.startswith("#"):
+                bullets.append(line_str)
+            else:
+                clean_bullet = line_str.lstrip("-•*▪‣◦ ").strip()
+                bullets.append(f"- {clean_bullet}")
+
+        polished_markdown = (
+            "## 🏢 Experience & Engineering Highlights\n\n"
+            "### 🚀 Architecture & Impact\n"
+            + "\n".join(bullets)
+        )
+
+    summary = (
+        f"Removed {removed_count} code block(s) and technical trace(s); organized notes into clean markdown."
+        if removed_count > 0
+        else "Formatted and polished notes into clean markdown."
+    )
+
+    return {
+        "polished_content": polished_markdown,
+        "removed_code_blocks_count": removed_count,
+        "summary": summary,
+    }
+
 

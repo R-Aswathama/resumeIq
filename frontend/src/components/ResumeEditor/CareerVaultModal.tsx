@@ -11,21 +11,30 @@ import {
   Compass,
   Copy,
   FileText,
+  FileUp,
   Hash,
   Lightbulb,
   LoaderCircle,
   Maximize2,
   Minimize2,
   PanelLeftClose,
+  Percent,
   Rocket,
   Save,
   Search,
   ShieldAlert,
   Sparkles,
   Tag,
+  Wand2,
   X,
 } from 'lucide-react'
-import { getCareerVault, updateCareerVault } from '../../api/client'
+import {
+  getCareerVault,
+  importVaultDocument,
+  polishCareerVault,
+  updateCareerVault,
+} from '../../api/client'
+import type { VaultPolishResponse } from '../../types'
 import { parseVaultOutline, type VaultSection, type VaultSectionCategory } from './vaultOutline'
 
 
@@ -128,8 +137,15 @@ export default function CareerVaultModal({
   const [copied, setCopied] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [showSearch, setShowSearch] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [importSuccess, setImportSuccess] = useState<string | null>(null)
+  const [polishing, setPolishing] = useState(false)
+  const [polishResult, setPolishResult] = useState<VaultPolishResponse | null>(null)
+  const [showPolishModal, setShowPolishModal] = useState(false)
+  const [polishMobileTab, setPolishMobileTab] = useState<'polished' | 'original'>('polished')
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const sections = useMemo(() => parseVaultOutline(content), [content])
 
@@ -232,6 +248,79 @@ export default function CareerVaultModal({
     }
   }
 
+  async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setImporting(true)
+    setErrorMessage(null)
+    setImportSuccess(null)
+
+    try {
+      const res = await importVaultDocument(file)
+      const imported = res.extracted_text.trim()
+      if (!imported) {
+        setErrorMessage('Could not extract readable text from this file.')
+        return
+      }
+
+      setContent((prev) => {
+        if (!prev.trim()) {
+          return imported
+        }
+        return `${prev.trim()}\n\n---\n\n## 📄 Imported from ${res.filename}\n\n${imported}`
+      })
+      setImportSuccess(`Imported "${res.filename}" (${res.word_count} words).`)
+      setTimeout(() => setImportSuccess(null), 4000)
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to import document.')
+    } finally {
+      setImporting(false)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''
+      }
+    }
+  }
+
+  async function handlePolish() {
+    if (!content.trim() || polishing) return
+    setPolishing(true)
+    setErrorMessage(null)
+
+    try {
+      const result = await polishCareerVault(content)
+      setPolishResult(result)
+      setShowPolishModal(true)
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to polish Career Vault.')
+    } finally {
+      setPolishing(false)
+    }
+  }
+
+  async function handleApplyPolish() {
+    if (!polishResult) return
+    const polished = polishResult.polished_content
+    setContent(polished)
+    setShowPolishModal(false)
+    setPolishing(false)
+
+    setSaving(true)
+    setErrorMessage(null)
+    try {
+      const updated = await updateCareerVault(polished)
+      setInitialContent(polished)
+      setLastUpdated(updated.updated_at)
+      setSavedSuccess(true)
+      onVaultUpdated?.(Boolean(updated.raw_content && updated.raw_content.trim().length > 0))
+      setTimeout(() => setSavedSuccess(false), 3000)
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to save polished vault.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+
   const handleCopyAll = async () => {
     if (!content) return
     try {
@@ -331,6 +420,48 @@ export default function CareerVaultModal({
 
           {/* Header Action Controls */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 ml-3">
+            {/* Hidden File Input for document import */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.docx,.txt,.md"
+              onChange={handleFileSelected}
+              className="hidden"
+              data-testid="vault-file-input"
+            />
+
+            {/* Document Import Button */}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={importing || loading}
+              title="Import document into Career Vault (PDF, DOCX, TXT, MD)"
+              className="px-2.5 py-1.5 rounded-lg border border-border-theme bg-surface-subtle text-xs font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary transition flex items-center gap-1.5 disabled:opacity-40"
+            >
+              {importing ? (
+                <LoaderCircle className="h-4 w-4 animate-spin text-brand-500" />
+              ) : (
+                <FileUp className="h-4 w-4 text-brand-500" />
+              )}
+              <span className="hidden md:inline">Import</span>
+            </button>
+
+            {/* AI Polish Button */}
+            <button
+              type="button"
+              onClick={handlePolish}
+              disabled={polishing || loading || !content.trim()}
+              title="Strip code snippets, logs, and polish notes with AI"
+              className="px-2.5 py-1.5 rounded-lg border border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 text-xs font-semibold transition flex items-center gap-1.5 disabled:opacity-40"
+            >
+              {polishing ? (
+                <LoaderCircle className="h-4 w-4 animate-spin text-purple-500" />
+              ) : (
+                <Wand2 className="h-4 w-4 text-purple-500" />
+              )}
+              <span className="hidden sm:inline">Polish with AI</span>
+            </button>
+
             {/* Outline Toggle */}
             <button
               type="button"
@@ -674,9 +805,31 @@ export default function CareerVaultModal({
             </div>
 
             {/* Feedback & Error states */}
+            {importSuccess && (
+              <div className="shrink-0 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-600 dark:text-emerald-400 flex items-center justify-between animate-fade-in">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <Check className="h-4 w-4" /> {importSuccess}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setImportSuccess(null)}
+                  className="text-emerald-600 dark:text-emerald-400 hover:opacity-75"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
             {errorMessage && (
-              <div className="shrink-0 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400">
-                {errorMessage}
+              <div className="shrink-0 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400 flex items-center justify-between">
+                <span>{errorMessage}</span>
+                <button
+                  type="button"
+                  onClick={() => setErrorMessage(null)}
+                  className="text-red-600 dark:text-red-400 hover:opacity-75"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
               </div>
             )}
 
@@ -789,6 +942,158 @@ Example notes:
           </div>
         </div>
       </div>
+
+      {/* Polish Comparison Review Modal */}
+      {showPolishModal && polishResult && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="polish-dialog-title"
+          className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-5 md:p-8 bg-black/80 backdrop-blur-md animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowPolishModal(false)
+            }
+          }}
+        >
+          <div className="flex flex-col w-full max-w-4xl lg:max-w-5xl h-[85vh] max-h-[780px] rounded-2xl sm:rounded-3xl border border-purple-500/30 bg-surface shadow-2xl ring-1 ring-purple-500/20 overflow-hidden">
+            {/* Header */}
+            <div className="flex shrink-0 items-center justify-between border-b border-border-theme px-5 py-4 bg-surface-elevated/80 backdrop-blur">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 shadow-sm">
+                  <Wand2 className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 id="polish-dialog-title" className="text-base sm:text-lg font-bold text-content-primary truncate">
+                    AI Career Vault Polish & Code Reducer
+                  </h3>
+                  <p className="text-xs text-content-muted truncate">
+                    Review stripped code and structured brag sheet sections before applying.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPolishModal(false)}
+                className="grid h-8 w-8 place-items-center rounded-lg border border-border-theme bg-surface-subtle text-content-secondary hover:bg-surface-hover hover:text-content-primary transition"
+                aria-label="Close polish review"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Stats Bar */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-border-theme bg-purple-500/5">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 font-semibold border border-purple-500/20">
+                  <Percent className="h-3.5 w-3.5" />
+                  {polishResult.original_word_count} → {polishResult.polished_word_count} words
+                  {polishResult.reduction_percentage > 0 && ` (-${polishResult.reduction_percentage}%)`}
+                </span>
+                {polishResult.removed_code_blocks_count > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium border border-emerald-500/20">
+                    <Check className="h-3.5 w-3.5" />
+                    {polishResult.removed_code_blocks_count} code block{polishResult.removed_code_blocks_count === 1 ? '' : 's'} / trace{polishResult.removed_code_blocks_count === 1 ? '' : 's'} stripped
+                  </span>
+                )}
+              </div>
+              {polishResult.summary && (
+                <span className="text-xs text-content-muted truncate max-w-md">
+                  {polishResult.summary}
+                </span>
+              )}
+            </div>
+
+            {/* Mobile Tab Switcher */}
+            <div className="flex sm:hidden border-b border-border-theme bg-surface-subtle p-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPolishMobileTab('polished')}
+                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${
+                  polishMobileTab === 'polished'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'text-content-secondary hover:text-content-primary'
+                }`}
+              >
+                ✨ Polished Result
+              </button>
+              <button
+                type="button"
+                onClick={() => setPolishMobileTab('original')}
+                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${
+                  polishMobileTab === 'original'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'text-content-secondary hover:text-content-primary'
+                }`}
+              >
+                Original (Raw)
+              </button>
+            </div>
+
+            {/* Comparison Body */}
+            <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border-theme overflow-hidden">
+              {/* Original */}
+              <div className={`flex flex-col min-h-0 bg-surface-subtle/50 ${polishMobileTab === 'polished' ? 'hidden sm:flex' : 'flex'}`}>
+                <div className="p-2.5 px-4 border-b border-border-theme text-xs font-semibold text-content-secondary flex items-center justify-between shrink-0">
+                  <span>Original Notes (Raw)</span>
+                  <span className="text-[11px] font-normal text-content-muted">{polishResult.original_word_count} words</span>
+                </div>
+                <div className="flex-1 min-h-0 p-4 overflow-y-auto font-mono text-xs text-content-muted leading-relaxed whitespace-pre-wrap select-text">
+                  {content}
+                </div>
+              </div>
+
+              {/* Polished */}
+              <div className={`flex flex-col min-h-0 bg-surface ${polishMobileTab === 'original' ? 'hidden sm:flex' : 'flex'}`}>
+                <div className="p-2.5 px-4 border-b border-border-theme text-xs font-semibold text-purple-600 dark:text-purple-400 flex items-center justify-between bg-purple-500/5 shrink-0">
+                  <span className="flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Polished Notes (Structured)
+                  </span>
+                  <span className="text-[11px] font-normal text-content-muted">{polishResult.polished_word_count} words</span>
+                </div>
+                <div className="flex-1 min-h-0 p-4 overflow-y-auto font-sans text-sm text-content-primary leading-relaxed whitespace-pre-wrap select-text">
+                  {polishResult.polished_content}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border-theme px-5 py-3.5 bg-surface-elevated/70">
+              <button
+                type="button"
+                onClick={() => setShowPolishModal(false)}
+                className="rounded-xl border border-border-theme bg-surface px-4 py-2 text-sm font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary transition"
+              >
+                Discard
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(polishResult.polished_content)
+                    setCopied(true)
+                    setTimeout(() => setCopied(false), 2000)
+                  }}
+                  className="rounded-xl border border-border-theme bg-surface px-3.5 py-2 text-sm font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary transition flex items-center gap-1.5"
+                >
+                  {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
+                  <span>Copy Polished</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleApplyPolish}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-brand-600 hover:from-purple-500 hover:to-brand-500 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:shadow transition"
+                >
+                  <Check className="h-4 w-4" />
+                  <span>Apply to Career Vault</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 
