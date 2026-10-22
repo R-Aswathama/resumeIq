@@ -823,7 +823,7 @@ export default function OutreachPage() {
                     </div>
 
                     {/* Quick Recipient Personalization Input Bar */}
-                    <div className="my-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-850 p-2">
+                    <div className="my-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 p-2">
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
                         <UserCheck className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
                         <span>Recipient:</span>
@@ -923,7 +923,7 @@ export default function OutreachPage() {
                                 </div>
                               </div>
                             </div>
-                            <div className="rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-850 p-3.5 text-xs leading-relaxed text-slate-800 dark:text-slate-100 shadow-sm font-sans whitespace-pre-wrap">
+                            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 text-xs leading-relaxed text-slate-800 dark:text-slate-200 shadow-sm font-sans whitespace-pre-wrap">
                               {activeNote}
                             </div>
                           </div>
@@ -980,7 +980,7 @@ export default function OutreachPage() {
                                 To: {recruiterName.trim() || 'Hiring Manager'}
                               </div>
                             </div>
-                            <div className="rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-850 p-3.5 text-xs leading-relaxed text-slate-800 dark:text-slate-100 shadow-sm font-sans whitespace-pre-wrap">
+                            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 text-xs leading-relaxed text-slate-800 dark:text-slate-200 shadow-sm font-sans whitespace-pre-wrap">
                               {activeInmail}
                             </div>
                           </div>
@@ -1012,7 +1012,7 @@ export default function OutreachPage() {
                     {activeTab === 'cold_email' && (
                       <div className="space-y-3">
                         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-                          <div className="border-b border-slate-100 dark:border-slate-800/80 p-3 bg-slate-50/50 dark:bg-slate-850/60">
+                          <div className="border-b border-slate-100 dark:border-slate-800/80 p-3 bg-slate-50/50 dark:bg-slate-800/60">
                             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
                               <span className="font-semibold text-slate-700 dark:text-slate-300">To:</span>
                               <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
@@ -1134,7 +1134,7 @@ export default function OutreachPage() {
                     {activeTab === 'follow_up' && (
                       <div className="space-y-3">
                         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-                          <div className="border-b border-slate-100 dark:border-slate-800/80 p-3 bg-slate-50/50 dark:bg-slate-850/60 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                          <div className="border-b border-slate-100 dark:border-slate-800/80 p-3 bg-slate-50/50 dark:bg-slate-800/60 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                             <span className="font-semibold text-slate-700 dark:text-slate-300">
                               Re: {activeSubject}
                             </span>
