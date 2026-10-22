@@ -16,6 +16,7 @@ import {
   Lock,
   Mail,
   RefreshCw,
+  Send,
   ShieldCheck,
   Sparkles,
   Upload,
@@ -395,16 +396,26 @@ export default function CoverLetterPage() {
         </Link>
 
         {/* Header */}
-        <header className="mb-8">
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest text-[#ff2d95] dark:text-pink-400 uppercase mb-1.5">
-            <Sparkles className="h-3.5 w-3.5" /> AI COVER LETTER STUDIO
+        <header className="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest text-[#ff2d95] dark:text-pink-400 uppercase mb-1.5">
+              <Sparkles className="h-3.5 w-3.5" /> AI COVER LETTER STUDIO
+            </div>
+            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+              Generate a job-tailored cover letter
+            </h1>
+            <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
+              Select a saved resume or upload one, provide the job description, and get a compelling, ready-to-send cover letter.
+            </p>
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-            Generate a job-tailored cover letter
-          </h1>
-          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
-            Select a saved resume or upload one, provide the job description, and get a compelling, ready-to-send cover letter.
-          </p>
+          <Link
+            to={reportId ? `/outreach?reportId=${reportId}` : '/outreach'}
+            state={locationState}
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 px-3.5 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors shrink-0"
+          >
+            <Send className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            Recruiter outreach kit →
+          </Link>
         </header>
 
         {/* Report Context Banner */}

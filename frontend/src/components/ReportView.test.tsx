@@ -601,6 +601,8 @@ describe('ReportView tabs', () => {
     // Hero action link
     const heroLink = screen.getByRole('link', { name: /Write tailored cover letter/ })
     expect(heroLink).toHaveAttribute('href', '/cover-letter?reportId=rep-test-123')
+    const outreachLink = screen.getByRole('link', { name: /Recruiter outreach kit/ })
+    expect(outreachLink).toHaveAttribute('href', '/outreach?reportId=rep-test-123')
 
     // Bottom callout section
     expect(
@@ -624,14 +626,16 @@ describe('ReportView tabs', () => {
       </MemoryRouter>,
     )
 
-    // Verify all 4 actions are present
+    // Verify all actions are present
     const editBtn = screen.getByRole('button', { name: /Edit and improve resume/ })
     const coverLetterBtn = screen.getByRole('button', { name: /Write tailored cover letter/ })
+    const outreachBtn = screen.getByRole('button', { name: /Recruiter outreach kit/ })
     const shareBtn = screen.getByRole('button', { name: /Create share link/ })
     const newAnalysisLink = screen.getByRole('link', { name: /New analysis/ })
 
     expect(editBtn).toBeInTheDocument()
     expect(coverLetterBtn).toBeInTheDocument()
+    expect(outreachBtn).toBeInTheDocument()
     expect(shareBtn).toBeInTheDocument()
     expect(newAnalysisLink).toBeInTheDocument()
 
