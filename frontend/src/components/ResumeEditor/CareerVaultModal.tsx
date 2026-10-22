@@ -78,8 +78,8 @@ const CATEGORY_META: Record<VaultSectionCategory, { label: string; icon: typeof 
   project: {
     label: 'Projects',
     icon: Rocket,
-    color: 'text-indigo-500',
-    badge: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20',
+    color: 'text-sky-500',
+    badge: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
   },
   incident: {
     label: 'Incidents & MTTR',
@@ -314,7 +314,7 @@ export default function CareerVaultModal({
         {/* Header - Strictly shrink-0 so it NEVER scrolls off screen */}
         <div className="flex shrink-0 items-center justify-between border-b border-border-theme px-5 py-3.5 sm:px-6 bg-surface-elevated/70 backdrop-blur">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500/20 to-indigo-500/20 text-brand-600 dark:text-brand-400 border border-brand-500/30 shadow-sm">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500/20 to-sky-500/20 text-brand-600 dark:text-brand-400 border border-brand-500/30 shadow-sm">
               <Archive className="h-5 w-5" />
             </div>
             <div className="min-w-0">
@@ -532,7 +532,7 @@ export default function CareerVaultModal({
                         onClick={() => insertSectionHeader('project')}
                         className="p-1.5 rounded border border-border-theme bg-surface hover:bg-surface-hover text-left flex items-center gap-1 text-content-secondary"
                       >
-                        <Rocket className="h-3 w-3 text-indigo-500" />
+                        <Rocket className="h-3 w-3 text-sky-500" />
                         <span>+ Project</span>
                       </button>
                       <button
@@ -780,7 +780,7 @@ Example notes:
                 type="button"
                 onClick={handleSaveAndUpgrade}
                 disabled={saving || loading || !content.trim()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:shadow transition disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 hover:from-brand-500 hover:to-sky-500 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:shadow transition disabled:opacity-50"
               >
                 <Sparkles className="h-4 w-4 text-amber-300" />
                 <span>Upgrade Resume with Vault</span>

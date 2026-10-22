@@ -42,12 +42,12 @@ function PrivacySection({
   children: ReactNode
 }) {
   return (
-    <section id={id} className="scroll-mt-24 border-b border-slate-200 py-8 first:pt-0 last:border-0">
+    <section id={id} className="scroll-mt-24 border-b border-slate-200 py-8 first:pt-0 last:border-0 dark:border-slate-800">
       <div className="flex items-center gap-3">
-        <Icon className="h-5 w-5 text-brand-600" aria-hidden="true" />
-        <h2 className="text-xl font-semibold text-slate-900">{title}</h2>
+        <Icon className="h-5 w-5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+        <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{title}</h2>
       </div>
-      <div className="mt-4 grid gap-4 text-sm leading-7 text-slate-600">{children}</div>
+      <div className="mt-4 grid gap-4 text-sm leading-7 text-slate-600 dark:text-slate-300">{children}</div>
     </section>
   )
 }
@@ -55,8 +55,8 @@ function PrivacySection({
 function RetentionRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-5">
-      <dt className="font-medium text-slate-900">{label}</dt>
-      <dd>{value}</dd>
+      <dt className="font-medium text-slate-900 dark:text-slate-100">{label}</dt>
+      <dd className="text-slate-600 dark:text-slate-300">{value}</dd>
     </div>
   )
 }
@@ -71,35 +71,35 @@ export default function PrivacyPage() {
   return (
     <article className="mx-auto max-w-5xl py-4">
       <header className="max-w-3xl">
-        <div className="text-sm font-semibold text-brand-700">PRIVACY AT TRYRESUMEIQ</div>
-        <h1 className="mt-3 text-3xl font-bold text-slate-900 sm:text-4xl">Your data, clearly explained.</h1>
-        <p className="mt-4 text-lg leading-8 text-slate-600">
+        <div className="text-sm font-semibold text-brand-700 dark:text-brand-400">PRIVACY AT TRYRESUMEIQ</div>
+        <h1 className="mt-3 text-3xl font-bold text-slate-900 sm:text-4xl dark:text-white">Your data, clearly explained.</h1>
+        <p className="mt-4 text-lg leading-8 text-slate-600 dark:text-slate-300">
           This notice describes what TryResumeIQ processes, what it saves, which services are involved, and the controls available to you.
         </p>
-        <p className="mt-3 text-sm text-slate-500">Last updated {UPDATED_AT}</p>
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Last updated {UPDATED_AT}</p>
       </header>
 
-      <section className="mt-9 grid gap-5 border-y border-slate-200 py-6 sm:grid-cols-3" aria-label="Privacy summary">
+      <section className="mt-9 grid gap-5 border-y border-slate-200 py-6 sm:grid-cols-3 dark:border-slate-800" aria-label="Privacy summary">
         <div>
-          <div className="text-sm font-semibold text-emerald-700">Guest reviews</div>
-          <p className="mt-1 text-sm leading-6 text-slate-600">Your upload and review are processed for this browser tab and are not saved to an account.</p>
+          <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">Guest reviews</div>
+          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">Your upload and review are processed for this browser tab and are not saved to an account.</p>
         </div>
         <div>
-          <div className="text-sm font-semibold text-brand-700">Saved work</div>
-          <p className="mt-1 text-sm leading-6 text-slate-600">Reports and resume drafts are private to your signed-in account.</p>
+          <div className="text-sm font-semibold text-brand-700 dark:text-brand-400">Saved work</div>
+          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">Reports and resume drafts are private to your signed-in account.</p>
         </div>
         <div>
-          <div className="text-sm font-semibold text-amber-700">Sharing</div>
-          <p className="mt-1 text-sm leading-6 text-slate-600">Only an explicit, expiring link makes a report visible to someone else.</p>
+          <div className="text-sm font-semibold text-amber-700 dark:text-amber-400">Sharing</div>
+          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">Only an explicit, expiring link makes a report visible to someone else.</p>
         </div>
       </section>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <nav className="self-start lg:sticky lg:top-24" aria-label="Privacy notice sections">
-          <div className="text-xs font-semibold uppercase text-slate-400">On this page</div>
+          <div className="text-xs font-semibold uppercase text-slate-400 dark:text-slate-500">On this page</div>
           <ul className="mt-3 grid gap-2 text-sm">
             {NAV_ITEMS.map(([id, label]) => (
-              <li key={id}><a href={`#${id}`} className="text-slate-600 hover:text-brand-700">{label}</a></li>
+              <li key={id}><a href={`#${id}`} className="text-slate-600 hover:text-brand-700 dark:text-slate-400 dark:hover:text-brand-300">{label}</a></li>
             ))}
           </ul>
         </nav>
@@ -162,14 +162,14 @@ export default function PrivacyPage() {
             </ul>
             <p>
               Microsoft&apos;s handling of data within its services is described in the{' '}
-              <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-brand-700 hover:text-brand-800">
+              <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-brand-700 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300">
                 Microsoft Privacy Statement <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>.
             </p>
           </PrivacySection>
 
           <PrivacySection id="retention" title="Retention and deletion" icon={Database}>
-            <dl className="divide-y divide-slate-200 border-y border-slate-200">
+            <dl className="divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-800 dark:border-slate-800">
               <RetentionRow label="Guest review" value="Current browser tab only; not saved to a TryResumeIQ account." />
               <RetentionRow label="Signed-in session" value="Up to 7 days, or until logout, revocation, or account deletion." />
               <RetentionRow label="Share link" value="View access lasts 24 hours by default or until you revoke it." />
@@ -196,7 +196,7 @@ export default function PrivacyPage() {
               <Link to="/account" className="btn-primary">
                 <Trash2 className="h-4 w-4" aria-hidden="true" /> Manage account data
               </Link>
-              <button type="button" onClick={() => requestFeedback('other', 'privacy')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2">
+              <button type="button" onClick={() => requestFeedback('other', 'privacy')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                 <MessageSquareText className="h-4 w-4" aria-hidden="true" /> Ask a privacy question
               </button>
             </div>

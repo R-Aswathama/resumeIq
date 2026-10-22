@@ -449,7 +449,7 @@ export default function CoverLetterPage() {
               <div className="rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-6 backdrop-blur-xl shadow-sm">
                 <div className="flex items-center justify-between gap-2 mb-4">
                   <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-violet-100 dark:bg-violet-950/80 text-xs font-bold text-violet-700 dark:text-violet-300">1</span>
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#ff2d95]/15 dark:bg-[#ff2d95]/20 text-xs font-bold text-[#ff2d95]">1</span>
                     Resume Source
                   </h2>
                   <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-xs">
@@ -504,9 +504,9 @@ export default function CoverLetterPage() {
                       </div>
                     )}
                     {(reportResumeDoc || reportId) && (
-                      <div className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-violet-500 bg-violet-50/60 dark:bg-violet-950/40 shadow-sm shadow-violet-500/10">
+                      <div className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-[#ff2d95]/60 bg-[#ff2d95]/10 dark:bg-[#ff2d95]/15 shadow-sm shadow-pink-500/10">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 dark:bg-violet-900/60 text-violet-600 dark:text-violet-400">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ff2d95]/20 dark:bg-[#ff2d95]/25 text-[#ff2d95]">
                             <FileText className="h-5 w-5" />
                           </div>
                           <div className="min-w-0">
@@ -517,12 +517,12 @@ export default function CoverLetterPage() {
                                   ? `${locationState.candidateName}'s resume`
                                   : 'Analyzed report resume'}
                             </div>
-                            <div className="text-xs text-violet-700 dark:text-violet-400 font-medium truncate mt-0.5">
+                            <div className="text-xs text-[#ff2d95] font-medium truncate mt-0.5">
                               {targetRole ? `Aligned to ${targetRole}${targetCompany ? ` at ${targetCompany}` : ''}` : 'Grounded in ATS report'}
                             </div>
                           </div>
                         </div>
-                        <Check className="h-4 w-4 text-violet-600 dark:text-violet-400 shrink-0" />
+                        <Check className="h-4 w-4 text-[#ff2d95] shrink-0" />
                       </div>
                     )}
                   </div>
@@ -558,7 +558,7 @@ export default function CoverLetterPage() {
                               key={resume.id}
                               className={`flex items-center justify-between gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
                                 isSelected
-                                  ? 'border-violet-500 bg-violet-50/50 dark:bg-violet-950/40 shadow-sm shadow-violet-500/10'
+                                  ? 'border-[#ff2d95] bg-[#ff2d95]/10 dark:bg-[#ff2d95]/15 shadow-sm shadow-pink-500/10'
                                   : 'border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                               }`}
                             >
@@ -571,13 +571,13 @@ export default function CoverLetterPage() {
                                   onChange={() => setSelectedResumeId(resume.id)}
                                   className="sr-only"
                                 />
-                                <FileText className={`h-4 w-4 shrink-0 ${isSelected ? 'text-violet-600 dark:text-violet-400' : 'text-slate-400'}`} />
+                                <FileText className={`h-4 w-4 shrink-0 ${isSelected ? 'text-[#ff2d95]' : 'text-slate-400'}`} />
                                 <div className="min-w-0">
                                   <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{resume.display_name}</p>
                                   <p className="text-[11px] text-slate-500 dark:text-slate-400">Updated {new Date(resume.updated_at).toLocaleDateString()}</p>
                                 </div>
                               </div>
-                              {isSelected && <Check className="h-4 w-4 text-violet-600 dark:text-violet-400 shrink-0" />}
+                              {isSelected && <Check className="h-4 w-4 text-[#ff2d95] shrink-0" />}
                             </label>
                           )
                         })}
@@ -593,7 +593,7 @@ export default function CoverLetterPage() {
                         type="file"
                         accept={RESUME_FILE_ACCEPT}
                         onChange={(event) => handleFileSelect(event.target.files?.[0] ?? null)}
-                        className="block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-3 file:rounded-full file:border-0 file:bg-violet-50 dark:file:bg-violet-950/80 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-violet-700 dark:file:text-violet-300 hover:file:bg-violet-100 dark:hover:file:bg-violet-900/60 transition-colors file:cursor-pointer cursor-pointer border-2 border-dashed border-slate-300 dark:border-slate-700 p-4 rounded-2xl bg-white/50 dark:bg-slate-800/50 hover:bg-slate-50/50 dark:hover:bg-slate-800 hover:border-violet-400 dark:hover:border-violet-500 focus:outline-none"
+                        className="block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-3 file:rounded-full file:border-0 file:bg-rose-50 dark:file:bg-rose-950/80 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-rose-700 dark:file:text-rose-300 hover:file:bg-rose-100 dark:hover:file:bg-rose-900/60 transition-colors file:cursor-pointer cursor-pointer border-2 border-dashed border-slate-300 dark:border-slate-700 p-4 rounded-2xl bg-white/50 dark:bg-slate-800/50 hover:bg-slate-50/50 dark:hover:bg-slate-800 hover:border-[#ff2d95]/60 dark:hover:border-[#ff2d95] focus:outline-none"
                       />
                     </label>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">PDF, DOCX, TXT, or MD. Maximum 10 MB.</p>
@@ -611,7 +611,7 @@ export default function CoverLetterPage() {
               <div className="rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-6 backdrop-blur-xl shadow-sm">
                 <div className="flex items-center justify-between gap-2 mb-4">
                   <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-violet-100 dark:bg-violet-950/80 text-xs font-bold text-violet-700 dark:text-violet-300">2</span>
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#ff2d95]/15 dark:bg-[#ff2d95]/20 text-xs font-bold text-[#ff2d95]">2</span>
                     Target Job
                   </h2>
                   <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-xs">
@@ -647,7 +647,7 @@ export default function CoverLetterPage() {
                       placeholder="https://careers.company.com/job/12345"
                       value={jobUrl}
                       onChange={(event) => setJobUrl(event.target.value)}
-                      className="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-violet-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all"
+                      className="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#ff2d95] focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-4 focus:ring-[#ff2d95]/10 transition-all"
                     />
                   </div>
                 ) : (
@@ -659,7 +659,7 @@ export default function CoverLetterPage() {
                       placeholder="Paste the full job description or responsibilities..."
                       value={jobText}
                       onChange={(event) => setJobText(event.target.value)}
-                      className="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-violet-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all resize-y"
+                      className="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#ff2d95] focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-4 focus:ring-[#ff2d95]/10 transition-all resize-y"
                     />
                   </div>
                 )}
@@ -672,7 +672,7 @@ export default function CoverLetterPage() {
                       id="cover-tone"
                       value={tone}
                       onChange={(event) => setTone(event.target.value as ToneOption)}
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 focus:border-violet-500 focus:outline-none"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 focus:border-[#ff2d95] focus:outline-none"
                     >
                       <option value="formal">Formal & Professional</option>
                       <option value="conversational">Modern & Conversational</option>
@@ -684,7 +684,7 @@ export default function CoverLetterPage() {
                       id="cover-length"
                       value={length}
                       onChange={(event) => setLength(event.target.value as LengthOption)}
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 focus:border-violet-500 focus:outline-none"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 focus:border-[#ff2d95] focus:outline-none"
                     >
                       <option value="short">Short (3-4 paragraphs)</option>
                       <option value="medium">Medium (Standard)</option>
@@ -694,20 +694,20 @@ export default function CoverLetterPage() {
                 </div>
 
                 {/* Career Vault Story Toggle */}
-                <div className="mt-4 rounded-2xl border border-violet-200 dark:border-violet-900/60 bg-violet-50/50 dark:bg-violet-950/20 p-3.5">
+                <div className="mt-4 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 p-3.5">
                   <label className="flex items-start gap-2.5 cursor-pointer">
                     <input
                       type="checkbox"
                       id="cover-page-use-vault"
                       checked={useVault}
                       onChange={(event) => setUseVault(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-violet-300 dark:border-violet-700 text-violet-600 focus:ring-violet-500"
+                      className="mt-0.5 h-4 w-4 rounded border-rose-300 dark:border-rose-700 text-[#ff2d95] focus:ring-[#ff2d95]"
                     />
                     <div className="grid gap-0.5">
-                      <span className="text-xs font-semibold text-violet-900 dark:text-violet-200 flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-rose-900 dark:text-rose-200 flex items-center gap-1.5">
                         <span aria-hidden="true">🗄️</span> Weave Career Vault war stories
                       </span>
-                      <span className="text-xs text-violet-700 dark:text-violet-300/80">
+                      <span className="text-xs text-rose-700 dark:text-rose-300/80">
                         Cross-reference your Career Vault master notes to cherry-pick authentic achievements matching this role.
                       </span>
                     </div>
@@ -812,10 +812,10 @@ export default function CoverLetterPage() {
                     </div>
 
                     {generatedLetter.vault_story_used && (
-                      <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-violet-200 dark:border-violet-800/70 bg-gradient-to-r from-violet-50 via-purple-50/50 to-indigo-50 dark:from-violet-950/40 dark:via-purple-950/30 dark:to-indigo-950/30 p-3.5 text-xs text-violet-900 dark:text-violet-200 shadow-sm">
+                      <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-200/80 dark:border-rose-800/70 bg-gradient-to-r from-rose-50/80 via-pink-50/50 to-rose-50/80 dark:from-rose-950/40 dark:via-pink-950/30 dark:to-rose-950/40 p-3.5 text-xs text-rose-900 dark:text-rose-200 shadow-sm">
                         <span className="text-base select-none" aria-hidden="true">🗄️</span>
                         <div className="min-w-0">
-                          <span className="font-semibold text-violet-800 dark:text-violet-300">Enhanced with Career Vault Story:</span>
+                          <span className="font-semibold text-rose-800 dark:text-rose-300">Enhanced with Career Vault Story:</span>
                           <p className="mt-0.5 text-slate-700 dark:text-slate-300 italic">"{generatedLetter.vault_story_used}"</p>
                         </div>
                       </div>
@@ -834,7 +834,7 @@ export default function CoverLetterPage() {
                 </motion.div>
               ) : (
                 <div className="flex flex-col items-center justify-center py-20 text-center my-auto">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-violet-50 dark:bg-violet-950/60 border border-violet-100 dark:border-violet-900/60 text-violet-500 dark:text-violet-400 mb-4">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-rose-50 dark:bg-rose-950/60 border border-rose-100 dark:border-rose-900/60 text-[#ff2d95] mb-4">
                     <Mail className="h-8 w-8" />
                   </div>
                   <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">Your cover letter will appear here</h3>

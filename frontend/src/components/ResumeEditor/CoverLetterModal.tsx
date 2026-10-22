@@ -147,20 +147,20 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
             </label>
           </div>
 
-          <div className="rounded-lg border border-purple-200 dark:border-purple-900/60 bg-purple-50/60 dark:bg-purple-950/20 p-3">
+          <div className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 p-3">
             <label className="flex items-start gap-2.5 cursor-pointer">
               <input
                 type="checkbox"
                 id="cover-use-vault"
                 checked={useVault}
                 onChange={(event) => setUseVault(event.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-purple-300 dark:border-purple-700 text-purple-600 focus:ring-purple-500"
+                className="mt-0.5 h-4 w-4 rounded border-rose-300 dark:border-rose-700 text-[#ff2d95] focus:ring-[#ff2d95]"
               />
               <div className="grid gap-0.5">
-                <span className="text-xs font-semibold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-rose-900 dark:text-rose-200 flex items-center gap-1.5">
                   <span aria-hidden="true">🗄️</span> Weave Career Vault war stories
                 </span>
-                <span className="text-xs text-purple-700 dark:text-purple-300/80">
+                <span className="text-xs text-rose-700 dark:text-rose-300/80">
                   Cross-reference your Career Vault master notes to cherry-pick authentic achievements matching this role.
                 </span>
               </div>
@@ -180,10 +180,10 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
         {letter && (
           <div className="mt-6 border-t border-slate-200 dark:border-slate-800 pt-4">
             {letter.vault_story_used && (
-              <div className="mb-3 flex items-start gap-2.5 rounded-lg border border-purple-200 dark:border-purple-800/70 bg-gradient-to-r from-purple-50 via-indigo-50/50 to-purple-50 dark:from-purple-950/30 dark:via-indigo-950/20 dark:to-purple-950/30 p-3 text-xs text-purple-900 dark:text-purple-200 shadow-sm">
+              <div className="mb-3 flex items-start gap-2.5 rounded-lg border border-rose-200/80 dark:border-rose-800/70 bg-gradient-to-r from-rose-50/80 via-pink-50/50 to-rose-50/80 dark:from-rose-950/30 dark:via-pink-950/20 dark:to-rose-950/30 p-3 text-xs text-rose-900 dark:text-rose-200 shadow-sm">
                 <span className="text-base select-none" aria-hidden="true">🗄️</span>
                 <div className="min-w-0">
-                  <span className="font-semibold text-purple-800 dark:text-purple-300">Enhanced with Career Vault Story:</span>
+                  <span className="font-semibold text-rose-800 dark:text-rose-300">Enhanced with Career Vault Story:</span>
                   <p className="mt-0.5 text-slate-700 dark:text-slate-300 italic">"{letter.vault_story_used}"</p>
                 </div>
               </div>

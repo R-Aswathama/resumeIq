@@ -72,21 +72,21 @@ function LiquidActionButton({
   const themeDarkBg = {
     brand: 'dark:bg-brand-600',
     indigo: 'dark:bg-sky-600',
-    violet: 'dark:bg-violet-600',
+    violet: 'dark:bg-sky-600',
     rose: 'dark:bg-[#ff2d95]',
   }[theme]
 
   const themeHoverClasses = {
     brand: 'group-hover:bg-brand-600 dark:group-hover:bg-brand-500 group-hover:shadow-brand-500/25 group-hover:shadow-lg',
     indigo: 'group-hover:bg-sky-600 dark:group-hover:bg-sky-500 group-hover:shadow-sky-500/25 group-hover:shadow-lg',
-    violet: 'group-hover:bg-violet-600 dark:group-hover:bg-violet-500 group-hover:shadow-violet-500/25 group-hover:shadow-lg',
+    violet: 'group-hover:bg-sky-600 dark:group-hover:bg-sky-500 group-hover:shadow-sky-500/25 group-hover:shadow-lg',
     rose: 'group-hover:bg-[#ff2d95] dark:group-hover:bg-[#ff2d95] group-hover:shadow-pink-500/30 group-hover:shadow-lg',
   }[theme]
 
   const themeLiquidGradients = {
     brand: 'from-brand-600 via-sky-600 to-brand-500',
     indigo: 'from-sky-600 via-brand-600 to-sky-500',
-    violet: 'from-violet-600 via-purple-600 to-violet-500',
+    violet: 'from-brand-600 via-sky-600 to-brand-500',
     rose: 'from-[#ff2d95] via-pink-600 to-[#ff2d95]',
   }[theme]
 
