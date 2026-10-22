@@ -96,9 +96,7 @@ describe('OutreachPage', () => {
   it('generates and displays outreach kit with live personalization and character counter', async () => {
     renderPage()
 
-    await waitFor(() => {
-      expect(screen.getByDisplayValue(/Backend Engineer Resume/i)).toBeInTheDocument()
-    })
+    expect(await screen.findByText(/Backend Engineer Resume/i)).toBeInTheDocument()
 
     // Fill in target role & company
     fireEvent.change(screen.getByPlaceholderText(/e.g. Acme Corp/i), { target: { value: 'Acme Corp' } })
