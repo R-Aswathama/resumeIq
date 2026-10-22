@@ -63,7 +63,7 @@ export default function Nav() {
               My reports
             </Link>
           )}
-          {!loading && (
+          {!loading && user && (
             <Link
               to="/outreach"
               aria-current={outreachActive ? 'page' : undefined}

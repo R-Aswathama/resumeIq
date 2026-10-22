@@ -49,7 +49,7 @@ const mockDoc = {
 }
 
 const mockKit = {
-  linkedin_connection_note: 'Hi, noticed your team at Acme is hiring for Backend Engineer. I recently built high-throughput APIs. Just applied and would love to connect!',
+  linkedin_connection_note: 'Hi [Name], noticed your team at Acme is hiring for Backend Engineer. I recently built high-throughput APIs. Just applied and would love to connect!',
   linkedin_inmail: 'Hi [Name], noticed you lead the backend team at Acme. Would love a 5-minute chat.',
   email_subject: 'Application follow-up: Backend Engineer - Rahul Sharma',
   cold_email_body: 'Hi [Name], I recently applied for Backend Engineer at Acme. Resume attached. Open to a 5-min call?',
@@ -73,7 +73,16 @@ describe('OutreachPage', () => {
     mocks.generateOutreach.mockResolvedValue(mockKit)
   })
 
-  it('renders the header and form controls correctly', async () => {
+  it('prompts signed-out visitors to sign in', () => {
+    auth.user = null
+    renderPage()
+
+    expect(screen.getByRole('heading', { name: 'Sign in for Recruiter Outreach' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
+    expect(mocks.signIn).toHaveBeenCalledWith('/outreach')
+  })
+
+  it('renders the header and form controls correctly when signed in', async () => {
     renderPage()
 
     expect(screen.getByText(/RECRUITER OUTREACH STUDIO/i)).toBeInTheDocument()
@@ -84,7 +93,7 @@ describe('OutreachPage', () => {
     expect(screen.getByText(/Hiring Manager/i)).toBeInTheDocument()
   })
 
-  it('generates and displays outreach kit with live character counter', async () => {
+  it('generates and displays outreach kit with live personalization and character counter', async () => {
     renderPage()
 
     await waitFor(() => {
@@ -124,14 +133,24 @@ describe('OutreachPage', () => {
     // Check character count indicator
     expect(screen.getByText(/chars/i)).toBeInTheDocument()
 
+    // Test real-time personalization
+    const recipientNameInput = screen.getByPlaceholderText(/Recruiter Name \(e\.g\. Maneet\)/i)
+    fireEvent.change(recipientNameInput, { target: { value: 'Maneet' } })
+
+    // Preview should now show Maneet instead of [Name]
+    expect(screen.getByText(/Hi Maneet,/i)).toBeInTheDocument()
+    expect(screen.getByText(/To: Maneet/i)).toBeInTheDocument()
+
     // Switch to Cold Email tab
     fireEvent.click(screen.getByRole('button', { name: /Cold Email/i }))
-    expect(screen.getByText(/Subject Line/i)).toBeInTheDocument()
-    expect(screen.getByDisplayValue(/Application follow-up: Backend Engineer/i)).toBeInTheDocument()
+    expect(screen.getByText(/Subject:/i)).toBeInTheDocument()
+    expect(screen.getByText(/Application follow-up: Backend Engineer/i)).toBeInTheDocument()
+    expect(screen.getByText(/Open in Gmail/i)).toBeInTheDocument()
+    expect(screen.getByText(/Copy Full Email/i)).toBeInTheDocument()
 
     // Switch to Day 4 Follow-Up tab
     fireEvent.click(screen.getByRole('button', { name: /Day 4 Follow-Up/i }))
-    expect(screen.getByText(/Day 4 Follow-Up Email/i)).toBeInTheDocument()
+    expect(screen.getByText(/Send 3-5 days after initial note/i)).toBeInTheDocument()
 
     // Verify Career Vault story badge is rendered
     expect(screen.getByText(/Built 2.4M QPS Kafka pipeline/i)).toBeInTheDocument()

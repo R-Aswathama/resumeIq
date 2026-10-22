@@ -52,6 +52,14 @@ describe('LoginPage destination intent', () => {
     expect(mocks.signIn).toHaveBeenCalledWith('/reports')
   })
 
+  it('recognizes an outreach destination', () => {
+    renderPage('/login?next=%2Foutreach')
+
+    expect(screen.getByRole('heading', { name: 'Sign in for Recruiter Outreach' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
+    expect(mocks.signIn).toHaveBeenCalledWith('/outreach')
+  })
+
   it('breaks recursive login return paths', () => {
     renderPage('/login?next=%2Flogin%3Fnext%3D%252Freports')
 

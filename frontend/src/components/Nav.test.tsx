@@ -63,6 +63,15 @@ describe('Nav', () => {
     expect(screen.getByRole('link', { name: 'My resumes' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getAllByRole('link', { name: 'My reports' })).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: 'My reports' })[0]).toHaveAttribute('href', '/reports')
+    expect(screen.getByRole('link', { name: 'Outreach' })).toHaveAttribute('href', '/outreach')
+  })
+
+  it('hides outreach navigation when visitor is signed out', () => {
+    auth.user = null
+    renderNav('/')
+
+    expect(screen.queryByRole('link', { name: 'Outreach' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Recruiter outreach' })).not.toBeInTheDocument()
   })
 
   it('replaces a private route with home after sign-out', async () => {

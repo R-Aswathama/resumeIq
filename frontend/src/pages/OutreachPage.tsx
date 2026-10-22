@@ -1,25 +1,29 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { motion } from 'framer-motion'
 import {
   AlertCircle,
   ArrowRight,
   Check,
   CheckCircle2,
   Copy,
+  Edit3,
   ExternalLink,
+  Eye,
   FileCheck,
   FileText,
   Lightbulb,
+  Lock,
   Mail,
   RefreshCw,
+  Scissors,
   Search,
   Send,
+  ShieldCheck,
   Sparkles,
   Upload,
+  User,
   UserCheck,
-  Users,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -39,8 +43,46 @@ type JobInputMode = 'url' | 'text'
 type RecipientPersona = 'recruiter' | 'hiring_manager' | 'alumni_peer'
 type ActiveTab = 'linkedin_note' | 'linkedin_inmail' | 'cold_email' | 'follow_up'
 
+function applyReplacements(text: string, name: string, comp: string): string {
+  let res = text
+  if (name.trim()) {
+    res = res
+      .replace(/\[Name\]/gi, name.trim())
+      .replace(/\[Recruiter(?:'s)?(?:\s+Name)?\]/gi, name.trim())
+      .replace(/\[Hiring Manager(?:'s)?(?:\s+Name)?\]/gi, name.trim())
+      .replace(/\[Contact(?:'s)?(?:\s+Name)?\]/gi, name.trim())
+  }
+  if (comp.trim()) {
+    res = res
+      .replace(/\[Company\]/gi, comp.trim())
+      .replace(/\[Target Company\]/gi, comp.trim())
+  }
+  return res
+}
+
+function findPlaceholders(text: string): string[] {
+  const matches = text.match(/\[[A-Za-z0-9_\s/-]+\]/g)
+  return matches ? Array.from(new Set(matches)) : []
+}
+
+function autoTrimToLimit(text: string, limit = 300): string {
+  if (text.length <= limit) return text
+  const trimmed = text.trim()
+  if (trimmed.length <= limit) return trimmed
+  const sub = trimmed.slice(0, limit)
+  const lastPunct = Math.max(sub.lastIndexOf('.'), sub.lastIndexOf('!'), sub.lastIndexOf('?'))
+  if (lastPunct > limit - 60) {
+    return sub.slice(0, lastPunct + 1).trim()
+  }
+  const lastSpace = sub.lastIndexOf(' ')
+  if (lastSpace > limit - 30) {
+    return sub.slice(0, lastSpace).trim()
+  }
+  return sub
+}
+
 export default function OutreachPage() {
-  const { user, status, loading: authLoading, signIn } = useAuth()
+  const { user, status: _authStatus, loading: authLoading, signIn } = useAuth()
   const location = useLocation()
   const [searchParams] = useSearchParams()
 
@@ -69,7 +111,7 @@ export default function OutreachPage() {
   const [resumesLoading, setResumesLoading] = useState(true)
 
   const [reportResumeDoc, setReportResumeDoc] = useState<ResumeEditorDocument | null>(null)
-  const [reportResumeLoading, setReportResumeLoading] = useState(Boolean(reportId))
+  const [_reportResumeLoading, setReportResumeLoading] = useState(Boolean(reportId))
 
   // Step 1: Resume selection
   const [sourceMode, setSourceMode] = useState<ResumeSourceMode>(reportId ? 'report' : 'existing')
@@ -77,7 +119,7 @@ export default function OutreachPage() {
   const [uploadedFile, setUploadedFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
 
-  // Step 2: Job details & Recruiter info
+  // Step 2: Target & Recruiter info
   const [company, setCompany] = useState(initialCompany)
   const [role, setRole] = useState(initialRole)
   const [jobMode, setJobMode] = useState<JobInputMode>('url')
@@ -93,8 +135,9 @@ export default function OutreachPage() {
   const [generateError, setGenerateError] = useState<string | null>(null)
   const [outreachKit, setOutreachKit] = useState<OutreachKit | null>(null)
   const [activeTab, setActiveTab] = useState<ActiveTab>('linkedin_note')
+  const [isEditing, setIsEditing] = useState(false)
 
-  // Editable output state for real-time adjustments
+  // Editable output state for adjustments
   const [customNote, setCustomNote] = useState('')
   const [customInmail, setCustomInmail] = useState('')
   const [customSubject, setCustomSubject] = useState('')
@@ -189,14 +232,23 @@ export default function OutreachPage() {
     }
   }, [outreachKit])
 
-  // Replace placeholders dynamically if user enters a recruiter name
-  const applyRecruiterName = (text: string) => {
-    if (!recruiterName.trim()) return text
-    return text
-      .replace(/\[Name\]/g, recruiterName.trim())
-      .replace(/\[Recruiter\]/g, recruiterName.trim())
-      .replace(/\[Hiring Manager\]/g, recruiterName.trim())
-  }
+  // Computed live formatted strings
+  const activeNote = applyReplacements(customNote, recruiterName, company)
+  const activeInmail = applyReplacements(customInmail, recruiterName, company)
+  const activeSubject = applyReplacements(customSubject, recruiterName, company)
+  const activeEmail = applyReplacements(customEmail, recruiterName, company)
+  const activeFollowUp = applyReplacements(customFollowUp, recruiterName, company)
+
+  const activeDisplayText =
+    activeTab === 'linkedin_note'
+      ? activeNote
+      : activeTab === 'linkedin_inmail'
+      ? activeInmail
+      : activeTab === 'cold_email'
+      ? activeEmail
+      : activeFollowUp
+
+  const remainingPlaceholders = findPlaceholders(activeDisplayText)
 
   const handleGenerate = async (e: FormEvent) => {
     e.preventDefault()
@@ -267,9 +319,14 @@ export default function OutreachPage() {
   }
 
   const handleCopy = (text: string, key: string) => {
-    navigator.clipboard.writeText(applyRecruiterName(text))
+    navigator.clipboard.writeText(text)
     setCopiedKey(key)
     setTimeout(() => setCopiedKey(null), 2000)
+  }
+
+  const handleAutoTrimNote = () => {
+    const trimmed = autoTrimToLimit(customNote, 300)
+    setCustomNote(trimmed)
   }
 
   // Pre-formatted LinkedIn search URL
@@ -280,11 +337,83 @@ export default function OutreachPage() {
   )}`
 
   // Gmail launch URL
-  const gmailSubject = encodeURIComponent(applyRecruiterName(customSubject))
-  const gmailBody = encodeURIComponent(applyRecruiterName(activeTab === 'follow_up' ? customFollowUp : customEmail))
+  const gmailSubject = encodeURIComponent(activeSubject)
+  const gmailBody = encodeURIComponent(activeTab === 'follow_up' ? activeFollowUp : activeEmail)
   const gmailTo = encodeURIComponent(recruiterEmail.trim())
   const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${gmailTo}&su=${gmailSubject}&body=${gmailBody}`
   const mailtoUrl = `mailto:${recruiterEmail.trim()}?subject=${gmailSubject}&body=${gmailBody}`
+
+  // Auth Guard
+  if (authLoading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <RefreshCw className="h-6 w-6 animate-spin text-brand-600 dark:text-brand-400" />
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <div className="relative min-h-[calc(100vh-10rem)] flex items-center justify-center px-4 py-8">
+        <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
+          <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-brand-500/15 blur-[120px]" />
+          <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-[#ff2d95]/15 blur-[130px]" />
+        </div>
+
+        <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 dark:shadow-slate-950/60 backdrop-blur-xl">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-brand-800/60 shadow-sm shadow-brand-500/10">
+            <Send className="h-7 w-7" aria-hidden="true" />
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 dark:bg-brand-950/60 border border-brand-200/60 dark:border-brand-800/60 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300 mb-3">
+            <Lock className="h-3 w-3 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+            Recruiter Outreach Studio
+          </span>
+
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            Sign in for Recruiter Outreach
+          </h1>
+          <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-400 max-w-sm mx-auto">
+            Generate tailored LinkedIn connection notes, InMails, and cold emails proven to convert.
+          </p>
+
+          <div className="mt-6 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-5 text-left">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Why sign in?</h2>
+            <ul className="mt-3 space-y-2.5">
+              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
+                <span className="leading-snug">Generate punchy notes under LinkedIn's strict 300-character limit.</span>
+              </li>
+              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
+                <span className="leading-snug">Ground hooks directly in your saved resumes and verified achievements.</span>
+              </li>
+              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
+                <span className="leading-snug">Open directly in Gmail or copy clean formatted pitches with one click.</span>
+              </li>
+            </ul>
+          </div>
+
+          <button
+            type="button"
+            className="mt-6 w-full min-h-12 rounded-2xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-sm shadow-md shadow-brand-500/20 hover:shadow-lg hover:shadow-brand-500/30 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+            onClick={() => signIn(location.pathname + location.search)}
+          >
+            <span>Continue to sign in</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
+            <ShieldCheck className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+            <span>Private & encrypted career workspace</span>
+          </div>
+        </section>
+      </div>
+    )
+  }
+
+  const recipientInitial = recruiterName.trim() ? recruiterName.trim().charAt(0).toUpperCase() : null
 
   return (
     <div className="mx-auto max-w-5xl py-4 sm:py-6">
@@ -303,7 +432,7 @@ export default function OutreachPage() {
       </header>
 
       {/* Main Studio Grid */}
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1.1fr_1.3fr] lg:items-start">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1.05fr_1.35fr] lg:items-start">
         {/* Left: Input Form */}
         <form onSubmit={handleGenerate} className="grid gap-6">
           {/* Step 1: Resume Source */}
@@ -331,19 +460,17 @@ export default function OutreachPage() {
                   Report Resume
                 </button>
               )}
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => setSourceMode('existing')}
-                  className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
-                    sourceMode === 'existing'
-                      ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-800 dark:text-brand-300'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                  }`}
-                >
-                  Saved Resumes
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setSourceMode('existing')}
+                className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                  sourceMode === 'existing'
+                    ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-800 dark:text-brand-300'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                Saved Resumes
+              </button>
               <button
                 type="button"
                 onClick={() => setSourceMode('upload')}
@@ -523,35 +650,36 @@ export default function OutreachPage() {
                 )}
               </div>
 
-              {/* Optional Recruiter Name & Email */}
+              {/* Recruiter Name & Email */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-900/40">
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Optional: Personalize Recipient
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  <UserCheck className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+                  <span>Personalize Recipient</span>
                 </div>
                 <div className="mt-2.5 grid grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="outreach-recruiter-name" className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                      Recruiter's First Name
+                      Recruiter First Name
                     </label>
                     <input
                       id="outreach-recruiter-name"
                       type="text"
                       value={recruiterName}
                       onChange={(e) => setRecruiterName(e.target.value)}
-                      placeholder="e.g. Sarah"
+                      placeholder="e.g. Maneet"
                       className="input mt-1 text-xs"
                     />
                   </div>
                   <div>
                     <label htmlFor="outreach-recruiter-email" className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                      Recruiter's Email (for Gmail link)
+                      Recruiter Email (for Gmail link)
                     </label>
                     <input
                       id="outreach-recruiter-email"
                       type="email"
                       value={recruiterEmail}
                       onChange={(e) => setRecruiterEmail(e.target.value)}
-                      placeholder="e.g. sarah@acme.com"
+                      placeholder="e.g. maneet@acme.com"
                       className="input mt-1 text-xs"
                     />
                   </div>
@@ -621,7 +749,7 @@ export default function OutreachPage() {
               </a>
             </div>
             <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-              Opens LinkedIn with pre-filtered terms. Copy their first name and enter it into the personalization box to customize your pitch instantly.
+              Opens LinkedIn with pre-filtered terms. Copy their first name and enter it into the personalization bar below to customize your pitch instantly.
             </p>
           </div>
 
@@ -641,78 +769,180 @@ export default function OutreachPage() {
               </div>
             ) : (
               <div className="grid gap-4">
-                {/* Preset Switcher Tabs */}
-                <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
-                  {[
-                    { id: 'linkedin_note', label: 'LinkedIn Note (<300)' },
-                    { id: 'linkedin_inmail', label: 'LinkedIn InMail' },
-                    { id: 'cold_email', label: 'Cold Email' },
-                    { id: 'follow_up', label: 'Day 4 Follow-Up' },
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setActiveTab(tab.id as ActiveTab)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                        activeTab === tab.id
-                          ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-800 dark:text-brand-300'
-                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+                {/* Real-time Recipient Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <UserCheck className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+                    <span>Personalizing for:</span>
+                  </div>
+                  <div className="flex flex-1 flex-wrap items-center gap-2 sm:justify-end">
+                    <input
+                      type="text"
+                      placeholder="Recruiter Name (e.g. Maneet)"
+                      value={recruiterName}
+                      onChange={(e) => setRecruiterName(e.target.value)}
+                      className="input h-8 text-xs max-w-[170px]"
+                      aria-label="Recipient First Name"
+                    />
+                    <input
+                      type="email"
+                      placeholder="Email (for Gmail)"
+                      value={recruiterEmail}
+                      onChange={(e) => setRecruiterEmail(e.target.value)}
+                      className="input h-8 text-xs max-w-[180px]"
+                      aria-label="Recipient Email"
+                    />
+                  </div>
                 </div>
 
-                {/* Preset 1: LinkedIn Connection Note */}
+                {/* Preset Switcher Tabs */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 dark:border-slate-800">
+                  <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+                    {[
+                      { id: 'linkedin_note', label: 'LinkedIn Note (<300)' },
+                      { id: 'linkedin_inmail', label: 'LinkedIn InMail' },
+                      { id: 'cold_email', label: 'Cold Email' },
+                      { id: 'follow_up', label: 'Day 4 Follow-Up' },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id as ActiveTab)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                          activeTab === tab.id
+                            ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-800 dark:text-brand-300'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Toggle Preview vs Edit Mode */}
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(!isEditing)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                  >
+                    {isEditing ? (
+                      <>
+                        <Eye className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+                        <span>Preview view</span>
+                      </>
+                    ) : (
+                      <>
+                        <Edit3 className="h-3.5 w-3.5 text-slate-500" />
+                        <span>Edit text</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* Placeholder Warning Banner */}
+                {remainingPlaceholders.length > 0 && (
+                  <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span>
+                      <strong>Placeholder remaining:</strong> {remainingPlaceholders.join(', ')}. Add recipient name above or edit text before sending.
+                    </span>
+                  </div>
+                )}
+
+                {/* Tab 1: LinkedIn Connection Note */}
                 {activeTab === 'linkedin_note' && (
                   <div className="grid gap-3">
                     <div className="flex items-center justify-between text-xs">
                       <div className="font-semibold text-slate-900 dark:text-white">
                         LinkedIn Connection Request Note
                       </div>
-                      {/* Live Character Counter */}
-                      <div
-                        className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                          customNote.length > 300
-                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-                            : customNote.length > 270
-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
-                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                        }`}
-                      >
-                        {customNote.length} / 300 chars
+                      {/* Character Counter Progress Pill */}
+                      <div className="flex items-center gap-2">
+                        {activeNote.length > 300 && (
+                          <button
+                            type="button"
+                            onClick={handleAutoTrimNote}
+                            className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
+                            title="Auto-trim text to 300 characters"
+                          >
+                            <Scissors className="h-3 w-3" />
+                            <span>Auto-trim to 300</span>
+                          </button>
+                        )}
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                            activeNote.length > 300
+                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                              : activeNote.length > 270
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          }`}
+                        >
+                          {activeNote.length} / 300 chars
+                        </span>
                       </div>
                     </div>
 
-                    <textarea
-                      rows={4}
-                      value={customNote}
-                      onChange={(e) => setCustomNote(e.target.value)}
-                      className="input font-mono text-xs leading-relaxed"
-                    />
+                    {isEditing ? (
+                      <textarea
+                        rows={4}
+                        value={customNote}
+                        onChange={(e) => setCustomNote(e.target.value)}
+                        className="input text-xs leading-relaxed"
+                        placeholder="Write your connection request..."
+                      />
+                    ) : (
+                      /* Realistic LinkedIn Connection Note Bubble */
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 shadow-inner dark:border-slate-800 dark:bg-slate-900/60">
+                        <div className="mb-3 flex items-center gap-2.5">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white shadow-sm">
+                            {recipientInitial || <User className="h-4 w-4" />}
+                          </div>
+                          <div>
+                            <div className="text-xs font-bold text-slate-900 dark:text-white">
+                              To: {recruiterName.trim() || 'Recruiter'}
+                            </div>
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                              Invitation to connect on LinkedIn • 300 char limit
+                            </div>
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 text-sm leading-relaxed text-slate-800 shadow-sm dark:border-slate-700/80 dark:bg-slate-850 dark:text-slate-100">
+                          {activeNote}
+                        </div>
+                      </div>
+                    )}
 
-                    {customNote.length > 300 && (
+                    {activeNote.length > 300 && (
                       <p className="text-xs text-rose-600">
-                        Warning: Note exceeds LinkedIn's 300-character limit. Trim a few characters before sending.
+                        Warning: Exceeds LinkedIn's 300-character limit. Click "Auto-trim to 300" or trim {activeNote.length - 300} characters.
                       </p>
                     )}
 
-                    <div className="flex justify-end gap-2 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <a
+                        href={linkedinSearchUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-300"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        <span>Find {targetCompanyClean} recruiters on LinkedIn</span>
+                      </a>
                       <button
                         type="button"
-                        onClick={() => handleCopy(customNote, 'note')}
-                        className="btn-outline text-xs"
+                        onClick={() => handleCopy(activeNote, 'note')}
+                        className="btn-primary min-h-9 px-4 text-xs font-semibold shadow-sm"
                       >
                         {copiedKey === 'note' ? (
                           <>
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
-                            <span>Copied to clipboard</span>
+                            <Check className="h-3.5 w-3.5 text-white" />
+                            <span>Copied for LinkedIn!</span>
                           </>
                         ) : (
                           <>
                             <Copy className="h-3.5 w-3.5" />
-                            <span>Copy Note</span>
+                            <span>Copy for LinkedIn</span>
                           </>
                         )}
                       </button>
@@ -720,7 +950,7 @@ export default function OutreachPage() {
                   </div>
                 )}
 
-                {/* Preset 2: LinkedIn InMail / Short DM */}
+                {/* Tab 2: LinkedIn InMail / Short DM */}
                 {activeTab === 'linkedin_inmail' && (
                   <div className="grid gap-3">
                     <div className="flex items-center justify-between text-xs">
@@ -728,27 +958,48 @@ export default function OutreachPage() {
                         LinkedIn InMail / Short Direct Message
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {customInmail.split(/\s+/).filter(Boolean).length} words (under 100 recommended)
+                        {activeInmail.split(/\s+/).filter(Boolean).length} words (under 100 recommended)
                       </div>
                     </div>
 
-                    <textarea
-                      rows={6}
-                      value={customInmail}
-                      onChange={(e) => setCustomInmail(e.target.value)}
-                      className="input font-mono text-xs leading-relaxed"
-                    />
+                    {isEditing ? (
+                      <textarea
+                        rows={6}
+                        value={customInmail}
+                        onChange={(e) => setCustomInmail(e.target.value)}
+                        className="input text-xs leading-relaxed"
+                      />
+                    ) : (
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 shadow-inner dark:border-slate-800 dark:bg-slate-900/60">
+                        <div className="mb-3 flex items-center gap-2.5">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white shadow-sm">
+                            {recipientInitial || <User className="h-4 w-4" />}
+                          </div>
+                          <div>
+                            <div className="text-xs font-bold text-slate-900 dark:text-white">
+                              To: {recruiterName.trim() || 'Hiring Manager'}
+                            </div>
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                              LinkedIn InMail or Premium Message
+                            </div>
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 text-sm leading-relaxed text-slate-800 shadow-sm dark:border-slate-700/80 dark:bg-slate-850 dark:text-slate-100 whitespace-pre-wrap">
+                          {activeInmail}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="flex justify-end gap-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => handleCopy(customInmail, 'inmail')}
-                        className="btn-outline text-xs"
+                        onClick={() => handleCopy(activeInmail, 'inmail')}
+                        className="btn-primary min-h-9 px-4 text-xs font-semibold shadow-sm"
                       >
                         {copiedKey === 'inmail' ? (
                           <>
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
-                            <span>Copied</span>
+                            <Check className="h-3.5 w-3.5 text-white" />
+                            <span>Copied InMail</span>
                           </>
                         ) : (
                           <>
@@ -761,44 +1012,75 @@ export default function OutreachPage() {
                   </div>
                 )}
 
-                {/* Preset 3: Cold Email */}
+                {/* Tab 3: Cold Email */}
                 {activeTab === 'cold_email' && (
                   <div className="grid gap-3">
-                    <div className="grid gap-1.5">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold text-slate-900 dark:text-white">
-                          Subject Line
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(customSubject, 'subject')}
-                          className="text-[11px] font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400"
-                        >
-                          {copiedKey === 'subject' ? 'Copied' : 'Copy Subject'}
-                        </button>
+                    {/* Modern Email Client Container */}
+                    <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                      {/* Email Header */}
+                      <div className="border-b border-slate-100 p-3.5 dark:border-slate-800/80">
+                        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                          <span className="font-semibold text-slate-700 dark:text-slate-300">To:</span>
+                          <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                            {recruiterEmail.trim() || (recruiterName.trim() ? `${recruiterName.toLowerCase()}@${targetCompanyClean.toLowerCase().replace(/\s+/g, '')}.com` : 'recruiter@company.com')}
+                          </span>
+                        </div>
+                        <div className="mt-2.5 flex items-center justify-between gap-2">
+                          <div className="flex flex-1 items-center gap-2">
+                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Subject:</span>
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={customSubject}
+                                onChange={(e) => setCustomSubject(e.target.value)}
+                                className="input h-8 text-xs font-medium"
+                              />
+                            ) : (
+                              <span className="text-xs font-medium text-slate-900 dark:text-white">
+                                {activeSubject}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(activeSubject, 'subject')}
+                            className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400"
+                          >
+                            {copiedKey === 'subject' ? (
+                              <>
+                                <Check className="h-3 w-3 text-emerald-600" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                <span>Copy Subject</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
-                      <input
-                        type="text"
-                        value={customSubject}
-                        onChange={(e) => setCustomSubject(e.target.value)}
-                        className="input text-xs font-medium"
-                      />
+
+                      {/* Email Body */}
+                      <div className="p-4">
+                        {isEditing ? (
+                          <textarea
+                            rows={8}
+                            value={customEmail}
+                            onChange={(e) => setCustomEmail(e.target.value)}
+                            className="input text-xs leading-relaxed"
+                          />
+                        ) : (
+                          <div className="text-sm leading-relaxed text-slate-800 dark:text-slate-100 whitespace-pre-wrap">
+                            {activeEmail}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="grid gap-1.5">
-                      <label className="text-xs font-semibold text-slate-900 dark:text-white">
-                        Email Body
-                      </label>
-                      <textarea
-                        rows={8}
-                        value={customEmail}
-                        onChange={(e) => setCustomEmail(e.target.value)}
-                        className="input font-mono text-xs leading-relaxed"
-                      />
-                    </div>
-
+                    {/* Email Action Buttons */}
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <a
                           href={gmailUrl}
                           target="_blank"
@@ -810,48 +1092,80 @@ export default function OutreachPage() {
                         </a>
                         <a
                           href={mailtoUrl}
-                          className="btn-outline text-xs"
+                          className="btn-outline min-h-10 text-xs"
                         >
-                          <span>Open Default Mail</span>
+                          <span>Default Mail</span>
                         </a>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(customEmail, 'email')}
-                        className="btn-outline text-xs"
-                      >
-                        {copiedKey === 'email' ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" />
-                            <span>Copy Body</span>
-                          </>
-                        )}
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(`${activeSubject}\n\n${activeEmail}`, 'full_email')}
+                          className="btn-outline min-h-10 text-xs"
+                        >
+                          {copiedKey === 'full_email' ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              <span>Copied Full Email</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              <span>Copy Full Email</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(activeEmail, 'email')}
+                          className="btn-primary min-h-10 px-4 text-xs font-semibold"
+                        >
+                          {copiedKey === 'email' ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-white" />
+                              <span>Copied Body</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              <span>Copy Body Only</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* Preset 4: Follow-up Email */}
+                {/* Tab 4: Follow-up Email */}
                 {activeTab === 'follow_up' && (
                   <div className="grid gap-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="font-semibold text-slate-900 dark:text-white">
-                        Day 4 Follow-Up Email
+                    <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                      <div className="border-b border-slate-100 p-3.5 dark:border-slate-800/80">
+                        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                          <span className="font-semibold text-slate-700 dark:text-slate-300">
+                            Re: {activeSubject}
+                          </span>
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            Send 3-5 days after initial note
+                          </span>
+                        </div>
                       </div>
-                      <span className="text-[11px] text-slate-500">Send 3-5 business days later</span>
+                      <div className="p-4">
+                        {isEditing ? (
+                          <textarea
+                            rows={6}
+                            value={customFollowUp}
+                            onChange={(e) => setCustomFollowUp(e.target.value)}
+                            className="input text-xs leading-relaxed"
+                          />
+                        ) : (
+                          <div className="text-sm leading-relaxed text-slate-800 dark:text-slate-100 whitespace-pre-wrap">
+                            {activeFollowUp}
+                          </div>
+                        )}
+                      </div>
                     </div>
-
-                    <textarea
-                      rows={6}
-                      value={customFollowUp}
-                      onChange={(e) => setCustomFollowUp(e.target.value)}
-                      className="input font-mono text-xs leading-relaxed"
-                    />
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <div className="flex gap-2">
@@ -867,13 +1181,13 @@ export default function OutreachPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => handleCopy(customFollowUp, 'follow_up')}
-                        className="btn-outline text-xs"
+                        onClick={() => handleCopy(activeFollowUp, 'follow_up')}
+                        className="btn-primary min-h-10 px-4 text-xs font-semibold"
                       >
                         {copiedKey === 'follow_up' ? (
                           <>
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
-                            <span>Copied</span>
+                            <Check className="h-3.5 w-3.5 text-white" />
+                            <span>Copied Follow-Up</span>
                           </>
                         ) : (
                           <>
