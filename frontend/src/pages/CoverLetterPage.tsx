@@ -323,17 +323,17 @@ export default function CoverLetterPage() {
     return (
       <div className="relative min-h-[calc(100vh-10rem)] flex items-center justify-center px-4 py-8">
         <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
-          <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-violet-100/35 blur-[120px]" />
+          <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-[#ff2d95]/15 blur-[120px]" />
           <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-brand-100/30 blur-[130px]" />
         </div>
 
         <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 dark:shadow-slate-950/60 backdrop-blur-xl">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 border border-violet-100 dark:border-violet-800/60 shadow-sm shadow-violet-500/10">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-pink-50 dark:bg-rose-950/60 text-[#ff2d95] dark:text-[#ff2d95] border border-pink-100 dark:border-pink-800/60 shadow-sm shadow-pink-500/10">
             <Mail className="h-7 w-7" aria-hidden="true" />
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 dark:bg-violet-950/60 border border-violet-200/60 dark:border-violet-800/60 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300 mb-3">
-            <Lock className="h-3 w-3 text-violet-500 dark:text-violet-400" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-pink-50 dark:bg-rose-950/60 border border-pink-200/60 dark:border-pink-800/60 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#ff2d95] dark:text-pink-300 mb-3">
+            <Lock className="h-3 w-3 text-[#ff2d95] dark:text-pink-400" aria-hidden="true" />
             AI Cover Letter Studio
           </span>
 
@@ -362,7 +362,7 @@ export default function CoverLetterPage() {
 
           <button
             type="button"
-            className="mt-6 w-full min-h-12 rounded-2xl bg-violet-600 hover:bg-violet-700 active:bg-violet-800 text-white font-bold text-sm shadow-md shadow-violet-500/20 hover:shadow-lg hover:shadow-violet-500/30 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+            className="mt-6 w-full min-h-12 rounded-2xl bg-[#ff2d95] hover:bg-pink-600 active:bg-pink-700 text-white font-bold text-sm shadow-md shadow-pink-500/20 hover:shadow-lg hover:shadow-pink-500/30 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
             onClick={() => signIn(location.pathname + location.search)}
           >
             <span>Continue to sign in</span>
@@ -382,7 +382,7 @@ export default function CoverLetterPage() {
     <div className="relative flex-1">
       {/* Background Glow */}
       <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
-        <div className="absolute top-[-10%] right-[-10%] h-[500px] w-[500px] rounded-full bg-violet-200/40 blur-[130px]" />
+        <div className="absolute top-[-10%] right-[-10%] h-[500px] w-[500px] rounded-full bg-[#ff2d95]/15 blur-[130px]" />
         <div className="absolute bottom-[-10%] left-[-10%] h-[600px] w-[600px] rounded-full bg-brand-200/40 blur-[140px]" />
       </div>
 
@@ -396,7 +396,7 @@ export default function CoverLetterPage() {
 
         {/* Header */}
         <header className="mb-8">
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest text-violet-600 dark:text-violet-400 uppercase mb-1.5">
+          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest text-[#ff2d95] dark:text-pink-400 uppercase mb-1.5">
             <Sparkles className="h-3.5 w-3.5" /> AI COVER LETTER STUDIO
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
@@ -409,20 +409,20 @@ export default function CoverLetterPage() {
 
         {/* Report Context Banner */}
         {(targetRole || targetCompany || reportId) && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200/80 dark:border-violet-900/60 bg-violet-50/80 dark:bg-violet-950/50 p-3.5 sm:px-5 backdrop-blur-md">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-pink-200/80 dark:border-pink-900/60 bg-pink-50/80 dark:bg-rose-950/40 p-3.5 sm:px-5 backdrop-blur-md">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-200 dark:bg-violet-900 text-violet-700 dark:text-violet-300 text-xs">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pink-100 dark:bg-rose-900 text-[#ff2d95] dark:text-pink-300 text-xs">
                 <Sparkles className="h-3.5 w-3.5" />
               </span>
               <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200">
                 Tailoring cover letter for{' '}
-                <strong className="font-semibold text-violet-900 dark:text-violet-300">
+                <strong className="font-semibold text-pink-900 dark:text-pink-300">
                   {targetRole || 'Target Role'}
                 </strong>
                 {targetCompany && (
                   <>
                     {' '}at{' '}
-                    <strong className="font-semibold text-violet-900 dark:text-violet-300">
+                    <strong className="font-semibold text-pink-900 dark:text-pink-300">
                       {targetCompany}
                     </strong>
                   </>
@@ -433,7 +433,7 @@ export default function CoverLetterPage() {
             {reportId && (
               <Link
                 to={`/report/${reportId}`}
-                className="text-xs font-bold text-violet-700 dark:text-violet-400 hover:text-violet-900 dark:hover:text-violet-300 transition-colors"
+                className="text-xs font-bold text-[#ff2d95] dark:text-pink-400 hover:text-pink-900 dark:hover:text-pink-300 transition-colors"
               >
                 Back to report →
               </Link>
@@ -724,7 +724,7 @@ export default function CoverLetterPage() {
                 <button
                   type="submit"
                   disabled={!isReadyToGenerate || generating}
-                  className="mt-5 w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 px-6 py-3 font-bold text-white shadow-lg shadow-violet-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-violet-500/40 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+                  className="mt-5 w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#ff2d95] via-pink-600 to-[#ff2d95] px-6 py-3 font-bold text-white shadow-lg shadow-pink-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-pink-500/40 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
                 >
                   {generating ? (
                     <>
