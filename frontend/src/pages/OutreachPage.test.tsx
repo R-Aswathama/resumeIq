@@ -132,12 +132,12 @@ describe('OutreachPage', () => {
     expect(screen.getByText(/chars/i)).toBeInTheDocument()
 
     // Test real-time personalization
-    const recipientNameInput = screen.getByPlaceholderText(/Recruiter Name \(e\.g\. Maneet\)/i)
-    fireEvent.change(recipientNameInput, { target: { value: 'Maneet' } })
+    const recipientNameInput = screen.getByPlaceholderText(/Recruiter Name \(e\.g\. name\)/i)
+    fireEvent.change(recipientNameInput, { target: { value: 'name' } })
 
-    // Preview should now show Maneet instead of [Name]
-    expect(screen.getByText(/Hi Maneet,/i)).toBeInTheDocument()
-    expect(screen.getByText(/To: Maneet/i)).toBeInTheDocument()
+    // Preview should now show name instead of [Name]
+    expect(screen.getByText(/Hi name,/i)).toBeInTheDocument()
+    expect(screen.getByText(/To: name/i)).toBeInTheDocument()
 
     // Switch to Cold Email tab
     fireEvent.click(screen.getByRole('button', { name: /Cold Email/i }))

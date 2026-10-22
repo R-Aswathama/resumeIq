@@ -805,7 +805,7 @@ export default function OutreachPage() {
                         type="text"
                         value={recruiterName}
                         onChange={(e) => setRecruiterName(e.target.value)}
-                        placeholder="e.g. Maneet"
+                        placeholder="e.g. name"
                         className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
                       />
                     </div>
@@ -818,7 +818,7 @@ export default function OutreachPage() {
                         type="email"
                         value={recruiterEmail}
                         onChange={(e) => setRecruiterEmail(e.target.value)}
-                        placeholder="e.g. maneet@acme.com"
+                        placeholder="e.g. name@acme.com"
                         className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
                       />
                     </div>
@@ -961,7 +961,7 @@ export default function OutreachPage() {
                       <div className="flex flex-1 flex-wrap items-center gap-2 sm:justify-end">
                         <input
                           type="text"
-                          placeholder="Recruiter Name (e.g. Maneet)"
+                          placeholder="Recruiter Name (e.g. name)"
                           value={recruiterName}
                           onChange={(e) => setRecruiterName(e.target.value)}
                           className="h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none w-full sm:w-44"
