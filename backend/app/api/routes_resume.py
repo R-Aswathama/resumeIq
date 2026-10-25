@@ -245,9 +245,14 @@ def create_standalone_resume(
     db: Session = Depends(get_db),
 ) -> ResumeEditorDocument:
     require_csrf(request, context)
-    structured_resume = StructuredResume(
-        contact=ResumeContact(full_name=payload.full_name)
-    )
+    if payload.document:
+        structured_resume = payload.document
+        if payload.full_name and not structured_resume.contact.full_name:
+            structured_resume.contact.full_name = payload.full_name
+    else:
+        structured_resume = StructuredResume(
+            contact=ResumeContact(full_name=payload.full_name or "Candidate Name")
+        )
     defaults = new_resume_document_defaults(
         structured_resume,
         flexible_enabled=settings.flexible_resume_builder_enabled,

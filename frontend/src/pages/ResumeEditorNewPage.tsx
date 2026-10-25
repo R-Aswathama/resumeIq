@@ -1,26 +1,71 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowLeft, FileText, Upload } from 'lucide-react'
+import {
+  AlertCircle,
+  AlignLeft,
+  ArrowLeft,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Globe,
+  Loader2,
+  Sparkles,
+  Upload,
+} from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { createManualResume, importManualResume } from '../api/client'
+import {
+  createManualResume,
+  generateResumeFromVault,
+  getCareerVault,
+  importManualResume,
+} from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 
-type StartMethod = 'upload' | 'scratch'
+type StartMethod = 'vault' | 'upload' | 'scratch'
+type JobInputMode = 'url' | 'text'
 
 export default function ResumeEditorNewPage() {
   const { user, status, loading, signIn } = useAuth()
   const navigate = useNavigate()
-  const [method, setMethod] = useState<StartMethod | null>(null)
+  const [method, setMethod] = useState<StartMethod | null>('vault')
   const [fullName, setFullName] = useState('')
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Vault generation state
+  const [jobMode, setJobMode] = useState<JobInputMode>('url')
+  const [jobUrl, setJobUrl] = useState('')
+  const [jobDescription, setJobDescription] = useState('')
+  const [targetRole, setTargetRole] = useState('')
+  const [vaultText, setVaultText] = useState('')
+  const [vaultLoaded, setVaultLoaded] = useState(false)
+  const [vaultWordCount, setVaultWordCount] = useState(0)
+  const [showCustomVault, setShowCustomVault] = useState(false)
+  const [customVaultText, setCustomVaultText] = useState('')
+  const [synthesisStage, setSynthesisStage] = useState<string | null>(null)
+
   useEffect(() => {
     if (!user || fullName) return
     setFullName(user.display_name?.trim() || '')
   }, [fullName, user])
+
+  useEffect(() => {
+    if (user && !vaultLoaded) {
+      getCareerVault()
+        .then((data) => {
+          const content = (data.raw_content || '').trim()
+          setVaultText(content)
+          const words = content ? content.split(/\s+/).filter(Boolean).length : 0
+          setVaultWordCount(words)
+          setVaultLoaded(true)
+        })
+        .catch(() => {
+          setVaultLoaded(true)
+        })
+    }
+  }, [user, vaultLoaded])
 
   if (loading) {
     return <div className="grid place-items-center py-24 text-slate-500 dark:text-slate-400">Checking your account...</div>
@@ -64,6 +109,75 @@ export default function ResumeEditorNewPage() {
     }
   }
 
+  async function handleVaultGenerate(event: React.FormEvent) {
+    event.preventDefault()
+    if (working) return
+
+    const effectiveVault = showCustomVault && customVaultText.trim() ? customVaultText.trim() : vaultText.trim()
+    if (!effectiveVault) {
+      setError('Your Career Vault is empty. Add your achievements or paste your career notes below.')
+      return
+    }
+
+    if (jobMode === 'url' && !jobUrl.trim()) {
+      setError('Please provide a valid job posting URL.')
+      return
+    }
+
+    if (jobMode === 'text' && !jobDescription.trim()) {
+      setError('Please paste the target job description.')
+      return
+    }
+
+    setWorking(true)
+    setError(null)
+    setSynthesisStage('Reading target job requirements...')
+
+    try {
+      if (jobMode === 'url') {
+        setSynthesisStage('Extracting job details from link...')
+      }
+
+      setSynthesisStage('Matching achievements from your Career Vault...')
+      const response = await generateResumeFromVault({
+        target_role: targetRole.trim() || null,
+        job_description: jobMode === 'text' ? jobDescription.trim() : null,
+        job_url: jobMode === 'url' ? jobUrl.trim() : null,
+        vault_text: showCustomVault && customVaultText.trim() ? customVaultText.trim() : null,
+      })
+
+      setSynthesisStage('Saving your tailored resume draft...')
+      const created = await createManualResume(undefined, response.resume)
+      if (!created.resume_id) {
+        throw new Error('Could not initialize the new resume draft.')
+      }
+
+      try {
+        sessionStorage.setItem(
+          `resumeEditor_vaultGeneration_${created.resume_id}`,
+          JSON.stringify({
+            missing_fields: response.missing_fields,
+            matched_competencies: response.matched_competencies,
+            vault_bullets_used: response.vault_bullets_used,
+          })
+        )
+      } catch {}
+
+      navigate(`/resume/${created.resume_id}`, {
+        state: {
+          vaultGenerated: true,
+          missing_fields: response.missing_fields,
+          matched_competencies: response.matched_competencies,
+          vault_bullets_used: response.vault_bullets_used,
+        },
+      })
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not synthesize resume from Career Vault.')
+      setWorking(false)
+      setSynthesisStage(null)
+    }
+  }
+
   function chooseMethod(nextMethod: StartMethod) {
     setMethod(nextMethod)
     setError(null)
@@ -83,13 +197,13 @@ export default function ResumeEditorNewPage() {
 
   return (
     <div className="relative flex-1 flex flex-col justify-center overflow-hidden -mx-4 sm:-mx-6 px-4 sm:px-6">
-      {/* Premium Background Elements */}
+      {/* Background Glow */}
       <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
         <div className="absolute top-[-10%] left-[-10%] h-[500px] w-[500px] rounded-full bg-brand-400/15 blur-[120px] dark:bg-brand-500/10" />
         <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-[#ff2d95]/10 blur-[140px] dark:bg-[#ff2d95]/10" />
       </div>
 
-      <section className="relative z-10 mx-auto w-full max-w-4xl py-4">
+      <section className="relative z-10 mx-auto w-full max-w-5xl py-4">
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
@@ -106,10 +220,10 @@ export default function ResumeEditorNewPage() {
           transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
           className="mt-2 mb-6"
         >
-          <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-1.5 dark:text-brand-400">START FRESH</div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">Create a new resume</h1>
+          <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-1.5 dark:text-brand-400">CREATE RESUME</div>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">Choose how to start</h1>
           <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
-            Import an existing PDF or start from scratch. Sign in to save your progress automatically.
+            Synthesize directly from your Career Vault, upload an existing PDF, or start from scratch.
           </p>
         </motion.header>
 
@@ -117,41 +231,275 @@ export default function ResumeEditorNewPage() {
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="grid gap-5 sm:grid-cols-2" role="group" aria-label="Resume starting method"
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label="Resume starting method"
         >
+          {/* Card 1: Generate from Career Vault */}
+          <button
+            type="button"
+            aria-pressed={method === 'vault'}
+            onClick={() => chooseMethod('vault')}
+            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+          >
+            <div className="flex items-center justify-between">
+              <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'vault' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
+                <Sparkles className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <span className="rounded-full bg-gradient-to-r from-brand-600 to-sky-600 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase shadow-sm">
+                1-Click Tailored
+              </span>
+            </div>
+            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Generate from Career Vault</span>
+            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">Auto-tailor a complete resume from your vault notes matched to any target job description or link.</span>
+          </button>
+
+          {/* Card 2: Upload existing */}
           <button
             type="button"
             aria-pressed={method === 'upload'}
             onClick={() => chooseMethod('upload')}
-            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
           >
             <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'upload' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
               <Upload className="h-5 w-5" aria-hidden="true" />
             </div>
             <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Use an existing resume</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">Upload a file, then review and update the information before saving.</span>
+            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">Upload a PDF or DOCX file, then review and update the information before saving.</span>
           </button>
 
+          {/* Card 3: Scratch */}
           <button
             type="button"
             aria-pressed={method === 'scratch'}
             onClick={() => chooseMethod('scratch')}
-            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
           >
             <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'scratch' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
               <FileText className="h-5 w-5" aria-hidden="true" />
             </div>
             <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Start from scratch</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">Enter your details and experience one section at a time.</span>
+            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">Enter your details, work history, and skills one section at a time.</span>
           </button>
         </motion.div>
 
+        {/* Method 1: Vault Generator Form */}
+        {method === 'vault' && (
+          <motion.form 
+            initial={{ opacity: 0, height: 0, scale: 0.98 }}
+            animate={{ opacity: 1, height: 'auto', scale: 1 }}
+            transition={{ duration: 0.4 }}
+            className="mt-5 overflow-hidden rounded-3xl border border-white/60 bg-white/70 p-5 sm:p-6 backdrop-blur-xl shadow-lg shadow-slate-200/50 dark:border-slate-800 dark:bg-slate-900/80 dark:shadow-none" 
+            onSubmit={handleVaultGenerate}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/70 pb-4 dark:border-slate-800">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-brand-600 dark:text-brand-400" />
+                  Synthesize Tailored Resume from Career Vault
+                </h2>
+                <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
+                  We match verified achievements from your Career Vault directly to the target role requirements.
+                </p>
+              </div>
+
+              {/* Career Vault Quick Status */}
+              <div className="shrink-0">
+                {vaultWordCount > 0 ? (
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>{vaultWordCount.toLocaleString()} words in Vault</span>
+                  </div>
+                ) : (
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                    <AlertCircle className="h-3.5 w-3.5" />
+                    <span>Career Vault is empty</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Target Role Field */}
+            <div className="mt-5">
+              <label htmlFor="target-role-input" className="block text-[13px] font-semibold text-slate-700 dark:text-slate-200">
+                Target role or title <span className="text-slate-400 font-normal">(optional)</span>
+              </label>
+              <input
+                id="target-role-input"
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white/80 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
+                value={targetRole}
+                onChange={(e) => setTargetRole(e.target.value)}
+                placeholder="E.g. Senior Backend Engineer / Staff Architect"
+                disabled={working}
+              />
+            </div>
+
+            {/* Target Job Input Mode Switcher */}
+            <div className="mt-5">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200">
+                  Target job requirements
+                </span>
+                <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setJobMode('url')}
+                    className={`flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                      jobMode === 'url'
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                    }`}
+                  >
+                    <Globe className="h-3.5 w-3.5" />
+                    Job Link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setJobMode('text')}
+                    className={`flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                      jobMode === 'text'
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                    }`}
+                  >
+                    <AlignLeft className="h-3.5 w-3.5" />
+                    Paste Text
+                  </button>
+                </div>
+              </div>
+
+              {jobMode === 'url' ? (
+                <div>
+                  <input
+                    type="url"
+                    id="job-url-input"
+                    className="w-full rounded-xl border border-slate-200 bg-white/80 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
+                    value={jobUrl}
+                    onChange={(e) => setJobUrl(e.target.value)}
+                    placeholder="https://jobs.lever.co/... or https://boards.greenhouse.io/..."
+                    required={jobMode === 'url'}
+                    disabled={working}
+                  />
+                  <p className="mt-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Paste any direct job link from LinkedIn, Greenhouse, Lever, Workday, or corporate careers pages.
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <textarea
+                    id="job-description-input"
+                    rows={6}
+                    className="w-full rounded-xl border border-slate-200 bg-white/80 p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
+                    value={jobDescription}
+                    onChange={(e) => setJobDescription(e.target.value)}
+                    placeholder="Paste the target job requirements, responsibilities, and qualifications..."
+                    required={jobMode === 'text'}
+                    disabled={working}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Career Vault Source Customization / Notice */}
+            <div className="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="text-xs text-slate-600 dark:text-slate-300">
+                  {vaultWordCount > 0 ? (
+                    <span>
+                      Using your saved Career Vault notes as grounding source.{' '}
+                      <Link to="/vault" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-600 hover:underline dark:text-brand-400 inline-flex items-center gap-1">
+                        View Vault <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    </span>
+                  ) : (
+                    <span className="text-amber-700 dark:text-amber-300 font-medium">
+                      Your Career Vault is empty. Paste your career notes below or visit your{' '}
+                      <Link to="/vault" target="_blank" rel="noopener noreferrer" className="underline font-semibold">
+                        Career Vault
+                      </Link>.
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!showCustomVault && !customVaultText) {
+                      setCustomVaultText(vaultText)
+                    }
+                    setShowCustomVault(!showCustomVault)
+                  }}
+                  className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 self-start sm:self-auto"
+                >
+                  {showCustomVault ? 'Use Default Vault' : vaultWordCount > 0 ? 'Tweak notes for this job' : 'Paste notes directly'}
+                </button>
+              </div>
+
+              {showCustomVault && (
+                <div className="mt-3">
+                  <label htmlFor="custom-vault-notes" className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                    Custom career notes for this generation:
+                  </label>
+                  <textarea
+                    id="custom-vault-notes"
+                    rows={5}
+                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    value={customVaultText}
+                    onChange={(e) => setCustomVaultText(e.target.value)}
+                    placeholder="Candidate: Jane Doe&#10;Acme Corp (2021-2024) - Senior Engineer&#10;- Scaled microservices handling 25M daily requests&#10;- Cut p99 latency by 45% using Redis caching"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    Notes entered here will only be used for this resume without modifying your permanent Career Vault.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {error && (
+              <div className="mt-4 flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300" role="alert">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* Generation Progress Indicator */}
+            {working && synthesisStage && (
+              <div className="mt-4 flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50/70 p-3.5 dark:border-brand-900/60 dark:bg-brand-950/50">
+                <Loader2 className="h-4 w-4 animate-spin text-brand-600 dark:text-brand-400 shrink-0" />
+                <span className="text-xs font-semibold text-brand-800 dark:text-brand-300 animate-pulse">
+                  {synthesisStage}
+                </span>
+              </div>
+            )}
+
+            {/* Submit Button */}
+            <div className="mt-5 flex items-center justify-end">
+              <button
+                type="submit"
+                disabled={working || (jobMode === 'url' && !jobUrl.trim()) || (jobMode === 'text' && !jobDescription.trim())}
+                className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+              >
+                {working ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Synthesizing resume...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" />
+                    <span>Generate Tailored Resume</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </motion.form>
+        )}
+
+        {/* Method 2: Upload Form */}
         {method === 'upload' && (
           <motion.form 
             initial={{ opacity: 0, height: 0, scale: 0.95 }}
             animate={{ opacity: 1, height: 'auto', scale: 1 }}
             transition={{ duration: 0.4 }}
-            className="mt-4 overflow-hidden rounded-3xl border border-white/60 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-lg shadow-slate-200/50 dark:border-slate-800 dark:bg-slate-900/80 dark:shadow-none" 
+            className="mt-5 overflow-hidden rounded-3xl border border-white/60 bg-white/60 p-5 sm:p-6 backdrop-blur-xl shadow-lg shadow-slate-200/50 dark:border-slate-800 dark:bg-slate-900/80 dark:shadow-none" 
             onSubmit={(event) => {
               event.preventDefault()
               if (sourceFile) void openCreatedResume(() => importManualResume(sourceFile))
@@ -177,12 +525,13 @@ export default function ResumeEditorNewPage() {
           </motion.form>
         )}
 
+        {/* Method 3: Scratch Form */}
         {method === 'scratch' && (
           <motion.form 
             initial={{ opacity: 0, height: 0, scale: 0.95 }}
             animate={{ opacity: 1, height: 'auto', scale: 1 }}
             transition={{ duration: 0.4 }}
-            className="mt-4 overflow-hidden rounded-3xl border border-white/60 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-lg shadow-slate-200/50 dark:border-slate-800 dark:bg-slate-900/80 dark:shadow-none" 
+            className="mt-5 overflow-hidden rounded-3xl border border-white/60 bg-white/60 p-5 sm:p-6 backdrop-blur-xl shadow-lg shadow-slate-200/50 dark:border-slate-800 dark:bg-slate-900/80 dark:shadow-none" 
             onSubmit={(event) => {
               event.preventDefault()
               const candidateName = fullName.trim()

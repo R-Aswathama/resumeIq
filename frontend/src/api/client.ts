@@ -293,9 +293,15 @@ export async function renameManualResume(resumeId: string, displayName: string):
   }
 }
 
-export async function createManualResume(fullName: string): Promise<ResumeEditorDocument> {
+export async function createManualResume(
+  fullName?: string,
+  document?: StructuredResume,
+): Promise<ResumeEditorDocument> {
   try {
-    const { data } = await api.post<ResumeEditorDocument>('/resumes', { full_name: fullName })
+    const payload: { full_name?: string; document?: StructuredResume } = {}
+    if (fullName) payload.full_name = fullName
+    if (document) payload.document = document
+    const { data } = await api.post<ResumeEditorDocument>('/resumes', payload)
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Could not create a blank resume.'))

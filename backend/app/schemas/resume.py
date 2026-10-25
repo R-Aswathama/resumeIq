@@ -390,15 +390,16 @@ class ResumeEditorDocument(StrictResumeModel):
 
 
 class ManualResumeCreateRequest(StrictResumeModel):
-    full_name: ShortText
+    full_name: ShortText | None = None
+    document: StructuredResume | None = None
 
-    @field_validator("full_name")
-    @classmethod
-    def normalize_full_name(cls, value: str) -> str:
-        value = " ".join(value.split())
-        if not value:
+    @model_validator(mode="after")
+    def validate_name_or_document(self) -> ManualResumeCreateRequest:
+        if not self.document and not (self.full_name and self.full_name.strip()):
             raise ValueError("full_name cannot be blank")
-        return value
+        if self.full_name:
+            self.full_name = " ".join(self.full_name.split())
+        return self
 
 
 class GuestResumeDocument(StrictResumeModel):
