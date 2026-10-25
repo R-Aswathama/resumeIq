@@ -253,4 +253,49 @@ describe('ResumeEditorNewPage', () => {
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
+
+  it('shows tactile click confirmation, aria-busy, and progress fill bar during synthesis', async () => {
+    let resolveGen: (value: any) => void = () => {}
+    mocks.generateResumeFromVault.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveGen = resolve
+        })
+    )
+
+    renderPage()
+    await waitFor(() => expect(mocks.getCareerVault).toHaveBeenCalled())
+
+    const urlInput = screen.getByPlaceholderText(/https:\/\/jobs\.lever\.co/)
+    fireEvent.change(urlInput, { target: { value: 'https://jobs.lever.co/example/staff-sre' } })
+
+    const generateBtn = screen.getByRole('button', { name: /Generate Tailored Resume/ })
+    fireEvent.click(generateBtn)
+
+    // Button should now be aria-busy with cursor-wait and loading indicator
+    expect(generateBtn).toHaveAttribute('aria-busy', 'true')
+    expect(generateBtn).toBeDisabled()
+    expect(await screen.findByRole('progressbar', { name: 'Resume synthesis progress' })).toBeInTheDocument()
+    expect(screen.getAllByText(/Matching achievements from your Career Vault/).length).toBeGreaterThanOrEqual(1)
+
+    // Resolve synthesis
+    resolveGen({
+      resume: {
+        schema_version: '1',
+        contact: { full_name: 'Jane Candidate', links: [] },
+        experience: [],
+        education: [],
+        skills: [],
+        projects: [],
+        achievements: [],
+        section_order: [],
+      },
+      missing_fields: [],
+      matched_competencies: [],
+      vault_bullets_used: 1,
+    })
+
+    mocks.createManualResume.mockResolvedValue({ resume_id: 'vault-resume-999' })
+    expect(await screen.findByText('Resume editor')).toBeInTheDocument()
+  })
 })

@@ -1400,17 +1400,29 @@ export default function ResumeEditorPage() {
                 type="button"
                 onClick={() => void handleSyncToVault()}
                 disabled={vaultSyncing}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm shadow-brand-500/30 transition-all hover:bg-brand-700 disabled:opacity-50"
+                aria-busy={vaultSyncing}
+                className={`group relative inline-flex items-center gap-1.5 overflow-hidden rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm shadow-brand-500/30 transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 ${
+                  vaultSyncing
+                    ? 'cursor-wait opacity-90'
+                    : 'hover:bg-brand-700 active:scale-[0.98]'
+                }`}
               >
                 {vaultSyncing ? (
                   <>
-                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                    <span>Syncing...</span>
+                    <span className="absolute inset-0 bg-white/20 animate-pulse pointer-events-none" aria-hidden="true" />
+                    <span className="absolute bottom-0 left-0 h-0.5 w-full bg-white/30 overflow-hidden" aria-hidden="true">
+                      <span className="block h-full w-full bg-white animate-pulse" />
+                    </span>
+                    <LoaderCircle className="relative z-10 h-3.5 w-3.5 animate-spin" />
+                    <span className="relative z-10">Saving to Career Vault...</span>
                   </>
                 ) : (
                   <>
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>Save updates to Career Vault</span>
+                    <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)] pointer-events-none">
+                      <div className="relative h-full w-6 bg-white/20" />
+                    </div>
+                    <Sparkles className="relative z-10 h-3.5 w-3.5" />
+                    <span className="relative z-10">Save updates to Career Vault</span>
                   </>
                 )}
               </button>
@@ -2043,10 +2055,13 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
               <button
                 type="button"
                 onClick={() => signIn('/resume-editor/new')}
-                className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2"
+                className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2"
               >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Sign in to access Career Vault</span>
+                <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)] pointer-events-none">
+                  <div className="relative h-full w-8 bg-white/25" />
+                </div>
+                <Sparkles className="relative z-10 h-4 w-4" aria-hidden="true" />
+                <span className="relative z-10">Sign in to access Career Vault</span>
               </button>
             </div>
           </motion.div>
@@ -2074,8 +2089,35 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
             </label>
             <p id="guest-resume-import-help" className="mt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">PDF, DOCX, TXT, or MD. Maximum 10 MB. <span className="text-brand-600 dark:text-brand-400">Nothing is saved unless you sign in.</span></p>
             {startError && <p className="mt-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300" role="alert">{startError}</p>}
-            <button type="submit" className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 mt-4" disabled={!sourceFile || working}>
-              {working ? 'Importing...' : 'Import and continue'}
+            <button
+              type="submit"
+              disabled={!sourceFile || working}
+              aria-busy={working}
+              className={`group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 mt-4 ${
+                working
+                  ? 'cursor-wait opacity-90'
+                  : !sourceFile
+                  ? 'cursor-not-allowed opacity-50'
+                  : 'hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 active:scale-[0.98]'
+              }`}
+            >
+              {working ? (
+                <>
+                  <span className="absolute inset-0 bg-white/20 animate-pulse pointer-events-none" aria-hidden="true" />
+                  <span className="absolute bottom-0 left-0 h-1 w-full bg-black/10 dark:bg-white/10 overflow-hidden" aria-hidden="true">
+                    <span className="block h-full w-full bg-white/90 animate-pulse" />
+                  </span>
+                  <LoaderCircle className="relative z-10 h-4 w-4 animate-spin" />
+                  <span className="relative z-10">Importing resume...</span>
+                </>
+              ) : (
+                <>
+                  <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)] pointer-events-none">
+                    <div className="relative h-full w-8 bg-white/25" />
+                  </div>
+                  <span className="relative z-10">Import and continue</span>
+                </>
+              )}
             </button>
           </motion.form>
         )}
@@ -2103,8 +2145,35 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
               />
             </label>
             {startError && <p className="mt-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300" role="alert">{startError}</p>}
-            <button type="submit" className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 mt-4" disabled={!fullName.trim() || working}>
-              {working ? 'Creating resume...' : 'Create resume and continue'}
+            <button
+              type="submit"
+              disabled={!fullName.trim() || working}
+              aria-busy={working}
+              className={`group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 mt-4 ${
+                working
+                  ? 'cursor-wait opacity-90'
+                  : !fullName.trim()
+                  ? 'cursor-not-allowed opacity-50'
+                  : 'hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 active:scale-[0.98]'
+              }`}
+            >
+              {working ? (
+                <>
+                  <span className="absolute inset-0 bg-white/20 animate-pulse pointer-events-none" aria-hidden="true" />
+                  <span className="absolute bottom-0 left-0 h-1 w-full bg-black/10 dark:bg-white/10 overflow-hidden" aria-hidden="true">
+                    <span className="block h-full w-full bg-white/90 animate-pulse" />
+                  </span>
+                  <LoaderCircle className="relative z-10 h-4 w-4 animate-spin" />
+                  <span className="relative z-10">Creating resume...</span>
+                </>
+              ) : (
+                <>
+                  <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)] pointer-events-none">
+                    <div className="relative h-full w-8 bg-white/25" />
+                  </div>
+                  <span className="relative z-10">Create resume and continue</span>
+                </>
+              )}
             </button>
           </motion.form>
         )}

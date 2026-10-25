@@ -435,15 +435,19 @@ export default function CareerVaultModal({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={importing || loading}
+              aria-busy={importing}
               title="Import document into Career Vault (PDF, DOCX, TXT, MD)"
-              className="px-2.5 py-1.5 rounded-lg border border-border-theme bg-surface-subtle text-xs font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary transition flex items-center gap-1.5 disabled:opacity-40"
+              className="group relative overflow-hidden px-2.5 py-1.5 rounded-lg border border-border-theme bg-surface-subtle text-xs font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary active:scale-[0.98] transition flex items-center gap-1.5 disabled:cursor-wait disabled:opacity-50"
             >
-              {importing ? (
-                <LoaderCircle className="h-4 w-4 animate-spin text-brand-500" />
-              ) : (
-                <FileUp className="h-4 w-4 text-brand-500" />
+              {importing && (
+                <span className="absolute inset-0 bg-brand-500/10 animate-pulse pointer-events-none" aria-hidden="true" />
               )}
-              <span className="hidden md:inline">Import</span>
+              {importing ? (
+                <LoaderCircle className="relative z-10 h-4 w-4 animate-spin text-brand-500" />
+              ) : (
+                <FileUp className="relative z-10 h-4 w-4 text-brand-500" />
+              )}
+              <span className="relative z-10 hidden md:inline">Import</span>
             </button>
 
             {/* AI Polish Button */}
@@ -451,15 +455,19 @@ export default function CareerVaultModal({
               type="button"
               onClick={handlePolish}
               disabled={polishing || loading || !content.trim()}
+              aria-busy={polishing}
               title="Strip code snippets, logs, and polish notes with AI"
-              className="px-2.5 py-1.5 rounded-lg border border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 text-xs font-semibold transition flex items-center gap-1.5 disabled:opacity-40"
+              className="group relative overflow-hidden px-2.5 py-1.5 rounded-lg border border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 active:scale-[0.98] text-xs font-semibold transition flex items-center gap-1.5 disabled:cursor-wait disabled:opacity-40"
             >
-              {polishing ? (
-                <LoaderCircle className="h-4 w-4 animate-spin text-purple-500" />
-              ) : (
-                <Wand2 className="h-4 w-4 text-purple-500" />
+              {polishing && (
+                <span className="absolute inset-0 bg-purple-500/15 animate-pulse pointer-events-none" aria-hidden="true" />
               )}
-              <span className="hidden sm:inline">Polish with AI</span>
+              {polishing ? (
+                <LoaderCircle className="relative z-10 h-4 w-4 animate-spin text-purple-500" />
+              ) : (
+                <Wand2 className="relative z-10 h-4 w-4 text-purple-500" />
+              )}
+              <span className="relative z-10 hidden sm:inline">{polishing ? 'Polishing...' : 'Polish with AI'}</span>
             </button>
 
             {/* Outline Toggle */}
@@ -913,17 +921,32 @@ Example notes:
               type="button"
               onClick={handleSave}
               disabled={saving || loading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-brand-500/30 bg-surface px-4 py-2 text-sm font-semibold text-brand-600 dark:text-brand-400 hover:bg-brand-500/10 transition disabled:opacity-50"
+              aria-busy={saving}
+              className={`group relative inline-flex items-center gap-1.5 overflow-hidden rounded-xl border border-brand-500/30 bg-surface px-4 py-2 text-sm font-semibold text-brand-600 dark:text-brand-400 transition focus:outline-none focus:ring-2 focus:ring-brand-500 ${
+                saving
+                  ? 'cursor-wait opacity-90'
+                  : loading
+                  ? 'cursor-not-allowed opacity-50'
+                  : 'hover:bg-brand-500/10 active:scale-[0.98]'
+              }`}
             >
+              {saving && (
+                <>
+                  <span className="absolute inset-0 bg-brand-500/10 animate-pulse pointer-events-none" aria-hidden="true" />
+                  <span className="absolute bottom-0 left-0 h-0.5 w-full bg-brand-500/20 overflow-hidden" aria-hidden="true">
+                    <span className="block h-full w-full bg-brand-500 animate-pulse" />
+                  </span>
+                </>
+              )}
               {saving ? (
                 <>
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
-                  <span>Saving...</span>
+                  <LoaderCircle className="relative z-10 h-4 w-4 animate-spin" />
+                  <span className="relative z-10">Saving...</span>
                 </>
               ) : (
                 <>
-                  <Save className="h-4 w-4" />
-                  <span>Save Vault</span>
+                  <Save className="relative z-10 h-4 w-4" />
+                  <span className="relative z-10">Save Vault</span>
                 </>
               )}
             </button>
@@ -933,10 +956,33 @@ Example notes:
                 type="button"
                 onClick={handleSaveAndUpgrade}
                 disabled={saving || loading || !content.trim()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 hover:from-brand-500 hover:to-sky-500 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:shadow transition disabled:opacity-50"
+                aria-busy={saving}
+                className={`group relative inline-flex items-center gap-1.5 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2 text-sm font-semibold text-white shadow-sm transition focus:outline-none focus:ring-2 focus:ring-brand-500 ${
+                  saving
+                    ? 'cursor-wait opacity-90'
+                    : saving || loading || !content.trim()
+                    ? 'cursor-not-allowed opacity-50'
+                    : 'hover:from-brand-500 hover:to-sky-500 hover:shadow active:scale-[0.98]'
+                }`}
               >
-                <Sparkles className="h-4 w-4 text-amber-300" />
-                <span>Upgrade Resume with Vault</span>
+                {saving ? (
+                  <>
+                    <span className="absolute inset-0 bg-white/20 animate-pulse pointer-events-none" aria-hidden="true" />
+                    <span className="absolute bottom-0 left-0 h-0.5 w-full bg-white/30 overflow-hidden" aria-hidden="true">
+                      <span className="block h-full w-full bg-white animate-pulse" />
+                    </span>
+                    <LoaderCircle className="relative z-10 h-4 w-4 animate-spin" />
+                    <span className="relative z-10">Saving & Upgrading...</span>
+                  </>
+                ) : (
+                  <>
+                    <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)] pointer-events-none">
+                      <div className="relative h-full w-6 bg-white/20" />
+                    </div>
+                    <Sparkles className="relative z-10 h-4 w-4 text-amber-300" />
+                    <span className="relative z-10">Upgrade Resume with Vault</span>
+                  </>
+                )}
               </button>
             )}
           </div>

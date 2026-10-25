@@ -293,11 +293,19 @@ export default function VaultUpgradeModal({
                       <button
                         type="button"
                         disabled={loading}
+                        aria-busy={loading}
                         onClick={() => runUpgrade(customRole, customJd)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand-600 text-white font-semibold text-xs shadow-sm hover:bg-brand-700 disabled:opacity-50 transition"
+                        className={`group relative overflow-hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand-600 text-white font-semibold text-xs shadow-sm transition ${
+                          loading
+                            ? 'cursor-wait opacity-90'
+                            : 'hover:bg-brand-700 active:scale-[0.98]'
+                        }`}
                       >
-                        <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                        <span>Re-mine Vault for this Job</span>
+                        {loading && (
+                          <span className="absolute inset-0 bg-white/20 animate-pulse pointer-events-none" aria-hidden="true" />
+                        )}
+                        <RefreshCw className={`relative z-10 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        <span className="relative z-10">{loading ? 'Re-mining Vault...' : 'Re-mine Vault for this Job'}</span>
                       </button>
                     </div>
                   </div>
