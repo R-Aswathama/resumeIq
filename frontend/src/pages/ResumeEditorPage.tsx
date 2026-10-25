@@ -11,6 +11,7 @@ import {
   downloadResumePdf,
   downloadManualResumePdf,
   generateCoverLetter,
+  getCareerVault,
   getManualResume,
   getManualResumes,
   getManualResumeJobGuidance,
@@ -25,6 +26,7 @@ import {
   saveCoverLetter,
   saveManualResume,
   saveResumeDocument,
+  updateCareerVault,
   upgradeResumeToFlexible,
   uploadResumeSource,
 } from '../api/client'
@@ -190,6 +192,114 @@ export default function ResumeEditorPage() {
   const [careerVaultOpen, setCareerVaultOpen] = useState(false)
   const [vaultUpgradeOpen, setVaultUpgradeOpen] = useState(false)
   const [vaultBannerNotice, setVaultBannerNotice] = useState<string | null>(null)
+  const [vaultGenInfo, setVaultGenInfo] = useState<{
+    missing_fields: string[]
+    matched_competencies: string[]
+    vault_bullets_used: number
+  } | null>(() => {
+    if (location.state && (location.state as any).vaultGenerated) {
+      const s = location.state as any
+      return {
+        missing_fields: s.missing_fields || [],
+        matched_competencies: s.matched_competencies || [],
+        vault_bullets_used: s.vault_bullets_used || 0,
+      }
+    }
+    return null
+  })
+  const [vaultSyncing, setVaultSyncing] = useState(false)
+  const [vaultSyncSuccess, setVaultSyncSuccess] = useState(false)
+
+  useEffect(() => {
+    if (!id) return
+    try {
+      const stored = sessionStorage.getItem(`resumeEditor_vaultGeneration_${id}`)
+      if (stored) {
+        setVaultGenInfo(JSON.parse(stored))
+      }
+    } catch {}
+  }, [id])
+
+  async function handleSyncToVault() {
+    if (!draft || vaultSyncing) return
+    setVaultSyncing(true)
+    try {
+      const vault = await getCareerVault()
+      const currentContent = vault.raw_content || ''
+
+      const contact = draft.contact
+      const newItems: string[] = []
+
+      if (contact.full_name && !currentContent.includes(contact.full_name)) {
+        newItems.push(`Candidate: ${contact.full_name}`)
+      }
+      if (contact.email && !currentContent.includes(contact.email)) {
+        newItems.push(`Email: ${contact.email}`)
+      }
+      if (contact.phone && !currentContent.includes(contact.phone)) {
+        newItems.push(`Phone: ${contact.phone}`)
+      }
+      if (contact.location && !currentContent.includes(contact.location)) {
+        newItems.push(`Location: ${contact.location}`)
+      }
+      if (contact.links?.length) {
+        for (const link of contact.links) {
+          if (link.url && !currentContent.includes(link.url)) {
+            newItems.push(`${link.label || 'Link'}: ${link.url}`)
+          }
+        }
+      }
+
+      let updatedContent = currentContent
+      if (newItems.length > 0) {
+        const block = `\n\n### Updated Profile Details\n${newItems.join('\n')}`
+        updatedContent = (currentContent.trim() + block).trim()
+      } else {
+        const summary = draft.summary?.trim()
+        if (summary && !currentContent.includes(summary)) {
+          updatedContent = (currentContent.trim() + `\n\n### Executive Summary\n${summary}`).trim()
+        }
+      }
+
+      await updateCareerVault(updatedContent)
+      setVaultSyncSuccess(true)
+      setTimeout(() => {
+        setVaultSyncSuccess(false)
+      }, 5000)
+
+      if (vaultGenInfo) {
+        const remainingMissing = vaultGenInfo.missing_fields.filter((field) => {
+          const f = field.toLowerCase()
+          if (f.includes('phone') && draft.contact.phone?.trim()) return false
+          if (f.includes('email') && draft.contact.email?.trim()) return false
+          if (f.includes('location') && draft.contact.location?.trim()) return false
+          if (f.includes('linkedin') && draft.contact.links?.some((l) => l.url.toLowerCase().includes('linkedin'))) return false
+          return true
+        })
+        const updatedGenInfo = { ...vaultGenInfo, missing_fields: remainingMissing }
+        setVaultGenInfo(updatedGenInfo)
+        if (id) {
+          try {
+            sessionStorage.setItem(`resumeEditor_vaultGeneration_${id}`, JSON.stringify(updatedGenInfo))
+          } catch {}
+        }
+      }
+    } catch {
+      // Ignore
+    } finally {
+      setVaultSyncing(false)
+    }
+  }
+
+  function handleDismissVaultBanner() {
+    if (id) {
+      try {
+        sessionStorage.removeItem(`resumeEditor_vaultGeneration_${id}`)
+      } catch {}
+    }
+    setVaultGenInfo(null)
+  }
+
   const editRevision = useRef(0)
   const saveRequest = useRef<symbol | null>(null)
   const downloadRequest = useRef<symbol | null>(null)
@@ -1230,6 +1340,84 @@ export default function ResumeEditorPage() {
           </div>
         </div>
       </header>
+
+      {vaultGenInfo && (
+        <div
+          role="region"
+          aria-label="Career Vault synthesis notice"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-brand-200 bg-brand-50/90 p-4 shadow-sm backdrop-blur-md dark:border-brand-900/60 dark:bg-brand-950/40"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm shadow-brand-500/30">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                {vaultGenInfo.missing_fields.length > 0 ? (
+                  <>
+                    Generated from Career Vault &bull; {vaultGenInfo.missing_fields.length} profile{' '}
+                    {vaultGenInfo.missing_fields.length === 1 ? 'field is' : 'fields are'} missing
+                  </>
+                ) : (
+                  <>Generated from Career Vault &bull; Tailored with {vaultGenInfo.vault_bullets_used} accomplishments</>
+                )}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                {vaultGenInfo.missing_fields.length > 0 ? (
+                  <>
+                    Missing fields: <span className="font-semibold text-brand-700 dark:text-brand-300">{vaultGenInfo.missing_fields.join(', ')}</span>.
+                    {' '}Fill them out in your resume, then save them back so your future resumes include them automatically.
+                  </>
+                ) : (
+                  <>
+                    Matched competencies:{' '}
+                    <span className="font-medium text-brand-700 dark:text-brand-300">
+                      {vaultGenInfo.matched_competencies.join(', ') || 'All core requirements'}
+                    </span>.
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+            {vaultSyncSuccess ? (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-100 px-3.5 py-1.5 text-xs font-bold text-emerald-800 shadow-sm dark:bg-emerald-950/80 dark:text-emerald-300">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Saved to Career Vault!
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleSyncToVault()}
+                disabled={vaultSyncing}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm shadow-brand-500/30 transition-all hover:bg-brand-700 disabled:opacity-50"
+              >
+                {vaultSyncing ? (
+                  <>
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                    <span>Syncing...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>Save updates to Career Vault</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleDismissVaultBanner}
+              aria-label="Dismiss Career Vault notice"
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/50 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {vaultBannerNotice && (
         <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-200" role="status">

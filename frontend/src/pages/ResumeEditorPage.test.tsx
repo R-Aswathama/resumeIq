@@ -28,7 +28,8 @@ const mocks = vi.hoisted(() => ({
   renameManualResume: vi.fn().mockResolvedValue({ id: 'resume-1', display_name: 'Your resume', updated_at: '2026-01-01' }),
   linkSavedResumeToReport: vi.fn(),
   reviewManualResume: vi.fn().mockResolvedValue({ overall_score: 85, summary: 'Solid resume', strengths: [], areas_for_improvement: [] }),
-  getCareerVault: vi.fn().mockResolvedValue({ raw_text: '# Career Notes\n\nSome accomplishments', updated_at: '2026-01-01' }),
+  getCareerVault: vi.fn().mockResolvedValue({ raw_content: '# Career Notes\n\nSome accomplishments', updated_at: '2026-01-01' }),
+  updateCareerVault: vi.fn().mockResolvedValue({ raw_content: '# Career Notes\n\nSome accomplishments', updated_at: '2026-01-01' }),
 }))
 
 const auth = vi.hoisted(() => ({
@@ -1892,5 +1893,44 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     const resetButton = screen.getByRole('button', { name: 'Reset to default ("Achievements")' })
     fireEvent.click(resetButton)
     expect(screen.getByRole('button', { name: 'Achievements' })).toBeInTheDocument()
+  })
+
+  it('displays the Career Vault gap banner with missing fields and syncs updates back to vault', async () => {
+    mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1' }))
+    mocks.previewManualResumePdf.mockResolvedValue({ blob: new Blob(['pdf']), notModified: false, pageCount: 1, warning: null })
+    mocks.getCareerVault.mockResolvedValue({ raw_content: 'Candidate: Jane Doe\nExisting notes', updated_at: '2026-01-01' })
+    mocks.updateCareerVault.mockResolvedValue({ raw_content: 'Updated', updated_at: '2026-01-01' })
+
+    sessionStorage.setItem(
+      'resumeEditor_vaultGeneration_resume-1',
+      JSON.stringify({
+        missing_fields: ['phone', 'linkedin'],
+        matched_competencies: ['Distributed Systems'],
+        vault_bullets_used: 5,
+      })
+    )
+
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByRole('region', { name: 'Career Vault synthesis notice' })).toBeInTheDocument()
+    expect(screen.getByText(/2 profile fields are missing/)).toBeInTheDocument()
+    expect(screen.getByText(/phone, linkedin/)).toBeInTheDocument()
+
+    // Click "Save updates to Career Vault"
+    const syncBtn = screen.getByRole('button', { name: /Save updates to Career Vault/ })
+    fireEvent.click(syncBtn)
+
+    await waitFor(() => {
+      expect(mocks.getCareerVault).toHaveBeenCalled()
+      expect(mocks.updateCareerVault).toHaveBeenCalled()
+      expect(screen.getByText('Saved to Career Vault!')).toBeInTheDocument()
+    })
+
+    // Click dismiss
+    const dismissBtn = screen.getByRole('button', { name: 'Dismiss Career Vault notice' })
+    fireEvent.click(dismissBtn)
+
+    expect(screen.queryByRole('region', { name: 'Career Vault synthesis notice' })).not.toBeInTheDocument()
+    expect(sessionStorage.getItem('resumeEditor_vaultGeneration_resume-1')).toBeNull()
   })
 })
