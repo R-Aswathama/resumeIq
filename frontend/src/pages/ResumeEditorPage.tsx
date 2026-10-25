@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Plus, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Plus, RefreshCw, Sparkles, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -52,6 +52,11 @@ import {
   prepareResumeForSubmission,
   synchronizeResumeSectionOrder,
 } from '../components/ResumeEditor/resumeDraft'
+import {
+  calculatePendingMissingFields,
+  integrateMissingIntoVault,
+  syncVaultIntoResumeDraft,
+} from '../components/ResumeEditor/vaultSyncUtils'
 import type {
   AnalysisResult,
   CoverLetter,
@@ -210,6 +215,7 @@ export default function ResumeEditorPage() {
   const [vaultSyncing, setVaultSyncing] = useState(false)
   const [vaultSyncSuccess, setVaultSyncSuccess] = useState(false)
   const [vaultSyncError, setVaultSyncError] = useState<string | null>(null)
+  const [vaultRefreshing, setVaultRefreshing] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -228,55 +234,21 @@ export default function ResumeEditorPage() {
       const vault = await getCareerVault()
       const currentContent = vault.raw_content || ''
 
-      const contact = draft.contact
-      const newItems: string[] = []
-
-      if (contact.full_name && !currentContent.includes(contact.full_name)) {
-        newItems.push(`Candidate: ${contact.full_name}`)
+      const { updatedContent, addedCount } = integrateMissingIntoVault(currentContent, draft)
+      if (addedCount > 0) {
+        await updateCareerVault(updatedContent)
       }
-      if (contact.email && !currentContent.includes(contact.email)) {
-        newItems.push(`Email: ${contact.email}`)
-      }
-      if (contact.phone && !currentContent.includes(contact.phone)) {
-        newItems.push(`Phone: ${contact.phone}`)
-      }
-      if (contact.location && !currentContent.includes(contact.location)) {
-        newItems.push(`Location: ${contact.location}`)
-      }
-      if (contact.links?.length) {
-        for (const link of contact.links) {
-          if (link.url && !currentContent.includes(link.url)) {
-            newItems.push(`${link.label || 'Link'}: ${link.url}`)
-          }
-        }
-      }
-
-      let updatedContent = currentContent
-      if (newItems.length > 0) {
-        const block = `\n\n### Updated Profile Details\n${newItems.join('\n')}`
-        updatedContent = (currentContent.trim() + block).trim()
-      } else {
-        const summary = draft.summary?.trim()
-        if (summary && !currentContent.includes(summary)) {
-          updatedContent = (currentContent.trim() + `\n\n### Executive Summary\n${summary}`).trim()
-        }
-      }
-
-      await updateCareerVault(updatedContent)
       setVaultSyncSuccess(true)
       setTimeout(() => {
         setVaultSyncSuccess(false)
       }, 5000)
 
       if (vaultGenInfo) {
-        const remainingMissing = vaultGenInfo.missing_fields.filter((field) => {
-          const f = field.toLowerCase()
-          if (f.includes('phone') && draft.contact.phone?.trim()) return false
-          if (f.includes('email') && draft.contact.email?.trim()) return false
-          if (f.includes('location') && draft.contact.location?.trim()) return false
-          if (f.includes('linkedin') && draft.contact.links?.some((l) => l.url.toLowerCase().includes('linkedin'))) return false
-          return true
-        })
+        const remainingMissing = calculatePendingMissingFields(
+          updatedContent,
+          draft,
+          vaultGenInfo.missing_fields
+        )
         const updatedGenInfo = { ...vaultGenInfo, missing_fields: remainingMissing }
         setVaultGenInfo(updatedGenInfo)
         if (id) {
@@ -292,6 +264,56 @@ export default function ResumeEditorPage() {
       }, 5000)
     } finally {
       setVaultSyncing(false)
+    }
+  }
+
+  async function handleRefreshVaultPendingInfo() {
+    if (!draft || vaultRefreshing) return
+    setVaultRefreshing(true)
+    try {
+      const vault = await getCareerVault()
+      const rawVault = vault.raw_content || ''
+      const { updatedDraft, syncedFields } = syncVaultIntoResumeDraft(rawVault, draft)
+
+      if (syncedFields.length > 0) {
+        setDraft(updatedDraft)
+      }
+
+      const activeDraft = syncedFields.length > 0 ? updatedDraft : draft
+
+      if (vaultGenInfo) {
+        const remainingMissing = calculatePendingMissingFields(
+          rawVault,
+          activeDraft,
+          vaultGenInfo.missing_fields
+        )
+        const updatedGenInfo = { ...vaultGenInfo, missing_fields: remainingMissing }
+        setVaultGenInfo(updatedGenInfo)
+        if (id) {
+          try {
+            sessionStorage.setItem(`resumeEditor_vaultGeneration_${id}`, JSON.stringify(updatedGenInfo))
+          } catch {}
+        }
+
+        if (syncedFields.length > 0) {
+          setVaultBannerNotice(`Synced ${syncedFields.join(', ')} from Career Vault.`)
+        } else if (remainingMissing.length < vaultGenInfo.missing_fields.length) {
+          setVaultBannerNotice('Career Vault re-checked. Updated missing fields!')
+        } else {
+          setVaultBannerNotice('Career Vault re-checked. No new details found.')
+        }
+      } else if (syncedFields.length > 0) {
+        setVaultBannerNotice(`Synced ${syncedFields.join(', ')} from Career Vault.`)
+      } else {
+        setVaultBannerNotice('Career Vault re-checked.')
+      }
+    } catch (caught) {
+      setVaultSyncError(caught instanceof Error ? caught.message : 'Could not refresh from Career Vault.')
+      setTimeout(() => {
+        setVaultSyncError(null)
+      }, 5000)
+    } finally {
+      setVaultRefreshing(false)
     }
   }
 
@@ -1385,6 +1407,35 @@ export default function ResumeEditorPage() {
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleRefreshVaultPendingInfo()}
+              disabled={vaultRefreshing || vaultSyncing}
+              aria-busy={vaultRefreshing}
+              title="Re-check pending info from Career Vault"
+              className={`group relative inline-flex items-center gap-1.5 overflow-hidden rounded-xl border border-brand-300 dark:border-brand-700 bg-white/80 dark:bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 ${
+                vaultRefreshing
+                  ? 'cursor-wait opacity-90'
+                  : 'hover:bg-brand-50 dark:hover:bg-slate-800 active:scale-[0.98]'
+              }`}
+            >
+              {vaultRefreshing ? (
+                <>
+                  <span className="absolute inset-0 bg-brand-500/10 animate-pulse pointer-events-none" aria-hidden="true" />
+                  <span className="absolute bottom-0 left-0 h-0.5 w-full bg-brand-500/30 overflow-hidden" aria-hidden="true">
+                    <span className="block h-full w-full bg-brand-600 animate-pulse" />
+                  </span>
+                  <LoaderCircle className="relative z-10 h-3.5 w-3.5 animate-spin text-brand-600 dark:text-brand-400" />
+                  <span className="relative z-10">Checking Vault...</span>
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="relative z-10 h-3.5 w-3.5 text-brand-600 dark:text-brand-400 group-hover:rotate-180 transition-transform duration-500" />
+                  <span className="relative z-10">Re-check Vault</span>
+                </>
+              )}
+            </button>
+
             {vaultSyncError ? (
               <span className="inline-flex items-center gap-1.5 rounded-xl bg-rose-100 px-3.5 py-1.5 text-xs font-bold text-rose-800 shadow-sm dark:bg-rose-950/80 dark:text-rose-300">
                 <AlertCircle className="h-3.5 w-3.5" />
@@ -1399,7 +1450,7 @@ export default function ResumeEditorPage() {
               <button
                 type="button"
                 onClick={() => void handleSyncToVault()}
-                disabled={vaultSyncing}
+                disabled={vaultSyncing || vaultRefreshing}
                 aria-busy={vaultSyncing}
                 className={`group relative inline-flex items-center gap-1.5 overflow-hidden rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm shadow-brand-500/30 transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 ${
                   vaultSyncing

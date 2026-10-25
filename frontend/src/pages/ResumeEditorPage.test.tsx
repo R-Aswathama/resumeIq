@@ -1938,6 +1938,9 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     await waitFor(() => {
       expect(mocks.getCareerVault).toHaveBeenCalled()
       expect(mocks.updateCareerVault).toHaveBeenCalled()
+      expect(mocks.updateCareerVault).toHaveBeenCalledWith(
+        expect.not.stringContaining('### Updated Profile Details')
+      )
       expect(screen.getByText('Saved to Career Vault!')).toBeInTheDocument()
     })
 
@@ -1973,6 +1976,44 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Network error saving to vault')).toBeInTheDocument()
+    })
+  })
+
+  it('re-checks Career Vault on refresh button click, syncs missing fields into draft, and clears pending missing banner', async () => {
+    mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1' }))
+    mocks.previewManualResumePdf.mockResolvedValue({ blob: new Blob(['pdf']), notModified: false, pageCount: 1, warning: null })
+    mocks.getCareerVault.mockResolvedValue({
+      raw_content: '# Contact Information\nCandidate: Jane Doe\nEmail: jane@example.com\nPhone: +1 555-123-4567\nLocation: Seattle, WA\n\n# Experience\nSoftware Engineer',
+      updated_at: '2026-01-01',
+    })
+
+    sessionStorage.setItem(
+      'resumeEditor_vaultGeneration_resume-1',
+      JSON.stringify({
+        missing_fields: ['phone', 'location'],
+        matched_competencies: ['Systems'],
+        vault_bullets_used: 4,
+      })
+    )
+
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByRole('region', { name: 'Career Vault synthesis notice' })).toBeInTheDocument()
+    expect(screen.getByText(/2 profile fields are missing/)).toBeInTheDocument()
+
+    // Find and click the "Re-check Vault" button
+    const refreshBtn = screen.getByRole('button', { name: /Re-check Vault/ })
+    expect(refreshBtn).toBeInTheDocument()
+    fireEvent.click(refreshBtn)
+
+    await waitFor(() => {
+      expect(mocks.getCareerVault).toHaveBeenCalled()
+      expect(screen.getByText(/Synced phone, location from Career Vault/)).toBeInTheDocument()
+    })
+
+    // The missing fields banner now transitions to tailored accomplishments because all contact fields are present
+    await waitFor(() => {
+      expect(screen.getByText(/Tailored with 4 accomplishments/)).toBeInTheDocument()
     })
   })
 })

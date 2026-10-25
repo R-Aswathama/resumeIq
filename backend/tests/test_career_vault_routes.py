@@ -464,3 +464,49 @@ def test_vault_generate_resume_with_invalid_job_url(client, session_factory, mon
     assert "took too long to load" in response.json()["detail"]
 
 
+def test_vault_generate_resume_preserves_contact_info_and_clears_missing_fields(client, session_factory):
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "contact-backfill-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    vault_notes = (
+        "Candidate: Rahul Sharma\n"
+        "Email: rahul.sharma@example.com\n"
+        "Phone: +91 98993 85414\n"
+        "Location: Hyderabad, India\n"
+        "LinkedIn: https://linkedin.com/in/rahul-sharma-dev\n"
+        "GitHub: https://github.com/rahulsharma\n\n"
+        "Software Engineer at TechCorp (2021-2024)\n"
+        "- Scaled event-driven microservices to 5M events/sec."
+    )
+    client.put(
+        "/api/vault",
+        json={"raw_content": vault_notes},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    response = client.post(
+        "/api/vault/generate-resume",
+        json={
+            "target_role": "Staff Software Engineer",
+            "job_description": "Looking for engineers with experience in microservices and high throughput.",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert response.status_code == 200
+    data = response.json()
+    contact = data["resume"]["contact"]
+    assert contact["full_name"] == "Rahul Sharma"
+    assert contact["email"] == "rahul.sharma@example.com"
+    assert contact["phone"] == "+91 98993 85414"
+    assert contact["location"] == "Hyderabad, India"
+    assert any("linkedin.com" in l["url"] for l in contact["links"])
+    assert any("github.com" in l["url"] for l in contact["links"])
+
+    # Phone, email, location, and linkedin must not be in missing_fields since they are present
+    assert "phone" not in data["missing_fields"]
+    assert "email" not in data["missing_fields"]
+    assert "location" not in data["missing_fields"]
+    assert "linkedin" not in data["missing_fields"]
+
+
+
