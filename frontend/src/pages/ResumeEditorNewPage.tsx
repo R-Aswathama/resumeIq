@@ -21,6 +21,7 @@ import {
 } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
+import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 
 type StartMethod = 'vault' | 'upload' | 'scratch'
 type JobInputMode = 'url' | 'text'
@@ -45,6 +46,19 @@ export default function ResumeEditorNewPage() {
   const [showCustomVault, setShowCustomVault] = useState(false)
   const [customVaultText, setCustomVaultText] = useState('')
   const [synthesisStage, setSynthesisStage] = useState<string | null>(null)
+  const [vaultModalOpen, setVaultModalOpen] = useState(false)
+
+  function handleVaultUpdated() {
+    getCareerVault()
+      .then((data) => {
+        const content = (data.raw_content || '').trim()
+        setVaultText(content)
+        const words = content ? content.split(/\s+/).filter(Boolean).length : 0
+        setVaultWordCount(words)
+        setVaultLoaded(true)
+      })
+      .catch(() => {})
+  }
 
   useEffect(() => {
     if (!user || fullName) return
@@ -405,16 +419,24 @@ export default function ResumeEditorNewPage() {
                   {vaultWordCount > 0 ? (
                     <span>
                       Using your saved Career Vault notes as grounding source.{' '}
-                      <Link to="/vault" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-600 hover:underline dark:text-brand-400 inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setVaultModalOpen(true)}
+                        className="font-semibold text-brand-600 hover:underline dark:text-brand-400 inline-flex items-center gap-1 cursor-pointer"
+                      >
                         View Vault <ExternalLink className="h-3 w-3" />
-                      </Link>
+                      </button>
                     </span>
                   ) : (
                     <span className="text-amber-700 dark:text-amber-300 font-medium">
-                      Your Career Vault is empty. Paste your career notes below or visit your{' '}
-                      <Link to="/vault" target="_blank" rel="noopener noreferrer" className="underline font-semibold">
-                        Career Vault
-                      </Link>.
+                      Your Career Vault is empty. Paste your career notes below or{' '}
+                      <button
+                        type="button"
+                        onClick={() => setVaultModalOpen(true)}
+                        className="underline font-semibold cursor-pointer"
+                      >
+                        open Career Vault
+                      </button>.
                     </span>
                   )}
                 </div>
@@ -559,6 +581,14 @@ export default function ResumeEditorNewPage() {
           </motion.form>
         )}
       </section>
+
+      {vaultModalOpen && (
+        <CareerVaultModal
+          open={vaultModalOpen}
+          onClose={() => setVaultModalOpen(false)}
+          onVaultUpdated={handleVaultUpdated}
+        />
+      )}
     </div>
   )
 }

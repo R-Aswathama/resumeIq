@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Plus, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Plus, Sparkles, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -209,6 +209,7 @@ export default function ResumeEditorPage() {
   })
   const [vaultSyncing, setVaultSyncing] = useState(false)
   const [vaultSyncSuccess, setVaultSyncSuccess] = useState(false)
+  const [vaultSyncError, setVaultSyncError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!id) return
@@ -284,8 +285,11 @@ export default function ResumeEditorPage() {
           } catch {}
         }
       }
-    } catch {
-      // Ignore
+    } catch (caught) {
+      setVaultSyncError(caught instanceof Error ? caught.message : 'Could not save updates to Career Vault.')
+      setTimeout(() => {
+        setVaultSyncError(null)
+      }, 5000)
     } finally {
       setVaultSyncing(false)
     }
@@ -1381,7 +1385,12 @@ export default function ResumeEditorPage() {
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-            {vaultSyncSuccess ? (
+            {vaultSyncError ? (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-rose-100 px-3.5 py-1.5 text-xs font-bold text-rose-800 shadow-sm dark:bg-rose-950/80 dark:text-rose-300">
+                <AlertCircle className="h-3.5 w-3.5" />
+                {vaultSyncError}
+              </span>
+            ) : vaultSyncSuccess ? (
               <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-100 px-3.5 py-1.5 text-xs font-bold text-emerald-800 shadow-sm dark:bg-emerald-950/80 dark:text-emerald-300">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Saved to Career Vault!

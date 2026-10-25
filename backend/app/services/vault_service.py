@@ -222,12 +222,11 @@ def _normalize_generated_resume(raw: dict) -> StructuredResume:
         raw = {}
 
     contact_raw = raw.get("contact") if isinstance(raw.get("contact"), dict) else {}
-    full_name = str(contact_raw.get("full_name") or "Candidate Name").strip()[:100]
-    if not full_name:
-        full_name = "Candidate Name"
+    full_name_val = str(contact_raw.get("full_name") or "").strip()
+    full_name = (full_name_val if full_name_val else "Candidate Name")[:100]
 
-    email_val = contact_raw.get("email")
-    if email_val and ("@" not in str(email_val) or "." not in str(email_val)):
+    email_val = str(contact_raw.get("email")).strip() if contact_raw.get("email") else None
+    if email_val and ("@" not in email_val or "." not in email_val):
         email_val = None
 
     phone_val = str(contact_raw.get("phone")).strip() if contact_raw.get("phone") else None
@@ -242,12 +241,21 @@ def _normalize_generated_resume(raw: dict) -> StructuredResume:
     for i, link in enumerate(contact_raw.get("links") or []):
         if isinstance(link, dict) and link.get("url"):
             url_str = str(link["url"]).strip()
-            if url_str.startswith(("http://", "https://")):
+            if not url_str.startswith(("http://", "https://")):
+                url_str = f"https://{url_str}"
+            try:
+                ResumeLink.model_validate({
+                    "id": str(link.get("id") or f"link-{i+1}"),
+                    "label": str(link.get("label") or "Link")[:100],
+                    "url": url_str,
+                })
                 links_cleaned.append({
                     "id": str(link.get("id") or f"link-{i+1}"),
                     "label": str(link.get("label") or "Link")[:100],
                     "url": url_str,
                 })
+            except Exception:
+                continue
 
     contact = {
         "full_name": full_name,
@@ -257,9 +265,9 @@ def _normalize_generated_resume(raw: dict) -> StructuredResume:
         "links": links_cleaned[:8],
     }
 
-    summary = str(raw.get("summary")).strip() if raw.get("summary") else None
-    if summary and len(summary) > 2000:
-        summary = summary[:2000]
+    summary_raw = raw.get("summary")
+    summary_val = str(summary_raw).strip() if summary_raw else None
+    summary = summary_val[:2000] if summary_val else None
 
     experiences = []
     for idx, exp in enumerate(raw.get("experience") or []):
@@ -268,17 +276,26 @@ def _normalize_generated_resume(raw: dict) -> StructuredResume:
         bullets = []
         for b_idx, b in enumerate(exp.get("bullets") or []):
             if isinstance(b, dict) and b.get("text"):
-                bullets.append({"id": str(b.get("id") or f"b-{idx+1}-{b_idx+1}"), "text": str(b["text"])[:1000]})
+                t = str(b["text"]).strip()
+                if t:
+                    bullets.append({"id": str(b.get("id") or f"b-{idx+1}-{b_idx+1}"), "text": t[:1000]})
             elif isinstance(b, str) and b.strip():
                 bullets.append({"id": f"b-{idx+1}-{b_idx+1}", "text": b.strip()[:1000]})
+
+        title_val = str(exp.get("title") or "").strip()
+        org_val = str(exp.get("organization") or "").strip() if exp.get("organization") else None
+        loc_val = str(exp.get("location") or "").strip() if exp.get("location") else None
+        start_val = str(exp.get("start_date") or "").strip() if exp.get("start_date") else None
+        end_val = str(exp.get("end_date") or "").strip() if exp.get("end_date") else None
+
         experiences.append({
             "id": str(exp.get("id") or f"exp-{idx+1}"),
-            "organization": str(exp.get("organization") or "Organization")[:100],
-            "title": str(exp.get("title") or "Role")[:100],
+            "organization": org_val[:100] if org_val else "Organization",
+            "title": (title_val if title_val else "Role")[:100],
             "title_bold": bool(exp.get("title_bold", False)),
-            "location": str(exp.get("location"))[:160] if exp.get("location") else None,
-            "start_date": str(exp.get("start_date"))[:40] if exp.get("start_date") else None,
-            "end_date": str(exp.get("end_date"))[:40] if exp.get("end_date") else None,
+            "location": loc_val[:160] if loc_val else None,
+            "start_date": start_val[:40] if start_val else None,
+            "end_date": end_val[:40] if end_val else None,
             "bullets": bullets[:20],
         })
 
@@ -286,13 +303,19 @@ def _normalize_generated_resume(raw: dict) -> StructuredResume:
     for idx, edu in enumerate(raw.get("education") or []):
         if not isinstance(edu, dict):
             continue
+        inst_val = str(edu.get("institution") or "").strip()
+        cred_val = str(edu.get("credential") or "").strip()
+        loc_val = str(edu.get("location") or "").strip() if edu.get("location") else None
+        start_val = str(edu.get("start_date") or "").strip() if edu.get("start_date") else None
+        end_val = str(edu.get("end_date") or "").strip() if edu.get("end_date") else None
+
         education.append({
             "id": str(edu.get("id") or f"edu-{idx+1}"),
-            "institution": str(edu.get("institution") or "University")[:100],
-            "credential": str(edu.get("credential") or "Degree")[:100],
-            "location": str(edu.get("location"))[:160] if edu.get("location") else None,
-            "start_date": str(edu.get("start_date"))[:40] if edu.get("start_date") else None,
-            "end_date": str(edu.get("end_date"))[:40] if edu.get("end_date") else None,
+            "institution": (inst_val if inst_val else "University")[:100],
+            "credential": (cred_val if cred_val else "Degree")[:100],
+            "location": loc_val[:160] if loc_val else None,
+            "start_date": start_val[:40] if start_val else None,
+            "end_date": end_val[:40] if end_val else None,
             "gpa": None,
             "honors": [],
             "coursework": [],
@@ -302,35 +325,46 @@ def _normalize_generated_resume(raw: dict) -> StructuredResume:
 
     projects = []
     for idx, proj in enumerate(raw.get("projects") or []):
-        if not isinstance(proj, dict) or not proj.get("name"):
+        if not isinstance(proj, dict) or not str(proj.get("name") or "").strip():
             continue
+        p_name = str(proj["name"]).strip()[:100]
+        p_sub = str(proj.get("subtitle") or "").strip() if proj.get("subtitle") else None
+        p_sum = str(proj.get("summary") or "").strip() if proj.get("summary") else None
         p_bullets = []
         for b_idx, b in enumerate(proj.get("bullets") or []):
             if isinstance(b, dict) and b.get("text"):
-                p_bullets.append({"id": str(b.get("id") or f"pb-{idx+1}-{b_idx+1}"), "text": str(b["text"])[:1000]})
+                t = str(b["text"]).strip()
+                if t:
+                    p_bullets.append({"id": str(b.get("id") or f"pb-{idx+1}-{b_idx+1}"), "text": t[:1000]})
             elif isinstance(b, str) and b.strip():
                 p_bullets.append({"id": f"pb-{idx+1}-{b_idx+1}", "text": b.strip()[:1000]})
+
+        techs = [str(t).strip()[:80] for t in (proj.get("technologies") or [])[:15] if str(t).strip()]
         projects.append({
             "id": str(proj.get("id") or f"proj-{idx+1}"),
-            "name": str(proj["name"])[:100],
-            "subtitle": str(proj.get("subtitle"))[:100] if proj.get("subtitle") else None,
+            "name": p_name,
+            "subtitle": p_sub[:100] if p_sub else None,
             "location": None,
             "start_date": None,
             "end_date": None,
-            "summary": str(proj.get("summary"))[:1000] if proj.get("summary") else None,
+            "summary": p_sum[:1000] if p_sum else None,
             "links": [],
-            "technologies": [str(t)[:80] for t in (proj.get("technologies") or [])[:15]],
+            "technologies": techs,
             "bullets": p_bullets[:10],
         })
 
     skills = []
     for idx, sg in enumerate(raw.get("skills") or []):
-        if not isinstance(sg, dict) or not sg.get("skills"):
+        if not isinstance(sg, dict):
+            continue
+        label_val = str(sg.get("label") or "").strip()
+        skill_items = [str(s).strip()[:80] for s in (sg.get("skills") or [])[:30] if str(s).strip()]
+        if not skill_items:
             continue
         skills.append({
             "id": str(sg.get("id") or f"sg-{idx+1}"),
-            "label": str(sg.get("label") or "Skills")[:100],
-            "skills": [str(s)[:80] for s in sg["skills"][:30]],
+            "label": (label_val if label_val else "Skills")[:100],
+            "skills": skill_items,
         })
 
     normalized = {

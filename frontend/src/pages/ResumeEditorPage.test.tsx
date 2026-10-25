@@ -1740,6 +1740,21 @@ describe('ResumeEditorPage guest mode', () => {
     expect(await screen.findByText('New resume')).toBeInTheDocument()
     expect(mocks.createGuestResume).not.toHaveBeenCalled()
   })
+
+  it('shows Career Vault card on guest route and routes to sign in when clicked', async () => {
+    auth.user = null
+    renderPage('/resume-editor/guest')
+
+    const vaultCard = screen.getByRole('button', { name: /Generate from Career Vault/ })
+    expect(vaultCard).toBeInTheDocument()
+
+    fireEvent.click(vaultCard)
+    expect(screen.getByText('Sign in to generate with Career Vault')).toBeInTheDocument()
+
+    const signInBtn = screen.getByRole('button', { name: /Sign in to access Career Vault/ })
+    fireEvent.click(signInBtn)
+    expect(auth.signIn).toHaveBeenCalledWith('/resume-editor/new')
+  })
 })
 
 describe('ResumeEditorPage 1-click applied suggestions from report', () => {
@@ -1932,5 +1947,32 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
 
     expect(screen.queryByRole('region', { name: 'Career Vault synthesis notice' })).not.toBeInTheDocument()
     expect(sessionStorage.getItem('resumeEditor_vaultGeneration_resume-1')).toBeNull()
+  })
+
+  it('displays error notice when sync to vault fails', async () => {
+    mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1' }))
+    mocks.previewManualResumePdf.mockResolvedValue({ blob: new Blob(['pdf']), notModified: false, pageCount: 1, warning: null })
+    mocks.getCareerVault.mockResolvedValue({ raw_content: 'Candidate: Jane Doe', updated_at: '2026-01-01' })
+    mocks.updateCareerVault.mockRejectedValue(new Error('Network error saving to vault'))
+
+    sessionStorage.setItem(
+      'resumeEditor_vaultGeneration_resume-1',
+      JSON.stringify({
+        missing_fields: ['phone'],
+        matched_competencies: ['Architecture'],
+        vault_bullets_used: 3,
+      })
+    )
+
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByRole('region', { name: 'Career Vault synthesis notice' })).toBeInTheDocument()
+
+    const syncBtn = screen.getByRole('button', { name: /Save updates to Career Vault/ })
+    fireEvent.click(syncBtn)
+
+    await waitFor(() => {
+      expect(screen.getByText('Network error saving to vault')).toBeInTheDocument()
+    })
   })
 })

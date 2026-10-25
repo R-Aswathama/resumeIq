@@ -243,4 +243,14 @@ describe('ResumeEditorNewPage', () => {
       )
     })
   })
+
+  it('opens Career Vault modal when clicking View Vault', async () => {
+    renderPage()
+    await waitFor(() => expect(mocks.getCareerVault).toHaveBeenCalled())
+
+    const viewVaultBtn = screen.getByRole('button', { name: /View Vault/ })
+    fireEvent.click(viewVaultBtn)
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
 })
