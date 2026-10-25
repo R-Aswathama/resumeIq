@@ -503,4 +503,27 @@ export interface VaultImportResponse {
   word_count: number
 }
 
+export interface ParsedJobDetails {
+  title?: string | null
+  company?: string | null
+  description: string
+  source_url: string
+}
+
+export interface VaultGenerateResumeRequest {
+  target_role?: string | null
+  job_description?: string | null
+  job_url?: string | null
+  vault_text?: string | null
+}
+
+export interface VaultGenerateResumeResponse {
+  resume: StructuredResume
+  missing_fields: string[]
+  matched_competencies: string[]
+  vault_bullets_used: number
+}
+
+
+
 

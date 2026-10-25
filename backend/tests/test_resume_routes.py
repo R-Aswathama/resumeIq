@@ -368,6 +368,52 @@ def test_cover_letter_save_requires_rollout_flag(client, session_factory):
     assert blocked.status_code == 404
 
 
+def test_owner_can_create_standalone_resume_with_prefilled_document(client, session_factory):
+    _, owner_token, csrf_token = _create_owner_data(
+        session_factory,
+        "prefilled-owner",
+        email="prefill@example.test",
+    )
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    headers = _csrf_headers(csrf_token)
+    prefilled_doc = {
+        "schema_version": "1",
+        "contact": {
+            "full_name": "Synthesized Candidate",
+            "email": "synth@example.test",
+            "phone": "+1-555-0100",
+            "location": "San Francisco, CA",
+            "links": [],
+        },
+        "summary": "Impact-oriented software architect.",
+        "experience": [
+            {
+                "id": "exp-1",
+                "organization": "Acme Corp",
+                "title": "Principal Engineer",
+                "bullets": [{"id": "b-1", "text": "Architected low latency message pipeline."}],
+            }
+        ],
+        "education": [],
+        "projects": [],
+        "achievements": [],
+        "skills": [],
+        "section_order": ["summary", "experience"],
+    }
+    response = client.post(
+        "/api/resumes",
+        json={"document": prefilled_doc},
+        headers=headers,
+    )
+    assert response.status_code == 201
+    data = response.json()
+    assert data["resume_id"]
+    assert data["document"]["contact"]["full_name"] == "Synthesized Candidate"
+    assert data["document"]["summary"] == "Impact-oriented software architect."
+    assert len(data["document"]["experience"]) == 1
+    assert data["document"]["experience"][0]["organization"] == "Acme Corp"
+
+
 def test_owner_can_create_save_and_render_standalone_resume_without_report(
     monkeypatch,
     client,

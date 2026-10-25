@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 from app.schemas.resume import StructuredResume
 
@@ -84,4 +84,23 @@ class VaultImportResponse(BaseModel):
     filename: str
     character_count: int
     word_count: int
+
+
+class VaultGenerateResumeRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    target_role: str | None = Field(default=None, max_length=160)
+    job_description: str | None = Field(default=None, max_length=50_000)
+    job_url: HttpUrl | None = Field(default=None)
+    vault_text: str | None = Field(default=None, max_length=200_000)
+
+
+class VaultGenerateResumeResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    resume: StructuredResume
+    missing_fields: list[str] = Field(default_factory=list)
+    matched_competencies: list[str] = Field(default_factory=list)
+    vault_bullets_used: int = 0
+
 
