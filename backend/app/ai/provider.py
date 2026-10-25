@@ -91,4 +91,15 @@ class LLMProvider(ABC):
         """Strip source code, stack traces, and noise; organize vault notes into high-impact Markdown."""
         raise NotImplementedError
 
+    async def generate_resume_from_vault(
+        self,
+        *,
+        vault_text: str,
+        target_role: str | None = None,
+        jd_text: str | None = None,
+    ) -> dict:
+        """Synthesize a complete tailored StructuredResume draft from Career Vault notes."""
+        raise NotImplementedError
+
+
 

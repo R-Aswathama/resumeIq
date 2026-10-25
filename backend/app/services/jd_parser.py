@@ -7,6 +7,7 @@ connect to the exact IP we validated, verifying TLS certs against the real hostn
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import ipaddress
 import json
 import logging
@@ -23,6 +24,14 @@ from bs4 import BeautifulSoup
 logger = logging.getLogger("resumeiq.jd-parser")
 
 _TIMEOUT = httpx.Timeout(10.0)
+
+
+@dataclass(frozen=True)
+class ParsedJobDetails:
+    description: str
+    title: str | None = None
+    company: str | None = None
+    source_url: str | None = None
 _MAX_BYTES = 2_000_000  # 2 MB cap on fetched pages
 _MAX_REDIRECTS = 5
 _MAX_FETCH_SECONDS = 20.0
@@ -104,18 +113,34 @@ def _pin_to_ip(url: str, ip: str) -> tuple[str, str, str]:
     return connect_url, host_header, hostname
 
 
-def _fetch_url_text(url: str) -> str:
+def parse_job_url(url: str) -> ParsedJobDetails:
     raw = _fetch_bytes(url)
     soup = BeautifulSoup(raw, "html.parser")
     # Client-rendered job pages can expose their description only in JSON-LD.
     # Read it before removing scripts, without accepting arbitrary hydration data.
-    structured = _extract_job_posting_jsonld(soup)
-    if structured is not None:
-        return structured
+    jl_title, jl_company, jl_desc = _extract_job_posting_jsonld_details(soup)
+    if jl_desc is not None:
+        html_title, html_company = _extract_html_title_and_company(soup)
+        return ParsedJobDetails(
+            description=jl_desc,
+            title=jl_title or html_title,
+            company=jl_company or html_company,
+            source_url=url,
+        )
     text = _readable_text(soup)
     if len(text) < 30:
         raise JobDescriptionError("Couldn't extract a usable job description from that link; paste the text instead.")
-    return text
+    html_title, html_company = _extract_html_title_and_company(soup)
+    return ParsedJobDetails(
+        description=text,
+        title=html_title,
+        company=html_company,
+        source_url=url,
+    )
+
+
+def _fetch_url_text(url: str) -> str:
+    return parse_job_url(url).description
 
 
 def _readable_text(soup: BeautifulSoup) -> str:
@@ -142,8 +167,13 @@ def _readable_text(soup: BeautifulSoup) -> str:
 
 
 def _extract_job_posting_jsonld(soup: BeautifulSoup) -> str | None:
-    """Read a single job's structured text, never an arbitrary job from a list."""
-    descriptions: set[str | None] = set()
+    _, _, desc = _extract_job_posting_jsonld_details(soup)
+    return desc
+
+
+def _extract_job_posting_jsonld_details(soup: BeautifulSoup) -> tuple[str | None, str | None, str | None]:
+    """Read a single job's structured text, title, and company from JSON-LD schema."""
+    postings: list[tuple[str | None, str | None, str]] = []
     script_type = re.compile(r"^\s*application/ld\+json\s*(?:;.*)?$", re.IGNORECASE)
     for script in soup.find_all("script", type=script_type):
         raw_json = script.string or script.get_text()
@@ -164,12 +194,72 @@ def _extract_job_posting_jsonld(soup: BeautifulSoup) -> str | None:
                 }
                 for value in node_types
             ):
-                descriptions.add(_job_posting_text(node))
-    if len(descriptions) > 1:
-        raise JobDescriptionError(
-            "This page contains multiple job postings; use a direct job link or paste one job description."
-        )
-    return next(iter(descriptions), None)
+                desc = _job_posting_text(node)
+                if desc:
+                    raw_title = node.get("title") or node.get("name")
+                    title = _readable_job_field(str(raw_title)) if raw_title else None
+
+                    company = None
+                    hiring_org = node.get("hiringOrganization")
+                    if isinstance(hiring_org, dict):
+                        org_name = hiring_org.get("name")
+                        company = _readable_job_field(str(org_name)) if org_name else None
+                    elif isinstance(hiring_org, str):
+                        company = _readable_job_field(hiring_org)
+
+                    postings.append((title, company, desc))
+
+    if len(postings) > 1:
+        unique_descs = {p[2] for p in postings}
+        if len(unique_descs) > 1:
+            raise JobDescriptionError(
+                "This page contains multiple job postings; use a direct job link or paste one job description."
+            )
+    if postings:
+        return postings[0]
+    return (None, None, None)
+
+
+def _extract_html_title_and_company(soup: BeautifulSoup) -> tuple[str | None, str | None]:
+    """Heuristic extraction of job title and company from HTML head / metadata."""
+    og_title = soup.find("meta", property="og:title") or soup.find("meta", attrs={"name": "og:title"})
+    twitter_title = soup.find("meta", attrs={"name": "twitter:title"})
+    page_title = soup.find("title")
+    h1 = soup.find("h1")
+
+    raw_title = ""
+    if og_title and og_title.get("content"):
+        raw_title = str(og_title["content"]).strip()
+    elif twitter_title and twitter_title.get("content"):
+        raw_title = str(twitter_title["content"]).strip()
+    elif h1 and h1.get_text():
+        raw_title = h1.get_text().strip()
+    elif page_title and page_title.get_text():
+        raw_title = page_title.get_text().strip()
+
+    company: str | None = None
+    og_site = soup.find("meta", property="og:site_name") or soup.find("meta", attrs={"name": "og:site_name"})
+    if og_site and og_site.get("content"):
+        company = str(og_site["content"]).strip()
+
+    title: str | None = None
+    if raw_title:
+        title = raw_title
+        if company:
+            for sep in (f" at {company}", f" - {company}", f" | {company}"):
+                idx = raw_title.casefold().find(sep.casefold())
+                if idx != -1:
+                    title = raw_title[:idx].strip()
+                    break
+        else:
+            for delimiter in (" at ", " - ", " | "):
+                if delimiter in raw_title:
+                    parts = raw_title.split(delimiter, 1)
+                    title = parts[0].strip()
+                    company = parts[1].strip()
+                    break
+
+    return (title or None, company or None)
 
 
 def _job_posting_text(node: dict[str, object]) -> str | None:

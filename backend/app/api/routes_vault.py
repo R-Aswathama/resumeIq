@@ -11,6 +11,8 @@ from app.database import get_db
 from app.schemas.vault import (
     CareerVaultResponse,
     CareerVaultUpdateRequest,
+    VaultGenerateResumeRequest,
+    VaultGenerateResumeResponse,
     VaultImportResponse,
     VaultPolishRequest,
     VaultPolishResponse,
@@ -22,6 +24,7 @@ from app.services.resume_parser import UnsupportedResumeError
 from app.services.vault_service import (
     get_user_vault,
     import_vault_document,
+    run_vault_generate_resume,
     run_vault_polish,
     run_vault_upgrade,
     save_user_vault,
@@ -113,4 +116,28 @@ async def import_document(
         return import_vault_document(filename=file.filename or "document.txt", file_bytes=raw)
     except UnsupportedResumeError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/generate-resume", response_model=VaultGenerateResumeResponse)
+async def generate_resume_from_vault(
+    payload: VaultGenerateResumeRequest,
+    request: Request,
+    _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> VaultGenerateResumeResponse:
+    """Generate a complete tailored StructuredResume draft from Career Vault notes and target job info."""
+    require_csrf(request, auth_context)
+    try:
+        return await run_vault_generate_resume(
+            db=db,
+            user_id=auth_context.user.id,
+            target_role=payload.target_role,
+            job_description=payload.job_description,
+            job_url=str(payload.job_url) if payload.job_url else None,
+            vault_text=payload.vault_text,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
 

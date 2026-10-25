@@ -16,6 +16,7 @@ from app.schemas.vault import (
     CareerVaultResponse,
     MetricPrompt,
     VaultAddition,
+    VaultGenerateResumeResponse,
     VaultImportResponse,
     VaultPolishResponse,
     VaultUpgradeResponse,
@@ -213,4 +214,198 @@ def import_vault_document(*, filename: str, file_bytes: bytes) -> VaultImportRes
         character_count=len(text),
         word_count=len(text.split()),
     )
+
+
+def _normalize_generated_resume(raw: dict) -> StructuredResume:
+    """Ensure generated resume payload strictly conforms to StructuredResume schema."""
+    if not isinstance(raw, dict):
+        raw = {}
+
+    contact_raw = raw.get("contact") if isinstance(raw.get("contact"), dict) else {}
+    full_name = str(contact_raw.get("full_name") or "Candidate Name").strip()[:100]
+    if not full_name:
+        full_name = "Candidate Name"
+
+    email_val = contact_raw.get("email")
+    if email_val and ("@" not in str(email_val) or "." not in str(email_val)):
+        email_val = None
+
+    phone_val = str(contact_raw.get("phone")).strip() if contact_raw.get("phone") else None
+    if phone_val and len(phone_val) > 40:
+        phone_val = phone_val[:40]
+
+    location_val = str(contact_raw.get("location")).strip() if contact_raw.get("location") else None
+    if location_val and len(location_val) > 160:
+        location_val = location_val[:160]
+
+    links_cleaned = []
+    for i, link in enumerate(contact_raw.get("links") or []):
+        if isinstance(link, dict) and link.get("url"):
+            url_str = str(link["url"]).strip()
+            if url_str.startswith(("http://", "https://")):
+                links_cleaned.append({
+                    "id": str(link.get("id") or f"link-{i+1}"),
+                    "label": str(link.get("label") or "Link")[:100],
+                    "url": url_str,
+                })
+
+    contact = {
+        "full_name": full_name,
+        "email": email_val,
+        "phone": phone_val,
+        "location": location_val,
+        "links": links_cleaned[:8],
+    }
+
+    summary = str(raw.get("summary")).strip() if raw.get("summary") else None
+    if summary and len(summary) > 2000:
+        summary = summary[:2000]
+
+    experiences = []
+    for idx, exp in enumerate(raw.get("experience") or []):
+        if not isinstance(exp, dict):
+            continue
+        bullets = []
+        for b_idx, b in enumerate(exp.get("bullets") or []):
+            if isinstance(b, dict) and b.get("text"):
+                bullets.append({"id": str(b.get("id") or f"b-{idx+1}-{b_idx+1}"), "text": str(b["text"])[:1000]})
+            elif isinstance(b, str) and b.strip():
+                bullets.append({"id": f"b-{idx+1}-{b_idx+1}", "text": b.strip()[:1000]})
+        experiences.append({
+            "id": str(exp.get("id") or f"exp-{idx+1}"),
+            "organization": str(exp.get("organization") or "Organization")[:100],
+            "title": str(exp.get("title") or "Role")[:100],
+            "title_bold": bool(exp.get("title_bold", False)),
+            "location": str(exp.get("location"))[:160] if exp.get("location") else None,
+            "start_date": str(exp.get("start_date"))[:40] if exp.get("start_date") else None,
+            "end_date": str(exp.get("end_date"))[:40] if exp.get("end_date") else None,
+            "bullets": bullets[:20],
+        })
+
+    education = []
+    for idx, edu in enumerate(raw.get("education") or []):
+        if not isinstance(edu, dict):
+            continue
+        education.append({
+            "id": str(edu.get("id") or f"edu-{idx+1}"),
+            "institution": str(edu.get("institution") or "University")[:100],
+            "credential": str(edu.get("credential") or "Degree")[:100],
+            "location": str(edu.get("location"))[:160] if edu.get("location") else None,
+            "start_date": str(edu.get("start_date"))[:40] if edu.get("start_date") else None,
+            "end_date": str(edu.get("end_date"))[:40] if edu.get("end_date") else None,
+            "gpa": None,
+            "honors": [],
+            "coursework": [],
+            "links": [],
+            "details": [],
+        })
+
+    projects = []
+    for idx, proj in enumerate(raw.get("projects") or []):
+        if not isinstance(proj, dict) or not proj.get("name"):
+            continue
+        p_bullets = []
+        for b_idx, b in enumerate(proj.get("bullets") or []):
+            if isinstance(b, dict) and b.get("text"):
+                p_bullets.append({"id": str(b.get("id") or f"pb-{idx+1}-{b_idx+1}"), "text": str(b["text"])[:1000]})
+            elif isinstance(b, str) and b.strip():
+                p_bullets.append({"id": f"pb-{idx+1}-{b_idx+1}", "text": b.strip()[:1000]})
+        projects.append({
+            "id": str(proj.get("id") or f"proj-{idx+1}"),
+            "name": str(proj["name"])[:100],
+            "subtitle": str(proj.get("subtitle"))[:100] if proj.get("subtitle") else None,
+            "location": None,
+            "start_date": None,
+            "end_date": None,
+            "summary": str(proj.get("summary"))[:1000] if proj.get("summary") else None,
+            "links": [],
+            "technologies": [str(t)[:80] for t in (proj.get("technologies") or [])[:15]],
+            "bullets": p_bullets[:10],
+        })
+
+    skills = []
+    for idx, sg in enumerate(raw.get("skills") or []):
+        if not isinstance(sg, dict) or not sg.get("skills"):
+            continue
+        skills.append({
+            "id": str(sg.get("id") or f"sg-{idx+1}"),
+            "label": str(sg.get("label") or "Skills")[:100],
+            "skills": [str(s)[:80] for s in sg["skills"][:30]],
+        })
+
+    normalized = {
+        "schema_version": "1",
+        "contact": contact,
+        "summary": summary,
+        "experience": experiences[:20],
+        "education": education[:10],
+        "projects": projects[:20],
+        "achievements": [],
+        "skills": skills[:20],
+        "section_order": ["summary", "education", "experience", "projects", "achievements", "skills"],
+    }
+    return StructuredResume.model_validate(normalized)
+
+
+async def run_vault_generate_resume(
+    *,
+    db: Session,
+    user_id: str,
+    target_role: str | None = None,
+    job_description: str | None = None,
+    job_url: str | None = None,
+    vault_text: str | None = None,
+    provider: LLMProvider | None = None,
+) -> VaultGenerateResumeResponse:
+    """Synthesize a complete tailored StructuredResume draft from Career Vault notes and target job info."""
+    resolved_jd = job_description
+    resolved_role = target_role
+
+    if job_url and not resolved_jd:
+        from app.services.jd_parser import parse_job_url
+        parsed_job = parse_job_url(str(job_url))
+        resolved_jd = parsed_job.description
+        if not resolved_role and parsed_job.title:
+            resolved_role = parsed_job.title
+
+    content = (vault_text or "").strip()
+    if not content:
+        vault = get_user_vault(db, user_id)
+        content = (vault.raw_content if vault else "").strip()
+    if not content:
+        raise ValueError("Your Career Vault is empty. Please add your career notes and accomplishments first.")
+
+    injection_flags = scan_for_injection(content)
+    if injection_flags:
+        logger.warning(
+            "Ignoring possible prompt-injection content in Career Vault for user_id=%s: %s",
+            user_id,
+            injection_flags[:5],
+        )
+
+    llm = provider or get_provider()
+    try:
+        raw_result = await llm.generate_resume_from_vault(
+            vault_text=content,
+            target_role=resolved_role,
+            jd_text=resolved_jd,
+        )
+    except Exception as exc:
+        logger.exception("AI resume synthesis from vault failed: %s", exc)
+        raise
+
+    resume = _normalize_generated_resume(raw_result.get("resume") or {})
+    missing_fields = [str(f) for f in (raw_result.get("missing_fields") or [])]
+    matched_competencies = [str(c) for c in (raw_result.get("matched_competencies") or [])]
+    bullets_used = int(raw_result.get("vault_bullets_used") or 0)
+    if bullets_used == 0:
+        bullets_used = sum(len(exp.bullets) for exp in resume.experience)
+
+    return VaultGenerateResumeResponse(
+        resume=resume,
+        missing_fields=missing_fields,
+        matched_competencies=matched_competencies,
+        vault_bullets_used=bullets_used,
+    )
+
 

@@ -7,6 +7,7 @@ import logging
 from pydantic import ValidationError
 
 from app.ai.prompts import (
+    CAREER_VAULT_GENERATE_RESUME_SYSTEM_PROMPT,
     CAREER_VAULT_POLISH_SYSTEM_PROMPT,
     CAREER_VAULT_UPGRADE_SYSTEM_PROMPT,
     COVER_LETTER_SYSTEM_PROMPT,
@@ -16,6 +17,7 @@ from app.ai.prompts import (
     SUGGESTION_EVALUATION_SYSTEM_PROMPT,
     SOURCE_EXTRACTION_SYSTEM_PROMPT,
     SYSTEM_PROMPT,
+    build_career_vault_generate_resume_user_prompt,
     build_career_vault_polish_user_prompt,
     build_career_vault_upgrade_user_prompt,
     build_cover_letter_user_prompt,
@@ -251,6 +253,55 @@ class AzureOpenAIProvider(LLMProvider):
             {
                 "role": "user",
                 "content": build_career_vault_polish_user_prompt(vault_text),
+            },
+        ]
+        params: dict = {
+            "model": self._deployment,
+            "messages": messages,
+            "response_format": {"type": "json_object"},
+            "temperature": 0.2,
+            "max_completion_tokens": settings.azure_openai_max_output_tokens,
+        }
+        try:
+            response = await self._create(params)
+        except RateLimitError as exc:
+            retry_after = None
+            resp = getattr(exc, "response", None)
+            if resp is not None:
+                retry_after = resp.headers.get("retry-after")
+            raise ProviderRateLimitError(
+                "The AI model is rate-limited right now. Please retry in a few seconds.",
+                retry_after=retry_after,
+            ) from exc
+        except BadRequestError as exc:
+            msg = str(exc).lower()
+            if any(s in msg for s in ("content_filter", "content management policy", "responsibleaipolicyviolation", "jailbreak")):
+                raise ProviderContentFilterError(
+                    "The submitted content was blocked by the AI safety filter."
+                ) from exc
+            raise
+
+        content = response.choices[0].message.content or "{}"
+        return json.loads(content)
+
+    async def generate_resume_from_vault(
+        self,
+        *,
+        vault_text: str,
+        target_role: str | None = None,
+        jd_text: str | None = None,
+    ) -> dict:
+        from openai import BadRequestError, RateLimitError
+
+        messages = [
+            {"role": "system", "content": CAREER_VAULT_GENERATE_RESUME_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": build_career_vault_generate_resume_user_prompt(
+                    vault_text=vault_text,
+                    target_role=target_role,
+                    jd_text=jd_text,
+                ),
             },
         ]
         params: dict = {

@@ -21,6 +21,9 @@ import type {
   VaultUpgradeResponse,
   VaultPolishResponse,
   VaultImportResponse,
+  ParsedJobDetails,
+  VaultGenerateResumeRequest,
+  VaultGenerateResumeResponse,
 } from '../types'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
@@ -672,6 +675,27 @@ export async function importVaultDocument(file: File): Promise<VaultImportRespon
     throw new Error(extractError(err, 'Could not import document.'))
   }
 }
+
+export async function parseJobUrl(url: string): Promise<ParsedJobDetails> {
+  try {
+    const { data } = await api.post<ParsedJobDetails>('/jobs/parse-url', { url })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not fetch or parse the job URL.'))
+  }
+}
+
+export async function generateResumeFromVault(
+  payload: VaultGenerateResumeRequest,
+): Promise<VaultGenerateResumeResponse> {
+  try {
+    const { data } = await api.post<VaultGenerateResumeResponse>('/vault/generate-resume', payload)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not generate resume from Career Vault.'))
+  }
+}
+
 
 
 async function renderResumePdf(

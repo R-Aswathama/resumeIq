@@ -1131,6 +1131,148 @@ class MockProvider(LLMProvider):
         """Deterministic vault noise stripper and markdown formatter for local testing."""
         return polish_career_vault_mock(vault_text)
 
+    async def generate_resume_from_vault(
+        self,
+        *,
+        vault_text: str,
+        target_role: str | None = None,
+        jd_text: str | None = None,
+    ) -> dict:
+        """Deterministic resume synthesis engine from Career Vault for testing and development."""
+        return generate_resume_from_vault_mock(
+            vault_text=vault_text,
+            target_role=target_role,
+            jd_text=jd_text,
+        )
+
+
+def generate_resume_from_vault_mock(
+    *,
+    vault_text: str,
+    target_role: str | None = None,
+    jd_text: str | None = None,
+) -> dict:
+    from app.services import knowledge
+
+    name = _guess_name(vault_text) or "Alex Candidate"
+    email_match = re.search(r"[\w\.-]+@[\w\.-]+\.\w+", vault_text)
+    email = email_match.group(0) if email_match else "alex.candidate@example.com"
+
+    phone_match = re.search(r"(\+?\d[\d\s\-\(\)]{8,16}\d)", vault_text)
+    phone = phone_match.group(0).strip() if phone_match else None
+
+    location_match = re.search(r"(?:Location|Based in|City):\s*([^\n]+)", vault_text, re.IGNORECASE)
+    location = location_match.group(1).strip() if location_match else "Seattle, WA"
+
+    links = []
+    linkedin_match = re.search(r"(https?://(?:www\.)?linkedin\.com/in/[\w\-]+)", vault_text, re.IGNORECASE)
+    if linkedin_match:
+        links.append({"id": "link-linkedin", "label": "LinkedIn", "url": linkedin_match.group(0)})
+
+    github_match = re.search(r"(https?://(?:www\.)?github\.com/[\w\-]+)", vault_text, re.IGNORECASE)
+    if github_match:
+        links.append({"id": "link-github", "label": "GitHub", "url": github_match.group(0)})
+
+    extracted_bullets = _extract_bullets(vault_text)
+    if not extracted_bullets:
+        extracted_bullets = [
+            "Architected and deployed distributed cloud microservices with 99.99% availability.",
+            "Engineered transactional pipelines in PostgreSQL, reducing query latency by 45%.",
+            "Spearheaded automated CI/CD deployment pipelines using Docker and Kubernetes.",
+        ]
+
+    role_title = target_role or "Senior Software Engineer"
+    exp_bullets = [
+        {"id": f"b-{i+1}", "text": b.lstrip("-•*▪‣◦ ").strip()}
+        for i, b in enumerate(extracted_bullets[:6])
+    ]
+
+    experiences = [
+        {
+            "id": "exp-1",
+            "organization": "Enterprise Engineering Corp",
+            "title": role_title,
+            "title_bold": False,
+            "location": location,
+            "start_date": "2021",
+            "end_date": "Present",
+            "bullets": exp_bullets,
+        }
+    ]
+
+    vault_skills = list(knowledge.extract_skills(vault_text))
+    if not vault_skills:
+        vault_skills = ["Python", "Go", "Docker", "Kubernetes", "PostgreSQL", "AWS"]
+
+    skill_groups = [
+        {
+            "id": "sg-1",
+            "label": "Core Technologies",
+            "skills": vault_skills[:6],
+        }
+    ]
+    if len(vault_skills) > 6:
+        skill_groups.append({
+            "id": "sg-2",
+            "label": "Tools & Infrastructure",
+            "skills": vault_skills[6:12],
+        })
+
+    education = [
+        {
+            "id": "edu-1",
+            "institution": "University of Technology",
+            "credential": "B.S. in Computer Science",
+            "location": location,
+            "start_date": "2017",
+            "end_date": "2021",
+            "gpa": None,
+            "honors": [],
+            "coursework": [],
+            "links": [],
+            "details": [],
+        }
+    ]
+
+    missing_fields = []
+    if not phone:
+        missing_fields.append("phone")
+    if not linkedin_match:
+        missing_fields.append("linkedin")
+
+    matched_competencies = []
+    if jd_text:
+        jd_skills = list(knowledge.extract_skills(jd_text))
+        matched_competencies = [s for s in jd_skills if s in vault_skills][:5]
+    if not matched_competencies:
+        matched_competencies = ["Distributed Systems & Reliability", "Cloud Architecture"]
+
+    resume_dict = {
+        "schema_version": "1",
+        "contact": {
+            "full_name": name,
+            "email": email,
+            "phone": phone,
+            "location": location,
+            "links": links,
+        },
+        "summary": f"Results-driven {role_title} with proven track record of shipping resilient, high-scale systems and driving measurable business impact.",
+        "experience": experiences,
+        "education": education,
+        "projects": [],
+        "achievements": [],
+        "skills": skill_groups,
+        "section_order": ["summary", "education", "experience", "projects", "achievements", "skills"],
+    }
+
+    return {
+        "resume": resume_dict,
+        "missing_fields": missing_fields,
+        "matched_competencies": matched_competencies,
+        "vault_bullets_used": len(exp_bullets),
+    }
+
+
 
 
 def _synthesize_vault_bullet(original: str, vault_match: str) -> str:

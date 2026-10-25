@@ -305,3 +305,162 @@ def test_vault_import_document_unsupported_type(client, session_factory):
     assert response.status_code == 400
     assert "Unsupported file type" in response.json()["detail"]
 
+
+def test_vault_generate_resume_requires_auth(client):
+    response = client.post(
+        "/api/vault/generate-resume",
+        json={"target_role": "Staff Engineer"},
+    )
+    assert response.status_code == 401
+
+
+def test_vault_generate_resume_empty_vault_error(client, session_factory):
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "empty-vault-gen")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    response = client.post(
+        "/api/vault/generate-resume",
+        json={
+            "target_role": "Platform Engineer",
+            "job_description": "We need someone with experience in Kubernetes, distributed systems, and Go.",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert response.status_code == 400
+    assert "Your Career Vault is empty" in response.json()["detail"]
+
+
+def test_vault_generate_resume_with_stored_vault_success(client, session_factory):
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "active-vault-gen")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    vault_notes = (
+        "# Career Vault\n"
+        "Alex Rivera | alex@example.com | 555-0199 | San Francisco, CA\n\n"
+        "## Experience at Acme Cloud (Senior Software Engineer, 2021-Present)\n"
+        "- Scaled distributed microservices architecture using Go and Kubernetes, serving 25M daily requests.\n"
+        "- Reduced p99 API latency by 45% through Redis caching and PostgreSQL indexing.\n"
+        "- Led a team of 5 backend engineers delivering high-availability cloud services.\n\n"
+        "## Education\n"
+        "B.S. in Computer Science, University of California, Berkeley (2017-2021)\n\n"
+        "## Skills\n"
+        "Go, Python, TypeScript, Kubernetes, Docker, PostgreSQL, Redis, AWS"
+    )
+    client.put(
+        "/api/vault",
+        json={"raw_content": vault_notes},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    response = client.post(
+        "/api/vault/generate-resume",
+        json={
+            "target_role": "Senior Cloud Platform Engineer",
+            "job_description": "Looking for an engineer proficient in Kubernetes, Go, and high scale distributed architectures.",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert "resume" in data
+    assert data["resume"]["contact"]["full_name"] != ""
+    assert len(data["resume"]["experience"]) > 0
+    assert data["vault_bullets_used"] > 0
+    assert isinstance(data["missing_fields"], list)
+    assert isinstance(data["matched_competencies"], list)
+
+
+def test_vault_generate_resume_with_vault_text_override(client, session_factory):
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "override-vault-gen")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    raw_notes = (
+        "Candidate: Morgan Lee (morgan@example.com, Seattle, WA)\n"
+        "Senior Backend Developer at Beta Systems (2020-2024)\n"
+        "- Designed event-driven Kafka pipeline processing 100k events/sec.\n"
+        "- Reduced cloud spend by 30% through automated resource rightsizing."
+    )
+
+    response = client.post(
+        "/api/vault/generate-resume",
+        json={
+            "vault_text": raw_notes,
+            "target_role": "Backend Staff Engineer",
+            "job_description": "Seeking expert in event streaming, Kafka, and cost optimization.",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["resume"]["experience"]) > 0
+    assert data["vault_bullets_used"] > 0
+
+
+def test_vault_generate_resume_with_job_url(client, session_factory, monkeypatch):
+    from app.services.jd_parser import ParsedJobDetails
+
+    def mock_parse_job_url(url: str):
+        return ParsedJobDetails(
+            title="Lead Site Reliability Engineer",
+            company="Tech Corp",
+            description="We are seeking a Lead SRE to maintain 99.99% uptime with Terraform, Prometheus, and Kubernetes.",
+            source_url=url,
+        )
+
+    monkeypatch.setattr("app.services.jd_parser.parse_job_url", mock_parse_job_url)
+
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "url-vault-gen")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    vault_notes = (
+        "DevOps Engineer at InfraTech (2020-2024)\n"
+        "- Deployed multi-region Kubernetes clusters with Terraform.\n"
+        "- Configured Prometheus and Grafana alerts reducing MTTR by 50%."
+    )
+    client.put(
+        "/api/vault",
+        json={"raw_content": vault_notes},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    response = client.post(
+        "/api/vault/generate-resume",
+        json={
+            "job_url": "https://careers.example.com/jobs/sre-123",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["resume"]["experience"]) > 0
+    assert data["vault_bullets_used"] > 0
+
+
+def test_vault_generate_resume_with_invalid_job_url(client, session_factory, monkeypatch):
+    from app.services.jd_parser import JobDescriptionError
+
+    def mock_parse_job_url_error(url: str):
+        raise JobDescriptionError("The job link took too long to load; paste the text instead.")
+
+    monkeypatch.setattr("app.services.jd_parser.parse_job_url", mock_parse_job_url_error)
+
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "url-err-vault-gen")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    client.put(
+        "/api/vault",
+        json={"raw_content": "Some experience notes here."},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    response = client.post(
+        "/api/vault/generate-resume",
+        json={
+            "job_url": "https://careers.example.com/slow-job",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert response.status_code == 400
+    assert "took too long to load" in response.json()["detail"]
+
+
