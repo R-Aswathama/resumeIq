@@ -1890,7 +1890,8 @@ function StatePanel({ title, body, children }: { title: string; body: string; ch
 }
 
 function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) => void }) {
-  const [method, setMethod] = useState<'upload' | 'scratch' | null>(null)
+  const { signIn } = useAuth()
+  const [method, setMethod] = useState<'vault' | 'upload' | 'scratch' | null>(null)
   const [fullName, setFullName] = useState('')
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [working, setWorking] = useState(false)
@@ -1972,8 +1973,21 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="grid gap-5 sm:grid-cols-2" role="group" aria-label="Resume starting method"
+          className="grid gap-5 sm:grid-cols-3" role="group" aria-label="Resume starting method"
         >
+          <button
+            type="button"
+            aria-pressed={method === 'vault'}
+            onClick={() => { setMethod('vault'); setStartError(null) }}
+            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+          >
+            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'vault' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Generate from Career Vault</span>
+            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">Synthesize a tailored resume directly from your career notes and a job link.</span>
+          </button>
+
           <button
             type="button"
             aria-pressed={method === 'upload'}
@@ -2000,6 +2014,34 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
             <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">Enter your details and experience one section at a time.</span>
           </button>
         </motion.div>
+
+        {method === 'vault' && (
+          <motion.div 
+            initial={{ opacity: 0, height: 0, scale: 0.95 }}
+            animate={{ opacity: 1, height: 'auto', scale: 1 }}
+            transition={{ duration: 0.4 }}
+            className="mt-4 overflow-hidden rounded-3xl border border-white/60 dark:border-slate-800 bg-white/60 dark:bg-slate-900/80 p-5 sm:p-6 backdrop-blur-xl shadow-lg shadow-slate-200/50 dark:shadow-none" 
+          >
+            <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400 text-xs font-bold uppercase tracking-wider mb-2">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>Career Vault Synthesis</span>
+            </div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Sign in to generate with Career Vault</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">
+              Career Vault securely stores your master career accomplishments and generates 1-click tailored resumes for any job link. Sign in to your account to access your Career Vault.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => signIn('/resume-editor/new')}
+                className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2"
+              >
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span>Sign in to access Career Vault</span>
+              </button>
+            </div>
+          </motion.div>
+        )}
 
         {method === 'upload' && (
           <motion.form 
