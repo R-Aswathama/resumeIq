@@ -41,6 +41,7 @@ async def run_analysis(
     company: str | None = None,
     role: str | None = None,
     candidate_name: str | None = None,
+    vault_text: str | None = None,
 ) -> tuple[AnalysisResult, str]:
     """Run the configured provider and return (validated result, provider name)."""
     artifacts = await run_analysis_artifacts(
@@ -50,6 +51,7 @@ async def run_analysis(
         role=role,
         candidate_name=candidate_name,
         include_resume_editor=False,
+        vault_text=vault_text,
     )
     return artifacts.result, artifacts.provider
 
@@ -208,6 +210,7 @@ async def run_analysis_artifacts(
     role: str | None = None,
     candidate_name: str | None = None,
     include_resume_editor: bool = False,
+    vault_text: str | None = None,
 ) -> AnalysisArtifacts:
     """Run one analysis and independently validate optional owner-only resume data."""
     # We don't ask the user for these — infer them from the JD when not supplied.
@@ -226,6 +229,8 @@ async def run_analysis_artifacts(
     # Defend against prompt injection: flag manipulation attempts, then sanitize the
     # untrusted text so it can't break out of its data section in the prompt.
     injection_flags = scan_for_injection(resume_text) + scan_for_injection(jd_text)
+    if vault_text:
+        injection_flags += scan_for_injection(vault_text)
     if injection_flags:
         logger.warning("Ignoring possible prompt-injection content: %s", injection_flags[:5])
 
@@ -244,6 +249,7 @@ async def run_analysis_artifacts(
         company_profile=company_profile,
         include_resume_editor=include_resume_editor,
         evidence_context=evidence_context,
+        vault_text=sanitize_for_prompt(vault_text) if vault_text else None,
     )
 
     try:

@@ -144,6 +144,16 @@ export interface SuggestionQualitySummary {
   unverified_count: number
 }
 
+export interface VaultRemediation {
+  id: string
+  requirement: string
+  vault_evidence: string
+  recommended_bullet: string
+  target_section: 'experience' | 'projects'
+  target_entry?: string | null
+  score_delta: number
+}
+
 export interface AnalysisResult {
   candidate_name?: string | null
   target_company?: string | null
@@ -152,6 +162,9 @@ export interface AnalysisResult {
   level_fit_note?: string | null
   resume_score: number
   ats_score: number
+  potential_score?: number | null
+  vault_score_delta?: number | null
+  vault_remediations?: VaultRemediation[]
   experience_match: number
   overall_match: number
   interview_probability: number

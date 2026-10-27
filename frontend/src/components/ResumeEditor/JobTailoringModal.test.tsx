@@ -81,4 +81,46 @@ describe('JobTailoringModal placement suggestions', () => {
     expect(screen.getByRole('heading', { name: 'Structure suggestions' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Review in Experience/ })).toBeEnabled()
   })
+
+  it('renders dual potential score and triggers onApplyRemediation', () => {
+    const handleApply = vi.fn()
+    const guidanceWithVault: AnalysisResult = {
+      ...guidanceWithPlacement(),
+      ats_score: 65,
+      potential_score: 75,
+      vault_score_delta: 10,
+      vault_remediations: [
+        {
+          id: 'rem-1',
+          requirement: 'Kubernetes',
+          vault_evidence: 'Managed k8s cluster.',
+          recommended_bullet: 'Deployed and maintained k8s clusters.',
+          target_section: 'experience',
+          target_entry: 'Microsoft',
+          score_delta: 10,
+        },
+      ],
+    }
+
+    render(
+      <JobTailoringModal
+        loading={false}
+        guidance={guidanceWithVault}
+        sectionSuggestions={[]}
+        onAnalyze={vi.fn()}
+        onEditSection={vi.fn()}
+        onClose={vi.fn()}
+        onApplyRemediation={handleApply}
+      />,
+    )
+
+    expect(screen.getByText('65%')).toBeInTheDocument()
+    expect(screen.getByText(/Potential: 75% \(\+10 with Vault\)/)).toBeInTheDocument()
+    expect(screen.getByText('Found in Your Career Vault')).toBeInTheDocument()
+    expect(screen.getByText(/Missing in Resume: Kubernetes/)).toBeInTheDocument()
+
+    const applyBtn = screen.getByRole('button', { name: /Apply remediation for Kubernetes/ })
+    fireEvent.click(applyBtn)
+    expect(handleApply).toHaveBeenCalledWith(guidanceWithVault.vault_remediations?.[0])
+  })
 })

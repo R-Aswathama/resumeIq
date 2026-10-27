@@ -445,6 +445,8 @@ class ResumeJobGuidanceRequest(StrictResumeModel):
     document: StructuredResume
     jd_text: Annotated[str, Field(min_length=30, max_length=50_000)] | None = None
     jd_url: HttpUrl | None = None
+    use_vault: bool = True
+    vault_text: Annotated[str, Field(max_length=200_000)] | None = None
 
     @model_validator(mode="after")
     def require_one_job_source(self) -> "ResumeJobGuidanceRequest":

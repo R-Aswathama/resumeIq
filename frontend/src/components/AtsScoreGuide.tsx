@@ -93,8 +93,19 @@ export function AtsScoreBadge({ score }: { score: number }) {
   )
 }
 
-export default function AtsScoreGuide({ score }: { score: number }) {
+export default function AtsScoreGuide({
+  score,
+  potentialScore,
+  vaultScoreDelta,
+}: {
+  score: number
+  potentialScore?: number | null
+  vaultScoreDelta?: number | null
+}) {
   const normalized = clampedScore(score)
+  const normalizedPotential = typeof potentialScore === 'number' ? clampedScore(potentialScore) : null
+  const hasVaultPotential = normalizedPotential !== null && normalizedPotential > normalized
+  const delta = vaultScoreDelta ?? (hasVaultPotential ? normalizedPotential - normalized : 0)
   const current = atsScoreBand(normalized)
   const [open, setOpen] = useState(false)
   const rangeListRef = useRef<HTMLDivElement>(null)
@@ -168,15 +179,30 @@ export default function AtsScoreGuide({ score }: { score: number }) {
             <Info className="h-3.5 w-3.5" aria-hidden="true" /> <span className="hidden sm:inline">How score works</span>
           </button>
         </div>
-        <div className="mt-1 flex flex-wrap items-end gap-2">
+        <div className="mt-1 flex flex-wrap items-center gap-2">
           <span className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white">{normalized}%</span>
           <AtsScoreBadge score={normalized} />
+          {hasVaultPotential && (
+            <span
+              className="inline-flex items-center gap-1 rounded-md border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:text-brand-300"
+              title="Projected score when matching accomplishments from Career Vault are added"
+            >
+              <span aria-hidden="true">⚡</span> Potential: {normalizedPotential}% (+{delta} with Vault)
+            </span>
+          )}
         </div>
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">
+        <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">
           <div
-            className={`h-full rounded-full ${normalized >= 75 ? 'bg-emerald-500' : normalized >= 60 ? 'bg-amber-500' : 'bg-rose-500'}`}
+            className={`h-full ${normalized >= 75 ? 'bg-emerald-500' : normalized >= 60 ? 'bg-amber-500' : 'bg-rose-500'}`}
             style={{ width: `${normalized}%` }}
           />
+          {hasVaultPotential && (
+            <div
+              className="h-full bg-brand-500 dark:bg-brand-400 opacity-80"
+              style={{ width: `${normalizedPotential - normalized}%` }}
+              title={`+${delta} potential points with Career Vault`}
+            />
+          )}
         </div>
       </div>
 

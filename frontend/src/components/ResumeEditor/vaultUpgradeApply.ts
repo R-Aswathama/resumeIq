@@ -1,4 +1,4 @@
-import type { BulletUpgrade, StructuredResume, VaultAddition } from '../../types'
+import type { BulletUpgrade, StructuredResume, VaultAddition, VaultRemediation } from '../../types'
 
 export function applyBulletUpgradeToResume(
   draft: StructuredResume,
@@ -106,6 +106,55 @@ export function applyVaultAdditionToResume(
       next.experience.find(
         (e) => (e.organization || '').toLowerCase() === addition.entry_title.toLowerCase(),
       ) || next.experience[0]
+    targetExp.bullets.push(newBullet)
+  }
+
+  return next
+}
+
+export function applyVaultRemediationToResume(
+  draft: StructuredResume,
+  remediation: VaultRemediation,
+): StructuredResume {
+  const next = structuredClone(draft)
+  const newBullet = {
+    id: `vault-rem-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    text: remediation.recommended_bullet.trim(),
+  }
+
+  const targetSection = remediation.target_section?.toLowerCase() === 'projects' ? 'projects' : 'experience'
+  const entryHint = (remediation.target_entry || '').trim().toLowerCase()
+
+  if (targetSection === 'projects' || !next.experience || next.experience.length === 0) {
+    if (!next.projects) next.projects = []
+    const existingProject = entryHint
+      ? next.projects.find((p) => p.name.toLowerCase().includes(entryHint) || entryHint.includes(p.name.toLowerCase()))
+      : next.projects[0]
+
+    if (existingProject) {
+      if (!existingProject.bullets) existingProject.bullets = []
+      existingProject.bullets.push(newBullet)
+    } else {
+      next.projects.unshift({
+        id: `proj-${Date.now()}`,
+        name: remediation.target_entry?.trim() || 'Projects',
+        links: [],
+        technologies: [],
+        bullets: [newBullet],
+      })
+    }
+  } else {
+    const existingExp = entryHint
+      ? next.experience.find(
+          (e) =>
+            (e.organization || '').toLowerCase().includes(entryHint) ||
+            entryHint.includes((e.organization || '').toLowerCase()) ||
+            (e.title || '').toLowerCase().includes(entryHint),
+        )
+      : null
+
+    const targetExp = existingExp || next.experience[0]
+    if (!targetExp.bullets) targetExp.bullets = []
     targetExp.bullets.push(newBullet)
   }
 

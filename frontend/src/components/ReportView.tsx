@@ -12,6 +12,7 @@ import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
 import SuggestionQualityNotice from './SuggestionQualityNotice'
 import AtsScoreGuide from './AtsScoreGuide'
+import VaultRemediationCards from './VaultRemediationCards'
 import { getNextImprovements, getSourceEvidence } from './reportSuggestions'
 import RecommendationEvidence, { RequirementEvidenceView } from './RecommendationEvidence'
 import { buildShowcaseUrl } from '../showcaseUrl'
@@ -785,6 +786,9 @@ export default function ReportView({
                 // Keep the one-time handoff in this browser tab only.
                 const guidanceData = {
                   ats_score: result.ats_score,
+                  potential_score: result.potential_score,
+                  vault_score_delta: result.vault_score_delta,
+                  vault_remediations: result.vault_remediations || [],
                   resume_additions: result.resume_additions || [],
                   bullet_improvements: result.bullet_improvements || [],
                   missing_skills: result.missing_skills || [],
@@ -808,6 +812,9 @@ export default function ReportView({
                 setActiveAction('edit-signin')
                 const guidanceData = {
                   ats_score: result.ats_score,
+                  potential_score: result.potential_score,
+                  vault_score_delta: result.vault_score_delta,
+                  vault_remediations: result.vault_remediations || [],
                   resume_additions: result.resume_additions || [],
                   bullet_improvements: result.bullet_improvements || [],
                   missing_skills: result.missing_skills || [],
@@ -1073,13 +1080,44 @@ export default function ReportView({
           <div className="journey-metrics">
             <div className="journey-metric-pair">
               <Stat label="Resume score" value={result.resume_score} />
-              <AtsScoreGuide score={result.ats_score} />
+              <AtsScoreGuide
+                score={result.ats_score}
+                potentialScore={result.potential_score}
+                vaultScoreDelta={result.vault_score_delta}
+              />
             </div>
             <div className="journey-metric-pair">
               <Stat label="Experience match" value={result.experience_match} />
               <Stat label="Interview readiness" value={result.interview_probability} />
             </div>
           </div>
+
+          {result.vault_remediations && result.vault_remediations.length > 0 && !isSharedView && (
+            <VaultRemediationCards
+              remediations={result.vault_remediations}
+              potentialScore={result.potential_score}
+              vaultScoreDelta={result.vault_score_delta}
+              editorUrl={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'}
+              onOpenEditor={() => {
+                const guidanceData = {
+                  ats_score: result.ats_score,
+                  potential_score: result.potential_score,
+                  vault_score_delta: result.vault_score_delta,
+                  vault_remediations: result.vault_remediations || [],
+                  resume_additions: result.resume_additions || [],
+                  bullet_improvements: result.bullet_improvements || [],
+                  missing_skills: result.missing_skills || [],
+                  missing_projects: result.missing_projects || [],
+                  strengths: result.strengths || [],
+                  target_role: result.target_role,
+                  target_company: result.target_company,
+                  suggestion_quality: result.suggestion_quality,
+                  evaluated_suggestions: result.evaluated_suggestions ?? [],
+                }
+                sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+              }}
+            />
+          )}
 
           <div className="grid gap-6 md:grid-cols-2">
             <Section title="Profile at a glance" subtitle="Compare five readiness signals">
@@ -1458,6 +1496,9 @@ export default function ReportView({
                   onClick={() => {
                     const guidanceData = {
                       ats_score: result.ats_score,
+                      potential_score: result.potential_score,
+                      vault_score_delta: result.vault_score_delta,
+                      vault_remediations: result.vault_remediations || [],
                       resume_additions: result.resume_additions || [],
                       bullet_improvements: result.bullet_improvements || [],
                       missing_skills: result.missing_skills || [],

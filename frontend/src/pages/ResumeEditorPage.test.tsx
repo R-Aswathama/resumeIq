@@ -221,6 +221,48 @@ describe('ResumeEditorPage', () => {
     expect(window.localStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
   })
 
+  it('renders vault remediations in guidance modal and applies bullet to draft on click', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor())
+    window.sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+      ats_score: 70,
+      potential_score: 82,
+      vault_score_delta: 12,
+      vault_remediations: [{
+        id: 'rem-kafka',
+        requirement: 'Kafka Streaming',
+        vault_evidence: 'Built high-throughput Kafka streaming.',
+        recommended_bullet: 'Architected event-driven streaming with Kafka for 10M daily events.',
+        target_section: 'experience',
+        target_entry: 'Acme Corp',
+        score_delta: 12,
+      }],
+      resume_additions: [],
+      bullet_improvements: [],
+      missing_skills: [],
+      missing_projects: [],
+      strengths: [],
+      target_role: 'Data Engineer',
+      target_company: 'Acme Corp',
+    }))
+
+    renderPage()
+
+    await waitFor(() => expect(mocks.getResumeDocument).toHaveBeenCalledWith('report-1'))
+    const guidanceButton = await screen.findByRole('button', { name: /View ATS guidance/ })
+    fireEvent.click(guidanceButton)
+
+    expect(await screen.findByText('Found in Your Career Vault')).toBeInTheDocument()
+    expect(screen.getByText(/Potential: 82% \(\+12 with Vault\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Missing in Resume: Kafka Streaming/)).toBeInTheDocument()
+
+    const applyButton = screen.getByRole('button', { name: /Apply remediation for Kafka Streaming/ })
+    fireEvent.click(applyButton)
+
+    expect(
+      await screen.findByText(/Applied Career Vault bullet for "Kafka Streaming" to experience\./),
+    ).toBeInTheDocument()
+  })
+
   describe('Editor state regressions', () => {
     it('keeps saving locked while the user continues editing', async () => {
       const pending = deferred<ResumeEditorDocument>()

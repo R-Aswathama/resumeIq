@@ -26,6 +26,7 @@ from app.services.user_analytics import (
     track_guest_report_analyzed,
     track_suggestion_quality,
 )
+from app.services.vault_service import get_user_vault
 
 logger = logging.getLogger("resumeiq.api")
 
@@ -41,6 +42,8 @@ async def analyze_resume(
     company: str | None = Form(default=None),
     role: str | None = Form(default=None),
     candidate_name: str | None = Form(default=None),
+    use_vault: bool = Form(default=True),
+    vault_text: str | None = Form(default=None),
     _rate_limited: None = Depends(rate_limit_analyze),
     auth_context: CurrentAuthContext | None = Depends(get_current_auth_context),
     db: Session = Depends(get_db),
@@ -63,6 +66,18 @@ async def analyze_resume(
     except JobDescriptionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    resolved_vault = None
+    effective_use_vault = use_vault if isinstance(use_vault, bool) else True
+    effective_vault_text = vault_text if isinstance(vault_text, str) else None
+
+    if effective_use_vault:
+        if effective_vault_text and effective_vault_text.strip():
+            resolved_vault = effective_vault_text.strip()
+        elif auth_context is not None:
+            vault_record = get_user_vault(db, auth_context.user.id)
+            if vault_record and vault_record.raw_content and vault_record.raw_content.strip():
+                resolved_vault = vault_record.raw_content.strip()
+
     try:
         artifacts = await run_analysis_artifacts(
             resume_text=resume_text,
@@ -71,6 +86,7 @@ async def analyze_resume(
             role=role,
             candidate_name=candidate_name,
             include_resume_editor=False,
+            vault_text=resolved_vault,
         )
     except ProviderRateLimitError as exc:
         headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None

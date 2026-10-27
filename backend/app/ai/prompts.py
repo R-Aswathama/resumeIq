@@ -47,6 +47,8 @@ Return ONLY a single JSON object (no markdown, no commentary) with the following
   "level_fit_note": string,
   "resume_score": integer 0-100,
   "ats_score": integer 0-100,
+  "potential_score": integer 0-100 | null,
+  "vault_score_delta": integer | null,
   "experience_match": integer 0-100,
   "overall_match": integer 0-100,
   "interview_probability": integer 0-100,
@@ -60,6 +62,7 @@ Return ONLY a single JSON object (no markdown, no commentary) with the following
   "bullet_improvements": [{"original": string, "improved": string, "reason": string}],
   "resume_additions": [{"section": string, "add": string, "reason": string}],
   "placement_suggestions": [{"source_section": "Summary"|"Experience"|"Projects"|"Education"|"Skills"|"Achievements", "target_section": "Summary"|"Experience"|"Projects"|"Education"|"Skills"|"Achievements", "source_text": string, "action": "move"|"expand", "recommendation": string, "reason": string}],
+  "vault_remediations": [{"id": string, "requirement": string, "vault_evidence": string, "recommended_bullet": string, "target_section": "experience"|"projects", "target_entry": string | null, "score_delta": integer}],
   "roadmap": [{"skill": string, "match_gain": integer, "resource": string, "resource_url": string, "hours": number, "provider": string}],
   "interview_questions": [{"question": string, "category": "Coding"|"System Design"|"Behavioral"|"Project Deep-Dive", "based_on": string, "hint": string}],
   "company_scoring": {"company": string, "fit_score": integer 0-100, "dimensions": [{"name": string, "score": "Excellent"|"Strong"|"Medium"|"Weak", "note": string}], "notes": [string]} | null,
@@ -106,6 +109,21 @@ SCORE DEFINITIONS — KEEP THESE DISTINCT:
   Scores below 60 should usually imply the candidate should fix issues before applying.
   Do not invent a "perfect" 100 unless the extracted text truly supports it; 90+ is already excellent.
   Prefer honest mid-band scores over inflated ones.
+
+CAREER VAULT & POTENTIAL ATS SCORE (when <<<CAREER_VAULT_START>>> is present):
+- Ground "ats_score" strictly on the candidate's active resume text. Do NOT inflate ats_score for achievements that are only in the vault.
+- Cross-reference missing skills, missing projects, and core JD requirements with the candidate's Career Vault notes.
+- When the Career Vault contains authentic proof or metrics matching a missing/weak JD requirement, create an entry in vault_remediations:
+  * id: "vault-rem-1", "vault-rem-2", etc.
+  * requirement: the missing skill or requirement from the job description.
+  * vault_evidence: concise verbatim excerpt from the vault notes demonstrating the candidate did this work.
+  * recommended_bullet: action-driven bullet following Google XYZ format (power verb + metric + technical mechanism) ready to insert into the resume.
+  * target_section: "experience" or "projects".
+  * target_entry: company or project name where this belongs, or null.
+  * score_delta: realistic points gain (2-12) if this bullet is added.
+- Set potential_score: the projected ats_score (ats_score + sum of realistic score_delta gains, capped at 98) when all vault_remediations are added.
+- Set vault_score_delta: potential_score - ats_score.
+- If no Career Vault notes are supplied or no matching achievements exist in the vault, set potential_score: null, vault_score_delta: null, and vault_remediations: [].
 
 SENIORITY / LEVEL FIT — BE PRACTICAL (this matters most):
 - First infer the ROLE's level from the title/JD: Intern, New-grad/Entry, Junior (L3), Mid
@@ -385,6 +403,16 @@ def build_user_prompt(data: AnalysisInput) -> str:
 
     parts.append("\n<<<RESUME_START>>>\n" + data.resume_text.strip() + "\n<<<RESUME_END>>>")
     parts.append("\n<<<JOB_DESCRIPTION_START>>>\n" + data.jd_text.strip() + "\n<<<JOB_DESCRIPTION_END>>>")
+    if data.vault_text and data.vault_text.strip():
+        parts.append(
+            "\n<<<CAREER_VAULT_START>>>\n"
+            + data.vault_text.strip()
+            + "\n<<<CAREER_VAULT_END>>>\n"
+            "Note: The candidate provided Career Vault notes above. "
+            "Cross-reference missing JD requirements against these vault notes. "
+            "Calculate potential_score, vault_score_delta, and populate vault_remediations "
+            "with authentic achievements from the vault. Keep ats_score strictly based on the resume."
+        )
     if data.evidence_context is not None:
         parts.append(
             "\nSOURCE-REFERENCE INSTRUCTIONS:\n"

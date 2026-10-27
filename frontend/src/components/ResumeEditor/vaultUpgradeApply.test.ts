@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { BulletUpgrade, StructuredResume, VaultAddition } from '../../types'
+import type { BulletUpgrade, StructuredResume, VaultAddition, VaultRemediation } from '../../types'
 import {
   applyAllUpgradesToResume,
   applyBulletUpgradeToResume,
   applyVaultAdditionToResume,
+  applyVaultRemediationToResume,
 } from './vaultUpgradeApply'
 
 const sampleResume: StructuredResume = {
@@ -123,5 +124,45 @@ describe('vaultUpgradeApply', () => {
     expect(updated.projects.length).toBe(2)
     expect(updated.projects[0].name).toBe('Real-Time Fraud Engine')
     expect(updated.projects[0].bullets[0].text).toContain('$300k in chargebacks')
+  })
+
+  it('appends vault remediation bullet to target experience entry', () => {
+    const remediation: VaultRemediation = {
+      id: 'rem-exp-1',
+      requirement: 'Distributed Systems & Kafka',
+      vault_evidence: 'Built high-throughput Kafka streaming pipeline.',
+      recommended_bullet: 'Architected distributed event streaming using Kafka processing 50k msgs/sec.',
+      target_section: 'experience',
+      target_entry: 'Tech Corp',
+      score_delta: 6,
+    }
+
+    const updated = applyVaultRemediationToResume(sampleResume, remediation)
+    const techCorp = updated.experience.find((e) => e.organization === 'Tech Corp')
+    expect(techCorp).toBeDefined()
+    expect(techCorp?.bullets.length).toBe(3)
+    expect(techCorp?.bullets[2].text).toBe(
+      'Architected distributed event streaming using Kafka processing 50k msgs/sec.',
+    )
+  })
+
+  it('appends vault remediation bullet to matching projects entry', () => {
+    const remediation: VaultRemediation = {
+      id: 'rem-proj-1',
+      requirement: 'Search optimization',
+      vault_evidence: 'Engineered search indexer.',
+      recommended_bullet: 'Optimized search indexer latency by 60% with inverted indexes.',
+      target_section: 'projects',
+      target_entry: 'Search Indexer',
+      score_delta: 5,
+    }
+
+    const updated = applyVaultRemediationToResume(sampleResume, remediation)
+    const searchProj = updated.projects.find((p) => p.name === 'Search Indexer')
+    expect(searchProj).toBeDefined()
+    expect(searchProj?.bullets.length).toBe(2)
+    expect(searchProj?.bullets[1].text).toBe(
+      'Optimized search indexer latency by 60% with inverted indexes.',
+    )
   })
 })

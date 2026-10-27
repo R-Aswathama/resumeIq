@@ -84,4 +84,15 @@ describe('ATS score interpretation', () => {
     expect(screen.getByText(/Several extracted-text or role-alignment issues/)).toBeInTheDocument()
     expect(screen.getByText(/Fix missing basics first/)).toBeInTheDocument()
   })
+
+  it('renders dual potential score badge when potentialScore is higher than base score', () => {
+    render(
+      <MemoryRouter>
+        <AtsScoreGuide score={70} potentialScore={85} vaultScoreDelta={15} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('70%')).toBeInTheDocument()
+    expect(screen.getByText(/Potential: 85% \(\+15 with Vault\)/)).toBeInTheDocument()
+  })
 })

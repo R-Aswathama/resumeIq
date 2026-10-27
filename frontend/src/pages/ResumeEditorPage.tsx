@@ -68,7 +68,9 @@ import type {
   ResumeReview,
   ResumeSection,
   StructuredResume,
+  VaultRemediation,
 } from '../types'
+import { applyVaultRemediationToResume } from '../components/ResumeEditor/vaultUpgradeApply'
 
 const BASE_TABS: Array<{ id: BuiltInEditorTab; label: string }> = [
   { id: 'contact', label: 'Contact' },
@@ -1071,6 +1073,16 @@ export default function ResumeEditorPage() {
     setTailoringOpen(false)
   }
 
+  function handleApplyRemediation(remediation: VaultRemediation) {
+    if (!draft) return
+    const updated = applyVaultRemediationToResume(draft, remediation)
+    changeDraft(updated)
+    setVaultBannerNotice(
+      `Applied Career Vault bullet for "${remediation.requirement}" to ${remediation.target_section}.`,
+    )
+    setTimeout(() => setVaultBannerNotice(null), 6000)
+  }
+
   async function reviewResume() {
     if (!editor?.resume_id || !draft || reviewLoading) return
     const prepared = prepareResumeForSubmission(draft)
@@ -1554,6 +1566,7 @@ export default function ResumeEditorPage() {
           onAnalyze={(source) => void analyzeJob(source)}
           onEditSection={editGuidanceSection}
           onClose={() => setTailoringOpen(false)}
+          onApplyRemediation={handleApplyRemediation}
         />
       )}
       {reviewOpen && (

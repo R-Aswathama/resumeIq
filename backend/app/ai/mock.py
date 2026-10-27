@@ -721,6 +721,63 @@ def analyze(data: AnalysisInput) -> dict:
 
     candidate_name = data.candidate_name or _guess_name(resume_text)
 
+    vault_remediations = []
+    potential_score = None
+    vault_score_delta = None
+
+    vault_text = (data.vault_text or "").strip()
+    if vault_text:
+        vault_low = vault_text.lower()
+        rem_candidates = []
+        for s in sorted(missing_skills):
+            if s.lower() in vault_low:
+                rem_candidates.append(s)
+
+        if not rem_candidates and jd_skills:
+            for s in sorted(jd_skills):
+                if s.lower() in vault_low and s not in resume_skills:
+                    rem_candidates.append(s)
+
+        vault_sentences = [
+            line.strip().lstrip("•-* \t")
+            for line in vault_text.splitlines()
+            if len(line.strip()) > 15
+        ]
+
+        running_gain = 0
+        for idx, req_skill in enumerate(rem_candidates[:3], 1):
+            matching_evidence = None
+            for sentence in vault_sentences:
+                if req_skill.lower() in sentence.lower():
+                    matching_evidence = sentence
+                    break
+            if not matching_evidence:
+                matching_evidence = f"Hands-on implementation experience with {req_skill} documented in Career Vault."
+
+            score_gain = min(5 + idx * 2, 12)
+            running_gain += score_gain
+            lower_ev = matching_evidence.lower()
+            if lower_ev.startswith(("architected", "engineered", "built", "designed", "deployed", "spearheaded")):
+                recommended_bullet = matching_evidence
+            else:
+                recommended_bullet = f"Architected and deployed {req_skill} solution: {matching_evidence}"
+            if len(recommended_bullet) > 220:
+                recommended_bullet = recommended_bullet[:217] + "..."
+
+            vault_remediations.append({
+                "id": f"vault-rem-{idx}",
+                "requirement": req_skill,
+                "vault_evidence": matching_evidence,
+                "recommended_bullet": recommended_bullet,
+                "target_section": "experience",
+                "target_entry": None,
+                "score_delta": score_gain,
+            })
+
+        if vault_remediations:
+            potential_score = _clamp(ats_score + running_gain, ats_score, 98)
+            vault_score_delta = potential_score - ats_score
+
     return {
         "candidate_name": candidate_name,
         "target_company": data.company,
@@ -729,6 +786,8 @@ def analyze(data: AnalysisInput) -> dict:
         "level_fit_note": level_fit_note,
         "resume_score": resume_score,
         "ats_score": ats_score,
+        "potential_score": potential_score,
+        "vault_score_delta": vault_score_delta,
         "experience_match": experience_match,
         "overall_match": overall_match,
         "interview_probability": interview_probability,
@@ -742,6 +801,7 @@ def analyze(data: AnalysisInput) -> dict:
         "bullet_improvements": bullet_improvements,
         "resume_additions": resume_additions,
         "placement_suggestions": _placement_suggestions(resume_text),
+        "vault_remediations": vault_remediations,
         "roadmap": roadmap,
         "interview_questions": questions,
         "company_scoring": company_scoring,

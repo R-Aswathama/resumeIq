@@ -382,6 +382,53 @@ describe('ReportView tabs', () => {
     expect(screen.queryByRole('note', { name: 'Recommendation verification status' })).not.toBeInTheDocument()
   })
 
+  it('renders Career Vault remediation cards and prepares editor handoff', () => {
+    const vaultReport: AnalysisResponse = {
+      ...report,
+      id: 'report-vault-1',
+      persisted: true,
+      is_owner: true,
+      result: {
+        ...report.result,
+        ats_score: 65,
+        potential_score: 75,
+        vault_score_delta: 10,
+        vault_remediations: [
+          {
+            id: 'rem-kafka',
+            requirement: 'Apache Kafka',
+            vault_evidence: 'Built Kafka event pipeline.',
+            recommended_bullet: 'Engineered event-driven pipeline with Kafka.',
+            target_section: 'experience',
+            target_entry: 'Acme',
+            score_delta: 10,
+          },
+        ],
+      },
+    }
+
+    render(<MemoryRouter><ReportView report={vaultReport} /></MemoryRouter>)
+
+    expect(screen.getByText('Found in Your Career Vault')).toBeInTheDocument()
+    expect(screen.getByText('1 match')).toBeInTheDocument()
+    expect(screen.getByText('Potential ATS Score:')).toBeInTheDocument()
+    expect(screen.getByText('75%')).toBeInTheDocument()
+
+    const openEditorLink = screen.getByRole('link', { name: /Open Editor to Apply/ })
+    expect(openEditorLink).toHaveAttribute('href', '/report/report-vault-1/resume')
+
+    fireEvent.click(openEditorLink)
+    const stored = JSON.parse(sessionStorage.getItem('resumeEditor_preloadedGuidance') ?? 'null')
+    expect(stored).toMatchObject({
+      ats_score: 65,
+      potential_score: 75,
+      vault_score_delta: 10,
+      vault_remediations: [
+        expect.objectContaining({ id: 'rem-kafka', requirement: 'Apache Kafka' }),
+      ],
+    })
+  })
+
   it('puts prioritized actions before the scores while retaining all overview charts', () => {
     render(<MemoryRouter><ReportView report={priorityReport} readOnly /></MemoryRouter>)
 

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import type { AnalysisResult } from '../../types'
+import type { AnalysisResult, VaultRemediation } from '../../types'
 import type { BuiltInEditorTab } from './types'
 import { AtsScoreBadge } from '../AtsScoreGuide'
 import SuggestionQualityNotice from '../SuggestionQualityNotice'
 import { PlacementSuggestionCard } from './PlacementSuggestionCard'
+import VaultRemediationCards from '../VaultRemediationCards'
 
 interface JobTailoringModalProps {
   loading: boolean
@@ -13,6 +14,7 @@ interface JobTailoringModalProps {
   onAnalyze: (source: { jdText?: string; jdUrl?: string }) => void
   onEditSection: (section: BuiltInEditorTab) => void
   onClose: () => void
+  onApplyRemediation?: (remediation: VaultRemediation) => void
 }
 
 export default function JobTailoringModal({
@@ -22,6 +24,7 @@ export default function JobTailoringModal({
   onAnalyze,
   onEditSection,
   onClose,
+  onApplyRemediation,
 }: JobTailoringModalProps) {
   const [mode, setMode] = useState<'url' | 'text'>('url')
   const [jobUrl, setJobUrl] = useState('')
@@ -137,10 +140,17 @@ export default function JobTailoringModal({
         {guidance && (
           <div className="mt-6 border-t border-border-theme pt-4">
             <SuggestionQualityNotice quality={guidance.suggestion_quality} className="mb-4" />
-            <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+            <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
               <div>
                 <div className="text-xs font-medium text-content-muted">ATS alignment</div>
-                <div className="mt-1 text-3xl font-bold text-content-primary">{guidance.ats_score}%</div>
+                <div className="mt-1 flex flex-wrap items-baseline gap-2">
+                  <span className="text-3xl font-bold text-content-primary">{guidance.ats_score}%</span>
+                  {typeof guidance.potential_score === 'number' && guidance.potential_score > guidance.ats_score && (
+                    <span className="text-xs font-semibold text-brand-700 dark:text-brand-300">
+                      ⚡ Potential: {guidance.potential_score}% (+{guidance.vault_score_delta ?? (guidance.potential_score - guidance.ats_score)} with Vault)
+                    </span>
+                  )}
+                </div>
                 <div className="mt-2"><AtsScoreBadge score={guidance.ats_score} /></div>
               </div>
               <div>
@@ -154,6 +164,18 @@ export default function JobTailoringModal({
                 )}
               </div>
             </div>
+
+            {guidance.vault_remediations && guidance.vault_remediations.length > 0 && (
+              <div className="mt-4 border-t border-border-theme pt-4">
+                <VaultRemediationCards
+                  remediations={guidance.vault_remediations}
+                  potentialScore={guidance.potential_score}
+                  vaultScoreDelta={guidance.vault_score_delta}
+                  onApplyRemediation={onApplyRemediation}
+                />
+              </div>
+            )}
+
             {placementSuggestions.length > 0 && (
               <div className="mt-4 border-t border-border-theme pt-4">
                 <h3 className="text-sm font-semibold text-content-primary">Structure suggestions</h3>

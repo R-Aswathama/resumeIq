@@ -215,6 +215,29 @@ def _normalize_placement_suggestions(value: object) -> list:
     return cleaned
 
 
+class VaultRemediation(BaseModel):
+    """A missing job requirement remediated by matching evidence from the candidate's Career Vault."""
+
+    id: str = Field(..., description="Unique remediation identifier")
+    requirement: str = Field(..., description="The missing or weak JD requirement/skill")
+    vault_evidence: str = Field(..., description="Concrete excerpt or accomplishment found in the Career Vault")
+    recommended_bullet: str = Field(..., description="Ready-to-insert resume bullet point")
+    target_section: Literal["experience", "projects"] = Field(
+        default="experience",
+        description="Target section where this achievement belongs",
+    )
+    target_entry: str | None = Field(
+        default=None,
+        description="Target company or project name, if applicable",
+    )
+    score_delta: int = Field(
+        default=5,
+        ge=1,
+        le=25,
+        description="Estimated match score increase if this remediation is applied",
+    )
+
+
 class AnalysisResult(BaseModel):
     candidate_name: str | None = None
     target_company: str | None = None
@@ -227,6 +250,14 @@ class AnalysisResult(BaseModel):
     # Scores (0-100)
     resume_score: int = Field(..., description="Broader resume content-quality score from 0 to 100")
     ats_score: int = Field(..., description="Extracted-text ATS alignment estimate from 0 to 100; not an employer ATS score")
+    potential_score: int | None = Field(
+        default=None,
+        description="Projected ATS match score (0-100) if matching Career Vault accomplishments are incorporated",
+    )
+    vault_score_delta: int | None = Field(
+        default=None,
+        description="Potential score increase from incorporating Career Vault accomplishments",
+    )
     experience_match: int
     overall_match: int
     interview_probability: int = Field(..., description="Legacy field name for a directional interview-readiness estimate; not a hiring probability")
@@ -244,6 +275,10 @@ class AnalysisResult(BaseModel):
     placement_suggestions: list[PlacementSuggestion] = Field(
         default_factory=list,
         description="Suggestions to relocate existing evidence to a better section; nothing moves automatically",
+    )
+    vault_remediations: list[VaultRemediation] = Field(
+        default_factory=list,
+        description="Missing JD requirements backed by matching evidence found in candidate's Career Vault",
     )
     roadmap: list[RoadmapItem] = Field(default_factory=list)
     interview_questions: list[InterviewQuestion] = Field(default_factory=list)

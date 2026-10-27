@@ -22,6 +22,7 @@ from app.schemas.analysis import (
     SuggestionEvaluationBatch,
     SuggestionEvaluationItem,
     SuggestionQualitySummary,
+    VaultRemediation,
 )
 from app.schemas.evidence import RequirementEvidence, RequirementEvidenceReport, SourceCitation, SourcePassage
 from app.schemas.vault import (
@@ -170,6 +171,7 @@ __all__ = [
     "CareerVaultUpdateRequest",
     "MetricPrompt",
     "VaultAddition",
+    "VaultRemediation",
     "VaultUpgradeRequest",
     "VaultUpgradeResponse",
 ]

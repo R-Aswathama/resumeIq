@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import type { AnalysisResult, ResumeAddition } from '../../types'
+import type { AnalysisResult, ResumeAddition, VaultRemediation } from '../../types'
 import type { EditorTab } from './types'
 import { AtsScoreBadge } from '../AtsScoreGuide'
+import VaultRemediationCards from '../VaultRemediationCards'
 
 interface JobGuidancePanelProps {
   guidance: AnalysisResult | null
@@ -12,6 +13,7 @@ interface JobGuidancePanelProps {
   onAnalyze: (source: { jdText?: string; jdUrl?: string }) => void
   onEditSection: (section: EditorTab) => void
   onClose: () => void
+  onApplyRemediation?: (remediation: VaultRemediation) => void
 }
 
 const SECTION_TABS: Record<string, EditorTab> = {
@@ -36,6 +38,7 @@ export default function JobGuidancePanel({
   onAnalyze,
   onEditSection,
   onClose,
+  onApplyRemediation,
 }: JobGuidancePanelProps) {
   const [mode, setMode] = useState<'url' | 'text'>('url')
   const [jobUrl, setJobUrl] = useState('')
@@ -91,10 +94,24 @@ export default function JobGuidancePanel({
           <div className="grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-center">
             <div>
               <div className="text-sm font-medium text-slate-600 dark:text-slate-400">Estimated ATS alignment</div>
-              <div className="mt-1 text-4xl font-bold text-slate-900 dark:text-white">{guidance.ats_score}%</div>
+              <div className="mt-1 flex flex-wrap items-baseline gap-2">
+                <span className="text-4xl font-bold text-slate-900 dark:text-white">{guidance.ats_score}%</span>
+                {typeof guidance.potential_score === 'number' && guidance.potential_score > guidance.ats_score && (
+                  <span className="text-xs font-semibold text-brand-700 dark:text-brand-300">
+                    ⚡ Potential: {guidance.potential_score}% (+{guidance.vault_score_delta ?? (guidance.potential_score - guidance.ats_score)} with Vault)
+                  </span>
+                )}
+              </div>
               <div className="mt-2"><AtsScoreBadge score={guidance.ats_score} /></div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.max(0, Math.min(100, guidance.ats_score))}%` }} />
+              <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                <div className="h-full bg-brand-600" style={{ width: `${Math.max(0, Math.min(100, guidance.ats_score))}%` }} />
+                {typeof guidance.potential_score === 'number' && guidance.potential_score > guidance.ats_score && (
+                  <div
+                    className="h-full bg-brand-400 dark:bg-brand-500 opacity-75"
+                    style={{ width: `${Math.min(100, guidance.potential_score) - guidance.ats_score}%` }}
+                    title={`+${guidance.vault_score_delta} with Career Vault`}
+                  />
+                )}
               </div>
             </div>
             <div>
@@ -107,6 +124,15 @@ export default function JobGuidancePanel({
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">This is a directional estimate, not a guarantee from any employer&apos;s ATS.</p>
             </div>
           </div>
+
+          {guidance.vault_remediations && guidance.vault_remediations.length > 0 && (
+            <VaultRemediationCards
+              remediations={guidance.vault_remediations}
+              potentialScore={guidance.potential_score}
+              vaultScoreDelta={guidance.vault_score_delta}
+              onApplyRemediation={onApplyRemediation}
+            />
+          )}
 
           <div className="grid gap-7 lg:grid-cols-[minmax(0,1.4fr)_minmax(16rem,0.6fr)]">
             <section>
