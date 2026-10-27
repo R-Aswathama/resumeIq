@@ -12,7 +12,7 @@ import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
 import SuggestionQualityNotice from './SuggestionQualityNotice'
 import AtsScoreGuide from './AtsScoreGuide'
-import VaultRemediationCards from './VaultRemediationCards'
+import VaultRemediationModal from './VaultRemediationModal'
 import { getNextImprovements, getSourceEvidence } from './reportSuggestions'
 import RecommendationEvidence, { RequirementEvidenceView } from './RecommendationEvidence'
 import { buildShowcaseUrl } from '../showcaseUrl'
@@ -472,6 +472,7 @@ export default function ReportView({
   const [shareLoading, setShareLoading] = useState(false)
   const [shareError, setShareError] = useState<string | null>(null)
   const [activeAction, setActiveAction] = useState<string | null>(null)
+  const [vaultModalOpen, setVaultModalOpen] = useState(false)
   const pendingFocus = useRef<{ id: string; scroll: boolean } | null>(null)
 
   const [activeDraft, setActiveDraft] = useState<StructuredResume | null>(() => {
@@ -1084,6 +1085,11 @@ export default function ReportView({
                 score={result.ats_score}
                 potentialScore={result.potential_score}
                 vaultScoreDelta={result.vault_score_delta}
+                onOpenVaultRemediations={
+                  result.vault_remediations && result.vault_remediations.length > 0 && !isSharedView
+                    ? () => setVaultModalOpen(true)
+                    : undefined
+                }
               />
             </div>
             <div className="journey-metric-pair">
@@ -1093,30 +1099,67 @@ export default function ReportView({
           </div>
 
           {result.vault_remediations && result.vault_remediations.length > 0 && !isSharedView && (
-            <VaultRemediationCards
-              remediations={result.vault_remediations}
-              potentialScore={result.potential_score}
-              vaultScoreDelta={result.vault_score_delta}
-              editorUrl={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'}
-              onOpenEditor={() => {
-                const guidanceData = {
-                  ats_score: result.ats_score,
-                  potential_score: result.potential_score,
-                  vault_score_delta: result.vault_score_delta,
-                  vault_remediations: result.vault_remediations || [],
-                  resume_additions: result.resume_additions || [],
-                  bullet_improvements: result.bullet_improvements || [],
-                  missing_skills: result.missing_skills || [],
-                  missing_projects: result.missing_projects || [],
-                  strengths: result.strengths || [],
-                  target_role: result.target_role,
-                  target_company: result.target_company,
-                  suggestion_quality: result.suggestion_quality,
-                  evaluated_suggestions: result.evaluated_suggestions ?? [],
-                }
-                sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
-              }}
-            />
+            <>
+              <div className="rounded-2xl border border-brand-200 dark:border-brand-800/80 bg-gradient-to-r from-brand-50/80 via-white to-brand-50/50 dark:from-brand-950/40 dark:via-slate-900 dark:to-brand-950/20 p-4 sm:p-5 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/60 text-brand-700 dark:text-brand-300">
+                      <Sparkles className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
+                          Potential ATS Score: {result.potential_score}%
+                        </h3>
+                        <span className="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-950/70 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                          +{result.vault_score_delta ?? (typeof result.potential_score === 'number' ? result.potential_score - result.ats_score : 0)} pts with Vault
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                        {result.vault_remediations.length} missing {result.vault_remediations.length === 1 ? 'requirement matches' : 'requirements match'} accomplishments in your Career Vault.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setVaultModalOpen(true)}
+                    className="journey-btn-primary inline-flex items-center gap-1.5 whitespace-nowrap px-4 py-2 text-xs sm:text-sm font-semibold shadow-xs"
+                    aria-label={`Review ${result.vault_remediations.length} Vault wins`}
+                  >
+                    Review Vault Wins ({result.vault_remediations.length})
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <VaultRemediationModal
+                open={vaultModalOpen}
+                onClose={() => setVaultModalOpen(false)}
+                remediations={result.vault_remediations}
+                currentScore={result.ats_score}
+                potentialScore={result.potential_score}
+                vaultScoreDelta={result.vault_score_delta}
+                editorUrl={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'}
+                onOpenEditor={() => {
+                  const guidanceData = {
+                    ats_score: result.ats_score,
+                    potential_score: result.potential_score,
+                    vault_score_delta: result.vault_score_delta,
+                    vault_remediations: result.vault_remediations || [],
+                    resume_additions: result.resume_additions || [],
+                    bullet_improvements: result.bullet_improvements || [],
+                    missing_skills: result.missing_skills || [],
+                    missing_projects: result.missing_projects || [],
+                    strengths: result.strengths || [],
+                    target_role: result.target_role,
+                    target_company: result.target_company,
+                    suggestion_quality: result.suggestion_quality,
+                    evaluated_suggestions: result.evaluated_suggestions ?? [],
+                  }
+                  sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+                }}
+              />
+            </>
           )}
 
           <div className="grid gap-6 md:grid-cols-2">

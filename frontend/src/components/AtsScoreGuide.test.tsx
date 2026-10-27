@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import AtsScoreGuide, { atsScoreBand } from './AtsScoreGuide'
 
@@ -94,5 +94,23 @@ describe('ATS score interpretation', () => {
 
     expect(screen.getByText('70%')).toBeInTheDocument()
     expect(screen.getByText(/Potential: 85% \(\+15 with Vault\)/)).toBeInTheDocument()
+  })
+
+  it('calls onOpenVaultRemediations when clicking the potential badge', () => {
+    const handleOpen = vi.fn()
+    render(
+      <MemoryRouter>
+        <AtsScoreGuide
+          score={70}
+          potentialScore={85}
+          vaultScoreDelta={15}
+          onOpenVaultRemediations={handleOpen}
+        />
+      </MemoryRouter>,
+    )
+
+    const badgeBtn = screen.getByRole('button', { name: /Potential: 85% \(\+15 with Vault\)/ })
+    fireEvent.click(badgeBtn)
+    expect(handleOpen).toHaveBeenCalledTimes(1)
   })
 })

@@ -97,10 +97,12 @@ export default function AtsScoreGuide({
   score,
   potentialScore,
   vaultScoreDelta,
+  onOpenVaultRemediations,
 }: {
   score: number
   potentialScore?: number | null
   vaultScoreDelta?: number | null
+  onOpenVaultRemediations?: () => void
 }) {
   const normalized = clampedScore(score)
   const normalizedPotential = typeof potentialScore === 'number' ? clampedScore(potentialScore) : null
@@ -183,12 +185,23 @@ export default function AtsScoreGuide({
           <span className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white">{normalized}%</span>
           <AtsScoreBadge score={normalized} />
           {hasVaultPotential && (
-            <span
-              className="inline-flex items-center gap-1 rounded-md border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:text-brand-300"
-              title="Projected score when matching accomplishments from Career Vault are added"
-            >
-              <span aria-hidden="true">⚡</span> Potential: {normalizedPotential}% (+{delta} with Vault)
-            </span>
+            onOpenVaultRemediations ? (
+              <button
+                type="button"
+                onClick={onOpenVaultRemediations}
+                className="inline-flex items-center gap-1 rounded-md border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/60 transition-all cursor-pointer"
+                title="Projected score when matching accomplishments from Career Vault are added. Click to review matches."
+              >
+                <span aria-hidden="true">⚡</span> Potential: {normalizedPotential}% (+{delta} with Vault)
+              </button>
+            ) : (
+              <span
+                className="inline-flex items-center gap-1 rounded-md border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:text-brand-300"
+                title="Projected score when matching accomplishments from Career Vault are added"
+              >
+                <span aria-hidden="true">⚡</span> Potential: {normalizedPotential}% (+{delta} with Vault)
+              </span>
+            )
           )}
         </div>
         <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">

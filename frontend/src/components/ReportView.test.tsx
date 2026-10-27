@@ -409,15 +409,23 @@ describe('ReportView tabs', () => {
 
     render(<MemoryRouter><ReportView report={vaultReport} /></MemoryRouter>)
 
-    expect(screen.getByText('Found in Your Career Vault')).toBeInTheDocument()
+    // Banner is rendered on the main report without sprawling cards
+    expect(screen.getByText('Potential ATS Score: 75%')).toBeInTheDocument()
+    expect(screen.getByText('+10 pts with Vault')).toBeInTheDocument()
+
+    // Click trigger to open modal popup
+    const reviewBtn = screen.getByRole('button', { name: /Review 1 Vault wins/ })
+    fireEvent.click(reviewBtn)
+
+    // Modal dialog is now open
+    expect(screen.getByRole('dialog', { name: /Found in Your Career Vault/ })).toBeInTheDocument()
     expect(screen.getByText('1 match')).toBeInTheDocument()
-    expect(screen.getByText('Potential ATS Score:')).toBeInTheDocument()
-    expect(screen.getByText('75%')).toBeInTheDocument()
+    expect(screen.getByText(/Missing in Resume: Apache Kafka/)).toBeInTheDocument()
 
-    const openEditorLink = screen.getByRole('link', { name: /Open Editor to Apply/ })
-    expect(openEditorLink).toHaveAttribute('href', '/report/report-vault-1/resume')
+    const openEditorLinks = screen.getAllByRole('link', { name: /Open (Editor to Apply|in Resume Editor)/ })
+    expect(openEditorLinks[0]).toHaveAttribute('href', '/report/report-vault-1/resume')
 
-    fireEvent.click(openEditorLink)
+    fireEvent.click(openEditorLinks[0])
     const stored = JSON.parse(sessionStorage.getItem('resumeEditor_preloadedGuidance') ?? 'null')
     expect(stored).toMatchObject({
       ats_score: 65,
