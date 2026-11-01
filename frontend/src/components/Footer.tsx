@@ -12,7 +12,7 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
   if (compact) {
     return (
       <footer className="mt-12 border-t border-slate-200 dark:border-white/10 bg-white dark:bg-[#0a0a0a] transition-colors">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 sm:px-6 lg:px-8 py-6 text-center text-sm text-slate-500 dark:text-slate-400">
           <span>© 2026 TryResumeIQ · Built independently by Rahul Sharma</span>
           <Link to="/privacy" className="font-medium text-slate-600 dark:text-slate-300 hover:text-brand-600 dark:hover:text-brand-400 transition-colors">Privacy</Link>
         </div>
