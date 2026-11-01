@@ -230,4 +230,12 @@ describe('ResumeEditorStartPage', () => {
     expect(await screen.findByText('Backend Engineer')).toBeInTheDocument()
     expect(screen.queryByText('General Software Engineer')).not.toBeInTheDocument()
   })
+
+  it('links directly to /analyze from top action and quick action panels', async () => {
+    auth.user = { id: 'user-1' }
+    renderPage()
+
+    expect(screen.getByRole('link', { name: /Analyze for a job/ })).toHaveAttribute('href', '/analyze')
+    expect(screen.getByRole('link', { name: /Analyze Job Link/ })).toHaveAttribute('href', '/analyze')
+  })
 })

@@ -266,7 +266,7 @@ export default function ResumeEditorStartPage() {
             <Sparkles className="h-4 w-4 text-brand-600 dark:text-brand-400" aria-hidden="true" /> Career Vault
           </button>
           <Link
-            to="/#analyze"
+            to="/analyze"
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white/80 px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur-md transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/80"
           >
             <Target className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" /> Analyze for a job
@@ -635,6 +635,20 @@ export default function ResumeEditorStartPage() {
                 <div className="rounded-2xl border border-slate-200/80 bg-white/70 p-6 text-center text-sm text-slate-500 dark:border-slate-800/80 dark:bg-slate-900/60">
                   No target role reports found matching &quot;{searchQuery}&quot;.
                 </div>
+              ) : activeTabFilter === 'reports' && reports.length === 0 ? (
+                <div className="rounded-2xl border border-slate-200/80 bg-white/70 p-8 text-center text-slate-600 dark:border-slate-800/80 dark:bg-slate-900/60 dark:text-slate-400">
+                  <Target className="mx-auto h-8 w-8 text-sky-500/80 mb-2" />
+                  <p className="font-semibold text-slate-900 dark:text-white">No target role reports yet</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+                    Compare your resume against a real job description to generate role-specific reports and tailored resume suggestions.
+                  </p>
+                  <Link
+                    to="/analyze"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand-500/10 border border-brand-500/30 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-500/20 dark:text-brand-300 transition"
+                  >
+                    <Target className="h-3.5 w-3.5" /> Analyze for a job
+                  </Link>
+                </div>
               ) : null}
             </section>
           )}
@@ -724,7 +738,7 @@ export default function ResumeEditorStartPage() {
               </button>
 
               <Link
-                to="/#analyze"
+                to="/analyze"
                 className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200/60 bg-white/80 hover:bg-slate-50 hover:border-slate-300 text-xs font-semibold text-slate-800 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-200 transition"
               >
                 <span className="flex items-center gap-2">
