@@ -14,11 +14,11 @@ export default function Nav() {
   const [vaultModalOpen, setVaultModalOpen] = useState(false)
   const onLoginPage = location.pathname === '/login'
   const nextPath = onLoginPage ? '/' : `${location.pathname}${location.search}`
-  const resumeActive = location.pathname.startsWith('/resume-editor')
+  const dashboardActive = location.pathname === '/dashboard'
+    || location.pathname.startsWith('/resume-editor')
     || location.pathname.startsWith('/resume/')
+    || location.pathname === '/reports'
     || /^\/report\/[^/]+\/resume$/.test(location.pathname)
-  const reportsActive = location.pathname === '/reports'
-    || (/^\/report\/[^/]+$/.test(location.pathname) && !resumeActive)
   const outreachActive = location.pathname.startsWith('/outreach')
   const accountActive = location.pathname === '/account'
 
@@ -51,16 +51,11 @@ export default function Nav() {
           )}
           {!loading && (
             <Link
-              to={user ? '/resume-editor' : '/resume-editor/guest'}
-              aria-current={user && resumeActive ? 'page' : undefined}
-              className={`text-xs font-medium transition-colors sm:text-sm ${user && resumeActive ? 'text-brand-600 dark:text-brand-400 font-semibold' : 'text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400'}`}
+              to={user ? '/dashboard' : '/resume-editor/guest'}
+              aria-current={user && dashboardActive ? 'page' : undefined}
+              className={`text-xs font-medium transition-colors sm:text-sm ${user && dashboardActive ? 'text-brand-600 dark:text-brand-400 font-semibold' : 'text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400'}`}
             >
-              {user ? 'My resumes' : 'Create resume'}
-            </Link>
-          )}
-          {!loading && user && (
-            <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`hidden text-sm sm:inline font-medium transition-colors ${reportsActive ? 'text-brand-600 dark:text-brand-400 font-semibold' : 'text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400'}`}>
-              My reports
+              {user ? 'Dashboard' : 'Create resume'}
             </Link>
           )}
           {!loading && user && (
@@ -108,7 +103,7 @@ export default function Nav() {
                 <span aria-hidden="true">⋮</span>
               </summary>
               <div className="absolute right-0 mt-2 grid w-44 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-1 text-sm shadow-lg">
-                <Link to="/reports" aria-current={reportsActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${reportsActive ? 'bg-brand-50 dark:bg-brand-950 font-semibold text-brand-700 dark:text-brand-300' : 'text-slate-700 dark:text-slate-300'}`}>My reports</Link>
+                <Link to="/dashboard" aria-current={dashboardActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${dashboardActive ? 'bg-brand-50 dark:bg-brand-950 font-semibold text-brand-700 dark:text-brand-300' : 'text-slate-700 dark:text-slate-300'}`}>Dashboard</Link>
                 <Link to="/outreach" aria-current={outreachActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${outreachActive ? 'bg-brand-50 dark:bg-brand-950 font-semibold text-brand-700 dark:text-brand-300' : 'text-slate-700 dark:text-slate-300'}`}>Recruiter outreach</Link>
                 <button
                   type="button"

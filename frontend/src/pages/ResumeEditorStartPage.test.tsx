@@ -197,4 +197,37 @@ describe('ResumeEditorStartPage', () => {
       expect(screen.queryByText(/Career Vault: Master History & Brag Sheet/)).not.toBeInTheDocument()
     })
   })
+
+  it('honors ?view=reports query parameter by filtering to reports view', async () => {
+    auth.user = { id: 'user-1' }
+    mocks.getManualResumes.mockResolvedValue([
+      {
+        id: 'resume-1',
+        name: 'General Software Engineer',
+        created_at: '2026-07-19T00:00:00Z',
+        updated_at: '2026-07-20T00:00:00Z',
+      },
+    ])
+    mocks.getOwnedReports.mockResolvedValue([
+      {
+        id: 'report-1',
+        created_at: '2026-07-19T00:00:00Z',
+        target_role: 'Backend Engineer',
+        score: 82,
+        ats_category: 'ready',
+        target_company: 'Northwind Traders',
+      },
+    ])
+
+    render(
+      <MemoryRouter initialEntries={['/?view=reports']}>
+        <Routes>
+          <Route path="/" element={<ResumeEditorStartPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Backend Engineer')).toBeInTheDocument()
+    expect(screen.queryByText('General Software Engineer')).not.toBeInTheDocument()
+  })
 })

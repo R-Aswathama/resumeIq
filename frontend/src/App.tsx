@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react'
-import { Route, Routes, useLocation, useMatch } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/AuthContext'
 import { ThemeProvider } from './theme/ThemeContext'
@@ -11,7 +11,6 @@ import HomePage from './pages/HomePage'
 import AnalyzePage from './pages/AnalyzePage'
 import ResumeBuilderPage from './pages/ResumeBuilderPage'
 import LoginPage from './pages/LoginPage'
-import ReportsPage from './pages/ReportsPage'
 import AccountPage from './pages/AccountPage'
 import NotFoundPage from './pages/NotFoundPage'
 
@@ -68,7 +67,7 @@ function AppLayout() {
             <Route path="/analyze" element={<AnalyzePage />} />
             <Route path="/resume-builder" element={<ResumeBuilderPage />} />
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/reports" element={<Navigate to="/dashboard?view=reports" replace />} />
             <Route path="/account" element={<AccountPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/review" element={<TransientReviewPage />} />

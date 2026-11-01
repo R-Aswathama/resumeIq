@@ -21,7 +21,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { getManualResumes, getOwnedReports, renameManualResume } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
@@ -52,6 +52,8 @@ function SavedWorkLoading() {
 
 export default function ResumeEditorStartPage() {
   const { user, status, loading, signIn } = useAuth()
+  const [searchParams] = useSearchParams()
+  const initialView = searchParams.get('view')
   const [reports, setReports] = useState<ReportSummary[]>([])
   const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
   const [reportsLoading, setReportsLoading] = useState(false)
@@ -63,7 +65,16 @@ export default function ResumeEditorStartPage() {
   const [renameSaving, setRenameSaving] = useState(false)
   const [vaultModalOpen, setVaultModalOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [activeTabFilter, setActiveTabFilter] = useState<'all' | 'resumes' | 'reports'>('all')
+  const [activeTabFilter, setActiveTabFilter] = useState<'all' | 'resumes' | 'reports'>(
+    initialView === 'reports' ? 'reports' : initialView === 'resumes' ? 'resumes' : 'all'
+  )
+
+  useEffect(() => {
+    const view = searchParams.get('view')
+    if (view === 'reports' || view === 'resumes' || view === 'all') {
+      setActiveTabFilter(view)
+    }
+  }, [searchParams])
 
   function beginRename(resume: ManualResumeSummary) {
     setRenamingId(resume.id)
