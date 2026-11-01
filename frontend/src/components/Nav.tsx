@@ -39,7 +39,7 @@ export default function Nav() {
     <>
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-white/10 dark:bg-[#0a0a0a]/85 transition-colors">
 
-      <div className="mx-auto flex max-w-[1720px] items-center justify-between px-4 sm:px-6 lg:px-8 py-3">
+      <div className="mx-auto flex w-full items-center justify-between px-4 sm:px-6 lg:px-8 py-3">
         <Link to="/" className="flex items-center" aria-label="TryResumeIQ Home">
           <BrandLogo variant="full" size="md" />
         </Link>

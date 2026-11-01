@@ -54,7 +54,7 @@ function AppLayout() {
     <div className="flex min-h-[100dvh] flex-col overflow-hidden">
       <PageMetadata />
       <Nav />
-      <main className={`mx-auto w-full flex-1 flex flex-col ${isAnalyzePage ? 'px-4 py-0' : isResumeEditorPage ? 'px-4 py-2 sm:py-3 lg:h-[calc(100dvh-3.75rem)] lg:max-h-[calc(100dvh-3.75rem)] lg:overflow-hidden' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-5 sm:py-7' : 'px-4 py-8'} ${isResumeEditorPage ? 'max-w-[1500px]' : isWidePage ? 'max-w-[1720px]' : 'max-w-6xl'}`}>
+      <main className={`mx-auto w-full flex-1 flex flex-col ${isAnalyzePage ? 'px-4 py-0' : isResumeEditorPage ? 'px-4 sm:px-6 lg:px-8 py-2 sm:py-3 lg:h-[calc(100dvh-3.75rem)] lg:max-h-[calc(100dvh-3.75rem)] lg:overflow-hidden' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-5 sm:py-7' : 'px-4 py-8'} ${isResumeEditorPage || isWidePage ? 'max-w-none' : 'max-w-6xl'}`}>
         <Suspense
           fallback={
             <div className="grid place-items-center py-24">

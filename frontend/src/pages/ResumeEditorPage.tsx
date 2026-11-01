@@ -2016,7 +2016,7 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
         <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-[#ff2d95]/10 blur-[140px] dark:bg-[#ff2d95]/10" />
       </div>
 
-      <section className="relative z-10 mx-auto w-full max-w-4xl py-4">
+      <section className="relative z-10 mx-auto w-full max-w-6xl py-4">
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
