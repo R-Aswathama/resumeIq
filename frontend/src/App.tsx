@@ -48,7 +48,7 @@ function AppLayout() {
 
   const isAnalyzePage = location.pathname === '/analyze'
   const isDashboardPage = location.pathname === '/dashboard' || location.pathname === '/resume-editor' || location.pathname === '/reports'
-  const isWidePage = isDashboardPage || location.pathname === '/' || location.pathname === '/outreach'
+  const isWidePage = isDashboardPage || location.pathname === '/' || location.pathname === '/outreach' || location.pathname === '/cover-letter'
 
   return (
     <div className="flex min-h-[100dvh] flex-col overflow-hidden">
