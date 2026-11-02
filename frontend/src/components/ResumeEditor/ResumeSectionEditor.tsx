@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Bold, Check, Copy, Lightbulb, Plus, Sparkles, Trash2 } from 'lucide-react'
 import type { BuiltInEditorTab } from './types'
 import type {
@@ -161,14 +161,19 @@ export default function ResumeSectionEditor({
 
   useEffect(() => {
     if (!highlightTarget) return
+    const win = typeof globalThis !== 'undefined' ? globalThis.window : undefined
+    if (!win) return
 
-    const timer = window.setTimeout(() => {
+    let fadeTimer: number | undefined
+    const timer = win.setTimeout(() => {
+      const doc = win.document
+      if (!doc?.querySelector) return
       let targetEl: HTMLElement | null = null
       if (highlightTarget.bulletId) {
-        targetEl = window.document.querySelector(`[data-bullet-id="${highlightTarget.bulletId}"]`)
+        targetEl = doc.querySelector(`[data-bullet-id="${highlightTarget.bulletId}"]`)
       }
       if (!targetEl && highlightTarget.section) {
-        targetEl = window.document.querySelector(`[data-section="${highlightTarget.section}"]`)
+        targetEl = doc.querySelector(`[data-section="${highlightTarget.section}"]`)
       }
 
       if (targetEl) {
@@ -182,7 +187,7 @@ export default function ResumeSectionEditor({
           'dark:bg-emerald-950/40',
         )
 
-        const fadeTimer = window.setTimeout(() => {
+        fadeTimer = win.setTimeout(() => {
           targetEl?.classList.remove(
             'ring-2',
             'ring-emerald-500',
@@ -193,12 +198,13 @@ export default function ResumeSectionEditor({
           )
           onClearHighlight?.()
         }, 3000)
-
-        return () => window.clearTimeout(fadeTimer)
       }
     }, 150)
 
-    return () => window.clearTimeout(timer)
+    return () => {
+      win.clearTimeout(timer)
+      if (fadeTimer) win.clearTimeout(fadeTimer)
+    }
   }, [highlightTarget, activeTab, onClearHighlight])
 
   const sectionGuidance = getResumeSectionGuidance(guidance, document, activeTab, review)
@@ -640,10 +646,25 @@ function SectionSuggestions({
   setAppliedKeys,
 }: SectionSuggestionsProps) {
   const [open, setOpen] = useState(true)
+  const timersRef = useRef<number[]>([])
+
+  useEffect(() => {
+    return () => {
+      const win = typeof globalThis !== 'undefined' ? globalThis.window : undefined
+      if (win) {
+        timersRef.current.forEach((id) => win.clearTimeout(id))
+      }
+      timersRef.current = []
+    }
+  }, [])
 
   function highlightElement(selector: string) {
-    window.setTimeout(() => {
-      const el = window.document.querySelector(selector)
+    const win = typeof globalThis !== 'undefined' ? globalThis.window : undefined
+    if (!win) return
+    const timer = win.setTimeout(() => {
+      const doc = win.document
+      if (!doc?.querySelector) return
+      const el = doc.querySelector(selector)
       if (el) {
         el.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
         el.classList.add(
@@ -654,7 +675,7 @@ function SectionSuggestions({
           'bg-emerald-50/60',
           'dark:bg-emerald-950/40',
         )
-        window.setTimeout(() => {
+        const cleanupTimer = win.setTimeout(() => {
           el.classList.remove(
             'ring-2',
             'ring-emerald-500',
@@ -664,8 +685,10 @@ function SectionSuggestions({
             'dark:bg-emerald-950/40',
           )
         }, 3000)
+        timersRef.current.push(cleanupTimer)
       }
     }, 100)
+    timersRef.current.push(timer)
   }
 
   function handleApplyBullet(bullet: BulletImprovement, key: string) {
