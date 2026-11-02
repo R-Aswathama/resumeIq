@@ -8,6 +8,7 @@ import os
 
 os.environ["LLM_PROVIDER"] = "mock"
 os.environ["FLEXIBLE_RESUME_BUILDER_ENABLED"] = "false"
+os.environ["COVER_LETTER_ENABLED"] = "false"
 
 from app.migrations import run_migrations
 
