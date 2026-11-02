@@ -1235,63 +1235,61 @@ export default function ResumeEditorPage() {
 
   return (
     <div className="editor-workspace flex flex-col min-h-0 h-full gap-3 sm:gap-4">
-      <header className="grid shrink-0 gap-2 border-b border-border-theme pb-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 min-w-0">
-            <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="journey-btn-quiet -ml-2">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              {guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
-            </Link>
-            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
-            {inlineRenaming ? (
-              <form onSubmit={handleInlineRename} className="flex items-center gap-1.5">
-                <label htmlFor="header-resume-name-input" className="sr-only">Resume name</label>
-                <input
-                  id="header-resume-name-input"
-                  type="text"
-                  value={inlineNameDraft}
-                  onChange={(e) => setInlineNameDraft(e.target.value)}
-                  maxLength={120}
-                  autoFocus
-                  className="rounded-md border border-border-theme bg-surface px-2.5 py-1 text-sm font-bold text-content-primary shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                />
-                <button type="submit" className="journey-btn-primary !min-h-8 !py-1 !px-2 text-xs" title="Save name">
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="sr-only">Save name</span>
-                </button>
-                <button type="button" onClick={() => setInlineRenaming(false)} className="journey-btn-secondary !min-h-8 !py-1 !px-2 text-xs" title="Cancel">
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="sr-only">Cancel</span>
-                </button>
-              </form>
-            ) : (
-              <div className="flex items-center gap-1.5 min-w-0">
-                <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
-                  {resumeDisplayName || (draft.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')}
-                </h1>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInlineNameDraft(resumeDisplayName || (draft.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'))
-                    setInlineRenaming(true)
-                  }}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors"
-                  title="Rename resume"
-                  aria-label="Rename resume"
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            )}
-            <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'}`}>
-              {saveMessage}
-            </p>
-          </div>
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border-theme pb-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
+          <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="journey-btn-quiet -ml-2">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            {guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
+          </Link>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
+          {inlineRenaming ? (
+            <form onSubmit={handleInlineRename} className="flex items-center gap-1.5">
+              <label htmlFor="header-resume-name-input" className="sr-only">Resume name</label>
+              <input
+                id="header-resume-name-input"
+                type="text"
+                value={inlineNameDraft}
+                onChange={(e) => setInlineNameDraft(e.target.value)}
+                maxLength={120}
+                autoFocus
+                className="rounded-md border border-border-theme bg-surface px-2.5 py-1 text-sm font-bold text-content-primary shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              />
+              <button type="submit" className="journey-btn-primary !min-h-8 !py-1 !px-2 text-xs" title="Save name">
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="sr-only">Save name</span>
+              </button>
+              <button type="button" onClick={() => setInlineRenaming(false)} className="journey-btn-secondary !min-h-8 !py-1 !px-2 text-xs" title="Cancel">
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="sr-only">Cancel</span>
+              </button>
+            </form>
+          ) : (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+                {resumeDisplayName || (draft.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')}
+              </h1>
+              <button
+                type="button"
+                onClick={() => {
+                  setInlineNameDraft(resumeDisplayName || (draft.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'))
+                  setInlineRenaming(true)
+                }}
+                className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors"
+                title="Rename resume"
+                aria-label="Rename resume"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'}`}>
+            {saveMessage}
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-slate-100/70 dark:bg-slate-800/70 p-1.5 sm:px-3 sm:py-2">
-          <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mr-0.5">Resume tools</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mr-0.5 hidden xl:inline">Resume tools</span>
             {templateGalleryEnabled && editor.presentation && (
               <ResumeDesignPanel
                 presentation={editor.presentation}
@@ -1337,6 +1335,8 @@ export default function ResumeEditorPage() {
               </button>
             )}
           </div>
+
+          <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
 
           <div role="group" aria-label="Save and download" className="flex items-center gap-2">
             <button
