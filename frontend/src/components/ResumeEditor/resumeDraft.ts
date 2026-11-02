@@ -25,33 +25,34 @@ const CONTENT_SECTIONS: ResumeSection[] = [
 
 export function synchronizeResumeSectionOrder(document: StructuredResume): StructuredResume {
   if (document.schema_version === '2') return document
+  const currentOrder = Array.isArray(document.section_order) ? document.section_order : CONTENT_SECTIONS
   const missingSections = CONTENT_SECTIONS.filter(
-    (section) => hasSectionContent(document, section) && !document.section_order.includes(section),
+    (section) => hasSectionContent(document, section) && !currentOrder.includes(section),
   )
-  if (missingSections.length === 0) return document
+  if (missingSections.length === 0 && Array.isArray(document.section_order)) return document
   return {
     ...document,
-    section_order: [...document.section_order, ...missingSections],
+    section_order: [...currentOrder, ...missingSections],
   }
 }
 
 export function prepareResumeForPreview(document: StructuredResume): StructuredResume | null {
-  const fullName = document.contact.full_name.trim()
+  const fullName = document.contact?.full_name?.trim() ?? ''
   if (!fullName) return null
 
   return synchronizeResumeSectionOrder({
     ...structuredClone(document),
     contact: {
       full_name: fullName,
-      email: validEmail(document.contact.email) ? document.contact.email!.trim() : null,
-      phone: validPhone(document.contact.phone) ? document.contact.phone!.trim() : null,
-      location: optionalText(document.contact.location),
-      links: document.contact.links.filter(validLink).map(cleanLink),
+      email: validEmail(document.contact?.email) ? document.contact.email!.trim() : null,
+      phone: validPhone(document.contact?.phone) ? document.contact.phone!.trim() : null,
+      location: optionalText(document.contact?.location),
+      links: (document.contact?.links ?? []).filter(validLink).map(cleanLink),
     },
     summary: optionalText(document.summary),
-    education: document.education.flatMap((entry) => {
-      const institution = entry.institution.trim()
-      const credential = entry.credential.trim()
+    education: (document.education ?? []).flatMap((entry) => {
+      const institution = entry.institution?.trim() ?? ''
+      const credential = entry.credential?.trim() ?? ''
       if (!institution || !credential) return []
       return [{
         ...entry,
@@ -64,12 +65,12 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
         honors: entry.honors?.map((item) => item.trim()).filter(Boolean) ?? [],
         coursework: entry.coursework?.map((item) => item.trim()).filter(Boolean) ?? [],
         links: entry.links?.filter(validLink).map(cleanLink) ?? [],
-        details: entry.details.filter((item) => item.text.trim()).map((item) => ({ ...item, text: item.text.trim() })),
+        details: (entry.details ?? []).filter((item) => item.text?.trim()).map((item) => ({ ...item, text: item.text.trim() })),
       }]
     }),
-    experience: document.experience.flatMap((entry) => {
+    experience: (document.experience ?? []).flatMap((entry) => {
       const organization = optionalText(entry.organization)
-      const title = entry.title.trim()
+      const title = entry.title?.trim() ?? ''
       if (!title) return []
       return [{
         ...entry,
@@ -79,11 +80,11 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
         location: optionalText(entry.location),
         start_date: optionalText(entry.start_date),
         end_date: optionalText(entry.end_date),
-        bullets: entry.bullets.filter((item) => item.text.trim()).map((item) => ({ ...item, text: item.text.trim() })),
+        bullets: (entry.bullets ?? []).filter((item) => item.text?.trim()).map((item) => ({ ...item, text: item.text.trim() })),
       }]
     }),
-    projects: document.projects.flatMap((entry) => {
-      const name = entry.name.trim()
+    projects: (document.projects ?? []).flatMap((entry) => {
+      const name = entry.name?.trim() ?? ''
       if (!name) return []
       return [{
         ...entry,
@@ -93,25 +94,25 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
         start_date: optionalText(entry.start_date),
         end_date: optionalText(entry.end_date),
         summary: optionalText(entry.summary),
-        links: entry.links.filter(validLink).map(cleanLink),
-        technologies: entry.technologies.map((item) => item.trim()).filter(Boolean),
-        bullets: entry.bullets.filter((item) => item.text.trim()).map((item) => ({ ...item, text: item.text.trim() })),
+        links: (entry.links ?? []).filter(validLink).map(cleanLink),
+        technologies: (entry.technologies ?? []).map((item) => item.trim()).filter(Boolean),
+        bullets: (entry.bullets ?? []).filter((item) => item.text?.trim()).map((item) => ({ ...item, text: item.text.trim() })),
       }]
     }),
-    achievements: document.achievements.flatMap((entry) => {
-      const text = entry.text.trim()
+    achievements: (document.achievements ?? []).flatMap((entry) => {
+      const text = entry.text?.trim() ?? ''
       if (!text) return []
       return [{ ...entry, text, url: normalizeResumeUrl(entry.url) }]
     }),
-    skills: document.skills.flatMap((group) => {
-      const label = group.label.trim()
-      const skills = group.skills.map((item) => item.trim()).filter(Boolean)
+    skills: (document.skills ?? []).flatMap((group) => {
+      const label = group.label?.trim() ?? ''
+      const skills = (group.skills ?? []).map((item) => item.trim()).filter(Boolean)
       if (!label || skills.length === 0) return []
       return [{ ...group, label, skills }]
     }),
     custom_sections: document.custom_sections?.map((section) => ({
       ...section,
-      entries: section.entries.flatMap((entry) => {
+      entries: (section.entries ?? []).flatMap((entry) => {
         const cleaned = {
           ...entry,
           heading: optionalText(entry.heading),
@@ -120,9 +121,9 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
           start_date: optionalText(entry.start_date),
           end_date: optionalText(entry.end_date),
           description: optionalText(entry.description),
-          links: entry.links.filter(validLink).map(cleanLink),
-          bullets: entry.bullets
-            .filter((item) => item.text.trim())
+          links: (entry.links ?? []).filter(validLink).map(cleanLink),
+          bullets: (entry.bullets ?? [])
+            .filter((item) => item.text?.trim())
             .map((item) => ({ ...item, text: item.text.trim() })),
         }
         if (!cleaned.heading && !cleaned.subheading && !cleaned.description && cleaned.links.length === 0 && cleaned.bullets.length === 0) {
@@ -133,7 +134,7 @@ export function prepareResumeForPreview(document: StructuredResume): StructuredR
     })),
     section_layout: document.section_layout?.map((item) => ({
       ...item,
-      title: item.title.trim(),
+      title: (item.title ?? '').trim(),
     })),
   })
 }
@@ -145,45 +146,45 @@ export function prepareResumeForSubmission(document: StructuredResume): ResumePr
 }
 
 function firstDraftIssue(document: StructuredResume): ResumeDraftIssue | null {
-  if (!document.contact.full_name.trim()) {
+  if (!document.contact?.full_name?.trim()) {
     return issue('contact', 'Enter your full name before saving.')
   }
-  if (document.contact.email && !validEmail(document.contact.email)) {
+  if (document.contact?.email && !validEmail(document.contact.email)) {
     return issue('contact', 'Enter a valid professional email or leave it blank.')
   }
-  if (document.contact.phone && !validPhone(document.contact.phone)) {
+  if (document.contact?.phone && !validPhone(document.contact.phone)) {
     return issue('contact', 'Enter a valid phone number or leave it blank.')
   }
-  if (document.contact.links.some((link) => !validLink(link))) {
+  if ((document.contact?.links ?? []).some((link) => !validLink(link))) {
     return issue('contact', 'Complete or remove the unfinished contact link.')
   }
 
   if (document.schema_version === '2') {
     for (const section of document.custom_sections ?? []) {
       const layout = document.section_layout?.find((item) => item.section_id === section.id)
-      const sectionName = layout?.title.trim() || 'Custom section'
-      if (section.entries.length === 0) {
+      const sectionName = layout?.title?.trim() || 'Custom section'
+      if ((section.entries ?? []).length === 0) {
         return issue('sections', `Add an entry to ${sectionName}, or remove the section.`)
       }
-      for (const [index, entry] of section.entries.entries()) {
+      for (const [index, entry] of (section.entries ?? []).entries()) {
         if (!hasCustomEntryContent(entry)) {
           return issue('sections', `Complete or remove Entry ${index + 1} in ${sectionName}.`)
         }
-        if (entry.links.some((link) => !validLink(link))) {
+        if ((entry.links ?? []).some((link) => !validLink(link))) {
           return issue('sections', `Complete or remove the unfinished link in ${sectionName}, Entry ${index + 1}.`)
         }
-        if (entry.bullets.some((bullet) => !bullet.text.trim())) {
+        if ((entry.bullets ?? []).some((bullet) => !bullet.text?.trim())) {
           return issue('sections', `Complete or remove the empty bullet in ${sectionName}, Entry ${index + 1}.`)
         }
       }
     }
   }
 
-  for (const [index, entry] of document.education.entries()) {
-    if (!entry.institution.trim() || !entry.credential.trim()) {
+  for (const [index, entry] of (document.education ?? []).entries()) {
+    if (!entry.institution?.trim() || !entry.credential?.trim()) {
       return issue('education', `Complete the institution and credential for Education ${index + 1}, or remove the entry.`)
     }
-    if (entry.details.some((item) => !item.text.trim())) {
+    if ((entry.details ?? []).some((item) => !item.text?.trim())) {
       return issue('education', `Complete or remove the empty detail in Education ${index + 1}.`)
     }
     if (entry.links?.some((link) => !validLink(link))) {
@@ -191,29 +192,29 @@ function firstDraftIssue(document: StructuredResume): ResumeDraftIssue | null {
     }
   }
 
-  for (const [index, entry] of document.experience.entries()) {
-    if (!entry.title.trim()) {
+  for (const [index, entry] of (document.experience ?? []).entries()) {
+    if (!entry.title?.trim()) {
       return issue('experience', `Enter a role for Experience ${index + 1}, or remove the entry.`)
     }
-    if (entry.bullets.some((item) => !item.text.trim())) {
+    if ((entry.bullets ?? []).some((item) => !item.text?.trim())) {
       return issue('experience', `Complete or remove the empty bullet in Experience ${index + 1}.`)
     }
   }
 
-  for (const [index, entry] of document.projects.entries()) {
-    if (!entry.name.trim()) {
+  for (const [index, entry] of (document.projects ?? []).entries()) {
+    if (!entry.name?.trim()) {
       return issue('projects', `Enter a name for Project ${index + 1}, or remove the entry.`)
     }
-    if (entry.links.some((link) => !validLink(link))) {
+    if ((entry.links ?? []).some((link) => !validLink(link))) {
       return issue('projects', `Complete or remove the unfinished link in Project ${index + 1}.`)
     }
-    if (entry.bullets.some((item) => !item.text.trim())) {
+    if ((entry.bullets ?? []).some((item) => !item.text?.trim())) {
       return issue('projects', `Complete or remove the empty bullet in Project ${index + 1}.`)
     }
   }
 
-  for (const [index, entry] of document.achievements.entries()) {
-    if (!entry.text.trim()) {
+  for (const [index, entry] of (document.achievements ?? []).entries()) {
+    if (!entry.text?.trim()) {
       return issue('achievements', `Describe Achievement ${index + 1}, or remove the entry.`)
     }
     if (entry.url && !validUrl(entry.url)) {
@@ -221,8 +222,8 @@ function firstDraftIssue(document: StructuredResume): ResumeDraftIssue | null {
     }
   }
 
-  for (const [index, group] of document.skills.entries()) {
-    if (!group.label.trim() || group.skills.length === 0) {
+  for (const [index, group] of (document.skills ?? []).entries()) {
+    if (!group.label?.trim() || (group.skills ?? []).length === 0) {
       return issue('skills', `Complete the category and skills for Skill group ${index + 1}, or remove the group.`)
     }
   }
@@ -289,7 +290,7 @@ export function defaultSectionTitle(sectionType: NonNullable<StructuredResume['s
 
 function hasSectionContent(document: StructuredResume, section: ResumeSection): boolean {
   if (section === 'summary') return Boolean(document.summary?.trim())
-  return document[section].length > 0
+  return Array.isArray(document[section]) && document[section].length > 0
 }
 
 export function createResumeId(prefix: string): string {

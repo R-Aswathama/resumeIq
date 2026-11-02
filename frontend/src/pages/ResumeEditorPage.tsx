@@ -662,7 +662,7 @@ export default function ResumeEditorPage() {
   const builtInTabs = BASE_TABS.map((tab) => {
     if (!flexibleControlsEnabled || tab.id === 'contact') return tab
     const layoutItem = draft?.section_layout?.find((item) => item.section_id === tab.id)
-    const customTitle = layoutItem?.title?.trim()
+    const customTitle = (layoutItem?.title ?? '').trim()
     return {
       id: tab.id,
       label: customTitle || tab.label,
@@ -671,7 +671,7 @@ export default function ResumeEditorPage() {
   const customTabs = flexibleControlsEnabled && draft?.custom_sections
     ? draft.custom_sections.map((section) => {
         const layoutItem = draft.section_layout?.find((item) => item.section_id === section.id)
-        const label = layoutItem?.title?.trim() || defaultSectionTitle('custom')
+        const label = (layoutItem?.title ?? '').trim() || defaultSectionTitle('custom')
         return {
           id: section.id,
           label,
@@ -925,7 +925,7 @@ export default function ResumeEditorPage() {
       return
     }
     requireAuthForAction('save', () => {
-      const defaultName = resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')
+      const defaultName = resumeDisplayName || (draft.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')
       setSaveModalNameDraft(defaultName)
       setSaveModalError(null)
       setSaveModalOpen(true)
@@ -1267,12 +1267,12 @@ export default function ResumeEditorPage() {
             ) : (
               <div className="flex items-center gap-1.5 min-w-0">
                 <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
-                  {resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')}
+                  {resumeDisplayName || (draft.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')}
                 </h1>
                 <button
                   type="button"
                   onClick={() => {
-                    setInlineNameDraft(resumeDisplayName || (draft.contact.full_name.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'))
+                    setInlineNameDraft(resumeDisplayName || (draft.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'))
                     setInlineRenaming(true)
                   }}
                   className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors"
@@ -1821,14 +1821,14 @@ export default function ResumeEditorPage() {
                 <summary className="journey-btn-quiet -ml-2 cursor-pointer">Arrange PDF sections</summary>
                 <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">Optional. Keep the most relevant evidence near the top of the finished resume.</p>
                 <ol className="mt-3 divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
-                  {draft.section_order.map((section, index) => (
+                  {(draft.section_order ?? []).map((section, index) => (
                     <li key={section} className="flex min-h-12 items-center gap-3 py-2">
                       <span className="w-6 text-sm text-slate-400 dark:text-slate-500">{index + 1}</span>
                       <span className="min-w-0 flex-1 text-sm font-medium text-slate-800 dark:text-slate-200">{sectionLabel(section)}</span>
                       <button type="button" aria-label={`Move ${sectionLabel(section)} earlier`} title="Move earlier" className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline" disabled={index === 0} onClick={() => changeDraft(moveSection(draft, section, -1))}>
                         <ArrowUp className="h-4 w-4" aria-hidden="true" />
                       </button>
-                      <button type="button" aria-label={`Move ${sectionLabel(section)} later`} title="Move later" className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline" disabled={index === draft.section_order.length - 1} onClick={() => changeDraft(moveSection(draft, section, 1))}>
+                      <button type="button" aria-label={`Move ${sectionLabel(section)} later`} title="Move later" className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline" disabled={index === (draft.section_order ?? []).length - 1} onClick={() => changeDraft(moveSection(draft, section, 1))}>
                         <ArrowDown className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </li>

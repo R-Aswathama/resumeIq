@@ -195,11 +195,15 @@ def _any_resume_or_404(db: Session, resume_id: str, user_id: str) -> ResumeDocum
 def _manual_resume_summary(document: ResumeDocument, resume: StructuredResume) -> ManualResumeSummary:
     suffix = "'s resume"
     name_limit = RESUME_DISPLAY_NAME_MAX_LENGTH - len(suffix)
-    default_name = f"{resume.contact.full_name[:name_limit].rstrip()}{suffix}"
+    candidate_name = resume.contact.full_name if (resume.contact and resume.contact.full_name) else "Candidate"
+    default_name = f"{candidate_name[:name_limit].rstrip()}{suffix}"
+    display_name = document.display_name
+    if not display_name and isinstance(document.source_data, dict):
+        display_name = document.source_data.get("display_name")
     return ManualResumeSummary(
         id=document.id,
-        full_name=resume.contact.full_name,
-        display_name=document.display_name or default_name,
+        full_name=candidate_name,
+        display_name=display_name or default_name,
         updated_at=document.updated_at,
     )
 
@@ -220,14 +224,25 @@ def list_standalone_resumes(
         .all()
     )
     summaries: list[ManualResumeSummary] = []
+    allowed_fields = set(StructuredResume.model_fields.keys())
     for document in documents:
+        raw = document.saved_data or document.source_data
+        cleaned = {k: v for k, v in raw.items() if k in allowed_fields} if isinstance(raw, dict) else {}
         try:
-            resume = StructuredResume.model_validate(
-                document.saved_data or document.source_data
-            )
+            resume = StructuredResume.model_validate(cleaned)
         except (TypeError, ValueError):
-            logger.warning("Skipping invalid standalone resume resume_id=%s", document.id)
-            continue
+            fallback_name = None
+            if isinstance(raw, dict):
+                contact = raw.get("contact")
+                if isinstance(contact, dict) and contact.get("full_name"):
+                    fallback_name = contact.get("full_name")
+            if not fallback_name and document.display_name:
+                fallback_name = document.display_name
+            try:
+                resume = StructuredResume(contact=ResumeContact(full_name=fallback_name or "Candidate Name"))
+            except Exception:
+                logger.warning("Skipping invalid standalone resume resume_id=%s", document.id)
+                continue
         summaries.append(_manual_resume_summary(document, resume))
     return summaries
 
@@ -417,13 +432,13 @@ def get_standalone_resume(
     context: CurrentAuthContext = Depends(require_current_auth_context),
     db: Session = Depends(get_db),
 ) -> ResumeEditorDocument:
-    document = _standalone_resume_or_404(db, resume_id, context.user.id)
+    document = _any_resume_or_404(db, resume_id, context.user.id)
     try:
         track_resume_editor_opened(context.user.id, resume_id, "standalone")
     except Exception:  # pragma: no cover - non-fatal telemetry
         pass
     return editor_document_response(
-        None,
+        document.analysis_id,
         document,
     )
 
@@ -439,7 +454,7 @@ def rename_standalone_resume(
 ) -> ResumeDisplayNameResponse:
     """Rename a workspace entry without changing the resume document itself."""
     require_csrf(request, context)
-    document = _standalone_resume_or_404(db, resume_id, context.user.id)
+    document = _any_resume_or_404(db, resume_id, context.user.id)
     document.display_name = payload.display_name
     db.commit()
     db.refresh(document)
@@ -460,14 +475,14 @@ def put_standalone_resume(
     db: Session = Depends(get_db),
 ) -> ResumeEditorDocument:
     require_csrf(request, context)
-    stored = _standalone_resume_or_404(db, resume_id, context.user.id)
+    stored = _any_resume_or_404(db, resume_id, context.user.id)
     updated = _save_or_http_error(db, stored, payload)
     try:
         track_resume_saved(context.user.id, resume_id, len(payload.decisions))
     except Exception:  # pragma: no cover - non-fatal telemetry
         pass
     _track_presentation_saved(context.user.id, updated.id, payload)
-    return editor_document_response(None, updated)
+    return editor_document_response(stored.analysis_id, updated)
 
 
 @router.post("/resumes/{resume_id}/flexible", response_model=ResumeEditorDocument)

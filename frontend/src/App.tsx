@@ -12,6 +12,7 @@ import AnalyzePage from './pages/AnalyzePage'
 import ResumeBuilderPage from './pages/ResumeBuilderPage'
 import LoginPage from './pages/LoginPage'
 import AccountPage from './pages/AccountPage'
+import ErrorBoundary from './components/ErrorBoundary'
 import NotFoundPage from './pages/NotFoundPage'
 
 const ReportPage = lazy(() => import('./pages/ReportPage'))
@@ -55,36 +56,38 @@ function AppLayout() {
       <PageMetadata />
       <Nav />
       <main className={`mx-auto w-full flex-1 flex flex-col ${isAnalyzePage ? 'px-4 py-0' : isResumeEditorPage ? 'px-4 sm:px-6 lg:px-8 py-2 sm:py-3 lg:h-[calc(100dvh-3.75rem)] lg:max-h-[calc(100dvh-3.75rem)] lg:overflow-hidden' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-5 sm:py-7' : 'px-4 py-8'} ${isResumeEditorPage || isWidePage ? 'max-w-none' : 'max-w-6xl'}`}>
-        <Suspense
-          fallback={
-            <div className="grid place-items-center py-24">
-              <div className="h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-brand-500" />
-            </div>
-          }
-        >
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/dashboard" element={<ResumeEditorStartPage />} />
-            <Route path="/analyze" element={<AnalyzePage />} />
-            <Route path="/resume-builder" element={<ResumeBuilderPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/reports" element={<Navigate to="/dashboard?view=reports" replace />} />
-            <Route path="/account" element={<AccountPage />} />
-            <Route path="/privacy" element={<PrivacyPage />} />
-            <Route path="/review" element={<TransientReviewPage />} />
-            <Route path="/report/:id" element={<ReportPage />} />
-            <Route path="/resume-editor" element={<ResumeEditorStartPage />} />
-            <Route path="/resume-editor/new" element={<ResumeEditorNewPage />} />
-            <Route path="/resume-editor/guest" element={<ResumeEditorPage />} />
-            <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
-            <Route path="/resume/:id" element={<ResumeEditorPage />} />
-            <Route path="/cover-letter" element={<CoverLetterPage />} />
-            <Route path="/outreach" element={<OutreachPage />} />
-            <Route path="/showcase/:token" element={<SharedReportPage />} />
-            <Route path="/share/:token" element={<SharedReportPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </Suspense>
+        <ErrorBoundary>
+          <Suspense
+            fallback={
+              <div className="grid place-items-center py-24">
+                <div className="h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-brand-500" />
+              </div>
+            }
+          >
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/dashboard" element={<ResumeEditorStartPage />} />
+              <Route path="/analyze" element={<AnalyzePage />} />
+              <Route path="/resume-builder" element={<ResumeBuilderPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/reports" element={<Navigate to="/dashboard?view=reports" replace />} />
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/review" element={<TransientReviewPage />} />
+              <Route path="/report/:id" element={<ReportPage />} />
+              <Route path="/resume-editor" element={<ResumeEditorStartPage />} />
+              <Route path="/resume-editor/new" element={<ResumeEditorNewPage />} />
+              <Route path="/resume-editor/guest" element={<ResumeEditorPage />} />
+              <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
+              <Route path="/resume/:id" element={<ResumeEditorPage />} />
+              <Route path="/cover-letter" element={<CoverLetterPage />} />
+              <Route path="/outreach" element={<OutreachPage />} />
+              <Route path="/showcase/:token" element={<SharedReportPage />} />
+              <Route path="/share/:token" element={<SharedReportPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
       </main>
       {location.pathname !== '/analyze' && !isResumeEditorPage && (
         <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isSharedReportPage} />

@@ -96,7 +96,7 @@ export default function FlexibleSectionsEditor({
       <ol className="border-y border-slate-200">
         {layout.map((item, index) => {
           const defaultTitle = defaultSectionTitle(item.section_type)
-          const isHidden = item.title.trim() === ''
+          const isHidden = (item.title ?? '').trim() === ''
           const isCustomized = !isHidden && item.title !== defaultTitle
           const customSection = document.custom_sections?.find((section) => section.id === item.section_id)
 

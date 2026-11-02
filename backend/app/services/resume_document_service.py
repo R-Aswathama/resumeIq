@@ -12,6 +12,7 @@ from app.models import ResumeDocument
 from app.schemas.resume import (
     ProposalDecisionState,
     ProposalGrounding,
+    ResumeContact,
     ResumeDocumentSaveRequest,
     ResumeEditorDocument,
     ResumeFlexibleUpgradeRequest,
@@ -91,6 +92,26 @@ def new_resume_document_defaults(
     )
 
 
+def _clean_resume_dict(raw: dict | None) -> dict:
+    if not isinstance(raw, dict):
+        return {}
+    allowed_fields = set(StructuredResume.model_fields.keys())
+    return {k: v for k, v in raw.items() if k in allowed_fields}
+
+
+def _safe_validate_resume(raw: dict | None, fallback_name: str | None = None) -> StructuredResume:
+    cleaned = _clean_resume_dict(raw)
+    try:
+        return StructuredResume.model_validate(cleaned)
+    except Exception:
+        name = fallback_name
+        if isinstance(raw, dict):
+            contact = raw.get("contact")
+            if isinstance(contact, dict) and contact.get("full_name"):
+                name = contact.get("full_name")
+        return StructuredResume(contact=ResumeContact(full_name=name or "Candidate Name"))
+
+
 def editor_document_response(
     report_id: str | None,
     document: ResumeDocument | None,
@@ -102,9 +123,15 @@ def editor_document_response(
             version=1,
         )
 
-    source_data = StructuredResume.model_validate(document.source_data)
+    fallback_name = None
+    if isinstance(document.source_data, dict):
+        contact_dict = document.source_data.get("contact")
+        if isinstance(contact_dict, dict):
+            fallback_name = contact_dict.get("full_name")
+
+    source_data = _safe_validate_resume(document.source_data, fallback_name=fallback_name)
     saved_data = (
-        StructuredResume.model_validate(document.saved_data)
+        _safe_validate_resume(document.saved_data, fallback_name=source_data.contact.full_name)
         if document.saved_data is not None
         else source_data
     )
@@ -114,6 +141,9 @@ def editor_document_response(
         for item in (document.saved_decisions or [])
     ]
     presentation = _stored_presentation(document)
+    display_name = document.display_name
+    if not display_name and isinstance(document.source_data, dict):
+        display_name = document.source_data.get("display_name")
     return ResumeEditorDocument(
         status="ready",
         resume_id=document.id,
@@ -126,6 +156,7 @@ def editor_document_response(
         proposals=proposals,
         decisions=decisions,
         cover_letter=document.cover_letter,
+        display_name=display_name,
     )
 
 

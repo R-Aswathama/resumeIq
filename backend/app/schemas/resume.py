@@ -374,6 +374,14 @@ class ResumeEditorDocument(StrictResumeModel):
     proposals: list[ResumeProposal] = Field(default_factory=list, max_length=200)
     decisions: list[ResumeProposalDecision] = Field(default_factory=list, max_length=200)
     cover_letter: str | None = None
+    display_name: str | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_optional_display_name(self, handler):
+        data = handler(self)
+        if self.display_name is None:
+            data.pop("display_name", None)
+        return data
 
     @model_validator(mode="after")
     def validate_status_payload(self) -> "ResumeEditorDocument":

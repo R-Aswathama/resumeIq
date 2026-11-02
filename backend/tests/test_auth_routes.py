@@ -34,7 +34,9 @@ def test_me_requires_an_opaque_session_cookie():
     assert response.status_code == 401
 
 
-def test_auth_status_does_not_expose_provider_secrets():
+def test_auth_status_does_not_expose_provider_secrets(monkeypatch):
+    monkeypatch.setattr(settings, "auth_authority", None)
+    monkeypatch.setattr(settings, "resume_editor_enabled", False)
     with TestClient(app) as client:
         response = client.get("/api/auth/status")
 
