@@ -42,9 +42,12 @@ export default function Nav() {
         <Link to="/" className="flex items-center" aria-label="TryResumeIQ Home">
           <BrandLogo variant="full" size="md" />
         </Link>
-        <nav className="flex items-center gap-2 sm:gap-4">
+        <nav className="flex items-center gap-1 sm:gap-1.5">
           {!loading && !user && (
-            <Link to="/analyze" className="text-xs font-medium text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400 transition-colors sm:text-sm">
+            <Link
+              to="/analyze"
+              className="rounded-full px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-brand-600 active:scale-[0.97] dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-brand-400 transition-[background-color,color,transform] duration-150 ease-out sm:text-sm"
+            >
               <span className="sm:hidden">Analyze</span><span className="hidden sm:inline">Analyze resume</span>
             </Link>
           )}
@@ -52,7 +55,11 @@ export default function Nav() {
             <Link
               to={user ? '/dashboard' : '/resume-editor/guest'}
               aria-current={user && dashboardActive ? 'page' : undefined}
-              className={`text-xs font-medium transition-colors sm:text-sm ${user && dashboardActive ? 'text-brand-600 dark:text-brand-400 font-semibold' : 'text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400'}`}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] sm:text-sm ${
+                user && dashboardActive
+                  ? 'bg-slate-100 font-semibold text-brand-700 dark:bg-white/10 dark:text-brand-300'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
+              }`}
             >
               {user ? 'Dashboard' : 'Create resume'}
             </Link>
@@ -61,26 +68,44 @@ export default function Nav() {
             <button
               type="button"
               onClick={() => setVaultModalOpen(true)}
-              className="hidden text-sm sm:inline font-medium transition-colors text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400"
+              className="hidden rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.97] dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white transition-[background-color,color,transform] duration-150 ease-out sm:inline"
             >
               Career Vault
             </button>
           )}
           {!loading && user && (
-            <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`hidden text-sm sm:inline font-medium transition-colors ${accountActive ? 'text-brand-600 dark:text-brand-400 font-semibold' : 'text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400'}`}>
+            <Link
+              to="/account"
+              aria-current={accountActive ? 'page' : undefined}
+              className={`hidden rounded-full px-3 py-1.5 text-sm font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] sm:inline ${
+                accountActive
+                  ? 'bg-slate-100 font-semibold text-brand-700 dark:bg-white/10 dark:text-brand-300'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
+              }`}
+            >
               Account
             </Link>
           )}
 
-          <ThemeToggle />
+          <div className="ml-1 flex items-center gap-1">
+            <ThemeToggle />
+          </div>
 
           {!loading && !user && !onLoginPage && (
-            <Link to={`/login?next=${encodeURIComponent(nextPath)}`} className="text-xs sm:text-sm font-bold text-white bg-brand-600 hover:bg-brand-700 transition-colors px-4 py-2 rounded-full shadow-sm ml-1">
+            <Link
+              to={`/login?next=${encodeURIComponent(nextPath)}`}
+              className="ml-1 rounded-full bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition-[background-color,transform] duration-150 ease-out hover:bg-brand-700 active:scale-[0.97] sm:text-sm"
+            >
               Sign in
             </Link>
           )}
           {!loading && user && (
-            <button type="button" onClick={() => void handleLogout()} disabled={signingOut} className="hidden text-sm font-medium text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white disabled:cursor-wait disabled:opacity-60 sm:inline">
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              disabled={signingOut}
+              className="hidden rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.97] dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white disabled:cursor-wait disabled:opacity-60 transition-[background-color,color,transform] duration-150 ease-out sm:inline"
+            >
               {signingOut ? 'Signing out...' : 'Sign out'}
             </button>
           )}

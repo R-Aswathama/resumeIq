@@ -806,7 +806,7 @@ export default function ResumeEditorStartPage() {
                     setCurrentPage(1)
                   }}
                   placeholder="Search resumes, target roles, or companies..."
-                  className="w-full rounded-2xl border border-slate-200/80 bg-white/80 py-2 pl-10 pr-9 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 shadow-sm backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-800/80 dark:bg-slate-900/70 dark:text-white"
+                  className="w-full rounded-2xl border border-slate-200/80 bg-white/80 py-2 pl-10 pr-9 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 shadow-sm backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-800/80 dark:bg-slate-900/70 dark:text-white"
                 />
                 {searchQuery && (
                   <button

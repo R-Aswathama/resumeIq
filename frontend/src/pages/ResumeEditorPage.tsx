@@ -1381,11 +1381,11 @@ export default function ResumeEditorPage() {
               <p className="text-sm font-semibold text-slate-900 dark:text-white">
                 {vaultGenInfo.missing_fields.length > 0 ? (
                   <>
-                    Generated from Career Vault &bull; {vaultGenInfo.missing_fields.length} profile{' '}
+                    Generated from Career Vault • {vaultGenInfo.missing_fields.length} profile{' '}
                     {vaultGenInfo.missing_fields.length === 1 ? 'field is' : 'fields are'} missing
                   </>
                 ) : (
-                  <>Generated from Career Vault &bull; Tailored with {vaultGenInfo.vault_bullets_used} accomplishments</>
+                  <>Generated from Career Vault • Tailored with {vaultGenInfo.vault_bullets_used} accomplishments</>
                 )}
               </p>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">

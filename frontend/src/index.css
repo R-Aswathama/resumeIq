@@ -78,7 +78,7 @@ body {
     @apply inline-flex min-h-11 select-none items-center justify-center rounded-xl border border-border-theme-strong bg-surface px-4 py-2 text-sm font-semibold text-content-secondary transition-[transform,background-color,border-color,color] duration-150 ease-out hover:bg-surface-hover hover:text-content-primary active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-400;
   }
   .input {
-    @apply w-full rounded-xl border border-border-theme-strong bg-surface px-4 py-2.5 text-content-primary placeholder-content-faint focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500;
+    @apply w-full rounded-xl border border-border-theme-strong bg-surface px-4 py-2.5 text-base sm:text-sm text-content-primary placeholder-content-faint focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500;
   }
   .label {
     @apply mb-1.5 block text-sm font-medium text-content-secondary;
