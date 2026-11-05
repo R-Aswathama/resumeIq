@@ -150,6 +150,18 @@ export default function ResumeEditorStartPage() {
   const [previewLoading, setPreviewLoading] = useState(false)
 
   useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setPreviewResumeId(null)
+      }
+    }
+    if (previewResumeId) {
+      window.addEventListener('keydown', handleKeyDown)
+      return () => window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [previewResumeId])
+
+  useEffect(() => {
     const view = searchParams.get('view')
     if (view === 'reports' || view === 'resumes' || view === 'all') {
       setActiveTabFilter(view)
@@ -755,7 +767,7 @@ export default function ResumeEditorStartPage() {
                     Continue where you left off
                   </div>
                   <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                    Jump back into &ldquo;{mostRecentResume.display_name}&rdquo;
+                    Jump back into “{mostRecentResume.display_name}”
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
                     <Clock className="h-3 w-3" />
@@ -769,14 +781,14 @@ export default function ResumeEditorStartPage() {
                   <button
                     type="button"
                     onClick={() => openQuickPreview(mostRecentResume.id)}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:bg-slate-700 transition"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:bg-slate-700 transition-[transform,background-color] duration-150 ease-out"
                   >
                     <Eye className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
                     <span>Quick Preview</span>
                   </button>
                   <Link
                     to={`/resume/${mostRecentResume.id}`}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-600 to-sky-600 px-4 py-1.5 text-xs font-bold text-white shadow-sm hover:from-brand-500 hover:to-sky-500 transition"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-600 to-sky-600 px-4 py-1.5 text-xs font-bold text-white shadow-sm hover:from-brand-500 hover:to-sky-500 active:scale-[0.97] transition-[transform,background-color] duration-150 ease-out"
                   >
                     <span>Resume Editing</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -832,8 +844,8 @@ export default function ResumeEditorStartPage() {
                   className="rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur-sm dark:border-slate-800/80 dark:bg-slate-900/70 dark:text-slate-200 focus:border-brand-500 focus:outline-none"
                 >
                   <option value="recent">Recently updated</option>
-                  <option value="name_asc">Name (A &rarr; Z)</option>
-                  <option value="name_desc">Name (Z &rarr; A)</option>
+                  <option value="name_asc">Name (A → Z)</option>
+                  <option value="name_desc">Name (Z → A)</option>
                   <option value="match_desc">Highest ATS Match</option>
                 </select>
 
@@ -1288,7 +1300,7 @@ export default function ResumeEditorStartPage() {
                         setCompanyFilter(isSelected ? null : comp)
                         setCurrentPage(1)
                       }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold transition ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.95] ${
                         isSelected
                           ? 'bg-brand-600 text-white shadow-sm'
                           : 'border border-slate-200/80 bg-white dark:border-slate-700/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-brand-500/50'
@@ -1357,7 +1369,7 @@ export default function ResumeEditorStartPage() {
               <button
                 type="button"
                 onClick={() => setVaultModalOpen(true)}
-                className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200/60 bg-white/80 hover:bg-slate-50 hover:border-slate-300 text-xs font-semibold text-slate-800 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-200 transition"
+                className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200/60 bg-white/80 hover:bg-slate-50 hover:border-slate-300 active:scale-[0.98] text-xs font-semibold text-slate-800 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-200 transition-[transform,background-color,border-color] duration-150 ease-out"
               >
                 <span className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-purple-600 dark:text-purple-400" /> Open Master Brag Sheet
@@ -1367,7 +1379,7 @@ export default function ResumeEditorStartPage() {
 
               <Link
                 to="/analyze"
-                className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200/60 bg-white/80 hover:bg-slate-50 hover:border-slate-300 text-xs font-semibold text-slate-800 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-200 transition"
+                className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200/60 bg-white/80 hover:bg-slate-50 hover:border-slate-300 active:scale-[0.98] text-xs font-semibold text-slate-800 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-200 transition-[transform,background-color,border-color] duration-150 ease-out"
               >
                 <span className="flex items-center gap-2">
                   <Target className="h-4 w-4 text-sky-600 dark:text-sky-400" /> Analyze Job Link

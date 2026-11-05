@@ -116,13 +116,28 @@ export default function VaultUpgradeModal({
     onClose()
   }
 
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        handleFinishAndClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [handleFinishAndClose])
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleFinishAndClose()
+      }}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="vault-upgrade-title"
-        className="flex max-h-[calc(100vh-2rem)] w-full max-w-4xl flex-col rounded-2xl border border-border-theme bg-surface shadow-2xl"
+        className="animate-modal-in flex max-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col rounded-2xl border border-border-theme bg-surface shadow-2xl"
       >
         {/* Header */}
         <div className="flex items-start justify-between border-b border-border-theme p-6">
