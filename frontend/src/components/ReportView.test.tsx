@@ -902,9 +902,33 @@ describe('ReportView tabs', () => {
       '/report/rep-lazy-apply/resume',
     )
   })
+
+  it('displays section explanation and format reading guide when clicking How to read', () => {
+    render(
+      <MemoryRouter>
+        <ReportView report={report} />
+      </MemoryRouter>,
+    )
+
+    const guideButton = screen.getByRole('button', { name: 'How to read this section' })
+    fireEvent.click(guideButton)
+
+    const guideRegion = screen.getByRole('region', { name: 'About Overview' })
+    expect(guideRegion).toBeInTheDocument()
+    expect(within(guideRegion).getByText('Overview: What this shows')).toBeInTheDocument()
+    expect(within(guideRegion).getByText('How to read the format')).toBeInTheDocument()
+
+    // Switching tabs updates the open guide to the newly selected section
+    fireEvent.click(screen.getByRole('tab', { name: 'Fit & gaps' }))
+    expect(screen.getByRole('region', { name: 'About Fit & gaps' })).toBeInTheDocument()
+  })
 })
 
 describe('ReportView shared candidate showcase', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/')
+  })
+
   it('renders executive showcase view and suppresses private rewrites, coaching, and gaps', () => {
     const showcaseReport: AnalysisResponse = {
       ...report,
