@@ -29,7 +29,7 @@ export default function SharedReportPage() {
 
   if (loading) {
     return (
-      <div className="relative min-h-[calc(100vh-12rem)] flex flex-col items-center justify-center px-4 py-16 text-center">
+      <div className="relative min-h-[calc(100dvh-12rem)] flex flex-col items-center justify-center px-4 py-16 text-center">
         <div className="relative mb-6 flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 border border-slate-700/80 shadow-2xl shadow-brand-500/20">
           <BrandMark size={64} animated />
           <div className="absolute inset-0 rounded-3xl bg-brand-400/20 filter blur-xl pointer-events-none animate-pulse" />
@@ -42,7 +42,7 @@ export default function SharedReportPage() {
 
   if (!report) {
     return (
-      <div className="relative min-h-[calc(100vh-12rem)] flex items-center justify-center px-4 py-12">
+      <div className="relative min-h-[calc(100dvh-12rem)] flex items-center justify-center px-4 py-12">
         {/* Ambient background glow */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[34rem] h-[34rem] bg-brand-500/10 dark:bg-brand-500/15 rounded-full blur-[140px] pointer-events-none -z-10" />
 

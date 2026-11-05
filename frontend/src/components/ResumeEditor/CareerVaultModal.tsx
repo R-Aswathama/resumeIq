@@ -393,7 +393,7 @@ export default function CareerVaultModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="career-vault-title"
-        className={`animate-modal-in flex flex-col w-full rounded-2xl sm:rounded-3xl border border-slate-300/80 dark:border-slate-700/80 border-t-white/60 dark:border-t-white/15 bg-surface shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] ring-1 ring-black/5 dark:ring-white/10 overflow-hidden transition-[height,max-width,inset] duration-200 ${
+        className={`animate-modal-in flex flex-col w-full rounded-2xl sm:rounded-3xl border border-slate-300/80 dark:border-slate-700/80 border-t-white/60 dark:border-t-white/15 bg-surface shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] ring-1 ring-black/5 dark:ring-white/10 overflow-hidden overscroll-contain transition-[height,max-width,inset] duration-200 ${
           isMaximized
             ? 'fixed inset-2 sm:inset-4 z-[9999] h-[calc(100dvh-1rem)] sm:h-[calc(100dvh-2rem)] max-w-none'
             : 'h-[85dvh] max-h-[820px] min-h-[480px] max-w-4xl lg:max-w-5xl xl:max-w-6xl'

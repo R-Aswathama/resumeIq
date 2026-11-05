@@ -401,7 +401,7 @@ export default function ResumeEditorStartPage() {
 
   if (!user) {
     return (
-      <div className="relative min-h-[calc(100vh-10rem)] flex items-center justify-center px-4 py-8">
+      <div className="relative min-h-[calc(100dvh-10rem)] flex items-center justify-center px-4 py-8">
         <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
           <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-brand-400/15 blur-[120px] dark:bg-brand-500/10" />
           <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-[#ff2d95]/10 blur-[130px] dark:bg-[#ff2d95]/10" />
@@ -478,12 +478,20 @@ export default function ResumeEditorStartPage() {
       </div>
 
       {/* Floating Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-2xl border border-brand-500/30 bg-slate-900 text-white px-4 py-3 text-xs font-semibold shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.96 }}
+            transition={{ duration: 0.15, ease: 'easeOut' }}
+            className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-2xl border border-brand-500/30 bg-slate-900 text-white px-4 py-3 text-xs font-semibold shadow-2xl backdrop-blur-md"
+          >
+            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+            <span>{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Top Header & Fast Actions */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/80 pb-5 dark:border-slate-800/80">
@@ -1411,7 +1419,7 @@ export default function ResumeEditorStartPage() {
                 animate={{ x: 0 }}
                 exit={{ x: '100%' }}
                 transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-                className="w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-6 flex flex-col shadow-2xl overflow-y-auto pointer-events-auto h-full max-h-[100dvh]"
+                className="w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-6 flex flex-col shadow-2xl overflow-y-auto overscroll-contain pointer-events-auto h-full max-h-[100dvh]"
               >
               <div className="flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800/80">
                 <div className="flex items-center gap-2">
@@ -1559,7 +1567,7 @@ export default function ResumeEditorStartPage() {
               <div className="mt-auto pt-4 border-t border-slate-200/80 dark:border-slate-800/80 space-y-2">
                 <Link
                   to={`/resume/${previewResumeId}`}
-                  className="w-full inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-md transition"
+                  className="w-full inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white font-bold text-xs shadow-md transition-[transform,background-color] duration-150 ease-out"
                 >
                   <span>Continue in Full Editor</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -1568,14 +1576,14 @@ export default function ResumeEditorStartPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <Link
                     to={`/cover-letter?resumeId=${previewResumeId}`}
-                    className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                    className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.97] transition-[transform,background-color,border-color] duration-150 ease-out"
                   >
                     <Mail className="h-3.5 w-3.5" />
                     <span>Cover Letter</span>
                   </Link>
                   <Link
                     to={`/outreach?resumeId=${previewResumeId}`}
-                    className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                    className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.97] transition-[transform,background-color,border-color] duration-150 ease-out"
                   >
                     <Send className="h-3.5 w-3.5" />
                     <span>Outreach</span>

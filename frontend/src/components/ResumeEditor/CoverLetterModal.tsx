@@ -118,7 +118,7 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
         role="dialog"
         aria-modal="true"
         aria-labelledby="cover-letter-title"
-        className="animate-modal-in max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl"
+        className="animate-modal-in max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-4">
           <div>

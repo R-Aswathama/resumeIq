@@ -6,7 +6,7 @@ export default function NotFoundPage() {
   const { user } = useAuth()
 
   return (
-    <div className="relative min-h-[calc(100vh-12rem)] flex items-center justify-center px-4 py-12">
+    <div className="relative min-h-[calc(100dvh-12rem)] flex items-center justify-center px-4 py-12">
       {/* Ambient background glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[34rem] h-[34rem] bg-brand-500/10 dark:bg-brand-500/15 rounded-full blur-[140px] pointer-events-none -z-10" />
 

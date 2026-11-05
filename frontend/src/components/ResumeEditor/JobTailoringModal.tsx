@@ -52,7 +52,7 @@ export default function JobTailoringModal({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div role="dialog" aria-modal="true" aria-labelledby="tailor-resume-title" className="animate-modal-in max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-border-theme bg-surface p-6 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="tailor-resume-title" className="animate-modal-in max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-border-theme bg-surface p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="tailor-resume-title" className="text-xl font-bold text-content-primary">Tailor resume to a job</h2>

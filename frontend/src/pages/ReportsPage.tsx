@@ -53,7 +53,7 @@ export default function ReportsPage() {
 
   if (!user) {
     return (
-      <div className="relative min-h-[calc(100vh-10rem)] flex items-center justify-center px-4 py-8">
+      <div className="relative min-h-[calc(100dvh-10rem)] flex items-center justify-center px-4 py-8">
         <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
           <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-brand-400/15 blur-[120px] dark:bg-brand-500/10" />
           <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-[#ff2d95]/10 blur-[130px] dark:bg-[#ff2d95]/10" />

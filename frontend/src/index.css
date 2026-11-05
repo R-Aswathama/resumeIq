@@ -84,7 +84,7 @@ body {
     @apply mb-1.5 block text-sm font-medium text-content-secondary;
   }
   .modal-dialog {
-    @apply max-h-[92vh] w-full overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-border-theme bg-surface shadow-2xl;
+    @apply max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl border border-border-theme bg-surface shadow-2xl;
   }
   .modal-header {
     @apply flex items-start justify-between gap-4 border-b border-border-theme px-5 py-4 sm:px-6;

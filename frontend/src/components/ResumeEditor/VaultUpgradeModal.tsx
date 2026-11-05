@@ -174,7 +174,7 @@ export default function VaultUpgradeModal({
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-6 space-y-6">
           {/* Loading state */}
           {loading && (
             <div className="flex flex-col items-center justify-center py-16 text-center space-y-4">
