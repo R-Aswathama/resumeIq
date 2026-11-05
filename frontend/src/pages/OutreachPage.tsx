@@ -666,7 +666,7 @@ export default function OutreachPage() {
                 Recipient Persona
               </span>
 
-              <div className="grid grid-cols-1 gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {[
                   { id: 'recruiter', label: 'In-House Recruiter', desc: 'Focuses on YOE & skill match', icon: Users },
                   { id: 'hiring_manager', label: 'Hiring Manager', desc: 'Focuses on team impact & depth', icon: UserCheck },
@@ -679,6 +679,8 @@ export default function OutreachPage() {
                       type="button"
                       onClick={() => setRecipientRole(p.id as RecipientPersona)}
                       className={`flex items-start gap-2.5 p-2.5 rounded-2xl border text-left transition-all ${
+                        p.id === 'alumni_peer' ? 'sm:col-span-2' : ''
+                      } ${
                         isSelected
                           ? 'border-brand-500 bg-brand-50/80 dark:bg-brand-950/50 text-brand-950 dark:text-brand-200 shadow-sm ring-1 ring-brand-500/20'
                           : 'border-slate-200 dark:border-slate-700/80 bg-white/60 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:border-slate-300'
