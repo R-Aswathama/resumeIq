@@ -762,35 +762,6 @@ export default function CoverLetterPage() {
                 </div>
               )}
             </div>
-
-            {/* Cover Letter Strategy Pro-Tip */}
-            <div className="rounded-2xl border border-slate-200/60 dark:border-slate-800/60 bg-slate-50/60 dark:bg-slate-800/30 p-3 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
-                <span>Cover Letter Strategy</span>
-              </div>
-              <ul className="text-[10px] space-y-1 text-slate-500 dark:text-slate-400 list-disc list-inside">
-                <li>Align the hook to the company's core mission.</li>
-                <li>Spotlight 2-3 quantified wins from your real work.</li>
-                <li>Keep it crisp and under 400 words for recruiters.</li>
-              </ul>
-            </div>
-
-            {/* Quick Outreach Link & Security reassurance */}
-            <div className="rounded-2xl border border-slate-200/60 dark:border-slate-800/60 bg-slate-50/60 dark:bg-slate-800/30 p-3 space-y-2">
-              <Link
-                to={reportId ? `/outreach?reportId=${reportId}` : '/outreach'}
-                state={locationState}
-                className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-[#ff2d95] dark:hover:text-pink-400 transition-colors"
-              >
-                <span>Direct recruiter pitches</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <div className="flex items-center gap-1.5 text-[10px] text-slate-400 dark:text-slate-500 border-t border-slate-200/60 dark:border-slate-800/60 pt-2">
-                <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
-                <span>Private & encrypted career workspace</span>
-              </div>
-            </div>
           </div>
 
           {/* RIGHT PANEL: Cover Letter Canvas (col-span-12 lg:col-span-7) */}
