@@ -9,34 +9,84 @@ export interface ReportNavItem {
 
 interface SectionGuideMeta {
   summary: string
-  howToRead: string
+  whatItShows: string[]
+  howToRead: string[]
 }
 
 const SECTION_GUIDE: Record<string, SectionGuideMeta> = {
   overview: {
-    summary: 'Your overall match score, 4 key readiness scores, and the top 3 fixes to do first.',
-    howToRead:
-      'Start on the left with numbered priorities (1, 2, 3) ordered by impact. On the right, check your Overall Match ring, the 4 score bars, and the radar chart to see where your profile is strong or thin.',
+    summary:
+      'A quick snapshot of how well your resume matches this job, your 4 core readiness scores, and the top 3 improvements to tackle first.',
+    whatItShows: [
+      'Your next improvements: Your top 3 highest-impact fixes, ranked 1, 2, and 3 by priority.',
+      'Overall match & referral status: Your 0-100 fit score, whether your resume is ready for a referral, and your interview risk level.',
+      '4 core metrics: Resume score (writing clarity & structure), ATS alignment (keyword & section readability), Experience match (seniority fit), and Interview readiness.',
+      'Visual charts: A 5-signal radar chart and a matched vs. missing skills breakdown.',
+    ],
+    howToRead: [
+      'Start on the left with priorities 1, 2, and 3. Read "Why it matters" and "Where to look" to see which resume section needs work, then click the button on the right to jump straight to that fix.',
+      'On the right, check your Overall match ring and the 4 score cards (75+ is strong, 60-74 is average, below 60 needs work before applying).',
+      'Click "What this measures" inside the ATS alignment card to see how resume readability and keywords are scored.',
+    ],
   },
   'fit-and-gaps': {
-    summary: 'Skills you already match and the missing job requirements holding your score back.',
-    howToRead:
-      'Use the filter buttons (No match, Supported, Needs clarification) and click any requirement row to compare the job quote with your resume text. Below that, check Strengths (✓) for matched skills and Missing skills (✕) for gaps.',
+    summary:
+      'A clear breakdown of the job requirements you already match, the gaps holding your score back, and how you fit this company.',
+    whatItShows: [
+      'Job requirements and your evidence: Key skills from the job post paired with matching lines from your resume (hidden when no specific skill passages are needed).',
+      'Strengths (✓): Skills and qualifications from the job description that your resume already proves.',
+      'Skills to review / Missing skills (✕): Important job requirements that are missing or unclear in your resume.',
+      'Company fit (when available): How your profile scores across this employer’s core hiring areas.',
+    ],
+    howToRead: [
+      'Use the filter buttons (All, No match found, Supported, Needs clarification) to sort job requirements by status.',
+      'Click "Details" on any requirement row to compare the exact quote from the job post with the matching line from your resume.',
+      'For items under Skills to review (✕), add a concrete example to your resume if you already have that experience, or use the learning roadmap if you need to build the skill.',
+    ],
   },
   quality: {
-    summary: 'Proof from your resume and the job post for every AI tip, so nothing is made up.',
-    howToRead:
-      'Check the status badge on each card (Evidence checked vs. Review before using). Click "Why this suggestion?" to read the exact lines from your resume and the job description before deciding whether to use the advice.',
+    summary:
+      'Source proof for every AI recommendation so you can verify where each tip came from before changing your resume.',
+    whatItShows: [
+      'Verification summary bar: Shows how many recommendations are backed by direct quotes and how many unsafe or duplicate items were removed.',
+      'Recommendation cards: Every suggested improvement paired with a status badge (Evidence checked or Review before using).',
+      'Why this suggestion?: Expandable proof showing exact quotes and line numbers from your resume and the job description.',
+    ],
+    howToRead: [
+      'Cards marked "Evidence checked" are directly supported by text in your resume and the job description.',
+      'Cards marked "Review before using" involve a skill or claim that you should double-check against your real experience before adding.',
+      'Click "Why this suggestion?" on any card to read the exact source passages from Your resume and the Job description.',
+    ],
   },
   'improve-resume': {
-    summary: 'Ready-to-use bullet rewrites, missing keywords to add, and a learning plan to raise your score.',
-    howToRead:
-      'In Bullet Rewrites, compare the Original box with the Suggested Rewrite box (→) and click "Apply to Resume" if it reflects your real work. In the Roadmap, check the +points badge and ~hours estimate for each skill.',
+    summary:
+      'Your step-by-step action plan with ready-to-use bullet rewrites, exact keywords to add, project ideas, and a free learning roadmap.',
+    whatItShows: [
+      'Learning roadmap: Free, credible courses to close your skill gaps, plus your Projected match score after completing them.',
+      'What to add to your resume: Specific keywords, metrics, or links to add to your Summary, Skills, Experience, or Projects sections.',
+      'Bullet rewrites: Weak or unquantified resume bullets rewritten into stronger, impact-driven statements.',
+      'Projects that would strengthen your profile: Practical project ideas to prove missing skills.',
+    ],
+    howToRead: [
+      'In Learning roadmap, check the +X% badge to see how much each skill raises your match score, and ~Xh for estimated study time.',
+      'In What to add to your resume, look at the section tag (such as Skills or Experience) and add the "+" item only if it is true for your background.',
+      'In Bullet rewrites, compare the Original box (crossed out) with the Suggested rewrite box (→). Click "Apply to Resume" to insert that rewrite directly into your resume editor.',
+    ],
   },
   'interview-prep': {
-    summary: 'Company and role research, high-priority study topics, and tailored interview questions.',
-    howToRead:
-      'Read the company and role overview first, then focus on topics marked High priority. Follow the numbered practice plan, and click the question categories at the bottom to expand questions based on your resume.',
+    summary:
+      'Tailored preparation for this specific role and company, including what the team cares about, priority study topics, and practice questions.',
+    whatItShows: [
+      'About the company & role: Plain-English summary of what the company builds, its engineering culture, and what this role focuses on day to day.',
+      'What to focus on most: The 5 to 8 most important study topics for this job, ranked by priority (High, Medium, Low).',
+      'Your practice plan & Company talking points: Ordered prep steps and key facts to mention in recruiter and hiring manager calls.',
+      'Interview questions from your resume: Custom Coding, System Design, Behavioral, and Project Deep-Dive questions.',
+    ],
+    howToRead: [
+      'Read "About the company" and "About the role" first to tailor your "Tell me about yourself" intro.',
+      'In "What to focus on most", start with cards marked High priority and complete the "▸ Practice" drill on each card.',
+      'Click "Interview questions from your resume" at the bottom to expand questions by category. Use the "Based on" note and lightbulb hint under each question to structure your answer.',
+    ],
   },
 }
 
@@ -166,24 +216,39 @@ export default function ReportNavigator({
           className="mt-2 animate-in fade-in duration-150 rounded-2xl border border-brand-200/80 bg-white/95 p-4 shadow-lg backdrop-blur-md dark:border-brand-800/70 dark:bg-slate-900/95"
         >
           <div className="flex items-start justify-between gap-3">
-            <div className="grid gap-2 sm:grid-cols-2 sm:gap-6">
+            <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-sky-300">
                   <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{displayedItem.label}: What this shows</span>
                 </div>
-                <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                <p className="mt-1.5 text-sm font-medium leading-relaxed text-slate-800 dark:text-slate-100">
                   {displayedGuide.summary}
                 </p>
+                <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {displayedGuide.whatItShows.map((point, index) => (
+                    <li key={index} className="flex items-start gap-2">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500 dark:bg-sky-400" aria-hidden="true" />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <div className="border-t border-slate-200/70 pt-2 sm:border-t-0 sm:border-l sm:pl-6 sm:pt-0 dark:border-slate-800">
+              <div className="border-t border-slate-200/70 pt-3 lg:border-t-0 lg:border-l lg:pl-6 lg:pt-0 dark:border-slate-800">
                 <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                   <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>How to read the format</span>
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-200">
-                  {displayedGuide.howToRead}
-                </p>
+                <ol className="mt-2 space-y-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {displayedGuide.howToRead.map((step, index) => (
+                    <li key={index} className="flex items-start gap-2">
+                      <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+                        {index + 1}
+                      </span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
               </div>
             </div>
             {pinnedGuideId && (
