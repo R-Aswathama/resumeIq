@@ -52,10 +52,10 @@ function AppLayout() {
   const isWidePage = isDashboardPage || location.pathname === '/' || location.pathname === '/outreach' || location.pathname === '/cover-letter'
 
   return (
-    <div className="flex min-h-[100dvh] flex-col overflow-hidden">
+    <div className={`flex min-h-[100dvh] ${isResumeEditorPage ? 'h-[100dvh]' : ''} flex-col overflow-hidden`}>
       <PageMetadata />
       <Nav />
-      <main className={`mx-auto w-full flex-1 flex flex-col ${isAnalyzePage ? 'px-4 py-0' : isResumeEditorPage ? 'px-4 sm:px-6 lg:px-8 pt-2 sm:pt-2.5 pb-5 sm:pb-7 lg:h-[calc(100dvh-3.75rem)] lg:max-h-[calc(100dvh-3.75rem)] lg:overflow-hidden' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-5 sm:py-7' : 'px-4 py-8'} ${isResumeEditorPage || isWidePage ? 'max-w-none' : 'max-w-6xl'}`}>
+      <main className={`mx-auto w-full flex-1 min-h-0 flex flex-col ${isAnalyzePage ? 'px-4 py-0' : isResumeEditorPage ? 'px-4 sm:px-6 lg:px-8 pt-2 sm:pt-2.5 pb-2 sm:pb-3 h-[calc(100dvh-3.75rem)] max-h-[calc(100dvh-3.75rem)] overflow-hidden' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-5 sm:py-7' : 'px-4 py-8'} ${isResumeEditorPage || isWidePage ? 'max-w-none' : 'max-w-6xl'}`}>
         <ErrorBoundary>
           <Suspense
             fallback={

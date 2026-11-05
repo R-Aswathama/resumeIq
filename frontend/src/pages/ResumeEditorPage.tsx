@@ -1234,7 +1234,7 @@ export default function ResumeEditorPage() {
   }
 
   return (
-    <div className="editor-workspace flex flex-col min-h-0 h-full gap-3 sm:gap-4">
+    <div className="editor-workspace flex-1 min-h-0 flex flex-col h-full gap-3 sm:gap-4">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border-theme pb-2.5 shrink-0">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="journey-btn-quiet -ml-2">
