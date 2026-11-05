@@ -1399,7 +1399,7 @@ export default function ResumeEditorStartPage() {
                 animate={{ x: 0 }}
                 exit={{ x: '100%' }}
                 transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-                className="w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-6 flex flex-col shadow-2xl overflow-y-auto pointer-events-auto"
+                className="w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-6 flex flex-col shadow-2xl overflow-y-auto pointer-events-auto h-full max-h-[100dvh]"
               >
               <div className="flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800/80">
                 <div className="flex items-center gap-2">
@@ -1473,8 +1473,8 @@ export default function ResumeEditorStartPage() {
                     <div className="font-bold text-sm text-slate-900 dark:text-white">
                       {previewDoc.document.contact.full_name}
                     </div>
-                    <div className="text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-3 gap-y-1">
-                      {previewDoc.document.contact.email && <span>{previewDoc.document.contact.email}</span>}
+                    <div className="text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-3 gap-y-1 break-all">
+                      {previewDoc.document.contact.email && <span className="break-all">{previewDoc.document.contact.email}</span>}
                       {previewDoc.document.contact.location && <span>{previewDoc.document.contact.location}</span>}
                     </div>
                   </div>
