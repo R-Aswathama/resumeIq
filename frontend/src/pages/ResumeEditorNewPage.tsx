@@ -252,7 +252,7 @@ export default function ResumeEditorNewPage() {
             type="button"
             aria-pressed={method === 'vault'}
             onClick={() => chooseMethod('vault')}
-            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl active:scale-[0.98] ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
           >
             <div className="flex items-center justify-between">
               <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'vault' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
@@ -271,7 +271,7 @@ export default function ResumeEditorNewPage() {
             type="button"
             aria-pressed={method === 'upload'}
             onClick={() => chooseMethod('upload')}
-            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl active:scale-[0.98] ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
           >
             <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'upload' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
               <Upload className="h-5 w-5" aria-hidden="true" />
@@ -285,7 +285,7 @@ export default function ResumeEditorNewPage() {
             type="button"
             aria-pressed={method === 'scratch'}
             onClick={() => chooseMethod('scratch')}
-            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl active:scale-[0.98] ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
           >
             <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'scratch' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
               <FileText className="h-5 w-5" aria-hidden="true" />
