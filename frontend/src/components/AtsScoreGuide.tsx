@@ -26,7 +26,7 @@ const ATS_SCORE_BANDS: AtsScoreBand[] = [
       'Common causes include missing contact details, non-standard section names, too little role evidence, or weak overlap with the job description.',
     nextStep:
       'Fix missing basics first — standard headings, contact details, and clear role evidence — before chasing keywords.',
-    activeClass: 'border-rose-300 bg-rose-50 text-rose-800',
+    activeClass: 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
   },
   {
     min: 40,
@@ -37,7 +37,7 @@ const ATS_SCORE_BANDS: AtsScoreBand[] = [
       'Often missing tools or skills named in the job description, plus bullets that stay generic instead of specific.',
     nextStep:
       'Add the job’s real skill names only if you can honestly claim them, then rewrite a few bullets with numbers or outcomes.',
-    activeClass: 'border-orange-300 bg-orange-50 text-orange-800',
+    activeClass: 'border-orange-300 bg-orange-50 text-orange-800 dark:border-orange-800 dark:bg-orange-950/60 dark:text-orange-300',
   },
   {
     min: 60,
@@ -48,7 +48,7 @@ const ATS_SCORE_BANDS: AtsScoreBand[] = [
       'The remaining gaps often involve job-specific terms or bullets that still lack concrete evidence.',
     nextStep:
       'Prioritize the missing skills and thin bullets called out in this report — those usually move the score fastest.',
-    activeClass: 'border-amber-300 bg-amber-50 text-amber-800',
+    activeClass: 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
   },
   {
     min: 75,
@@ -59,7 +59,7 @@ const ATS_SCORE_BANDS: AtsScoreBand[] = [
       'Solid alignment with the job: readable structure, relevant skills, and content that is mostly specific.',
     nextStep:
       'Do a light pass: tighten weak bullets, mirror a few exact JD terms you truly have, and re-check after edits.',
-    activeClass: 'border-emerald-300 bg-emerald-50 text-emerald-800',
+    activeClass: 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
   },
   {
     min: 90,
@@ -70,7 +70,7 @@ const ATS_SCORE_BANDS: AtsScoreBand[] = [
       'High keyword relevance to this job, clear sections, and consistently specific (often quantified) content.',
     nextStep:
       'Stop chasing a perfect 100. Focus on interview stories and fit — a high score only clears the first gate.',
-    activeClass: 'border-teal-300 bg-teal-50 text-teal-800',
+    activeClass: 'border-teal-300 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300',
   },
 ]
 
@@ -152,14 +152,14 @@ export default function AtsScoreGuide({ score }: { score: number }) {
 
   return (
     <>
-      <div className="card relative flex min-w-0 flex-col p-4">
-        <div className="flex items-start justify-between gap-2">
+      <div className="card relative flex min-w-0 flex-col justify-between p-4 sm:p-5 transition-colors hover:border-slate-300/80 dark:hover:border-slate-700">
+        <div className="flex items-center justify-between gap-2">
           <div className="journey-metric-label pr-8 sm:pr-0">ATS alignment</div>
           <button
             ref={triggerRef}
             type="button"
             onClick={() => setOpen(true)}
-            className="journey-btn-quiet absolute right-1 top-1 h-11 w-11 shrink-0 whitespace-nowrap px-2 text-xs no-underline sm:static sm:h-auto sm:w-auto sm:gap-1"
+            className="journey-btn-quiet absolute right-1 top-1 h-9 w-9 min-h-0 shrink-0 whitespace-nowrap px-2 py-1 text-xs no-underline sm:static sm:h-auto sm:w-auto sm:gap-1"
             aria-haspopup="dialog"
             aria-expanded={open}
             aria-label="How this score works"
@@ -168,13 +168,13 @@ export default function AtsScoreGuide({ score }: { score: number }) {
             <Info className="h-3.5 w-3.5" aria-hidden="true" /> <span className="hidden sm:inline">How score works</span>
           </button>
         </div>
-        <div className="mt-1 flex flex-wrap items-end gap-2">
-          <span className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white">{normalized}%</span>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="text-2xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">{normalized}%</span>
           <AtsScoreBadge score={normalized} />
         </div>
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">
+        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800" aria-hidden="true">
           <div
-            className={`h-full rounded-full ${normalized >= 75 ? 'bg-emerald-500' : normalized >= 60 ? 'bg-amber-500' : 'bg-rose-500'}`}
+            className={`h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none ${normalized >= 75 ? 'bg-emerald-500' : normalized >= 60 ? 'bg-amber-500' : 'bg-rose-500'}`}
             style={{ width: `${normalized}%` }}
           />
         </div>

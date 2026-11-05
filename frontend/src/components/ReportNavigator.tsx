@@ -38,9 +38,15 @@ export default function ReportNavigator({
   }
 
   return (
-    <div className="sticky top-16 z-10 -mx-1 w-auto min-w-0 overflow-x-auto border-y border-slate-200 bg-slate-50/95 dark:border-slate-800 dark:bg-slate-900/95 px-1 py-2 backdrop-blur" role="tablist" aria-label="Report sections">
-      <div className="flex min-w-max items-center px-1">
-        <span className="mr-2 shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">Report view</span>
+    <div
+      className="sticky top-16 z-20 w-full min-w-0 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white/90 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/90"
+      role="tablist"
+      aria-label="Report sections"
+    >
+      <div className="flex min-w-max items-center gap-1 px-1">
+        <span className="mr-2 hidden shrink-0 pl-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 sm:inline">
+          Sections
+        </span>
         {items.map((item, index) => (
           <button
             key={item.id}

@@ -745,10 +745,10 @@ export default function ReportView({
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="card flex flex-col gap-5 bg-white/90 p-5 sm:p-6 backdrop-blur-sm dark:bg-slate-900/85 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           {isSharedView && (
-            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+            <div className="flex flex-wrap items-center gap-2 mb-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/70 px-2.5 py-0.5 text-xs font-semibold text-teal-700 dark:text-teal-300">
                 <Sparkles className="h-3 w-3 text-teal-600 dark:text-teal-400" />
                 Candidate Fit Showcase
@@ -761,12 +761,12 @@ export default function ReportView({
           <h1 className="journey-title">
             {result.candidate_name ? `${result.candidate_name}'s ` : ''}{isSharedView ? 'Candidate Fit Profile' : 'Readiness Report'}
           </h1>
-          <p className="journey-copy mt-1">
+          <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-400">
             {result.target_role || 'Target role'}
             {result.target_company ? ` · ${result.target_company}` : ''}
           </p>
         </div>
-        <div className="flex max-w-full flex-wrap gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2.5">
           {isSharedView ? (
             <Link
               to="/"
@@ -779,7 +779,7 @@ export default function ReportView({
           {user && canEditResume ? (
             <Link 
               to={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'} 
-              className={`journey-btn-secondary ${activeAction === 'edit' ? 'border-brand-500 bg-brand-50/70 text-brand-900 shadow-sm' : ''}`}
+              className={`journey-btn-primary shadow-sm ${activeAction === 'edit' ? 'bg-brand-700 ring-2 ring-brand-400/50' : ''}`}
               onClick={() => {
                 setActiveAction('edit')
                 // Keep the one-time handoff in this browser tab only.
@@ -798,7 +798,11 @@ export default function ReportView({
                 sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
               }}
             >
-              {activeAction === 'edit' && <Loader2 className="h-4 w-4 animate-spin text-brand-600" aria-hidden="true" />}
+              {activeAction === 'edit' ? (
+                <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-4 w-4 text-brand-100" aria-hidden="true" />
+              )}
               Edit and improve resume
             </Link>
           ) : !user && !readOnly && isEditorAvailable ? (
@@ -821,13 +825,13 @@ export default function ReportView({
                 sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
                 signIn(location.pathname + location.search)
               }}
-              className={`journey-btn-secondary inline-flex items-center gap-1.5 ${activeAction === 'edit-signin' ? 'border-brand-500 bg-brand-50/70 text-brand-900 shadow-sm' : ''}`}
+              className={`journey-btn-primary inline-flex items-center gap-1.5 shadow-sm ${activeAction === 'edit-signin' ? 'bg-brand-700 ring-2 ring-brand-400/50' : ''}`}
               title="Sign in to edit and improve your resume"
             >
               {activeAction === 'edit-signin' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-600" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-white" aria-hidden="true" />
               ) : (
-                <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <Lock className="h-3.5 w-3.5 text-brand-100" aria-hidden="true" />
               )}
               Edit and improve resume
             </button>
@@ -838,16 +842,16 @@ export default function ReportView({
               to={coverLetterUrl}
               state={coverLetterState}
               onClick={() => setActiveAction('cover-letter')}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
+              className={`journey-btn-secondary ${
                 activeAction === 'cover-letter'
-                  ? 'border-[#ff2d95]/50 bg-[#ff2d95]/20 text-[#ff2d95] shadow-inner dark:border-[#ff2d95]/60 dark:bg-[#ff2d95]/25 dark:text-rose-200'
-                  : 'border-rose-200/80 bg-rose-50/60 text-rose-700 hover:bg-rose-100 hover:border-rose-300 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 dark:hover:border-rose-800'
+                  ? 'border-rose-300 bg-rose-50/80 text-rose-800 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-200'
+                  : 'hover:border-rose-200 hover:bg-rose-50/40 dark:hover:border-rose-800/70 dark:hover:bg-rose-950/25'
               }`}
             >
               {activeAction === 'cover-letter' ? (
-                <Loader2 className="h-4 w-4 animate-spin text-[#ff2d95]" aria-hidden="true" />
+                <Loader2 className="h-4 w-4 animate-spin text-rose-500" aria-hidden="true" />
               ) : (
-                <Mail className="h-4 w-4 text-[#ff2d95]" aria-hidden="true" />
+                <Mail className="h-4 w-4 text-rose-500 dark:text-rose-400" aria-hidden="true" />
               )}
               Write tailored cover letter
             </Link>
@@ -858,19 +862,19 @@ export default function ReportView({
                 setActiveAction('cover-signin')
                 signIn(location.pathname + location.search)
               }}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
+              className={`journey-btn-secondary ${
                 activeAction === 'cover-signin'
-                  ? 'border-[#ff2d95]/50 bg-[#ff2d95]/20 text-[#ff2d95] shadow-inner dark:border-[#ff2d95]/60 dark:bg-[#ff2d95]/25 dark:text-rose-200'
-                  : 'border-rose-200/80 bg-rose-50/60 text-rose-700 hover:bg-rose-100 hover:border-rose-300 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 dark:hover:border-rose-800'
+                  ? 'border-rose-300 bg-rose-50/80 text-rose-800 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-200'
+                  : 'hover:border-rose-200 hover:bg-rose-50/40 dark:hover:border-rose-800/70 dark:hover:bg-rose-950/25'
               }`}
               title="Sign in to generate a tailored cover letter"
             >
               {activeAction === 'cover-signin' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ff2d95]" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-500" aria-hidden="true" />
               ) : (
-                <Lock className="h-3.5 w-3.5 text-rose-400 dark:text-rose-500" aria-hidden="true" />
+                <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               )}
-              <Mail className="h-4 w-4 text-[#ff2d95]" aria-hidden="true" />
+              <Mail className="h-4 w-4 text-rose-500 dark:text-rose-400" aria-hidden="true" />
               Write tailored cover letter
             </button>
           ) : null}
@@ -880,10 +884,10 @@ export default function ReportView({
               to={outreachUrl}
               state={coverLetterState}
               onClick={() => setActiveAction('outreach')}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
+              className={`journey-btn-secondary ${
                 activeAction === 'outreach'
-                  ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-700 shadow-inner dark:border-emerald-500/60 dark:bg-emerald-950/40 dark:text-emerald-200'
-                  : 'border-emerald-200/80 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50 dark:hover:border-emerald-800'
+                  ? 'border-emerald-300 bg-emerald-50/80 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200'
+                  : 'hover:border-emerald-200 hover:bg-emerald-50/40 dark:hover:border-emerald-800/70 dark:hover:bg-emerald-950/25'
               }`}
             >
               {activeAction === 'outreach' ? (
@@ -900,17 +904,17 @@ export default function ReportView({
                 setActiveAction('outreach-signin')
                 signIn(location.pathname + location.search)
               }}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
+              className={`journey-btn-secondary ${
                 activeAction === 'outreach-signin'
-                  ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-700 shadow-inner dark:border-emerald-500/60 dark:bg-emerald-950/40 dark:text-emerald-200'
-                  : 'border-emerald-200/80 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50 dark:hover:border-emerald-800'
+                  ? 'border-emerald-300 bg-emerald-50/80 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200'
+                  : 'hover:border-emerald-200 hover:bg-emerald-50/40 dark:hover:border-emerald-800/70 dark:hover:bg-emerald-950/25'
               }`}
               title="Sign in to create a recruiter outreach kit"
             >
               {activeAction === 'outreach-signin' ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" aria-hidden="true" />
               ) : (
-                <Lock className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400" aria-hidden="true" />
+                <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               )}
               <Send className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               Recruiter outreach kit
@@ -975,44 +979,59 @@ export default function ReportView({
       </div>
 
       {canManageSharing && (
-        <div className="border-y border-slate-200 dark:border-slate-800 py-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="journey-heading">Private sharing</h2>
-              <p className="journey-copy mt-1">Share links are separate from this report ID and can be revoked at any time.</p>
-              <p className="journey-copy mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Shared links display an executive candidate showcase of your match score and strengths. Private rewrites, missing skills, and interview prep are excluded.
-              </p>
-              {result.requirement_evidence && <p className="journey-copy mt-1">Anyone with an active share link can also read the cited resume and job-description excerpts in this report.</p>}
+        <details
+          open={shareLinks.length > 0 || Boolean(latestShareUrl) || Boolean(shareError)}
+          className="group rounded-2xl border border-slate-200/80 bg-white/70 px-4 py-3 text-sm transition-colors dark:border-slate-800/80 dark:bg-slate-900/60"
+        >
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 font-medium text-slate-700 dark:text-slate-300 [&::-webkit-details-marker]:hidden">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Private sharing</h2>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {shareLinks.length > 0
+                  ? `${shareLinks.length} link${shareLinks.length === 1 ? '' : 's'} created`
+                  : 'Create an expiring showcase link without exposing private coaching'}
+              </span>
             </div>
-            {latestShareUrl && (
-              <button type="button" onClick={() => void copyText(latestShareUrl)} className="journey-btn-quiet">
-                Copy newest link
-              </button>
+            <span className="text-xs font-semibold text-brand-600 group-open:hidden dark:text-brand-400">Details</span>
+          </summary>
+          <div className="mt-3 border-t border-slate-200/70 pt-3 dark:border-slate-800">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="journey-copy">Share links are separate from this report ID and can be revoked at any time.</p>
+                <p className="journey-copy mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Shared links display an executive candidate showcase of your match score and strengths. Private rewrites, missing skills, and interview prep are excluded.
+                </p>
+                {result.requirement_evidence && <p className="journey-copy mt-1">Anyone with an active share link can also read the cited resume and job-description excerpts in this report.</p>}
+              </div>
+              {latestShareUrl && (
+                <button type="button" onClick={() => void copyText(latestShareUrl)} className="journey-btn-quiet">
+                  Copy newest link
+                </button>
+              )}
+            </div>
+            {shareError && <p className="mt-3 text-sm text-rose-700 dark:text-rose-400">{shareError}</p>}
+            {shareLinks.length > 0 && (
+              <div className="mt-4 grid gap-2">
+                {shareLinks.map((link) => {
+                  const revoked = Boolean(link.revoked_at)
+                  const expired = new Date(link.expires_at).getTime() <= Date.now()
+                  return (
+                    <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 px-3 py-2 text-sm">
+                      <span className="text-slate-600 dark:text-slate-400">
+                        {revoked ? 'Revoked' : expired ? 'Expired' : `Active until ${new Date(link.expires_at).toLocaleString()}`}
+                      </span>
+                      {!revoked && !expired && (
+                        <button type="button" onClick={() => void revokeShareLink(link.id)} disabled={shareLoading} className="journey-btn-danger">
+                          Revoke
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
             )}
           </div>
-          {shareError && <p className="mt-3 text-sm text-rose-700 dark:text-rose-400">{shareError}</p>}
-          {shareLinks.length > 0 && (
-            <div className="mt-4 grid gap-2">
-              {shareLinks.map((link) => {
-                const revoked = Boolean(link.revoked_at)
-                const expired = new Date(link.expires_at).getTime() <= Date.now()
-                return (
-                  <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 px-3 py-2 text-sm">
-                    <span className="text-slate-600 dark:text-slate-400">
-                      {revoked ? 'Revoked' : expired ? 'Expired' : `Active until ${new Date(link.expires_at).toLocaleString()}`}
-                    </span>
-                    {!revoked && !expired && (
-                      <button type="button" onClick={() => void revokeShareLink(link.id)} disabled={shareLoading} className="journey-btn-danger">
-                        Revoke
-                      </button>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
+        </details>
       )}
 
       <ReportNavigator items={navigationItems} activeId={activeSection} onSelect={selectSection} />
@@ -1027,7 +1046,7 @@ export default function ReportView({
           />
         )}
         {activeSection === 'overview' && (
-        <div id="report-panel-overview" role="tabpanel" aria-labelledby="report-tab-overview" className="grid gap-6">
+        <div id="report-panel-overview" role="tabpanel" aria-labelledby="report-tab-overview" className="grid gap-6 animate-in fade-in duration-150">
           {!isSharedView && (
             <NextImprovements
               suggestions={result.evaluated_suggestions ?? []}
@@ -1107,7 +1126,7 @@ export default function ReportView({
         )}
 
         {activeSection === 'fit-and-gaps' && (
-        <div id="report-panel-fit-and-gaps" role="tabpanel" aria-labelledby="report-tab-fit-and-gaps" className="grid gap-6">
+        <div id="report-panel-fit-and-gaps" role="tabpanel" aria-labelledby="report-tab-fit-and-gaps" className="grid gap-6 animate-in fade-in duration-150">
           {result.requirement_evidence && <RequirementEvidenceView mapping={result.requirement_evidence} onlySupported={isSharedView} />}
           <div className={`grid gap-6 ${isSharedView ? 'grid-cols-1' : 'md:grid-cols-2'}`}>
             <Section title="Strengths" subtitle="Skills that match the job description">
@@ -1167,7 +1186,7 @@ export default function ReportView({
         )}
 
         {activeSection === 'quality' && hasQualitySuggestions && (
-          <div id="report-panel-quality" role="tabpanel" aria-labelledby="report-tab-quality" className="grid gap-6">
+          <div id="report-panel-quality" role="tabpanel" aria-labelledby="report-tab-quality" className="grid gap-6 animate-in fade-in duration-150">
             <SuggestionQualityPanel
               report={report}
               canCollectFeedback={!readOnly && Boolean(report.id && user && report.is_owner && status?.enforcement_mode !== 'disabled')}
@@ -1176,7 +1195,7 @@ export default function ReportView({
         )}
 
         {activeSection === 'improve-resume' && hasImprovementPlan && (
-          <div id="report-panel-improve-resume" role="tabpanel" aria-labelledby="report-tab-improve-resume" className="grid gap-6">
+          <div id="report-panel-improve-resume" role="tabpanel" aria-labelledby="report-tab-improve-resume" className="grid gap-6 animate-in fade-in duration-150">
             {result.roadmap.length > 0 && (
               <div id="report-section-roadmap" tabIndex={-1} className="journey-focus-target scroll-mt-28">
                 <Section
@@ -1312,7 +1331,7 @@ export default function ReportView({
         )}
 
         {activeSection === 'interview-prep' && hasInterviewPrep && (
-          <div id="report-panel-interview-prep" role="tabpanel" aria-labelledby="report-tab-interview-prep" className="grid gap-6">
+          <div id="report-panel-interview-prep" role="tabpanel" aria-labelledby="report-tab-interview-prep" className="grid gap-6 animate-in fade-in duration-150">
             {result.interview_prep && <InterviewPrepDetails interviewPrep={result.interview_prep} />}
 
             {result.interview_questions.length > 0 && (
