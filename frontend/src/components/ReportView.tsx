@@ -290,14 +290,19 @@ function NextImprovements({
             const headingId = `next-improvement-${index}-heading`
 
             return (
-              <li key={suggestion.id} className={`journey-panel grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center ${index === 0 ? 'bg-brand-50/50 dark:bg-brand-950/20' : ''}`}>
+              <li
+                key={suggestion.id}
+                className={`journey-panel grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center ${
+                  index === 0 ? 'border-l-4 border-l-brand-500 bg-brand-50/35 dark:bg-slate-800/40' : ''
+                }`}
+              >
                 <div className="min-w-0">
                   <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-                    <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700 dark:bg-brand-900/60 dark:text-brand-300">
+                    <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700 dark:bg-sky-500/20 dark:text-sky-200">
                       {index + 1}
                     </span>
-                    <span className="font-medium text-brand-700 dark:text-brand-400">{isSkillGap ? 'Build or demonstrate a skill' : meta.label}</span>
-                    <span className="text-slate-600 dark:text-slate-400">{suggestion.priority === 'high' ? 'High' : suggestion.priority === 'medium' ? 'Medium' : 'Low'} priority</span>
+                    <span className="font-semibold text-brand-700 dark:text-sky-300">{isSkillGap ? 'Build or demonstrate a skill' : meta.label}</span>
+                    <span className="text-slate-600 dark:text-slate-300">{suggestion.priority === 'high' ? 'High' : suggestion.priority === 'medium' ? 'Medium' : 'Low'} priority</span>
                     {onReviewEvidence ? (
                       <button
                         type="button"
@@ -313,16 +318,16 @@ function NextImprovements({
                   </div>
                   <h3 id={headingId} className="journey-subheading">{suggestion.text}</h3>
                   <p className="journey-copy mt-2">
-                    <span className="font-medium text-slate-700 dark:text-slate-200">Why it matters:</span> {suggestion.reason}
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">Why it matters:</span> {suggestion.reason}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">Where to look:</span>
-                    <span className="rounded-md border border-slate-200/80 bg-slate-100/80 px-2 py-0.5 font-medium text-slate-700 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300">
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">Where to look:</span>
+                    <span className="rounded-md border border-slate-200/80 bg-slate-100/80 px-2 py-0.5 font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       {locations.length > 0 ? locations.join('; ') : meta.location}
                     </span>
                   </div>
                   {isSkillGap && (
-                    <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                    <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300">
                       If you already have this experience, describe it with evidence. Otherwise, build the skill before adding it to your resume.
                     </p>
                   )}

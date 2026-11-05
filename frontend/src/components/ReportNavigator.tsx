@@ -122,10 +122,10 @@ export default function ReportNavigator({
                       }}
                       className={`ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full transition-colors ${
                         isSelected
-                          ? 'text-white/80 hover:bg-white/20 hover:text-white dark:text-slate-950/75 dark:hover:bg-slate-950/15 dark:hover:text-slate-950'
+                          ? 'text-white/85 hover:bg-white/20 hover:text-white'
                           : isGuideActive
-                            ? 'bg-brand-100 text-brand-700 dark:bg-brand-900/60 dark:text-brand-300'
-                            : 'text-slate-400 hover:bg-slate-200/80 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700/80 dark:hover:text-slate-200'
+                            ? 'bg-brand-100 text-brand-700 dark:bg-sky-500/20 dark:text-sky-200'
+                            : 'text-slate-400 hover:bg-slate-200/80 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700/80 dark:hover:text-slate-100'
                       }`}
                     >
                       <Info className="h-3.5 w-3.5" />
@@ -168,7 +168,7 @@ export default function ReportNavigator({
           <div className="flex items-start justify-between gap-3">
             <div className="grid gap-2 sm:grid-cols-2 sm:gap-6">
               <div>
-                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-400">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-sky-300">
                   <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{displayedItem.label}: What this shows</span>
                 </div>
@@ -177,11 +177,11 @@ export default function ReportNavigator({
                 </p>
               </div>
               <div className="border-t border-slate-200/70 pt-2 sm:border-t-0 sm:border-l sm:pl-6 sm:pt-0 dark:border-slate-800">
-                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                   <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>How to read the format</span>
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-200">
                   {displayedGuide.howToRead}
                 </p>
               </div>
