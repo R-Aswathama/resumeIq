@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRight, Building2, Check, Lightbulb, Loader2, LoaderCircle, Lock, Mail, Send, Sparkles, Target, X } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Building2, Check, CheckCircle2, Lightbulb, Loader2, LoaderCircle, Lock, Mail, Send, Sparkles, Target, TrendingUp, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
 import { clearTransientReview } from '../transientReview'
@@ -28,23 +28,23 @@ const PRIORITY_TONE: Record<string, 'rose' | 'amber' | 'emerald'> = {
   low: 'emerald',
 }
 
-const LEVEL_FIT_META: Record<string, { wrap: string; label: string; icon: string; title: string }> = {
+const LEVEL_FIT_META: Record<string, { wrap: string; label: string; icon: ReactNode; title: string }> = {
   overqualified: {
-    wrap: 'border-brand-200 bg-brand-50 dark:border-brand-800 dark:bg-brand-950/50',
+    wrap: 'border-brand-200 bg-brand-50/80 dark:border-brand-800/80 dark:bg-brand-950/40',
     label: 'text-brand-700 dark:text-brand-300',
-    icon: '⬆️',
+    icon: <TrendingUp className="h-4 w-4 text-brand-600 dark:text-brand-400" aria-hidden="true" />,
     title: 'You exceed this role’s level',
   },
   underqualified: {
-    wrap: 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/50',
+    wrap: 'border-amber-200 bg-amber-50/80 dark:border-amber-800/80 dark:bg-amber-950/40',
     label: 'text-amber-700 dark:text-amber-300',
-    icon: '⚠️',
+    icon: <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />,
     title: 'This role is a stretch',
   },
   'right-leveled': {
-    wrap: 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/50',
+    wrap: 'border-emerald-200 bg-emerald-50/80 dark:border-emerald-800/80 dark:bg-emerald-950/40',
     label: 'text-emerald-700 dark:text-emerald-300',
-    icon: '✓',
+    icon: <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />,
     title: 'Well-matched to this level',
   },
 }
@@ -315,11 +315,14 @@ function NextImprovements({
                   <p className="journey-copy mt-2">
                     <span className="font-medium text-slate-700 dark:text-slate-200">Why it matters:</span> {suggestion.reason}
                   </p>
-                  <p className="journey-copy mt-1">
-                    <span className="font-medium text-slate-700 dark:text-slate-200">Where to look:</span> {locations.length > 0 ? locations.join('; ') : meta.location}
-                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">Where to look:</span>
+                    <span className="rounded-md border border-slate-200/80 bg-slate-100/80 px-2 py-0.5 font-medium text-slate-700 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300">
+                      {locations.length > 0 ? locations.join('; ') : meta.location}
+                    </span>
+                  </div>
                   {isSkillGap && (
-                    <p className="journey-copy mt-2">
+                    <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
                       If you already have this experience, describe it with evidence. Otherwise, build the skill before adding it to your resume.
                     </p>
                   )}
@@ -744,7 +747,7 @@ export default function ReportView({
   }
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
+    <div className="mx-auto grid w-full max-w-[92rem] min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <div className="card flex flex-col gap-5 bg-white/90 p-5 sm:p-6 backdrop-blur-sm dark:bg-slate-900/85 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           {isSharedView && (
@@ -1046,81 +1049,104 @@ export default function ReportView({
           />
         )}
         {activeSection === 'overview' && (
-        <div id="report-panel-overview" role="tabpanel" aria-labelledby="report-tab-overview" className="grid gap-6 animate-in fade-in duration-150">
+        <div
+          id="report-panel-overview"
+          role="tabpanel"
+          aria-labelledby="report-tab-overview"
+          className={`grid gap-6 animate-in fade-in duration-150 ${
+            !isSharedView ? 'xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] xl:items-start' : ''
+          }`}
+        >
           {!isSharedView && (
-            <NextImprovements
-              suggestions={result.evaluated_suggestions ?? []}
-              onReview={(suggestion) => {
-                const target = resolveImprovementTarget(suggestion, result, availableSectionIds)
-                selectSection(target.section, { id: target.targetId ?? `report-tab-${target.section}`, scroll: true })
-              }}
-              onReviewEvidence={(id) => selectSection('quality', { id: suggestionDetailId(id), scroll: true })}
-              onExplore={() => selectSection(improvementDetails.section, { id: `report-tab-${improvementDetails.section}`, scroll: false })}
-              exploreLabel={improvementDetails.label}
-            />
-          )}
-          {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
-            <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
-              <span className="mt-0.5 text-lg">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
-              <div>
-                <div className={`text-sm font-semibold ${LEVEL_FIT_META[result.level_fit.toLowerCase()].label}`}>
-                  {LEVEL_FIT_META[result.level_fit.toLowerCase()].title} · {result.level_fit}
+            <div className="grid min-w-0 gap-6">
+              <NextImprovements
+                suggestions={result.evaluated_suggestions ?? []}
+                onReview={(suggestion) => {
+                  const target = resolveImprovementTarget(suggestion, result, availableSectionIds)
+                  selectSection(target.section, { id: target.targetId ?? `report-tab-${target.section}`, scroll: true })
+                }}
+                onReviewEvidence={(id) => selectSection('quality', { id: suggestionDetailId(id), scroll: true })}
+                onExplore={() => selectSection(improvementDetails.section, { id: `report-tab-${improvementDetails.section}`, scroll: false })}
+                exploreLabel={improvementDetails.label}
+              />
+              {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
+                <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
+                  <span className="mt-0.5 shrink-0">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
+                  <div>
+                    <div className={`text-sm font-semibold ${LEVEL_FIT_META[result.level_fit.toLowerCase()].label}`}>
+                      {LEVEL_FIT_META[result.level_fit.toLowerCase()].title} · {result.level_fit}
+                    </div>
+                    {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{result.level_fit_note}</p>}
+                  </div>
                 </div>
-                {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{result.level_fit_note}</p>}
-              </div>
+              )}
             </div>
           )}
 
-          <div className="card journey-panel grid items-center gap-6 md:grid-cols-[auto_1fr]">
-            <div className="flex flex-col items-center">
-              <ScoreRing value={result.overall_match} size={148} label="Overall match" />
-              <div className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-400">Overall match</div>
-            </div>
-            <div className="grid gap-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <Pill tone={referralTone}>{result.referral_ready ? '✓ Referral ready' : 'Not referral-ready yet'}</Pill>
-                <Pill tone={referralTone}>{result.referral_recommendation}</Pill>
-                <Pill tone={riskTone}>Interview risk: {result.interview_risk}</Pill>
-              </div>
-              <p className="journey-copy text-slate-700 dark:text-slate-300">{result.summary}</p>
-              <p className="journey-copy">
-                <span className="font-medium text-slate-700 dark:text-slate-200">Referral rationale:</span> {result.referral_reason}
-              </p>
-            </div>
-          </div>
-
-          <div className="journey-metrics">
-            <div className="journey-metric-pair">
-              <Stat label="Resume score" value={result.resume_score} />
-              <AtsScoreGuide score={result.ats_score} />
-            </div>
-            <div className="journey-metric-pair">
-              <Stat label="Experience match" value={result.experience_match} />
-              <Stat label="Interview readiness" value={result.interview_probability} />
-            </div>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-2">
-            <Section title="Profile at a glance" subtitle="Compare five readiness signals">
-              <ScoreRadar result={result} />
-            </Section>
-            {isSharedView ? (
-              <Section title="Demonstrated skills" subtitle="Verified matches against role requirements">
-                <div className="flex flex-wrap gap-2">
-                  {result.strengths.length ? (
-                    result.strengths.map((skill) => (
-                      <Pill key={skill} tone="emerald">✓ {skill}</Pill>
-                    ))
-                  ) : (
-                    <p className="text-sm text-slate-500">Skills analyzed against role requirements.</p>
-                  )}
+          <div className="grid min-w-0 gap-6">
+            {isSharedView && result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
+              <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
+                <span className="mt-0.5 shrink-0">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
+                <div>
+                  <div className={`text-sm font-semibold ${LEVEL_FIT_META[result.level_fit.toLowerCase()].label}`}>
+                    {LEVEL_FIT_META[result.level_fit.toLowerCase()].title} · {result.level_fit}
+                  </div>
+                  {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{result.level_fit_note}</p>}
                 </div>
-              </Section>
-            ) : (
-              <Section title="Skills coverage" subtitle="Matched vs missing">
-                <SkillsCoverage matched={result.strengths.length} missing={result.missing_skills.length} />
-              </Section>
+              </div>
             )}
+
+            <div className="card journey-panel grid items-center gap-6 md:grid-cols-[auto_1fr]">
+              <div className="flex flex-col items-center">
+                <ScoreRing value={result.overall_match} size={148} label="Overall match" />
+                <div className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-400">Overall match</div>
+              </div>
+              <div className="grid gap-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Pill tone={referralTone}>{result.referral_ready ? '✓ Referral ready' : 'Not referral-ready yet'}</Pill>
+                  <Pill tone={referralTone}>{result.referral_recommendation}</Pill>
+                  <Pill tone={riskTone}>Interview risk: {result.interview_risk}</Pill>
+                </div>
+                <p className="journey-copy text-slate-700 dark:text-slate-300">{result.summary}</p>
+                <p className="journey-copy">
+                  <span className="font-medium text-slate-700 dark:text-slate-200">Referral rationale:</span> {result.referral_reason}
+                </p>
+              </div>
+            </div>
+
+            <div className="journey-metrics">
+              <div className="journey-metric-pair">
+                <Stat label="Resume score" value={result.resume_score} />
+                <AtsScoreGuide score={result.ats_score} />
+              </div>
+              <div className="journey-metric-pair">
+                <Stat label="Experience match" value={result.experience_match} />
+                <Stat label="Interview readiness" value={result.interview_probability} />
+              </div>
+            </div>
+
+            <div className="grid gap-6 md:grid-cols-2">
+              <Section title="Profile at a glance" subtitle="Compare five readiness signals">
+                <ScoreRadar result={result} />
+              </Section>
+              {isSharedView ? (
+                <Section title="Demonstrated skills" subtitle="Verified matches against role requirements">
+                  <div className="flex flex-wrap gap-2">
+                    {result.strengths.length ? (
+                      result.strengths.map((skill) => (
+                        <Pill key={skill} tone="emerald">✓ {skill}</Pill>
+                      ))
+                    ) : (
+                      <p className="text-sm text-slate-500">Skills analyzed against role requirements.</p>
+                    )}
+                  </div>
+                </Section>
+              ) : (
+                <Section title="Skills coverage" subtitle="Matched vs missing">
+                  <SkillsCoverage matched={result.strengths.length} missing={result.missing_skills.length} />
+                </Section>
+              )}
+            </div>
           </div>
         </div>
         )}
@@ -1272,10 +1298,22 @@ export default function ReportView({
                           key={index}
                           id={`report-bullet-${index}`}
                           tabIndex={-1}
-                          className="journey-focus-target scroll-mt-28 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4"
+                          className="journey-focus-target scroll-mt-28 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4"
                         >
-                          <div className="text-sm text-slate-500 line-through decoration-rose-400 dark:text-slate-400">{bullet.original}</div>
-                          <div className="mt-2 text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-400">→</span>{bullet.improved}</div>
+                          <div className="grid gap-2.5">
+                            <div className="rounded-lg border border-rose-200/60 bg-rose-50/40 px-3 py-2 dark:border-rose-900/40 dark:bg-rose-950/20">
+                              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                                Original
+                              </span>
+                              <div className="text-sm text-slate-600 line-through decoration-rose-400/80 dark:text-slate-400">{bullet.original}</div>
+                            </div>
+                            <div className="rounded-lg border border-emerald-200/70 bg-emerald-50/40 px-3 py-2.5 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                                Suggested rewrite
+                              </span>
+                              <div className="text-sm font-medium text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-400">→</span>{bullet.improved}</div>
+                            </div>
+                          </div>
                           <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/60">
                             {bullet.reason ? <div className="text-xs text-slate-500 dark:text-slate-400">{bullet.reason}</div> : <div />}
                             {!readOnly && (
