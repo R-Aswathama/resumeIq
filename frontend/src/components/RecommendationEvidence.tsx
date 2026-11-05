@@ -158,11 +158,11 @@ export function RequirementEvidenceView({
       title={onlySupported ? 'Verified requirement evidence' : 'Job requirements and your evidence'}
       subtitle={onlySupported ? 'Matching experience from your resume aligned with job requirements' : 'Compare source passages before deciding what to change'}
     >
-      <p className="journey-copy">
+      <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
         Matches use words and known skill aliases, not vector search. Related wording can help you find evidence,
         but does not establish the required depth of experience.
       </p>
-      {limited && <p role="note" className="journey-copy mt-3 text-amber-800 dark:text-amber-300">This map covers only part of the supplied text or requirements. Do not interpret missing matches as missing skills.</p>}
+      {limited && <p role="note" className="mt-2.5 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs leading-5 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">This map covers only part of the supplied text or requirements. Do not interpret missing matches as missing skills.</p>}
 
       {!onlySupported && mapping.requirements.length > 1 && (
         <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter requirements by match status">

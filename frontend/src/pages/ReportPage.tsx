@@ -38,9 +38,9 @@ export default function ReportPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="grid place-items-center py-24 text-slate-500">
-        <div className="h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-brand-500" />
-        <p className="mt-4">Loading report…</p>
+      <div className="grid place-items-center py-24 text-slate-500 dark:text-slate-400">
+        <div className="h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-brand-500 dark:border-slate-800 dark:border-t-brand-400" />
+        <p className="mt-4 text-sm font-medium">Loading report…</p>
       </div>
     )
   }
@@ -49,9 +49,13 @@ export default function ReportPage() {
     const signInRequired = status?.enforcement_mode === 'required' && error === 'Sign in is required.'
     return (
       <div className="card mx-auto max-w-md p-8 text-center">
-        <div className="text-3xl">🔍</div>
-        <h1 className="mt-2 text-xl font-semibold text-slate-900">{signInRequired ? 'Sign in to view this report' : 'Report not found'}</h1>
-        <p className="mt-1 text-slate-500">{error ?? 'This report may have expired or the link is incorrect.'}</p>
+        <div className="text-3xl" aria-hidden="true">🔍</div>
+        <h1 className="mt-2 text-xl font-semibold text-slate-900 dark:text-white">
+          {signInRequired ? 'Sign in to view this report' : 'Report not found'}
+        </h1>
+        <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+          {error ?? 'This report may have expired or the link is incorrect.'}
+        </p>
         {signInRequired ? (
           <Link to={`/login?next=${encodeURIComponent(`/report/${id ?? ''}`)}`} className="btn-primary mt-6">
             Sign in
