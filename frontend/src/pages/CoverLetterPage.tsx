@@ -328,7 +328,7 @@ export default function CoverLetterPage() {
 
   if (!user) {
     return (
-      <div className="relative min-h-[calc(100vh-10rem)] flex items-center justify-center px-4 py-8">
+      <div className="relative min-h-[calc(100dvh-10rem)] flex items-center justify-center px-4 py-8">
         <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
           <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-[#ff2d95]/15 blur-[120px]" />
           <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-brand-100/30 blur-[130px]" />
@@ -369,7 +369,7 @@ export default function CoverLetterPage() {
 
           <button
             type="button"
-            className="mt-6 w-full min-h-12 rounded-2xl bg-[#ff2d95] hover:bg-pink-600 active:bg-pink-700 text-white font-bold text-sm shadow-md shadow-pink-500/20 hover:shadow-lg hover:shadow-pink-500/30 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+            className="mt-6 w-full min-h-12 rounded-2xl bg-[#ff2d95] hover:bg-pink-600 active:bg-pink-700 text-white font-bold text-sm shadow-md shadow-pink-500/20 hover:shadow-lg hover:shadow-pink-500/30 transition-[transform,background-color,box-shadow] duration-150 ease-out flex items-center justify-center gap-2 active:scale-[0.97]"
             onClick={() => signIn(location.pathname + location.search)}
           >
             <span>Continue to sign in</span>
@@ -744,7 +744,7 @@ export default function CoverLetterPage() {
               <button
                 type="submit"
                 disabled={!isReadyToGenerate || generating}
-                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#ff2d95] via-pink-600 to-[#ff2d95] px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-lg shadow-pink-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-pink-500/40 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#ff2d95] via-pink-600 to-[#ff2d95] px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-lg shadow-pink-500/25 transition-[transform,box-shadow] duration-150 ease-out hover:scale-[1.01] hover:shadow-xl hover:shadow-pink-500/40 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
               >
                 {generating ? (
                   <>
@@ -775,9 +775,9 @@ export default function CoverLetterPage() {
             <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-5 sm:p-7 backdrop-blur-xl shadow-lg shadow-slate-200/40 dark:shadow-slate-950/40 min-h-[580px] lg:min-h-[700px] flex flex-col justify-between">
               {generatedLetter ? (
                 <motion.div
-                  initial={{ opacity: 0, y: 10 }}
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4 }}
+                  transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
                   className="flex-1 flex flex-col justify-between"
                 >
                   <div>
@@ -791,7 +791,7 @@ export default function CoverLetterPage() {
                         <button
                           type="button"
                           onClick={() => void handleCopy()}
-                          className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-all ${
+                          className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.96] ${
                             copied
                               ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
                               : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
@@ -804,7 +804,7 @@ export default function CoverLetterPage() {
                           <button
                             type="button"
                             onClick={() => void handleDownloadPdf()}
-                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white active:scale-[0.96] transition-[transform,background-color,color] duration-150 ease-out"
                             title="Download PDF (.pdf)"
                           >
                             .pdf
@@ -812,7 +812,7 @@ export default function CoverLetterPage() {
                           <button
                             type="button"
                             onClick={() => void handleDownloadDocx()}
-                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white active:scale-[0.96] transition-[transform,background-color,color] duration-150 ease-out"
                             title="Download Word Document (.docx)"
                           >
                             .docx
@@ -820,7 +820,7 @@ export default function CoverLetterPage() {
                           <button
                             type="button"
                             onClick={() => handleDownload('txt')}
-                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white active:scale-[0.96] transition-[transform,background-color,color] duration-150 ease-out"
                             title="Download Text (.txt)"
                           >
                             .txt
@@ -828,7 +828,7 @@ export default function CoverLetterPage() {
                           <button
                             type="button"
                             onClick={() => handleDownload('md')}
-                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white active:scale-[0.96] transition-[transform,background-color,color] duration-150 ease-out"
                             title="Download Markdown (.md)"
                           >
                             .md

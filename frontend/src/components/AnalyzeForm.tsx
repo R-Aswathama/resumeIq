@@ -197,7 +197,7 @@ export default function AnalyzeForm() {
             aria-invalid={Boolean(fileError)}
             aria-describedby={uploadDescription}
             data-drag-over={dragOver}
-            className={`journey-upload group relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed py-4 px-4 transition-all duration-300 ${dragOver ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/40 scale-[1.02] shadow-lg shadow-brand-500/10' : fileError ? 'border-rose-400 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40' : 'border-slate-300 dark:border-slate-700 hover:border-brand-400 dark:hover:border-brand-500 hover:bg-slate-50/50 dark:hover:bg-slate-800/50'}`}
+            className={`journey-upload group relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed py-4 px-4 transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out active:scale-[0.99] ${dragOver ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/40 scale-[1.02] shadow-lg shadow-brand-500/10' : fileError ? 'border-rose-400 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40' : 'border-slate-300 dark:border-slate-700 hover:border-brand-400 dark:hover:border-brand-500 hover:bg-slate-50/50 dark:hover:bg-slate-800/50'}`}
           >
             {file ? (
               <div id="resume-selected-file" className="w-full min-w-0 text-slate-800 dark:text-slate-200 relative z-10 flex flex-col items-center text-center">
@@ -252,7 +252,7 @@ export default function AnalyzeForm() {
               <textarea
                 id="job-description-text"
                 ref={jdTextRef}
-                className="journey-input min-h-[80px] resize-y w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 px-3 py-2 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-brand-500/10 transition-all duration-300 text-sm"
+                className="journey-input min-h-[80px] resize-y w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 px-3 py-2 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-brand-500/10 transition-[border-color,box-shadow,background-color] duration-150 ease-out text-base sm:text-sm"
                 placeholder="Paste the full job description here…"
                 value={jdText}
                 aria-describedby={jdTouched && jdError ? 'job-description-help job-description-error' : 'job-description-help'}
@@ -269,7 +269,7 @@ export default function AnalyzeForm() {
                 ref={jdUrlRef}
                 type="url"
                 inputMode="url"
-                className="journey-input w-full rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 px-3 py-2 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-brand-500/10 transition-all duration-300 text-sm"
+                className="journey-input w-full rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 px-3 py-2 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-brand-500/10 transition-[border-color,box-shadow,background-color] duration-150 ease-out text-base sm:text-sm"
                 placeholder="https://careers.company.com/job/12345"
                 value={jdUrl}
                 aria-describedby={jdTouched && jdError ? 'job-description-help job-description-error' : 'job-description-help'}

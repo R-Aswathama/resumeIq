@@ -71,4 +71,17 @@ describe('CoverLetterModal', () => {
 
     expect(screen.queryByRole('button', { name: 'Save cover letter' })).not.toBeInTheDocument()
   })
+
+  it('closes when pressing Escape or clicking backdrop', () => {
+    const onClose = vi.fn()
+    const { container } = render(<CoverLetterModal loading={false} letter={letter} error={null} onGenerate={vi.fn()} onClose={onClose} />)
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    // Click backdrop
+    const backdrop = container.firstChild as HTMLElement
+    fireEvent.click(backdrop)
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
 })

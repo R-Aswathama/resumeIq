@@ -182,7 +182,7 @@ export default function AtsScoreGuide({ score }: { score: number }) {
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-slate-950/40 sm:items-center sm:justify-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end bg-slate-950/40 backdrop-blur-xs sm:items-center sm:justify-center sm:p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeGuide()
           }}
@@ -192,7 +192,7 @@ export default function AtsScoreGuide({ score }: { score: number }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="ats-guide-title"
-            className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl sm:max-w-2xl sm:rounded-2xl"
+            className="animate-modal-in flex max-h-[92vh] w-full flex-col overflow-hidden overscroll-contain rounded-t-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl sm:max-w-2xl sm:rounded-2xl"
           >
             <header className="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 px-5 py-4 sm:px-6">
               <div>
@@ -204,7 +204,7 @@ export default function AtsScoreGuide({ score }: { score: number }) {
                 type="button"
                 onClick={closeGuide}
                 aria-label="Close ATS score guide"
-                className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline"
+                className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline active:scale-[0.93] transition-transform duration-150 ease-out"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -236,7 +236,7 @@ export default function AtsScoreGuide({ score }: { score: number }) {
                       ref={active ? activeBandRef : undefined}
                       role="listitem"
                       aria-current={active ? 'true' : undefined}
-                      className={`min-w-32 shrink-0 border px-3 py-2 sm:min-w-0 ${active ? band.activeClass : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'}`}
+                      className={`min-w-32 shrink-0 rounded-xl border px-3 py-2 sm:min-w-0 ${active ? band.activeClass : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'}`}
                     >
                       <div className="text-xs font-semibold">{band.min}–{band.max}</div>
                       <div className="mt-0.5 text-xs">{band.label}</div>

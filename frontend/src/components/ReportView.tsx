@@ -838,7 +838,7 @@ export default function ReportView({
               to={coverLetterUrl}
               state={coverLetterState}
               onClick={() => setActiveAction('cover-letter')}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
                 activeAction === 'cover-letter'
                   ? 'border-[#ff2d95]/50 bg-[#ff2d95]/20 text-[#ff2d95] shadow-inner dark:border-[#ff2d95]/60 dark:bg-[#ff2d95]/25 dark:text-rose-200'
                   : 'border-rose-200/80 bg-rose-50/60 text-rose-700 hover:bg-rose-100 hover:border-rose-300 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 dark:hover:border-rose-800'
@@ -858,7 +858,7 @@ export default function ReportView({
                 setActiveAction('cover-signin')
                 signIn(location.pathname + location.search)
               }}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
                 activeAction === 'cover-signin'
                   ? 'border-[#ff2d95]/50 bg-[#ff2d95]/20 text-[#ff2d95] shadow-inner dark:border-[#ff2d95]/60 dark:bg-[#ff2d95]/25 dark:text-rose-200'
                   : 'border-rose-200/80 bg-rose-50/60 text-rose-700 hover:bg-rose-100 hover:border-rose-300 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 dark:hover:border-rose-800'
@@ -880,7 +880,7 @@ export default function ReportView({
               to={outreachUrl}
               state={coverLetterState}
               onClick={() => setActiveAction('outreach')}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
                 activeAction === 'outreach'
                   ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-700 shadow-inner dark:border-emerald-500/60 dark:bg-emerald-950/40 dark:text-emerald-200'
                   : 'border-emerald-200/80 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50 dark:hover:border-emerald-800'
@@ -900,7 +900,7 @@ export default function ReportView({
                 setActiveAction('outreach-signin')
                 signIn(location.pathname + location.search)
               }}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
                 activeAction === 'outreach-signin'
                   ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-700 shadow-inner dark:border-emerald-500/60 dark:bg-emerald-950/40 dark:text-emerald-200'
                   : 'border-emerald-200/80 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50 dark:hover:border-emerald-800'
@@ -1393,7 +1393,7 @@ export default function ReportView({
                   to={coverLetterUrl}
                   state={coverLetterState}
                   onClick={() => setActiveAction('callout-cover')}
-                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-[#ff2d95] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 transition-all ${
+                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-[#ff2d95] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 transition-[transform,background-color,box-shadow] duration-150 ease-out ${
                     activeAction === 'callout-cover'
                       ? 'bg-pink-700 shadow-inner'
                       : 'hover:bg-pink-600 hover:shadow-xl hover:shadow-pink-500/35 active:scale-[0.98]'
@@ -1413,7 +1413,7 @@ export default function ReportView({
                     setActiveAction('callout-signin')
                     signIn(location.pathname + location.search)
                   }}
-                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-[#ff2d95] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 transition-all ${
+                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-[#ff2d95] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 transition-[transform,background-color,box-shadow] duration-150 ease-out ${
                     activeAction === 'callout-signin'
                       ? 'bg-pink-700 shadow-inner'
                       : 'hover:bg-pink-600 hover:shadow-xl hover:shadow-pink-500/35 active:scale-[0.98]'
@@ -1439,7 +1439,7 @@ export default function ReportView({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 p-4 shadow-xl shadow-emerald-950/10 dark:shadow-black/60"
+          className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-6 z-50 max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300 rounded-2xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 p-4 shadow-xl shadow-emerald-950/10 dark:shadow-black/60"
         >
           <div className="flex items-start gap-3">
             <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
@@ -1450,7 +1450,7 @@ export default function ReportView({
                 {toast.message}
               </p>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 italic">
-                &ldquo;{toast.snippet}&rdquo;
+                “{toast.snippet}”
               </p>
               <div className="mt-2.5 flex items-center gap-3">
                 <Link
@@ -1474,7 +1474,7 @@ export default function ReportView({
                       JSON.stringify({ section: toast.section, bulletId: toast.bulletId, snippet: toast.snippet }),
                     )
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline active:scale-[0.97] transition-transform duration-150 ease-out"
                 >
                   Open in Editor <ArrowRight className="h-3 w-3" aria-hidden="true" />
                 </Link>
@@ -1484,7 +1484,7 @@ export default function ReportView({
               type="button"
               onClick={() => setToast(null)}
               aria-label="Dismiss notification"
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200"
+              className="rounded-xl p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200 transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.93]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

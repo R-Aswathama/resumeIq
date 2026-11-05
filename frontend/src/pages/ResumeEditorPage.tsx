@@ -1381,11 +1381,11 @@ export default function ResumeEditorPage() {
               <p className="text-sm font-semibold text-slate-900 dark:text-white">
                 {vaultGenInfo.missing_fields.length > 0 ? (
                   <>
-                    Generated from Career Vault &bull; {vaultGenInfo.missing_fields.length} profile{' '}
+                    Generated from Career Vault • {vaultGenInfo.missing_fields.length} profile{' '}
                     {vaultGenInfo.missing_fields.length === 1 ? 'field is' : 'fields are'} missing
                   </>
                 ) : (
-                  <>Generated from Career Vault &bull; Tailored with {vaultGenInfo.vault_bullets_used} accomplishments</>
+                  <>Generated from Career Vault • Tailored with {vaultGenInfo.vault_bullets_used} accomplishments</>
                 )}
               </p>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
@@ -1606,7 +1606,7 @@ export default function ResumeEditorPage() {
       )}
       {saveModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="save-resume-dialog-title"
@@ -1614,7 +1614,7 @@ export default function ResumeEditorPage() {
             if (e.target === e.currentTarget && saveStatus !== 'saving') setSaveModalOpen(false)
           }}
         >
-          <div className="w-full max-w-md rounded-2xl border border-border-theme bg-surface p-6 shadow-xl">
+          <div className="animate-modal-in w-full max-w-md overscroll-contain rounded-2xl border border-border-theme bg-surface p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="save-resume-dialog-title" className="text-lg font-bold text-content-primary">
@@ -1629,7 +1629,7 @@ export default function ResumeEditorPage() {
                 onClick={() => setSaveModalOpen(false)}
                 disabled={saveStatus === 'saving'}
                 aria-label="Close modal"
-                className="grid h-8 w-8 place-items-center rounded-lg text-content-muted hover:bg-surface-subtle hover:text-content-primary transition-colors disabled:opacity-50"
+                className="grid h-8 w-8 place-items-center rounded-xl text-content-muted hover:bg-surface-subtle hover:text-content-primary transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.93] disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2051,7 +2051,7 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
             type="button"
             aria-pressed={method === 'vault'}
             onClick={() => { setMethod('vault'); setStartError(null) }}
-            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl active:scale-[0.98] ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
           >
             <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'vault' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
               <Sparkles className="h-5 w-5" aria-hidden="true" />
@@ -2064,7 +2064,7 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
             type="button"
             aria-pressed={method === 'upload'}
             onClick={() => { setMethod('upload'); setStartError(null) }}
-            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl active:scale-[0.98] ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
           >
             <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'upload' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
               <Upload className="h-5 w-5" aria-hidden="true" />
@@ -2077,7 +2077,7 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
             type="button"
             aria-pressed={method === 'scratch'}
             onClick={() => { setMethod('scratch'); setStartError(null) }}
-            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-all duration-300 backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl active:scale-[0.98] ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
           >
             <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'scratch' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
               <FileText className="h-5 w-5" aria-hidden="true" />

@@ -1,5 +1,5 @@
 import { ChevronDown, Palette, Undo2 } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ResumePresentation } from '../../types'
 import ResumeStylePanel from './ResumeStylePanel'
 import ResumeTemplateGallery from './ResumeTemplateGallery'
@@ -51,6 +51,15 @@ export default function ResumeDesignPanel({
     toggleRef.current?.focus()
   }
 
+  useEffect(() => {
+    if (!open) return
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') closeSettings()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [open])
+
   return (
     <section aria-label="Resume design" className="inline-flex items-center">
       <button
@@ -62,7 +71,7 @@ export default function ResumeDesignPanel({
         aria-describedby={`${settingsId}-summary`}
         aria-label={open ? 'Close design settings' : 'Change design settings'}
         onClick={() => setOpen((current) => !current)}
-        className="journey-btn-quiet no-underline inline-flex items-center gap-1.5"
+        className="journey-btn-quiet no-underline inline-flex items-center gap-1.5 transition-[transform,color] duration-150 ease-out active:scale-[0.97]"
       >
         <Palette className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-400" aria-hidden="true" />
         <span>Design:</span>
@@ -72,7 +81,7 @@ export default function ResumeDesignPanel({
       <div id={settingsId}>
         {open && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
             onClick={(e) => {
               if (e.target === e.currentTarget) closeSettings()
             }}
@@ -81,7 +90,7 @@ export default function ResumeDesignPanel({
               role="dialog"
               aria-modal="true"
               aria-labelledby="resume-design-dialog-title"
-              className="max-h-[85vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-border-theme bg-surface p-4 sm:p-5 shadow-2xl"
+              className="animate-modal-in max-h-[85vh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl border border-border-theme bg-surface p-4 sm:p-5 shadow-2xl"
             >
               <div className="flex items-start justify-between gap-4 border-b border-border-theme pb-3">
                 <div>
@@ -97,7 +106,7 @@ export default function ResumeDesignPanel({
                   onClick={closeSettings}
                   aria-label="Close dialog"
                   title="Close dialog"
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border-theme bg-surface-subtle text-lg text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-border-theme bg-surface-subtle text-lg text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.93]"
                 >
                   ×
                 </button>

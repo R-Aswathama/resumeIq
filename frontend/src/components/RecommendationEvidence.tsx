@@ -173,7 +173,7 @@ export function RequirementEvidenceView({
             type="button"
             aria-pressed={filter === 'all'}
             onClick={() => setFilter('all')}
-            className={`rounded-lg border px-3 py-1 text-xs font-semibold transition-all ${
+            className={`rounded-lg border px-3 py-1 text-xs font-semibold transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out active:scale-[0.96] ${
               filter === 'all'
                 ? 'border-brand-500 bg-brand-600 text-white shadow-sm'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/60'
@@ -186,7 +186,7 @@ export function RequirementEvidenceView({
               type="button"
               aria-pressed={filter === 'not_found'}
               onClick={() => setFilter('not_found')}
-              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1 text-xs font-semibold transition-all ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1 text-xs font-semibold transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out active:scale-[0.96] ${
                 filter === 'not_found'
                   ? 'border-rose-500 bg-rose-600 text-white shadow-sm'
                   : 'border-rose-200 bg-rose-50/70 text-rose-800 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70'
@@ -200,7 +200,7 @@ export function RequirementEvidenceView({
               type="button"
               aria-pressed={filter === 'potential_support'}
               onClick={() => setFilter('potential_support')}
-              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1 text-xs font-semibold transition-all ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1 text-xs font-semibold transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out active:scale-[0.96] ${
                 filter === 'potential_support'
                   ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm'
                   : 'border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70'
@@ -214,7 +214,7 @@ export function RequirementEvidenceView({
               type="button"
               aria-pressed={filter === 'needs_clarification'}
               onClick={() => setFilter('needs_clarification')}
-              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1 text-xs font-semibold transition-all ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1 text-xs font-semibold transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out active:scale-[0.96] ${
                 filter === 'needs_clarification'
                   ? 'border-amber-500 bg-amber-600 text-white shadow-sm'
                   : 'border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70'
@@ -249,7 +249,7 @@ export function RequirementEvidenceView({
             return (
               <details
                 key={item.id}
-                className={`group min-w-0 rounded-xl border transition-all ${statusConfig.cardBorder}`}
+                className={`group min-w-0 rounded-xl border transition-[border-color,background-color] duration-150 ease-out ${statusConfig.cardBorder}`}
               >
                 <summary
                   title="Click to toggle details"

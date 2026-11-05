@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { CoverLetter } from '../../types'
 
@@ -97,13 +97,28 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
     URL.revokeObjectURL(url)
   }
 
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="cover-letter-title"
-        className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-lg"
+        className="animate-modal-in max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -192,13 +207,49 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Your cover letter</h3>
               <div className="flex flex-wrap gap-2">
                 {onSave && (
-                  <button type="button" onClick={() => void save()} className="inline-flex min-h-11 items-center rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50">{saving ? 'Saving...' : saved ? 'Saved' : 'Save cover letter'}</button>
+                  <button
+                    type="button"
+                    onClick={() => void save()}
+                    className="inline-flex min-h-11 items-center rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 active:scale-[0.97] transition-[transform,background-color,border-color] duration-150 ease-out"
+                  >
+                    {saving ? 'Saving...' : saved ? 'Saved' : 'Save cover letter'}
+                  </button>
                 )}
-                <button type="button" onClick={() => void copy()} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">{copied ? 'Copied' : 'Copy'}</button>
-                <button type="button" onClick={() => download('txt')} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Download .txt</button>
-                <button type="button" onClick={() => download('md')} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Download .md</button>
-                <button type="button" onClick={() => void downloadPdf()} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Download .pdf</button>
-                <button type="button" onClick={() => void downloadDocx()} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Download .docx</button>
+                <button
+                  type="button"
+                  onClick={() => void copy()}
+                  className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.97] transition-[transform,background-color,border-color] duration-150 ease-out"
+                >
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => download('txt')}
+                  className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.97] transition-[transform,background-color,border-color] duration-150 ease-out"
+                >
+                  Download .txt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => download('md')}
+                  className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.97] transition-[transform,background-color,border-color] duration-150 ease-out"
+                >
+                  Download .md
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void downloadPdf()}
+                  className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.97] transition-[transform,background-color,border-color] duration-150 ease-out"
+                >
+                  Download .pdf
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void downloadDocx()}
+                  className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.97] transition-[transform,background-color,border-color] duration-150 ease-out"
+                >
+                  Download .docx
+                </button>
               </div>
             </div>
             <pre className="mt-3 whitespace-pre-wrap rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3 text-sm leading-6 text-slate-800 dark:text-slate-200">{letter.body}</pre>

@@ -27,7 +27,7 @@ export default function ProposalCard({ document, proposal, decision, onApply, on
   const applyDisabled = !canApply || !text.trim() || (needsEvidence && !evidenceNote.trim())
 
   return (
-    <article className="rounded-lg border border-border-theme bg-surface p-4">
+    <article className="rounded-2xl border border-border-theme bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={`text-xs font-semibold ${needsEvidence ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
           {needsEvidence ? 'Needs your confirmation' : 'Supported by your resume'}
@@ -90,21 +90,21 @@ export default function ProposalCard({ document, proposal, decision, onApply, on
           type="button"
           disabled={applyDisabled}
           onClick={() => onApply(text.trim(), evidenceNote.trim() || null, evidenceUrl.trim() || null, showEdit)}
-          className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-medium text-white shadow-xs transition-[transform,background-color] duration-150 ease-out hover:bg-brand-700 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {showEdit ? 'Apply edited text' : 'Apply suggestion'}
         </button>
         <button
           type="button"
           onClick={() => setShowEdit((current) => !current)}
-          className="rounded-lg border border-border-theme-strong px-3 py-2 text-sm font-medium text-content-secondary hover:bg-surface-hover"
+          className="rounded-xl border border-border-theme-strong px-3.5 py-2 text-sm font-medium text-content-secondary shadow-xs transition-[transform,background-color,border-color] duration-150 ease-out hover:bg-surface-hover active:scale-[0.97]"
         >
           {showEdit ? 'Use suggested text' : 'Edit'}
         </button>
         <button
           type="button"
           onClick={onReject}
-          className="rounded-lg border border-border-theme-strong px-3 py-2 text-sm font-medium text-content-secondary hover:bg-surface-hover"
+          className="rounded-xl border border-border-theme-strong px-3.5 py-2 text-sm font-medium text-content-secondary shadow-xs transition-[transform,background-color,border-color] duration-150 ease-out hover:bg-surface-hover active:scale-[0.97]"
         >
           Reject
         </button>

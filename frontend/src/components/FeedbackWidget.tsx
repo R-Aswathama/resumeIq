@@ -159,7 +159,7 @@ export default function FeedbackWidget() {
         ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
-        className={`fixed bottom-4 right-4 z-30 h-11 w-11 place-items-center rounded-lg border border-border-theme bg-surface text-sm font-semibold text-brand-600 dark:text-brand-400 shadow-lg transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 sm:flex sm:w-auto sm:px-4 ${primaryFlowVisible ? 'hidden sm:flex' : 'grid'}`}
+        className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-30 h-11 w-11 place-items-center rounded-xl border border-border-theme bg-surface text-sm font-semibold text-brand-600 dark:text-brand-400 shadow-lg transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out hover:bg-surface-hover active:scale-[0.95] focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 sm:flex sm:w-auto sm:px-4 ${primaryFlowVisible ? 'hidden sm:flex' : 'grid'}`}
         aria-haspopup="dialog"
         aria-label="Send feedback"
         title="Send feedback"
@@ -170,7 +170,7 @@ export default function FeedbackWidget() {
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-slate-950/40 sm:items-center sm:justify-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end bg-slate-950/40 backdrop-blur-xs sm:items-center sm:justify-center sm:p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeFeedback()
           }}
@@ -179,7 +179,7 @@ export default function FeedbackWidget() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="feedback-title"
-            className="modal-dialog sm:max-w-lg"
+            className="modal-dialog animate-modal-in sm:max-w-lg"
           >
             {submitted ? (
               <div className="px-6 py-10 text-center">
@@ -211,7 +211,7 @@ export default function FeedbackWidget() {
                     type="button"
                     onClick={closeFeedback}
                     aria-label={privacyContext ? 'Close privacy question' : 'Close feedback'}
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-xl leading-none text-content-muted hover:bg-surface-hover hover:text-content-primary focus:outline-none focus:ring-2 focus:ring-brand-400"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl leading-none text-content-muted hover:bg-surface-hover hover:text-content-primary transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.93] focus:outline-none focus:ring-2 focus:ring-brand-400"
                   >
                     ×
                   </button>
@@ -232,7 +232,7 @@ export default function FeedbackWidget() {
                               onChange={() => setCategory(option.value)}
                               className="sr-only"
                             />
-                            <span className={`grid min-h-11 place-items-center rounded-lg border px-2 text-sm font-semibold transition ${category === option.value ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-500 dark:bg-brand-950/60 dark:text-brand-300' : 'border-border-theme-strong bg-surface text-content-secondary hover:border-brand-300 hover:bg-surface-hover'}`}>
+                            <span className={`grid min-h-11 place-items-center rounded-xl border px-2 text-sm font-semibold transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.97] ${category === option.value ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-500 dark:bg-brand-950/60 dark:text-brand-300' : 'border-border-theme-strong bg-surface text-content-secondary hover:border-brand-300 hover:bg-surface-hover'}`}>
                               {option.label}
                             </span>
                           </label>
