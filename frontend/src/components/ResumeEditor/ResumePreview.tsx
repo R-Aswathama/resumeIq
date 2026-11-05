@@ -52,7 +52,7 @@ export default function ResumePreview({ url, status, pageCount, warning, error, 
         <div className="bg-slate-100 dark:bg-slate-950 p-4 transition-colors">
           <iframe
             title="Resume PDF preview"
-            src={url}
+            src={`${url}#toolbar=0&navpanes=0`}
             className="w-full h-[calc(100vh-14rem)] min-h-[36rem] sm:min-h-[48rem] lg:min-h-[52rem] border border-slate-300 dark:border-slate-800 bg-white shadow-sm"
           />
         </div>
