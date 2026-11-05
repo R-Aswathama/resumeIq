@@ -459,304 +459,15 @@ export default function CoverLetterPage() {
           </div>
         )}
 
-        {/* 3-Column Command Center */}
-        <form onSubmit={handleGenerate} className="grid gap-5 lg:grid-cols-12 items-start w-full">
-          {/* COLUMN 1: LEFT (Target Job) */}
-          <div className="order-1 lg:order-1 lg:col-span-3 space-y-4">
+        {/* 2-Panel Layout: Inputs Panel (Left) & Document Canvas (Right) */}
+        <form onSubmit={handleGenerate} className="grid gap-6 lg:grid-cols-12 items-start w-full">
+          {/* LEFT PANEL: Inputs & Controls (col-span-12 lg:col-span-5) */}
+          <div className="lg:col-span-5 space-y-4">
+            {/* STEP 1: Resume Source Card */}
             <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#ff2d95]/15 dark:bg-[#ff2d95]/20 text-[11px] font-bold text-[#ff2d95]">1</span>
-                  Target Job
-                </h2>
-                <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-xs">
-                  <button
-                    type="button"
-                    aria-pressed={jobMode === 'url'}
-                    onClick={() => setJobMode('url')}
-                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
-                      jobMode === 'url' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Job link
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={jobMode === 'text'}
-                    onClick={() => setJobMode('text')}
-                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
-                      jobMode === 'text' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Paste text
-                  </button>
-                </div>
-              </div>
-
-              {jobMode === 'url' ? (
-                <div>
-                  <label htmlFor="cover-job-url" className="sr-only">Job posting URL</label>
-                  <input
-                    id="cover-job-url"
-                    type="url"
-                    placeholder="https://careers.company.com/job/12345"
-                    value={jobUrl}
-                    onChange={(event) => setJobUrl(event.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-3.5 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#ff2d95] focus:outline-none focus:ring-2 focus:ring-[#ff2d95]/20 transition-all"
-                  />
-                </div>
-              ) : (
-                <div>
-                  <label htmlFor="cover-job-text" className="sr-only">Job description text</label>
-                  <textarea
-                    id="cover-job-text"
-                    rows={6}
-                    placeholder="Paste the full job description or responsibilities..."
-                    value={jobText}
-                    onChange={(event) => setJobText(event.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#ff2d95] focus:outline-none focus:ring-2 focus:ring-[#ff2d95]/20 transition-all resize-y"
-                  />
-                </div>
-              )}
-
-              {/* Tone & Length */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
-                <div>
-                  <label htmlFor="cover-tone" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Tone</label>
-                  <select
-                    id="cover-tone"
-                    value={tone}
-                    onChange={(event) => setTone(event.target.value as ToneOption)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 focus:border-[#ff2d95] focus:outline-none"
-                  >
-                    <option value="formal">Formal & Professional</option>
-                    <option value="conversational">Modern & Conversational</option>
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="cover-length" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Length</label>
-                  <select
-                    id="cover-length"
-                    value={length}
-                    onChange={(event) => setLength(event.target.value as LengthOption)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 focus:border-[#ff2d95] focus:outline-none"
-                  >
-                    <option value="short">Short (3-4 paragraphs)</option>
-                    <option value="medium">Medium (Standard)</option>
-                    <option value="long">Long (Detailed)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Career Vault Story Toggle */}
-              <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 p-3">
-                <label className="flex items-start gap-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    id="cover-page-use-vault"
-                    checked={useVault}
-                    onChange={(event) => setUseVault(event.target.checked)}
-                    className="mt-0.5 h-3.5 w-3.5 rounded border-rose-300 dark:border-rose-700 text-[#ff2d95] focus:ring-[#ff2d95]"
-                  />
-                  <div className="grid gap-0.5">
-                    <span className="text-[11px] font-bold text-rose-900 dark:text-rose-200 flex items-center gap-1.5">
-                      <span aria-hidden="true">🗄️</span> Weave Career Vault war stories
-                    </span>
-                    <span className="text-[10px] text-rose-700 dark:text-rose-300/80 leading-tight">
-                      Cross-reference your Career Vault master notes to cherry-pick authentic achievements matching this role.
-                    </span>
-                  </div>
-                </label>
-              </div>
-
-              {/* Cover Letter Strategy Pro-Tip */}
-              <div className="rounded-2xl border border-slate-200/60 dark:border-slate-800/60 bg-slate-50/60 dark:bg-slate-800/30 p-3 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                  <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
-                  <span>Cover Letter Strategy</span>
-                </div>
-                <ul className="text-[10px] space-y-1 text-slate-500 dark:text-slate-400 list-disc list-inside">
-                  <li>Align the hook to the company's core mission.</li>
-                  <li>Spotlight 2-3 quantified wins from your real work.</li>
-                  <li>Keep it crisp and under 400 words for recruiters.</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          {/* COLUMN 2: MIDDLE (Generated Data Canvas) */}
-          <div className="order-3 lg:order-2 lg:col-span-6 space-y-4">
-            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-5 sm:p-6 backdrop-blur-xl shadow-lg shadow-slate-200/40 dark:shadow-slate-950/40 min-h-[540px] flex flex-col justify-between">
-              {generatedLetter ? (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4 }}
-                  className="flex-1 flex flex-col justify-between"
-                >
-                  <div>
-                    {/* Header with Export Actions */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3.5 mb-4">
-                      <div>
-                        <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Your Tailored Cover Letter</h2>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">Personalize and review before sending.</p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void handleCopy()}
-                          className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-all ${
-                            copied
-                              ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                          }`}
-                        >
-                          {copied ? <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-                          {copied ? 'Copied to clipboard' : 'Copy text'}
-                        </button>
-                        <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-xs">
-                          <button
-                            type="button"
-                            onClick={() => void handleDownloadPdf()}
-                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
-                            title="Download PDF (.pdf)"
-                          >
-                            .pdf
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDownloadDocx()}
-                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
-                            title="Download Word Document (.docx)"
-                          >
-                            .docx
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDownload('txt')}
-                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
-                            title="Download Text (.txt)"
-                          >
-                            .txt
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDownload('md')}
-                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
-                            title="Download Markdown (.md)"
-                          >
-                            .md
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {generatedLetter.vault_story_used && (
-                      <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-200/80 dark:border-rose-800/70 bg-gradient-to-r from-rose-50/80 via-pink-50/50 to-rose-50/80 dark:from-rose-950/40 dark:via-pink-950/30 dark:to-rose-950/40 p-3 text-xs text-rose-900 dark:text-rose-200 shadow-sm">
-                        <span className="text-base select-none" aria-hidden="true">🗄️</span>
-                        <div className="min-w-0">
-                          <span className="font-semibold text-rose-800 dark:text-rose-300">Enhanced with Career Vault Story:</span>
-                          <p className="mt-0.5 text-slate-700 dark:text-slate-300 italic">"{generatedLetter.vault_story_used}"</p>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Letter Content Paper Area */}
-                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/80 p-5 sm:p-6 text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap font-serif">
-                      {generatedLetter.body}
-                    </div>
-                  </div>
-
-                  <div className="mt-5 space-y-3 pt-3 border-t border-slate-200/60 dark:border-slate-800/60">
-                    <button
-                      type="submit"
-                      disabled={!isReadyToGenerate || generating}
-                      className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#ff2d95] via-pink-600 to-[#ff2d95] px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-md shadow-pink-500/20 transition-all hover:scale-[1.01] hover:shadow-lg hover:shadow-pink-500/30 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
-                    >
-                      {generating ? (
-                        <>
-                          <RefreshCw className="h-4 w-4 animate-spin" /> Generating cover letter...
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="h-4 w-4" /> Regenerate Cover Letter
-                        </>
-                      )}
-                    </button>
-
-                    {generateError && (
-                      <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-start gap-2" role="alert">
-                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                        <span>{generateError}</span>
-                      </div>
-                    )}
-
-                    <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 text-center">
-                      <Lightbulb className="h-3 w-3 text-amber-500 shrink-0" />
-                      <span>Tip: Proofread the company details and greeting before submitting your application.</span>
-                    </p>
-                  </div>
-                </motion.div>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-10 sm:py-16 text-center my-auto">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-pink-50 dark:bg-rose-950/60 border border-pink-100 dark:border-pink-900/60 text-[#ff2d95] mb-4 shadow-sm shadow-pink-500/10">
-                    <Mail className="h-7 w-7" />
-                  </div>
-                  <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-200">Your cover letter will appear here</h3>
-                  <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    Select your resume on the right and enter the target job details on the left, then click Generate to craft a tailored letter.
-                  </p>
-
-                  <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full max-w-md text-left">
-                    <div className="p-3 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                      <div className="text-[10px] font-bold text-[#ff2d95]">01 Opening Hook</div>
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Aligned to role & team.</div>
-                    </div>
-                    <div className="p-3 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                      <div className="text-[10px] font-bold text-[#ff2d95]">02 Real Metrics</div>
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Career Vault war stories.</div>
-                    </div>
-                    <div className="p-3 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                      <div className="text-[10px] font-bold text-[#ff2d95]">03 1-Click Export</div>
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">PDF, Word, TXT, MD.</div>
-                    </div>
-                  </div>
-
-                  <div className="mt-6 w-full max-w-sm space-y-2">
-                    <button
-                      type="submit"
-                      disabled={!isReadyToGenerate || generating}
-                      className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#ff2d95] via-pink-600 to-[#ff2d95] px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-lg shadow-pink-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-pink-500/40 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
-                    >
-                      {generating ? (
-                        <>
-                          <RefreshCw className="h-4 w-4 animate-spin" /> Generating cover letter...
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="h-4 w-4" /> Generate Cover Letter
-                        </>
-                      )}
-                    </button>
-
-                    {generateError && (
-                      <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-start gap-2" role="alert">
-                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                        <span>{generateError}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* COLUMN 3: RIGHT (Resume Selection) */}
-          <div className="order-2 lg:order-3 lg:col-span-3 space-y-4">
-            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#ff2d95]/15 dark:bg-[#ff2d95]/20 text-[11px] font-bold text-[#ff2d95]">2</span>
                   Resume Source
                 </h2>
                 <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-xs">
@@ -914,6 +625,157 @@ export default function CoverLetterPage() {
               )}
             </div>
 
+            {/* STEP 2: Target Job Card */}
+            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#ff2d95]/15 dark:bg-[#ff2d95]/20 text-[11px] font-bold text-[#ff2d95]">2</span>
+                  Target Job
+                </h2>
+                <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    aria-pressed={jobMode === 'url'}
+                    onClick={() => setJobMode('url')}
+                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
+                      jobMode === 'url' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Job link
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={jobMode === 'text'}
+                    onClick={() => setJobMode('text')}
+                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
+                      jobMode === 'text' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Paste text
+                  </button>
+                </div>
+              </div>
+
+              {jobMode === 'url' ? (
+                <div>
+                  <label htmlFor="cover-job-url" className="sr-only">Job posting URL</label>
+                  <input
+                    id="cover-job-url"
+                    type="url"
+                    placeholder="https://careers.company.com/job/12345"
+                    value={jobUrl}
+                    onChange={(event) => setJobUrl(event.target.value)}
+                    className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-3.5 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#ff2d95] focus:outline-none focus:ring-2 focus:ring-[#ff2d95]/20 transition-all"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label htmlFor="cover-job-text" className="sr-only">Job description text</label>
+                  <textarea
+                    id="cover-job-text"
+                    rows={6}
+                    placeholder="Paste the full job description or responsibilities..."
+                    value={jobText}
+                    onChange={(event) => setJobText(event.target.value)}
+                    className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#ff2d95] focus:outline-none focus:ring-2 focus:ring-[#ff2d95]/20 transition-all resize-y"
+                  />
+                </div>
+              )}
+
+              {/* Tone & Length */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
+                <div>
+                  <label htmlFor="cover-tone" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Tone</label>
+                  <select
+                    id="cover-tone"
+                    value={tone}
+                    onChange={(event) => setTone(event.target.value as ToneOption)}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 focus:border-[#ff2d95] focus:outline-none"
+                  >
+                    <option value="formal">Formal & Professional</option>
+                    <option value="conversational">Modern & Conversational</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="cover-length" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Length</label>
+                  <select
+                    id="cover-length"
+                    value={length}
+                    onChange={(event) => setLength(event.target.value as LengthOption)}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 focus:border-[#ff2d95] focus:outline-none"
+                  >
+                    <option value="short">Short (3-4 paragraphs)</option>
+                    <option value="medium">Medium (Standard)</option>
+                    <option value="long">Long (Detailed)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Career Vault Story Toggle */}
+              <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 p-3">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="cover-page-use-vault"
+                    checked={useVault}
+                    onChange={(event) => setUseVault(event.target.checked)}
+                    className="mt-0.5 h-3.5 w-3.5 rounded border-rose-300 dark:border-rose-700 text-[#ff2d95] focus:ring-[#ff2d95]"
+                  />
+                  <div className="grid gap-0.5">
+                    <span className="text-[11px] font-bold text-rose-900 dark:text-rose-200 flex items-center gap-1.5">
+                      <span aria-hidden="true">🗄️</span> Weave Career Vault war stories
+                    </span>
+                    <span className="text-[10px] text-rose-700 dark:text-rose-300/80 leading-tight">
+                      Cross-reference your Career Vault master notes to cherry-pick authentic achievements matching this role.
+                    </span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            {/* Primary Action Button & Error */}
+            <div className="space-y-2">
+              <button
+                type="submit"
+                disabled={!isReadyToGenerate || generating}
+                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#ff2d95] via-pink-600 to-[#ff2d95] px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-lg shadow-pink-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-pink-500/40 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+              >
+                {generating ? (
+                  <>
+                    <RefreshCw className="h-4 w-4 animate-spin" /> Generating cover letter...
+                  </>
+                ) : generatedLetter ? (
+                  <>
+                    <Sparkles className="h-4 w-4" /> Regenerate Cover Letter
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" /> Generate Cover Letter
+                  </>
+                )}
+              </button>
+
+              {generateError && (
+                <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-start gap-2" role="alert">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{generateError}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Cover Letter Strategy Pro-Tip */}
+            <div className="rounded-2xl border border-slate-200/60 dark:border-slate-800/60 bg-slate-50/60 dark:bg-slate-800/30 p-3 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
+                <span>Cover Letter Strategy</span>
+              </div>
+              <ul className="text-[10px] space-y-1 text-slate-500 dark:text-slate-400 list-disc list-inside">
+                <li>Align the hook to the company's core mission.</li>
+                <li>Spotlight 2-3 quantified wins from your real work.</li>
+                <li>Keep it crisp and under 400 words for recruiters.</li>
+              </ul>
+            </div>
+
             {/* Quick Outreach Link & Security reassurance */}
             <div className="rounded-2xl border border-slate-200/60 dark:border-slate-800/60 bg-slate-50/60 dark:bg-slate-800/30 p-3 space-y-2">
               <Link
@@ -928,6 +790,125 @@ export default function CoverLetterPage() {
                 <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
                 <span>Private & encrypted career workspace</span>
               </div>
+            </div>
+          </div>
+
+          {/* RIGHT PANEL: Cover Letter Canvas (col-span-12 lg:col-span-7) */}
+          <div className="lg:col-span-7 space-y-4">
+            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-5 sm:p-7 backdrop-blur-xl shadow-lg shadow-slate-200/40 dark:shadow-slate-950/40 min-h-[580px] lg:min-h-[700px] flex flex-col justify-between">
+              {generatedLetter ? (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4 }}
+                  className="flex-1 flex flex-col justify-between"
+                >
+                  <div>
+                    {/* Header with Export Actions */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3.5 mb-4">
+                      <div>
+                        <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Your Tailored Cover Letter</h2>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">Personalize and review before sending.</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleCopy()}
+                          className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-all ${
+                            copied
+                              ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          {copied ? <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                          {copied ? 'Copied to clipboard' : 'Copy text'}
+                        </button>
+                        <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => void handleDownloadPdf()}
+                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            title="Download PDF (.pdf)"
+                          >
+                            .pdf
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDownloadDocx()}
+                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            title="Download Word Document (.docx)"
+                          >
+                            .docx
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownload('txt')}
+                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            title="Download Text (.txt)"
+                          >
+                            .txt
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownload('md')}
+                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            title="Download Markdown (.md)"
+                          >
+                            .md
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {generatedLetter.vault_story_used && (
+                      <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-200/80 dark:border-rose-800/70 bg-gradient-to-r from-rose-50/80 via-pink-50/50 to-rose-50/80 dark:from-rose-950/40 dark:via-pink-950/30 dark:to-rose-950/40 p-3 text-xs text-rose-900 dark:text-rose-200 shadow-sm">
+                        <span className="text-base select-none" aria-hidden="true">🗄️</span>
+                        <div className="min-w-0">
+                          <span className="font-semibold text-rose-800 dark:text-rose-300">Enhanced with Career Vault Story:</span>
+                          <p className="mt-0.5 text-slate-700 dark:text-slate-300 italic">"{generatedLetter.vault_story_used}"</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Letter Content Paper Area */}
+                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/80 p-5 sm:p-7 text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap font-serif">
+                      {generatedLetter.body}
+                    </div>
+                  </div>
+
+                  <div className="mt-5 pt-3 border-t border-slate-200/60 dark:border-slate-800/60">
+                    <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 text-center">
+                      <Lightbulb className="h-3 w-3 text-amber-500 shrink-0" />
+                      <span>Tip: Proofread the company details and greeting before submitting your application.</span>
+                    </p>
+                  </div>
+                </motion.div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 sm:py-20 text-center my-auto">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-pink-50 dark:bg-rose-950/60 border border-pink-100 dark:border-pink-900/60 text-[#ff2d95] mb-4 shadow-sm shadow-pink-500/10">
+                    <Mail className="h-8 w-8" />
+                  </div>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-200">Your cover letter will appear here</h3>
+                  <p className="mt-1.5 max-w-sm text-xs sm:text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+                    Select your resume and enter the target job details on the left, then click Generate to craft a tailored letter.
+                  </p>
+
+                  <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-lg text-left">
+                    <div className="p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                      <div className="text-[10px] font-bold text-[#ff2d95]">01 Opening Hook</div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Aligned to role & team.</div>
+                    </div>
+                    <div className="p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                      <div className="text-[10px] font-bold text-[#ff2d95]">02 Real Metrics</div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Career Vault war stories.</div>
+                    </div>
+                    <div className="p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                      <div className="text-[10px] font-bold text-[#ff2d95]">03 1-Click Export</div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">PDF, Word, TXT, MD.</div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </form>
