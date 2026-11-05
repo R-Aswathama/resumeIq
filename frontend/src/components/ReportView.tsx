@@ -1439,7 +1439,7 @@ export default function ReportView({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 p-4 shadow-xl shadow-emerald-950/10 dark:shadow-black/60"
+          className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-6 z-50 max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300 rounded-2xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 p-4 shadow-xl shadow-emerald-950/10 dark:shadow-black/60"
         >
           <div className="flex items-start gap-3">
             <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
@@ -1450,7 +1450,7 @@ export default function ReportView({
                 {toast.message}
               </p>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 italic">
-                &ldquo;{toast.snippet}&rdquo;
+                “{toast.snippet}”
               </p>
               <div className="mt-2.5 flex items-center gap-3">
                 <Link
@@ -1474,7 +1474,7 @@ export default function ReportView({
                       JSON.stringify({ section: toast.section, bulletId: toast.bulletId, snippet: toast.snippet }),
                     )
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline active:scale-[0.97] transition-transform duration-150 ease-out"
                 >
                   Open in Editor <ArrowRight className="h-3 w-3" aria-hidden="true" />
                 </Link>
@@ -1484,7 +1484,7 @@ export default function ReportView({
               type="button"
               onClick={() => setToast(null)}
               aria-label="Dismiss notification"
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200"
+              className="rounded-xl p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200 transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.93]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
