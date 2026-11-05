@@ -103,7 +103,7 @@ export default function AiToolsMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="journey-btn-quiet no-underline inline-flex items-center gap-1.5 !font-semibold text-slate-700 dark:text-slate-200 hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
+        className="journey-btn-quiet no-underline inline-flex items-center gap-1.5 !font-semibold text-slate-700 dark:text-slate-200 hover:text-brand-600 dark:hover:text-brand-400 transition-[transform,color] duration-150 ease-out active:scale-[0.96]"
       >
         <Sparkles className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />
         <span>AI Tools</span>
@@ -142,7 +142,7 @@ export default function AiToolsMenu({
                   type="button"
                   role="menuitem"
                   onClick={item.onClick}
-                  className={`w-full flex items-start gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer group ${
+                  className={`w-full flex items-start gap-3 rounded-xl p-2.5 text-left transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] cursor-pointer group ${
                     item.highlight
                       ? 'bg-brand-50/60 dark:bg-brand-950/30 hover:bg-brand-100/70 dark:hover:bg-brand-900/40'
                       : 'hover:bg-slate-100 dark:hover:bg-slate-800/60'

@@ -24,7 +24,7 @@ export function PlacementSuggestionCard({
 }) {
   const tab = targetTab(suggestion.target_section)
   return (
-    <div className="rounded-lg border border-brand-200 bg-brand-50/70 p-3 dark:border-brand-800/60 dark:bg-brand-950/40">
+    <div className="rounded-xl border border-brand-200 bg-brand-50/70 p-3.5 dark:border-brand-800/60 dark:bg-brand-950/40">
       <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-brand-950 dark:text-brand-200">
         <span>{suggestion.source_section}</span>
         <span aria-hidden="true">→</span>
@@ -40,7 +40,7 @@ export function PlacementSuggestionCard({
           <button
             type="button"
             onClick={() => onReview(tab)}
-            className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-brand-300 bg-white px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100 dark:border-brand-700/60 dark:bg-slate-900 dark:text-brand-300 dark:hover:bg-brand-950/50"
+            className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-brand-300 bg-white px-3.5 py-2 text-sm font-semibold text-brand-700 shadow-xs transition-[transform,background-color,border-color] duration-150 ease-out hover:bg-brand-100 active:scale-[0.97] dark:border-brand-700/60 dark:bg-slate-900 dark:text-brand-300 dark:hover:bg-brand-950/50"
           >
             Review in {suggestion.target_section}
             <span aria-hidden="true">→</span>

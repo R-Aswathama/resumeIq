@@ -1606,7 +1606,7 @@ export default function ResumeEditorPage() {
       )}
       {saveModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="save-resume-dialog-title"
@@ -1614,7 +1614,7 @@ export default function ResumeEditorPage() {
             if (e.target === e.currentTarget && saveStatus !== 'saving') setSaveModalOpen(false)
           }}
         >
-          <div className="w-full max-w-md rounded-2xl border border-border-theme bg-surface p-6 shadow-xl">
+          <div className="animate-modal-in w-full max-w-md overscroll-contain rounded-2xl border border-border-theme bg-surface p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="save-resume-dialog-title" className="text-lg font-bold text-content-primary">
@@ -1629,7 +1629,7 @@ export default function ResumeEditorPage() {
                 onClick={() => setSaveModalOpen(false)}
                 disabled={saveStatus === 'saving'}
                 aria-label="Close modal"
-                className="grid h-8 w-8 place-items-center rounded-lg text-content-muted hover:bg-surface-subtle hover:text-content-primary transition-colors disabled:opacity-50"
+                className="grid h-8 w-8 place-items-center rounded-xl text-content-muted hover:bg-surface-subtle hover:text-content-primary transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.93] disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
               </button>
