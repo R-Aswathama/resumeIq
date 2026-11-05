@@ -292,7 +292,7 @@ body {
     @apply border-rose-600 bg-white text-rose-700 hover:bg-rose-50 active:bg-rose-100 active:scale-[0.98] dark:border-rose-500 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/40;
   }
   .journey-tab {
-    @apply justify-center whitespace-nowrap border border-transparent px-3 py-2 text-sm font-medium leading-5 text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200;
+    @apply justify-center whitespace-nowrap border border-transparent px-3 py-2 text-sm font-medium leading-5 text-slate-600 transition-[background-color,border-color,color,transform] duration-150 ease-out hover:bg-slate-100 active:scale-[0.97] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200;
   }
   .journey-tab[aria-selected='true'],
   .journey-tab[aria-pressed='true'],
@@ -309,7 +309,7 @@ body {
     @apply border-rose-600;
   }
   .journey-upload {
-    @apply flex min-h-28 w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-500 bg-slate-50 px-6 py-6 text-center transition-colors hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:cursor-wait motion-reduce:transition-none dark:border-slate-600 dark:bg-slate-900/60 dark:hover:border-brand-400;
+    @apply flex min-h-28 w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-500 bg-slate-50 px-6 py-6 text-center transition-[background-color,border-color,transform,box-shadow] duration-150 ease-out active:scale-[0.99] hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:cursor-wait motion-reduce:transition-none dark:border-slate-600 dark:bg-slate-900/60 dark:hover:border-brand-400;
   }
   .journey-upload[data-drag-over='true'] {
     @apply border-brand-600 bg-brand-50 dark:border-brand-500 dark:bg-brand-950/50;

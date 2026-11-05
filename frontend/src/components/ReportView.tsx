@@ -838,7 +838,7 @@ export default function ReportView({
               to={coverLetterUrl}
               state={coverLetterState}
               onClick={() => setActiveAction('cover-letter')}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
                 activeAction === 'cover-letter'
                   ? 'border-[#ff2d95]/50 bg-[#ff2d95]/20 text-[#ff2d95] shadow-inner dark:border-[#ff2d95]/60 dark:bg-[#ff2d95]/25 dark:text-rose-200'
                   : 'border-rose-200/80 bg-rose-50/60 text-rose-700 hover:bg-rose-100 hover:border-rose-300 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 dark:hover:border-rose-800'
@@ -858,7 +858,7 @@ export default function ReportView({
                 setActiveAction('cover-signin')
                 signIn(location.pathname + location.search)
               }}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
                 activeAction === 'cover-signin'
                   ? 'border-[#ff2d95]/50 bg-[#ff2d95]/20 text-[#ff2d95] shadow-inner dark:border-[#ff2d95]/60 dark:bg-[#ff2d95]/25 dark:text-rose-200'
                   : 'border-rose-200/80 bg-rose-50/60 text-rose-700 hover:bg-rose-100 hover:border-rose-300 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 dark:hover:border-rose-800'
@@ -880,7 +880,7 @@ export default function ReportView({
               to={outreachUrl}
               state={coverLetterState}
               onClick={() => setActiveAction('outreach')}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
                 activeAction === 'outreach'
                   ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-700 shadow-inner dark:border-emerald-500/60 dark:bg-emerald-950/40 dark:text-emerald-200'
                   : 'border-emerald-200/80 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50 dark:hover:border-emerald-800'
@@ -900,7 +900,7 @@ export default function ReportView({
                 setActiveAction('outreach-signin')
                 signIn(location.pathname + location.search)
               }}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
                 activeAction === 'outreach-signin'
                   ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-700 shadow-inner dark:border-emerald-500/60 dark:bg-emerald-950/40 dark:text-emerald-200'
                   : 'border-emerald-200/80 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50 dark:hover:border-emerald-800'
@@ -1393,7 +1393,7 @@ export default function ReportView({
                   to={coverLetterUrl}
                   state={coverLetterState}
                   onClick={() => setActiveAction('callout-cover')}
-                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-[#ff2d95] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 transition-all ${
+                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-[#ff2d95] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 transition-[transform,background-color,box-shadow] duration-150 ease-out ${
                     activeAction === 'callout-cover'
                       ? 'bg-pink-700 shadow-inner'
                       : 'hover:bg-pink-600 hover:shadow-xl hover:shadow-pink-500/35 active:scale-[0.98]'
@@ -1413,7 +1413,7 @@ export default function ReportView({
                     setActiveAction('callout-signin')
                     signIn(location.pathname + location.search)
                   }}
-                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-[#ff2d95] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 transition-all ${
+                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-[#ff2d95] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 transition-[transform,background-color,box-shadow] duration-150 ease-out ${
                     activeAction === 'callout-signin'
                       ? 'bg-pink-700 shadow-inner'
                       : 'hover:bg-pink-600 hover:shadow-xl hover:shadow-pink-500/35 active:scale-[0.98]'
