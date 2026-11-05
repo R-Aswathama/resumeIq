@@ -133,9 +133,11 @@ SENIORITY / LEVEL FIT — BE PRACTICAL (this matters most):
   never present it as a guaranteed chance of receiving an interview. A high ats_score or high
   interview readiness only means the first gate is more likely cleared — not that they will get
   the interview or the offer.
-- Provide 4-8 strengths. Include missing_skills and missing_projects ONLY when they are real,
-  role-relevant gaps — an EMPTY list is the correct, honest answer when the candidate already
-  meets or exceeds the bar. Never invent gaps just to fill the lists.
+- In strengths, missing_skills, and missing_projects, include ONLY necessary, high-signal,
+  role-critical items that genuinely matter for this job (use concise skill/qualification names,
+  never marketing lines, random job-post sentences, or generic filler). If there are no important
+  matches or no important gaps, return an EMPTY list (`[]`). Never invent or pad items just to fill
+  a section.
 - summary: 2–4 sentences a student would actually read. (1) Honest fit for THIS role in plain words.
   (2) Where ATS alignment or resume quality sits and what is dragging it (structure, keywords, or
   thin bullets) when relevant. (3) The single highest-leverage next step. Order fixes as

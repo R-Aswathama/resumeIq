@@ -149,13 +149,26 @@ def test_a_new_responsibility_is_not_verified_just_because_terms_overlap():
 
 def test_source_mapping_is_bounded_and_does_not_claim_exhaustive_coverage():
     resume = "Experience\n" + ("Built APIs using Python and SQL. " * 1000)
-    context = build_evidence_context(resume, "\n".join(f"- Requirement {i}: skill{i} experience required." for i in range(100)))
+    context = build_evidence_context(resume, "\n".join(f"- Requirement {i}: Python experience required." for i in range(100)))
     assert context.report.resume_truncated
     assert context.report.requirements_truncated
     assert len(context.report.requirements) <= MAX_REQUIREMENTS
     assert len(context.passages) <= MAX_PASSAGES * 2
     assert all(len(passage.text) <= 500 for passage in context.passages)
     assert all(passage.end <= MAX_PROMPT_CHARS for passage in context.passages)
+
+
+def test_non_skill_marketing_and_byline_sentences_do_not_become_requirements():
+    jd = (
+        "Let's build our future, together\n"
+        "As we build the future of work, we're scaling our cloud platform to deliver mission-critical software.\n"
+        "Tarra Van Amerongen, Head of Design\n"
+        "Apurva Rawat, Cloud Support Manager\n"
+        "Requirements\n"
+        "- Python and Kubernetes experience required."
+    )
+    context = build_evidence_context(RESUME, jd)
+    assert {item.topic for item in context.report.requirements} == {"Python", "Kubernetes"}
 
 
 def test_local_requirement_importance_takes_precedence_and_mixed_statements_are_uncertain():

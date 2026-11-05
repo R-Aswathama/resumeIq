@@ -56,20 +56,12 @@ _HEADINGS = {
     "how to apply": "Application information", "equal opportunity": "Application information",
 }
 _BULLET = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
-_REQUIREMENT = re.compile(
-    r"\b(?:must|required|preferred|proficiency|knowledge|ability|experience|qualifications|"
-    r"design|build|develop|maintain|operate|manage|deliver|support|lead)\b", re.I,
-)
 _NOT_REQUIRED = re.compile(r"\b(?:not (?:required|necessary)|no .{0,50} required|not a requirement)\b", re.I)
 _UNCERTAIN = re.compile(
     r"\b(?:no (?:[\w-]+ ){0,3}experience|never (?:used|worked)|not (?:used|worked)|"
     r"learning|coursework|course|tutorial|studying|plan to|planning|familiarity|beginner)\b", re.I,
 )
 _IMPORTANCE = {"required": 0, "unspecified": 1, "preferred": 2}
-_REQUIREMENT_SECTIONS = {
-    "Requirements", "Required qualifications", "Required skills", "Preferred qualifications",
-    "Preferred skills", "Responsibilities", "Skills",
-}
 _NON_REQUIREMENT_SECTIONS = {"Company information", "Benefits", "Application information"}
 
 
@@ -262,11 +254,9 @@ def build_evidence_context(resume_text: str, jd_text: str) -> EvidenceContext:
         if passage.locator in _NON_REQUIREMENT_SECTIONS or _NOT_REQUIRED.search(passage.text):
             continue
         skills = sorted(knowledge.extract_skills(passage.text))
-        if passage.locator not in _REQUIREMENT_SECTIONS and not _REQUIREMENT.search(passage.text):
+        if not skills or not tokens(passage.text):
             continue
-        if not tokens(passage.text):
-            continue
-        topics = [passage.text] if len(skills) > 1 and re.search(r"\bor\b", passage.text, re.I) else skills or [passage.text]
+        topics = [passage.text] if len(skills) > 1 and re.search(r"\bor\b", passage.text, re.I) else skills
         for topic in topics:
             if len(report.requirements) >= MAX_REQUIREMENTS:
                 report.requirements_truncated = True

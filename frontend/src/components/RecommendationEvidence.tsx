@@ -127,6 +127,19 @@ export default function RecommendationEvidence({
   )
 }
 
+export function isMeaningfulRequirement(
+  item: RequirementEvidenceReport['requirements'][number],
+): boolean {
+  if (
+    item.requirement.locator === 'Job description' &&
+    item.importance === 'unspecified' &&
+    item.topic.trim() === item.requirement.text.trim()
+  ) {
+    return false
+  }
+  return Boolean(item.topic.trim())
+}
+
 export function RequirementEvidenceView({
   mapping,
   onlySupported = false,
@@ -136,17 +149,18 @@ export function RequirementEvidenceView({
 }) {
   const [filter, setFilter] = useState<'all' | 'not_found' | 'potential_support' | 'needs_clarification'>('all')
 
+  const validRequirements = mapping.requirements.filter(isMeaningfulRequirement)
   const baseRequirements = onlySupported
-    ? mapping.requirements.filter((item) => item.match_status === 'potential_support')
-    : mapping.requirements
+    ? validRequirements.filter((item) => item.match_status === 'potential_support')
+    : validRequirements
 
   if (onlySupported && baseRequirements.length === 0) {
     return null
   }
 
-  const notFoundCount = mapping.requirements.filter((r) => r.match_status === 'not_found').length
-  const supportedCount = mapping.requirements.filter((r) => r.match_status === 'potential_support').length
-  const clarificationCount = mapping.requirements.filter((r) => r.match_status === 'needs_clarification').length
+  const notFoundCount = validRequirements.filter((r) => r.match_status === 'not_found').length
+  const supportedCount = validRequirements.filter((r) => r.match_status === 'potential_support').length
+  const clarificationCount = validRequirements.filter((r) => r.match_status === 'needs_clarification').length
 
   const filteredRequirements = filter === 'all'
     ? baseRequirements
@@ -164,7 +178,7 @@ export function RequirementEvidenceView({
       </p>
       {limited && <p role="note" className="mt-2.5 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs leading-5 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">This map covers only part of the supplied text or requirements. Do not interpret missing matches as missing skills.</p>}
 
-      {!onlySupported && mapping.requirements.length > 1 && (
+      {!onlySupported && validRequirements.length > 1 && (
         <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter requirements by match status">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
             Filter:
@@ -179,7 +193,7 @@ export function RequirementEvidenceView({
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/60'
             }`}
           >
-            All ({mapping.requirements.length})
+            All ({validRequirements.length})
           </button>
           {notFoundCount > 0 && (
             <button
