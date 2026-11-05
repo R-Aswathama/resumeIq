@@ -431,7 +431,7 @@ export default function OutreachPage() {
         <div className="absolute bottom-[-10%] left-[-10%] h-[600px] w-[600px] rounded-full bg-sky-400/15 dark:bg-sky-500/10 blur-[140px]" />
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+      <div className="w-full py-2 sm:py-3">
         {/* Compact Top Navigation & Breadcrumbs */}
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
