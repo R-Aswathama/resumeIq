@@ -62,7 +62,7 @@ describe('Nav', () => {
 
     expect(screen.getAllByRole('link', { name: 'Dashboard' })[0]).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('link', { name: 'My reports' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Outreach' })).toHaveAttribute('href', '/outreach')
+    expect(screen.getAllByRole('button', { name: 'Career Vault' })[0]).toBeInTheDocument()
   })
 
   it('hides outreach navigation when visitor is signed out', () => {

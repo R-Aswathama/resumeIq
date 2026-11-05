@@ -19,7 +19,6 @@ export default function Nav() {
     || location.pathname.startsWith('/resume/')
     || location.pathname === '/reports'
     || /^\/report\/[^/]+\/resume$/.test(location.pathname)
-  const outreachActive = location.pathname.startsWith('/outreach')
   const accountActive = location.pathname === '/account'
 
   async function handleLogout() {
@@ -59,15 +58,6 @@ export default function Nav() {
             </Link>
           )}
           {!loading && user && (
-            <Link
-              to="/outreach"
-              aria-current={outreachActive ? 'page' : undefined}
-              className={`hidden text-sm md:inline font-medium transition-colors ${outreachActive ? 'text-brand-600 dark:text-brand-400 font-semibold' : 'text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400'}`}
-            >
-              Outreach
-            </Link>
-          )}
-          {!loading && user && (
             <button
               type="button"
               onClick={() => setVaultModalOpen(true)}
@@ -104,7 +94,6 @@ export default function Nav() {
               </summary>
               <div className="absolute right-0 mt-2 grid w-44 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-1 text-sm shadow-lg">
                 <Link to="/dashboard" aria-current={dashboardActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${dashboardActive ? 'bg-brand-50 dark:bg-brand-950 font-semibold text-brand-700 dark:text-brand-300' : 'text-slate-700 dark:text-slate-300'}`}>Dashboard</Link>
-                <Link to="/outreach" aria-current={outreachActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${outreachActive ? 'bg-brand-50 dark:bg-brand-950 font-semibold text-brand-700 dark:text-brand-300' : 'text-slate-700 dark:text-slate-300'}`}>Recruiter outreach</Link>
                 <button
                   type="button"
                   onClick={(e) => {

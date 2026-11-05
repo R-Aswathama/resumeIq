@@ -433,7 +433,7 @@ export default function ResumeEditorStartPage() {
         <div>
           <div className="inline-flex items-center gap-2 rounded-full border border-brand-500/20 bg-brand-500/10 px-3 py-1 text-xs font-semibold tracking-wider text-brand-700 uppercase dark:border-brand-400/30 dark:bg-brand-500/15 dark:text-brand-300">
             <span className="h-1.5 w-1.5 rounded-full bg-brand-500 shadow-sm shadow-brand-500 animate-pulse" />
-            RESUME WORKSPACE &bull; COMMAND CENTER
+            RESUME WORKSPACE • COMMAND CENTER
           </div>
           <h1 className="mt-2 text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">My resumes</h1>
           <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
@@ -487,7 +487,7 @@ export default function ResumeEditorStartPage() {
             </div>
           </div>
           <div className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">{resumes.length}</div>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Saved editable drafts &bull; Filter</p>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Saved editable drafts • Filter</p>
         </button>
 
         {/* Metric 2: Target Roles */}
@@ -511,7 +511,7 @@ export default function ResumeEditorStartPage() {
             </div>
           </div>
           <div className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">{reports.length}</div>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Readiness reports &bull; Filter</p>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Readiness reports • Filter</p>
         </button>
 
         {/* Metric 3: Top ATS Score */}
@@ -539,7 +539,7 @@ export default function ResumeEditorStartPage() {
             {highestMatch !== null ? `${highestMatch}%` : 'Ready'}
           </div>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            {averageMatch !== null ? `Average match: ${averageMatch}% &bull; Sort` : 'Single-column validated'}
+            {averageMatch !== null ? `Average match: ${averageMatch}% • Sort` : 'Single-column validated'}
           </p>
         </button>
 
@@ -556,7 +556,7 @@ export default function ResumeEditorStartPage() {
             </div>
           </div>
           <div className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">Active</div>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Master accomplishments &bull; Open</p>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Master accomplishments • Open</p>
         </button>
       </div>
 
@@ -694,7 +694,7 @@ export default function ResumeEditorStartPage() {
                   <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
                     <Clock className="h-3 w-3" />
                     <span>Last edited {new Date(mostRecentResume.updated_at).toLocaleDateString()}</span>
-                    <span>&bull;</span>
+                    <span>•</span>
                     <span className="text-emerald-600 dark:text-emerald-400 font-medium">ATS Ready</span>
                   </p>
                 </div>
@@ -890,14 +890,14 @@ export default function ResumeEditorStartPage() {
                           )}
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                             <span>Updated {new Date(resume.updated_at).toLocaleDateString()}</span>
-                            <span>&bull;</span>
+                            <span>•</span>
                             <Link
                               to={`/cover-letter?resumeId=${resume.id}`}
                               className="text-brand-600 hover:underline dark:text-brand-400"
                             >
                               Cover Letter
                             </Link>
-                            <span>&bull;</span>
+                            <span>•</span>
                             <Link
                               to={`/outreach?resumeId=${resume.id}`}
                               className="text-sky-600 hover:underline dark:text-sky-400"
