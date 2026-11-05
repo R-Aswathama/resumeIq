@@ -663,7 +663,7 @@ export default function OutreachPage() {
                       key={p.id}
                       type="button"
                       onClick={() => setRecipientRole(p.id as RecipientPersona)}
-                      className={`flex items-start gap-2.5 p-2.5 rounded-2xl border text-left transition-all ${
+                      className={`flex items-start gap-2.5 p-2.5 rounded-2xl border text-left transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
                         p.id === 'alumni_peer' ? 'sm:col-span-2' : ''
                       } ${
                         isSelected
@@ -707,7 +707,7 @@ export default function OutreachPage() {
               <button
                 type="submit"
                 disabled={!isReadyToGenerate || generating}
-                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-600 px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-600 px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-lg shadow-brand-500/25 transition-[transform,box-shadow] duration-150 ease-out hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
               >
                 {generating ? (
                   <>
@@ -748,7 +748,7 @@ export default function OutreachPage() {
                 <motion.div
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
+                  transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
                   className="flex-1 flex flex-col justify-between space-y-3.5"
                 >
                   <div>

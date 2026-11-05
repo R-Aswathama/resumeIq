@@ -33,6 +33,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   createManualResume,
@@ -445,19 +446,19 @@ export default function ResumeEditorStartPage() {
           <button
             type="button"
             onClick={() => setVaultModalOpen(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white/80 px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur-md transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/80"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white/80 px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur-md transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out hover:border-slate-300 hover:bg-slate-50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/80"
           >
             <Sparkles className="h-4 w-4 text-brand-600 dark:text-brand-400" aria-hidden="true" /> Career Vault
           </button>
           <Link
             to="/analyze"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white/80 px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur-md transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/80"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white/80 px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur-md transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out hover:border-slate-300 hover:bg-slate-50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/80"
           >
             <Target className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" /> Analyze for a job
           </Link>
           <Link
             to="/resume-editor/new"
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/35 active:scale-[0.98]"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-[transform,box-shadow] duration-150 ease-out hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/35 active:scale-[0.97]"
           >
             <FilePlus2 className="h-4 w-4" aria-hidden="true" /> Create new resume
           </Link>
@@ -474,7 +475,7 @@ export default function ResumeEditorStartPage() {
             setCompanyFilter(null)
             setCurrentPage(1)
           }}
-          className={`text-left rounded-2xl border p-4 shadow-sm backdrop-blur-sm transition-all hover:scale-[1.01] hover:shadow-md ${
+          className={`text-left rounded-2xl border p-4 shadow-sm backdrop-blur-sm transition-[transform,box-shadow,border-color] duration-150 ease-out hover:scale-[1.01] hover:shadow-md active:scale-[0.98] ${
             activeTabFilter === 'resumes'
               ? 'border-brand-500 bg-brand-50/80 dark:bg-brand-950/40 ring-2 ring-brand-500/20'
               : 'border-slate-200/80 bg-white/70 dark:border-slate-800/80 dark:bg-slate-900/60'
@@ -498,7 +499,7 @@ export default function ResumeEditorStartPage() {
             setCompanyFilter(null)
             setCurrentPage(1)
           }}
-          className={`text-left rounded-2xl border p-4 shadow-sm backdrop-blur-sm transition-all hover:scale-[1.01] hover:shadow-md ${
+          className={`text-left rounded-2xl border p-4 shadow-sm backdrop-blur-sm transition-[transform,box-shadow,border-color] duration-150 ease-out hover:scale-[1.01] hover:shadow-md active:scale-[0.98] ${
             activeTabFilter === 'reports'
               ? 'border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/20'
               : 'border-slate-200/80 bg-white/70 dark:border-slate-800/80 dark:bg-slate-900/60'
@@ -523,7 +524,7 @@ export default function ResumeEditorStartPage() {
             setCompanyFilter(null)
             setCurrentPage(1)
           }}
-          className={`text-left rounded-2xl border p-4 shadow-sm backdrop-blur-sm transition-all hover:scale-[1.01] hover:shadow-md ${
+          className={`text-left rounded-2xl border p-4 shadow-sm backdrop-blur-sm transition-[transform,box-shadow,border-color] duration-150 ease-out hover:scale-[1.01] hover:shadow-md active:scale-[0.98] ${
             sortBy === 'match_desc' && activeTabFilter === 'reports'
               ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20'
               : 'border-slate-200/80 bg-white/70 dark:border-slate-800/80 dark:bg-slate-900/60'
@@ -547,7 +548,7 @@ export default function ResumeEditorStartPage() {
         <button
           type="button"
           onClick={() => setVaultModalOpen(true)}
-          className="text-left rounded-2xl border border-slate-200/80 bg-white/70 p-4 shadow-sm backdrop-blur-sm transition-all hover:scale-[1.01] hover:shadow-md hover:border-purple-500/50 dark:border-slate-800/80 dark:bg-slate-900/60"
+          className="text-left rounded-2xl border border-slate-200/80 bg-white/70 p-4 shadow-sm backdrop-blur-sm transition-[transform,box-shadow,border-color] duration-150 ease-out hover:scale-[1.01] hover:shadow-md hover:border-purple-500/50 active:scale-[0.98] dark:border-slate-800/80 dark:bg-slate-900/60"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Brag Sheet</span>
@@ -856,7 +857,7 @@ export default function ResumeEditorStartPage() {
                     {paginatedResumes.map((resume) => (
                       <div
                         key={resume.id}
-                        className="group flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/70 p-4 sm:p-5 shadow-sm backdrop-blur-sm transition-all hover:border-brand-500/30 hover:bg-white hover:shadow-md dark:border-slate-800/80 dark:bg-slate-900/60 dark:hover:border-brand-500/30 dark:hover:bg-slate-900"
+                        className="group flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/70 p-4 sm:p-5 shadow-sm backdrop-blur-sm transition-[transform,border-color,background-color,box-shadow] duration-150 ease-out hover:border-brand-500/30 hover:bg-white hover:shadow-md dark:border-slate-800/80 dark:bg-slate-900/60 dark:hover:border-brand-500/30 dark:hover:bg-slate-900"
                       >
                         <div className="min-w-0 flex-1">
                           {renamingId === resume.id ? (
@@ -935,7 +936,7 @@ export default function ResumeEditorStartPage() {
                                 type="button"
                                 onClick={() => openQuickPreview(resume.id)}
                                 title="Quick preview resume"
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-white/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700 transition"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-white/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.92] dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700 transition-[transform,background-color,color] duration-150 ease-out"
                               >
                                 <Eye className="h-4 w-4" />
                               </button>
@@ -946,7 +947,7 @@ export default function ResumeEditorStartPage() {
                                 onClick={() => void handleDuplicateResume(resume)}
                                 disabled={cloningId === resume.id}
                                 title="Duplicate resume"
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-white/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700 transition disabled:opacity-50"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-white/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.92] dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700 transition-[transform,background-color,color] duration-150 ease-out disabled:opacity-50"
                               >
                                 <Copy className={`h-4 w-4 ${cloningId === resume.id ? 'animate-spin' : ''}`} />
                               </button>
@@ -957,7 +958,7 @@ export default function ResumeEditorStartPage() {
                                 onClick={() => void handleDownloadPdf(resume)}
                                 disabled={downloadingId === resume.id}
                                 title="Download PDF directly"
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-white/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700 transition disabled:opacity-50"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-white/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.92] dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700 transition-[transform,background-color,color] duration-150 ease-out disabled:opacity-50"
                               >
                                 <Download className={`h-4 w-4 ${downloadingId === resume.id ? 'animate-bounce' : ''}`} />
                               </button>
@@ -965,7 +966,7 @@ export default function ResumeEditorStartPage() {
                               {/* Rename Button */}
                               <button
                                 type="button"
-                                className="inline-flex min-h-9 items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                                className="inline-flex min-h-9 items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.96] hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                                 onClick={() => beginRename(resume)}
                                 disabled={renameSaving}
                               >
@@ -976,7 +977,7 @@ export default function ResumeEditorStartPage() {
 
                           <Link
                             to={`/resume/${resume.id}`}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-500/30 bg-brand-500/10 px-3.5 py-2 text-xs sm:text-sm font-semibold text-brand-700 transition-all hover:border-brand-500/60 hover:bg-brand-500/20 dark:text-brand-300 dark:hover:bg-brand-500/25"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-500/30 bg-brand-500/10 px-3.5 py-2 text-xs sm:text-sm font-semibold text-brand-700 transition-[transform,background-color,border-color] duration-150 ease-out hover:border-brand-500/60 hover:bg-brand-500/20 active:scale-[0.97] dark:text-brand-300 dark:hover:bg-brand-500/25"
                           >
                             Continue editing <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                           </Link>
@@ -990,7 +991,7 @@ export default function ResumeEditorStartPage() {
                     {paginatedResumes.map((resume) => (
                       <div
                         key={resume.id}
-                        className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/70 p-5 shadow-sm backdrop-blur-sm transition-all hover:border-brand-500/30 hover:bg-white hover:shadow-md dark:border-slate-800/80 dark:bg-slate-900/60 dark:hover:border-brand-500/30 dark:hover:bg-slate-900"
+                        className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/70 p-5 shadow-sm backdrop-blur-sm transition-[transform,border-color,background-color,box-shadow] duration-150 ease-out hover:border-brand-500/30 hover:bg-white hover:shadow-md dark:border-slate-800/80 dark:bg-slate-900/60 dark:hover:border-brand-500/30 dark:hover:bg-slate-900"
                       >
                         <div>
                           <div className="flex items-start justify-between gap-2">
@@ -1016,7 +1017,7 @@ export default function ResumeEditorStartPage() {
                               type="button"
                               onClick={() => openQuickPreview(resume.id)}
                               title="Quick preview"
-                              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-[0.92] transition-[transform,background-color] duration-150 ease-out"
                             >
                               <Eye className="h-4 w-4" />
                             </button>
@@ -1024,7 +1025,7 @@ export default function ResumeEditorStartPage() {
                               type="button"
                               onClick={() => void handleDuplicateResume(resume)}
                               title="Duplicate"
-                              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-[0.92] transition-[transform,background-color] duration-150 ease-out"
                             >
                               <Copy className="h-4 w-4" />
                             </button>
@@ -1032,7 +1033,7 @@ export default function ResumeEditorStartPage() {
                               type="button"
                               onClick={() => void handleDownloadPdf(resume)}
                               title="Download PDF"
-                              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-[0.92] transition-[transform,background-color] duration-150 ease-out"
                             >
                               <Download className="h-4 w-4" />
                             </button>
@@ -1040,7 +1041,7 @@ export default function ResumeEditorStartPage() {
 
                           <Link
                             to={`/resume/${resume.id}`}
-                            className="inline-flex items-center gap-1 rounded-xl bg-brand-500/10 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-500/20 dark:text-brand-300 transition"
+                            className="inline-flex items-center gap-1 rounded-xl bg-brand-500/10 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-500/20 active:scale-[0.97] dark:text-brand-300 transition-[transform,background-color] duration-150 ease-out"
                           >
                             Continue editing <ArrowRight className="h-3 w-3" />
                           </Link>
@@ -1103,7 +1104,7 @@ export default function ResumeEditorStartPage() {
                   {filteredReports.map((report) => (
                     <div
                       key={report.id}
-                      className="group flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/70 p-5 shadow-sm backdrop-blur-sm transition-all hover:border-brand-500/30 hover:bg-white hover:shadow-md dark:border-slate-800/80 dark:bg-slate-900/60 dark:hover:border-brand-500/30 dark:hover:bg-slate-900"
+                      className="group flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/70 p-5 shadow-sm backdrop-blur-sm transition-[transform,border-color,background-color,box-shadow] duration-150 ease-out hover:border-brand-500/30 hover:bg-white hover:shadow-md dark:border-slate-800/80 dark:bg-slate-900/60 dark:hover:border-brand-500/30 dark:hover:bg-slate-900"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-semibold text-slate-900 dark:text-slate-100">{reportLabel(report)}</div>
@@ -1120,13 +1121,13 @@ export default function ResumeEditorStartPage() {
                       <div className="flex shrink-0 items-center gap-3">
                         <Link
                           to={`/report/${report.id}`}
-                          className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                          className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.97] hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                         >
                           View report
                         </Link>
                         <Link
                           to={`/report/${report.id}/resume`}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-brand-500/30 bg-brand-500/10 px-4 py-2 text-sm font-semibold text-brand-700 transition-all hover:border-brand-500/60 hover:bg-brand-500/20 dark:text-brand-300 dark:hover:bg-brand-500/25"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-brand-500/30 bg-brand-500/10 px-4 py-2 text-sm font-semibold text-brand-700 transition-[transform,background-color,border-color] duration-150 ease-out hover:border-brand-500/60 hover:bg-brand-500/20 active:scale-[0.97] dark:text-brand-300 dark:hover:bg-brand-500/25"
                         >
                           Improve resume <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                         </Link>
@@ -1300,16 +1301,27 @@ export default function ResumeEditorStartPage() {
       </div>
 
       {/* Quick Preview Slide-over Drawer */}
-      {previewResumeId && (
-        <div className="fixed inset-0 z-50 overflow-hidden">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
-            onClick={() => setPreviewResumeId(null)}
-          />
+      <AnimatePresence>
+        {previewResumeId && (
+          <div className="fixed inset-0 z-50 overflow-hidden">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15, ease: 'easeOut' }}
+              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
+              onClick={() => setPreviewResumeId(null)}
+            />
 
-          <div className="fixed inset-y-0 right-0 flex max-w-full pl-10">
-            <aside className="w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-6 flex flex-col shadow-2xl overflow-y-auto">
+            <div className="fixed inset-y-0 right-0 flex max-w-full pl-10 pointer-events-none">
+              <motion.aside
+                initial={{ x: '100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '100%' }}
+                transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+                className="w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-6 flex flex-col shadow-2xl overflow-y-auto pointer-events-auto"
+              >
               <div className="flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800/80">
                 <div className="flex items-center gap-2">
                   <div className="grid h-8 w-8 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-400">
@@ -1441,10 +1453,11 @@ export default function ResumeEditorStartPage() {
                   </Link>
                 </div>
               </div>
-            </aside>
+            </motion.aside>
           </div>
         </div>
       )}
+    </AnimatePresence>
 
       {vaultModalOpen && <CareerVaultModal open={vaultModalOpen} onClose={() => setVaultModalOpen(false)} />}
     </div>

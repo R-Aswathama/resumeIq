@@ -292,7 +292,7 @@ export default function ResumeSectionEditor({
           <span className="journey-label">Professional summary</span>
           <textarea
             data-section="summary"
-            className="journey-input min-h-44 resize-y transition-all duration-700 rounded-lg"
+            className="journey-input min-h-44 resize-y transition-colors duration-150 ease-out rounded-lg"
             value={text(document.summary)}
             onChange={(event) => {
               const next = copy(document); next.summary = event.target.value || null; onChange(next)
@@ -541,7 +541,7 @@ export default function ResumeSectionEditor({
         onChange(next)
       }}>
         {(document.achievements ?? []).map((entry, index) => (
-          <div key={entry.id} data-bullet-id={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[minmax(0,1fr)_16rem_auto] transition-all duration-700 rounded-lg p-1">
+          <div key={entry.id} data-bullet-id={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[minmax(0,1fr)_16rem_auto] transition-colors duration-150 ease-out rounded-lg p-1">
             <textarea aria-label={`Achievement ${index + 1}`} className="journey-input min-h-20 resize-y" value={entry.text} placeholder="Won first place at the 2026 campus hackathon" onChange={(event) => {
               const next = copy(document); next.achievements[index].text = event.target.value; onChange(next)
             }} />
@@ -578,7 +578,7 @@ export default function ResumeSectionEditor({
         onChange(next)
       }}>
       {(document.skills ?? []).map((group, index) => (
-        <div key={group.id} data-bullet-id={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] transition-all duration-700 rounded-lg p-1">
+        <div key={group.id} data-bullet-id={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] transition-colors duration-150 ease-out rounded-lg p-1">
           <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
             const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
           }} />

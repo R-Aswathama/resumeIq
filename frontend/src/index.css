@@ -56,10 +56,10 @@ body {
     @apply rounded-2xl border border-border-theme bg-surface shadow-sm;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white shadow-sm transition-[transform,background-color,box-shadow] duration-150 ease-out hover:bg-brand-700 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-outline {
-    @apply inline-flex min-h-11 items-center justify-center rounded-xl border border-border-theme-strong bg-surface px-4 py-2 text-sm font-semibold text-content-secondary transition hover:bg-surface-hover hover:text-content-primary focus:outline-none focus:ring-2 focus:ring-brand-400;
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl border border-border-theme-strong bg-surface px-4 py-2 text-sm font-semibold text-content-secondary transition-[transform,background-color,border-color,color] duration-150 ease-out hover:bg-surface-hover hover:text-content-primary active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-400;
   }
   .input {
     @apply w-full rounded-xl border border-border-theme-strong bg-surface px-4 py-2.5 text-content-primary placeholder-content-faint focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500;
@@ -507,7 +507,26 @@ a:hover .brand-mark-animated .brand-r-path {
   }
 }
 
+@keyframes modal-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-modal-in {
+  animation: modal-scale-in 180ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .animate-modal-in {
+    animation: none !important;
+  }
   .brand-mark-animated .brand-trajectory,
   .brand-mark-animated .brand-trajectory-stream,
   .brand-mark-animated .brand-node,

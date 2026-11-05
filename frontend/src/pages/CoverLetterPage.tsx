@@ -369,7 +369,7 @@ export default function CoverLetterPage() {
 
           <button
             type="button"
-            className="mt-6 w-full min-h-12 rounded-2xl bg-[#ff2d95] hover:bg-pink-600 active:bg-pink-700 text-white font-bold text-sm shadow-md shadow-pink-500/20 hover:shadow-lg hover:shadow-pink-500/30 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+            className="mt-6 w-full min-h-12 rounded-2xl bg-[#ff2d95] hover:bg-pink-600 active:bg-pink-700 text-white font-bold text-sm shadow-md shadow-pink-500/20 hover:shadow-lg hover:shadow-pink-500/30 transition-[transform,background-color,box-shadow] duration-150 ease-out flex items-center justify-center gap-2 active:scale-[0.97]"
             onClick={() => signIn(location.pathname + location.search)}
           >
             <span>Continue to sign in</span>
@@ -744,7 +744,7 @@ export default function CoverLetterPage() {
               <button
                 type="submit"
                 disabled={!isReadyToGenerate || generating}
-                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#ff2d95] via-pink-600 to-[#ff2d95] px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-lg shadow-pink-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-pink-500/40 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#ff2d95] via-pink-600 to-[#ff2d95] px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-lg shadow-pink-500/25 transition-[transform,box-shadow] duration-150 ease-out hover:scale-[1.01] hover:shadow-xl hover:shadow-pink-500/40 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
               >
                 {generating ? (
                   <>
@@ -775,9 +775,9 @@ export default function CoverLetterPage() {
             <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-5 sm:p-7 backdrop-blur-xl shadow-lg shadow-slate-200/40 dark:shadow-slate-950/40 min-h-[580px] lg:min-h-[700px] flex flex-col justify-between">
               {generatedLetter ? (
                 <motion.div
-                  initial={{ opacity: 0, y: 10 }}
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4 }}
+                  transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
                   className="flex-1 flex flex-col justify-between"
                 >
                   <div>
