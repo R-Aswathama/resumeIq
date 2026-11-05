@@ -603,36 +603,6 @@ export default function OutreachPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="outreach-target-company" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Target Company
-                  </label>
-                  <input
-                    id="outreach-target-company"
-                    type="text"
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    placeholder="e.g. Acme Corp"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="outreach-target-role" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Target Role
-                  </label>
-                  <input
-                    id="outreach-target-role"
-                    type="text"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                    placeholder="e.g. Software Engineer"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
               <div>
                 <label htmlFor="outreach-job-desc" className="sr-only">
                   Job Description
