@@ -299,13 +299,11 @@ describe('ReportView tabs', () => {
       </MemoryRouter>,
     )
 
-    for (const tab of ['Overview', 'Fit & gaps', 'Improve resume']) {
-      fireEvent.click(screen.getByRole('tab', { name: tab }))
-      expect(screen.getByRole('note', { name: 'Recommendation verification status' })).toHaveTextContent('Some recommendations need review')
-    }
+    expect(screen.queryByRole('note', { name: 'Recommendation verification status' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Improve resume' }))
     expect(screen.getByText(/Add Kubernetes only if truthful/)).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Review quality checks' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Quality checks' }))
     expect(screen.getByRole('tab', { name: 'Quality checks' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('heading', { name: 'Recommendation quality' })).toBeInTheDocument()
     expect(screen.getByText('Review before using')).toBeInTheDocument()
@@ -338,15 +336,11 @@ describe('ReportView tabs', () => {
     expect(screen.queryByText(/themeOptions/)).not.toBeInTheDocument()
   })
 
-  it('keeps advice visible with warnings even when evaluation fails before creating suggestion records', () => {
+  it('keeps advice visible even when evaluation fails before creating suggestion records', () => {
     render(<MemoryRouter><ReportView report={unverifiedReport} readOnly /></MemoryRouter>)
 
     expect(screen.queryByRole('tab', { name: 'Quality checks' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Review quality checks' })).not.toBeInTheDocument()
-    for (const tab of ['Overview', 'Fit & gaps', 'Improve resume', 'Interview prep']) {
-      fireEvent.click(screen.getByRole('tab', { name: tab }))
-      expect(screen.getByRole('note', { name: 'Recommendation verification status' })).toHaveTextContent('Recommendations are unverified')
-    }
+    expect(screen.queryByRole('note', { name: 'Recommendation verification status' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Improve resume' }))
     expect(screen.getByText(/Add Kubernetes only if truthful/)).toBeInTheDocument()
   })

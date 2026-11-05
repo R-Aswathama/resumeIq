@@ -10,7 +10,6 @@ import { applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
 import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
-import SuggestionQualityNotice from './SuggestionQualityNotice'
 import AtsScoreGuide from './AtsScoreGuide'
 import { getNextImprovements, getSourceEvidence, isBogusEvaluatedSuggestion } from './reportSuggestions'
 import RecommendationEvidence, { RequirementEvidenceView, isMeaningfulRequirement } from './RecommendationEvidence'
@@ -1007,14 +1006,6 @@ export default function ReportView({
       <ReportNavigator items={navigationItems} activeId={activeSection} onSelect={selectSection} />
 
       <div className="grid min-w-0 gap-6">
-        {!isSharedView && (
-          <SuggestionQualityNotice
-            quality={result.suggestion_quality}
-            onReviewEvidence={hasQualitySuggestions && activeSection !== 'quality' ? () => selectSection('quality') : undefined}
-            actionClassName="journey-btn-quiet -ml-2"
-            className="leading-6"
-          />
-        )}
         {activeSection === 'overview' && (
         <div
           id="report-panel-overview"
