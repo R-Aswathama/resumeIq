@@ -1306,21 +1306,21 @@ export default function ReportView({
                           className="journey-focus-target scroll-mt-28 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4"
                         >
                           <div className="grid gap-2.5">
-                            <div className="rounded-lg border border-rose-200/60 bg-rose-50/40 px-3 py-2 dark:border-rose-900/40 dark:bg-rose-950/20">
-                              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                            <div className="rounded-lg border border-slate-200 border-l-4 border-l-rose-400 bg-white px-3 py-2 dark:border-slate-700/80 dark:border-l-rose-400 dark:bg-slate-800/70">
+                              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-300">
                                 Original
                               </span>
-                              <div className="text-sm text-slate-600 line-through decoration-rose-400/80 dark:text-slate-400">{bullet.original}</div>
+                              <div className="text-sm text-slate-600 line-through decoration-rose-400/80 dark:text-slate-300">{bullet.original}</div>
                             </div>
-                            <div className="rounded-lg border border-emerald-200/70 bg-emerald-50/40 px-3 py-2.5 dark:border-emerald-900/50 dark:bg-emerald-950/20">
-                              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                            <div className="rounded-lg border border-slate-200 border-l-4 border-l-emerald-500 bg-white px-3 py-2.5 dark:border-slate-700/80 dark:border-l-emerald-400 dark:bg-slate-800/90">
+                              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                                 Suggested rewrite
                               </span>
-                              <div className="text-sm font-medium text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-400">→</span>{bullet.improved}</div>
+                              <div className="text-sm font-medium text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-300">→</span>{bullet.improved}</div>
                             </div>
                           </div>
                           <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/60">
-                            {bullet.reason ? <div className="text-xs text-slate-500 dark:text-slate-400">{bullet.reason}</div> : <div />}
+                            {bullet.reason ? <div className="text-xs text-slate-600 dark:text-slate-300">{bullet.reason}</div> : <div />}
                             {!readOnly && (
                               <div className="shrink-0 self-end sm:self-auto">
                                 {isApplied ? (

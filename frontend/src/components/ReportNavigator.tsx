@@ -21,17 +21,17 @@ const SECTION_GUIDE: Record<string, SectionGuideMeta> = {
   'fit-and-gaps': {
     summary: 'Skills you already match and the missing job requirements holding your score back.',
     howToRead:
-      'Use the filter pills (No match, Supported, Needs clarification) and click any requirement row to compare the job quote with your resume text. Below that, green pills show matched skills and red pills show gaps.',
+      'Use the filter buttons (No match, Supported, Needs clarification) and click any requirement row to compare the job quote with your resume text. Below that, check Strengths (✓) for matched skills and Missing skills (✕) for gaps.',
   },
   quality: {
     summary: 'Proof from your resume and the job post for every AI tip, so nothing is made up.',
     howToRead:
-      'Check the badge on each card (Evidence checked vs. Review before using). Click "Why this suggestion?" to read the exact lines from your resume, then use Accept, I changed it, or Reject to record your decision.',
+      'Check the status badge on each card (Evidence checked vs. Review before using). Click "Why this suggestion?" to read the exact lines from your resume, then use Accept, I changed it, or Reject to record your decision.',
   },
   'improve-resume': {
     summary: 'Ready-to-use bullet rewrites, missing keywords to add, and a learning plan to raise your score.',
     howToRead:
-      'In Bullet Rewrites, compare the red Original box with the green Suggested Rewrite box and click "Apply to Resume" if it reflects your real work. In the Roadmap, check the +points badge and ~hours estimate for each skill.',
+      'In Bullet Rewrites, compare the Original box with the Suggested Rewrite box (→) and click "Apply to Resume" if it reflects your real work. In the Roadmap, check the +points badge and ~hours estimate for each skill.',
   },
   'interview-prep': {
     summary: 'Company and role research, high-priority study topics, and tailored interview questions.',
