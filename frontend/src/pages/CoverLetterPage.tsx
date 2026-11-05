@@ -159,10 +159,16 @@ export default function CoverLetterPage() {
       .then((data) => {
         if (!active) return
         setResumes(data)
+        const initialResumeId = searchParams.get('resumeId')
         if (data.length > 0) {
-          setSelectedResumeId(data[0].id)
-          if (!reportId) {
+          if (initialResumeId && data.some((r) => r.id === initialResumeId)) {
+            setSelectedResumeId(initialResumeId)
             setSourceMode('existing')
+          } else {
+            setSelectedResumeId(data[0].id)
+            if (!reportId) {
+              setSourceMode('existing')
+            }
           }
         } else if (!reportId) {
           setSourceMode('upload')

@@ -199,8 +199,14 @@ export default function OutreachPage() {
       .then((data) => {
         if (active) {
           setResumes(data)
-          if (data.length > 0 && !selectedResumeId) {
-            setSelectedResumeId(data[0].id)
+          const initialResumeId = searchParams.get('resumeId')
+          if (data.length > 0) {
+            if (initialResumeId && data.some((r) => r.id === initialResumeId)) {
+              setSelectedResumeId(initialResumeId)
+              setSourceMode('existing')
+            } else if (!selectedResumeId) {
+              setSelectedResumeId(data[0].id)
+            }
           }
           setResumesLoading(false)
         }
