@@ -791,7 +791,7 @@ export default function CoverLetterPage() {
                         <button
                           type="button"
                           onClick={() => void handleCopy()}
-                          className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-all ${
+                          className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.96] ${
                             copied
                               ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
                               : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
@@ -804,7 +804,7 @@ export default function CoverLetterPage() {
                           <button
                             type="button"
                             onClick={() => void handleDownloadPdf()}
-                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white active:scale-[0.96] transition-[transform,background-color,color] duration-150 ease-out"
                             title="Download PDF (.pdf)"
                           >
                             .pdf
@@ -812,7 +812,7 @@ export default function CoverLetterPage() {
                           <button
                             type="button"
                             onClick={() => void handleDownloadDocx()}
-                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white active:scale-[0.96] transition-[transform,background-color,color] duration-150 ease-out"
                             title="Download Word Document (.docx)"
                           >
                             .docx
@@ -820,7 +820,7 @@ export default function CoverLetterPage() {
                           <button
                             type="button"
                             onClick={() => handleDownload('txt')}
-                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white active:scale-[0.96] transition-[transform,background-color,color] duration-150 ease-out"
                             title="Download Text (.txt)"
                           >
                             .txt
@@ -828,7 +828,7 @@ export default function CoverLetterPage() {
                           <button
                             type="button"
                             onClick={() => handleDownload('md')}
-                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-all"
+                            className="rounded-lg px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white active:scale-[0.96] transition-[transform,background-color,color] duration-150 ease-out"
                             title="Download Markdown (.md)"
                           >
                             .md

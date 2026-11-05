@@ -67,11 +67,11 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
               Built to turn a messy job search into specific, reviewable next steps.
             </p>
             <div className="flex items-center gap-3">
-              <a href={LINKS.linkedin} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/60 dark:bg-[#141414] border border-slate-200/60 dark:border-white/10 hover:bg-white dark:hover:bg-[#1e1e1e] hover:border-brand-300 dark:hover:border-brand-500/50 hover:shadow-sm transition-all text-slate-500 dark:text-slate-400" aria-label="LinkedIn">
+              <a href={LINKS.linkedin} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/60 dark:bg-[#141414] border border-slate-200/60 dark:border-white/10 hover:bg-white dark:hover:bg-[#1e1e1e] hover:border-brand-300 dark:hover:border-brand-500/50 hover:shadow-sm active:scale-[0.95] transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out text-slate-500 dark:text-slate-400" aria-label="LinkedIn">
                 <ExternalLink className="h-3.5 w-3.5 text-slate-400 group-hover:text-brand-500 transition-colors" />
                 <span className="text-xs font-semibold group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">LinkedIn</span>
               </a>
-              <a href={LINKS.github} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/60 dark:bg-[#141414] border border-slate-200/60 dark:border-white/10 hover:bg-white dark:hover:bg-[#1e1e1e] hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-sm transition-all text-slate-500 dark:text-slate-400" aria-label="GitHub">
+              <a href={LINKS.github} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/60 dark:bg-[#141414] border border-slate-200/60 dark:border-white/10 hover:bg-white dark:hover:bg-[#1e1e1e] hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-sm active:scale-[0.95] transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out text-slate-500 dark:text-slate-400" aria-label="GitHub">
                 <ExternalLink className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors" />
                 <span className="text-xs font-semibold group-hover:text-slate-900 dark:group-hover:text-white transition-colors">GitHub</span>
               </a>
