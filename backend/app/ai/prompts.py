@@ -133,9 +133,12 @@ SENIORITY / LEVEL FIT — BE PRACTICAL (this matters most):
   never present it as a guaranteed chance of receiving an interview. A high ats_score or high
   interview readiness only means the first gate is more likely cleared — not that they will get
   the interview or the offer.
-- Provide 4-8 strengths. Include missing_skills and missing_projects ONLY when they are real,
-  role-relevant gaps — an EMPTY list is the correct, honest answer when the candidate already
-  meets or exceeds the bar. Never invent gaps just to fill the lists.
+- In strengths, missing_skills, and missing_projects, include ONLY necessary, high-signal,
+  role-critical items that genuinely matter for this job. Each item in strengths and missing_skills
+  MUST be a short skill or qualification name (1-4 words, e.g. "Kubernetes", "Distributed Systems"),
+  NEVER a full sentence, conditional advice paragraph, marketing line, or generic filler (put
+  conditional advice sentences in resume_additions instead). If there are no important matches or no
+  important gaps, return an EMPTY list (`[]`). Never invent or pad items just to fill a section.
 - summary: 2–4 sentences a student would actually read. (1) Honest fit for THIS role in plain words.
   (2) Where ATS alignment or resume quality sits and what is dragging it (structure, keywords, or
   thin bullets) when relevant. (3) The single highest-leverage next step. Order fixes as
@@ -156,8 +159,8 @@ SENIORITY / LEVEL FIT — BE PRACTICAL (this matters most):
     Azure Static Web Apps) and adding the URL.
 - bullet_improvements: 2-4 high-leverage rewrites of weak, passive, or metric-free bullets into punchy,
   action-driven statements following the Google XYZ formula (Accomplished [X] as measured by [Y] by doing [Z]).
-  * Lead with a high-impact power verb: Architected, Engineered, Slashed, Scaled, Automated, Optimized,
-    Overhauled, Spearheaded (never passive "Worked on", "Responsible for", "Helped", "Assisted with").
+  * Lead with a high-impact power verb: Engineered, Slashed, Scaled, Automated, Optimized,
+    Overhauled, Spearheaded, Built (never passive "Worked on", "Responsible for", "Helped", "Assisted with").
   * Front-load the technical achievement and specify the implementation mechanism ('how').
   * STRICT FACTUAL INTEGRITY: Never invent facts, numbers, or technologies not present in the original bullet.
     If the original bullet lacks a metric, sharpen the technical scope and indicate where to insert

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { QualitySuggestion, RequirementEvidenceReport, SourcePassage, SuggestionEvidence } from '../types'
-import { evidenceCopy } from './reportSuggestions'
+import { evidenceCopy, isBogusJobExcerpt } from './reportSuggestions'
 import { Section } from './ui'
 
 const SOURCE_LABELS: Record<SuggestionEvidence['source'], string> = {
@@ -88,7 +88,8 @@ export default function RecommendationEvidence({
   suggestion: QualitySuggestion
   mapping?: RequirementEvidenceReport | null
 }) {
-  const requirements = mapping?.requirements.filter((item) => suggestion.requirement_ids?.includes(item.id)) ?? []
+  const requirements = mapping?.requirements.filter((item) => isMeaningfulRequirement(item) && suggestion.requirement_ids?.includes(item.id)) ?? []
+  const validEvidence = suggestion.evidence.filter((e) => !isBogusJobExcerpt(e.source, e.excerpt))
   return (
     <details className="group mt-3 min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
       <summary className="journey-disclosure cursor-pointer list-none justify-between px-3 py-2 [&::-webkit-details-marker]:hidden">
@@ -109,8 +110,8 @@ export default function RecommendationEvidence({
             Some source references or supporting claims could not be confirmed. Review these passages before using the recommendation.
           </p>
         )}
-        {suggestion.evidence.length > 0
-          ? suggestion.evidence.map((evidence, index) => <SourceQuotation key={`${evidence.source}-${index}`} evidence={evidence} />)
+        {validEvidence.length > 0
+          ? validEvidence.map((evidence, index) => <SourceQuotation key={`${evidence.source}-${index}`} evidence={evidence} />)
           : <p className="journey-copy">No supporting source passage is available. Treat this as an idea to verify.</p>}
         <p className="journey-copy">
           Resume passages show what you submitted, not independently verified experience.
@@ -127,6 +128,19 @@ export default function RecommendationEvidence({
   )
 }
 
+export function isMeaningfulRequirement(
+  item: RequirementEvidenceReport['requirements'][number],
+): boolean {
+  if (
+    item.requirement.locator === 'Job description' &&
+    item.importance === 'unspecified' &&
+    item.topic.trim() === item.requirement.text.trim()
+  ) {
+    return false
+  }
+  return Boolean(item.topic.trim())
+}
+
 export function RequirementEvidenceView({
   mapping,
   onlySupported = false,
@@ -136,17 +150,18 @@ export function RequirementEvidenceView({
 }) {
   const [filter, setFilter] = useState<'all' | 'not_found' | 'potential_support' | 'needs_clarification'>('all')
 
+  const validRequirements = mapping.requirements.filter(isMeaningfulRequirement)
   const baseRequirements = onlySupported
-    ? mapping.requirements.filter((item) => item.match_status === 'potential_support')
-    : mapping.requirements
+    ? validRequirements.filter((item) => item.match_status === 'potential_support')
+    : validRequirements
 
   if (onlySupported && baseRequirements.length === 0) {
     return null
   }
 
-  const notFoundCount = mapping.requirements.filter((r) => r.match_status === 'not_found').length
-  const supportedCount = mapping.requirements.filter((r) => r.match_status === 'potential_support').length
-  const clarificationCount = mapping.requirements.filter((r) => r.match_status === 'needs_clarification').length
+  const notFoundCount = validRequirements.filter((r) => r.match_status === 'not_found').length
+  const supportedCount = validRequirements.filter((r) => r.match_status === 'potential_support').length
+  const clarificationCount = validRequirements.filter((r) => r.match_status === 'needs_clarification').length
 
   const filteredRequirements = filter === 'all'
     ? baseRequirements
@@ -158,13 +173,13 @@ export function RequirementEvidenceView({
       title={onlySupported ? 'Verified requirement evidence' : 'Job requirements and your evidence'}
       subtitle={onlySupported ? 'Matching experience from your resume aligned with job requirements' : 'Compare source passages before deciding what to change'}
     >
-      <p className="journey-copy">
+      <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
         Matches use words and known skill aliases, not vector search. Related wording can help you find evidence,
         but does not establish the required depth of experience.
       </p>
-      {limited && <p role="note" className="journey-copy mt-3 text-amber-800 dark:text-amber-300">This map covers only part of the supplied text or requirements. Do not interpret missing matches as missing skills.</p>}
+      {limited && <p role="note" className="mt-2.5 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs leading-5 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">This map covers only part of the supplied text or requirements. Do not interpret missing matches as missing skills.</p>}
 
-      {!onlySupported && mapping.requirements.length > 1 && (
+      {!onlySupported && validRequirements.length > 1 && (
         <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter requirements by match status">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
             Filter:
@@ -179,7 +194,7 @@ export function RequirementEvidenceView({
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/60'
             }`}
           >
-            All ({mapping.requirements.length})
+            All ({validRequirements.length})
           </button>
           {notFoundCount > 0 && (
             <button

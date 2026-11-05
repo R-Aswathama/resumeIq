@@ -125,12 +125,16 @@ export function MatchClimb({
             Potential <span className="font-semibold text-emerald-600 dark:text-emerald-400">{projected}%</span>
           </span>
         </div>
-        <div className="flex h-5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-          <div className="h-full bg-brand-500" style={{ width: `${current}%` }} title={`Current ${current}%`} />
+        <div className="flex h-4 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
+          <div
+            className="h-full bg-brand-500 transition-[width] duration-500 ease-out motion-reduce:transition-none"
+            style={{ width: `${current}%` }}
+            title={`Current ${current}%`}
+          />
           {roadmap.map((r) => (
             <div
               key={r.skill}
-              className="h-full border-l border-white dark:border-slate-800 bg-emerald-500"
+              className="h-full border-l border-white dark:border-slate-800 bg-emerald-500 transition-[width] duration-500 ease-out motion-reduce:transition-none"
               style={{ width: `${r.match_gain}%` }}
               title={`${r.skill} +${r.match_gain}%`}
             />
@@ -161,8 +165,8 @@ export function CompanyRadar({ dimensions }: { dimensions: { name: string; score
       <div className="h-full w-full" aria-hidden="true">
         <ResponsiveContainer>
           <RadarChart data={data} outerRadius="70%">
-            <PolarGrid stroke="#e2e8f0" />
-            <PolarAngleAxis dataKey="axis" tick={{ fill: '#64748b', fontSize: 11 }} />
+            <PolarGrid stroke="#94a3b8" strokeOpacity={0.25} />
+            <PolarAngleAxis dataKey="axis" tick={{ fill: '#94a3b8', fontSize: 11 }} />
             <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
             <Radar dataKey="value" stroke="#059669" fill="#10b981" fillOpacity={0.35} />
           </RadarChart>

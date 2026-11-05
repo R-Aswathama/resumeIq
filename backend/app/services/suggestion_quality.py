@@ -131,18 +131,27 @@ def _collect_candidates(result: AnalysisResult, resume_text: str, jd_text: str) 
     jd_skills = knowledge.extract_skills(jd_text)
 
     for index, skill in enumerate(result.missing_skills):
+        is_sentence = len(skill.split()) > 6 or any(ch in skill for ch in ".;,")
+        primary_clause = skill.split(";")[0].strip() if is_sentence else skill
+        extracted = knowledge.extract_skills(primary_clause)
+        needle = sorted(extracted)[0] if extracted else primary_clause
+        has_jd_skill = bool(extracted & jd_skills) if is_sentence else (skill in jd_skills)
         candidates.append(_Candidate(
             QualitySuggestion(
                 id=_suggestion_id("missing-skill", index),
                 category="missing_skill",
-                text=(
+                text=skill if is_sentence else (
                     f"{skill} appears in the job description. If you have hands-on experience with it, "
                     "add one specific example; do not claim it otherwise."
                 ),
-                reason=f"{skill} is a target-role requirement that is not clearly evidenced in this resume.",
-                evidence=[_evidence("job_description", "Job description", jd_text, skill)],
+                reason=(
+                    f"{needle} is a target-role requirement that is not clearly evidenced in this resume."
+                    if not is_sentence or extracted
+                    else "Target-role requirement that is not clearly evidenced in this resume."
+                ),
+                evidence=[_evidence("job_description", "Job description", jd_text, needle)],
                 priority=_priority(index),
-                confidence=0.9 if skill in jd_skills else 0.45,
+                confidence=0.9 if has_jd_skill else 0.45,
             ),
             "missing_skills",
             index,

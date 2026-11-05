@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRight, Building2, Check, Lightbulb, Loader2, LoaderCircle, Lock, Mail, Send, Sparkles, Target, X } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Building2, Check, CheckCircle2, Lightbulb, Loader2, LoaderCircle, Lock, Mail, Send, Sparkles, Target, TrendingUp, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
-import { claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
+import { claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink } from '../api/client'
 import { clearTransientReview } from '../transientReview'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import type { AnalysisResponse, AnalysisResult, BulletImprovement, EvaluatedSuggestion, InterviewPrep, InterviewQuestion, ReportShareLink, ResumeAddition, StructuredResume } from '../types'
@@ -10,10 +10,9 @@ import { applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
 import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
-import SuggestionQualityNotice from './SuggestionQualityNotice'
 import AtsScoreGuide from './AtsScoreGuide'
-import { getNextImprovements, getSourceEvidence } from './reportSuggestions'
-import RecommendationEvidence, { RequirementEvidenceView } from './RecommendationEvidence'
+import { getNextImprovements, getSourceEvidence, isBogusEvaluatedSuggestion } from './reportSuggestions'
+import RecommendationEvidence, { RequirementEvidenceView, isMeaningfulRequirement } from './RecommendationEvidence'
 import { buildShowcaseUrl } from '../showcaseUrl'
 
 const RISK_TONE: Record<string, 'emerald' | 'amber' | 'rose'> = {
@@ -28,23 +27,23 @@ const PRIORITY_TONE: Record<string, 'rose' | 'amber' | 'emerald'> = {
   low: 'emerald',
 }
 
-const LEVEL_FIT_META: Record<string, { wrap: string; label: string; icon: string; title: string }> = {
+const LEVEL_FIT_META: Record<string, { wrap: string; label: string; icon: ReactNode; title: string }> = {
   overqualified: {
-    wrap: 'border-brand-200 bg-brand-50 dark:border-brand-800 dark:bg-brand-950/50',
+    wrap: 'border-brand-200 bg-brand-50/80 dark:border-brand-800/80 dark:bg-brand-950/40',
     label: 'text-brand-700 dark:text-brand-300',
-    icon: '⬆️',
+    icon: <TrendingUp className="h-4 w-4 text-brand-600 dark:text-brand-400" aria-hidden="true" />,
     title: 'You exceed this role’s level',
   },
   underqualified: {
-    wrap: 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/50',
+    wrap: 'border-amber-200 bg-amber-50/80 dark:border-amber-800/80 dark:bg-amber-950/40',
     label: 'text-amber-700 dark:text-amber-300',
-    icon: '⚠️',
+    icon: <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />,
     title: 'This role is a stretch',
   },
   'right-leveled': {
-    wrap: 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/50',
+    wrap: 'border-emerald-200 bg-emerald-50/80 dark:border-emerald-800/80 dark:bg-emerald-950/40',
     label: 'text-emerald-700 dark:text-emerald-300',
-    icon: '✓',
+    icon: <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />,
     title: 'Well-matched to this level',
   },
 }
@@ -173,6 +172,15 @@ function suggestionDetailId(id: string) {
   return `report-suggestion-${encodeURIComponent(id)}`
 }
 
+function cleanSuggestionText(text: string): string {
+  const match = text.match(/^Verify whether (.+?) is relevant to the role before changing your resume\.$/i)
+  if (match && (match[1].split(/\s+/).length > 6 || /[.;,]/.test(match[1]))) {
+    const cleaned = match[1].trim().replace(/[,;]\s*$/, '')
+    return cleaned.endsWith('.') ? cleaned : `${cleaned}.`
+  }
+  return text
+}
+
 export function resolveImprovementTarget(
   suggestion: EvaluatedSuggestion['suggestion'],
   result: AnalysisResult,
@@ -290,14 +298,19 @@ function NextImprovements({
             const headingId = `next-improvement-${index}-heading`
 
             return (
-              <li key={suggestion.id} className={`journey-panel grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center ${index === 0 ? 'bg-brand-50/50 dark:bg-brand-950/20' : ''}`}>
+              <li
+                key={suggestion.id}
+                className={`journey-panel grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center ${
+                  index === 0 ? 'border-l-4 border-l-brand-500 bg-brand-50/35 dark:bg-slate-800/40' : ''
+                }`}
+              >
                 <div className="min-w-0">
                   <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-                    <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700 dark:bg-brand-900/60 dark:text-brand-300">
+                    <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700 dark:bg-sky-500/20 dark:text-sky-200">
                       {index + 1}
                     </span>
-                    <span className="font-medium text-brand-700 dark:text-brand-400">{isSkillGap ? 'Build or demonstrate a skill' : meta.label}</span>
-                    <span className="text-slate-600 dark:text-slate-400">{suggestion.priority === 'high' ? 'High' : suggestion.priority === 'medium' ? 'Medium' : 'Low'} priority</span>
+                    <span className="font-semibold text-brand-700 dark:text-sky-300">{isSkillGap ? 'Build or demonstrate a skill' : meta.label}</span>
+                    <span className="text-slate-600 dark:text-slate-300">{suggestion.priority === 'high' ? 'High' : suggestion.priority === 'medium' ? 'Medium' : 'Low'} priority</span>
                     {onReviewEvidence ? (
                       <button
                         type="button"
@@ -311,15 +324,18 @@ function NextImprovements({
                       <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
                     )}
                   </div>
-                  <h3 id={headingId} className="journey-subheading">{suggestion.text}</h3>
+                  <h3 id={headingId} className="journey-subheading">{cleanSuggestionText(suggestion.text)}</h3>
                   <p className="journey-copy mt-2">
-                    <span className="font-medium text-slate-700 dark:text-slate-200">Why it matters:</span> {suggestion.reason}
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">Why it matters:</span> {suggestion.reason}
                   </p>
-                  <p className="journey-copy mt-1">
-                    <span className="font-medium text-slate-700 dark:text-slate-200">Where to look:</span> {locations.length > 0 ? locations.join('; ') : meta.location}
-                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">Where to look:</span>
+                    <span className="rounded-md border border-slate-200/80 bg-slate-100/80 px-2 py-0.5 font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      {locations.length > 0 ? locations.join('; ') : meta.location}
+                    </span>
+                  </div>
                   {isSkillGap && (
-                    <p className="journey-copy mt-2">
+                    <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300">
                       If you already have this experience, describe it with evidence. Otherwise, build the skill before adding it to your resume.
                     </p>
                   )}
@@ -353,33 +369,12 @@ function NextImprovements({
 
 function SuggestionQualityPanel({
   report,
-  canCollectFeedback,
 }: {
   report: AnalysisResponse
-  canCollectFeedback: boolean
 }) {
   const suggestions = report.result.evaluated_suggestions ?? []
   const quality = report.result.suggestion_quality
-  const visible = suggestions.filter((item) => item.verification_status !== 'rejected')
-  const [feedbackState, setFeedbackState] = useState<Record<string, 'saving' | 'saved' | 'error'>>({})
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [editedText, setEditedText] = useState('')
-
-  async function recordFeedback(item: EvaluatedSuggestion, action: 'accepted' | 'rejected' | 'ignored' | 'incorrect' | 'edited', text?: string) {
-    if (!report.id || !canCollectFeedback) return
-    setFeedbackState((current) => ({ ...current, [item.suggestion.id]: 'saving' }))
-    try {
-      await submitSuggestionFeedback(report.id, {
-        suggestion_id: item.suggestion.id,
-        action,
-        ...(action === 'edited' ? { edited_text: text?.trim() || item.suggestion.text } : {}),
-      })
-      setFeedbackState((current) => ({ ...current, [item.suggestion.id]: 'saved' }))
-      setEditingId(null)
-    } catch {
-      setFeedbackState((current) => ({ ...current, [item.suggestion.id]: 'error' }))
-    }
-  }
+  const visible = suggestions.filter((item) => item.verification_status !== 'rejected' && !isBogusEvaluatedSuggestion(item))
 
   const statusCopy = quality?.status === 'unverified'
     ? 'The second evaluation could not finish. Treat these as ideas to verify yourself.'
@@ -389,64 +384,38 @@ function SuggestionQualityPanel({
 
   return (
     <Section title="Recommendation quality" subtitle={statusCopy}>
-      <div className="mb-4 flex flex-wrap gap-2 text-sm">
+      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
         <Pill tone={quality?.status === 'unverified' ? 'slate' : quality?.status === 'partially_verified' ? 'amber' : 'emerald'}>
           {quality?.status === 'unverified' ? 'Unverified' : quality?.status === 'partially_verified' ? 'Partially verified' : 'Evidence checked'}
         </Pill>
-        {quality && <span className="text-slate-600 dark:text-slate-400">{quality.verified_count} checked · {quality.needs_review_count} need review</span>}
-        {(quality?.rejected_count ?? 0) > 0 && <span className="text-slate-600 dark:text-slate-400">{quality?.rejected_count} unsafe or duplicate item{quality?.rejected_count === 1 ? '' : 's'} removed</span>}
+        {quality && <span className="text-slate-600 dark:text-slate-300">{quality.verified_count} checked · {quality.needs_review_count} need review</span>}
+        {(quality?.rejected_count ?? 0) > 0 && <span className="text-slate-600 dark:text-slate-300">{quality?.rejected_count} unsafe or duplicate item{quality?.rejected_count === 1 ? '' : 's'} removed</span>}
       </div>
       {visible.length === 0 ? (
         <p className="journey-copy">No candidate-facing recommendations passed the quality gate for this report.</p>
       ) : (
         <div className="grid gap-4">
-          {visible.map((item) => {
-            const feedback = feedbackState[item.suggestion.id]
-            const isEditing = editingId === item.suggestion.id
-            return (
-              <article
-                key={item.suggestion.id}
-                id={suggestionDetailId(item.suggestion.id)}
-                aria-labelledby={`${suggestionDetailId(item.suggestion.id)}-heading`}
-                tabIndex={-1}
-                className="journey-focus-target min-w-0 scroll-mt-40 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 id={`${suggestionDetailId(item.suggestion.id)}-heading`} className="journey-subheading">{item.suggestion.text}</h3>
-                    <p className="journey-copy mt-1">{item.suggestion.reason}</p>
-                  </div>
-                  <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
+          {visible.map((item) => (
+            <article
+              key={item.suggestion.id}
+              id={suggestionDetailId(item.suggestion.id)}
+              aria-labelledby={`${suggestionDetailId(item.suggestion.id)}-heading`}
+              tabIndex={-1}
+              className="journey-focus-target min-w-0 scroll-mt-40 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h3 id={`${suggestionDetailId(item.suggestion.id)}-heading`} className="journey-subheading">{cleanSuggestionText(item.suggestion.text)}</h3>
+                  <p className="journey-copy mt-1">{item.suggestion.reason}</p>
                 </div>
-                <RecommendationEvidence suggestion={item.suggestion} mapping={report.result.requirement_evidence} />
-                {item.verification_status === 'needs_review' && (
-                  <p className="journey-copy mt-3 text-amber-800 dark:text-amber-300">{item.evaluation.explanation}</p>
-                )}
-                {canCollectFeedback && (
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'accepted')} className="journey-btn-secondary">Accept</button>
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => { setEditingId(item.suggestion.id); setEditedText(item.suggestion.text) }} className="journey-btn-secondary">I changed it</button>
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'rejected')} className="journey-btn-secondary">Reject</button>
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'ignored')} className="journey-btn-quiet">Skip for now</button>
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'incorrect')} className="journey-btn-danger">Report incorrect</button>
-                    {feedback === 'saved' && <span role="status" className="text-xs text-emerald-700 dark:text-emerald-400">Thanks — saved.</span>}
-                    {feedback === 'error' && <span role="alert" className="text-xs text-rose-700 dark:text-rose-400">Could not save feedback.</span>}
-                  </div>
-                )}
-                {canCollectFeedback && isEditing && (
-                  <div className="mt-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-                    <label className="journey-label" htmlFor={`suggestion-edit-${item.suggestion.id}`}>How did you change this?</label>
-                    <textarea id={`suggestion-edit-${item.suggestion.id}`} className="journey-input mt-1 min-h-20 resize-y" value={editedText} onChange={(event) => setEditedText(event.target.value)} maxLength={1600} />
-                    <p className="journey-copy mt-1">We record only that you edited it and the character count, never this text.</p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" onClick={() => void recordFeedback(item, 'edited', editedText)} className="journey-btn-primary">Save edit signal</button>
-                      <button type="button" onClick={() => setEditingId(null)} className="journey-btn-quiet">Cancel</button>
-                    </div>
-                  </div>
-                )}
-              </article>
-            )
-          })}
+                <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
+              </div>
+              <RecommendationEvidence suggestion={item.suggestion} mapping={report.result.requirement_evidence} />
+              {item.verification_status === 'needs_review' && (
+                <p className="mt-3 text-xs leading-5 text-amber-800 dark:text-amber-300">{item.evaluation.explanation}</p>
+              )}
+            </article>
+          ))}
         </div>
       )}
     </Section>
@@ -744,11 +713,11 @@ export default function ReportView({
   }
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto grid w-full max-w-[92rem] min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
+      <div className="card flex flex-col gap-5 bg-white/90 p-5 sm:p-6 backdrop-blur-sm dark:bg-slate-900/85 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           {isSharedView && (
-            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+            <div className="flex flex-wrap items-center gap-2 mb-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/70 px-2.5 py-0.5 text-xs font-semibold text-teal-700 dark:text-teal-300">
                 <Sparkles className="h-3 w-3 text-teal-600 dark:text-teal-400" />
                 Candidate Fit Showcase
@@ -761,12 +730,12 @@ export default function ReportView({
           <h1 className="journey-title">
             {result.candidate_name ? `${result.candidate_name}'s ` : ''}{isSharedView ? 'Candidate Fit Profile' : 'Readiness Report'}
           </h1>
-          <p className="journey-copy mt-1">
+          <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-400">
             {result.target_role || 'Target role'}
             {result.target_company ? ` · ${result.target_company}` : ''}
           </p>
         </div>
-        <div className="flex max-w-full flex-wrap gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2.5">
           {isSharedView ? (
             <Link
               to="/"
@@ -779,7 +748,7 @@ export default function ReportView({
           {user && canEditResume ? (
             <Link 
               to={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'} 
-              className={`journey-btn-secondary ${activeAction === 'edit' ? 'border-brand-500 bg-brand-50/70 text-brand-900 shadow-sm' : ''}`}
+              className={`journey-btn-primary shadow-sm ${activeAction === 'edit' ? 'bg-brand-700 ring-2 ring-brand-400/50' : ''}`}
               onClick={() => {
                 setActiveAction('edit')
                 // Keep the one-time handoff in this browser tab only.
@@ -798,7 +767,11 @@ export default function ReportView({
                 sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
               }}
             >
-              {activeAction === 'edit' && <Loader2 className="h-4 w-4 animate-spin text-brand-600" aria-hidden="true" />}
+              {activeAction === 'edit' ? (
+                <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-4 w-4 text-brand-100" aria-hidden="true" />
+              )}
               Edit and improve resume
             </Link>
           ) : !user && !readOnly && isEditorAvailable ? (
@@ -821,13 +794,13 @@ export default function ReportView({
                 sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
                 signIn(location.pathname + location.search)
               }}
-              className={`journey-btn-secondary inline-flex items-center gap-1.5 ${activeAction === 'edit-signin' ? 'border-brand-500 bg-brand-50/70 text-brand-900 shadow-sm' : ''}`}
+              className={`journey-btn-primary inline-flex items-center gap-1.5 shadow-sm ${activeAction === 'edit-signin' ? 'bg-brand-700 ring-2 ring-brand-400/50' : ''}`}
               title="Sign in to edit and improve your resume"
             >
               {activeAction === 'edit-signin' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-600" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-white" aria-hidden="true" />
               ) : (
-                <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <Lock className="h-3.5 w-3.5 text-brand-100" aria-hidden="true" />
               )}
               Edit and improve resume
             </button>
@@ -838,16 +811,16 @@ export default function ReportView({
               to={coverLetterUrl}
               state={coverLetterState}
               onClick={() => setActiveAction('cover-letter')}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
+              className={`journey-btn-secondary ${
                 activeAction === 'cover-letter'
-                  ? 'border-[#ff2d95]/50 bg-[#ff2d95]/20 text-[#ff2d95] shadow-inner dark:border-[#ff2d95]/60 dark:bg-[#ff2d95]/25 dark:text-rose-200'
-                  : 'border-rose-200/80 bg-rose-50/60 text-rose-700 hover:bg-rose-100 hover:border-rose-300 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 dark:hover:border-rose-800'
+                  ? 'border-rose-300 bg-rose-50/80 text-rose-800 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-200'
+                  : 'hover:border-rose-200 hover:bg-rose-50/40 dark:hover:border-rose-800/70 dark:hover:bg-rose-950/25'
               }`}
             >
               {activeAction === 'cover-letter' ? (
-                <Loader2 className="h-4 w-4 animate-spin text-[#ff2d95]" aria-hidden="true" />
+                <Loader2 className="h-4 w-4 animate-spin text-rose-500" aria-hidden="true" />
               ) : (
-                <Mail className="h-4 w-4 text-[#ff2d95]" aria-hidden="true" />
+                <Mail className="h-4 w-4 text-rose-500 dark:text-rose-400" aria-hidden="true" />
               )}
               Write tailored cover letter
             </Link>
@@ -858,19 +831,19 @@ export default function ReportView({
                 setActiveAction('cover-signin')
                 signIn(location.pathname + location.search)
               }}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
+              className={`journey-btn-secondary ${
                 activeAction === 'cover-signin'
-                  ? 'border-[#ff2d95]/50 bg-[#ff2d95]/20 text-[#ff2d95] shadow-inner dark:border-[#ff2d95]/60 dark:bg-[#ff2d95]/25 dark:text-rose-200'
-                  : 'border-rose-200/80 bg-rose-50/60 text-rose-700 hover:bg-rose-100 hover:border-rose-300 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 dark:hover:border-rose-800'
+                  ? 'border-rose-300 bg-rose-50/80 text-rose-800 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-200'
+                  : 'hover:border-rose-200 hover:bg-rose-50/40 dark:hover:border-rose-800/70 dark:hover:bg-rose-950/25'
               }`}
               title="Sign in to generate a tailored cover letter"
             >
               {activeAction === 'cover-signin' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ff2d95]" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-500" aria-hidden="true" />
               ) : (
-                <Lock className="h-3.5 w-3.5 text-rose-400 dark:text-rose-500" aria-hidden="true" />
+                <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               )}
-              <Mail className="h-4 w-4 text-[#ff2d95]" aria-hidden="true" />
+              <Mail className="h-4 w-4 text-rose-500 dark:text-rose-400" aria-hidden="true" />
               Write tailored cover letter
             </button>
           ) : null}
@@ -880,10 +853,10 @@ export default function ReportView({
               to={outreachUrl}
               state={coverLetterState}
               onClick={() => setActiveAction('outreach')}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
+              className={`journey-btn-secondary ${
                 activeAction === 'outreach'
-                  ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-700 shadow-inner dark:border-emerald-500/60 dark:bg-emerald-950/40 dark:text-emerald-200'
-                  : 'border-emerald-200/80 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50 dark:hover:border-emerald-800'
+                  ? 'border-emerald-300 bg-emerald-50/80 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200'
+                  : 'hover:border-emerald-200 hover:bg-emerald-50/40 dark:hover:border-emerald-800/70 dark:hover:bg-emerald-950/25'
               }`}
             >
               {activeAction === 'outreach' ? (
@@ -900,17 +873,17 @@ export default function ReportView({
                 setActiveAction('outreach-signin')
                 signIn(location.pathname + location.search)
               }}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
+              className={`journey-btn-secondary ${
                 activeAction === 'outreach-signin'
-                  ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-700 shadow-inner dark:border-emerald-500/60 dark:bg-emerald-950/40 dark:text-emerald-200'
-                  : 'border-emerald-200/80 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50 dark:hover:border-emerald-800'
+                  ? 'border-emerald-300 bg-emerald-50/80 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200'
+                  : 'hover:border-emerald-200 hover:bg-emerald-50/40 dark:hover:border-emerald-800/70 dark:hover:bg-emerald-950/25'
               }`}
               title="Sign in to create a recruiter outreach kit"
             >
               {activeAction === 'outreach-signin' ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" aria-hidden="true" />
               ) : (
-                <Lock className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400" aria-hidden="true" />
+                <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               )}
               <Send className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               Recruiter outreach kit
@@ -975,140 +948,172 @@ export default function ReportView({
       </div>
 
       {canManageSharing && (
-        <div className="border-y border-slate-200 dark:border-slate-800 py-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="journey-heading">Private sharing</h2>
-              <p className="journey-copy mt-1">Share links are separate from this report ID and can be revoked at any time.</p>
-              <p className="journey-copy mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Shared links display an executive candidate showcase of your match score and strengths. Private rewrites, missing skills, and interview prep are excluded.
-              </p>
-              {result.requirement_evidence && <p className="journey-copy mt-1">Anyone with an active share link can also read the cited resume and job-description excerpts in this report.</p>}
+        <details
+          open={shareLinks.length > 0 || Boolean(latestShareUrl) || Boolean(shareError)}
+          className="group rounded-2xl border border-slate-200/80 bg-white/70 px-4 py-3 text-sm transition-colors dark:border-slate-800/80 dark:bg-slate-900/60"
+        >
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 font-medium text-slate-700 dark:text-slate-300 [&::-webkit-details-marker]:hidden">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Private sharing</h2>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {shareLinks.length > 0
+                  ? `${shareLinks.length} link${shareLinks.length === 1 ? '' : 's'} created`
+                  : 'Create an expiring showcase link without exposing private coaching'}
+              </span>
             </div>
-            {latestShareUrl && (
-              <button type="button" onClick={() => void copyText(latestShareUrl)} className="journey-btn-quiet">
-                Copy newest link
-              </button>
+            <span className="text-xs font-semibold text-brand-600 group-open:hidden dark:text-brand-400">Details</span>
+          </summary>
+          <div className="mt-3 border-t border-slate-200/70 pt-3 dark:border-slate-800">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="journey-copy">Share links are separate from this report ID and can be revoked at any time.</p>
+                <p className="journey-copy mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Shared links display an executive candidate showcase of your match score and strengths. Private rewrites, missing skills, and interview prep are excluded.
+                </p>
+                {result.requirement_evidence && <p className="journey-copy mt-1">Anyone with an active share link can also read the cited resume and job-description excerpts in this report.</p>}
+              </div>
+              {latestShareUrl && (
+                <button type="button" onClick={() => void copyText(latestShareUrl)} className="journey-btn-quiet">
+                  Copy newest link
+                </button>
+              )}
+            </div>
+            {shareError && <p className="mt-3 text-sm text-rose-700 dark:text-rose-400">{shareError}</p>}
+            {shareLinks.length > 0 && (
+              <div className="mt-4 grid gap-2">
+                {shareLinks.map((link) => {
+                  const revoked = Boolean(link.revoked_at)
+                  const expired = new Date(link.expires_at).getTime() <= Date.now()
+                  return (
+                    <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 px-3 py-2 text-sm">
+                      <span className="text-slate-600 dark:text-slate-400">
+                        {revoked ? 'Revoked' : expired ? 'Expired' : `Active until ${new Date(link.expires_at).toLocaleString()}`}
+                      </span>
+                      {!revoked && !expired && (
+                        <button type="button" onClick={() => void revokeShareLink(link.id)} disabled={shareLoading} className="journey-btn-danger">
+                          Revoke
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
             )}
           </div>
-          {shareError && <p className="mt-3 text-sm text-rose-700 dark:text-rose-400">{shareError}</p>}
-          {shareLinks.length > 0 && (
-            <div className="mt-4 grid gap-2">
-              {shareLinks.map((link) => {
-                const revoked = Boolean(link.revoked_at)
-                const expired = new Date(link.expires_at).getTime() <= Date.now()
-                return (
-                  <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 px-3 py-2 text-sm">
-                    <span className="text-slate-600 dark:text-slate-400">
-                      {revoked ? 'Revoked' : expired ? 'Expired' : `Active until ${new Date(link.expires_at).toLocaleString()}`}
-                    </span>
-                    {!revoked && !expired && (
-                      <button type="button" onClick={() => void revokeShareLink(link.id)} disabled={shareLoading} className="journey-btn-danger">
-                        Revoke
-                      </button>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
+        </details>
       )}
 
       <ReportNavigator items={navigationItems} activeId={activeSection} onSelect={selectSection} />
 
       <div className="grid min-w-0 gap-6">
-        {!isSharedView && (
-          <SuggestionQualityNotice
-            quality={result.suggestion_quality}
-            onReviewEvidence={hasQualitySuggestions && activeSection !== 'quality' ? () => selectSection('quality') : undefined}
-            actionClassName="journey-btn-quiet -ml-2"
-            className="leading-6"
-          />
-        )}
         {activeSection === 'overview' && (
-        <div id="report-panel-overview" role="tabpanel" aria-labelledby="report-tab-overview" className="grid gap-6">
+        <div
+          id="report-panel-overview"
+          role="tabpanel"
+          aria-labelledby="report-tab-overview"
+          className={`grid gap-6 animate-in fade-in duration-150 ${
+            !isSharedView ? 'xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] xl:items-start' : ''
+          }`}
+        >
           {!isSharedView && (
-            <NextImprovements
-              suggestions={result.evaluated_suggestions ?? []}
-              onReview={(suggestion) => {
-                const target = resolveImprovementTarget(suggestion, result, availableSectionIds)
-                selectSection(target.section, { id: target.targetId ?? `report-tab-${target.section}`, scroll: true })
-              }}
-              onReviewEvidence={(id) => selectSection('quality', { id: suggestionDetailId(id), scroll: true })}
-              onExplore={() => selectSection(improvementDetails.section, { id: `report-tab-${improvementDetails.section}`, scroll: false })}
-              exploreLabel={improvementDetails.label}
-            />
-          )}
-          {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
-            <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
-              <span className="mt-0.5 text-lg">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
-              <div>
-                <div className={`text-sm font-semibold ${LEVEL_FIT_META[result.level_fit.toLowerCase()].label}`}>
-                  {LEVEL_FIT_META[result.level_fit.toLowerCase()].title} · {result.level_fit}
+            <div className="grid min-w-0 gap-6">
+              <NextImprovements
+                suggestions={result.evaluated_suggestions ?? []}
+                onReview={(suggestion) => {
+                  const target = resolveImprovementTarget(suggestion, result, availableSectionIds)
+                  selectSection(target.section, { id: target.targetId ?? `report-tab-${target.section}`, scroll: true })
+                }}
+                onReviewEvidence={(id) => selectSection('quality', { id: suggestionDetailId(id), scroll: true })}
+                onExplore={() => selectSection(improvementDetails.section, { id: `report-tab-${improvementDetails.section}`, scroll: false })}
+                exploreLabel={improvementDetails.label}
+              />
+              {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
+                <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
+                  <span className="mt-0.5 shrink-0">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
+                  <div>
+                    <div className={`text-sm font-semibold ${LEVEL_FIT_META[result.level_fit.toLowerCase()].label}`}>
+                      {LEVEL_FIT_META[result.level_fit.toLowerCase()].title} · {result.level_fit}
+                    </div>
+                    {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{result.level_fit_note}</p>}
+                  </div>
                 </div>
-                {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{result.level_fit_note}</p>}
-              </div>
+              )}
             </div>
           )}
 
-          <div className="card journey-panel grid items-center gap-6 md:grid-cols-[auto_1fr]">
-            <div className="flex flex-col items-center">
-              <ScoreRing value={result.overall_match} size={148} label="Overall match" />
-              <div className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-400">Overall match</div>
-            </div>
-            <div className="grid gap-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <Pill tone={referralTone}>{result.referral_ready ? '✓ Referral ready' : 'Not referral-ready yet'}</Pill>
-                <Pill tone={referralTone}>{result.referral_recommendation}</Pill>
-                <Pill tone={riskTone}>Interview risk: {result.interview_risk}</Pill>
-              </div>
-              <p className="journey-copy text-slate-700 dark:text-slate-300">{result.summary}</p>
-              <p className="journey-copy">
-                <span className="font-medium text-slate-700 dark:text-slate-200">Referral rationale:</span> {result.referral_reason}
-              </p>
-            </div>
-          </div>
-
-          <div className="journey-metrics">
-            <div className="journey-metric-pair">
-              <Stat label="Resume score" value={result.resume_score} />
-              <AtsScoreGuide score={result.ats_score} />
-            </div>
-            <div className="journey-metric-pair">
-              <Stat label="Experience match" value={result.experience_match} />
-              <Stat label="Interview readiness" value={result.interview_probability} />
-            </div>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-2">
-            <Section title="Profile at a glance" subtitle="Compare five readiness signals">
-              <ScoreRadar result={result} />
-            </Section>
-            {isSharedView ? (
-              <Section title="Demonstrated skills" subtitle="Verified matches against role requirements">
-                <div className="flex flex-wrap gap-2">
-                  {result.strengths.length ? (
-                    result.strengths.map((skill) => (
-                      <Pill key={skill} tone="emerald">✓ {skill}</Pill>
-                    ))
-                  ) : (
-                    <p className="text-sm text-slate-500">Skills analyzed against role requirements.</p>
-                  )}
+          <div className="grid min-w-0 gap-6">
+            {isSharedView && result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
+              <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
+                <span className="mt-0.5 shrink-0">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
+                <div>
+                  <div className={`text-sm font-semibold ${LEVEL_FIT_META[result.level_fit.toLowerCase()].label}`}>
+                    {LEVEL_FIT_META[result.level_fit.toLowerCase()].title} · {result.level_fit}
+                  </div>
+                  {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{result.level_fit_note}</p>}
                 </div>
-              </Section>
-            ) : (
-              <Section title="Skills coverage" subtitle="Matched vs missing">
-                <SkillsCoverage matched={result.strengths.length} missing={result.missing_skills.length} />
-              </Section>
+              </div>
             )}
+
+            <div className="card journey-panel grid items-center gap-6 md:grid-cols-[auto_1fr]">
+              <div className="flex flex-col items-center">
+                <ScoreRing value={result.overall_match} size={148} label="Overall match" />
+                <div className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-400">Overall match</div>
+              </div>
+              <div className="grid gap-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Pill tone={referralTone}>{result.referral_ready ? '✓ Referral ready' : 'Not referral-ready yet'}</Pill>
+                  <Pill tone={referralTone}>{result.referral_recommendation}</Pill>
+                  <Pill tone={riskTone}>Interview risk: {result.interview_risk}</Pill>
+                </div>
+                <p className="journey-copy text-slate-700 dark:text-slate-300">{result.summary}</p>
+                <p className="journey-copy">
+                  <span className="font-medium text-slate-700 dark:text-slate-200">Referral rationale:</span> {result.referral_reason}
+                </p>
+              </div>
+            </div>
+
+            <div className="journey-metrics">
+              <div className="journey-metric-pair">
+                <Stat label="Resume score" value={result.resume_score} />
+                <AtsScoreGuide score={result.ats_score} />
+              </div>
+              <div className="journey-metric-pair">
+                <Stat label="Experience match" value={result.experience_match} />
+                <Stat label="Interview readiness" value={result.interview_probability} />
+              </div>
+            </div>
+
+            <div className="grid gap-6 md:grid-cols-2">
+              <Section title="Profile at a glance" subtitle="Compare five readiness signals">
+                <ScoreRadar result={result} />
+              </Section>
+              {isSharedView ? (
+                <Section title="Demonstrated skills" subtitle="Verified matches against role requirements">
+                  <div className="flex flex-wrap gap-2">
+                    {result.strengths.length ? (
+                      result.strengths.map((skill) => (
+                        <Pill key={skill} tone="emerald">✓ {skill}</Pill>
+                      ))
+                    ) : (
+                      <p className="text-sm text-slate-500">Skills analyzed against role requirements.</p>
+                    )}
+                  </div>
+                </Section>
+              ) : (
+                <Section title="Skills coverage" subtitle="Matched vs missing">
+                  <SkillsCoverage matched={result.strengths.length} missing={result.missing_skills.length} />
+                </Section>
+              )}
+            </div>
           </div>
         </div>
         )}
 
         {activeSection === 'fit-and-gaps' && (
-        <div id="report-panel-fit-and-gaps" role="tabpanel" aria-labelledby="report-tab-fit-and-gaps" className="grid gap-6">
-          {result.requirement_evidence && <RequirementEvidenceView mapping={result.requirement_evidence} onlySupported={isSharedView} />}
+        <div id="report-panel-fit-and-gaps" role="tabpanel" aria-labelledby="report-tab-fit-and-gaps" className="grid gap-6 animate-in fade-in duration-150">
+          {result.requirement_evidence && result.requirement_evidence.requirements.some(isMeaningfulRequirement) && (
+            <RequirementEvidenceView mapping={result.requirement_evidence} onlySupported={isSharedView} />
+          )}
           <div className={`grid gap-6 ${isSharedView ? 'grid-cols-1' : 'md:grid-cols-2'}`}>
             <Section title="Strengths" subtitle="Skills that match the job description">
               <div className="flex flex-wrap gap-2">
@@ -1167,16 +1172,13 @@ export default function ReportView({
         )}
 
         {activeSection === 'quality' && hasQualitySuggestions && (
-          <div id="report-panel-quality" role="tabpanel" aria-labelledby="report-tab-quality" className="grid gap-6">
-            <SuggestionQualityPanel
-              report={report}
-              canCollectFeedback={!readOnly && Boolean(report.id && user && report.is_owner && status?.enforcement_mode !== 'disabled')}
-            />
+          <div id="report-panel-quality" role="tabpanel" aria-labelledby="report-tab-quality" className="grid gap-6 animate-in fade-in duration-150">
+            <SuggestionQualityPanel report={report} />
           </div>
         )}
 
         {activeSection === 'improve-resume' && hasImprovementPlan && (
-          <div id="report-panel-improve-resume" role="tabpanel" aria-labelledby="report-tab-improve-resume" className="grid gap-6">
+          <div id="report-panel-improve-resume" role="tabpanel" aria-labelledby="report-tab-improve-resume" className="grid gap-6 animate-in fade-in duration-150">
             {result.roadmap.length > 0 && (
               <div id="report-section-roadmap" tabIndex={-1} className="journey-focus-target scroll-mt-28">
                 <Section
@@ -1253,12 +1255,24 @@ export default function ReportView({
                           key={index}
                           id={`report-bullet-${index}`}
                           tabIndex={-1}
-                          className="journey-focus-target scroll-mt-28 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4"
+                          className="journey-focus-target scroll-mt-28 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4"
                         >
-                          <div className="text-sm text-slate-500 line-through decoration-rose-400 dark:text-slate-400">{bullet.original}</div>
-                          <div className="mt-2 text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-400">→</span>{bullet.improved}</div>
+                          <div className="grid gap-2.5">
+                            <div className="rounded-lg border border-slate-200 border-l-4 border-l-rose-400 bg-white px-3 py-2 dark:border-slate-700/80 dark:border-l-rose-400 dark:bg-slate-800/70">
+                              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-300">
+                                Original
+                              </span>
+                              <div className="text-sm text-slate-600 line-through decoration-rose-400/80 dark:text-slate-300">{bullet.original}</div>
+                            </div>
+                            <div className="rounded-lg border border-slate-200 border-l-4 border-l-emerald-500 bg-white px-3 py-2.5 dark:border-slate-700/80 dark:border-l-emerald-400 dark:bg-slate-800/90">
+                              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                                Suggested rewrite
+                              </span>
+                              <div className="text-sm font-medium text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-300">→</span>{bullet.improved}</div>
+                            </div>
+                          </div>
                           <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/60">
-                            {bullet.reason ? <div className="text-xs text-slate-500 dark:text-slate-400">{bullet.reason}</div> : <div />}
+                            {bullet.reason ? <div className="text-xs text-slate-600 dark:text-slate-300">{bullet.reason}</div> : <div />}
                             {!readOnly && (
                               <div className="shrink-0 self-end sm:self-auto">
                                 {isApplied ? (
@@ -1312,7 +1326,7 @@ export default function ReportView({
         )}
 
         {activeSection === 'interview-prep' && hasInterviewPrep && (
-          <div id="report-panel-interview-prep" role="tabpanel" aria-labelledby="report-tab-interview-prep" className="grid gap-6">
+          <div id="report-panel-interview-prep" role="tabpanel" aria-labelledby="report-tab-interview-prep" className="grid gap-6 animate-in fade-in duration-150">
             {result.interview_prep && <InterviewPrepDetails interviewPrep={result.interview_prep} />}
 
             {result.interview_questions.length > 0 && (

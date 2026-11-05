@@ -45,6 +45,16 @@ def as_evidence(passage: SourcePassage) -> SuggestionEvidence:
     )
 
 
+def _primary_skill_clause(text: str) -> str:
+    """Strip contrast clauses ('the resume currently shows...') so only the target skill is queried."""
+    clause = text.split(";")[0]
+    for marker in ("the resume currently", "the resume shows", "your resume currently", "your resume shows"):
+        idx = clause.lower().find(marker)
+        if idx > 0:
+            clause = clause[:idx]
+    return clause.strip()
+
+
 def ground_suggestion(
     suggestion: QualitySuggestion,
     context: EvidenceContext,
@@ -53,7 +63,9 @@ def ground_suggestion(
     original: str | None = None,
     identity: str | None = None,
 ) -> tuple[QualitySuggestion, tuple[str, ...]]:
-    query = identity or original or f"{suggestion.text} {suggestion.reason}"
+    is_full_sentence = bool(identity) and (len(identity.split()) > 6 or any(ch in identity for ch in ".;,"))
+    effective_identity = _primary_skill_clause(identity) if (identity and is_full_sentence) else identity
+    query = effective_identity or original or _primary_skill_clause(suggestion.text) or f"{suggestion.text} {suggestion.reason}"
     requirements = context.matching_requirements(query)
     flags: list[str] = []
     selected: list[SourcePassage] = []
@@ -96,10 +108,6 @@ def ground_suggestion(
         flags.append("candidate_evidence_missing")
     if resume_matches and all(uncertain(item) for item in resume_matches):
         flags.append("candidate_evidence_needs_clarification")
-    if suggestion.id == "job-fit-summary-1":
-        flags.append("summary_evidence_is_partial")
-    if context.report.resume_truncated or context.report.job_description_truncated:
-        flags.append("source_coverage_limited")
 
     distinct: dict[str, SourcePassage] = {}
     for passage in sources:
@@ -113,15 +121,17 @@ def ground_suggestion(
     })
     if identity and suggestion.category == "missing_skill" and resume_matches:
         flags.append("existing_resume_mention_needs_review")
-        updated.text = (
-            f"Check the depth of your {identity} experience for this role. "
-            "Related wording already appears in your resume; clarify what you actually did rather than adding an unsupported claim."
-        )
-        updated.reason = "The job requirement and related resume passages are shown below. A mention alone does not confirm the required level."
+        if not is_full_sentence:
+            updated.text = (
+                f"Check the depth of your {identity} experience for this role. "
+                "Related wording already appears in your resume; clarify what you actually did rather than adding an unsupported claim."
+            )
+            updated.reason = "The job requirement and related resume passages are shown below. A mention alone does not confirm the required level."
         updated.citation_status = "needs_review"
     if not requirements and suggestion.category == "missing_skill":
         flags.append("job_requirement_not_found")
-        updated.text = f"Verify whether {identity or 'this skill'} is relevant to the role before changing your resume."
-        updated.reason = "A supporting job requirement could not be located in the reviewed source text."
+        if not is_full_sentence:
+            updated.text = f"Verify whether {identity or 'this skill'} is relevant to the role before changing your resume."
+            updated.reason = "A supporting job requirement could not be located in the reviewed source text."
         updated.citation_status = "needs_review"
     return updated, tuple(dict.fromkeys(flags))

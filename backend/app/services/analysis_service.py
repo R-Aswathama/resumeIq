@@ -99,8 +99,10 @@ async def run_cover_letter(
     vault_text: str | None = None,
 ) -> tuple[CoverLetter, str]:
     """Generate a tailored, job-specific cover letter."""
-    resolved_company = company or knowledge.extract_company_from_jd(jd_text)
-    resolved_role = role or knowledge.extract_role_from_jd(jd_text)
+    provider = get_provider()
+    is_mock = isinstance(provider, MockProvider) or provider.name == "mock"
+    resolved_company = company or (knowledge.extract_company_from_jd(jd_text) if is_mock else None)
+    resolved_role = role or (knowledge.extract_role_from_jd(jd_text) if is_mock else None)
 
     injection_flags = scan_for_injection(resume_text) + scan_for_injection(jd_text)
     if vault_text:
@@ -108,7 +110,6 @@ async def run_cover_letter(
     if injection_flags:
         logger.warning("Ignoring possible prompt-injection content in cover letter: %s", injection_flags[:5])
 
-    provider = get_provider()
     payload = AnalysisInput(
         resume_text=sanitize_for_prompt(resume_text),
         jd_text=sanitize_for_prompt(jd_text),
@@ -138,8 +139,10 @@ async def run_outreach_kit(
     vault_text: str | None = None,
 ) -> tuple[OutreachKit, str]:
     """Generate a tailored recruiter outreach suite."""
-    resolved_company = company or knowledge.extract_company_from_jd(jd_text)
-    resolved_role = role or knowledge.extract_role_from_jd(jd_text)
+    provider = get_provider()
+    is_mock = isinstance(provider, MockProvider) or provider.name == "mock"
+    resolved_company = company or (knowledge.extract_company_from_jd(jd_text) if is_mock else None)
+    resolved_role = role or (knowledge.extract_role_from_jd(jd_text) if is_mock else None)
 
     injection_flags = scan_for_injection(resume_text) + scan_for_injection(jd_text)
     if vault_text:
@@ -147,7 +150,6 @@ async def run_outreach_kit(
     if injection_flags:
         logger.warning("Ignoring possible prompt-injection content in outreach kit: %s", injection_flags[:5])
 
-    provider = get_provider()
     payload = AnalysisInput(
         resume_text=sanitize_for_prompt(resume_text),
         jd_text=sanitize_for_prompt(jd_text),
@@ -210,9 +212,11 @@ async def run_analysis_artifacts(
     include_resume_editor: bool = False,
 ) -> AnalysisArtifacts:
     """Run one analysis and independently validate optional owner-only resume data."""
-    # We don't ask the user for these — infer them from the JD when not supplied.
-    resolved_company = company or knowledge.extract_company_from_jd(jd_text)
-    resolved_role = role or knowledge.extract_role_from_jd(jd_text)
+    provider = get_provider()
+    evaluation_provider = provider
+    is_mock = isinstance(provider, MockProvider) or provider.name == "mock"
+    resolved_company = company or (knowledge.extract_company_from_jd(jd_text) if is_mock else None)
+    resolved_role = role or (knowledge.extract_role_from_jd(jd_text) if is_mock else None)
 
     display_company = resolved_company
     company_profile: dict | None = None
@@ -229,8 +233,6 @@ async def run_analysis_artifacts(
     if injection_flags:
         logger.warning("Ignoring possible prompt-injection content: %s", injection_flags[:5])
 
-    provider = get_provider()
-    evaluation_provider = provider
     evidence_context = (
         build_evidence_context(resume_text, jd_text)
         if settings.requirement_evidence_enabled else None
