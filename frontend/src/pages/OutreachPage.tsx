@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import {
   AlertCircle,
   ArrowLeft,
@@ -760,20 +760,30 @@ export default function OutreachPage() {
                           { id: 'linkedin_inmail', label: 'LinkedIn InMail' },
                           { id: 'cold_email', label: 'Cold Email' },
                           { id: 'follow_up', label: 'Day 4 Follow-Up' },
-                        ].map((tab) => (
-                          <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setActiveTab(tab.id as ActiveTab)}
-                            className={`min-h-7 rounded-lg px-2.5 py-1 font-semibold transition-all ${
-                              activeTab === tab.id
-                                ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-300 shadow-sm'
-                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            {tab.label}
-                          </button>
-                        ))}
+                        ].map((tab) => {
+                          const isActive = activeTab === tab.id
+                          return (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => setActiveTab(tab.id as ActiveTab)}
+                              className={`relative min-h-7 rounded-lg px-2.5 py-1 font-semibold transition-colors active:scale-[0.97] ${
+                                isActive
+                                  ? 'text-brand-700 dark:text-brand-300'
+                                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                              }`}
+                            >
+                              {isActive && (
+                                <motion.div
+                                  layoutId="outreachTabPill"
+                                  className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-sm"
+                                  transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                                />
+                              )}
+                              <span className="relative z-10">{tab.label}</span>
+                            </button>
+                          )
+                        })}
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -882,19 +892,35 @@ export default function OutreachPage() {
                           <button
                             type="button"
                             onClick={() => handleCopy(activeNote, 'note')}
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-xs px-4 py-2 shadow-sm transition-all"
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-xs px-4 py-2 shadow-sm transition-[transform,background-color] duration-150 ease-out active:scale-[0.97]"
                           >
-                            {copiedKey === 'note' ? (
-                              <>
-                                <Check className="h-3.5 w-3.5 text-white" />
-                                <span>Copied for LinkedIn!</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3.5 w-3.5" />
-                                <span>Copy for LinkedIn</span>
-                              </>
-                            )}
+                            <AnimatePresence mode="wait" initial={false}>
+                              {copiedKey === 'note' ? (
+                                <motion.span
+                                  key="copied"
+                                  initial={{ opacity: 0, scale: 0.8 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.8 }}
+                                  transition={{ duration: 0.12 }}
+                                  className="inline-flex items-center gap-1.5"
+                                >
+                                  <Check className="h-3.5 w-3.5 text-white" />
+                                  <span>Copied for LinkedIn!</span>
+                                </motion.span>
+                              ) : (
+                                <motion.span
+                                  key="copy"
+                                  initial={{ opacity: 0, scale: 0.8 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.8 }}
+                                  transition={{ duration: 0.12 }}
+                                  className="inline-flex items-center gap-1.5"
+                                >
+                                  <Copy className="h-3.5 w-3.5" />
+                                  <span>Copy for LinkedIn</span>
+                                </motion.span>
+                              )}
+                            </AnimatePresence>
                           </button>
                         </div>
                       </div>
@@ -939,19 +965,35 @@ export default function OutreachPage() {
                           <button
                             type="button"
                             onClick={() => handleCopy(activeInmail, 'inmail')}
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-xs px-4 py-2 shadow-sm transition-all"
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-xs px-4 py-2 shadow-sm transition-[transform,background-color] duration-150 ease-out active:scale-[0.97]"
                           >
-                            {copiedKey === 'inmail' ? (
-                              <>
-                                <Check className="h-3.5 w-3.5 text-white" />
-                                <span>Copied InMail</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3.5 w-3.5" />
-                                <span>Copy InMail</span>
-                              </>
-                            )}
+                            <AnimatePresence mode="wait" initial={false}>
+                              {copiedKey === 'inmail' ? (
+                                <motion.span
+                                  key="copied"
+                                  initial={{ opacity: 0, scale: 0.8 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.8 }}
+                                  transition={{ duration: 0.12 }}
+                                  className="inline-flex items-center gap-1.5"
+                                >
+                                  <Check className="h-3.5 w-3.5 text-white" />
+                                  <span>Copied InMail</span>
+                                </motion.span>
+                              ) : (
+                                <motion.span
+                                  key="copy"
+                                  initial={{ opacity: 0, scale: 0.8 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.8 }}
+                                  transition={{ duration: 0.12 }}
+                                  className="inline-flex items-center gap-1.5"
+                                >
+                                  <Copy className="h-3.5 w-3.5" />
+                                  <span>Copy InMail</span>
+                                </motion.span>
+                              )}
+                            </AnimatePresence>
                           </button>
                         </div>
                       </div>
@@ -1043,19 +1085,35 @@ export default function OutreachPage() {
                             <button
                               type="button"
                               onClick={() => handleCopy(`${activeSubject}\n\n${activeEmail}`, 'full_email')}
-                              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-sm"
+                              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-[transform,background-color] duration-150 ease-out active:scale-[0.97] shadow-sm"
                             >
-                              {copiedKey === 'full_email' ? (
-                                <>
-                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
-                                  <span>Copied Full Email</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3.5 w-3.5" />
-                                  <span>Copy Full Email</span>
-                                </>
-                              )}
+                              <AnimatePresence mode="wait" initial={false}>
+                                {copiedKey === 'full_email' ? (
+                                  <motion.span
+                                    key="copied"
+                                    initial={{ opacity: 0, scale: 0.8 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    exit={{ opacity: 0, scale: 0.8 }}
+                                    transition={{ duration: 0.12 }}
+                                    className="inline-flex items-center gap-1"
+                                  >
+                                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                    <span>Copied Full Email</span>
+                                  </motion.span>
+                                ) : (
+                                  <motion.span
+                                    key="copy"
+                                    initial={{ opacity: 0, scale: 0.8 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    exit={{ opacity: 0, scale: 0.8 }}
+                                    transition={{ duration: 0.12 }}
+                                    className="inline-flex items-center gap-1"
+                                  >
+                                    <Copy className="h-3.5 w-3.5" />
+                                    <span>Copy Full Email</span>
+                                  </motion.span>
+                                )}
+                              </AnimatePresence>
                             </button>
                             <button
                               type="button"
@@ -1120,19 +1178,35 @@ export default function OutreachPage() {
                           <button
                             type="button"
                             onClick={() => handleCopy(activeFollowUp, 'follow_up')}
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-xs px-4 py-1.5 shadow-sm transition-all"
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-xs px-4 py-1.5 shadow-sm transition-[transform,background-color] duration-150 ease-out active:scale-[0.97]"
                           >
-                            {copiedKey === 'follow_up' ? (
-                              <>
-                                <Check className="h-3.5 w-3.5 text-white" />
-                                <span>Copied Follow-Up</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3.5 w-3.5" />
-                                <span>Copy Follow-Up</span>
-                              </>
-                            )}
+                            <AnimatePresence mode="wait" initial={false}>
+                              {copiedKey === 'follow_up' ? (
+                                <motion.span
+                                  key="copied"
+                                  initial={{ opacity: 0, scale: 0.8 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.8 }}
+                                  transition={{ duration: 0.12 }}
+                                  className="inline-flex items-center gap-1.5"
+                                >
+                                  <Check className="h-3.5 w-3.5 text-white" />
+                                  <span>Copied Follow-Up</span>
+                                </motion.span>
+                              ) : (
+                                <motion.span
+                                  key="copy"
+                                  initial={{ opacity: 0, scale: 0.8 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.8 }}
+                                  transition={{ duration: 0.12 }}
+                                  className="inline-flex items-center gap-1.5"
+                                >
+                                  <Copy className="h-3.5 w-3.5" />
+                                  <span>Copy Follow-Up</span>
+                                </motion.span>
+                              )}
+                            </AnimatePresence>
                           </button>
                         </div>
                       </div>

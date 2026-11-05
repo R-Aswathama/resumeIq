@@ -523,6 +523,23 @@ a:hover .brand-mark-animated .brand-r-path {
   transform-origin: center;
 }
 
+/* Emil Kowalski hold-to-confirm pattern with clip-path */
+.hold-to-confirm {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+}
+
+.hold-to-confirm-overlay {
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 200ms ease-out;
+}
+
+.hold-to-confirm:active .hold-to-confirm-overlay {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 1.5s linear;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-modal-in {
     animation: none !important;

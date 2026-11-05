@@ -51,6 +51,50 @@ function reportLabel(report: ReportSummary): string {
   return report.target_role || report.target_company || 'Resume readiness report'
 }
 
+function AnimatedScore({ value, fallback = 'Ready' }: { value: number | null; fallback?: string }) {
+  const [displayValue, setDisplayValue] = useState<string | number>(() => {
+    if (value === null) return fallback
+    return process.env.NODE_ENV === 'test' ? `${value}%` : 0
+  })
+
+  useEffect(() => {
+    if (value === null) {
+      setDisplayValue(fallback)
+      return
+    }
+
+    if (
+      process.env.NODE_ENV === 'test' ||
+      (typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    ) {
+      setDisplayValue(`${value}%`)
+      return
+    }
+
+    const duration = 400
+    const start = performance.now()
+    let frameId: number
+
+    const step = (now: number) => {
+      const elapsed = now - start
+      const progress = Math.min(elapsed / duration, 1)
+      const easeOut = 1 - Math.pow(1 - progress, 3)
+      setDisplayValue(`${Math.round(easeOut * value)}%`)
+
+      if (progress < 1) {
+        frameId = requestAnimationFrame(step)
+      }
+    }
+
+    frameId = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frameId)
+  }, [value, fallback])
+
+  return <>{displayValue}</>
+}
+
 function SavedWorkLoading() {
   return (
     <div className="py-8" role="status" aria-live="polite" aria-busy="true">
@@ -537,7 +581,7 @@ export default function ResumeEditorStartPage() {
             </div>
           </div>
           <div className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">
-            {highestMatch !== null ? `${highestMatch}%` : 'Ready'}
+            <AnimatedScore value={highestMatch} fallback="Ready" />
           </div>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {averageMatch !== null ? `Average match: ${averageMatch}% • Sort` : 'Single-column validated'}
@@ -573,17 +617,24 @@ export default function ResumeEditorStartPage() {
                 setCompanyFilter(null)
                 setCurrentPage(1)
               }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-semibold transition ${
+              className={`relative w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-semibold transition-colors active:scale-[0.98] ${
                 activeTabFilter === 'all' && !companyFilter
-                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
+                  ? 'text-brand-700 dark:text-brand-300'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
-              <div className="flex items-center gap-2.5">
+              {activeTabFilter === 'all' && !companyFilter && (
+                <motion.div
+                  layoutId="navRailActivePill"
+                  className="absolute inset-0 rounded-xl bg-brand-50/90 dark:bg-brand-950/60 border border-brand-200/60 dark:border-brand-800/60"
+                  transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                />
+              )}
+              <div className="relative z-10 flex items-center gap-2.5">
                 <FolderKanban className="h-4 w-4" />
                 <span>All Work</span>
               </div>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+              <span className="relative z-10 text-xs px-2 py-0.5 rounded-full bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
                 {resumes.length + reports.length}
               </span>
             </button>
@@ -595,17 +646,24 @@ export default function ResumeEditorStartPage() {
                 setCompanyFilter(null)
                 setCurrentPage(1)
               }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-semibold transition ${
+              className={`relative w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-semibold transition-colors active:scale-[0.98] ${
                 activeTabFilter === 'resumes' && !companyFilter
-                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
+                  ? 'text-brand-700 dark:text-brand-300'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
-              <div className="flex items-center gap-2.5">
+              {activeTabFilter === 'resumes' && !companyFilter && (
+                <motion.div
+                  layoutId="navRailActivePill"
+                  className="absolute inset-0 rounded-xl bg-brand-50/90 dark:bg-brand-950/60 border border-brand-200/60 dark:border-brand-800/60"
+                  transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                />
+              )}
+              <div className="relative z-10 flex items-center gap-2.5">
                 <FileText className="h-4 w-4" />
                 <span>Resumes</span>
               </div>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+              <span className="relative z-10 text-xs px-2 py-0.5 rounded-full bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
                 {resumes.length}
               </span>
             </button>
@@ -617,17 +675,24 @@ export default function ResumeEditorStartPage() {
                 setCompanyFilter(null)
                 setCurrentPage(1)
               }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-semibold transition ${
+              className={`relative w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-semibold transition-colors active:scale-[0.98] ${
                 activeTabFilter === 'reports' && !companyFilter
-                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
+                  ? 'text-brand-700 dark:text-brand-300'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
-              <div className="flex items-center gap-2.5">
+              {activeTabFilter === 'reports' && !companyFilter && (
+                <motion.div
+                  layoutId="navRailActivePill"
+                  className="absolute inset-0 rounded-xl bg-brand-50/90 dark:bg-brand-950/60 border border-brand-200/60 dark:border-brand-800/60"
+                  transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                />
+              )}
+              <div className="relative z-10 flex items-center gap-2.5">
                 <Target className="h-4 w-4" />
                 <span>Target Reports</span>
               </div>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+              <span className="relative z-10 text-xs px-2 py-0.5 rounded-full bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
                 {reports.length}
               </span>
             </button>
@@ -778,25 +843,39 @@ export default function ResumeEditorStartPage() {
                     type="button"
                     onClick={() => setViewMode('list')}
                     aria-label="List view"
-                    className={`rounded-lg p-1.5 transition ${
+                    className={`relative rounded-lg p-1.5 transition-colors active:scale-[0.92] ${
                       viewMode === 'list'
-                        ? 'bg-slate-200/80 text-slate-900 dark:bg-slate-800 dark:text-white shadow-sm'
+                        ? 'text-slate-900 dark:text-white'
                         : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
                     }`}
                   >
-                    <List className="h-4 w-4" />
+                    {viewMode === 'list' && (
+                      <motion.div
+                        layoutId="viewModePill"
+                        className="absolute inset-0 rounded-lg bg-slate-200/80 dark:bg-slate-800 shadow-sm"
+                        transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                      />
+                    )}
+                    <List className="relative z-10 h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setViewMode('grid')}
                     aria-label="Grid view"
-                    className={`rounded-lg p-1.5 transition ${
+                    className={`relative rounded-lg p-1.5 transition-colors active:scale-[0.92] ${
                       viewMode === 'grid'
-                        ? 'bg-slate-200/80 text-slate-900 dark:bg-slate-800 dark:text-white shadow-sm'
+                        ? 'text-slate-900 dark:text-white'
                         : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
                     }`}
                   >
-                    <LayoutGrid className="h-4 w-4" />
+                    {viewMode === 'grid' && (
+                      <motion.div
+                        layoutId="viewModePill"
+                        className="absolute inset-0 rounded-lg bg-slate-200/80 dark:bg-slate-800 shadow-sm"
+                        transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                      />
+                    )}
+                    <LayoutGrid className="relative z-10 h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -1235,7 +1314,7 @@ export default function ResumeEditorStartPage() {
 
             <div className="mt-4 flex items-center gap-4">
               <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-sky-600 text-white font-black text-xl shadow-md shadow-brand-500/20">
-                {highestMatch !== null ? `${highestMatch}%` : '93%'}
+                <AnimatedScore value={highestMatch ?? 93} fallback="93%" />
               </div>
               <div>
                 <p className="text-sm font-bold text-slate-900 dark:text-white">ATS Filter Guard</p>
@@ -1346,8 +1425,46 @@ export default function ResumeEditorStartPage() {
               </div>
 
               {previewLoading ? (
-                <div className="py-16 text-center text-xs text-slate-500 animate-pulse">
-                  Loading resume structure...
+                <div className="mt-4 flex-1 space-y-5 animate-pulse" aria-label="Loading resume preview">
+                  {/* Contact header skeleton */}
+                  <div className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5 space-y-2">
+                    <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded-md" />
+                    <div className="h-3 w-48 bg-slate-200/70 dark:bg-slate-700/70 rounded-md" />
+                  </div>
+
+                  {/* Summary skeleton */}
+                  <div className="space-y-2">
+                    <div className="h-3 w-20 bg-slate-200 dark:bg-slate-700 rounded-md" />
+                    <div className="space-y-1.5 rounded-xl border border-slate-100 dark:border-slate-800 p-3">
+                      <div className="h-2.5 w-full bg-slate-200/80 dark:bg-slate-700/80 rounded" />
+                      <div className="h-2.5 w-5/6 bg-slate-200/80 dark:bg-slate-700/80 rounded" />
+                      <div className="h-2.5 w-2/3 bg-slate-200/80 dark:bg-slate-700/80 rounded" />
+                    </div>
+                  </div>
+
+                  {/* Experience skeleton */}
+                  <div className="space-y-2">
+                    <div className="h-3 w-24 bg-slate-200 dark:bg-slate-700 rounded-md" />
+                    <div className="space-y-2 rounded-xl border border-slate-100 dark:border-slate-800 p-3">
+                      <div className="flex justify-between">
+                        <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
+                        <div className="h-3 w-16 bg-slate-200/70 dark:bg-slate-700/70 rounded" />
+                      </div>
+                      <div className="h-2.5 w-11/12 bg-slate-200/60 dark:bg-slate-700/60 rounded" />
+                      <div className="h-2.5 w-4/5 bg-slate-200/60 dark:bg-slate-700/60 rounded" />
+                    </div>
+                  </div>
+
+                  {/* Skills skeleton */}
+                  <div className="space-y-2">
+                    <div className="h-3 w-16 bg-slate-200 dark:bg-slate-700 rounded-md" />
+                    <div className="flex flex-wrap gap-1.5">
+                      <div className="h-5 w-14 rounded-md bg-slate-200/70 dark:bg-slate-700/70" />
+                      <div className="h-5 w-20 rounded-md bg-slate-200/70 dark:bg-slate-700/70" />
+                      <div className="h-5 w-16 rounded-md bg-slate-200/70 dark:bg-slate-700/70" />
+                      <div className="h-5 w-12 rounded-md bg-slate-200/70 dark:bg-slate-700/70" />
+                    </div>
+                  </div>
                 </div>
               ) : previewDoc?.document ? (
                 <div className="mt-4 flex-1 space-y-5 text-xs text-slate-700 dark:text-slate-300">
