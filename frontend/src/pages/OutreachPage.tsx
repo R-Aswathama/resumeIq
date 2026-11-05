@@ -47,15 +47,8 @@ type JobInputMode = 'url' | 'text'
 type RecipientPersona = 'recruiter' | 'hiring_manager' | 'alumni_peer'
 type ActiveTab = 'linkedin_note' | 'linkedin_inmail' | 'cold_email' | 'follow_up'
 
-function applyReplacements(text: string, name: string, comp: string): string {
+function applyReplacements(text: string, comp: string): string {
   let res = text
-  if (name.trim()) {
-    res = res
-      .replace(/\[Name\]/gi, name.trim())
-      .replace(/\[Recruiter(?:'s)?(?:\s+Name)?\]/gi, name.trim())
-      .replace(/\[Hiring Manager(?:'s)?(?:\s+Name)?\]/gi, name.trim())
-      .replace(/\[Contact(?:'s)?(?:\s+Name)?\]/gi, name.trim())
-  }
   if (comp.trim()) {
     res = res
       .replace(/\[Company\]/gi, comp.trim())
@@ -130,8 +123,6 @@ export default function OutreachPage() {
   const [jobUrl, setJobUrl] = useState('')
   const [jobText, setJobText] = useState('')
   const [recipientRole, setRecipientRole] = useState<RecipientPersona>('recruiter')
-  const [recruiterName, setRecruiterName] = useState('')
-  const [recruiterEmail, setRecruiterEmail] = useState('')
   const [useVault, setUseVault] = useState(true)
 
   // Step 3: Generation & Output
@@ -237,11 +228,11 @@ export default function OutreachPage() {
   }, [outreachKit])
 
   // Computed live formatted strings
-  const activeNote = applyReplacements(customNote, recruiterName, company)
-  const activeInmail = applyReplacements(customInmail, recruiterName, company)
-  const activeSubject = applyReplacements(customSubject, recruiterName, company)
-  const activeEmail = applyReplacements(customEmail, recruiterName, company)
-  const activeFollowUp = applyReplacements(customFollowUp, recruiterName, company)
+  const activeNote = applyReplacements(customNote, company)
+  const activeInmail = applyReplacements(customInmail, company)
+  const activeSubject = applyReplacements(customSubject, company)
+  const activeEmail = applyReplacements(customEmail, company)
+  const activeFollowUp = applyReplacements(customFollowUp, company)
 
   const activeDisplayText =
     activeTab === 'linkedin_note'
@@ -338,18 +329,20 @@ export default function OutreachPage() {
   }
 
   // Pre-formatted LinkedIn search URL
-  const targetCompanyClean = company.trim() || 'Tech'
-  const targetRoleClean = role.trim() || 'Engineer'
+  const targetCompanyClean = company.trim()
+  const targetRoleClean = role.trim()
+  const linkedinSearchKeywords =
+    outreachKit?.search_query_linkedin ||
+    `recruiter ${targetCompanyClean || 'tech'} ${targetRoleClean || ''}`.trim()
   const linkedinSearchUrl = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(
-    `recruiter ${targetCompanyClean} ${targetRoleClean}`,
+    linkedinSearchKeywords,
   )}`
 
   // Gmail launch URL
   const gmailSubject = encodeURIComponent(activeSubject)
   const gmailBody = encodeURIComponent(activeTab === 'follow_up' ? activeFollowUp : activeEmail)
-  const gmailTo = encodeURIComponent(recruiterEmail.trim())
-  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${gmailTo}&su=${gmailSubject}&body=${gmailBody}`
-  const mailtoUrl = `mailto:${recruiterEmail.trim()}?subject=${gmailSubject}&body=${gmailBody}`
+  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${gmailSubject}&body=${gmailBody}`
+  const mailtoUrl = `mailto:?subject=${gmailSubject}&body=${gmailBody}`
 
   // Auth Guard
   if (authLoading) {
@@ -421,7 +414,12 @@ export default function OutreachPage() {
     )
   }
 
-  const recipientInitial = recruiterName.trim() ? recruiterName.trim().charAt(0).toUpperCase() : null
+  const personaLabel =
+    recipientRole === 'alumni_peer'
+      ? 'Alumni / Peer'
+      : recipientRole === 'hiring_manager'
+      ? 'Hiring Manager'
+      : 'In-House Recruiter'
 
   return (
     <div className="relative flex-1">
@@ -629,12 +627,23 @@ export default function OutreachPage() {
               </div>
             </div>
 
-            {/* Step 3: Recipient Persona & Details Card */}
+            {/* Step 3: Recipient Persona */}
             <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
-              <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500/15 text-[11px] font-bold text-brand-600 dark:text-brand-400">3</span>
-                Recipient Persona
-              </span>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500/15 text-[11px] font-bold text-brand-600 dark:text-brand-400">3</span>
+                  Recipient Persona
+                </span>
+                <a
+                  href={linkedinSearchUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-6 items-center gap-1 text-[11px] font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 transition-colors"
+                >
+                  <span>Find on LinkedIn</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {[
@@ -664,55 +673,6 @@ export default function OutreachPage() {
                     </button>
                   )
                 })}
-              </div>
-
-              {/* Recruiter Details */}
-              <div className="space-y-3 border-t border-slate-200/60 dark:border-slate-800/60 pt-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <User className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
-                    Recruiter Details
-                  </span>
-                  <a
-                    href={linkedinSearchUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-6 items-center gap-1 text-[11px] font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 transition-colors"
-                  >
-                    <span>Find on LinkedIn</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="outreach-recruiter-name" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Recruiter's First Name
-                    </label>
-                    <input
-                      id="outreach-recruiter-name"
-                      type="text"
-                      value={recruiterName}
-                      onChange={(e) => setRecruiterName(e.target.value)}
-                      placeholder="Recruiter Name (e.g. name)"
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="outreach-recruiter-email" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Recruiter's Email (for Gmail link)
-                    </label>
-                    <input
-                      id="outreach-recruiter-email"
-                      type="email"
-                      value={recruiterEmail}
-                      onChange={(e) => setRecruiterEmail(e.target.value)}
-                      placeholder="e.g. name@acme.com"
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
-                    />
-                  </div>
-                </div>
               </div>
 
               {/* Career Vault Option */}
@@ -895,11 +855,11 @@ export default function OutreachPage() {
                           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/80 p-4 shadow-inner">
                             <div className="mb-2.5 flex items-center gap-2.5">
                               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0077b5] text-xs font-bold text-white shadow-sm">
-                                {recipientInitial || <User className="h-4 w-4" />}
+                                <User className="h-4 w-4" />
                               </div>
                               <div>
                                 <div className="text-xs font-bold text-slate-900 dark:text-white">
-                                  To: {recruiterName.trim() || 'Recruiter'}
+                                  To: {personaLabel}
                                 </div>
                                 <div className="text-[10px] text-slate-500 dark:text-slate-400">
                                   LinkedIn Invitation Note • 300 char limit
@@ -957,10 +917,10 @@ export default function OutreachPage() {
                           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/80 p-4 shadow-inner">
                             <div className="mb-2.5 flex items-center gap-2.5">
                               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white shadow-sm">
-                                {recipientInitial || <User className="h-4 w-4" />}
+                                <User className="h-4 w-4" />
                               </div>
                               <div className="text-xs font-bold text-slate-900 dark:text-white">
-                                To: {recruiterName.trim() || 'Hiring Manager'}
+                                To: {personaLabel}
                               </div>
                             </div>
                             <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 text-xs leading-relaxed text-slate-800 dark:text-slate-200 shadow-sm font-sans whitespace-pre-wrap">
@@ -999,7 +959,7 @@ export default function OutreachPage() {
                             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
                               <span className="font-semibold text-slate-700 dark:text-slate-300">To:</span>
                               <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                                {recruiterEmail.trim() || (recruiterName.trim() ? `${recruiterName.toLowerCase()}@${targetCompanyClean.toLowerCase().replace(/\s+/g, '')}.com` : 'recruiter@company.com')}
+                                {targetCompanyClean ? `hiring@${targetCompanyClean.toLowerCase().replace(/\s+/g, '')}.com` : '[Recipient Email]'}
                               </span>
                             </div>
                             <div className="flex items-center justify-between gap-2">
