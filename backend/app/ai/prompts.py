@@ -159,8 +159,8 @@ SENIORITY / LEVEL FIT — BE PRACTICAL (this matters most):
     Azure Static Web Apps) and adding the URL.
 - bullet_improvements: 2-4 high-leverage rewrites of weak, passive, or metric-free bullets into punchy,
   action-driven statements following the Google XYZ formula (Accomplished [X] as measured by [Y] by doing [Z]).
-  * Lead with a high-impact power verb: Architected, Engineered, Slashed, Scaled, Automated, Optimized,
-    Overhauled, Spearheaded (never passive "Worked on", "Responsible for", "Helped", "Assisted with").
+  * Lead with a high-impact power verb: Engineered, Slashed, Scaled, Automated, Optimized,
+    Overhauled, Spearheaded, Built (never passive "Worked on", "Responsible for", "Helped", "Assisted with").
   * Front-load the technical achievement and specify the implementation mechanism ('how').
   * STRICT FACTUAL INTEGRITY: Never invent facts, numbers, or technologies not present in the original bullet.
     If the original bullet lacks a metric, sharpen the technical scope and indicate where to insert

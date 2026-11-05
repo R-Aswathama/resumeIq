@@ -108,10 +108,6 @@ def ground_suggestion(
         flags.append("candidate_evidence_missing")
     if resume_matches and all(uncertain(item) for item in resume_matches):
         flags.append("candidate_evidence_needs_clarification")
-    if suggestion.id == "job-fit-summary-1":
-        flags.append("summary_evidence_is_partial")
-    if context.report.resume_truncated or context.report.job_description_truncated:
-        flags.append("source_coverage_limited")
 
     distinct: dict[str, SourcePassage] = {}
     for passage in sources:

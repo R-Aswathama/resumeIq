@@ -235,14 +235,21 @@ def extract_company_from_jd(text: str | None) -> str | None:
     """Best-effort extraction of the hiring company from a job description."""
     if not text:
         return None
-    low = text.lower()
-    # Known curated companies are the most reliable signal.
-    for company in COMPANY_PROFILES:
-        if company.lower() in low:
-            return company
     m = re.search(r"(?im)^\s*(?:company|employer|organi[sz]ation)\s*[:\-]\s*(.+)$", text)
     if m:
         return _clean_field(m.group(1), limit=60)
+    # Strip cloud product names before checking known company names so "Microsoft Azure",
+    # "Amazon Web Services", or "Google Cloud" do not misidentify the hiring company.
+    scrubbed = re.sub(
+        r"\b(?:microsoft\s+(?:azure|office|365|teams|sql)|amazon\s+(?:web\s+services|s3|rds|dynamodb|ecs|eks)|"
+        r"google\s+(?:cloud|workspace|analytics|bigquery))\b",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    for company in COMPANY_PROFILES:
+        if re.search(r"(?<![a-zA-Z0-9])" + re.escape(company) + r"(?![a-zA-Z0-9])", scrubbed):
+            return company
     # Keep matches within a single line ([ \t], not \s) so we don't stitch words across lines.
     patterns = (
         r"(?m)^[ \t]*[Aa]bout[ \t]+([A-Z][\w&.\-]*(?:[ \t]+[A-Z][\w&.\-]*){0,3})[ \t]*$",
