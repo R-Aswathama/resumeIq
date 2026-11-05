@@ -111,17 +111,20 @@ def ground_suggestion(
         "citation_status": "needs_review" if flags else "model_selected" if selected else "server_matched" if evidence else "unavailable",
         "priority": _PRIORITY[requirements[0].importance] if requirements and suggestion.id != "job-fit-summary-1" else suggestion.priority,
     })
+    is_full_sentence = bool(identity) and (len(identity.split()) > 6 or any(ch in identity for ch in ".;,"))
     if identity and suggestion.category == "missing_skill" and resume_matches:
         flags.append("existing_resume_mention_needs_review")
-        updated.text = (
-            f"Check the depth of your {identity} experience for this role. "
-            "Related wording already appears in your resume; clarify what you actually did rather than adding an unsupported claim."
-        )
+        if not is_full_sentence:
+            updated.text = (
+                f"Check the depth of your {identity} experience for this role. "
+                "Related wording already appears in your resume; clarify what you actually did rather than adding an unsupported claim."
+            )
         updated.reason = "The job requirement and related resume passages are shown below. A mention alone does not confirm the required level."
         updated.citation_status = "needs_review"
     if not requirements and suggestion.category == "missing_skill":
         flags.append("job_requirement_not_found")
-        updated.text = f"Verify whether {identity or 'this skill'} is relevant to the role before changing your resume."
+        if not is_full_sentence:
+            updated.text = f"Verify whether {identity or 'this skill'} is relevant to the role before changing your resume."
         updated.reason = "A supporting job requirement could not be located in the reviewed source text."
         updated.citation_status = "needs_review"
     return updated, tuple(dict.fromkeys(flags))

@@ -26,7 +26,7 @@ const SECTION_GUIDE: Record<string, SectionGuideMeta> = {
   quality: {
     summary: 'Proof from your resume and the job post for every AI tip, so nothing is made up.',
     howToRead:
-      'Check the status badge on each card (Evidence checked vs. Review before using). Click "Why this suggestion?" to read the exact lines from your resume, then use Accept, I changed it, or Reject to record your decision.',
+      'Check the status badge on each card (Evidence checked vs. Review before using). Click "Why this suggestion?" to read the exact lines from your resume and the job description before deciding whether to use the advice.',
   },
   'improve-resume': {
     summary: 'Ready-to-use bullet rewrites, missing keywords to add, and a learning plan to raise your score.',

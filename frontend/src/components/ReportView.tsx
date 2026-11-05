@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, Building2, Check, CheckCircle2, Lightbulb, Loader2, LoaderCircle, Lock, Mail, Send, Sparkles, Target, TrendingUp, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
-import { claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink, submitSuggestionFeedback } from '../api/client'
+import { claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink } from '../api/client'
 import { clearTransientReview } from '../transientReview'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import type { AnalysisResponse, AnalysisResult, BulletImprovement, EvaluatedSuggestion, InterviewPrep, InterviewQuestion, ReportShareLink, ResumeAddition, StructuredResume } from '../types'
@@ -173,6 +173,15 @@ function suggestionDetailId(id: string) {
   return `report-suggestion-${encodeURIComponent(id)}`
 }
 
+function cleanSuggestionText(text: string): string {
+  const match = text.match(/^Verify whether (.+?) is relevant to the role before changing your resume\.$/i)
+  if (match && (match[1].split(/\s+/).length > 6 || /[.;,]/.test(match[1]))) {
+    const cleaned = match[1].trim().replace(/[,;]\s*$/, '')
+    return cleaned.endsWith('.') ? cleaned : `${cleaned}.`
+  }
+  return text
+}
+
 export function resolveImprovementTarget(
   suggestion: EvaluatedSuggestion['suggestion'],
   result: AnalysisResult,
@@ -316,7 +325,7 @@ function NextImprovements({
                       <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
                     )}
                   </div>
-                  <h3 id={headingId} className="journey-subheading">{suggestion.text}</h3>
+                  <h3 id={headingId} className="journey-subheading">{cleanSuggestionText(suggestion.text)}</h3>
                   <p className="journey-copy mt-2">
                     <span className="font-semibold text-slate-800 dark:text-slate-100">Why it matters:</span> {suggestion.reason}
                   </p>
@@ -361,33 +370,12 @@ function NextImprovements({
 
 function SuggestionQualityPanel({
   report,
-  canCollectFeedback,
 }: {
   report: AnalysisResponse
-  canCollectFeedback: boolean
 }) {
   const suggestions = report.result.evaluated_suggestions ?? []
   const quality = report.result.suggestion_quality
   const visible = suggestions.filter((item) => item.verification_status !== 'rejected')
-  const [feedbackState, setFeedbackState] = useState<Record<string, 'saving' | 'saved' | 'error'>>({})
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [editedText, setEditedText] = useState('')
-
-  async function recordFeedback(item: EvaluatedSuggestion, action: 'accepted' | 'rejected' | 'ignored' | 'incorrect' | 'edited', text?: string) {
-    if (!report.id || !canCollectFeedback) return
-    setFeedbackState((current) => ({ ...current, [item.suggestion.id]: 'saving' }))
-    try {
-      await submitSuggestionFeedback(report.id, {
-        suggestion_id: item.suggestion.id,
-        action,
-        ...(action === 'edited' ? { edited_text: text?.trim() || item.suggestion.text } : {}),
-      })
-      setFeedbackState((current) => ({ ...current, [item.suggestion.id]: 'saved' }))
-      setEditingId(null)
-    } catch {
-      setFeedbackState((current) => ({ ...current, [item.suggestion.id]: 'error' }))
-    }
-  }
 
   const statusCopy = quality?.status === 'unverified'
     ? 'The second evaluation could not finish. Treat these as ideas to verify yourself.'
@@ -397,64 +385,38 @@ function SuggestionQualityPanel({
 
   return (
     <Section title="Recommendation quality" subtitle={statusCopy}>
-      <div className="mb-4 flex flex-wrap gap-2 text-sm">
+      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
         <Pill tone={quality?.status === 'unverified' ? 'slate' : quality?.status === 'partially_verified' ? 'amber' : 'emerald'}>
           {quality?.status === 'unverified' ? 'Unverified' : quality?.status === 'partially_verified' ? 'Partially verified' : 'Evidence checked'}
         </Pill>
-        {quality && <span className="text-slate-600 dark:text-slate-400">{quality.verified_count} checked · {quality.needs_review_count} need review</span>}
-        {(quality?.rejected_count ?? 0) > 0 && <span className="text-slate-600 dark:text-slate-400">{quality?.rejected_count} unsafe or duplicate item{quality?.rejected_count === 1 ? '' : 's'} removed</span>}
+        {quality && <span className="text-slate-600 dark:text-slate-300">{quality.verified_count} checked · {quality.needs_review_count} need review</span>}
+        {(quality?.rejected_count ?? 0) > 0 && <span className="text-slate-600 dark:text-slate-300">{quality?.rejected_count} unsafe or duplicate item{quality?.rejected_count === 1 ? '' : 's'} removed</span>}
       </div>
       {visible.length === 0 ? (
         <p className="journey-copy">No candidate-facing recommendations passed the quality gate for this report.</p>
       ) : (
         <div className="grid gap-4">
-          {visible.map((item) => {
-            const feedback = feedbackState[item.suggestion.id]
-            const isEditing = editingId === item.suggestion.id
-            return (
-              <article
-                key={item.suggestion.id}
-                id={suggestionDetailId(item.suggestion.id)}
-                aria-labelledby={`${suggestionDetailId(item.suggestion.id)}-heading`}
-                tabIndex={-1}
-                className="journey-focus-target min-w-0 scroll-mt-40 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 id={`${suggestionDetailId(item.suggestion.id)}-heading`} className="journey-subheading">{item.suggestion.text}</h3>
-                    <p className="journey-copy mt-1">{item.suggestion.reason}</p>
-                  </div>
-                  <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
+          {visible.map((item) => (
+            <article
+              key={item.suggestion.id}
+              id={suggestionDetailId(item.suggestion.id)}
+              aria-labelledby={`${suggestionDetailId(item.suggestion.id)}-heading`}
+              tabIndex={-1}
+              className="journey-focus-target min-w-0 scroll-mt-40 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h3 id={`${suggestionDetailId(item.suggestion.id)}-heading`} className="journey-subheading">{cleanSuggestionText(item.suggestion.text)}</h3>
+                  <p className="journey-copy mt-1">{item.suggestion.reason}</p>
                 </div>
-                <RecommendationEvidence suggestion={item.suggestion} mapping={report.result.requirement_evidence} />
-                {item.verification_status === 'needs_review' && (
-                  <p className="journey-copy mt-3 text-amber-800 dark:text-amber-300">{item.evaluation.explanation}</p>
-                )}
-                {canCollectFeedback && (
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'accepted')} className="journey-btn-secondary">Accept</button>
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => { setEditingId(item.suggestion.id); setEditedText(item.suggestion.text) }} className="journey-btn-secondary">I changed it</button>
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'rejected')} className="journey-btn-secondary">Reject</button>
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'ignored')} className="journey-btn-quiet">Skip for now</button>
-                    <button type="button" disabled={feedback === 'saving'} onClick={() => void recordFeedback(item, 'incorrect')} className="journey-btn-danger">Report incorrect</button>
-                    {feedback === 'saved' && <span role="status" className="text-xs text-emerald-700 dark:text-emerald-400">Thanks — saved.</span>}
-                    {feedback === 'error' && <span role="alert" className="text-xs text-rose-700 dark:text-rose-400">Could not save feedback.</span>}
-                  </div>
-                )}
-                {canCollectFeedback && isEditing && (
-                  <div className="mt-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-                    <label className="journey-label" htmlFor={`suggestion-edit-${item.suggestion.id}`}>How did you change this?</label>
-                    <textarea id={`suggestion-edit-${item.suggestion.id}`} className="journey-input mt-1 min-h-20 resize-y" value={editedText} onChange={(event) => setEditedText(event.target.value)} maxLength={1600} />
-                    <p className="journey-copy mt-1">We record only that you edited it and the character count, never this text.</p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" onClick={() => void recordFeedback(item, 'edited', editedText)} className="journey-btn-primary">Save edit signal</button>
-                      <button type="button" onClick={() => setEditingId(null)} className="journey-btn-quiet">Cancel</button>
-                    </div>
-                  </div>
-                )}
-              </article>
-            )
-          })}
+                <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
+              </div>
+              <RecommendationEvidence suggestion={item.suggestion} mapping={report.result.requirement_evidence} />
+              {item.verification_status === 'needs_review' && (
+                <p className="mt-3 text-xs leading-5 text-amber-800 dark:text-amber-300">{item.evaluation.explanation}</p>
+              )}
+            </article>
+          ))}
         </div>
       )}
     </Section>
@@ -1218,10 +1180,7 @@ export default function ReportView({
 
         {activeSection === 'quality' && hasQualitySuggestions && (
           <div id="report-panel-quality" role="tabpanel" aria-labelledby="report-tab-quality" className="grid gap-6 animate-in fade-in duration-150">
-            <SuggestionQualityPanel
-              report={report}
-              canCollectFeedback={!readOnly && Boolean(report.id && user && report.is_owner && status?.enforcement_mode !== 'disabled')}
-            />
+            <SuggestionQualityPanel report={report} />
           </div>
         )}
 
