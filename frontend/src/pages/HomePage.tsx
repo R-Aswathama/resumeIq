@@ -285,7 +285,7 @@ export default function HomePage() {
             </p>
           </motion.div>
           
-          <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 w-full max-w-7xl relative z-10">
+          <motion.div variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } } }} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 w-full relative z-10">
             {/* Option 1: Builder */}
             <Link
               to="/resume-editor/guest"

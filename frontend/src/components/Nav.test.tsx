@@ -60,10 +60,9 @@ describe('Nav', () => {
     auth.user = { id: 'user-1' }
     renderNav('/resume-editor')
 
-    expect(screen.getByRole('link', { name: 'My resumes' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getAllByRole('link', { name: 'My reports' })).toHaveLength(2)
-    expect(screen.getAllByRole('link', { name: 'My reports' })[0]).toHaveAttribute('href', '/reports')
-    expect(screen.getByRole('link', { name: 'Outreach' })).toHaveAttribute('href', '/outreach')
+    expect(screen.getAllByRole('link', { name: 'Dashboard' })[0]).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('link', { name: 'My reports' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Career Vault' })[0]).toBeInTheDocument()
   })
 
   it('hides outreach navigation when visitor is signed out', () => {
@@ -103,7 +102,7 @@ describe('Nav', () => {
 
     expect(screen.getAllByRole('button', { name: 'Sign out' })[1]).toHaveClass('min-h-11')
     expect(screen.getAllByRole('button', { name: 'Career Vault' })[1]).toHaveClass('min-h-11')
-    expect(screen.getAllByRole('link', { name: 'My reports' })[1]).toHaveClass('min-h-11')
+    expect(screen.getAllByRole('link', { name: 'Dashboard' })[1]).toHaveClass('min-h-11')
     expect(screen.getAllByRole('link', { name: 'Account' })[1]).toHaveClass('min-h-11')
   })
 

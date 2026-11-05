@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Bold, Check, Copy, Lightbulb, Plus, Sparkles, Trash2 } from 'lucide-react'
 import type { BuiltInEditorTab } from './types'
 import type {
@@ -65,7 +65,7 @@ function SectionHeadingControl({
   if (!layoutItem) return null
 
   const defaultTitle = defaultSectionTitle(layoutItem.section_type)
-  const isHidden = layoutItem.title.trim() === ''
+  const isHidden = (layoutItem.title ?? '').trim() === ''
   const isCustomized = !isHidden && layoutItem.title !== defaultTitle
 
   const handleTitleChange = (newTitle: string) => {
@@ -161,14 +161,19 @@ export default function ResumeSectionEditor({
 
   useEffect(() => {
     if (!highlightTarget) return
+    const win = typeof globalThis !== 'undefined' ? globalThis.window : undefined
+    if (!win) return
 
-    const timer = window.setTimeout(() => {
+    let fadeTimer: number | undefined
+    const timer = win.setTimeout(() => {
+      const doc = win.document
+      if (!doc?.querySelector) return
       let targetEl: HTMLElement | null = null
       if (highlightTarget.bulletId) {
-        targetEl = window.document.querySelector(`[data-bullet-id="${highlightTarget.bulletId}"]`)
+        targetEl = doc.querySelector(`[data-bullet-id="${highlightTarget.bulletId}"]`)
       }
       if (!targetEl && highlightTarget.section) {
-        targetEl = window.document.querySelector(`[data-section="${highlightTarget.section}"]`)
+        targetEl = doc.querySelector(`[data-section="${highlightTarget.section}"]`)
       }
 
       if (targetEl) {
@@ -182,7 +187,7 @@ export default function ResumeSectionEditor({
           'dark:bg-emerald-950/40',
         )
 
-        const fadeTimer = window.setTimeout(() => {
+        fadeTimer = win.setTimeout(() => {
           targetEl?.classList.remove(
             'ring-2',
             'ring-emerald-500',
@@ -193,12 +198,13 @@ export default function ResumeSectionEditor({
           )
           onClearHighlight?.()
         }, 3000)
-
-        return () => window.clearTimeout(fadeTimer)
       }
     }, 150)
 
-    return () => window.clearTimeout(timer)
+    return () => {
+      win.clearTimeout(timer)
+      if (fadeTimer) win.clearTimeout(fadeTimer)
+    }
   }, [highlightTarget, activeTab, onClearHighlight])
 
   const sectionGuidance = getResumeSectionGuidance(guidance, document, activeTab, review)
@@ -233,21 +239,22 @@ export default function ResumeSectionEditor({
         <h2 className="journey-heading">Contact</h2>
         {suggestionPanel}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Full name" value={document.contact.full_name} onChange={(value) => updateContact('full_name', value)} />
-          <Field label="Professional email" type="email" placeholder="name@example.com" value={text(document.contact.email)} onChange={(value) => updateContact('email', value)} />
-          <Field label="Phone" placeholder="+1 555 010 1234" value={text(document.contact.phone)} onChange={(value) => updateContact('phone', value)} />
-          <Field label="City or region" placeholder="Austin, TX" value={text(document.contact.location)} onChange={(value) => updateContact('location', value)} />
+          <Field label="Full name" value={document.contact?.full_name ?? ''} onChange={(value) => updateContact('full_name', value)} />
+          <Field label="Professional email" type="email" placeholder="name@example.com" value={text(document.contact?.email)} onChange={(value) => updateContact('email', value)} />
+          <Field label="Phone" placeholder="+1 555 010 1234" value={text(document.contact?.phone)} onChange={(value) => updateContact('phone', value)} />
+          <Field label="City or region" placeholder="Austin, TX" value={text(document.contact?.location)} onChange={(value) => updateContact('location', value)} />
         </div>
         <div className="grid gap-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-content-primary">Links</h3>
             <button type="button" className="journey-btn-quiet no-underline" onClick={() => {
               const next = copy(document)
+              if (!next.contact.links) next.contact.links = []
               next.contact.links.push({ id: id('contact-link'), label: '', url: '' })
               onChange(next)
             }}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button>
           </div>
-          {document.contact.links.map((link, index) => (
+          {(document.contact?.links ?? []).map((link, index) => (
             <div key={link.id} className="grid gap-2 border-b border-border-theme pb-3 sm:grid-cols-[10rem_1fr_auto]">
               <input aria-label="Link label" className={fieldClass} value={link.label} placeholder="LinkedIn" onChange={(event) => {
                 const next = copy(document); next.contact.links[index].label = event.target.value; onChange(next)
@@ -309,13 +316,14 @@ export default function ResumeSectionEditor({
         )}
         <Entries title={sectionTitle('experience', 'Experience')} addLabel="Add experience" onAdd={() => {
           const next = copy(document)
+          if (!next.experience) next.experience = []
           next.experience.push({ id: id('experience'), organization: '', title: '', title_bold: false, bullets: [] })
           onChange(next)
         }}>
-          {document.experience.map((entry, index) => (
+          {(document.experience ?? []).map((entry, index) => (
           <Entry key={entry.id} title={entry.organization || entry.title || `Experience ${index + 1}`} onRemove={() => {
             const next = copy(document); next.experience.splice(index, 1); onChange(next)
-          }} flexible={flexible} index={index} count={document.experience.length} onMove={(offset) => {
+          }} flexible={flexible} index={index} count={(document.experience ?? []).length} onMove={(offset) => {
             const next = copy(document); next.experience = moveItem(next.experience, index, offset); onChange(next)
           }} onDuplicate={() => {
             const next = copy(document)
@@ -373,13 +381,14 @@ export default function ResumeSectionEditor({
         )}
         <Entries title={sectionTitle('education', 'Education')} addLabel="Add education" onAdd={() => {
         const next = copy(document)
+        if (!next.education) next.education = []
         next.education.push({ id: id('education'), institution: '', credential: '', details: [] })
         onChange(next)
       }}>
-        {document.education.map((entry, index) => (
+        {(document.education ?? []).map((entry, index) => (
           <Entry key={entry.id} title={entry.institution || `Education ${index + 1}`} onRemove={() => {
             const next = copy(document); next.education.splice(index, 1); onChange(next)
-          }} flexible={flexible} index={index} count={document.education.length} onMove={(offset) => {
+          }} flexible={flexible} index={index} count={(document.education ?? []).length} onMove={(offset) => {
             const next = copy(document); next.education = moveItem(next.education, index, offset); onChange(next)
           }} onDuplicate={() => {
             const next = copy(document)
@@ -441,13 +450,14 @@ export default function ResumeSectionEditor({
         )}
         <Entries title={sectionTitle('projects', 'Projects')} addLabel="Add project" onAdd={() => {
         const next = copy(document)
+        if (!next.projects) next.projects = []
         next.projects.push({ id: id('project'), name: '', summary: null, links: [], technologies: [], bullets: [] })
         onChange(next)
       }}>
-        {document.projects.map((entry, index) => (
+        {(document.projects ?? []).map((entry, index) => (
           <Entry key={entry.id} title={entry.name || `Project ${index + 1}`} onRemove={() => {
             const next = copy(document); next.projects.splice(index, 1); onChange(next)
-          }} flexible={flexible} index={index} count={document.projects.length} onMove={(offset) => {
+          }} flexible={flexible} index={index} count={(document.projects ?? []).length} onMove={(offset) => {
             const next = copy(document); next.projects = moveItem(next.projects, index, offset); onChange(next)
           }} onDuplicate={() => {
             const next = copy(document)
@@ -484,11 +494,12 @@ export default function ResumeSectionEditor({
                 <span className="text-sm font-medium text-content-secondary">Project links</span>
                 <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand-600 dark:text-brand-400" onClick={() => {
                   const next = copy(document)
+                  if (!next.projects[index].links) next.projects[index].links = []
                   next.projects[index].links.push({ id: id('project-link'), label: '', url: '' })
                   onChange(next)
                 }}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button>
               </div>
-              {entry.links.map((link, linkIndex) => (
+              {(entry.links ?? []).map((link, linkIndex) => (
                 <div key={link.id} className="grid gap-2 sm:grid-cols-[10rem_1fr_auto]">
                   <input aria-label="Project link label" className={fieldClass} value={link.label} placeholder="Live demo" onChange={(event) => {
                     const next = copy(document); next.projects[index].links[linkIndex].label = event.target.value; onChange(next)
@@ -524,9 +535,12 @@ export default function ResumeSectionEditor({
           />
         )}
         <Entries title={sectionTitle('achievements', 'Achievements')} addLabel="Add achievement" onAdd={() => {
-        const next = copy(document); next.achievements.push({ id: id('achievement'), text: '' }); onChange(next)
+        const next = copy(document)
+        if (!next.achievements) next.achievements = []
+        next.achievements.push({ id: id('achievement'), text: '' })
+        onChange(next)
       }}>
-        {document.achievements.map((entry, index) => (
+        {(document.achievements ?? []).map((entry, index) => (
           <div key={entry.id} data-bullet-id={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[minmax(0,1fr)_16rem_auto] transition-all duration-700 rounded-lg p-1">
             <textarea aria-label={`Achievement ${index + 1}`} className="journey-input min-h-20 resize-y" value={entry.text} placeholder="Won first place at the 2026 campus hackathon" onChange={(event) => {
               const next = copy(document); next.achievements[index].text = event.target.value; onChange(next)
@@ -535,7 +549,7 @@ export default function ResumeSectionEditor({
               const next = copy(document); next.achievements[index].url = event.target.value || null; onChange(next)
             }} />
             <div className="flex flex-wrap gap-1">
-              {flexible && <><IconButton label={`Move Achievement ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.achievements = moveItem(next.achievements, index, -1); onChange(next) }}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move Achievement ${index + 1} later`} disabled={index === document.achievements.length - 1} onClick={() => { const next = copy(document); next.achievements = moveItem(next.achievements, index, 1); onChange(next) }}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Achievement ${index + 1}`} onClick={() => { const next = copy(document); next.achievements.splice(index + 1, 0, { ...structuredClone(entry), id: id('achievement') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}
+              {flexible && <><IconButton label={`Move Achievement ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.achievements = moveItem(next.achievements, index, -1); onChange(next) }}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move Achievement ${index + 1} later`} disabled={index === (document.achievements ?? []).length - 1} onClick={() => { const next = copy(document); next.achievements = moveItem(next.achievements, index, 1); onChange(next) }}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Achievement ${index + 1}`} onClick={() => { const next = copy(document); next.achievements.splice(index + 1, 0, { ...structuredClone(entry), id: id('achievement') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}
               <RemoveButton compact={flexible} label={`Remove Achievement ${index + 1}`} onClick={() => {
                 const next = copy(document); next.achievements.splice(index, 1); onChange(next)
               }} />
@@ -558,18 +572,21 @@ export default function ResumeSectionEditor({
         />
       )}
       <Entries title={sectionTitle('skills', 'Skills')} addLabel="Add skill group" onAdd={() => {
-        const next = copy(document); next.skills.push({ id: id('skill-group'), label: '', skills: [] }); onChange(next)
+        const next = copy(document)
+        if (!next.skills) next.skills = []
+        next.skills.push({ id: id('skill-group'), label: '', skills: [] })
+        onChange(next)
       }}>
-      {document.skills.map((group, index) => (
+      {(document.skills ?? []).map((group, index) => (
         <div key={group.id} data-bullet-id={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] transition-all duration-700 rounded-lg p-1">
           <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
             const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
           }} />
-          <CommaListField ariaLabel="Skills" placeholder="Python, Java, TypeScript" values={group.skills} onChange={(values) => {
+          <CommaListField ariaLabel="Skills" placeholder="Python, Java, TypeScript" values={group.skills ?? []} onChange={(values) => {
             const next = copy(document); next.skills[index].skills = values; onChange(next)
           }} />
           <div className="flex flex-wrap gap-1">
-            {flexible && <><IconButton label={`Move Skill group ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, -1); onChange(next) }}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move Skill group ${index + 1} later`} disabled={index === document.skills.length - 1} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, 1); onChange(next) }}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Skill group ${index + 1}`} onClick={() => { const next = copy(document); next.skills.splice(index + 1, 0, { ...structuredClone(group), id: id('skill-group') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}
+            {flexible && <><IconButton label={`Move Skill group ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, -1); onChange(next) }}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move Skill group ${index + 1} later`} disabled={index === (document.skills ?? []).length - 1} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, 1); onChange(next) }}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Skill group ${index + 1}`} onClick={() => { const next = copy(document); next.skills.splice(index + 1, 0, { ...structuredClone(group), id: id('skill-group') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}
             <RemoveButton compact={flexible} label={`Remove Skill group ${index + 1}`} onClick={() => {
               const next = copy(document); next.skills.splice(index, 1); onChange(next)
             }} />
@@ -629,10 +646,25 @@ function SectionSuggestions({
   setAppliedKeys,
 }: SectionSuggestionsProps) {
   const [open, setOpen] = useState(true)
+  const timersRef = useRef<number[]>([])
+
+  useEffect(() => {
+    return () => {
+      const win = typeof globalThis !== 'undefined' ? globalThis.window : undefined
+      if (win) {
+        timersRef.current.forEach((id) => win.clearTimeout(id))
+      }
+      timersRef.current = []
+    }
+  }, [])
 
   function highlightElement(selector: string) {
-    window.setTimeout(() => {
-      const el = window.document.querySelector(selector)
+    const win = typeof globalThis !== 'undefined' ? globalThis.window : undefined
+    if (!win) return
+    const timer = win.setTimeout(() => {
+      const doc = win.document
+      if (!doc?.querySelector) return
+      const el = doc.querySelector(selector)
       if (el) {
         el.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
         el.classList.add(
@@ -643,7 +675,7 @@ function SectionSuggestions({
           'bg-emerald-50/60',
           'dark:bg-emerald-950/40',
         )
-        window.setTimeout(() => {
+        const cleanupTimer = win.setTimeout(() => {
           el.classList.remove(
             'ring-2',
             'ring-emerald-500',
@@ -653,8 +685,10 @@ function SectionSuggestions({
             'dark:bg-emerald-950/40',
           )
         }, 3000)
+        timersRef.current.push(cleanupTimer)
       }
     }, 100)
+    timersRef.current.push(timer)
   }
 
   function handleApplyBullet(bullet: BulletImprovement, key: string) {

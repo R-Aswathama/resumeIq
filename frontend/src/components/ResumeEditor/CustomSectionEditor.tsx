@@ -43,7 +43,7 @@ export default function CustomSectionEditor({
   }
 
   const defaultTitle = defaultSectionTitle('custom')
-  const isHidden = layoutItem.title.trim() === ''
+  const isHidden = (layoutItem.title ?? '').trim() === ''
   const isCustomized = !isHidden && layoutItem.title !== defaultTitle
 
   const handleTitleChange = (newTitle: string) => {
@@ -152,15 +152,15 @@ export function CustomEntries({
   sectionTitle: string
   onChange: (entries: StructuredResumeCustomEntry[]) => void
 }) {
-  const entryLabel = sectionTitle.trim() || 'Custom'
+  const entryLabel = (sectionTitle ?? '').trim() || 'Custom'
 
   function update(index: number, updates: Partial<StructuredResumeCustomEntry>) {
-    onChange(entries.map((entry, entryIndex) => (entryIndex === index ? { ...entry, ...updates } : entry)))
+    onChange((entries ?? []).map((entry, entryIndex) => (entryIndex === index ? { ...entry, ...updates } : entry)))
   }
 
   function move(index: number, offset: -1 | 1) {
     const destination = index + offset
-    if (destination < 0 || destination >= entries.length) return
+    if (destination < 0 || destination >= (entries ?? []).length) return
     const next = structuredClone(entries)
     const [moved] = next.splice(index, 1)
     next.splice(destination, 0, moved)
@@ -172,10 +172,10 @@ export function CustomEntries({
     const duplicateEntry: StructuredResumeCustomEntry = {
       ...source,
       id: id('custom-entry'),
-      links: source.links.map((link) => ({ ...link, id: id('custom-link') })),
-      bullets: source.bullets.map((bullet) => ({ ...bullet, id: id('custom-bullet') })),
+      links: (source.links ?? []).map((link) => ({ ...link, id: id('custom-link') })),
+      bullets: (source.bullets ?? []).map((bullet) => ({ ...bullet, id: id('custom-bullet') })),
     }
-    const next = [...entries]
+    const next = [...(entries ?? [])]
     next.splice(index + 1, 0, duplicateEntry)
     onChange(next)
   }
@@ -188,7 +188,7 @@ export function CustomEntries({
           className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700"
           onClick={() =>
             onChange([
-              ...entries,
+              ...(entries ?? []),
               { id: id('custom-entry'), heading: '', links: [], bullets: [] },
             ])
           }
@@ -197,7 +197,7 @@ export function CustomEntries({
         </button>
       </div>
 
-      {entries.map((entry, index) => (
+      {(entries ?? []).map((entry, index) => (
         <section key={entry.id} className="border-t border-border-theme pt-4 first:border-t-0 first:pt-0">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-content-primary">Entry {index + 1}</h3>
@@ -205,13 +205,13 @@ export function CustomEntries({
               <IconButton label={`Move ${entryLabel} entry ${index + 1} earlier`} disabled={index === 0} onClick={() => move(index, -1)}>
                 <ArrowUp className="h-4 w-4" aria-hidden="true" />
               </IconButton>
-              <IconButton label={`Move ${entryLabel} entry ${index + 1} later`} disabled={index === entries.length - 1} onClick={() => move(index, 1)}>
+              <IconButton label={`Move ${entryLabel} entry ${index + 1} later`} disabled={index === (entries ?? []).length - 1} onClick={() => move(index, 1)}>
                 <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </IconButton>
               <IconButton label={`Duplicate ${entryLabel} entry ${index + 1}`} onClick={() => duplicate(index)}>
                 <Copy className="h-4 w-4" aria-hidden="true" />
               </IconButton>
-              <IconButton label={`Remove ${entryLabel} entry ${index + 1}`} tone="danger" onClick={() => onChange(entries.filter((_, entryIndex) => entryIndex !== index))}>
+              <IconButton label={`Remove ${entryLabel} entry ${index + 1}`} tone="danger" onClick={() => onChange((entries ?? []).filter((_, entryIndex) => entryIndex !== index))}>
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </IconButton>
             </div>
@@ -244,15 +244,15 @@ function CustomLinks({ links, onChange, label }: { links: StructuredResumeLink[]
     <div className="mt-3 grid gap-2">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-content-secondary">Links</span>
-        <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...links, { id: id('custom-link'), label: '', url: '' }])}>
+        <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...(links ?? []), { id: id('custom-link'), label: '', url: '' }])}>
           <Plus className="h-4 w-4" aria-hidden="true" /> Add link
         </button>
       </div>
-      {links.map((link, index) => (
+      {(links ?? []).map((link, index) => (
         <div key={link.id} className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
-          <input aria-label={`${label} link ${index + 1} label`} className={fieldClass} value={link.label} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, label: event.target.value } : item))} />
-          <input aria-label={`${label} link ${index + 1} URL`} type="url" className={fieldClass} value={link.url} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, url: event.target.value } : item))} />
-          <IconButton label={`Remove ${label} link ${index + 1}`} tone="danger" onClick={() => onChange(links.filter((item) => item.id !== link.id))}>
+          <input aria-label={`${label} link ${index + 1} label`} className={fieldClass} value={link.label} onChange={(event) => onChange((links ?? []).map((item) => item.id === link.id ? { ...item, label: event.target.value } : item))} />
+          <input aria-label={`${label} link ${index + 1} URL`} type="url" className={fieldClass} value={link.url} onChange={(event) => onChange((links ?? []).map((item) => item.id === link.id ? { ...item, url: event.target.value } : item))} />
+          <IconButton label={`Remove ${label} link ${index + 1}`} tone="danger" onClick={() => onChange((links ?? []).filter((item) => item.id !== link.id))}>
             <Trash2 className="h-4 w-4" aria-hidden="true" />
           </IconButton>
         </div>
@@ -275,11 +275,11 @@ function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResume
             <span>*italic*</span>
           </span>
         </div>
-        <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...bullets, { id: id('custom-bullet'), text: '' }])}>
+        <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...(bullets ?? []), { id: id('custom-bullet'), text: '' }])}>
           <Plus className="h-4 w-4" aria-hidden="true" /> Add bullet
         </button>
       </div>
-      {bullets.map((bullet, index) => (
+      {(bullets ?? []).map((bullet, index) => (
         <div key={bullet.id} className="group grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] items-start transition-all duration-300 rounded-lg p-1">
           <div className="flex items-start gap-2.5 min-w-0">
             <span

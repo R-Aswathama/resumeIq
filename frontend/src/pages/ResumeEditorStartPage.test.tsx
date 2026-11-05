@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   getManualResumes: vi.fn(),
   getOwnedReports: vi.fn(),
   renameManualResume: vi.fn(),
+  getManualResume: vi.fn(),
+  createManualResume: vi.fn(),
+  downloadManualResumePdf: vi.fn(),
   signIn: vi.fn(),
 }))
 const auth = vi.hoisted(() => ({
@@ -25,6 +28,9 @@ vi.mock('../api/client', () => ({
   getManualResumes: mocks.getManualResumes,
   getOwnedReports: mocks.getOwnedReports,
   renameManualResume: mocks.renameManualResume,
+  getManualResume: mocks.getManualResume,
+  createManualResume: mocks.createManualResume,
+  downloadManualResumePdf: mocks.downloadManualResumePdf,
   getCareerVault: vi.fn().mockResolvedValue({
     id: 'vault-1',
     user_id: 'user-1',
@@ -196,5 +202,138 @@ describe('ResumeEditorStartPage', () => {
     await waitFor(() => {
       expect(screen.queryByText(/Career Vault: Master History & Brag Sheet/)).not.toBeInTheDocument()
     })
+  })
+
+  it('honors ?view=reports query parameter by filtering to reports view', async () => {
+    auth.user = { id: 'user-1' }
+    mocks.getManualResumes.mockResolvedValue([
+      {
+        id: 'resume-1',
+        name: 'General Software Engineer',
+        created_at: '2026-07-19T00:00:00Z',
+        updated_at: '2026-07-20T00:00:00Z',
+      },
+    ])
+    mocks.getOwnedReports.mockResolvedValue([
+      {
+        id: 'report-1',
+        created_at: '2026-07-19T00:00:00Z',
+        target_role: 'Backend Engineer',
+        score: 82,
+        ats_category: 'ready',
+        target_company: 'Northwind Traders',
+      },
+    ])
+
+    render(
+      <MemoryRouter initialEntries={['/?view=reports']}>
+        <Routes>
+          <Route path="/" element={<ResumeEditorStartPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Backend Engineer')).toBeInTheDocument()
+    expect(screen.queryByText('General Software Engineer')).not.toBeInTheDocument()
+  })
+
+  it('links directly to /analyze from top action and quick action panels', async () => {
+    auth.user = { id: 'user-1' }
+    renderPage()
+
+    expect(screen.getByRole('link', { name: /Analyze for a job/ })).toHaveAttribute('href', '/analyze')
+    expect(screen.getByRole('link', { name: /Analyze Job Link/ })).toHaveAttribute('href', '/analyze')
+  })
+
+  it('opens quick preview slide-over drawer when eye button is clicked', async () => {
+    auth.user = { id: 'user-1' }
+    mocks.getManualResumes.mockResolvedValue([
+      { id: 'resume-1', full_name: 'Rahul Sharma', display_name: 'Lead Developer Resume', updated_at: '2026-07-19T00:00:00Z' },
+    ])
+    mocks.getManualResume.mockResolvedValue({
+      status: 'ready',
+      resume_id: 'resume-1',
+      template_version: '1',
+      version: 1,
+      display_name: 'Lead Developer Resume',
+      document: {
+        schema_version: '1',
+        contact: { full_name: 'Rahul Sharma', email: 'rahul@example.com', links: [] },
+        summary: 'Experienced distributed systems engineer.',
+        experience: [
+          {
+            id: 'exp-1',
+            title: 'Staff Software Engineer',
+            organization: 'Acme Systems',
+            bullets: [{ id: 'b-1', text: 'Architected real-time streaming pipeline processing 100k events/sec.' }],
+          },
+        ],
+        skills: [{ id: 's-1', label: 'Backend', skills: ['Go', 'TypeScript', 'Kubernetes'] }],
+        education: [],
+        projects: [],
+        achievements: [],
+        section_order: [],
+      },
+      proposals: [],
+      decisions: [],
+    })
+
+    renderPage()
+
+    const previewBtn = await screen.findByTitle('Quick preview resume')
+    fireEvent.click(previewBtn)
+
+    expect(await screen.findByText('Experienced distributed systems engineer.')).toBeInTheDocument()
+    expect(screen.getByText('Architected real-time streaming pipeline processing 100k events/sec.')).toBeInTheDocument()
+    expect(screen.getByText('Kubernetes')).toBeInTheDocument()
+
+    // Close preview drawer
+    fireEvent.click(screen.getByRole('button', { name: 'Close preview' }))
+    await waitFor(() => {
+      expect(screen.queryByText('Experienced distributed systems engineer.')).not.toBeInTheDocument()
+    })
+  })
+
+  it('filters dashboard items when a target company pill is clicked', async () => {
+    auth.user = { id: 'user-1' }
+    mocks.getManualResumes.mockResolvedValue([
+      { id: 'res-1', full_name: 'Rahul Sharma', display_name: 'Microsoft Tailored Resume', updated_at: '2026-07-19T00:00:00Z' },
+      { id: 'res-2', full_name: 'Rahul Sharma', display_name: 'Amazon Cloud Resume', updated_at: '2026-07-18T00:00:00Z' },
+    ])
+    mocks.getOwnedReports.mockResolvedValue([
+      { id: 'rep-1', created_at: '2026-07-19T00:00:00Z', target_role: 'Azure Architect', target_company: 'Microsoft', overall_match: 91 },
+      { id: 'rep-2', created_at: '2026-07-18T00:00:00Z', target_role: 'AWS Specialist', target_company: 'Amazon', overall_match: 78 },
+    ])
+
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: 'Microsoft' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Amazon' })).toBeInTheDocument()
+
+    // Click Microsoft pill
+    fireEvent.click(screen.getByRole('button', { name: 'Microsoft' }))
+
+    // Microsoft should remain visible, Amazon should be filtered out
+    expect(screen.getByText('Microsoft Tailored Resume')).toBeInTheDocument()
+    expect(screen.queryByText('Amazon Cloud Resume')).not.toBeInTheDocument()
+  })
+
+  it('switches between list and grid views', async () => {
+    auth.user = { id: 'user-1' }
+    mocks.getManualResumes.mockResolvedValue([
+      { id: 'res-1', full_name: 'Rahul Sharma', display_name: 'DevOps Resume', updated_at: '2026-07-19T00:00:00Z' },
+    ])
+
+    renderPage()
+
+    expect(await screen.findByText('DevOps Resume')).toBeInTheDocument()
+
+    // Switch to grid view
+    fireEvent.click(screen.getByLabelText('Grid view'))
+    expect(screen.getByText('DevOps Resume')).toBeInTheDocument()
+
+    // Switch back to list view
+    fireEvent.click(screen.getByLabelText('List view'))
+    expect(screen.getByText('DevOps Resume')).toBeInTheDocument()
   })
 })

@@ -87,8 +87,8 @@ describe('OutreachPage', () => {
 
     expect(screen.getByText(/RECRUITER OUTREACH STUDIO/i)).toBeInTheDocument()
     expect(screen.getByText(/Direct pitches that get read in 20 seconds/i)).toBeInTheDocument()
-    expect(screen.getByLabelText('Target Company')).toBeInTheDocument()
-    expect(screen.getByLabelText('Target Role')).toBeInTheDocument()
+    expect(screen.getByText(/Target Opportunity/i)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/https:\/\/jobs.lever.co/i)).toBeInTheDocument()
     expect(screen.getByText(/In-House Recruiter/i)).toBeInTheDocument()
     expect(screen.getByText(/Hiring Manager/i)).toBeInTheDocument()
   })
@@ -97,10 +97,6 @@ describe('OutreachPage', () => {
     renderPage()
 
     expect(await screen.findByText(/Backend Engineer Resume/i)).toBeInTheDocument()
-
-    // Fill in target role & company
-    fireEvent.change(screen.getByPlaceholderText(/e.g. Acme Corp/i), { target: { value: 'Acme Corp' } })
-    fireEvent.change(screen.getByPlaceholderText(/e.g. Software Engineer/i), { target: { value: 'Backend Engineer' } })
 
     // Fill in job URL
     fireEvent.change(screen.getByPlaceholderText(/https:\/\/jobs.lever.co/i), {
@@ -131,13 +127,9 @@ describe('OutreachPage', () => {
     // Check character count indicator
     expect(screen.getByText(/chars/i)).toBeInTheDocument()
 
-    // Test real-time personalization
-    const recipientNameInput = screen.getByPlaceholderText(/Recruiter Name \(e\.g\. name\)/i)
-    fireEvent.change(recipientNameInput, { target: { value: 'name' } })
-
-    // Preview should now show name instead of [Name]
-    expect(screen.getByText(/Hi name,/i)).toBeInTheDocument()
-    expect(screen.getByText(/To: name/i)).toBeInTheDocument()
+    // Preview should display target persona
+    expect(screen.getByText(/To: In-House Recruiter/i)).toBeInTheDocument()
+    expect(screen.getByText(/Hi \[Name\], noticed your team at Acme/i)).toBeInTheDocument()
 
     // Switch to Cold Email tab
     fireEvent.click(screen.getByRole('button', { name: /Cold Email/i }))

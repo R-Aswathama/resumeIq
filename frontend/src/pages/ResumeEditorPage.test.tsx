@@ -299,7 +299,7 @@ describe('ResumeEditorPage', () => {
       await act(async () => second.resolve({ blob: newBlob, pageCount: 1, warning: null }))
       await act(async () => first.resolve({ blob: oldBlob, pageCount: 2, warning: 'two_pages' }))
 
-      expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:latest#zoom=page-fit')
+      expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:latest#toolbar=0&navpanes=0')
       expect(URL.createObjectURL).toHaveBeenCalledOnce()
       expect(vi.mocked(URL.createObjectURL).mock.calls[0][0]).toBe(newBlob)
     })
@@ -330,7 +330,7 @@ describe('ResumeEditorPage', () => {
       await act(async () => { vi.advanceTimersByTime(900) })
 
       expect(screen.getByText('Preview current')).toBeInTheDocument()
-      expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:initial-preview#zoom=page-fit')
+      expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:initial-preview#toolbar=0&navpanes=0')
       expect(URL.createObjectURL).toHaveBeenCalledOnce()
 
       fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Edit' } })
@@ -348,7 +348,7 @@ describe('ResumeEditorPage', () => {
       )
 
       expect(screen.getByText('Preview current')).toBeInTheDocument()
-      expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:initial-preview#zoom=page-fit')
+      expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:initial-preview#toolbar=0&navpanes=0')
       expect(URL.createObjectURL).toHaveBeenCalledOnce()
     })
 
