@@ -439,3 +439,12 @@ def test_source_passage_schema_rejects_inconsistent_offsets():
     data["end"] += 1
     with pytest.raises(ValueError, match="character span"):
         SourcePassage.model_validate(data)
+
+
+def test_common_english_phrases_do_not_false_positive_as_skills():
+    from app.services import knowledge
+
+    assert "Go" not in knowledge.extract_skills("Go for it! We want you to go far and go beyond.")
+    assert "REST APIs" not in knowledge.extract_skills("Collaborate with the rest of the team and rest assured.")
+    assert "React" not in knowledge.extract_skills("Quickly react to incidents in production.")
+    assert {"Go", "REST APIs", "React"} <= knowledge.extract_skills("Experience with Go, React, and REST APIs.")

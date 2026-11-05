@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { QualitySuggestion, RequirementEvidenceReport, SourcePassage, SuggestionEvidence } from '../types'
-import { evidenceCopy } from './reportSuggestions'
+import { evidenceCopy, isBogusJobExcerpt } from './reportSuggestions'
 import { Section } from './ui'
 
 const SOURCE_LABELS: Record<SuggestionEvidence['source'], string> = {
@@ -88,7 +88,8 @@ export default function RecommendationEvidence({
   suggestion: QualitySuggestion
   mapping?: RequirementEvidenceReport | null
 }) {
-  const requirements = mapping?.requirements.filter((item) => suggestion.requirement_ids?.includes(item.id)) ?? []
+  const requirements = mapping?.requirements.filter((item) => isMeaningfulRequirement(item) && suggestion.requirement_ids?.includes(item.id)) ?? []
+  const validEvidence = suggestion.evidence.filter((e) => !isBogusJobExcerpt(e.source, e.excerpt))
   return (
     <details className="group mt-3 min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
       <summary className="journey-disclosure cursor-pointer list-none justify-between px-3 py-2 [&::-webkit-details-marker]:hidden">
@@ -109,8 +110,8 @@ export default function RecommendationEvidence({
             Some source references or supporting claims could not be confirmed. Review these passages before using the recommendation.
           </p>
         )}
-        {suggestion.evidence.length > 0
-          ? suggestion.evidence.map((evidence, index) => <SourceQuotation key={`${evidence.source}-${index}`} evidence={evidence} />)
+        {validEvidence.length > 0
+          ? validEvidence.map((evidence, index) => <SourceQuotation key={`${evidence.source}-${index}`} evidence={evidence} />)
           : <p className="journey-copy">No supporting source passage is available. Treat this as an idea to verify.</p>}
         <p className="journey-copy">
           Resume passages show what you submitted, not independently verified experience.

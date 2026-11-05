@@ -12,7 +12,7 @@ import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
 import SuggestionQualityNotice from './SuggestionQualityNotice'
 import AtsScoreGuide from './AtsScoreGuide'
-import { getNextImprovements, getSourceEvidence } from './reportSuggestions'
+import { getNextImprovements, getSourceEvidence, isBogusEvaluatedSuggestion } from './reportSuggestions'
 import RecommendationEvidence, { RequirementEvidenceView, isMeaningfulRequirement } from './RecommendationEvidence'
 import { buildShowcaseUrl } from '../showcaseUrl'
 
@@ -375,7 +375,7 @@ function SuggestionQualityPanel({
 }) {
   const suggestions = report.result.evaluated_suggestions ?? []
   const quality = report.result.suggestion_quality
-  const visible = suggestions.filter((item) => item.verification_status !== 'rejected')
+  const visible = suggestions.filter((item) => item.verification_status !== 'rejected' && !isBogusEvaluatedSuggestion(item))
 
   const statusCopy = quality?.status === 'unverified'
     ? 'The second evaluation could not finish. Treat these as ideas to verify yourself.'

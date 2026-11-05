@@ -10,6 +10,20 @@ function isJobPageConfiguration(source: SuggestionEvidence['source'], excerpt: s
   return source === 'job_description' && /themeOptions|customTheme|check-box-[\w-]+|button-secondary-hover-color/i.test(excerpt)
 }
 
+export function isBogusJobExcerpt(source: SuggestionEvidence['source'], excerpt?: string | null): boolean {
+  if (source !== 'job_description' || !excerpt) return false
+  const trimmed = excerpt.trim()
+  return /^(?:go for it!?|let'?s build our future,?\s*together\.?)$/i.test(trimmed)
+}
+
+export function isBogusEvaluatedSuggestion(item: EvaluatedSuggestion): boolean {
+  const jdEvidence = item.suggestion.evidence.filter((e) => e.source === 'job_description' && e.excerpt?.trim())
+  if (jdEvidence.length > 0 && jdEvidence.every((e) => isBogusJobExcerpt(e.source, e.excerpt))) {
+    return true
+  }
+  return false
+}
+
 export function evidenceCopy(source: SuggestionEvidence['source'], excerpt?: string | null) {
   if (!excerpt) {
     return source === 'inference' ? 'Inference only \u2014 verify before using.' : 'Source pointer available.'
@@ -26,6 +40,7 @@ export function getSourceEvidence(suggestion: QualitySuggestion): SuggestionEvid
     evidence.source !== 'inference'
     && Boolean(evidence.excerpt?.trim())
     && !isJobPageConfiguration(evidence.source, evidence.excerpt ?? '')
+    && !isBogusJobExcerpt(evidence.source, evidence.excerpt)
   ))
 }
 
@@ -35,7 +50,8 @@ export function getNextImprovements(suggestions: EvaluatedSuggestion[]): Evaluat
 
   return suggestions
     .filter((item) => (
-      (item.verification_status === 'verified' || item.verification_status === 'needs_review')
+      !isBogusEvaluatedSuggestion(item)
+      && (item.verification_status === 'verified' || item.verification_status === 'needs_review')
       && item.evaluation.passed
       && Boolean(item.suggestion.id.trim() && item.suggestion.text.trim() && item.suggestion.reason.trim())
       && getSourceEvidence(item.suggestion).length > 0

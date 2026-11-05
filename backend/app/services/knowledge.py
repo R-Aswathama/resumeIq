@@ -132,9 +132,30 @@ _ALIAS_PATTERNS: dict[str, list[re.Pattern]] = {
     canonical: [
         re.compile(r"(?<![a-z0-9+#.])" + re.escape(alias) + r"(?![a-z0-9+#])")
         for alias in aliases
+        if not (canonical == "Go" and alias == "go")
+        and not (canonical == "REST APIs" and alias == "rest")
+        and not (canonical == "React" and alias == "react")
     ]
     for canonical, aliases in SKILL_VOCAB.items()
 }
+
+# Case-sensitive pattern for "Go" so common English phrases ("Go for it!", "go to", "let's go")
+# are never mistaken for the Go programming language.
+_GO_CASE_SENSITIVE_PATTERN = re.compile(
+    r"(?<![a-zA-Z0-9+#.])"
+    r"(?<!\b[Ll]et's\s)(?<!\b[Ll]ets\s)(?<!\b[Ww]ill\s)(?<!\b[Cc]an\s)(?<!\b[Tt]o\s)"
+    r"Go"
+    r"(?![a-z0-9+#])"
+    r"(?!\s+(?:for|to|beyond|ahead|live|further|above|through|into|from|on|out|back|up|down|"
+    r"over|under|around|home|there|here|big|deep|wrong|right|well|fast|slow|far|the|a|an|"
+    r"it|this|that|our|your|their|where|when|how|why|all|any|some|more|less|most|away|off)\b)"
+)
+_REST_PATTERN = re.compile(
+    r"(?<![a-z0-9+#.])(?<!\bthe\s)rest(?![a-z0-9+#])(?!\s+(?:of|assured|easy)\b)"
+)
+_REACT_PATTERN = re.compile(
+    r"(?<![a-z0-9+#.])react(?![a-z0-9+#])(?!\s+(?:to|quickly|fast|positively|negatively)\b)"
+)
 
 
 def extract_skills(text: str) -> set[str]:
@@ -146,6 +167,12 @@ def extract_skills(text: str) -> set[str]:
     for canonical, patterns in _ALIAS_PATTERNS.items():
         if any(p.search(low) for p in patterns):
             found.add(canonical)
+    if "Go" not in found and _GO_CASE_SENSITIVE_PATTERN.search(text):
+        found.add("Go")
+    if "REST APIs" not in found and _REST_PATTERN.search(low):
+        found.add("REST APIs")
+    if "React" not in found and _REACT_PATTERN.search(low):
+        found.add("React")
     return found
 
 
