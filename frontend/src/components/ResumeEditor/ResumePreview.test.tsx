@@ -9,7 +9,7 @@ describe('ResumePreview states', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Preview out of date')
     expect(screen.queryByText('Waiting for preview')).not.toBeInTheDocument()
-    expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:last-good#zoom=page-fit')
+    expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:last-good')
     fireEvent.click(screen.getByRole('button', { name: /Retry/i }))
     expect(retry).toHaveBeenCalledOnce()
   })
