@@ -431,9 +431,9 @@ export default function OutreachPage() {
         <div className="absolute bottom-[-10%] left-[-10%] h-[600px] w-[600px] rounded-full bg-sky-400/15 dark:bg-sky-500/10 blur-[140px]" />
       </div>
 
-      <div className="w-full py-2 sm:py-3">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
         {/* Compact Top Navigation & Breadcrumbs */}
-        <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
               to="/"
@@ -458,7 +458,7 @@ export default function OutreachPage() {
         </header>
 
         {/* Compact Title Strip */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
               Direct pitches that get read in 20 seconds.
@@ -475,113 +475,137 @@ export default function OutreachPage() {
           )}
         </div>
 
-        {/* 3-Column Studio Form Grid */}
-        <form onSubmit={handleGenerate} className="grid gap-5 lg:grid-cols-12 items-start w-full">
+        {/* 2-Panel Layout: Inputs Panel (Left) & Outreach Suite Canvas (Right) */}
+        <form onSubmit={handleGenerate} className="grid gap-6 lg:grid-cols-12 items-start w-full">
           {/* ======================================================== */}
-          {/* COLUMN 1 (LEFT): SOURCE RESUME & TARGET JOB (3 COLS)     */}
+          {/* LEFT PANEL: INPUTS & CONTROLS (col-span-12 lg:col-span-5) */}
           {/* ======================================================== */}
-          <div className="order-1 lg:order-1 lg:col-span-3 space-y-4">
-            <div className="rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
-              {/* Step 1: Source Resume */}
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500/15 text-[10px] font-bold text-brand-600 dark:text-brand-400">1</span>
-                    Source Resume
-                  </span>
-                  <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-[10px]">
-                    {reportId && (
-                      <button
-                        type="button"
-                        onClick={() => setSourceMode('report')}
-                        className={`px-2 py-0.5 rounded font-semibold transition-all ${
-                          sourceMode === 'report' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500'
-                        }`}
-                      >
-                        Report
-                      </button>
-                    )}
+          <div className="lg:col-span-5 space-y-4">
+            {/* Step 1: Source Resume Card */}
+            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500/15 text-[11px] font-bold text-brand-600 dark:text-brand-400">1</span>
+                  Source Resume
+                </span>
+                <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-xs">
+                  {reportId && (
                     <button
                       type="button"
-                      onClick={() => setSourceMode('existing')}
-                      className={`px-2 py-0.5 rounded font-semibold transition-all ${
-                        sourceMode === 'existing' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500'
+                      onClick={() => setSourceMode('report')}
+                      className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
+                        sourceMode === 'report' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
-                      Saved ({resumes.length})
+                      Report
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setSourceMode('upload')}
-                      className={`px-2 py-0.5 rounded font-semibold transition-all ${
-                        sourceMode === 'upload' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500'
-                      }`}
-                    >
-                      Upload new
-                    </button>
-                  </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSourceMode('existing')}
+                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
+                      sourceMode === 'existing' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Saved ({resumes.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSourceMode('upload')}
+                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
+                      sourceMode === 'upload' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Upload new
+                  </button>
                 </div>
-
-                {sourceMode === 'existing' && (
-                  <div className="relative">
-                    <select
-                      id="outreach-source-resume"
-                      value={selectedResumeId}
-                      onChange={(e) => setSelectedResumeId(e.target.value)}
-                      className="w-full appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 py-2 pl-9 pr-8 text-xs font-semibold text-slate-900 dark:text-white focus:border-brand-500 focus:outline-none shadow-sm cursor-pointer"
-                      aria-label="Select Source Resume"
-                    >
-                      {resumes.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.display_name || r.full_name || 'Untitled Resume'}
-                        </option>
-                      ))}
-                    </select>
-                    <FileText className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-brand-600 dark:text-brand-400" />
-                    <ChevronDown className="pointer-events-none absolute right-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                  </div>
-                )}
-
-                {sourceMode === 'report' && (
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50/70 dark:border-brand-800/60 dark:bg-brand-950/40 p-2 text-xs font-semibold text-brand-900 dark:text-brand-300">
-                    <div className="flex items-center gap-2 truncate">
-                      <FileCheck className="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" />
-                      <span className="truncate">{locationState?.candidateName ? `${locationState.candidateName}'s resume` : 'Active report resume'}</span>
-                    </div>
-                    <Check className="h-3.5 w-3.5 text-brand-600 shrink-0" />
-                  </div>
-                )}
-
-                {sourceMode === 'upload' && (
-                  <div>
-                    <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-800/40 p-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:border-brand-500 cursor-pointer">
-                      <Upload className="h-3.5 w-3.5 text-slate-400" />
-                      <span>{uploadedFile ? uploadedFile.name : 'Choose PDF or DOCX file'}</span>
-                      <input
-                        type="file"
-                        accept={RESUME_FILE_ACCEPT}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0] || null
-                          setFileError(file ? getResumeFileError(file) : null)
-                          setUploadedFile(file)
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
-                    {fileError && <p className="mt-1 text-[11px] text-rose-600">{fileError}</p>}
-                  </div>
-                )}
               </div>
 
-              {/* Step 2: Target Role & Company */}
-              <div className="space-y-2.5 border-t border-slate-200/60 dark:border-slate-800/60 pt-3">
-                <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500/15 text-[10px] font-bold text-brand-600 dark:text-brand-400">2</span>
-                  Target Company & Role
-                </span>
+              {sourceMode === 'existing' && (
+                <div className="relative">
+                  <select
+                    id="outreach-source-resume"
+                    value={selectedResumeId}
+                    onChange={(e) => setSelectedResumeId(e.target.value)}
+                    className="w-full appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 py-2.5 pl-9 pr-8 text-xs font-semibold text-slate-900 dark:text-white focus:border-brand-500 focus:outline-none shadow-sm cursor-pointer"
+                    aria-label="Select Source Resume"
+                  >
+                    {resumes.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.display_name || r.full_name || 'Untitled Resume'}
+                      </option>
+                    ))}
+                  </select>
+                  <FileText className="pointer-events-none absolute left-2.5 top-3 h-4 w-4 text-brand-600 dark:text-brand-400" />
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-3 h-4 w-4 text-slate-400" />
+                </div>
+              )}
 
+              {sourceMode === 'report' && (
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-brand-200 bg-brand-50/70 dark:border-brand-800/60 dark:bg-brand-950/40 p-3 text-xs font-semibold text-brand-900 dark:text-brand-300">
+                  <div className="flex items-center gap-2 truncate">
+                    <FileCheck className="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" />
+                    <span className="truncate">{locationState?.candidateName ? `${locationState.candidateName}'s resume` : 'Active report resume'}</span>
+                  </div>
+                  <Check className="h-4 w-4 text-brand-600 shrink-0" />
+                </div>
+              )}
+
+              {sourceMode === 'upload' && (
                 <div>
-                  <label htmlFor="outreach-target-company" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-800/40 p-3 text-xs font-medium text-slate-600 dark:text-slate-400 hover:border-brand-500 cursor-pointer">
+                    <Upload className="h-4 w-4 text-slate-400" />
+                    <span>{uploadedFile ? uploadedFile.name : 'Choose PDF or DOCX file'}</span>
+                    <input
+                      type="file"
+                      accept={RESUME_FILE_ACCEPT}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null
+                        setFileError(file ? getResumeFileError(file) : null)
+                        setUploadedFile(file)
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                  {fileError && <p className="mt-1.5 text-xs text-rose-600">{fileError}</p>}
+                </div>
+              )}
+            </div>
+
+            {/* Step 2: Target Opportunity Card */}
+            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500/15 text-[11px] font-bold text-brand-600 dark:text-brand-400">2</span>
+                  Target Opportunity
+                </span>
+                <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    aria-pressed={jobMode === 'url'}
+                    onClick={() => setJobMode('url')}
+                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
+                      jobMode === 'url' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Job link
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={jobMode === 'text'}
+                    onClick={() => setJobMode('text')}
+                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
+                      jobMode === 'text' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Paste text
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="outreach-target-company" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Target Company
                   </label>
                   <input
@@ -590,12 +614,12 @@ export default function OutreachPage() {
                     value={company}
                     onChange={(e) => setCompany(e.target.value)}
                     placeholder="e.g. Acme Corp"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="outreach-target-role" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  <label htmlFor="outreach-target-role" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Target Role
                   </label>
                   <input
@@ -604,41 +628,15 @@ export default function OutreachPage() {
                     value={role}
                     onChange={(e) => setRole(e.target.value)}
                     placeholder="e.g. Software Engineer"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
                   />
                 </div>
               </div>
 
-              {/* Step 3: Job Description */}
-              <div className="space-y-2 border-t border-slate-200/60 dark:border-slate-800/60 pt-3">
-                <div className="flex items-center justify-between mb-1">
-                  <label htmlFor="outreach-job-desc" className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                    Job Description
-                  </label>
-                  <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-[10px]">
-                    <button
-                      type="button"
-                      aria-pressed={jobMode === 'url'}
-                      onClick={() => setJobMode('url')}
-                      className={`px-2 py-0.5 rounded font-semibold transition-all ${
-                        jobMode === 'url' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500'
-                      }`}
-                    >
-                      Job link
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={jobMode === 'text'}
-                      onClick={() => setJobMode('text')}
-                      className={`px-2 py-0.5 rounded font-semibold transition-all ${
-                        jobMode === 'text' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500'
-                      }`}
-                    >
-                      Paste text
-                    </button>
-                  </div>
-                </div>
-
+              <div>
+                <label htmlFor="outreach-job-desc" className="sr-only">
+                  Job Description
+                </label>
                 {jobMode === 'url' ? (
                   <input
                     id="outreach-job-desc"
@@ -646,7 +644,7 @@ export default function OutreachPage() {
                     value={jobUrl}
                     onChange={(e) => setJobUrl(e.target.value)}
                     placeholder="https://jobs.lever.co/company/..."
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
                   />
                 ) : (
                   <textarea
@@ -655,18 +653,159 @@ export default function OutreachPage() {
                     value={jobText}
                     onChange={(e) => setJobText(e.target.value)}
                     placeholder="Paste core requirements and tech stack..."
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 p-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none resize-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 p-3 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none resize-none"
                   />
                 )}
               </div>
             </div>
+
+            {/* Step 3: Recipient Persona & Details Card */}
+            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
+              <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500/15 text-[11px] font-bold text-brand-600 dark:text-brand-400">3</span>
+                Recipient Persona
+              </span>
+
+              <div className="grid grid-cols-1 gap-1.5">
+                {[
+                  { id: 'recruiter', label: 'In-House Recruiter', desc: 'Focuses on YOE & skill match', icon: Users },
+                  { id: 'hiring_manager', label: 'Hiring Manager', desc: 'Focuses on team impact & depth', icon: UserCheck },
+                  { id: 'alumni_peer', label: 'Alumni / Peer', desc: 'Warm, collaborative connection', icon: Sparkles },
+                ].map((p) => {
+                  const isSelected = recipientRole === p.id
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setRecipientRole(p.id as RecipientPersona)}
+                      className={`flex items-start gap-2.5 p-2.5 rounded-2xl border text-left transition-all ${
+                        isSelected
+                          ? 'border-brand-500 bg-brand-50/80 dark:bg-brand-950/50 text-brand-950 dark:text-brand-200 shadow-sm ring-1 ring-brand-500/20'
+                          : 'border-slate-200 dark:border-slate-700/80 bg-white/60 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+                      }`}
+                    >
+                      <p.icon className={`h-4 w-4 shrink-0 mt-0.5 ${isSelected ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400'}`} />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold truncate">{p.label}</div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{p.desc}</div>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Recruiter Details */}
+              <div className="space-y-3 border-t border-slate-200/60 dark:border-slate-800/60 pt-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <User className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+                    Recruiter Details
+                  </span>
+                  <a
+                    href={linkedinSearchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-6 items-center gap-1 text-[11px] font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 transition-colors"
+                  >
+                    <span>Find on LinkedIn</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="outreach-recruiter-name" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Recruiter's First Name
+                    </label>
+                    <input
+                      id="outreach-recruiter-name"
+                      type="text"
+                      value={recruiterName}
+                      onChange={(e) => setRecruiterName(e.target.value)}
+                      placeholder="Recruiter Name (e.g. name)"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="outreach-recruiter-email" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Recruiter's Email (for Gmail link)
+                    </label>
+                    <input
+                      id="outreach-recruiter-email"
+                      type="email"
+                      value={recruiterEmail}
+                      onChange={(e) => setRecruiterEmail(e.target.value)}
+                      placeholder="e.g. name@acme.com"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Career Vault Option */}
+              <div className="border-t border-slate-200/60 dark:border-slate-800/60 pt-3">
+                <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={useVault}
+                    onChange={(e) => setUseVault(e.target.checked)}
+                    className="h-3.5 w-3.5 mt-0.5 rounded border-slate-300 dark:border-slate-700 text-brand-600 focus:ring-brand-500"
+                  />
+                  <div>
+                    <span className="text-[11px] font-semibold leading-tight block text-slate-900 dark:text-white">
+                      Weave in quantified achievements from Career Vault
+                    </span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight block mt-0.5">
+                      Pulls validated metrics from your Career Vault notes.
+                    </span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            {/* Primary Action Button & Error */}
+            <div className="space-y-2">
+              <button
+                type="submit"
+                disabled={!isReadyToGenerate || generating}
+                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-600 px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+              >
+                {generating ? (
+                  <>
+                    <RefreshCw className="h-4 w-4 animate-spin" /> Synthesizing high-converting pitch...
+                  </>
+                ) : outreachKit ? (
+                  <>
+                    <Sparkles className="h-4 w-4" /> Regenerate Outreach Suite
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" /> Generate Recruiter Outreach Suite
+                  </>
+                )}
+              </button>
+
+              {generateError && (
+                <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-start gap-1.5" role="alert">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{generateError}</span>
+                </div>
+              )}
+
+              {!isReadyToGenerate && !outreachKit && (
+                <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center">
+                  Select a resume and enter target role or job link to activate.
+                </p>
+              )}
+            </div>
           </div>
 
           {/* ======================================================== */}
-          {/* COLUMN 2 (CENTER): GENERATED OUTREACH SUITE (6 COLS)     */}
+          {/* RIGHT PANEL: OUTREACH SUITE CANVAS (col-span-12 lg:col-span-7) */}
           {/* ======================================================== */}
-          <div className="order-3 lg:order-2 lg:col-span-6">
-            <div className="rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-5 sm:p-6 backdrop-blur-xl shadow-lg shadow-slate-200/50 dark:shadow-slate-950/50 min-h-[520px] flex flex-col justify-between">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-5 sm:p-7 backdrop-blur-xl shadow-lg shadow-slate-200/40 dark:shadow-slate-950/40 min-h-[580px] lg:min-h-[700px] flex flex-col justify-between">
               {outreachKit ? (
                 <motion.div
                   initial={{ opacity: 0, y: 8 }}
@@ -736,7 +875,7 @@ export default function OutreachPage() {
                       <div className="mb-2.5 flex items-center gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/90 dark:border-amber-900/60 dark:bg-amber-950/40 p-2 text-xs text-amber-900 dark:text-amber-300">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                         <span>
-                          <strong>Placeholder detected:</strong> {remainingPlaceholders.join(', ')}. Fill in name on the right or edit before sending.
+                          <strong>Placeholder detected:</strong> {remainingPlaceholders.join(', ')}. Fill in name on the left or edit before sending.
                         </span>
                       </div>
                     )}
@@ -1069,18 +1208,18 @@ export default function OutreachPage() {
                 </motion.div>
               ) : (
                 /* Empty Canvas State */
-                <div className="flex flex-col items-center justify-center py-10 px-4 text-center my-auto">
+                <div className="flex flex-col items-center justify-center py-12 sm:py-20 text-center my-auto">
                   <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-brand-50 to-brand-100/60 dark:from-brand-950/80 dark:to-brand-900/40 border border-brand-200/60 dark:border-brand-800/60 text-brand-600 dark:text-brand-400 mb-4 shadow-lg shadow-brand-500/10">
                     <Send className="h-8 w-8" />
                   </div>
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white">Your outreach suite will appear here</h3>
-                  <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  <p className="mt-1.5 max-w-md text-xs sm:text-sm leading-relaxed text-slate-500 dark:text-slate-400">
                     Select your resume and enter the target role on the left, then click Generate to craft your 300-char LinkedIn note and cold emails.
                   </p>
 
                   {/* 4 Feature Previews Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-md my-6 text-left">
-                    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-800/40 p-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg my-8 text-left">
+                    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-800/40 p-3.5">
                       <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
                         <span className="text-sky-600 dark:text-sky-400 font-mono">01</span>
                         <span>LinkedIn Note (&lt;300)</span>
@@ -1088,7 +1227,7 @@ export default function OutreachPage() {
                       <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Punchy hook that fits LinkedIn's invite limit.</p>
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-800/40 p-3">
+                    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-800/40 p-3.5">
                       <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
                         <span className="text-indigo-600 dark:text-indigo-400 font-mono">02</span>
                         <span>InMail / DM Pitch</span>
@@ -1096,7 +1235,7 @@ export default function OutreachPage() {
                       <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">150-word direct message tailored to persona.</p>
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-800/40 p-3">
+                    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-800/40 p-3.5">
                       <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
                         <span className="text-pink-600 dark:text-pink-400 font-mono">03</span>
                         <span>Cold Email Template</span>
@@ -1104,7 +1243,7 @@ export default function OutreachPage() {
                       <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">One-click launch directly in Gmail or Mail.</p>
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-800/40 p-3">
+                    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-800/40 p-3.5">
                       <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
                         <span className="text-amber-600 dark:text-amber-400 font-mono">04</span>
                         <span>Day 4 Follow-Up</span>
@@ -1112,186 +1251,8 @@ export default function OutreachPage() {
                       <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Gentle bump that doubles your reply rate.</p>
                     </div>
                   </div>
-
-                  {generateError && (
-                    <div className="mb-4 w-full max-w-md rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-start gap-1.5" role="alert">
-                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                      <span>{generateError}</span>
-                    </div>
-                  )}
-
-                  {/* Primary Generate Action */}
-                  <div className="w-full max-w-md space-y-2">
-                    <button
-                      type="submit"
-                      disabled={!isReadyToGenerate || generating}
-                      className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-600 px-6 py-3 font-bold text-sm text-white shadow-lg shadow-brand-500/25 hover:shadow-xl hover:shadow-brand-500/35 transition-all hover:scale-[1.01] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
-                    >
-                      {generating ? (
-                        <>
-                          <RefreshCw className="h-4 w-4 animate-spin" /> Synthesizing high-converting pitch...
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="h-4 w-4" /> Generate Recruiter Outreach Suite
-                        </>
-                      )}
-                    </button>
-                    {!isReadyToGenerate && (
-                      <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center">
-                        Select a resume and enter target role or job link on the left to activate.
-                      </p>
-                    )}
-                  </div>
                 </div>
               )}
-            </div>
-          </div>
-
-          {/* ======================================================== */}
-          {/* COLUMN 3 (RIGHT): RECIPIENT & PERSONA TOOLS (3 COLS)      */}
-          {/* ======================================================== */}
-          <div className="order-2 lg:order-3 lg:col-span-3 space-y-4">
-            <div className="rounded-3xl border border-white/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
-              {/* Step 3: Recipient Persona */}
-              <div className="space-y-2.5">
-                <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500/15 text-[10px] font-bold text-brand-600 dark:text-brand-400">3</span>
-                  Recipient Persona
-                </span>
-
-                <div className="grid grid-cols-1 gap-1.5">
-                  {[
-                    { id: 'recruiter', label: 'In-House Recruiter', desc: 'Focuses on YOE & skill match', icon: Users },
-                    { id: 'hiring_manager', label: 'Hiring Manager', desc: 'Focuses on team impact & depth', icon: UserCheck },
-                    { id: 'alumni_peer', label: 'Alumni / Peer', desc: 'Warm, collaborative connection', icon: Sparkles },
-                  ].map((p) => {
-                    const isSelected = recipientRole === p.id
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setRecipientRole(p.id as RecipientPersona)}
-                        className={`flex items-start gap-2.5 p-2.5 rounded-2xl border text-left transition-all ${
-                          isSelected
-                            ? 'border-brand-500 bg-brand-50/80 dark:bg-brand-950/50 text-brand-950 dark:text-brand-200 shadow-sm ring-1 ring-brand-500/20'
-                            : 'border-slate-200 dark:border-slate-700/80 bg-white/60 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:border-slate-300'
-                        }`}
-                      >
-                        <p.icon className={`h-4 w-4 shrink-0 mt-0.5 ${isSelected ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400'}`} />
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold truncate">{p.label}</div>
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{p.desc}</div>
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Recruiter Details */}
-              <div className="space-y-2.5 border-t border-slate-200/60 dark:border-slate-800/60 pt-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <User className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
-                    Recruiter Details
-                  </span>
-                  <a
-                    href={linkedinSearchUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-6 items-center gap-1 text-[11px] font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 transition-colors"
-                  >
-                    <span>Find on LinkedIn</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-
-                <div>
-                  <label htmlFor="outreach-recruiter-name" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Recruiter's First Name
-                  </label>
-                  <input
-                    id="outreach-recruiter-name"
-                    type="text"
-                    value={recruiterName}
-                    onChange={(e) => setRecruiterName(e.target.value)}
-                    placeholder="Recruiter Name (e.g. name)"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="outreach-recruiter-email" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Recruiter's Email (for Gmail link)
-                  </label>
-                  <input
-                    id="outreach-recruiter-email"
-                    type="email"
-                    value={recruiterEmail}
-                    onChange={(e) => setRecruiterEmail(e.target.value)}
-                    placeholder="e.g. name@acme.com"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Career Vault Option */}
-              <div className="border-t border-slate-200/60 dark:border-slate-800/60 pt-3">
-                <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={useVault}
-                    onChange={(e) => setUseVault(e.target.checked)}
-                    className="h-3.5 w-3.5 mt-0.5 rounded border-slate-300 dark:border-slate-700 text-brand-600 focus:ring-brand-500"
-                  />
-                  <div>
-                    <span className="text-[11px] font-semibold leading-tight block text-slate-900 dark:text-white">
-                      Weave in quantified achievements from Career Vault
-                    </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight block mt-0.5">
-                      Pulls validated metrics from your Career Vault notes.
-                    </span>
-                  </div>
-                </label>
-              </div>
-
-              {/* Secondary Regenerate Button if Kit is already generated */}
-              {outreachKit && (
-                <div className="border-t border-slate-200/60 dark:border-slate-800/60 pt-3 space-y-2">
-                  <button
-                    type="submit"
-                    disabled={!isReadyToGenerate || generating}
-                    className="w-full inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:white text-white dark:text-slate-900 font-bold text-xs px-3.5 py-2 shadow-sm transition-all disabled:opacity-50"
-                  >
-                    {generating ? (
-                      <>
-                        <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Regenerating...
-                      </>
-                    ) : (
-                      <>
-                        <RefreshCw className="h-3.5 w-3.5" /> Regenerate Outreach Suite
-                      </>
-                    )}
-                  </button>
-                  {generateError && (
-                    <p className="text-[11px] text-rose-600 dark:text-rose-400">{generateError}</p>
-                  )}
-                </div>
-              )}
-
-              {/* Best Practices Pro-Tip Card */}
-              <div className="rounded-2xl border border-slate-200/60 dark:border-slate-800/60 bg-slate-50/60 dark:bg-slate-800/30 p-3 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                  <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
-                  <span>Outreach Strategy</span>
-                </div>
-                <ul className="text-[10px] space-y-1 text-slate-500 dark:text-slate-400 list-disc list-inside">
-                  <li>Connection notes under the 300 limit get 3x higher replies.</li>
-                  <li>InMails should focus on 1 specific technical win.</li>
-                  <li>Send follow-up 3 to 5 days after initial contact.</li>
-                </ul>
-              </div>
             </div>
           </div>
         </form>
