@@ -17,20 +17,20 @@ export default function ResumeTemplateGallery({
   return (
     <fieldset className={`min-w-0 ${embedded ? '' : 'border-y border-border-theme py-4'}`}>
       <legend className="px-1 text-sm font-semibold text-content-primary">Layout preset</legend>
-      <p className="journey-copy mt-0.5 text-xs">Choose the overall layout. Your content and explicit style overrides stay unchanged.</p>
-      <div className="mt-2.5 grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
+      <p className="journey-copy mt-0.5 px-1 text-xs">Choose the overall layout. Your content and explicit style overrides stay unchanged.</p>
+      <div className="mt-2.5 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
         {Object.values(RESUME_DESIGN_PRESETS).map((option) => {
           const active = option.id === selected
           return (
-            <div key={option.id} className="grid min-w-0 content-start gap-1">
+            <div key={option.id} className="grid min-w-0 content-start gap-1.5">
               <button
                 type="button"
                 aria-label={`${option.name} layout preset`}
                 aria-pressed={active}
                 onClick={() => onSelect(option.id)}
-                className={`journey-tab grid w-full min-w-0 grid-cols-[minmax(0,1fr)] ${embedded ? 'gap-1.5 p-2' : 'gap-3 p-3'} whitespace-normal text-left`}
+                className={`journey-tab grid w-full min-w-0 grid-cols-[minmax(0,1fr)] ${embedded ? 'gap-2 p-2.5' : 'gap-3 p-3'} whitespace-normal text-left`}
               >
-                <span className="grid aspect-[17/22] w-full min-w-0 place-items-center overflow-hidden rounded-md border border-border-theme bg-white shadow-sm">
+                <span className={`grid aspect-[17/22] w-full min-w-0 place-items-center overflow-hidden rounded-md border border-border-theme bg-white shadow-sm ${embedded ? 'max-h-56 mx-auto' : ''}`}>
                   {failedImages[option.id] ? (
                     <span role="alert" className="p-2 text-xs font-normal leading-4 text-rose-700">
                       {option.name} sample image unavailable. You can still select the layout or open its sample PDF.
@@ -43,7 +43,7 @@ export default function ResumeTemplateGallery({
                       height={1056}
                       loading="lazy"
                       decoding="async"
-                      className="h-auto w-full"
+                      className="h-full w-full object-contain"
                       onError={() => setFailedImages((current) => ({ ...current, [option.id]: true }))}
                     />
                   )}
@@ -61,7 +61,7 @@ export default function ResumeTemplateGallery({
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`View ${option.name} sample PDF in a new tab`}
-                className="journey-btn-quiet text-[11px] !py-0.5 !min-h-6"
+                className="journey-btn-quiet text-[11px] !py-0.5 !min-h-6 justify-self-center"
               >
                 View sample PDF <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
               </a>
