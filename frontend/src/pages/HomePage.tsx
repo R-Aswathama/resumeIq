@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, BarChart3, ClipboardCheck, FilePlus2, FileText, LayoutTemplate, Lock, Mail, RefreshCw, ScanSearch, Send, Target, Upload } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, BarChart3, ClipboardCheck, FilePlus2, FileText, LayoutTemplate, Lock, Mail, RefreshCw, ScanSearch, Send, Target } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { getManualResumes, getOwnedReports, importGuestResume } from '../api/client'
-import AnalyzeForm from '../components/AnalyzeForm'
-import { RESUME_FILE_ACCEPT, getResumeFileError } from '../resumeUpload'
+import { getManualResumes, getOwnedReports } from '../api/client'
 import type { ManualResumeSummary, ReportSummary } from '../types'
 
 function reportLabel(report: ReportSummary): string {
@@ -95,61 +93,6 @@ export default function HomePage() {
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
   const [navigatingPath, setNavigatingPath] = useState<string | null>(null)
-
-  const [activeTask, setActiveTask] = useState<'build' | 'analyze' | 'outreach'>('build')
-  const [candidateName, setCandidateName] = useState('Alex Morgan')
-  const [jobTitle, setJobTitle] = useState('Senior Software Engineer')
-  const [contactEmail, setContactEmail] = useState('alex.morgan@example.com')
-  const [contactPhone, setContactPhone] = useState('+1 (555) 234-5678')
-  const [contactLocation, setContactLocation] = useState('San Francisco, CA')
-  const [experienceRole, setExperienceRole] = useState('Staff Engineer · Acme Systems (2022–Present)')
-  const [experienceBullet1, setExperienceBullet1] = useState('Architected high-throughput event processing pipeline handling 120k events/sec with sub-50ms latency.')
-  const [experienceBullet2, setExperienceBullet2] = useState('Reduced cloud infrastructure spend by 28% through autoscaling optimization and query caching.')
-  const [skillsText, setSkillsText] = useState('Python, TypeScript, React, PostgreSQL, Docker, AWS, Distributed Systems')
-  const [isImporting, setIsImporting] = useState(false)
-  const [importError, setImportError] = useState<string | null>(null)
-
-  const handleHomeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const fileError = getResumeFileError(file)
-    if (fileError) {
-      setImportError(fileError)
-      return
-    }
-    setIsImporting(true)
-    setImportError(null)
-    try {
-      const imported = await importGuestResume(file)
-      if (imported.document?.contact?.full_name) {
-        setCandidateName(imported.document.contact.full_name)
-      }
-      if (imported.document?.contact?.email) {
-        setContactEmail(imported.document.contact.email)
-      }
-      if (imported.document?.contact?.phone) {
-        setContactPhone(imported.document.contact.phone)
-      }
-      if (imported.document?.contact?.location) {
-        setContactLocation(imported.document.contact.location)
-      }
-      if (imported.document?.experience?.[0]) {
-        const exp = imported.document.experience[0]
-        const dates = [exp.start_date, exp.end_date].filter(Boolean).join(' - ') || 'Present'
-        setExperienceRole(`${exp.title || 'Engineer'} · ${exp.organization || 'Company'} (${dates})`)
-        if (exp.bullets?.[0]?.text) setExperienceBullet1(exp.bullets[0].text)
-        if (exp.bullets?.[1]?.text) setExperienceBullet2(exp.bullets[1].text)
-      }
-      if (imported.document?.skills?.length) {
-        setSkillsText(imported.document.skills.flatMap((g) => g.skills).join(', '))
-      }
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Could not import resume file.')
-    } finally {
-      setIsImporting(false)
-      e.target.value = ''
-    }
-  }
 
   useEffect(() => {
     if (!navigatingPath) return
@@ -247,471 +190,134 @@ export default function HomePage() {
   return (
     <div className="grid gap-12">
       {!user && (
-        <div className="flex flex-col items-center justify-center -mt-4 px-4 text-center">
-          <div className="mb-8 max-w-3xl">
+        <div className="flex flex-col items-center justify-center min-h-[calc(100vh-140px)] -mt-4 px-4 text-center">
+          <div className="mb-12 max-w-3xl">
             <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-slate-900 dark:text-white">
               Get past the ATS.<br className="hidden sm:block" /> Land the interview.
             </h1>
             <p className="mt-4 text-base sm:text-lg text-slate-600 dark:text-slate-400 max-w-xl mx-auto">
-              Write, tailor, and typeset your resume directly in the browser.
+              Choose your path to a better application.
             </p>
           </div>
 
-          {/* 3 Direct Core Task Switcher */}
-          <div className="mb-6 flex flex-wrap items-center justify-center gap-2">
-            <div role="tablist" aria-label="Core tasks" className="inline-flex rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90 p-1.5 shadow-xs">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTask === 'build'}
-                onClick={() => setActiveTask('build')}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all ${
-                  activeTask === 'build'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <FilePlus2 className="h-4 w-4 text-brand-600 dark:text-brand-400" />
-                <span>1. Build Resume</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTask === 'analyze'}
-                onClick={() => setActiveTask('analyze')}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all ${
-                  activeTask === 'analyze'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <ScanSearch className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                <span>2. Check ATS Score</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTask === 'outreach'}
-                onClick={() => setActiveTask('outreach')}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all ${
-                  activeTask === 'outreach'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Send className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                <span>3. Outreach & Letter</span>
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:text-slate-300">
-                  <Lock className="h-2.5 w-2.5" /> Sign in
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Active Workspace Screen 1 */}
-          <div className="w-full text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs mb-8">
-            {activeTask === 'build' && (
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4 mb-5">
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <FilePlus2 className="h-5 w-5 text-brand-600 dark:text-brand-400" />
-                      Live Resume Builder
-                    </h2>
-                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                      Type your details on the left; preview updates instantly on the right.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <label className="journey-btn-secondary inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
-                      <Upload className="h-3.5 w-3.5 text-slate-500" />
-                      <span>{isImporting ? 'Importing...' : 'Upload file to prefill'}</span>
-                      <input
-                        type="file"
-                        accept={RESUME_FILE_ACCEPT}
-                        className="sr-only"
-                        disabled={isImporting}
-                        onChange={handleHomeUpload}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={(e) => handleNavigate(e, '/resume-editor/guest')}
-                      className="btn-primary inline-flex items-center gap-1.5 text-xs font-semibold"
-                    >
-                      <span>Open full-screen editor</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {importError && (
-                  <p className="mb-4 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 p-3 text-xs text-rose-800 dark:text-rose-300">
-                    {importError}
-                  </p>
-                )}
-
-                <div className="grid lg:grid-cols-2 gap-6 items-start">
-                  <div className="space-y-4">
-                    <div className="grid sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
-                          Full Name
-                        </label>
-                        <input
-                          type="text"
-                          value={candidateName}
-                          onChange={(e) => setCandidateName(e.target.value)}
-                          className="input text-sm py-2"
-                          placeholder="Jane Doe"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
-                          Target Role
-                        </label>
-                        <input
-                          type="text"
-                          value={jobTitle}
-                          onChange={(e) => setJobTitle(e.target.value)}
-                          className="input text-sm py-2"
-                          placeholder="Software Engineer"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
-                          Email
-                        </label>
-                        <input
-                          type="email"
-                          value={contactEmail}
-                          onChange={(e) => setContactEmail(e.target.value)}
-                          className="input text-sm py-2"
-                          placeholder="jane@example.com"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
-                          Phone
-                        </label>
-                        <input
-                          type="text"
-                          value={contactPhone}
-                          onChange={(e) => setContactPhone(e.target.value)}
-                          className="input text-sm py-2"
-                          placeholder="+1 (555) 012-3456"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
-                          Location
-                        </label>
-                        <input
-                          type="text"
-                          value={contactLocation}
-                          onChange={(e) => setContactLocation(e.target.value)}
-                          className="input text-sm py-2"
-                          placeholder="San Francisco, CA"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
-                        Key Experience & Achievements
-                      </label>
-                      <input
-                        type="text"
-                        value={experienceRole}
-                        onChange={(e) => setExperienceRole(e.target.value)}
-                        className="input text-sm py-2 mb-2 font-medium"
-                        placeholder="Role · Company (Years)"
-                      />
-                      <textarea
-                        rows={2}
-                        value={experienceBullet1}
-                        onChange={(e) => setExperienceBullet1(e.target.value)}
-                        className="input text-sm py-2 mb-2"
-                        placeholder="Key impact bullet..."
-                      />
-                      <textarea
-                        rows={2}
-                        value={experienceBullet2}
-                        onChange={(e) => setExperienceBullet2(e.target.value)}
-                        className="input text-sm py-2"
-                        placeholder="Second achievement bullet..."
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
-                        Skills & Technologies
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={skillsText}
-                        onChange={(e) => setSkillsText(e.target.value)}
-                        className="input text-sm py-2"
-                        placeholder="Python, React, TypeScript, Docker, SQL..."
-                      />
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-6 sm:p-7 shadow-md font-sans text-slate-900 dark:text-slate-100 min-h-[420px] flex flex-col justify-between">
-                    <div>
-                      <div className="text-center border-b border-slate-200 dark:border-slate-800 pb-3 mb-4">
-                        <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white uppercase">
-                          {candidateName || 'Your Name'}
-                        </h3>
-                        <p className="text-xs sm:text-sm font-semibold text-brand-600 dark:text-brand-400 mt-0.5">
-                          {jobTitle || 'Target Role'}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                          {[contactEmail, contactPhone, contactLocation].filter(Boolean).join(' • ')}
-                        </p>
-                      </div>
-
-                      <div className="space-y-4 text-xs sm:text-sm">
-                        <div>
-                          <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800 pb-0.5 mb-1.5">
-                            Experience
-                          </h4>
-                          <p className="font-semibold text-slate-800 dark:text-slate-200">
-                            {experienceRole || 'Role · Company (Years)'}
-                          </p>
-                          <ul className="list-disc pl-4 mt-1 space-y-1 text-slate-600 dark:text-slate-300 text-xs leading-relaxed">
-                            {experienceBullet1 && <li>{experienceBullet1}</li>}
-                            {experienceBullet2 && <li>{experienceBullet2}</li>}
-                          </ul>
-                        </div>
-
-                        <div>
-                          <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800 pb-0.5 mb-1.5">
-                            Technical Skills
-                          </h4>
-                          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                            {skillsText || 'Languages, frameworks, developer tools'}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                      <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                        Exact 1-page PDF formatting
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => handleNavigate(e, '/resume-editor/guest')}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 hover:underline"
-                      >
-                        <span>Open full editor to customize layout →</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTask === 'analyze' && (
-              <div>
-                <div className="border-b border-slate-200 dark:border-slate-800 pb-3 mb-4">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <ScanSearch className="h-5 w-5 text-sky-600 dark:text-sky-400" />
-                    Score Resume Against a Job
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                    Upload your resume and a job link to identify missing keywords, ATS fit, and interview prep questions.
-                  </p>
-                </div>
-                <AnalyzeForm />
-              </div>
-            )}
-
-            {activeTask === 'outreach' && (
-              <div>
-                <div className="border-b border-slate-200 dark:border-slate-800 pb-3 mb-4">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Send className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                    Cover Letter & Recruiter Outreach
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                    Generate tailored letters and cold messages for hiring managers.
-                  </p>
-                </div>
-                <div className="grid sm:grid-cols-2 gap-4 mt-2">
-                  <button
-                    type="button"
-                    onClick={(e) => handleNavigate(e, '/cover-letter')}
-                    className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-brand-400 dark:hover:border-brand-600 bg-slate-50/50 dark:bg-slate-800/40 transition-colors block text-left"
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                        <Mail className="h-5 w-5 text-indigo-600" />
-                        <span>Tailored Cover Letter</span>
-                      </div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 dark:bg-slate-700 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                        <Lock className="h-3 w-3" /> Sign in
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                      Generate a tailored cover letter from your resume and job description.
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={(e) => handleNavigate(e, '/outreach')}
-                    className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-brand-400 dark:hover:border-brand-600 bg-slate-50/50 dark:bg-slate-800/40 transition-colors block text-left"
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                        <Send className="h-5 w-5 text-emerald-600" />
-                        <span>Recruiter Outreach Kit</span>
-                      </div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 dark:bg-slate-700 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                        <Lock className="h-3 w-3" /> Sign in
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                      Generate LinkedIn connection notes and cold emails tailored to hiring managers.
-                    </p>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Primary Action Pillars */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full text-left">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 w-full text-left">
+            {/* Option 1: Builder */}
             <Link
               to="/resume-editor/guest"
               aria-busy={navigatingPath === '/resume-editor/guest'}
               onClick={(e) => handleNavigate(e, '/resume-editor/guest')}
               onMouseEnter={prefetchResumeEditor}
               onFocus={prefetchResumeEditor}
-              className={`group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-brand-400 dark:hover:border-brand-600 transition-colors flex flex-col justify-between ${
+              className={`group p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-brand-400 dark:hover:border-brand-600 transition-colors flex flex-col h-full ${
                 navigatingPath ? 'pointer-events-none' : ''
               } ${
                 navigatingPath === '/resume-editor/guest' ? 'ring-2 ring-brand-500/70' : ''
               }`}
             >
-              <div>
-                <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950/60 border border-brand-100 dark:border-brand-800 text-brand-600 dark:text-brand-400 flex items-center justify-center mb-3">
-                  <FilePlus2 className="h-5 w-5" />
-                </div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white mb-1">Build a Resume</h2>
-                <p className="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">
-                  Start from scratch or upload a file. Full split-screen editor with LaTeX export.
-                </p>
+              <div className="w-12 h-12 rounded-xl bg-brand-50 dark:bg-brand-950/60 border border-brand-100 dark:border-brand-800 text-brand-600 dark:text-brand-400 flex items-center justify-center mb-4">
+                <FilePlus2 className="h-6 w-6" />
               </div>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Build a Resume</h2>
+              <p className="text-slate-600 dark:text-slate-400 mb-6 flex-1 text-sm leading-relaxed">
+                Start from scratch or upload a file. Use our intelligent editor to format your experience.
+              </p>
               <LiquidActionButton
                 isNavigating={navigatingPath === '/resume-editor/guest'}
                 defaultText="Start Building"
                 loadingText="Opening Resume Builder..."
                 theme="brand"
-                className="mt-4"
               />
             </Link>
 
+            {/* Option 2: Analyzer */}
             <Link
               to="/analyze"
               aria-busy={navigatingPath === '/analyze'}
               onClick={(e) => handleNavigate(e, '/analyze')}
-              className={`group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-sky-400 dark:hover:border-sky-600 transition-colors flex flex-col justify-between ${
+              className={`group p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-brand-400 dark:hover:border-brand-600 transition-colors flex flex-col h-full ${
                 navigatingPath ? 'pointer-events-none' : ''
               } ${
                 navigatingPath === '/analyze' ? 'ring-2 ring-brand-500/70' : ''
               }`}
             >
-              <div>
-                <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-100 dark:border-sky-800 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-3">
-                  <ScanSearch className="h-5 w-5" />
-                </div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white mb-1">Analyze Resume</h2>
-                <p className="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">
-                  Compare against a job description to find missing skills and ATS gaps.
-                </p>
+              <div className="w-12 h-12 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-100 dark:border-sky-800 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-4">
+                <ScanSearch className="h-6 w-6" />
               </div>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Analyze Resume</h2>
+              <p className="text-slate-600 dark:text-slate-400 mb-6 flex-1 text-sm leading-relaxed">
+                Already have a resume? Compare it against a job description to find missing skills and ATS gaps.
+              </p>
               <LiquidActionButton
                 isNavigating={navigatingPath === '/analyze'}
                 defaultText="Start Analysis"
                 loadingText="Opening Analyzer..."
                 theme="indigo"
-                className="mt-4"
               />
             </Link>
 
+            {/* Option 3: Cover Letter */}
             <Link
               to="/cover-letter"
               aria-busy={navigatingPath === '/cover-letter'}
               onClick={(e) => handleNavigate(e, '/cover-letter')}
               onMouseEnter={prefetchCoverLetter}
               onFocus={prefetchCoverLetter}
-              className={`group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-indigo-400 dark:hover:border-indigo-600 transition-colors flex flex-col justify-between ${
+              className={`group p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-brand-400 dark:hover:border-brand-600 transition-colors flex flex-col h-full ${
                 navigatingPath ? 'pointer-events-none' : ''
               } ${
                 navigatingPath === '/cover-letter' ? 'ring-2 ring-brand-500/70' : ''
               }`}
             >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                    <Mail className="h-5 w-5" />
-                  </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300">
-                    <Lock className="h-3 w-3" /> Sign in
-                  </span>
-                </div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white mb-1">Write Cover Letter</h2>
-                <p className="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">
-                  Generate a tailored cover letter from your resume and any job description.
-                </p>
+              <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4">
+                <Mail className="h-6 w-6" />
               </div>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">Write Cover Letter</h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                  <Lock className="h-3 w-3" /> Sign in
+                </span>
+              </div>
+              <p className="text-slate-600 dark:text-slate-400 mb-6 flex-1 text-sm leading-relaxed">
+                Generate a tailored cover letter from your resume and any job description in seconds.
+              </p>
               <LiquidActionButton
                 isNavigating={navigatingPath === '/cover-letter'}
                 defaultText="Start Cover Letter"
                 loadingText="Opening Cover Letter..."
                 theme="rose"
-                className="mt-4"
               />
             </Link>
 
+            {/* Option 4: Recruiter Outreach */}
             <Link
               to="/outreach"
               aria-busy={navigatingPath === '/outreach'}
               onClick={(e) => handleNavigate(e, '/outreach')}
               onMouseEnter={prefetchOutreach}
               onFocus={prefetchOutreach}
-              className={`group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-emerald-400 dark:hover:border-emerald-600 transition-colors flex flex-col justify-between ${
+              className={`group p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-brand-400 dark:hover:border-brand-600 transition-colors flex flex-col h-full ${
                 navigatingPath ? 'pointer-events-none' : ''
               } ${
                 navigatingPath === '/outreach' ? 'ring-2 ring-brand-500/70' : ''
               }`}
             >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                    <Send className="h-5 w-5" />
-                  </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300">
-                    <Lock className="h-3 w-3" /> Sign in
-                  </span>
-                </div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white mb-1">Recruiter Outreach</h2>
-                <p className="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">
-                  Generate LinkedIn notes and cold emails tailored to hiring managers.
-                </p>
+              <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
+                <Send className="h-6 w-6" />
               </div>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">Recruiter Outreach</h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                  <Lock className="h-3 w-3" /> Sign in
+                </span>
+              </div>
+              <p className="text-slate-600 dark:text-slate-400 mb-6 flex-1 text-sm leading-relaxed">
+                Generate LinkedIn connection notes and cold emails tailored to hiring managers.
+              </p>
               <LiquidActionButton
                 isNavigating={navigatingPath === '/outreach'}
                 defaultText="Start Outreach"
                 loadingText="Opening Outreach..."
                 theme="emerald"
-                className="mt-4"
               />
             </Link>
           </div>
