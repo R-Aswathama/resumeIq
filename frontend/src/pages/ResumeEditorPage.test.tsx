@@ -1692,6 +1692,44 @@ describe('ResumeEditorPage', () => {
     expect(screen.getByRole('heading', { name: 'Skills' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Tailor resume to a job' })).not.toBeInTheDocument()
   })
+
+  it('displays the dynamic ATS score climb when improvements are applied', async () => {
+    mocks.getManualResume.mockResolvedValue({
+      status: 'ready',
+      version: 1,
+      template_version: 'standard-v1',
+      document: document(),
+      proposals: [],
+      decisions: [{ proposal_id: 'prop-1', state: 'applied' }],
+    })
+    sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+      candidate_name: 'Jane Doe',
+      target_role: 'Backend Engineer',
+      resume_score: 70,
+      ats_score: 69,
+      experience_match: 70,
+      overall_match: 69,
+      interview_probability: 60,
+      interview_risk: 'Low',
+      referral_ready: true,
+      referral_recommendation: 'Ready',
+      referral_reason: 'Good fit',
+      strengths: ['Python'],
+      missing_skills: [],
+      missing_projects: [],
+      bullet_improvements: [],
+      resume_additions: [],
+      roadmap: [],
+      interview_questions: [],
+      company_scoring: null,
+      interview_prep: null,
+      summary: 'Matches role.',
+    }))
+    renderPage('/resume/resume-1')
+
+    expect(await screen.findByText('ATS fit: 69% → 74% (+5%)')).toBeInTheDocument()
+    sessionStorage.removeItem('resumeEditor_preloadedGuidance')
+  })
 })
 
 describe('ResumeEditorPage guest mode', () => {

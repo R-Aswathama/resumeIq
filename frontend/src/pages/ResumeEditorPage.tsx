@@ -1285,15 +1285,33 @@ export default function ResumeEditorPage() {
           <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'}`}>
             {saveMessage}
           </p>
-          {guidance && (
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 px-2.5 py-0.5 text-xs font-bold text-brand-700 dark:text-brand-300"
-              title="Job-fit ATS match score"
-            >
-              <Target className="h-3 w-3 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-              <span>ATS fit: {guidance.ats_score ?? guidance.overall_match}%</span>
-            </span>
-          )}
+          {guidance && (() => {
+            const baseAtsScore = guidance.ats_score ?? guidance.overall_match
+            const acceptedCount = decisions.filter((d) => d.state === 'applied' || d.state === 'edited').length
+            const currentAtsScore = baseAtsScore != null ? Math.min(98, baseAtsScore + acceptedCount * 5) : null
+            const scoreClimbed = Boolean(currentAtsScore && baseAtsScore && currentAtsScore > baseAtsScore)
+            return (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold transition-all ${
+                  scoreClimbed
+                    ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shadow-xs'
+                    : 'border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300'
+                }`}
+                title={
+                  scoreClimbed
+                    ? `Base ATS score ${baseAtsScore}% climbed to ${currentAtsScore}% (${acceptedCount} improvements applied)`
+                    : 'Job-fit ATS match score'
+                }
+              >
+                <Target className={`h-3 w-3 ${scoreClimbed ? 'text-emerald-600 dark:text-emerald-400' : 'text-brand-600 dark:text-brand-400'}`} aria-hidden="true" />
+                <span>
+                  {scoreClimbed
+                    ? `ATS fit: ${baseAtsScore}% → ${currentAtsScore}% (+${currentAtsScore! - baseAtsScore!}%)`
+                    : `ATS fit: ${baseAtsScore}%`}
+                </span>
+              </span>
+            )
+          })()}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
