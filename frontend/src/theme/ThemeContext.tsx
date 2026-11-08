@@ -15,12 +15,12 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
 const STORAGE_KEY = 'theme'
 
 function getInitialTheme(): Theme {
-  if (typeof window === 'undefined') return 'system'
+  if (typeof window === 'undefined') return 'light'
   const stored = localStorage.getItem(STORAGE_KEY)
-  if (stored === 'light' || stored === 'dark') {
+  if (stored === 'light' || stored === 'dark' || stored === 'system') {
     return stored
   }
-  return 'system'
+  return 'light'
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -29,8 +29,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined') return false
     const initial = getInitialTheme()
     if (initial === 'dark') return true
-    if (initial === 'light') return false
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+    if (initial === 'system') {
+      return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+    }
+    return false
   })
 
   useEffect(() => {
@@ -54,11 +56,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     applyTheme()
 
-    if (theme === 'system') {
-      localStorage.removeItem(STORAGE_KEY)
-    } else {
-      localStorage.setItem(STORAGE_KEY, theme)
-    }
+    localStorage.setItem(STORAGE_KEY, theme)
 
     if (!media) return
     const listener = () => {
@@ -92,7 +90,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 }
 
 const defaultThemeValue: ThemeContextValue = {
-  theme: 'system',
+  theme: 'light',
   isDark: false,
   setTheme: () => {},
   toggleTheme: () => {},

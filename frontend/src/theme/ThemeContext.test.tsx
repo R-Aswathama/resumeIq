@@ -1,6 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ThemeToggle from '../components/ThemeToggle'
+import { act, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ThemeProvider, useTheme } from './ThemeContext'
 
 function TestConsumer() {
@@ -9,15 +8,23 @@ function TestConsumer() {
     <div>
       <span data-testid="theme">{theme}</span>
       <span data-testid="is-dark">{String(isDark)}</span>
-      <button onClick={() => setTheme('dark')}>Set Dark</button>
-      <button onClick={() => setTheme('light')}>Set Light</button>
-      <button onClick={toggleTheme}>Toggle</button>
-      <ThemeToggle />
+      <button type="button" onClick={() => setTheme('dark')}>
+        Set Dark
+      </button>
+      <button type="button" onClick={() => setTheme('light')}>
+        Set Light
+      </button>
+      <button type="button" onClick={() => setTheme('system')}>
+        Set System
+      </button>
+      <button type="button" onClick={toggleTheme}>
+        Toggle
+      </button>
     </div>
   )
 }
 
-describe('ThemeContext & ThemeToggle', () => {
+describe('ThemeContext', () => {
   beforeEach(() => {
     localStorage.clear()
     document.documentElement.className = ''
@@ -30,31 +37,49 @@ describe('ThemeContext & ThemeToggle', () => {
     document.documentElement.style.colorScheme = ''
   })
 
-  it('defaults to system and respects light/dark preference', () => {
+  it('defaults to light theme when no preference is stored', () => {
     render(
       <ThemeProvider>
         <TestConsumer />
       </ThemeProvider>,
     )
 
-    expect(screen.getByTestId('theme').textContent).toBe('system')
+    expect(screen.getByTestId('theme').textContent).toBe('light')
+    expect(screen.getByTestId('is-dark').textContent).toBe('false')
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(document.documentElement.style.colorScheme).toBe('light')
   })
 
-  it('allows explicit dark and light mode selection with document updates and storage persistence', () => {
+  it('allows switching to dark theme and updates storage and classes', () => {
     render(
       <ThemeProvider>
         <TestConsumer />
       </ThemeProvider>,
     )
 
-    fireEvent.click(screen.getByText('Set Dark'))
+    act(() => {
+      screen.getByText('Set Dark').click()
+    })
+
     expect(screen.getByTestId('theme').textContent).toBe('dark')
     expect(screen.getByTestId('is-dark').textContent).toBe('true')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(document.documentElement.style.colorScheme).toBe('dark')
     expect(localStorage.getItem('theme')).toBe('dark')
+  })
 
-    fireEvent.click(screen.getByText('Set Light'))
+  it('allows switching back to light theme', () => {
+    localStorage.setItem('theme', 'dark')
+    render(
+      <ThemeProvider>
+        <TestConsumer />
+      </ThemeProvider>,
+    )
+
+    act(() => {
+      screen.getByText('Set Light').click()
+    })
+
     expect(screen.getByTestId('theme').textContent).toBe('light')
     expect(screen.getByTestId('is-dark').textContent).toBe('false')
     expect(document.documentElement.classList.contains('dark')).toBe(false)
@@ -62,28 +87,45 @@ describe('ThemeContext & ThemeToggle', () => {
     expect(localStorage.getItem('theme')).toBe('light')
   })
 
-  it('toggles theme when ThemeToggle button is clicked', () => {
+  it('stores system preference when switching to system theme', () => {
+    localStorage.setItem('theme', 'dark')
     render(
       <ThemeProvider>
         <TestConsumer />
       </ThemeProvider>,
     )
 
-    const toggleBtn = screen.getByRole('button', { name: /switch to dark mode|switch to light mode/i })
-    fireEvent.click(toggleBtn)
+    act(() => {
+      screen.getByText('Set System').click()
+    })
 
-    expect(document.documentElement.classList.contains('dark')).toBe(true)
-    expect(screen.getByRole('button', { name: /switch to light mode/i })).toBeInTheDocument()
+    expect(screen.getByTestId('theme').textContent).toBe('system')
+    expect(localStorage.getItem('theme')).toBe('system')
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: /switch to light mode/i }))
-    expect(document.documentElement.classList.contains('dark')).toBe(false)
-    expect(screen.getByRole('button', { name: /switch to dark mode/i })).toBeInTheDocument()
+  it('toggles theme back and forth', () => {
+    render(
+      <ThemeProvider>
+        <TestConsumer />
+      </ThemeProvider>,
+    )
+
+    act(() => {
+      screen.getByText('Toggle').click()
+    })
+    expect(screen.getByTestId('theme').textContent).toBe('dark')
+    expect(screen.getByTestId('is-dark').textContent).toBe('true')
+
+    act(() => {
+      screen.getByText('Toggle').click()
+    })
+    expect(screen.getByTestId('theme').textContent).toBe('light')
+    expect(screen.getByTestId('is-dark').textContent).toBe('false')
   })
 
   it('provides safe fallback defaults outside of ThemeProvider without crashing', () => {
     render(<TestConsumer />)
-    expect(screen.getByTestId('theme').textContent).toBe('system')
+    expect(screen.getByTestId('theme').textContent).toBe('light')
     expect(screen.getByTestId('is-dark').textContent).toBe('false')
   })
 })
-

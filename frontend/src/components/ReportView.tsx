@@ -1389,17 +1389,17 @@ export default function ReportView({
         </section>
       ) : (
         !readOnly && status?.cover_letter_available !== false && (
-          <section aria-labelledby="report-cover-letter-callout-heading" className="card mt-2 overflow-hidden border-rose-200/70 bg-gradient-to-br from-rose-50/60 via-white to-pink-50/40 p-6 sm:p-8 shadow-sm dark:border-rose-900/40 dark:from-rose-950/40 dark:via-slate-900 dark:to-pink-950/20">
+          <section aria-labelledby="report-cover-letter-callout-heading" className="card mt-2 overflow-hidden border-slate-200/80 bg-white p-6 sm:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
               <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 mb-2">
-                  <Sparkles className="h-3.5 w-3.5 text-[#ff2d95]" /> Next Step for your Application
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 mb-2">
+                  <Mail className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" /> Next step
                 </div>
                 <h2 id="report-cover-letter-callout-heading" className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">
                   Ready to apply for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                  Generate a job-tailored cover letter highlighting your matched strengths and directly addressing the key requirements identified in this report.
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  Draft a tailored cover letter using your matched strengths and this job description.
                 </p>
               </div>
               {user ? (
@@ -1407,10 +1407,10 @@ export default function ReportView({
                   to={coverLetterUrl}
                   state={coverLetterState}
                   onClick={() => setActiveAction('callout-cover')}
-                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-[#ff2d95] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 transition-[transform,background-color,box-shadow] duration-150 ease-out ${
+                  className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-[transform,background-color] duration-150 ease-out ${
                     activeAction === 'callout-cover'
-                      ? 'bg-pink-700 shadow-inner'
-                      : 'hover:bg-pink-600 hover:shadow-xl hover:shadow-pink-500/35 active:scale-[0.98]'
+                      ? 'bg-brand-800'
+                      : 'hover:bg-brand-700 active:scale-[0.98]'
                   }`}
                 >
                   {activeAction === 'callout-cover' ? (
@@ -1427,17 +1427,17 @@ export default function ReportView({
                     setActiveAction('callout-signin')
                     signIn(location.pathname + location.search)
                   }}
-                  className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-[#ff2d95] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 transition-[transform,background-color,box-shadow] duration-150 ease-out ${
+                  className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-[transform,background-color] duration-150 ease-out ${
                     activeAction === 'callout-signin'
-                      ? 'bg-pink-700 shadow-inner'
-                      : 'hover:bg-pink-600 hover:shadow-xl hover:shadow-pink-500/35 active:scale-[0.98]'
+                      ? 'bg-brand-800'
+                      : 'hover:bg-brand-700 active:scale-[0.98]'
                   }`}
                 >
                   {activeAction === 'callout-signin' ? (
                     <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
                   ) : (
                     <>
-                      <Lock className="h-4 w-4 text-pink-200" aria-hidden="true" />
+                      <Lock className="h-4 w-4 text-brand-100" aria-hidden="true" />
                       <Mail className="h-4 w-4" aria-hidden="true" />
                     </>
                   )}

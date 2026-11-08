@@ -295,6 +295,18 @@ export default function AnalyzeForm() {
         <div role="alert" className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 px-4 py-3 text-sm leading-6 text-rose-700 dark:text-rose-400">
           <p className="font-medium">{error}</p>
           <p className="mt-1 leading-6">Your resume selection and job description are still here. Review them or try the analysis again.</p>
+          {jdMode === 'url' && (
+            <button
+              type="button"
+              onClick={() => {
+                changeJdMode('text')
+                window.setTimeout(() => jdTextRef.current?.focus(), 0)
+              }}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950"
+            >
+              Switch to Paste text
+            </button>
+          )}
         </div>
       )}
 

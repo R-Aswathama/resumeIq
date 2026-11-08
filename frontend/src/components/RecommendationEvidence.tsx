@@ -141,6 +141,51 @@ export function isMeaningfulRequirement(
   return Boolean(item.topic.trim())
 }
 
+export function deduplicateRequirements(
+  requirements: RequirementEvidenceReport['requirements'],
+): RequirementEvidenceReport['requirements'] {
+  const map = new Map<string, RequirementEvidenceReport['requirements'][number]>()
+
+  for (const item of requirements) {
+    const key = item.topic.trim().toLowerCase()
+    const existing = map.get(key)
+    if (!existing) {
+      map.set(key, item)
+      continue
+    }
+
+    const importanceRank: Record<string, number> = { required: 3, preferred: 2, unspecified: 1 }
+    const bestImportance =
+      (importanceRank[item.importance] ?? 0) > (importanceRank[existing.importance] ?? 0)
+        ? item.importance
+        : existing.importance
+
+    const statusRank: Record<string, number> = { potential_support: 3, needs_clarification: 2, not_found: 1 }
+    const bestStatus =
+      (statusRank[item.match_status] ?? 0) > (statusRank[existing.match_status] ?? 0)
+        ? item.match_status
+        : existing.match_status
+
+    const existingPassageIds = new Set(existing.resume_evidence.map((p) => p.passage_id))
+    const mergedEvidence = [...existing.resume_evidence]
+    for (const passage of item.resume_evidence) {
+      if (!existingPassageIds.has(passage.passage_id)) {
+        existingPassageIds.add(passage.passage_id)
+        mergedEvidence.push(passage)
+      }
+    }
+
+    map.set(key, {
+      ...existing,
+      importance: bestImportance,
+      match_status: bestStatus,
+      resume_evidence: mergedEvidence,
+    })
+  }
+
+  return Array.from(map.values())
+}
+
 export function RequirementEvidenceView({
   mapping,
   onlySupported = false,
@@ -150,7 +195,7 @@ export function RequirementEvidenceView({
 }) {
   const [filter, setFilter] = useState<'all' | 'not_found' | 'potential_support' | 'needs_clarification'>('all')
 
-  const validRequirements = mapping.requirements.filter(isMeaningfulRequirement)
+  const validRequirements = deduplicateRequirements(mapping.requirements.filter(isMeaningfulRequirement))
   const baseRequirements = onlySupported
     ? validRequirements.filter((item) => item.match_status === 'potential_support')
     : validRequirements

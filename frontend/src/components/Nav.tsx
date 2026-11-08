@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import ThemeToggle from './ThemeToggle'
 import CareerVaultModal from './ResumeEditor/CareerVaultModal'
 import BrandLogo from './BrandLogo'
+import ThemeToggle from './ThemeToggle'
 
 export default function Nav() {
   const { user, status, loading, logout } = useAuth()
@@ -87,7 +87,7 @@ export default function Nav() {
             </Link>
           )}
 
-          <div className="ml-1 flex items-center gap-1">
+          <div className="ml-1 flex items-center">
             <ThemeToggle />
           </div>
 

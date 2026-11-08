@@ -79,6 +79,7 @@ function AppLayout() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/reports" element={<Navigate to="/dashboard?view=reports" replace />} />
               <Route path="/account" element={<AccountPage />} />
+              <Route path="/settings" element={<AccountPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/review" element={<TransientReviewPage />} />
               <Route path="/report/:id" element={<ReportPage />} />

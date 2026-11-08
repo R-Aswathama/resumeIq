@@ -207,6 +207,92 @@ describe('Job requirement evidence map', () => {
     const chevron = summary.querySelector('svg')
     expect(chevron).toBeInTheDocument()
   })
+
+  it('filters out redundant duplicate requirements by merging same-topic items', () => {
+    const duplicateMapping: RequirementEvidenceReport = {
+      ...mapping,
+      requirements: [
+        {
+          id: 'req-dist-1',
+          topic: 'Distributed Systems',
+          importance: 'required',
+          requirement: {
+            ...job,
+            passage_id: 'job-dist-1',
+            text: 'Experience building distributed systems.',
+          },
+          resume_evidence: [],
+          match_status: 'potential_support',
+        },
+        {
+          id: 'req-obs-1',
+          topic: 'Observability',
+          importance: 'unspecified',
+          requirement: {
+            ...job,
+            passage_id: 'job-obs-1',
+            text: 'Experience with observability systems.',
+          },
+          resume_evidence: [
+            {
+              passage_id: 'res-obs-1',
+              source: 'resume',
+              locator: 'Experience / SRE',
+              text: 'Set up Grafana dashboards.',
+              document_version: 'v1',
+              start: 0,
+              end: 20,
+              line_start: 1,
+              line_end: 2,
+            },
+          ],
+          match_status: 'potential_support',
+        },
+        {
+          id: 'req-obs-2',
+          topic: 'Observability',
+          importance: 'required',
+          requirement: {
+            ...job,
+            passage_id: 'job-obs-2',
+            text: 'Role requires deep observability tooling knowledge.',
+          },
+          resume_evidence: [
+            {
+              passage_id: 'res-obs-2',
+              source: 'resume',
+              locator: 'Experience / Platform',
+              text: 'Managed Prometheus alerting.',
+              document_version: 'v1',
+              start: 21,
+              end: 45,
+              line_start: 3,
+              line_end: 4,
+            },
+          ],
+          match_status: 'potential_support',
+        },
+      ],
+    }
+
+    render(<RequirementEvidenceView mapping={duplicateMapping} />)
+
+    // Should only render 1 "Observability" item and 1 "Distributed Systems" item
+    expect(screen.getAllByText('Observability')).toHaveLength(1)
+    expect(screen.getAllByText('Distributed Systems')).toHaveLength(1)
+
+    // Filter count should show 2, not 3
+    expect(screen.getByRole('button', { name: /All \(2\)/i })).toBeInTheDocument()
+
+    // Importance should be promoted to "Required"
+    expect(screen.getAllByText('Required')).toHaveLength(2)
+
+    // Expand details and check both resume evidence citations are included for Observability
+    const detailsButtons = screen.getAllByTitle('Click to toggle details')
+    fireEvent.click(detailsButtons[1])
+    expect(screen.getByText('Set up Grafana dashboards.')).toBeVisible()
+    expect(screen.getByText('Managed Prometheus alerting.')).toBeVisible()
+  })
 })
 
 

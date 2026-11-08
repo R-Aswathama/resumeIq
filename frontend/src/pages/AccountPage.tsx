@@ -1,15 +1,53 @@
 import { useState } from 'react'
-import { ArrowRight, BarChart3, FileText, Loader2, MessageSquareText, ShieldCheck, Trash2, UserRound } from 'lucide-react'
+import { ArrowRight, BarChart3, FileText, Loader2, MessageSquareText, Monitor, Moon, ShieldCheck, Sun, Trash2, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { requestFeedback } from '../components/FeedbackWidget'
+import { useTheme } from '../theme/ThemeContext'
 
 export default function AccountPage() {
   const { user, status, loading, signIn, deleteAccount } = useAuth()
+  const { theme, setTheme } = useTheme()
   const navigate = useNavigate()
   const [confirmed, setConfirmed] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const appearanceCard = (
+    <section className="mt-7 card p-5 sm:p-6" aria-labelledby="appearance-settings-title">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 id="appearance-settings-title" className="text-base font-bold text-slate-900 dark:text-white">Appearance</h2>
+          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">Light theme is the default. Choose how TryResumeIQ looks on this device.</p>
+        </div>
+        <div role="group" aria-label="Theme preference" className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-900">
+          {([
+            { key: 'light', label: 'Light', Icon: Sun },
+            { key: 'dark', label: 'Dark', Icon: Moon },
+            { key: 'system', label: 'System', Icon: Monitor },
+          ] as const).map(({ key, label, Icon }) => {
+            const active = theme === key
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setTheme(key)}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </section>
+  )
 
   if (loading) {
     return <div className="grid place-items-center py-24 text-slate-500">Checking your account…</div>
@@ -18,9 +56,10 @@ export default function AccountPage() {
   if (!user) {
     return (
       <section className="mx-auto max-w-lg py-12 text-center">
-        <h1 className="text-2xl font-semibold text-slate-900">Account settings</h1>
-        <p className="mt-3 text-slate-600">Sign in to manage your private TryResumeIQ data.</p>
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Account settings</h1>
+        <p className="mt-3 text-slate-600 dark:text-slate-400">Sign in to manage your private TryResumeIQ data.</p>
         <button type="button" className="btn-primary mt-7" onClick={() => signIn('/account')}>Sign in</button>
+        <div className="mt-8 text-left">{appearanceCard}</div>
       </section>
     )
   }
@@ -60,6 +99,8 @@ export default function AccountPage() {
           </div>
         </div>
       </section>
+
+      {appearanceCard}
 
       <section className="mt-8" aria-labelledby="workspace-links-title">
         <h2 id="workspace-links-title" className="text-lg font-semibold text-slate-900 dark:text-white">Your private workspace</h2>

@@ -1285,6 +1285,33 @@ export default function ResumeEditorPage() {
           <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'}`}>
             {saveMessage}
           </p>
+          {guidance && (() => {
+            const baseAtsScore = guidance.ats_score ?? guidance.overall_match
+            const acceptedCount = decisions.filter((d) => d.state === 'applied' || d.state === 'edited').length
+            const currentAtsScore = baseAtsScore != null ? Math.min(98, baseAtsScore + acceptedCount * 5) : null
+            const scoreClimbed = Boolean(currentAtsScore && baseAtsScore && currentAtsScore > baseAtsScore)
+            return (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold transition-all ${
+                  scoreClimbed
+                    ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shadow-xs'
+                    : 'border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300'
+                }`}
+                title={
+                  scoreClimbed
+                    ? `Base ATS score ${baseAtsScore}% climbed to ${currentAtsScore}% (${acceptedCount} improvements applied)`
+                    : 'Job-fit ATS match score'
+                }
+              >
+                <Target className={`h-3 w-3 ${scoreClimbed ? 'text-emerald-600 dark:text-emerald-400' : 'text-brand-600 dark:text-brand-400'}`} aria-hidden="true" />
+                <span>
+                  {scoreClimbed
+                    ? `ATS fit: ${baseAtsScore}% → ${currentAtsScore}% (+${currentAtsScore! - baseAtsScore!}%)`
+                    : `ATS fit: ${baseAtsScore}%`}
+                </span>
+              </span>
+            )
+          })()}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -2009,131 +2036,99 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
   }
 
   return (
-    <div className="relative flex-1 flex flex-col justify-center overflow-hidden -mx-4 sm:-mx-6 px-4 sm:px-6">
-      {/* Premium Background Elements */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-[-1]">
-        <div className="absolute top-[-10%] left-[-10%] h-[500px] w-[500px] rounded-full bg-brand-400/15 blur-[120px] dark:bg-brand-500/10" />
-        <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-[#ff2d95]/10 blur-[140px] dark:bg-[#ff2d95]/10" />
-      </div>
-
-      <section className="relative z-10 mx-auto w-full max-w-6xl py-4">
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        >
+    <div className="flex-1 flex flex-col justify-center py-4">
+      <section className="mx-auto w-full max-w-5xl">
+        <div>
           <Link to="/resume-editor" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800 transition-colors dark:text-brand-400 dark:hover:text-brand-300">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My resumes
           </Link>
-        </motion.div>
+        </div>
 
-        <motion.header 
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-2 mb-6"
-        >
-          <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-1.5 dark:text-brand-400">TRY WITHOUT AN ACCOUNT</div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">Build and download a resume</h1>
-          <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
+        <header className="mt-2 mb-6">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Build and download a resume</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             Import what you already have or begin with a guided blank resume, then download the finished PDF for free.
             Sign in only if you want to save it, tailor it to a job, or generate a cover letter.
           </p>
-        </motion.header>
+        </header>
 
-        <motion.div 
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="grid gap-5 sm:grid-cols-3" role="group" aria-label="Resume starting method"
-        >
+        <div className="grid gap-4 sm:grid-cols-3" role="group" aria-label="Resume starting method">
           <button
             type="button"
             aria-pressed={method === 'vault'}
             onClick={() => { setMethod('vault'); setStartError(null) }}
-            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl active:scale-[0.98] ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+            className={`group min-h-32 rounded-2xl border p-5 text-left transition-colors shadow-xs ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 dark:border-brand-500 dark:bg-brand-950/40' : 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}
           >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'vault' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
+            <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'vault' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
               <Sparkles className="h-5 w-5" aria-hidden="true" />
             </div>
-            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Generate from Career Vault</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">Synthesize a tailored resume directly from your career notes and a job link.</span>
+            <span className="mt-4 block text-base font-bold text-slate-900 dark:text-white">Generate from Career Vault</span>
+            <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Synthesize a tailored resume directly from your career notes and a job link.</span>
           </button>
 
           <button
             type="button"
             aria-pressed={method === 'upload'}
             onClick={() => { setMethod('upload'); setStartError(null) }}
-            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl active:scale-[0.98] ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+            className={`group min-h-32 rounded-2xl border p-5 text-left transition-colors shadow-xs ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 dark:border-brand-500 dark:bg-brand-950/40' : 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}
           >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'upload' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
+            <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'upload' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
               <Upload className="h-5 w-5" aria-hidden="true" />
             </div>
-            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Use an existing resume</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">Upload a file, then review and update the information before downloading.</span>
+            <span className="mt-4 block text-base font-bold text-slate-900 dark:text-white">Use an existing resume</span>
+            <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Upload a file, then review and update the information before downloading.</span>
           </button>
 
           <button
             type="button"
             aria-pressed={method === 'scratch'}
             onClick={() => { setMethod('scratch'); setStartError(null) }}
-            className={`group relative min-h-32 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out backdrop-blur-xl shadow-sm hover:-translate-y-1 hover:shadow-xl active:scale-[0.98] ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 shadow-brand-500/20 dark:border-brand-500 dark:bg-brand-950/40' : 'border-white/60 bg-white/60 hover:border-brand-300 hover:bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/80'}`}
+            className={`group min-h-32 rounded-2xl border p-5 text-left transition-colors shadow-xs ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 dark:border-brand-500 dark:bg-brand-950/40' : 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}
           >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-300 ${method === 'scratch' ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-800 dark:text-brand-400'}`}>
+            <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'scratch' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
               <FileText className="h-5 w-5" aria-hidden="true" />
             </div>
-            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Start from scratch</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">Enter your details and experience one section at a time.</span>
+            <span className="mt-4 block text-base font-bold text-slate-900 dark:text-white">Start from scratch</span>
+            <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Enter your details and experience one section at a time.</span>
           </button>
-        </motion.div>
+        </div>
 
         {method === 'vault' && (
-          <motion.div 
-            initial={{ opacity: 0, height: 0, scale: 0.95 }}
-            animate={{ opacity: 1, height: 'auto', scale: 1 }}
-            transition={{ duration: 0.4 }}
-            className="mt-4 overflow-hidden rounded-3xl border border-white/60 dark:border-slate-800 bg-white/60 dark:bg-slate-900/80 p-5 sm:p-6 backdrop-blur-xl shadow-lg shadow-slate-200/50 dark:shadow-none" 
-          >
+          <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs">
             <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400 text-xs font-bold uppercase tracking-wider mb-2">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               <span>Career Vault Synthesis</span>
             </div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Sign in to generate with Career Vault</h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Sign in to generate with Career Vault</h2>
+            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">
               Career Vault securely stores your master career accomplishments and generates 1-click tailored resumes for any job link. Sign in to your account to access your Career Vault.
             </p>
-            <div className="mt-5 flex flex-wrap items-center gap-3">
+            <div className="mt-4 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => signIn('/resume-editor/new')}
-                className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2"
+                className="journey-btn-primary"
               >
-                <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)] pointer-events-none">
-                  <div className="relative h-full w-8 bg-white/25" />
-                </div>
-                <Sparkles className="relative z-10 h-4 w-4" aria-hidden="true" />
-                <span className="relative z-10">Sign in to access Career Vault</span>
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span>Sign in to access Career Vault</span>
               </button>
             </div>
-          </motion.div>
+          </div>
         )}
 
         {method === 'upload' && (
-          <motion.form 
-            initial={{ opacity: 0, height: 0, scale: 0.95 }}
-            animate={{ opacity: 1, height: 'auto', scale: 1 }}
-            transition={{ duration: 0.4 }}
-            className="mt-4 overflow-hidden rounded-3xl border border-white/60 dark:border-slate-800 bg-white/60 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-lg shadow-slate-200/50 dark:shadow-none" 
+          <form 
+            className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs" 
             onSubmit={(event) => { event.preventDefault(); void startFromUpload() }}
           >
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Upload your current resume</h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">We will use the file to prefill your resume. Review each field, especially if the original uses columns, tables, or unusual formatting.</p>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Upload your current resume</h2>
+            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">We will use the file to prefill your resume. Review each field, especially if the original uses columns, tables, or unusual formatting.</p>
             <label className="mt-4 block">
-              <span className="mb-1.5 block text-[13px] font-semibold text-slate-700 dark:text-slate-200">Resume file</span>
+              <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">Resume file</span>
               <input
                 type="file"
                 accept={RESUME_FILE_ACCEPT}
-                className="block w-full text-sm text-slate-500 dark:text-slate-400 file:mr-4 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100 dark:file:bg-brand-950/60 dark:file:text-brand-300 dark:hover:file:bg-brand-900/60 transition-colors file:cursor-pointer cursor-pointer border-2 border-dashed border-slate-300 dark:border-slate-700 p-4 rounded-2xl bg-white/50 dark:bg-slate-800/50 hover:bg-slate-50/50 dark:hover:bg-slate-800/80 hover:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
+                className="block w-full text-sm text-slate-500 dark:text-slate-400 file:mr-4 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100 dark:file:bg-brand-950/60 dark:file:text-brand-300 dark:hover:file:bg-brand-900/60 transition-colors file:cursor-pointer cursor-pointer border border-slate-200 dark:border-slate-700 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50"
                 aria-describedby="guest-resume-import-help"
                 onChange={(event) => selectFile(event.target.files?.[0] ?? null)}
               />
@@ -2144,49 +2139,31 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
               type="submit"
               disabled={!sourceFile || working}
               aria-busy={working}
-              className={`group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 mt-4 ${
-                working
-                  ? 'cursor-wait opacity-90'
-                  : !sourceFile
-                  ? 'cursor-not-allowed opacity-50'
-                  : 'hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 active:scale-[0.98]'
-              }`}
+              className="journey-btn-primary mt-4"
             >
               {working ? (
                 <>
-                  <span className="absolute inset-0 bg-white/20 animate-pulse pointer-events-none" aria-hidden="true" />
-                  <span className="absolute bottom-0 left-0 h-1 w-full bg-black/10 dark:bg-white/10 overflow-hidden" aria-hidden="true">
-                    <span className="block h-full w-full bg-white/90 animate-pulse" />
-                  </span>
-                  <LoaderCircle className="relative z-10 h-4 w-4 animate-spin" />
-                  <span className="relative z-10">Importing resume...</span>
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                  <span>Importing resume...</span>
                 </>
               ) : (
-                <>
-                  <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)] pointer-events-none">
-                    <div className="relative h-full w-8 bg-white/25" />
-                  </div>
-                  <span className="relative z-10">Import and continue</span>
-                </>
+                <span>Import and continue</span>
               )}
             </button>
-          </motion.form>
+          </form>
         )}
 
         {method === 'scratch' && (
-          <motion.form 
-            initial={{ opacity: 0, height: 0, scale: 0.95 }}
-            animate={{ opacity: 1, height: 'auto', scale: 1 }}
-            transition={{ duration: 0.4 }}
-            className="mt-4 overflow-hidden rounded-3xl border border-white/60 dark:border-slate-800 bg-white/60 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-lg shadow-slate-200/50 dark:shadow-none" 
+          <form 
+            className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs" 
             onSubmit={(event) => { event.preventDefault(); void startFromScratch() }}
           >
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Start with your name</h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">Use the name you want employers to see. You will add the rest one section at a time.</p>
-            <label className="mt-4 block max-w-lg">
-              <span className="mb-1.5 block text-[13px] font-semibold text-slate-700 dark:text-slate-200">Full name</span>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Start with your name</h2>
+            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">Use the name you want employers to see. You will add the rest one section at a time.</p>
+            <label className="mt-4 block max-w-md">
+              <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">Full name</span>
               <input
-                className="w-full rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-800 px-4 py-2.5 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-4 focus:ring-brand-500/10 transition-all duration-300"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                 value={fullName}
                 maxLength={200}
                 autoComplete="name"
@@ -2200,33 +2177,18 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
               type="submit"
               disabled={!fullName.trim() || working}
               aria-busy={working}
-              className={`group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 mt-4 ${
-                working
-                  ? 'cursor-wait opacity-90'
-                  : !fullName.trim()
-                  ? 'cursor-not-allowed opacity-50'
-                  : 'hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 active:scale-[0.98]'
-              }`}
+              className="journey-btn-primary mt-4"
             >
               {working ? (
                 <>
-                  <span className="absolute inset-0 bg-white/20 animate-pulse pointer-events-none" aria-hidden="true" />
-                  <span className="absolute bottom-0 left-0 h-1 w-full bg-black/10 dark:bg-white/10 overflow-hidden" aria-hidden="true">
-                    <span className="block h-full w-full bg-white/90 animate-pulse" />
-                  </span>
-                  <LoaderCircle className="relative z-10 h-4 w-4 animate-spin" />
-                  <span className="relative z-10">Creating resume...</span>
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                  <span>Creating resume...</span>
                 </>
               ) : (
-                <>
-                  <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)] pointer-events-none">
-                    <div className="relative h-full w-8 bg-white/25" />
-                  </div>
-                  <span className="relative z-10">Create resume and continue</span>
-                </>
+                <span>Create resume and continue</span>
               )}
             </button>
-          </motion.form>
+          </form>
         )}
       </section>
     </div>

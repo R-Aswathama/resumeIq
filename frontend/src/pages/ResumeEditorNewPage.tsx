@@ -210,14 +210,8 @@ export default function ResumeEditorNewPage() {
   }
 
   return (
-    <div className="relative flex-1 flex flex-col justify-center overflow-hidden -mx-4 sm:-mx-6 px-4 sm:px-6">
-      {/* Background Glow */}
-      <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
-        <div className="absolute top-[-10%] left-[-10%] h-[500px] w-[500px] rounded-full bg-brand-400/15 blur-[120px] dark:bg-brand-500/10" />
-        <div className="absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-[#ff2d95]/10 blur-[140px] dark:bg-[#ff2d95]/10" />
-      </div>
-
-      <section className="relative z-10 mx-auto w-full max-w-5xl py-4">
+    <div className="flex-1 flex flex-col justify-center py-4">
+      <section className="mx-auto w-full max-w-5xl">
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
@@ -494,7 +488,7 @@ export default function ResumeEditorNewPage() {
                   <div
                     role="progressbar"
                     aria-label="Resume synthesis progress"
-                    className="h-full bg-gradient-to-r from-brand-600 via-sky-400 to-[#ff2d95] animate-pulse transition-all duration-500 ease-out"
+                    className="h-full bg-brand-600 dark:bg-brand-500 transition-all duration-500 ease-out"
                     style={{
                       width: synthesisStage.includes('requirements')
                         ? '25%'
