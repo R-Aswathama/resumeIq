@@ -68,8 +68,13 @@ _LOGIN_OR_GATE_BODY_MARKERS = (
 )
 
 
-def _detect_login_or_bot_wall(soup: BeautifulSoup) -> bool:
+def _detect_login_or_bot_wall(soup: BeautifulSoup, url: str | None = None) -> bool:
     """Return True when an HTML page without JobPosting JSON-LD is a login wall or bot gate."""
+    if url:
+        parsed_path = urlparse(url).path.casefold()
+        if any(seg in parsed_path for seg in ("/login", "/signin", "/authwall", "/checkpoint", "/uas/login")):
+            return True
+
     for input_tag in soup.find_all("input"):
         input_type = str(input_tag.get("type") or "").strip().casefold()
         if input_type == "password":
@@ -168,7 +173,7 @@ def parse_job_url(url: str) -> ParsedJobDetails:
             company=jl_company or html_company,
             source_url=url,
         )
-    if _detect_login_or_bot_wall(soup):
+    if _detect_login_or_bot_wall(soup, url):
         raise JobDescriptionError(
             "This job page requires a login or blocks automated access. Paste the job description text instead."
         )

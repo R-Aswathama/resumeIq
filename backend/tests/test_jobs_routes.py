@@ -139,6 +139,19 @@ def test_parse_job_url_rejects_bot_challenge_gate(monkeypatch):
     assert "requires a login or blocks automated access" in resp.json()["detail"]
 
 
+def test_parse_job_url_rejects_login_path_url(monkeypatch):
+    html = b"""
+    <html><body><main>
+      <p>Welcome to our applicant portal.</p>
+    </main></body></html>
+    """
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: html)
+
+    resp = client.post("/api/jobs/parse-url", json={"url": "https://careers.example.com/authwall/view"})
+    assert resp.status_code == 400
+    assert "requires a login or blocks automated access" in resp.json()["detail"]
+
+
 def test_get_jd_text_backward_compatibility(monkeypatch):
     html = b"""
     <html><body><main>
