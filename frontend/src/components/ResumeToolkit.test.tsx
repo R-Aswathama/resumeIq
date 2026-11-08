@@ -166,7 +166,7 @@ describe('Winding feature path', () => {
     ])
     expect(screen.getByText('Start anywhere. Choose the tool you need.')).toBeInTheDocument()
     expect(screen.getByText(/not a required sequence/)).toBeInTheDocument()
-    expect(screen.getByText(/skills and project gaps, a learning roadmap, and interview and referral-readiness guidance/)).toBeInTheDocument()
+    expect(screen.getByText(/skills and project gaps, concrete bullet rewrites, and interview and referral-readiness guidance/)).toBeInTheDocument()
   })
 
   it('uses decorative connected segments rather than fake progress or hidden features', () => {

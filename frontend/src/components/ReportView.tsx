@@ -8,7 +8,7 @@ import { getAnalysisJdContext } from '../analysisJdStorage'
 import type { AnalysisResponse, AnalysisResult, BulletImprovement, EvaluatedSuggestion, InterviewPrep, InterviewQuestion, ReportShareLink, ResumeAddition, StructuredResume } from '../types'
 import { applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
 import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
-import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
+import { CompanyRadar, ScoreRadar, SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
 import AtsScoreGuide from './AtsScoreGuide'
 import { getNextImprovements, getSourceEvidence, isBogusEvaluatedSuggestion } from './reportSuggestions'
@@ -207,11 +207,8 @@ export function resolveImprovementTarget(
     }
   }
 
-  // 2. Missing skill -> 'fit-and-gaps' (Missing skills section) or 'improve-resume' (Roadmap)
+  // 2. Missing skill -> 'fit-and-gaps' (Missing skills section)
   if (suggestion.category === 'missing_skill') {
-    if (suggestion.id.startsWith('roadmap') && availableSections.has('improve-resume') && result.roadmap.length > 0) {
-      return { section: 'improve-resume', targetId: 'report-section-roadmap' }
-    }
     if (availableSections.has('fit-and-gaps')) {
       const skillText = suggestion.text.toLowerCase()
       const skillIdx = result.missing_skills.findIndex((s) => skillText.includes(s.toLowerCase()))
@@ -586,16 +583,12 @@ export default function ReportView({
 
   const riskTone = RISK_TONE[result.interview_risk.toLowerCase()] ?? 'amber'
   const referralTone = result.referral_ready ? 'emerald' : 'amber'
-  const projected = Math.min(
-    99,
-    result.overall_match + result.roadmap.reduce((sum, item) => sum + item.match_gain, 0),
-  )
   const hasResumeImprovements =
     !isSharedView &&
     ((result.resume_additions?.length ?? 0) > 0 ||
       result.bullet_improvements.length > 0 ||
       result.missing_projects.length > 0)
-  const hasImprovementPlan = !isSharedView && (result.roadmap.length > 0 || hasResumeImprovements)
+  const hasImprovementPlan = !isSharedView && hasResumeImprovements
   const hasInterviewPrep = !isSharedView && (Boolean(result.interview_prep) || result.interview_questions.length > 0)
   const hasQualitySuggestions = !isSharedView && (result.evaluated_suggestions?.length ?? 0) > 0
   const improvementDetails = hasQualitySuggestions
@@ -1179,46 +1172,6 @@ export default function ReportView({
 
         {activeSection === 'improve-resume' && hasImprovementPlan && (
           <div id="report-panel-improve-resume" role="tabpanel" aria-labelledby="report-tab-improve-resume" className="grid gap-6 animate-in fade-in duration-150">
-            {result.roadmap.length > 0 && (
-              <div id="report-section-roadmap" tabIndex={-1} className="journey-focus-target scroll-mt-28">
-                <Section
-                  title="Learning roadmap"
-                  subtitle="Close these gaps to raise your match"
-                  right={
-                    <div className="text-right">
-                      <div className="text-xs text-slate-500 dark:text-slate-400">Projected match</div>
-                      <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{projected}%</div>
-                    </div>
-                  }
-                >
-                  <div className="mb-4">
-                    <MatchClimb current={result.overall_match} roadmap={result.roadmap} projected={projected} />
-                  </div>
-                  <div className="grid gap-3">
-                    {result.roadmap.map((item) => (
-                      <div key={item.skill} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium text-slate-900 dark:text-slate-100">{item.skill}</span>
-                            <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">+{item.match_gain}%</span>
-                          </div>
-                          <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                            {item.resource_url ? (
-                              <a href={item.resource_url} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline dark:text-brand-400">{item.resource}</a>
-                            ) : (
-                              item.resource
-                            )}
-                            {item.provider ? ` · ${item.provider}` : ''}
-                          </div>
-                        </div>
-                        <span className="whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">~{item.hours}h</span>
-                      </div>
-                    ))}
-                  </div>
-                </Section>
-              </div>
-            )}
-
             {result.resume_additions && result.resume_additions.length > 0 && (
               <div id="report-section-resume-additions" tabIndex={-1} className="journey-focus-target scroll-mt-28">
                 <Section title="What to add to your resume" subtitle="Concrete, job-specific additions to raise your fit">
