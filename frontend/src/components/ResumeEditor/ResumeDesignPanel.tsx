@@ -92,29 +92,16 @@ export default function ResumeDesignPanel({
               aria-labelledby="resume-design-dialog-title"
               className="animate-modal-in max-h-[85vh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl border border-border-theme bg-surface p-4 sm:p-5 shadow-2xl"
             >
-              <div className="flex items-start justify-between gap-4 border-b border-border-theme pb-3">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border-theme pb-3">
                 <div>
                   <h2 id="resume-design-dialog-title" className="text-lg font-bold text-content-primary">
                     Resume design & templates
                   </h2>
                   <p className="mt-0.5 text-xs text-content-muted">
-                    {summary} · Changes update the preview in real-time.
+                    {summary} · <span className="journey-copy">Changes update the preview. Save to account to keep them.</span>
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={closeSettings}
-                  aria-label="Close dialog"
-                  title="Close dialog"
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-border-theme bg-surface-subtle text-lg text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.93]"
-                >
-                  ×
-                </button>
-              </div>
-
-              <div className="pt-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-theme">
-                  <p className="journey-copy text-xs">Changes update the preview. Save to account to keep them.</p>
+                <div className="flex items-center gap-2">
                   {onUndo && (
                     <button
                       type="button"
@@ -127,28 +114,36 @@ export default function ResumeDesignPanel({
                       Undo design change
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={closeSettings}
+                    aria-label="Close dialog"
+                    title="Close dialog"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-border-theme bg-surface-subtle text-lg text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.93]"
+                  >
+                    ×
+                  </button>
                 </div>
+              </div>
 
-                <div className="grid gap-6 md:grid-cols-[1.3fr_1fr] items-start pt-3">
-                  <div>
-                    <ResumeTemplateGallery
+              <div className="space-y-4 pt-3">
+                <ResumeTemplateGallery
+                  embedded
+                  selected={presentation.template_id}
+                  onSelect={onSelectLayout}
+                />
+
+                {stylePanelEnabled && (
+                  <div className="border-t border-border-theme pt-4">
+                    <ResumeStylePanel
                       embedded
-                      selected={presentation.template_id}
-                      onSelect={onSelectLayout}
+                      presentation={presentation}
+                      onChange={onChange}
                     />
                   </div>
-                  <div>
-                    {stylePanelEnabled && (
-                      <ResumeStylePanel
-                        embedded
-                        presentation={presentation}
-                        onChange={onChange}
-                      />
-                    )}
-                  </div>
-                </div>
+                )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-3 mt-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-3">
                   <p className="journey-copy text-xs">Closing this panel does not save or discard changes.</p>
                   <button
                     type="button"
