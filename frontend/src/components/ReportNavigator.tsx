@@ -60,30 +60,14 @@ const SECTION_GUIDE: Record<string, SectionGuideMeta> = {
   },
   'improve-resume': {
     summary:
-      'Your step-by-step action plan with ready-to-use bullet rewrites, exact keywords to add, and project ideas.',
+      'Your action plan with ready-to-use bullet rewrites and exact keywords to add to your resume.',
     whatItShows: [
-      'What to add to your resume: Specific keywords, metrics, or links to add to your Summary, Skills, Experience, or Projects sections.',
+      'What to add to your resume: Specific keywords, metrics, or links to add to your Summary, Skills, or Experience sections.',
       'Bullet rewrites: Weak or unquantified resume bullets rewritten into stronger, impact-driven statements.',
-      'Projects that would strengthen your profile: Practical project ideas to prove missing skills.',
     ],
     howToRead: [
       'In What to add to your resume, look at the section tag (such as Skills or Experience) and add the "+" item only if it is true for your background.',
       'In Bullet rewrites, compare the Original box (crossed out) with the Suggested rewrite box (→). Click "Apply to Resume" to insert that rewrite directly into your resume editor.',
-    ],
-  },
-  'interview-prep': {
-    summary:
-      'Tailored preparation for this specific role and company, including what the team cares about, priority study topics, and practice questions.',
-    whatItShows: [
-      'About the company & role: Plain-English summary of what the company builds, its engineering culture, and what this role focuses on day to day.',
-      'What to focus on most: The 5 to 8 most important study topics for this job, ranked by priority (High, Medium, Low).',
-      'Your practice plan & Company talking points: Ordered prep steps and key facts to mention in recruiter and hiring manager calls.',
-      'Interview questions from your resume: Custom Coding, System Design, Behavioral, and Project Deep-Dive questions.',
-    ],
-    howToRead: [
-      'Read "About the company" and "About the role" first to tailor your "Tell me about yourself" intro.',
-      'In "What to focus on most", start with cards marked High priority and complete the "▸ Practice" drill on each card.',
-      'Click "Interview questions from your resume" at the bottom to expand questions by category. Use the "Based on" note and lightbulb hint under each question to structure your answer.',
     ],
   },
 }

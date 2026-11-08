@@ -178,7 +178,7 @@ describe('ReportView tabs', () => {
 
     expect(screen.getByText('Overall match')).toBeInTheDocument()
     expect(screen.queryByRole('note', { name: 'Recommendation verification status' })).not.toBeInTheDocument()
-    expect(screen.getByText('Interview readiness')).toBeInTheDocument()
+    expect(screen.queryByText('Interview readiness')).not.toBeInTheDocument()
     expect(screen.getByText('ATS alignment')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'How this score works' }))
@@ -224,7 +224,7 @@ describe('ReportView tabs', () => {
     expect(screen.getByRole('heading', { name: 'What to add to your resume' })).toBeInTheDocument()
   })
 
-  it('keeps referral guidance, learning resources, and interview preparation reachable', () => {
+  it('focuses on actionable resume changes and omits out-of-scope guidance', () => {
     const completeReport: AnalysisResponse = {
       ...report,
       result: {
@@ -240,18 +240,18 @@ describe('ReportView tabs', () => {
     }
     render(<MemoryRouter><ReportView report={completeReport} readOnly /></MemoryRouter>)
 
-    expect(screen.getByText('Not referral-ready yet')).toBeInTheDocument()
-    expect(screen.getByText(/Close the remaining role gaps/)).toBeInTheDocument()
+    expect(screen.queryByText('Not referral-ready yet')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Close the remaining role gaps/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Interview prep/i })).not.toBeInTheDocument()
+
     fireEvent.click(screen.getByRole('tab', { name: 'Improve resume' }))
     expect(screen.queryByRole('heading', { name: 'Learning roadmap' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Kubernetes learning resource' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Projects that would strengthen your profile' })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'What to add to your resume' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Interview prep' }))
-    expect(screen.getByRole('heading', { name: 'Interview questions from your resume' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Interview questions from your resume' }))
-    expect(screen.getByText('Describe your API design.')).toBeInTheDocument()
+
     fireEvent.click(screen.getByRole('tab', { name: 'Fit & gaps' }))
     expect(screen.getByRole('heading', { name: 'Missing skills' })).toBeInTheDocument()
+    expect(screen.queryByText('Company radar')).not.toBeInTheDocument()
   })
 
   it('shows source evidence and an explicit needs-review state for evaluated suggestions', () => {
@@ -392,9 +392,7 @@ describe('ReportView tabs', () => {
     expect(within(priorities).getByText(/No changes are applied automatically/)).toBeInTheDocument()
     const score = screen.getByRole('img', { name: 'Overall match: 69 out of 100' })
     expect(priorities.compareDocumentPosition(score) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByText('Score radar')).toBeInTheDocument()
     expect(screen.getAllByText('Skills coverage')).toHaveLength(2)
-    expect(screen.getByText('Interview readiness')).toBeInTheDocument()
   })
 
   it('opens and focuses the exact recommendation, including IDs requiring escaping', async () => {

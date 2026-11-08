@@ -147,7 +147,7 @@ export function deduplicateRequirements(
   const map = new Map<string, RequirementEvidenceReport['requirements'][number]>()
 
   for (const item of requirements) {
-    const key = item.topic.trim().toLowerCase()
+    const key = item.topic.trim().toLowerCase().replace(/\s+/g, ' ')
     const existing = map.get(key)
     if (!existing) {
       map.set(key, item)
