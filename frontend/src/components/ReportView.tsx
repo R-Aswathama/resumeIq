@@ -904,22 +904,11 @@ export default function ReportView({
                 onExplore={() => selectSection(improvementDetails.section, { id: `report-tab-${improvementDetails.section}`, scroll: false })}
                 exploreLabel={improvementDetails.label}
               />
-              {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
-                <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
-                  <span className="mt-0.5 shrink-0">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
-                  <div>
-                    <div className={`text-sm font-semibold ${LEVEL_FIT_META[result.level_fit.toLowerCase()].label}`}>
-                      {LEVEL_FIT_META[result.level_fit.toLowerCase()].title} · {result.level_fit}
-                    </div>
-                    {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{result.level_fit_note}</p>}
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
           <div className="grid min-w-0 gap-6">
-            {isSharedView && result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
+            {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
               <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
                 <span className="mt-0.5 shrink-0">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
                 <div>
