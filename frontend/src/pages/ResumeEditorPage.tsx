@@ -1299,58 +1299,6 @@ export default function ResumeEditorPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mr-0.5 hidden xl:inline">Resume tools</span>
-            <label
-              className="journey-btn-quiet no-underline inline-flex items-center gap-1.5 font-medium cursor-pointer"
-              title="Upload PDF or Word resume to prefill"
-            >
-              <Upload className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-              <span>Import file</span>
-              <input
-                type="file"
-                accept={RESUME_FILE_ACCEPT}
-                className="sr-only"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0]
-                  if (!file) return
-                  const fileError = getResumeFileError(file)
-                  if (fileError) {
-                    setError(fileError)
-                    return
-                  }
-                  setError(null)
-                  try {
-                    if (guestMode) {
-                      const imported = await importGuestResume(file)
-                      const syncDoc = synchronizeResumeSectionOrder(imported.document)
-                      setDraft(syncDoc)
-                      setEditor({
-                        status: 'ready',
-                        template_version: imported.template_version,
-                        version: 1,
-                        source_data: imported.document,
-                        document: imported.document,
-                        presentation: imported.presentation ?? null,
-                        proposals: [],
-                        decisions: [],
-                      })
-                    } else if (id) {
-                      const loaded = await uploadResumeSource(id, file)
-                      setEditor(loaded)
-                      if (loaded.document) {
-                        const syncDoc = synchronizeResumeSectionOrder(loaded.document)
-                        setDraft(syncDoc)
-                        setDecisions(loaded.decisions)
-                        setSavedSignature(signature(syncDoc, loaded.decisions, loaded.presentation))
-                      }
-                    }
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Could not import resume file.')
-                  } finally {
-                    e.target.value = ''
-                  }
-                }}
-              />
-            </label>
             {templateGalleryEnabled && editor.presentation && (
               <ResumeDesignPanel
                 presentation={editor.presentation}
