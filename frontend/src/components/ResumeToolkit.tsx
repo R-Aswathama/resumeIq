@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardCheck, FilePlus2, LayoutTemplate, Mail, ScanSearch, Target } from 'lucide-react'
+import { ArrowRight, ClipboardCheck, FilePlus2, LayoutTemplate, Lock, Mail, ScanSearch, Target } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -94,9 +94,16 @@ export default function ResumeToolkit({ layout = 'grid' }: { layout?: 'grid' | '
         {visibleTools.map(({ id, Icon, title, body, href, cta, accountOnly, instruction }) => {
           const card = (
             <article key={id} aria-labelledby={`tool-${id}`} className={`card flex min-w-0 flex-col p-5 ${windingPath ? 'toolkit-path-card' : ''}`}>
-              <div className={windingPath ? 'flex items-center gap-3' : undefined}>
-                <Icon className="h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" />
-                <h3 id={`tool-${id}`} className={`${windingPath ? 'text-xl' : 'mt-4'} font-semibold text-slate-900`}>{title}</h3>
+              <div className={`flex items-center justify-between gap-2 ${windingPath ? '' : 'mt-4'}`}>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Icon className="h-5 w-5 shrink-0 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                  <h3 id={`tool-${id}`} className={`${windingPath ? 'text-xl' : ''} font-semibold text-slate-900 dark:text-slate-100`}>{title}</h3>
+                </div>
+                {accountOnly && !user && (
+                  <span className="inline-flex items-center gap-1 shrink-0 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                    <Lock className="h-3 w-3" aria-hidden="true" /> Sign in
+                  </span>
+                )}
               </div>
               <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">{body}</p>
               {windingPath && id === 'analyze' && (

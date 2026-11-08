@@ -4,6 +4,7 @@ export interface AnalysisJdContext {
   jdUrl?: string
   targetCompany?: string | null
   targetRole?: string | null
+  atsScore?: number | null
 }
 
 const STORAGE_PREFIX = 'resumeiq_analysis_jd_'

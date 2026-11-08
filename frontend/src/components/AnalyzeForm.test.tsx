@@ -237,6 +237,22 @@ describe('AnalyzeForm', () => {
     expect(await screen.findByTestId('destination')).toHaveTextContent('/review')
   })
 
+  it('switches to text mode when job link analysis fails on a blocked page', async () => {
+    mocks.analyze.mockRejectedValueOnce(
+      new Error('This job page requires a login or blocks automated access. Paste the job description text instead.'),
+    )
+    renderForm()
+    chooseResume()
+    fireEvent.click(screen.getByRole('button', { name: 'Job link' }))
+    fireEvent.change(screen.getByLabelText('Job description'), {
+      target: { value: 'https://careers.example.com/job/blocked' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
+
+    expect(await screen.findByText(/This job page requires a login or blocks automated access/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Job description')).toHaveAttribute('id', 'job-description-text')
+  })
+
   it('explains account checking and does not bypass it on direct form submission', () => {
     mocks.authLoading = true
     const view = renderForm()

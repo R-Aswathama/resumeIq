@@ -149,6 +149,7 @@ export default function AnalyzeForm() {
         jdUrl: jdUrlVal,
         targetCompany: res.result.target_company,
         targetRole: res.result.target_role,
+        atsScore: res.result.ats_score ?? res.result.overall_match,
       }
       saveAnalysisJdContext(activeJd)
       if (res.persisted) clearTransientReview()
@@ -160,7 +161,13 @@ export default function AnalyzeForm() {
         },
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Analysis could not finish. Please try again.')
+      const message = err instanceof Error ? err.message : 'Analysis could not finish. Please try again.'
+      setError(message)
+      if (jdMode === 'url') {
+        setJdMode('text')
+        setJdTouched(true)
+        setTimeout(() => jdTextRef.current?.focus(), 50)
+      }
     } finally {
       submissionInFlight.current = false
       setLoading(false)

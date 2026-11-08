@@ -55,6 +55,9 @@ describe.each(['grid', 'path'] as const)('Existing tool availability (%s layout)
       const tool = within(screen.getByRole('article', { name: title }))
       expect(tool.getByRole('heading', { name: title })).toBeInTheDocument()
       expect(tool.getByRole('link', { name: action })).toHaveAttribute('href', href)
+      if (href.startsWith('/login')) {
+        expect(tool.getByText('Sign in')).toBeInTheDocument()
+      }
     }
   })
 
