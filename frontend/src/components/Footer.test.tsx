@@ -18,7 +18,7 @@ describe('Footer', () => {
     expect(screen.getByRole('link', { name: 'All tools' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy')
     expect(screen.getByText(/^© 2026 TryResumeIQ/)).toBeInTheDocument()
-    expect(screen.getByText('Independent project')).toBeInTheDocument()
+    expect(screen.queryByText(/Private by default/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Open-source repository/)).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Privacy and security/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/Microsoft/)).not.toBeInTheDocument()

@@ -95,6 +95,50 @@ def test_parse_job_url_rejects_empty_content(monkeypatch):
     assert "Couldn't extract a usable job description" in resp.json()["detail"]
 
 
+def test_parse_job_url_rejects_login_wall(monkeypatch):
+    login_html = b"""
+    <!DOCTYPE html>
+    <html>
+      <head><title>Sign In | Workday Careers</title></head>
+      <body>
+        <main>
+          <h1>Sign in to your account</h1>
+          <p>Enter your email address and password to view and apply for this position on our careers portal.</p>
+          <form>
+            <input type="email" name="username" />
+            <input type="password" name="password" />
+          </form>
+        </main>
+      </body>
+    </html>
+    """
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: login_html)
+
+    resp = client.post("/api/jobs/parse-url", json={"url": "https://company.myworkdayjobs.com/job/123"})
+    assert resp.status_code == 400
+    assert "requires a login or blocks automated access" in resp.json()["detail"]
+
+
+def test_parse_job_url_rejects_bot_challenge_gate(monkeypatch):
+    challenge_html = b"""
+    <!DOCTYPE html>
+    <html>
+      <head><title>Just a moment...</title></head>
+      <body>
+        <main>
+          <h1>Verify you are human by completing the action below.</h1>
+          <p>Checking if the site connection is secure before proceeding to the careers portal.</p>
+        </main>
+      </body>
+    </html>
+    """
+    monkeypatch.setattr(jd_parser, "_fetch_bytes", lambda _url: challenge_html)
+
+    resp = client.post("/api/jobs/parse-url", json={"url": "https://careers.example.com/job/456"})
+    assert resp.status_code == 400
+    assert "requires a login or blocks automated access" in resp.json()["detail"]
+
+
 def test_get_jd_text_backward_compatibility(monkeypatch):
     html = b"""
     <html><body><main>

@@ -46,6 +46,47 @@ _BLOCK_TAGS = (
     "fieldset", "figcaption", "figure", "h1", "h2", "h3", "h4", "h5", "h6",
     "hr", "li", "main", "ol", "p", "pre", "section", "table", "td", "th", "tr", "ul",
 )
+_LOGIN_OR_GATE_TITLE_MARKERS = (
+    "sign in",
+    "log in",
+    "login",
+    "authwall",
+    "just a moment",
+    "verify you are human",
+    "attention required",
+    "access denied",
+    "security check",
+)
+_LOGIN_OR_GATE_BODY_MARKERS = (
+    "forgot password",
+    "enter your password",
+    "sign in to continue",
+    "log in to continue",
+    "verify you are human",
+    "enable javascript and cookies to continue",
+    "checking if the site connection is secure",
+)
+
+
+def _detect_login_or_bot_wall(soup: BeautifulSoup) -> bool:
+    """Return True when an HTML page without JobPosting JSON-LD is a login wall or bot gate."""
+    for input_tag in soup.find_all("input"):
+        input_type = str(input_tag.get("type") or "").strip().casefold()
+        if input_type == "password":
+            return True
+
+    title_text = (soup.title.get_text(" ", strip=True) if soup.title else "").casefold()
+    h1_tag = soup.find("h1")
+    h1_text = (h1_tag.get_text(" ", strip=True) if h1_tag else "").casefold()
+    heading_blob = f"{title_text} {h1_text}".strip()
+    if any(marker in heading_blob for marker in _LOGIN_OR_GATE_TITLE_MARKERS):
+        return True
+
+    body_text = soup.get_text(" ", strip=True).casefold()
+    if len(body_text) < 1200 and any(marker in body_text for marker in _LOGIN_OR_GATE_BODY_MARKERS):
+        return True
+
+    return False
 
 
 class JobDescriptionError(ValueError):
@@ -126,6 +167,10 @@ def parse_job_url(url: str) -> ParsedJobDetails:
             title=jl_title or html_title,
             company=jl_company or html_company,
             source_url=url,
+        )
+    if _detect_login_or_bot_wall(soup):
+        raise JobDescriptionError(
+            "This job page requires a login or blocks automated access. Paste the job description text instead."
         )
     text = _readable_text(soup)
     if len(text) < 30:

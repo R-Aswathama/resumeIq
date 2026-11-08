@@ -142,7 +142,6 @@ export default function ReportNavigator({
             </span>
             {items.map((item, index) => {
               const isSelected = activeId === item.id
-              const isGuideActive = displayedGuideId === item.id
               return (
                 <button
                   key={item.id}
@@ -161,26 +160,6 @@ export default function ReportNavigator({
                   onKeyDown={(event) => handleKeyDown(event, index)}
                 >
                   <span>{item.label}</span>
-                  {SECTION_GUIDE[item.id] && (
-                    <span
-                      aria-hidden="true"
-                      onMouseEnter={() => setHoveredGuideId(item.id)}
-                      onMouseLeave={() => setHoveredGuideId((current) => (current === item.id ? null : current))}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        setPinnedGuideId((current) => (current === item.id ? null : item.id))
-                      }}
-                      className={`ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full transition-colors ${
-                        isSelected
-                          ? 'text-white/85 hover:bg-white/20 hover:text-white'
-                          : isGuideActive
-                            ? 'bg-brand-100 text-brand-700 dark:bg-sky-500/20 dark:text-sky-200'
-                            : 'text-slate-400 hover:bg-slate-200/80 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700/80 dark:hover:text-slate-100'
-                      }`}
-                    >
-                      <Info className="h-3.5 w-3.5" />
-                    </span>
-                  )}
                 </button>
               )
             })}
@@ -193,7 +172,7 @@ export default function ReportNavigator({
             onMouseEnter={() => setHoveredGuideId(activeId)}
             onMouseLeave={() => setHoveredGuideId(null)}
             onClick={() => setPinnedGuideId((current) => (current ? null : activeId))}
-            className={`mr-1 hidden shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors md:inline-flex ${
+            className={`mr-1 inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors ${
               displayedGuide
                 ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
                 : 'border-slate-200/80 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'

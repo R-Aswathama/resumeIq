@@ -30,14 +30,15 @@ describe('ThemeContext & ThemeToggle', () => {
     document.documentElement.style.colorScheme = ''
   })
 
-  it('defaults to system and respects light/dark preference', () => {
+  it('defaults to light when no preference is stored', () => {
     render(
       <ThemeProvider>
         <TestConsumer />
       </ThemeProvider>,
     )
 
-    expect(screen.getByTestId('theme').textContent).toBe('system')
+    expect(screen.getByTestId('theme').textContent).toBe('light')
+    expect(screen.getByTestId('is-dark').textContent).toBe('false')
   })
 
   it('allows explicit dark and light mode selection with document updates and storage persistence', () => {
@@ -82,7 +83,7 @@ describe('ThemeContext & ThemeToggle', () => {
 
   it('provides safe fallback defaults outside of ThemeProvider without crashing', () => {
     render(<TestConsumer />)
-    expect(screen.getByTestId('theme').textContent).toBe('system')
+    expect(screen.getByTestId('theme').textContent).toBe('light')
     expect(screen.getByTestId('is-dark').textContent).toBe('false')
   })
 })
