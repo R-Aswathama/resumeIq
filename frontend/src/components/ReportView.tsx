@@ -1,31 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, Building2, Check, CheckCircle2, Lightbulb, Loader2, LoaderCircle, Lock, Mail, Send, Sparkles, Target, TrendingUp, X } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Check, CheckCircle2, Loader2, LoaderCircle, Lock, Mail, Send, Sparkles, Target, TrendingUp, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink } from '../api/client'
 import { clearTransientReview } from '../transientReview'
 import { getAnalysisJdContext } from '../analysisJdStorage'
-import type { AnalysisResponse, AnalysisResult, BulletImprovement, EvaluatedSuggestion, InterviewPrep, InterviewQuestion, ReportShareLink, ResumeAddition, StructuredResume } from '../types'
+import type { AnalysisResponse, AnalysisResult, BulletImprovement, EvaluatedSuggestion, ReportShareLink, ResumeAddition, StructuredResume } from '../types'
 import { applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
-import { Pill, ScoreRing, Section, Stat, dimensionTone, scoreTone } from './ui'
-import { CompanyRadar, ScoreRadar, SkillsCoverage } from './charts'
+import { Pill, ScoreRing, Section, scoreTone } from './ui'
+import { SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
 import AtsScoreGuide from './AtsScoreGuide'
 import { getNextImprovements, getSourceEvidence, isBogusEvaluatedSuggestion } from './reportSuggestions'
 import RecommendationEvidence, { RequirementEvidenceView, isMeaningfulRequirement } from './RecommendationEvidence'
 import { buildShowcaseUrl } from '../showcaseUrl'
-
-const RISK_TONE: Record<string, 'emerald' | 'amber' | 'rose'> = {
-  low: 'emerald',
-  medium: 'amber',
-  high: 'rose',
-}
-
-const PRIORITY_TONE: Record<string, 'rose' | 'amber' | 'emerald'> = {
-  high: 'rose',
-  medium: 'amber',
-  low: 'emerald',
-}
 
 const LEVEL_FIT_META: Record<string, { wrap: string; label: string; icon: ReactNode; title: string }> = {
   overqualified: {
@@ -46,103 +34,6 @@ const LEVEL_FIT_META: Record<string, { wrap: string; label: string; icon: ReactN
     icon: <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />,
     title: 'Well-matched to this level',
   },
-}
-
-const CATEGORY_ORDER = ['Coding', 'System Design', 'Behavioral', 'Project Deep-Dive']
-
-function groupByCategory(questions: InterviewQuestion[]): [string, InterviewQuestion[]][] {
-  const groups: Record<string, InterviewQuestion[]> = {}
-  for (const question of questions) {
-    ;(groups[question.category] ||= []).push(question)
-  }
-  return Object.entries(groups).sort(
-    (a, b) => (CATEGORY_ORDER.indexOf(a[0]) + 100) - (CATEGORY_ORDER.indexOf(b[0]) + 100),
-  )
-}
-
-function InterviewPrepDetails({ interviewPrep }: { interviewPrep: InterviewPrep }) {
-  return (
-    <Section
-      title="Prepare for this interview"
-      subtitle="Research the role & company, then focus your practice where it counts"
-    >
-      <div className="grid gap-5">
-        {(interviewPrep.company_overview || interviewPrep.role_overview) && (
-          <div className="grid gap-3 md:grid-cols-2">
-            {interviewPrep.company_overview && (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4">
-                <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">
-                  <Building2 className="h-3.5 w-3.5" />
-                  About the company
-                </div>
-                <p className="text-sm text-slate-600 dark:text-slate-400">{interviewPrep.company_overview}</p>
-              </div>
-            )}
-            {interviewPrep.role_overview && (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4">
-                <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">
-                  <Target className="h-3.5 w-3.5" />
-                  About the role
-                </div>
-                <p className="text-sm text-slate-600 dark:text-slate-400">{interviewPrep.role_overview}</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {interviewPrep.focus_topics.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-200">What to focus on most</h3>
-            <div className="grid gap-3 md:grid-cols-2">
-              {interviewPrep.focus_topics.map((topic, index) => (
-                <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-slate-900 dark:text-white">{topic.topic}</span>
-                    <Pill tone={PRIORITY_TONE[topic.priority.toLowerCase()] ?? 'slate'}>{topic.priority}</Pill>
-                  </div>
-                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{topic.why}</p>
-                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-                    <span className="font-medium text-emerald-600 dark:text-emerald-400">▸ Practice:</span> {topic.practice}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="grid gap-5 md:grid-cols-2">
-          {interviewPrep.practice_plan.length > 0 && (
-            <div>
-              <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-200">Your practice plan</h3>
-              <ol className="grid gap-2">
-                {interviewPrep.practice_plan.map((step, index) => (
-                  <li key={index} className="flex gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3 text-sm text-slate-600 dark:text-slate-400">
-                    <span className="grid h-6 w-6 flex-none place-items-center rounded-full bg-brand-100 dark:bg-brand-900/60 text-xs font-bold text-brand-700 dark:text-brand-300">
-                      {index + 1}
-                    </span>
-                    <span>{step}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-          {interviewPrep.company_talking_points.length > 0 && (
-            <div>
-              <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-200">Know this about the company</h3>
-              <ul className="grid gap-2">
-                {interviewPrep.company_talking_points.map((point, index) => (
-                  <li key={index} className="flex gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3 text-sm text-slate-600 dark:text-slate-400">
-                    <Lightbulb className="h-4 w-4 flex-none text-amber-500 mt-0.5" />
-                    <span>{point}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      </div>
-    </Section>
-  )
 }
 
 const QUALITY_TONE: Record<EvaluatedSuggestion['verification_status'], 'emerald' | 'amber' | 'rose' | 'slate'> = {
@@ -240,11 +131,8 @@ export function resolveImprovementTarget(
     }
   }
 
-  // 4. Job fit / Missing projects -> 'improve-resume' (missing projects) or 'fit-and-gaps'
+  // 4. Job fit -> 'fit-and-gaps'
   if (suggestion.category === 'job_fit') {
-    if (availableSections.has('improve-resume') && result.missing_projects.length > 0) {
-      return { section: 'improve-resume', targetId: 'report-section-missing-projects' }
-    }
     if (availableSections.has('fit-and-gaps')) {
       return { section: 'fit-and-gaps', targetId: 'report-panel-fit-and-gaps' }
     }
@@ -581,15 +469,12 @@ export default function ReportView({
   const coverLetterUrl = report.id ? `/cover-letter?reportId=${report.id}` : '/cover-letter'
   const outreachUrl = report.id ? `/outreach?reportId=${report.id}` : '/outreach'
 
-  const riskTone = RISK_TONE[result.interview_risk.toLowerCase()] ?? 'amber'
-  const referralTone = result.referral_ready ? 'emerald' : 'amber'
+  const atsMatchScore = result.ats_score ?? result.overall_match
   const hasResumeImprovements =
     !isSharedView &&
     ((result.resume_additions?.length ?? 0) > 0 ||
-      result.bullet_improvements.length > 0 ||
-      result.missing_projects.length > 0)
+      result.bullet_improvements.length > 0)
   const hasImprovementPlan = !isSharedView && hasResumeImprovements
-  const hasInterviewPrep = !isSharedView && (Boolean(result.interview_prep) || result.interview_questions.length > 0)
   const hasQualitySuggestions = !isSharedView && (result.evaluated_suggestions?.length ?? 0) > 0
   const improvementDetails = hasQualitySuggestions
     ? { section: 'quality', label: 'Review all recommendations' }
@@ -606,7 +491,6 @@ export default function ReportView({
         { id: 'fit-and-gaps', label: 'Fit & gaps' },
         ...(hasQualitySuggestions ? [{ id: 'quality', label: 'Quality checks' }] : []),
         ...(hasImprovementPlan ? [{ id: 'improve-resume', label: 'Improve resume' }] : []),
-        ...(hasInterviewPrep ? [{ id: 'interview-prep', label: 'Interview prep' }] : []),
       ]
   const availableSectionIds = new Set(navigationItems.map((item) => item.id))
   const navigationItemIds = navigationItems.map((item) => item.id).join('|')
@@ -961,7 +845,7 @@ export default function ReportView({
               <div>
                 <p className="journey-copy">Share links are separate from this report ID and can be revoked at any time.</p>
                 <p className="journey-copy mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Shared links display an executive candidate showcase of your match score and strengths. Private rewrites, missing skills, and interview prep are excluded.
+                  Shared links display an executive candidate showcase of your match score and strengths. Private rewrites and missing skills are excluded.
                 </p>
                 {result.requirement_evidence && <p className="journey-copy mt-1">Anyone with an active share link can also read the cited resume and job-description excerpts in this report.</p>}
               </div>
@@ -1020,22 +904,11 @@ export default function ReportView({
                 onExplore={() => selectSection(improvementDetails.section, { id: `report-tab-${improvementDetails.section}`, scroll: false })}
                 exploreLabel={improvementDetails.label}
               />
-              {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
-                <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
-                  <span className="mt-0.5 shrink-0">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
-                  <div>
-                    <div className={`text-sm font-semibold ${LEVEL_FIT_META[result.level_fit.toLowerCase()].label}`}>
-                      {LEVEL_FIT_META[result.level_fit.toLowerCase()].title} · {result.level_fit}
-                    </div>
-                    {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{result.level_fit_note}</p>}
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
           <div className="grid min-w-0 gap-6">
-            {isSharedView && result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
+            {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
               <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
                 <span className="mt-0.5 shrink-0">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
                 <div>
@@ -1052,34 +925,16 @@ export default function ReportView({
                 <ScoreRing value={result.overall_match} size={148} label="Overall match" />
                 <div className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-400">Overall match</div>
               </div>
-              <div className="grid gap-4">
+              <div className="grid gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Pill tone={referralTone}>{result.referral_ready ? '✓ Referral ready' : 'Not referral-ready yet'}</Pill>
-                  <Pill tone={referralTone}>{result.referral_recommendation}</Pill>
-                  <Pill tone={riskTone}>Interview risk: {result.interview_risk}</Pill>
+                  <Pill tone={scoreTone(result.overall_match)}>Match: {result.overall_match}%</Pill>
+                  <AtsScoreGuide score={result.ats_score} />
                 </div>
                 <p className="journey-copy text-slate-700 dark:text-slate-300">{result.summary}</p>
-                <p className="journey-copy">
-                  <span className="font-medium text-slate-700 dark:text-slate-200">Referral rationale:</span> {result.referral_reason}
-                </p>
               </div>
             </div>
 
-            <div className="journey-metrics">
-              <div className="journey-metric-pair">
-                <Stat label="Resume score" value={result.resume_score} />
-                <AtsScoreGuide score={result.ats_score} />
-              </div>
-              <div className="journey-metric-pair">
-                <Stat label="Experience match" value={result.experience_match} />
-                <Stat label="Interview readiness" value={result.interview_probability} />
-              </div>
-            </div>
-
-            <div className="grid gap-6 md:grid-cols-2">
-              <Section title="Profile at a glance" subtitle="Compare five readiness signals">
-                <ScoreRadar result={result} />
-              </Section>
+            <div className="grid gap-6">
               {isSharedView ? (
                 <Section title="Demonstrated skills" subtitle="Verified matches against role requirements">
                   <div className="flex flex-wrap gap-2">
@@ -1135,32 +990,6 @@ export default function ReportView({
               </div>
             )}
           </div>
-
-          {result.company_scoring && (
-            <Section
-              title={`${result.company_scoring.company} fit`}
-              subtitle="Company-specific evaluation"
-              right={<Pill tone={scoreTone(result.company_scoring.fit_score)}>{result.company_scoring.fit_score}% fit</Pill>}
-            >
-              <CompanyRadar dimensions={result.company_scoring.dimensions} />
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {result.company_scoring.dimensions.map((dimension) => (
-                  <div key={dimension.name} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-slate-800 dark:text-slate-200">{dimension.name}</span>
-                      <Pill tone={dimensionTone(dimension.score)}>{dimension.score}</Pill>
-                    </div>
-                    {dimension.note && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{dimension.note}</p>}
-                  </div>
-                ))}
-              </div>
-              {result.company_scoring.notes.length > 0 && (
-                <ul className="mt-4 space-y-1 text-sm text-slate-500 dark:text-slate-400">
-                  {result.company_scoring.notes.map((note, index) => <li key={index}>• {note}</li>)}
-                </ul>
-              )}
-            </Section>
-          )}
         </div>
         )}
 
@@ -1200,6 +1029,36 @@ export default function ReportView({
             {result.bullet_improvements.length > 0 && (
               <div id="report-section-bullet-rewrites" tabIndex={-1} className="journey-focus-target scroll-mt-28">
                 <Section title="Bullet rewrites" subtitle="Stronger, quantified phrasing">
+                  {!readOnly && !user && status?.sign_in_available !== false && (
+                    <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-brand-200/80 bg-brand-50/60 p-3.5 text-xs text-brand-950 dark:border-brand-900/60 dark:bg-brand-950/40 dark:text-brand-200">
+                      <div className="flex items-center gap-2">
+                        <Lock className="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                        <span>Sign in to edit your resume and apply suggestions with one click.</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const guidanceData = {
+                            ats_score: result.ats_score,
+                            resume_additions: result.resume_additions || [],
+                            bullet_improvements: result.bullet_improvements || [],
+                            missing_skills: result.missing_skills || [],
+                            missing_projects: result.missing_projects || [],
+                            strengths: result.strengths || [],
+                            target_role: result.target_role,
+                            target_company: result.target_company,
+                            suggestion_quality: result.suggestion_quality,
+                            evaluated_suggestions: result.evaluated_suggestions ?? [],
+                          }
+                          sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+                          signIn(location.pathname + location.search)
+                        }}
+                        className="inline-flex shrink-0 items-center font-semibold text-brand-700 hover:text-brand-800 underline underline-offset-2 dark:text-brand-300 dark:hover:text-brand-200"
+                      >
+                        Sign in →
+                      </button>
+                    </div>
+                  )}
                   <div className="grid gap-4">
                     {result.bullet_improvements.map((bullet, index) => {
                       const isApplied = appliedKeys.has(`bullet-${index}`)
@@ -1224,95 +1083,46 @@ export default function ReportView({
                               <div className="text-sm font-medium text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-300">→</span>{bullet.improved}</div>
                             </div>
                           </div>
-                          <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/60">
-                            {bullet.reason ? <div className="text-xs text-slate-600 dark:text-slate-300">{bullet.reason}</div> : <div />}
-                            {!readOnly && (
-                              <div className="shrink-0 self-end sm:self-auto">
-                                {isApplied ? (
-                                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                    Applied
-                                  </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled={applyingIndex !== null}
-                                    onClick={() => handleApplyBullet(bullet, index)}
-                                    className="journey-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:text-brand-800 disabled:opacity-60 disabled:cursor-not-allowed"
-                                  >
-                                    {applyingIndex === index ? (
-                                      <>
-                                        <LoaderCircle className="h-3.5 w-3.5 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
-                                        Applying...
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-                                        Apply to Resume
-                                      </>
-                                    )}
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
+                          {(bullet.reason || (!readOnly && user)) && (
+                            <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/60">
+                              {bullet.reason ? <div className="text-xs text-slate-600 dark:text-slate-300">{bullet.reason}</div> : <div />}
+                              {!readOnly && user && (
+                                <div className="shrink-0 self-end sm:self-auto">
+                                  {isApplied ? (
+                                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                      Applied
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={applyingIndex !== null}
+                                      onClick={() => handleApplyBullet(bullet, index)}
+                                      className="journey-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:text-brand-800 disabled:opacity-60 disabled:cursor-not-allowed"
+                                    >
+                                      {applyingIndex === index ? (
+                                        <>
+                                          <LoaderCircle className="h-3.5 w-3.5 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
+                                          Applying...
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                                          Apply to Resume
+                                        </>
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )
                     })}
                   </div>
                 </Section>
               </div>
-            )}
-
-            {result.missing_projects.length > 0 && (
-              <div id="report-section-missing-projects" tabIndex={-1} className="journey-focus-target scroll-mt-28">
-                <Section title="Projects that would strengthen your profile">
-                  <ul className="grid gap-2">
-                    {result.missing_projects.map((project, index) => (
-                      <li key={index} className="flex gap-2 text-slate-700 dark:text-slate-300"><span className="text-brand-600 dark:text-brand-400">▹</span><span>{project}</span></li>
-                    ))}
-                  </ul>
-                </Section>
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeSection === 'interview-prep' && hasInterviewPrep && (
-          <div id="report-panel-interview-prep" role="tabpanel" aria-labelledby="report-tab-interview-prep" className="grid gap-6 animate-in fade-in duration-150">
-            {result.interview_prep && <InterviewPrepDetails interviewPrep={result.interview_prep} />}
-
-            {result.interview_questions.length > 0 && (
-              <Section
-                title="Interview questions from your resume"
-                subtitle={`${result.interview_questions.length} tailored questions · click to expand`}
-                collapsible
-                defaultOpen={false}
-              >
-                <div className="grid gap-5">
-                  {groupByCategory(result.interview_questions).map(([category, questions]) => (
-                    <div key={category}>
-                      <div className="mb-2"><Pill tone="brand">{category}</Pill></div>
-                      <ul className="grid gap-2">
-                        {questions.map((question, index) => (
-                          <li key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3">
-                            <div className="text-slate-900 dark:text-slate-100">{question.question}</div>
-                            <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500 dark:text-slate-400">
-                              {question.based_on && <span>Based on: {question.based_on}</span>}
-                              {question.hint && (
-                                <span className="inline-flex items-center gap-1">
-                                  <Lightbulb className="h-3 w-3 text-amber-500 shrink-0" />
-                                  {question.hint}
-                                </span>
-                              )}
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              </Section>
             )}
           </div>
         )}
@@ -1329,7 +1139,7 @@ export default function ReportView({
                 Evaluating {result.candidate_name || 'this candidate'} for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                This shared profile highlights verified qualifications, demonstrated strengths, and overall role match. Resume editing coaching, bullet rewrites, and interview preparation remain private to the candidate.
+                This shared profile highlights verified qualifications, demonstrated strengths, and overall role match. Resume editing coaching and bullet rewrites remain private to the candidate.
               </p>
             </div>
             <Link

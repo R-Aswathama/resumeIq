@@ -132,9 +132,9 @@ describe('SharedReportPage', () => {
 
     // Candidate scorecard and strengths are visible
     expect(screen.getByText(/Alex is an exceptional candidate/)).toBeInTheDocument()
-    expect(screen.getByText('✓ Referral ready')).toBeInTheDocument()
-    expect(screen.getByText('Highly Recommended')).toBeInTheDocument()
-    expect(screen.getByText('Interview risk: Low')).toBeInTheDocument()
+    expect(screen.getByText('Match: 86%')).toBeInTheDocument()
+    expect(screen.queryByText('✓ Referral ready')).not.toBeInTheDocument()
+    expect(screen.queryByText('Interview risk: Low')).not.toBeInTheDocument()
     expect(screen.getByText('Demonstrated skills')).toBeInTheDocument()
     expect(screen.getByText('✓ Go')).toBeInTheDocument()
     expect(screen.getByText('✓ Kubernetes')).toBeInTheDocument()
