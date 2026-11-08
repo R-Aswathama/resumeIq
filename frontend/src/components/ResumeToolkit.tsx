@@ -101,7 +101,7 @@ export default function ResumeToolkit({ layout = 'grid' }: { layout?: 'grid' | '
               <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">{body}</p>
               {windingPath && id === 'analyze' && (
                 <p className="mt-2 text-xs leading-5 text-slate-600">
-                  Your report also includes skills and project gaps, a learning roadmap, and interview and referral-readiness guidance.
+                  Your report also includes skills and project gaps, concrete bullet rewrites, and interview and referral-readiness guidance.
                 </p>
               )}
               {windingPath && <ResumeToolExample tool={id} galleryAvailable={galleryAvailable} />}

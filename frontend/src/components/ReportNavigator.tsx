@@ -41,7 +41,7 @@ const SECTION_GUIDE: Record<string, SectionGuideMeta> = {
     howToRead: [
       'Use the filter buttons (All, No match found, Supported, Needs clarification) to sort job requirements by status.',
       'Click "Details" on any requirement row to compare the exact quote from the job post with the matching line from your resume.',
-      'For items under Skills to review (✕), add a concrete example to your resume if you already have that experience, or use the learning roadmap if you need to build the skill.',
+      'For items under Skills to review (✕), add a concrete example to your resume if you already have that experience.',
     ],
   },
   quality: {
@@ -60,15 +60,13 @@ const SECTION_GUIDE: Record<string, SectionGuideMeta> = {
   },
   'improve-resume': {
     summary:
-      'Your step-by-step action plan with ready-to-use bullet rewrites, exact keywords to add, project ideas, and a free learning roadmap.',
+      'Your step-by-step action plan with ready-to-use bullet rewrites, exact keywords to add, and project ideas.',
     whatItShows: [
-      'Learning roadmap: Free, credible courses to close your skill gaps, plus your Projected match score after completing them.',
       'What to add to your resume: Specific keywords, metrics, or links to add to your Summary, Skills, Experience, or Projects sections.',
       'Bullet rewrites: Weak or unquantified resume bullets rewritten into stronger, impact-driven statements.',
       'Projects that would strengthen your profile: Practical project ideas to prove missing skills.',
     ],
     howToRead: [
-      'In Learning roadmap, check the +X% badge to see how much each skill raises your match score, and ~Xh for estimated study time.',
       'In What to add to your resume, look at the section tag (such as Skills or Experience) and add the "+" item only if it is true for your background.',
       'In Bullet rewrites, compare the Original box (crossed out) with the Suggested rewrite box (→). Click "Apply to Resume" to insert that rewrite directly into your resume editor.',
     ],
