@@ -427,6 +427,7 @@ describe('ReportView tabs', () => {
   })
 
   it('redirects to the actual location in the report when clicking next improvements buttons', async () => {
+    mocks.signedIn = true
     const reportWithActionableContent: AnalysisResponse = {
       ...report,
       result: {
@@ -820,6 +821,37 @@ describe('ReportView tabs', () => {
       'href',
       '/report/rep-test-apply/resume',
     )
+  })
+
+  it('hides Apply to Resume buttons on bullet rewrites for guest users and shows a sign-in banner', () => {
+    mocks.signedIn = false
+    const reportWithRewrites: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        bullet_improvements: [
+          {
+            original: 'Managed team of engineers.',
+            improved: 'Led cross-functional team of 8 engineers delivering enterprise platform on schedule.',
+            reason: 'Quantify team size and outcome.',
+          },
+        ],
+      },
+    }
+
+    window.location.hash = '#improve-resume'
+    render(
+      <MemoryRouter>
+        <ReportView report={reportWithRewrites} readOnly={false} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByRole('button', { name: /Apply to Resume/i })).not.toBeInTheDocument()
+    expect(screen.getByText(/Sign in to edit your resume and apply suggestions with one click/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Sign in →/i }))
+    expect(mocks.signIn).toHaveBeenCalled()
+    expect(sessionStorage.getItem('resumeEditor_preloadedGuidance')).not.toBeNull()
   })
 
   it('lazily fetches resume document on-demand when applying a bullet if not preloaded', async () => {

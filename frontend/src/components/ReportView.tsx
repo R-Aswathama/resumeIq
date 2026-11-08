@@ -1040,6 +1040,36 @@ export default function ReportView({
             {result.bullet_improvements.length > 0 && (
               <div id="report-section-bullet-rewrites" tabIndex={-1} className="journey-focus-target scroll-mt-28">
                 <Section title="Bullet rewrites" subtitle="Stronger, quantified phrasing">
+                  {!readOnly && !user && status?.sign_in_available !== false && (
+                    <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-brand-200/80 bg-brand-50/60 p-3.5 text-xs text-brand-950 dark:border-brand-900/60 dark:bg-brand-950/40 dark:text-brand-200">
+                      <div className="flex items-center gap-2">
+                        <Lock className="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                        <span>Sign in to edit your resume and apply suggestions with one click.</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const guidanceData = {
+                            ats_score: result.ats_score,
+                            resume_additions: result.resume_additions || [],
+                            bullet_improvements: result.bullet_improvements || [],
+                            missing_skills: result.missing_skills || [],
+                            missing_projects: result.missing_projects || [],
+                            strengths: result.strengths || [],
+                            target_role: result.target_role,
+                            target_company: result.target_company,
+                            suggestion_quality: result.suggestion_quality,
+                            evaluated_suggestions: result.evaluated_suggestions ?? [],
+                          }
+                          sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+                          signIn(location.pathname + location.search)
+                        }}
+                        className="inline-flex shrink-0 items-center font-semibold text-brand-700 hover:text-brand-800 underline underline-offset-2 dark:text-brand-300 dark:hover:text-brand-200"
+                      >
+                        Sign in →
+                      </button>
+                    </div>
+                  )}
                   <div className="grid gap-4">
                     {result.bullet_improvements.map((bullet, index) => {
                       const isApplied = appliedKeys.has(`bullet-${index}`)
@@ -1064,38 +1094,40 @@ export default function ReportView({
                               <div className="text-sm font-medium text-slate-900 dark:text-slate-100"><span className="mr-1 text-emerald-600 dark:text-emerald-300">→</span>{bullet.improved}</div>
                             </div>
                           </div>
-                          <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/60">
-                            {bullet.reason ? <div className="text-xs text-slate-600 dark:text-slate-300">{bullet.reason}</div> : <div />}
-                            {!readOnly && (
-                              <div className="shrink-0 self-end sm:self-auto">
-                                {isApplied ? (
-                                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                    Applied
-                                  </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled={applyingIndex !== null}
-                                    onClick={() => handleApplyBullet(bullet, index)}
-                                    className="journey-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:text-brand-800 disabled:opacity-60 disabled:cursor-not-allowed"
-                                  >
-                                    {applyingIndex === index ? (
-                                      <>
-                                        <LoaderCircle className="h-3.5 w-3.5 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
-                                        Applying...
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-                                        Apply to Resume
-                                      </>
-                                    )}
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
+                          {(bullet.reason || (!readOnly && user)) && (
+                            <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/60">
+                              {bullet.reason ? <div className="text-xs text-slate-600 dark:text-slate-300">{bullet.reason}</div> : <div />}
+                              {!readOnly && user && (
+                                <div className="shrink-0 self-end sm:self-auto">
+                                  {isApplied ? (
+                                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                      Applied
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={applyingIndex !== null}
+                                      onClick={() => handleApplyBullet(bullet, index)}
+                                      className="journey-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:text-brand-800 disabled:opacity-60 disabled:cursor-not-allowed"
+                                    >
+                                      {applyingIndex === index ? (
+                                        <>
+                                          <LoaderCircle className="h-3.5 w-3.5 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
+                                          Applying...
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                                          Apply to Resume
+                                        </>
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )
                     })}
