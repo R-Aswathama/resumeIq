@@ -29,8 +29,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined') return false
     const initial = getInitialTheme()
     if (initial === 'dark') return true
-    if (initial === 'light') return false
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+    if (initial === 'system') {
+      return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+    }
+    return false
   })
 
   useEffect(() => {
@@ -54,11 +56,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     applyTheme()
 
-    if (theme === 'system') {
-      localStorage.removeItem(STORAGE_KEY)
-    } else {
-      localStorage.setItem(STORAGE_KEY, theme)
-    }
+    localStorage.setItem(STORAGE_KEY, theme)
 
     if (!media) return
     const listener = () => {

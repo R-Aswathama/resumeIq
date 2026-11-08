@@ -87,7 +87,7 @@ describe('ThemeContext', () => {
     expect(localStorage.getItem('theme')).toBe('light')
   })
 
-  it('removes stored preference when switching to system theme', () => {
+  it('stores system preference when switching to system theme', () => {
     localStorage.setItem('theme', 'dark')
     render(
       <ThemeProvider>
@@ -100,7 +100,7 @@ describe('ThemeContext', () => {
     })
 
     expect(screen.getByTestId('theme').textContent).toBe('system')
-    expect(localStorage.getItem('theme')).toBeNull()
+    expect(localStorage.getItem('theme')).toBe('system')
   })
 
   it('toggles theme back and forth', () => {
