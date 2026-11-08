@@ -11,6 +11,7 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
       <footer className="mt-12 border-t border-slate-200 dark:border-white/10 bg-white dark:bg-[#0a0a0a] transition-colors">
         <div className="mx-auto flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 sm:px-6 lg:px-8 py-5 text-center text-xs text-slate-500 dark:text-slate-400">
           <span>© 2026 TryResumeIQ</span>
+          <Link to="/settings" className="font-medium text-slate-600 dark:text-slate-300 hover:text-brand-600 dark:hover:text-brand-400 transition-colors">Settings</Link>
           <Link to="/privacy" className="font-medium text-slate-600 dark:text-slate-300 hover:text-brand-600 dark:hover:text-brand-400 transition-colors">Privacy</Link>
         </div>
       </footer>
@@ -30,6 +31,7 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
           <Link to="/resume-editor/guest" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors">Resume builder</Link>
           <Link to="/analyze" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors">Resume checker</Link>
           <Link to="/" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors">All tools</Link>
+          <Link to="/settings" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors">Settings</Link>
           <Link to="/privacy" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors">Privacy</Link>
           <a href={LINKS.github} target="_blank" rel="noopener noreferrer" className="hover:text-slate-900 dark:hover:text-white transition-colors">GitHub</a>
           <a href={LINKS.linkedin} target="_blank" rel="noopener noreferrer" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors">LinkedIn</a>
