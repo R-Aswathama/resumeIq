@@ -1496,9 +1496,6 @@ export default function ResumeEditorPage() {
                   </>
                 ) : (
                   <>
-                    <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)] pointer-events-none">
-                      <div className="relative h-full w-6 bg-white/20" />
-                    </div>
                     <Sparkles className="relative z-10 h-3.5 w-3.5" />
                     <span className="relative z-10">Save updates to Career Vault</span>
                   </>
@@ -1519,9 +1516,9 @@ export default function ResumeEditorPage() {
       )}
 
       {vaultBannerNotice && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-200" role="status">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-800 dark:text-emerald-200" role="status">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span className="font-medium">{vaultBannerNotice}</span>
           </div>
           <button
@@ -1535,23 +1532,33 @@ export default function ResumeEditorPage() {
       )}
 
       {guestMode && !user && (
-        <div className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm leading-6 text-brand-900" role="note">
-          Keep this page open until you save or download your resume. Downloading is free; sign in to save a copy to your account.
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-border-theme bg-surface px-3.5 py-2 text-xs text-content-secondary shadow-xs" role="note">
+          <div className="flex items-center gap-2">
+            <Lock className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400 shrink-0" aria-hidden="true" />
+            <span>Keep this page open until you save or download your resume. Downloading is free; sign in to save a copy to your account.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => signIn(location.pathname + location.search)}
+            className="shrink-0 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
+          >
+            Sign in
+          </button>
         </div>
       )}
 
       {status?.flexible_resume_builder_available && draft.schema_version === '1' && editor.resume_id && (
-        <section className="rounded-xl border border-brand-200 bg-brand-50 p-4 sm:flex sm:items-center sm:justify-between sm:gap-5">
-          <div>
-            <h2 className="journey-subheading">Flexible resume editing</h2>
-            <p className="journey-copy mt-1">
+        <section className="rounded-xl border border-border-theme bg-surface p-3 sm:p-3.5 shadow-xs sm:flex sm:items-center sm:justify-between sm:gap-4">
+          <div className="min-w-0">
+            <h2 className="text-xs sm:text-sm font-semibold text-content-primary">Flexible resume editing</h2>
+            <p className="mt-0.5 text-xs text-content-secondary">
               Enable custom sections, section visibility, and richer project and education fields. Your content is preserved and the resume moves to the Classic layout.
             </p>
-            {dirty && <p id="editor-upgrade-help" className="journey-copy mt-2 font-medium">Save your changes before enabling flexible editing.</p>}
+            {dirty && <p id="editor-upgrade-help" className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">Save your changes before enabling flexible editing.</p>}
           </div>
           <button
             type="button"
-            className="journey-btn-secondary mt-3 shrink-0 sm:mt-0"
+            className="journey-btn-secondary !min-h-8 !py-1 !px-3 text-xs shrink-0 mt-2 sm:mt-0"
             disabled={dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'}
             aria-describedby={dirty ? 'editor-upgrade-help' : undefined}
             onClick={() => void enableFlexibleEditing()}
@@ -1561,16 +1568,23 @@ export default function ResumeEditorPage() {
         </section>
       )}
 
-      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-800" role="alert">{error}</p>}
+      {error && <p className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs text-rose-800 dark:text-rose-200" role="alert">{error}</p>}
       {downloaded === 'earlier' && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
-          An earlier version was downloaded. Download again to include your latest changes.
-        </p>
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200" role="status">
+          <span>An earlier version was downloaded. Download again to include your latest changes.</span>
+          <button
+            type="button"
+            onClick={() => void download()}
+            className="shrink-0 font-semibold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer"
+          >
+            Download again
+          </button>
+        </div>
       )}
       {downloaded === 'current' && dirty && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2 text-xs text-emerald-900 dark:text-emerald-200">
           <span>PDF downloaded. Save this version to your account?</span>
-          <button type="button" disabled={saveStatus === 'saving'} onClick={handleOpenSaveModal} className="journey-btn-quiet">Save this version</button>
+          <button type="button" disabled={saveStatus === 'saving'} onClick={handleOpenSaveModal} className="font-semibold text-emerald-800 dark:text-emerald-300 hover:underline cursor-pointer">Save this version</button>
         </div>
       )}
       {tailoringOpen && (
