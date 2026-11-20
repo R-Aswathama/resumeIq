@@ -28,9 +28,15 @@ export default function ResumeTemplateGallery({
                 aria-label={`${option.name} layout preset`}
                 aria-pressed={active}
                 onClick={() => onSelect(option.id)}
-                className={`journey-tab grid w-full min-w-0 grid-cols-[minmax(0,1fr)] ${embedded ? 'gap-2 p-2.5' : 'gap-3 p-3'} whitespace-normal text-left`}
+                className={`group grid w-full min-w-0 grid-cols-[minmax(0,1fr)] rounded-xl border text-left transition-[border-color,box-shadow,background-color,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:transition-none ${
+                  embedded ? 'gap-2 p-2.5' : 'gap-3 p-3'
+                } ${
+                  active
+                    ? 'border-brand-600 bg-surface ring-2 ring-brand-500/20 shadow-sm dark:border-sky-400 dark:ring-sky-400/20'
+                    : 'border-border-theme bg-surface hover:border-slate-400 hover:bg-surface-subtle/60 dark:hover:border-zinc-500'
+                }`}
               >
-                <span className={`grid aspect-[17/22] w-full min-w-0 place-items-center overflow-hidden rounded-md border border-border-theme bg-white shadow-sm ${embedded ? 'max-h-56 mx-auto' : ''}`}>
+                <span className={`relative grid aspect-[17/22] w-full min-w-0 place-items-center overflow-hidden rounded-lg border border-border-theme bg-white shadow-xs ${embedded ? 'max-h-52 mx-auto' : ''}`}>
                   {failedImages[option.id] ? (
                     <span role="alert" className="p-2 text-xs font-normal leading-4 text-rose-700">
                       {option.name} sample image unavailable. You can still select the layout or open its sample PDF.
@@ -47,11 +53,16 @@ export default function ResumeTemplateGallery({
                       onError={() => setFailedImages((current) => ({ ...current, [option.id]: true }))}
                     />
                   )}
+                  {active && (
+                    <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-slate-900/90 px-2 py-0.5 text-[10px] font-semibold text-white shadow-xs dark:bg-white dark:text-zinc-950">
+                      <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      Selected
+                    </span>
+                  )}
                 </span>
                 <span className="min-w-0">
-                  <span className="flex items-center gap-1 text-xs sm:text-sm font-semibold text-content-primary">
+                  <span className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-content-primary">
                     <span className="min-w-0 [overflow-wrap:anywhere]">{option.name}</span>
-                    {active && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-400" aria-hidden="true" />}
                   </span>
                   <span className="mt-0.5 block text-[11px] font-normal leading-4 text-content-muted">{option.description}</span>
                 </span>
@@ -70,7 +81,7 @@ export default function ResumeTemplateGallery({
         })}
       </div>
       <p className="journey-copy mt-1.5 text-[11px] text-content-muted">
-        First-page samples use the same example resume and layout defaults. Your PDF uses your own content and selected overrides.
+        First-page samples use the same example resume and layout defaults. Live preview updates using your own resume.
       </p>
     </fieldset>
   )

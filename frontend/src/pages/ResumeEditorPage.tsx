@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Plus, RefreshCw, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Palette, Pencil, Plus, RefreshCw, Sparkles, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -38,7 +38,8 @@ import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import VaultUpgradeModal from '../components/ResumeEditor/VaultUpgradeModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import CustomSectionEditor from '../components/ResumeEditor/CustomSectionEditor'
-import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
+import ResumeDesignPanel, { designSummary } from '../components/ResumeEditor/ResumeDesignPanel'
+import ResumeDesignStudio from '../components/ResumeEditor/ResumeDesignStudio'
 import AiToolsMenu from '../components/ResumeEditor/AiToolsMenu'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
@@ -133,6 +134,8 @@ export default function ResumeEditorPage() {
   const [decisions, setDecisions] = useState<ResumeProposalDecision[]>([])
   const [savedSignature, setSavedSignature] = useState('')
   const [previousPresentation, setPreviousPresentation] = useState<ResumePresentation | null>(null)
+  const [designOpen, setDesignOpen] = useState(false)
+  const designStudioId = useId()
   const [highlightTarget, setHighlightTarget] = useState<HighlightTarget | null>(() => {
     try {
       const stored = sessionStorage.getItem('resumeEditor_highlightTarget')
@@ -344,6 +347,7 @@ export default function ResumeEditorPage() {
 
   useEffect(() => {
     setPreviousPresentation(null)
+    setDesignOpen(false)
     let active = true
     const deactivate = () => {
       active = false
@@ -1193,6 +1197,11 @@ export default function ResumeEditorPage() {
     setFocusTarget('preview')
   }
 
+  function handleDesignOpenChange(next: boolean) {
+    setDesignOpen(next)
+    if (next) setMobileView('edit')
+  }
+
   function changeTemplate(templateId: ResumePresentation['template_id']) {
     if (!editor?.presentation || editor.presentation.template_id === templateId) return
     changePresentation({ ...editor.presentation, template_id: templateId })
@@ -1330,9 +1339,14 @@ export default function ResumeEditorPage() {
                 stylePanelEnabled={stylePanelEnabled}
                 onSelectLayout={changeTemplate}
                 onChange={changePresentation}
+                pageCount={pageCount}
                 canUndo={previousPresentation !== null}
                 onUndo={undoDesignChange}
                 disabled={upgradeStatus === 'upgrading'}
+                open={designOpen}
+                onOpenChange={handleDesignOpenChange}
+                docked
+                dockedPanelId={designStudioId}
               />
             )}
             <button
@@ -1749,6 +1763,56 @@ export default function ResumeEditorPage() {
           <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
         </div>
         <fieldset id="resume-edit-pane" disabled={upgradeStatus === 'upgrading'} aria-busy={upgradeStatus === 'upgrading'} data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
+          {templateGalleryEnabled && editor.presentation && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-theme bg-surface p-1.5 shadow-xs">
+              <div className="flex items-center gap-1" role="group" aria-label="Editor workspace mode">
+                <button
+                  type="button"
+                  aria-pressed={!designOpen}
+                  onClick={() => handleDesignOpenChange(false)}
+                  className="journey-tab !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm inline-flex items-center gap-1.5"
+                >
+                  <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Edit content</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={designOpen}
+                  onClick={() => handleDesignOpenChange(true)}
+                  className="journey-tab !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm inline-flex items-center gap-1.5"
+                >
+                  <Palette className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Customize design</span>
+                </button>
+              </div>
+              {pageCount !== null && (
+                <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                  pageCount > 1
+                    ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+                }`}>
+                  {pageCount} {pageCount === 1 ? 'page' : 'pages'}
+                </span>
+              )}
+            </div>
+          )}
+          {templateGalleryEnabled && editor.presentation && designOpen ? (
+            <div className="card journey-panel min-w-0">
+              <ResumeDesignStudio
+                id={designStudioId}
+                presentation={editor.presentation}
+                stylePanelEnabled={stylePanelEnabled}
+                summary={designSummary(editor.presentation, stylePanelEnabled)}
+                onSelectLayout={changeTemplate}
+                onChange={changePresentation}
+                pageCount={pageCount}
+                canUndo={previousPresentation !== null}
+                onUndo={undoDesignChange}
+                onClose={() => handleDesignOpenChange(false)}
+              />
+            </div>
+          ) : (
+            <>
           <div className="sticky top-0 z-10 grid gap-2.5 bg-page pb-2 pt-0.5 transition-colors">
             <div className="flex flex-col gap-1.5">
               <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -1932,6 +1996,8 @@ export default function ResumeEditorPage() {
               )}
             </div>
           </div>
+            </>
+          )}
         </fieldset>
       </div>
     </div>

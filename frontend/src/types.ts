@@ -340,8 +340,13 @@ export interface ResumeStyleValues {
   density: 'compact' | 'balanced' | 'spacious'
   margin: 'narrow' | 'standard'
   heading_style: 'ruled' | 'clean'
-  accent_color: 'black' | 'navy' | 'teal'
+  accent_color: 'black' | 'navy' | 'teal' | 'slate' | 'forest'
   contact_icons: boolean
+}
+
+export interface ResumeExtendedStyleValues extends ResumeStyleValues {
+  header_alignment: 'center' | 'left'
+  font_size: 'small' | 'medium' | 'large'
 }
 
 export interface LegacyResumeStyleOptions extends ResumeStyleValues {
@@ -349,7 +354,7 @@ export interface LegacyResumeStyleOptions extends ResumeStyleValues {
 }
 
 export type ResumeStyleOverrideValues = {
-  [Key in keyof ResumeStyleValues]?: ResumeStyleValues[Key] | null
+  [Key in keyof ResumeExtendedStyleValues]?: ResumeExtendedStyleValues[Key] | null
 }
 
 export type ResumeStyleOverrides = ResumeStyleOverrideValues & {

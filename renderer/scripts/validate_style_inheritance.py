@@ -31,8 +31,10 @@ OVERRIDE_OPTIONS = {
     "density": ("compact", "balanced", "spacious"),
     "margin": ("narrow", "standard"),
     "heading_style": ("ruled", "clean"),
-    "accent_color": ("black", "navy", "teal"),
+    "accent_color": ("black", "navy", "teal", "slate", "forest"),
     "contact_icons": (True, False),
+    "header_alignment": ("center", "left"),
+    "font_size": ("small", "medium", "large"),
 }
 
 

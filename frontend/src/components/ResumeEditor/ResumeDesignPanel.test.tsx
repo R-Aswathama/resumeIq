@@ -14,16 +14,19 @@ function Harness({
   initial = defaultPresentation,
   onChange = () => {},
   onSelect = () => {},
+  pageCount = null,
 }: {
   initial?: ResumePresentation
   onChange?: (presentation: ResumePresentation) => void
   onSelect?: (id: ResumeTemplateId) => void
+  pageCount?: number | null
 }) {
   const [presentation, setPresentation] = useState(initial)
   return (
     <ResumeDesignPanel
       presentation={presentation}
       stylePanelEnabled
+      pageCount={pageCount}
       onChange={(next) => { onChange(next); setPresentation(next) }}
       onSelectLayout={(id) => {
         onSelect(id)
@@ -49,22 +52,18 @@ describe('Resume design workflow clarity', () => {
     expect(screen.queryByRole('group', { name: 'Layout preset' })).not.toBeInTheDocument()
   })
 
-  it('keeps appearance visible and advanced settings collapsed until requested', () => {
+  it('surfaces font specimen cards, accents, spacing, margins, dividers, and icons upfront without accordions', () => {
     render(<Harness />)
     expandDesign()
-    const appearance = screen.getByRole('group', { name: 'Appearance' })
-    expect(within(appearance).getByLabelText('Font family')).toBeVisible()
-    expect(within(appearance).getByRole('button', { name: 'Navy accent' })).toBeVisible()
-    expect(within(appearance).queryByLabelText('Spacing')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Spacing')).not.toBeVisible()
-    expect(screen.getByLabelText('Section dividers')).not.toBeVisible()
-
-    fireEvent.click(screen.getByText('Advanced layout settings'))
-    expect(screen.getByLabelText('Spacing')).toBeVisible()
-    expect(screen.getByLabelText('Section dividers')).toBeVisible()
-    expect(screen.getByLabelText('Section dividers')).toHaveAccessibleDescription('Lines below section headings, not their font or boldness.')
-    expect(screen.getByRole('option', { name: 'With divider' })).toHaveValue('ruled')
-    expect(screen.getByRole('option', { name: 'Without divider' })).toHaveValue('clean')
+    expect(screen.getByRole('button', { name: 'Lato font' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Navy accent' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Tight spacing' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Narrow margins' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'With divider' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Without divider' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Show contact icons' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Hide contact icons' })).toBeVisible()
+    expect(screen.getByRole('group', { name: 'Section dividers' })).toHaveAccessibleDescription('Lines below headings.')
   })
 
   it('uses clearer preset names while preserving the three existing template IDs', () => {
@@ -105,24 +104,22 @@ describe('Resume design workflow clarity', () => {
     expect(change).toHaveBeenCalledOnce()
   })
 
-  it('signals active advanced overrides even while those controls are collapsed', () => {
+  it('shows active custom styling pills cleanly and allows resetting individual overrides', () => {
     render(<Harness initial={{ ...defaultPresentation, style_options: { style_revision: 'style-v2', margin: 'narrow', contact_icons: false } }} />)
     expandDesign()
-    expect(screen.getByText('2 custom settings active')).toBeVisible()
-    expect(screen.getByLabelText('Margins')).not.toBeVisible()
-    fireEvent.click(screen.getByText('Advanced layout settings'))
-    expect(screen.getByLabelText('Margins')).toHaveValue('narrow')
-    expect(screen.getByLabelText('Contact icons')).toHaveValue('hide')
-    fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'default' } })
-    expect(screen.getByText('1 custom setting active')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Narrow margins' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Hide contact icons' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Layout default margins' }))
+    expect(screen.getByRole('button', { name: 'Layout default margins' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Hide contact icons' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('does not expose style controls when the style rollout is disabled', () => {
     render(<ResumeDesignPanel presentation={defaultPresentation} stylePanelEnabled={false} onChange={vi.fn()} onSelectLayout={vi.fn()} />)
     expandDesign()
     expect(screen.getByRole('group', { name: 'Layout preset' })).toBeVisible()
-    expect(screen.queryByRole('group', { name: 'Appearance' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Advanced layout settings')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Font family' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Spacing' })).not.toBeInTheDocument()
   })
 
   it('assigns independent disclosure targets when multiple panels are rendered', () => {
@@ -149,5 +146,40 @@ describe('Resume design workflow clarity', () => {
     expect(undo).toHaveBeenCalledOnce()
     expect(props.onChange).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Close' })).toBeVisible()
+  })
+
+  it('offers one-click Fit to 1 page when the resume spans multiple pages', () => {
+    const change = vi.fn()
+    render(<Harness pageCount={2} onChange={change} />)
+    expandDesign()
+    expect(screen.getByText('Your resume spans 2 pages.')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Fit to 1 page' }))
+    expect(change).toHaveBeenCalledWith({
+      template_id: 'compact',
+      style_options: {
+        style_revision: 'style-v2',
+        density: 'compact',
+        margin: 'narrow',
+      },
+    })
+  })
+
+  it('applies curated one-click Quick recipes and marks the active recipe', () => {
+    const change = vi.fn()
+    render(<Harness onChange={change} />)
+    expandDesign()
+    const techBtn = screen.getByRole('button', { name: 'Tech Clean recipe' })
+    fireEvent.click(techBtn)
+    expect(change).toHaveBeenCalledWith({
+      template_id: 'student',
+      style_options: {
+        style_revision: 'style-v2',
+        font_family: 'source-sans',
+        header_alignment: 'left',
+        accent_color: 'navy',
+        heading_style: 'clean',
+      },
+    })
+    expect(techBtn).toHaveAttribute('aria-pressed', 'true')
   })
 })

@@ -39,7 +39,9 @@ ResumeFontFamily: TypeAlias = Literal["lato", "source-sans", "libertinus"]
 ResumeDensity: TypeAlias = Literal["compact", "balanced", "spacious"]
 ResumeMargin: TypeAlias = Literal["narrow", "standard"]
 ResumeHeadingStyle: TypeAlias = Literal["ruled", "clean"]
-ResumeAccentColor: TypeAlias = Literal["black", "navy", "teal"]
+ResumeAccentColor: TypeAlias = Literal["black", "navy", "teal", "slate", "forest"]
+ResumeHeaderAlignment: TypeAlias = Literal["center", "left"]
+ResumeFontSize: TypeAlias = Literal["small", "medium", "large"]
 
 
 class StrictResumeModel(BaseModel):
@@ -73,6 +75,8 @@ class ResumeStyleOverrides(StrictResumeModel):
     heading_style: ResumeHeadingStyle | None = None
     accent_color: ResumeAccentColor | None = None
     contact_icons: bool | None = None
+    header_alignment: ResumeHeaderAlignment | None = None
+    font_size: ResumeFontSize | None = None
 
     @model_serializer(mode="wrap")
     def serialize_overrides(self, handler):

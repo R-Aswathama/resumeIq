@@ -1180,20 +1180,19 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByText('Classic · Default styling')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
     expect(await screen.findByText('Using layout defaults. Change any setting to customize.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Font family')).toHaveValue('default')
+    expect(screen.getByRole('button', { name: 'Layout default font' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'source-sans' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Source Sans font' }))
     expect(screen.getByText('Custom styling is active.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Restore layout defaults' })).toBeInTheDocument()
-    fireEvent.click(screen.getByText('Advanced layout settings'))
-    expect(screen.getByRole('option', { name: 'Tight' })).toHaveValue('compact')
-    expect(screen.getByRole('option', { name: 'Relaxed' })).toHaveValue('spacious')
-    fireEvent.change(screen.getByLabelText('Spacing'), { target: { value: 'spacious' } })
-    fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'narrow' } })
-    fireEvent.change(screen.getByLabelText('Section dividers'), { target: { value: 'clean' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Relaxed spacing' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Narrow margins' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Left-aligned header' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Compact 10pt text size' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Without divider' }))
     fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
-    fireEvent.change(screen.getByLabelText('Contact icons'), { target: { value: 'hide' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Hide contact icons' }))
     fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
 
     const expectedPresentation = {
@@ -1203,6 +1202,8 @@ describe('ResumeEditorPage', () => {
         font_family: 'source-sans',
         density: 'spacious',
         margin: 'narrow',
+        header_alignment: 'left',
+        font_size: 'small',
         heading_style: 'clean',
         accent_color: 'teal',
         contact_icons: false,
@@ -1225,7 +1226,7 @@ describe('ResumeEditorPage', () => {
     expect(mocks.saveManualResume.mock.calls[0][4]).toEqual(expectedPresentation)
     expect(await screen.findByText('Saved')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
-    expect(screen.getByText('Condensed · 6 custom settings')).toBeInTheDocument()
+    expect(screen.getByText('Condensed · 8 custom settings')).toBeInTheDocument()
   })
 
   it('previews, saves, and reloads a single accent override without changing content or other styles', async () => {
@@ -1269,9 +1270,14 @@ describe('ResumeEditorPage', () => {
     renderPage('/resume/resume-1')
     fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
     expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByText('Advanced layout settings'))
-    for (const label of ['Font family', 'Spacing', 'Margins', 'Section dividers', 'Contact icons']) {
-      expect(screen.getByLabelText(label)).toHaveValue('default')
+    for (const defaultButton of [
+      'Layout default font',
+      'Layout default spacing',
+      'Layout default margins',
+      'Layout default dividers',
+      'Layout default contact icons',
+    ]) {
+      expect(screen.getByRole('button', { name: defaultButton })).toHaveAttribute('aria-pressed', 'true')
     }
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
   })
@@ -1324,11 +1330,15 @@ describe('ResumeEditorPage', () => {
 
     it('restores layout and preview without reverting newer resume text', async () => {
       await openDesign()
+      expect(screen.getByTestId('resume-preview-pane')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
+      fireEvent.click(screen.getByRole('button', { name: /Edit content/i }))
       fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Keep my new name' } })
+      fireEvent.click(screen.getByRole('button', { name: /Customize design/i }))
       fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
 
       expect(screen.getByRole('button', { name: 'Classic layout preset' })).toHaveAttribute('aria-pressed', 'true')
+      fireEvent.click(screen.getByRole('button', { name: /Edit content/i }))
       expect(screen.getByLabelText('Full name')).toHaveValue('Keep my new name')
       await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
         'resume-1', expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Keep my new name' }) }),
@@ -1344,10 +1354,10 @@ describe('ResumeEditorPage', () => {
       mocks.getManualResume.mockResolvedValue({ ...loaded, presentation: legacy, template_version: 'compact-style-v1' })
       await openDesign()
       fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
-      expect(screen.getByLabelText('Font family')).toHaveValue('default')
+      expect(screen.getByRole('button', { name: 'Layout default font' })).toHaveAttribute('aria-pressed', 'true')
       fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
 
-      expect(screen.getByLabelText('Font family')).toHaveValue('source-sans')
+      expect(screen.getByRole('button', { name: 'Source Sans font' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
       expect(screen.getByText(/keeps its original custom-style version/)).toBeInTheDocument()
@@ -1394,6 +1404,7 @@ describe('ResumeEditorPage', () => {
     it('clears undo history when the active account changes', async () => {
       await openDesign()
       fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      fireEvent.click(screen.getByRole('button', { name: /Edit content/i }))
       auth.user = { id: 'user-2', email: 'other@example.com', display_name: 'Other user' }
       fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Trigger account refresh' } })
       await waitFor(() => expect(mocks.getManualResume).toHaveBeenCalledTimes(2))
@@ -1431,7 +1442,7 @@ describe('ResumeEditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
 
     expect(screen.getByText('Using layout defaults. Change any setting to customize.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Font family')).toHaveValue('default')
+    expect(screen.getByRole('button', { name: 'Layout default font' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
     await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
       'resume-1',
@@ -1460,7 +1471,52 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByText('Classic')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
     expect(await screen.findByRole('button', { name: 'Classic layout preset' })).toBeInTheDocument()
-    expect(screen.queryByLabelText('Font family')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Font family' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the PDF preview visible beside Customize design and applies Fit to 1 page when multi-page', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = true
+    const resume = flexibleDocument()
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    }))
+    mocks.previewManualResumePdf.mockResolvedValue({
+      blob: new Blob(['%PDF-2'], { type: 'application/pdf' }),
+      filename: 'resume.pdf',
+      pageCount: 2,
+      templateVersion: 'standard-v2',
+      warning: null,
+    })
+
+    renderPage('/resume/resume-1')
+    await waitFor(() => expect(screen.getAllByText('2 pages').length).toBeGreaterThanOrEqual(1))
+    fireEvent.click(screen.getByRole('button', { name: /Customize design/i }))
+
+    expect(screen.getByTestId('resume-preview-pane')).toBeInTheDocument()
+    expect(screen.getByText('Your resume spans 2 pages.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Fit to 1 page' }))
+
+    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
+      'resume-1',
+      expect.any(Object),
+      [],
+      {
+        template_id: 'compact',
+        style_options: {
+          style_revision: 'style-v2',
+          density: 'compact',
+          margin: 'narrow',
+        },
+      },
+      expect.any(AbortSignal),
+    ), { timeout: 2000 })
   })
 
   it('keeps Phase 2 controls hidden for an existing v2 resume when rollout is off', async () => {

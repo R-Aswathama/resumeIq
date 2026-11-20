@@ -54,7 +54,15 @@ _ACCENT_COLORS = {
     "black": "0,0,0",
     "navy": "0.122,0.227,0.373",
     "teal": "0.059,0.384,0.400",
+    "slate": "0.278,0.333,0.412",
+    "forest": "0.106,0.349,0.227",
 }
+_FONT_SIZE_PT = {
+    "small": "10pt",
+    "medium": "11pt",
+    "large": "12pt",
+}
+_DOCUMENTCLASS_SIZE_RE = re.compile(r"\\documentclass\[letterpaper,(?:10|11|12)pt\]\{article\}")
 _DENSITY_PREAMBLES = {
     "compact": "\n".join(
         (
@@ -180,13 +188,24 @@ def build_latex(
     )
     if presentation is not None and isinstance(presentation.style_options, ResumeStyleOverrides):
         overrides = presentation.style_options
+        if overrides.font_size is not None:
+            target_pt = _FONT_SIZE_PT[overrides.font_size]
+            template = _DOCUMENTCLASS_SIZE_RE.sub(
+                rf"\\documentclass[letterpaper,{target_pt}]{{article}}",
+                template,
+                count=1,
+            )
         preamble = _style_overrides_preamble(overrides, presentation.template_id)
         if preamble:
             template = template.replace(
                 r"\begin{document}", preamble + "\n\n" + r"\begin{document}", 1,
             )
-        if overrides.contact_icons is not None:
-            header = _header(document, contact_icons=overrides.contact_icons)
+        if overrides.contact_icons is not None or overrides.header_alignment is not None:
+            header = _header(
+                document,
+                contact_icons=True if overrides.contact_icons is None else overrides.contact_icons,
+                alignment=overrides.header_alignment or "center",
+            )
     if document.schema_version == "2":
         body = _flexible_sections(document)
         return template.replace("%%RESUME_HEADER%%", header).replace("%%RESUME_SECTIONS%%", body)
@@ -290,6 +309,7 @@ def _header(
     *,
     contact_icons: bool = True,
     styled: bool = False,
+    alignment: str = "center",
 ) -> str:
     contact = document.contact
     details: list[str] = []
@@ -311,12 +331,13 @@ def _header(
     if detail_line:
         detail_line = rf"\small {detail_line}"
     name_style = r"\Huge\bfseries" if styled else r"\Huge \scshape"
+    env = "flushleft" if alignment == "left" else "center"
     return (
-        "\\begin{center}\n"
+        f"\\begin{{{env}}}\n"
         rf"    {{{name_style} {escape_latex(contact.full_name)}}} \\ \vspace{{4pt}}"
         "\n"
         rf"    {detail_line}"
-        "\n\\end{center}\\resumeHeaderEndSpacing"
+        f"\n\\end{{{env}}}\\resumeHeaderEndSpacing"
     )
 
 

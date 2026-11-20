@@ -1043,6 +1043,8 @@ def _track_presentation_saved(
             heading_style=styles.heading_style if customized else None,
             accent_color=styles.accent_color if customized else None,
             contact_icons=styles.contact_icons if customized else None,
+            header_alignment=getattr(styles, "header_alignment", None) if customized else None,
+            font_size=getattr(styles, "font_size", None) if customized else None,
         )
     except Exception:  # pragma: no cover - non-fatal telemetry
         pass

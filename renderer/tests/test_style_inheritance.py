@@ -86,6 +86,8 @@ def test_empty_or_null_overrides_render_the_exact_layout_default(template):
     ("black", "0,0,0"),
     ("navy", "0.122,0.227,0.373"),
     ("teal", "0.059,0.384,0.400"),
+    ("slate", "0.278,0.333,0.412"),
+    ("forest", "0.106,0.349,0.227"),
 ])
 def test_accent_changes_only_color_preserving_font_margins_spacing_and_name(template, accent, rgb):
     face = r"\bfseries" if template == "student" else r"\scshape"
@@ -152,6 +154,37 @@ def test_heading_and_icons_remain_independent_of_all_other_settings(template):
     assert r"\faIcon" not in hidden.split(r"\section{", 1)[0]
 
 
+@pytest.mark.parametrize("template", VERSIONS)
+def test_header_alignment_changes_only_header_environment(template):
+    before = baseline(template)
+    assert render(template, header_alignment="center") == before
+    left = render(template, header_alignment="left")
+    assert left.split(r"\begin{document}", 1)[0] == before.split(r"\begin{document}", 1)[0]
+    assert left.split(r"\section{", 1)[1] == before.split(r"\section{", 1)[1]
+    header_block = left.split(r"\begin{document}", 1)[1].split(r"\section{", 1)[0]
+    assert r"\begin{flushleft}" in header_block
+    assert r"\end{flushleft}\resumeHeaderEndSpacing" in header_block
+    assert r"\begin{center}" not in header_block
+
+
+@pytest.mark.parametrize("template", VERSIONS)
+@pytest.mark.parametrize("font_size,expected_pt", [
+    ("small", "10pt"),
+    ("medium", "11pt"),
+    ("large", "12pt"),
+])
+def test_font_size_changes_only_documentclass_point_size(template, font_size, expected_pt):
+    before = baseline(template)
+    after = render(template, font_size=font_size)
+    assert after.startswith(rf"\documentclass[letterpaper,{expected_pt}]{{article}}")
+    assert after.split("\n", 1)[1] == before.split("\n", 1)[1]
+
+
+@pytest.mark.parametrize("template", VERSIONS)
+def test_null_extended_style_overrides_keep_exact_layout_default(template):
+    assert render(template, header_alignment=None, font_size=None) == baseline(template)
+
+
 def test_all_bounded_inheritance_combinations_validate_and_generate():
     document = StructuredResume.model_validate_json(FIXTURE.read_text())
     count = 0
@@ -210,7 +243,7 @@ def test_pdf_validation_gate_covers_inheritance_and_every_single_override(monkey
     monkeypatch.setattr(validation, "_embedded_font_names", lambda _: set(validation.EXPECTED_FONT_MARKERS.values()))
     validation.main()
 
-    assert len(seen) == 54
+    assert len(seen) == 75
     for template in VERSIONS:
         for field, values in validation.OVERRIDE_OPTIONS.items():
             for value in values:

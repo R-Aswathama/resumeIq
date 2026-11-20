@@ -220,13 +220,43 @@ def test_sparse_styles_do_not_activate_unspecified_values(template):
     assert presentation.style_options.margin is None
     assert presentation.style_options.heading_style is None
     assert presentation.style_options.contact_icons is None
+    assert presentation.style_options.header_alignment is None
+    assert presentation.style_options.font_size is None
     assert ResumePresentation.model_validate(presentation.model_dump()) == presentation
+
+
+@pytest.mark.parametrize("accent", ["slate", "forest"])
+@pytest.mark.parametrize("alignment", ["center", "left"])
+@pytest.mark.parametrize("font_size", ["small", "medium", "large"])
+def test_extended_style_v2_overrides_validate_and_serialize(accent, alignment, font_size):
+    presentation = ResumePresentation.model_validate({
+        "template_id": "student",
+        "style_options": {
+            "style_revision": "style-v2",
+            "accent_color": accent,
+            "header_alignment": alignment,
+            "font_size": font_size,
+        },
+    })
+    assert presentation.model_dump(mode="json") == {
+        "template_id": "student",
+        "style_options": {
+            "style_revision": "style-v2",
+            "accent_color": accent,
+            "header_alignment": alignment,
+            "font_size": font_size,
+        },
+    }
 
 
 @pytest.mark.parametrize("styles", [
     {"style_revision": "style-v2", "font_family": "Comic Sans"},
     {"style_revision": "style-v2", "margin": "0.1in"},
     {"style_revision": "style-v2", "accent_color": "#ffffff"},
+    {"style_revision": "style-v2", "header_alignment": "right"},
+    {"style_revision": "style-v2", "font_size": "14pt"},
+    {"style_revision": "style-v1", "header_alignment": "left"},
+    {"style_revision": "style-v1", "font_size": "small"},
     {"style_revision": "style-v2", "latex_source": r"\input{custom.tex}"},
     {"style_revision": "style-v1", "font_family": None},
     {"style_revision": "style-v2", "unexpected": True},

@@ -31,6 +31,9 @@ TemplateVersion: TypeAlias = Literal[
 ]
 TemplateId: TypeAlias = Literal["professional", "compact", "student"]
 StyleRevision: TypeAlias = Literal["style-v1"]
+AccentColor: TypeAlias = Literal["black", "navy", "teal", "slate", "forest"]
+HeaderAlignment: TypeAlias = Literal["center", "left"]
+FontSize: TypeAlias = Literal["small", "medium", "large"]
 
 
 class StrictRendererModel(BaseModel):
@@ -43,7 +46,7 @@ class ResumeStyleOptions(StrictRendererModel):
     density: Literal["compact", "balanced", "spacious"] = "balanced"
     margin: Literal["narrow", "standard"] = "standard"
     heading_style: Literal["ruled", "clean"] = "ruled"
-    accent_color: Literal["black", "navy", "teal"] = "black"
+    accent_color: AccentColor = "black"
     contact_icons: bool = True
 
     @model_serializer(mode="wrap")
@@ -62,8 +65,10 @@ class ResumeStyleOverrides(StrictRendererModel):
     density: Literal["compact", "balanced", "spacious"] | None = None
     margin: Literal["narrow", "standard"] | None = None
     heading_style: Literal["ruled", "clean"] | None = None
-    accent_color: Literal["black", "navy", "teal"] | None = None
+    accent_color: AccentColor | None = None
     contact_icons: bool | None = None
+    header_alignment: HeaderAlignment | None = None
+    font_size: FontSize | None = None
 
     @model_serializer(mode="wrap")
     def serialize_overrides(self, handler):
