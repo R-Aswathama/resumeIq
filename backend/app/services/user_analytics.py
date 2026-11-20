@@ -16,6 +16,10 @@ from app.auth import CurrentAuthContext
 
 logger = logging.getLogger("resumeiq.analytics")
 
+from ..observability import install_trace_log_filter  # noqa: E402
+
+install_trace_log_filter()
+
 
 class UserActivityTracker:
     """Track user activities for daily/weekly/monthly reporting."""

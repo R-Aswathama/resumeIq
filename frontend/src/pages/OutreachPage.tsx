@@ -38,6 +38,7 @@ import {
   getResumeDocument,
   importManualResume,
 } from '../api/client'
+import { clearFlow, startFlow } from '../api/tracing'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import type { ManualResumeSummary, OutreachKit, ResumeEditorDocument } from '../types'
@@ -269,6 +270,7 @@ export default function OutreachPage() {
     }
 
     setGenerating(true)
+    const flowId = startFlow('outreach')
 
     try {
       let result: OutreachKit
@@ -320,6 +322,7 @@ export default function OutreachPage() {
       setGenerateError(msg)
     } finally {
       setGenerating(false)
+      clearFlow(flowId)
     }
   }
 

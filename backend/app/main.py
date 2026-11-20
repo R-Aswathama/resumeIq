@@ -74,6 +74,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Correlation-ID", "X-Request-ID"],
 )
 
 # Request-id + structured request logging, and optional Azure Application Insights.

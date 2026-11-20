@@ -105,3 +105,101 @@ describe('generateResumeFromVault', () => {
   })
 })
 
+
+
+import {
+  clearFlow,
+  extractCorrelationId,
+  getCurrentFlowId,
+  getSessionId,
+  startFlow,
+} from './client'
+
+describe('correlation and session tracing', () => {
+  it('reuses a valid sessionStorage session ID and replaces tampered PII values', () => {
+    sessionStorage.clear()
+    const first = getSessionId()
+    expect(first).toMatch(/^tab-[A-Za-z0-9._-]+$/)
+    expect(getSessionId()).toBe(first)
+
+    sessionStorage.setItem('resumeiq_session_id', 'alice@example.com')
+    const rotated = getSessionId()
+    expect(rotated).not.toBe('alice@example.com')
+    expect(rotated).toMatch(/^tab-[A-Za-z0-9._-]+$/)
+  })
+
+  it('attaches consistent X-Correlation-ID and X-Session-ID across multi-call flows', async () => {
+    sessionStorage.clear()
+    const sentHeaders: Array<Record<string, unknown>> = []
+    const originalAdapter = api.defaults.adapter
+    api.defaults.adapter = async (config) => {
+      sentHeaders.push({ ...(config.headers as Record<string, unknown>) })
+      return {
+        data: { ok: true },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      }
+    }
+
+    const flowId = startFlow('cover_letter')
+    expect(getCurrentFlowId()).toBe(flowId)
+    try {
+      await api.get('/resumes')
+      await api.post('/resumes/123/cover-letter', {})
+    } finally {
+      clearFlow(flowId)
+      api.defaults.adapter = originalAdapter
+    }
+
+    expect(sentHeaders).toHaveLength(2)
+    expect(sentHeaders[0]['X-Correlation-ID']).toBe(flowId)
+    expect(sentHeaders[1]['X-Correlation-ID']).toBe(flowId)
+    expect(sentHeaders[0]['X-Session-ID']).toBeTruthy()
+    expect(sentHeaders[1]['X-Session-ID']).toBe(sentHeaders[0]['X-Session-ID'])
+    expect(getCurrentFlowId()).toBeNull()
+  })
+
+  it('appends safe X-Correlation-ID reference code on API error responses', async () => {
+    const axiosError = new axios.AxiosError(
+      'Request failed with status code 500',
+      'ERR_BAD_RESPONSE',
+      undefined,
+      undefined,
+      {
+        status: 500,
+        statusText: 'Internal Server Error',
+        headers: new AxiosHeaders({ 'x-correlation-id': 'analyze-abc123def456' }),
+        config: { headers: new AxiosHeaders() },
+        data: { detail: 'Analysis timed out.' },
+      }
+    )
+    expect(extractCorrelationId(axiosError)).toBe('analyze-abc123def456')
+
+    vi.spyOn(api, 'post').mockRejectedValueOnce(axiosError)
+    await expect(parseJobUrl('https://example.com/job')).rejects.toThrow(
+      'Analysis timed out. (Ref: analyze-abc123def456)'
+    )
+  })
+
+  it('ignores malformed or PII X-Correlation-ID headers on error responses', async () => {
+    const axiosError = new axios.AxiosError(
+      'Request failed with status code 400',
+      'ERR_BAD_REQUEST',
+      undefined,
+      undefined,
+      {
+        status: 400,
+        statusText: 'Bad Request',
+        headers: { 'x-correlation-id': 'user@email.com bad' },
+        config: { headers: new AxiosHeaders() },
+        data: { detail: 'Bad request.' },
+      }
+    )
+    expect(extractCorrelationId(axiosError)).toBeNull()
+
+    vi.spyOn(api, 'post').mockRejectedValueOnce(axiosError)
+    await expect(parseJobUrl('https://example.com/job')).rejects.toThrow('Bad request.')
+  })
+})

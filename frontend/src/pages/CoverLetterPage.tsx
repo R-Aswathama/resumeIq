@@ -30,6 +30,7 @@ import {
   getResumeDocument,
   importManualResume,
 } from '../api/client'
+import { clearFlow, startFlow } from '../api/tracing'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import { coverLetterDocxBlob } from '../components/ResumeEditor/coverLetterDocx'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
@@ -219,6 +220,7 @@ export default function CoverLetterPage() {
 
     setGenerating(true)
     setGenerateError(null)
+    const flowId = startFlow('cover_letter')
 
     try {
       let result: CoverLetter
@@ -270,6 +272,7 @@ export default function CoverLetterPage() {
       setGenerateError(caught instanceof Error ? caught.message : 'Could not generate your cover letter. Please try again.')
     } finally {
       setGenerating(false)
+      clearFlow(flowId)
     }
   }
 

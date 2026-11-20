@@ -43,6 +43,7 @@ import {
   getOwnedReports,
   renameManualResume,
 } from '../api/client'
+import { clearFlow, startFlow } from '../api/tracing'
 import { useAuth } from '../auth/AuthContext'
 import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import type { ManualResumeSummary, ReportSummary, ResumeEditorDocument } from '../types'
@@ -207,6 +208,7 @@ export default function ResumeEditorStartPage() {
 
   // Duplicate / Branch Resume
   async function handleDuplicateResume(resume: ManualResumeSummary) {
+    const flowId = startFlow('duplicate_resume')
     try {
       setCloningId(resume.id)
       const full = await getManualResume(resume.id)
@@ -223,11 +225,13 @@ export default function ResumeEditorStartPage() {
       showToast(err instanceof Error ? err.message : 'Could not duplicate resume.')
     } finally {
       setCloningId(null)
+      clearFlow(flowId)
     }
   }
 
   // Direct PDF Download
   async function handleDownloadPdf(resume: ManualResumeSummary) {
+    const flowId = startFlow('export_pdf')
     try {
       setDownloadingId(resume.id)
       showToast(`Preparing PDF for "${resume.display_name}"...`)
@@ -254,6 +258,7 @@ export default function ResumeEditorStartPage() {
       showToast(err instanceof Error ? err.message : 'Could not generate PDF right now.')
     } finally {
       setDownloadingId(null)
+      clearFlow(flowId)
     }
   }
 

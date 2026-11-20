@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import AnalysisProgress from './AnalysisProgress'
 import { useAuth } from '../auth/AuthContext'
 import { analyze } from '../api/client'
+import { clearFlow, startFlow } from '../api/tracing'
 import { clearTransientReview, saveTransientReview } from '../transientReview'
 import { saveAnalysisJdContext } from '../analysisJdStorage'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
@@ -135,6 +136,7 @@ export default function AnalyzeForm() {
     setLoading(true)
     setLongWait(false)
     setError(null)
+    const flowId = startFlow('analyze')
     try {
       const jdTextVal = jdMode === 'text' ? jdText.trim() : undefined
       const jdUrlVal = jdMode === 'url' ? jdUrl.trim() : undefined
@@ -164,6 +166,7 @@ export default function AnalyzeForm() {
     } finally {
       submissionInFlight.current = false
       setLoading(false)
+      clearFlow(flowId)
     }
   }
 
