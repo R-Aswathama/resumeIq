@@ -58,6 +58,7 @@ Detailed skills and rules are packaged in the **`resumeiq` plugin** under [`.age
 - [`pdf-diagnostics`](file:///.agents/plugins/resumeiq/skills/pdf-diagnostics/SKILL.md): LaTeX compilation validation, page count inspection, and widow/overflow detection.
 - [`docx-document-standards`](file:///.agents/plugins/resumeiq/skills/docx-document-standards/SKILL.md): Cross-platform Word export rules and `docx-js` gotchas.
 - [`frontend-design-standards`](file:///.agents/plugins/resumeiq/skills/frontend-design-standards/SKILL.md): Intentional typography, contrast ratios, and avoiding generic AI design tells.
+- [`tryresumeiq-ui-design`](file:///.agents/plugins/resumeiq/skills/tryresumeiq-ui-design/SKILL.md): TryResumeIQ-specific UI design craft, visual consistency, conversion hierarchy, and AI-native UX patterns.
 
 ---
 
