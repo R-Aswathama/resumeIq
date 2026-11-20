@@ -113,7 +113,7 @@ export default function ReportNavigator({
   return (
     <div className="sticky top-16 z-20 w-full min-w-0">
       <div
-        className="w-full min-w-0 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white/90 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/90"
+        className="w-full min-w-0 overflow-x-auto rounded-2xl border border-slate-200/90 bg-white/95 p-1.5 shadow-xs backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95"
         role="tablist"
         aria-label="Report sections"
       >
@@ -134,7 +134,11 @@ export default function ReportNavigator({
                   aria-selected={isSelected}
                   aria-controls={`report-panel-${item.id}`}
                   tabIndex={isSelected ? 0 : -1}
-                  className="journey-tab group/tab"
+                  className={`inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-xl px-3.5 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] ${
+                    isSelected
+                      ? 'bg-slate-900 font-semibold text-white shadow-xs dark:bg-white dark:text-slate-900'
+                      : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+                  }`}
                   onClick={() => {
                     onSelect(item.id)
                     if (pinnedGuideId) setPinnedGuideId(item.id)
@@ -154,13 +158,13 @@ export default function ReportNavigator({
             onMouseEnter={() => setHoveredGuideId(activeId)}
             onMouseLeave={() => setHoveredGuideId(null)}
             onClick={() => setPinnedGuideId((current) => (current ? null : activeId))}
-            className={`mr-1 inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`mr-1 inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
               displayedGuide
-                ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
-                : 'border-slate-200/80 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
+                ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
+                : 'border-slate-200/90 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white'
             }`}
           >
-            <Info className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+            <Info className={`h-3.5 w-3.5 ${displayedGuide ? '' : 'text-slate-500 dark:text-slate-400'}`} aria-hidden="true" />
             <span>How to read</span>
           </button>
         </div>

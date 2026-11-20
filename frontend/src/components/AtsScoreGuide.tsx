@@ -93,7 +93,7 @@ export function AtsScoreBadge({ score }: { score: number }) {
   )
 }
 
-export default function AtsScoreGuide({ score }: { score: number }) {
+export default function AtsScoreGuide({ score, embedded = false }: { score: number; embedded?: boolean }) {
   const normalized = clampedScore(score)
   const current = atsScoreBand(normalized)
   const [open, setOpen] = useState(false)
@@ -152,7 +152,13 @@ export default function AtsScoreGuide({ score }: { score: number }) {
 
   return (
     <>
-      <div className="card relative flex min-w-0 flex-col justify-between p-4 sm:p-5 transition-colors hover:border-slate-300/80 dark:hover:border-slate-700">
+      <div
+        className={
+          embedded
+            ? 'relative flex min-w-0 flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-800/40'
+            : 'card relative flex min-w-0 flex-col justify-between p-4 sm:p-5 transition-colors hover:border-slate-300/80 dark:hover:border-slate-700'
+        }
+      >
         <div className="flex items-center justify-between gap-2">
           <div className="journey-metric-label pr-8 sm:pr-0">ATS alignment</div>
           <button

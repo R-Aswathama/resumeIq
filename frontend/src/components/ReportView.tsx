@@ -145,6 +145,10 @@ export function resolveImprovementTarget(
   return { section: 'overview' }
 }
 
+const REPORT_CARD_CLASS = 'rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900'
+const REPORT_PRIMARY_BTN = 'inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-brand-400'
+const REPORT_SECONDARY_BTN = 'inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200/90 bg-white px-3 py-2 text-xs sm:text-[13px] font-medium text-slate-700 shadow-xs transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:hover:text-white'
+
 function NextImprovements({
   suggestions,
   onReview,
@@ -161,17 +165,17 @@ function NextImprovements({
   const priorities = getNextImprovements(suggestions)
 
   return (
-    <section aria-labelledby="next-improvements-heading" className="card overflow-hidden">
-      <div className="journey-panel border-b border-slate-200 dark:border-slate-800">
-        <h2 id="next-improvements-heading" className="journey-heading">Your next improvements</h2>
-        <p className="journey-copy mt-1">
+    <section aria-labelledby="next-improvements-heading" className={`${REPORT_CARD_CLASS} overflow-hidden`}>
+      <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800">
+        <h2 id="next-improvements-heading" className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">Your next improvements</h2>
+        <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
           {priorities.length > 0
             ? 'Start with these source-backed recommendations, ordered by priority. Review each one before changing your resume.'
             : 'No source-backed priorities are available for this report. Review the full guidance and check its evidence before making changes.'}
         </p>
       </div>
       {priorities.length > 0 && (
-        <ol aria-label="Prioritized improvements" role="list" className="divide-y divide-slate-200 dark:divide-slate-800">
+        <ol aria-label="Prioritized improvements" role="list" className="divide-y divide-slate-100 dark:divide-slate-800">
           {priorities.map((item, index) => {
             const { suggestion } = item
             const meta = IMPROVEMENT_META[suggestion.category]
@@ -185,17 +189,25 @@ function NextImprovements({
             return (
               <li
                 key={suggestion.id}
-                className={`journey-panel grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center ${
-                  index === 0 ? 'border-l-4 border-l-brand-500 bg-brand-50/35 dark:bg-slate-800/40' : ''
+                className={`p-5 sm:p-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center ${
+                  index === 0 ? 'bg-slate-50/70 dark:bg-slate-800/35' : ''
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-                    <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700 dark:bg-sky-500/20 dark:text-sky-200">
+                  <div className="mb-2.5 flex flex-wrap items-center gap-2 text-xs">
+                    <span
+                      aria-hidden="true"
+                      className={`grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${
+                        index === 0
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
                       {index + 1}
                     </span>
-                    <span className="font-semibold text-brand-700 dark:text-sky-300">{isSkillGap ? 'Build or demonstrate a skill' : meta.label}</span>
-                    <span className="text-slate-600 dark:text-slate-300">{suggestion.priority === 'high' ? 'High' : suggestion.priority === 'medium' ? 'Medium' : 'Low'} priority</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">{isSkillGap ? 'Build or demonstrate a skill' : meta.label}</span>
+                    <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
+                    <span className="font-medium text-slate-500 dark:text-slate-400">{suggestion.priority === 'high' ? 'High' : suggestion.priority === 'medium' ? 'Medium' : 'Low'} priority</span>
                     {onReviewEvidence ? (
                       <button
                         type="button"
@@ -209,18 +221,18 @@ function NextImprovements({
                       <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
                     )}
                   </div>
-                  <h3 id={headingId} className="journey-subheading">{cleanSuggestionText(suggestion.text)}</h3>
-                  <p className="journey-copy mt-2">
+                  <h3 id={headingId} className="text-base font-semibold leading-snug text-slate-900 dark:text-slate-100">{cleanSuggestionText(suggestion.text)}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                     <span className="font-semibold text-slate-800 dark:text-slate-100">Why it matters:</span> {suggestion.reason}
                   </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">Where to look:</span>
-                    <span className="rounded-md border border-slate-200/80 bg-slate-100/80 px-2 py-0.5 font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-medium text-slate-500 dark:text-slate-400">Where to look:</span>
+                    <span className="rounded-md border border-slate-200/80 bg-slate-50 px-2 py-0.5 font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       {locations.length > 0 ? locations.join('; ') : meta.location}
                     </span>
                   </div>
                   {isSkillGap && (
-                    <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                    <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
                       If you already have this experience, describe it with evidence. Otherwise, build the skill before adding it to your resume.
                     </p>
                   )}
@@ -229,9 +241,7 @@ function NextImprovements({
                   type="button"
                   aria-describedby={headingId}
                   onClick={() => onReview(suggestion)}
-                  className={index === 0
-                    ? 'journey-btn-primary w-fit'
-                    : 'journey-btn-secondary w-fit'}
+                  className={index === 0 ? `${REPORT_PRIMARY_BTN} w-fit` : `${REPORT_SECONDARY_BTN} w-fit`}
                 >
                   {meta.action}
                 </button>
@@ -240,11 +250,11 @@ function NextImprovements({
           })}
         </ol>
       )}
-      <div className={`px-5 py-3 sm:px-6 ${priorities.length > 0 ? 'border-t border-slate-200 dark:border-slate-800' : ''}`}>
+      <div className={`px-5 py-3.5 sm:px-6 ${priorities.length > 0 ? 'border-t border-slate-100 bg-slate-50/40 dark:border-slate-800 dark:bg-slate-900/50' : ''}`}>
         {priorities.length > 0 && (
-          <p className="journey-copy">Keep only wording that reflects your actual experience. No changes are applied automatically.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Keep only wording that reflects your actual experience. No changes are applied automatically.</p>
         )}
-        <button type="button" onClick={onExplore} className={priorities.length > 0 ? 'journey-btn-quiet -ml-2' : 'journey-btn-primary'}>
+        <button type="button" onClick={onExplore} className={priorities.length > 0 ? 'mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-800 dark:text-sky-300 dark:hover:text-sky-200' : REPORT_PRIMARY_BTN}>
           {exploreLabel}
         </button>
       </div>
@@ -591,7 +601,7 @@ export default function ReportView({
 
   return (
     <div className="mx-auto grid w-full max-w-[92rem] min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
-      <div className="card flex flex-col gap-5 bg-white/90 p-5 sm:p-6 backdrop-blur-sm dark:bg-slate-900/85 lg:flex-row lg:items-center lg:justify-between">
+      <div className={`${REPORT_CARD_CLASS} flex flex-col gap-4 p-5 sm:p-6 xl:flex-row xl:items-center xl:justify-between`}>
         <div className="min-w-0">
           {isSharedView && (
             <div className="flex flex-wrap items-center gap-2 mb-2">
@@ -604,28 +614,28 @@ export default function ReportView({
               </span>
             </div>
           )}
-          <h1 className="journey-title">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             {result.candidate_name ? `${result.candidate_name}'s ` : ''}{isSharedView ? 'Candidate Fit Profile' : 'Readiness Report'}
           </h1>
-          <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-400">
+          <p className="mt-1 text-sm font-medium text-slate-500 dark:text-slate-400">
             {result.target_role || 'Target role'}
             {result.target_company ? ` · ${result.target_company}` : ''}
           </p>
         </div>
-        <div className="flex max-w-full flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {isSharedView ? (
             <Link
               to="/"
-              className="btn-outline px-4 py-2 text-xs sm:text-sm font-semibold inline-flex items-center gap-2"
+              className={REPORT_SECONDARY_BTN}
             >
               Explore TryResumeIQ
             </Link>
           ) : (
             <>
           {user && canEditResume ? (
-            <Link 
-              to={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'} 
-              className={`journey-btn-primary shadow-sm ${activeAction === 'edit' ? 'bg-brand-700 ring-2 ring-brand-400/50' : ''}`}
+            <Link
+              to={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'}
+              className={`${REPORT_PRIMARY_BTN} ${activeAction === 'edit' ? 'bg-brand-700 ring-2 ring-brand-400/50' : ''}`}
               onClick={() => {
                 setActiveAction('edit')
                 // Keep the one-time handoff in this browser tab only.
@@ -645,9 +655,9 @@ export default function ReportView({
               }}
             >
               {activeAction === 'edit' ? (
-                <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
               ) : (
-                <Sparkles className="h-4 w-4 text-brand-100" aria-hidden="true" />
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               Edit and improve resume
             </Link>
@@ -671,13 +681,13 @@ export default function ReportView({
                 sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
                 signIn(location.pathname + location.search)
               }}
-              className={`journey-btn-primary inline-flex items-center gap-1.5 shadow-sm ${activeAction === 'edit-signin' ? 'bg-brand-700 ring-2 ring-brand-400/50' : ''}`}
+              className={`${REPORT_PRIMARY_BTN} ${activeAction === 'edit-signin' ? 'bg-brand-700 ring-2 ring-brand-400/50' : ''}`}
               title="Sign in to edit and improve your resume"
             >
               {activeAction === 'edit-signin' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-white" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
               ) : (
-                <Lock className="h-3.5 w-3.5 text-brand-100" aria-hidden="true" />
+                <Lock className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
               )}
               Edit and improve resume
             </button>
@@ -688,16 +698,16 @@ export default function ReportView({
               to={coverLetterUrl}
               state={coverLetterState}
               onClick={() => setActiveAction('cover-letter')}
-              className={`journey-btn-secondary ${
+              className={`${REPORT_SECONDARY_BTN} ${
                 activeAction === 'cover-letter'
                   ? 'border-rose-300 bg-rose-50/80 text-rose-800 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-200'
-                  : 'hover:border-rose-200 hover:bg-rose-50/40 dark:hover:border-rose-800/70 dark:hover:bg-rose-950/25'
+                  : ''
               }`}
             >
               {activeAction === 'cover-letter' ? (
-                <Loader2 className="h-4 w-4 animate-spin text-rose-500" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-500" aria-hidden="true" />
               ) : (
-                <Mail className="h-4 w-4 text-rose-500 dark:text-rose-400" aria-hidden="true" />
+                <Mail className="h-3.5 w-3.5 text-rose-500 dark:text-rose-400" aria-hidden="true" />
               )}
               Write tailored cover letter
             </Link>
@@ -708,19 +718,14 @@ export default function ReportView({
                 setActiveAction('cover-signin')
                 signIn(location.pathname + location.search)
               }}
-              className={`journey-btn-secondary ${
-                activeAction === 'cover-signin'
-                  ? 'border-rose-300 bg-rose-50/80 text-rose-800 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-200'
-                  : 'hover:border-rose-200 hover:bg-rose-50/40 dark:hover:border-rose-800/70 dark:hover:bg-rose-950/25'
-              }`}
+              className={REPORT_SECONDARY_BTN}
               title="Sign in to generate a tailored cover letter"
             >
               {activeAction === 'cover-signin' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-500" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-500" aria-hidden="true" />
               ) : (
                 <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               )}
-              <Mail className="h-4 w-4 text-rose-500 dark:text-rose-400" aria-hidden="true" />
               Write tailored cover letter
             </button>
           ) : null}
@@ -730,16 +735,16 @@ export default function ReportView({
               to={outreachUrl}
               state={coverLetterState}
               onClick={() => setActiveAction('outreach')}
-              className={`journey-btn-secondary ${
+              className={`${REPORT_SECONDARY_BTN} ${
                 activeAction === 'outreach'
                   ? 'border-emerald-300 bg-emerald-50/80 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200'
-                  : 'hover:border-emerald-200 hover:bg-emerald-50/40 dark:hover:border-emerald-800/70 dark:hover:bg-emerald-950/25'
+                  : ''
               }`}
             >
               {activeAction === 'outreach' ? (
-                <Loader2 className="h-4 w-4 animate-spin text-emerald-600" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" aria-hidden="true" />
               ) : (
-                <Send className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <Send className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               )}
               Recruiter outreach kit
             </Link>
@@ -750,19 +755,14 @@ export default function ReportView({
                 setActiveAction('outreach-signin')
                 signIn(location.pathname + location.search)
               }}
-              className={`journey-btn-secondary ${
-                activeAction === 'outreach-signin'
-                  ? 'border-emerald-300 bg-emerald-50/80 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200'
-                  : 'hover:border-emerald-200 hover:bg-emerald-50/40 dark:hover:border-emerald-800/70 dark:hover:bg-emerald-950/25'
-              }`}
+              className={REPORT_SECONDARY_BTN}
               title="Sign in to create a recruiter outreach kit"
             >
               {activeAction === 'outreach-signin' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-500" aria-hidden="true" />
               ) : (
                 <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               )}
-              <Send className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               Recruiter outreach kit
             </button>
           ) : null}
@@ -772,7 +772,7 @@ export default function ReportView({
               type="button"
               onClick={() => void createShareLink()}
               disabled={shareLoading}
-              className={`journey-btn-secondary ${
+              className={`${REPORT_SECONDARY_BTN} ${
                 shareLoading
                   ? 'border-brand-500 bg-brand-50/70 text-brand-900'
                   : copied
@@ -781,7 +781,7 @@ export default function ReportView({
               }`}
               title="Create a separate, expiring link that you can revoke"
             >
-              {shareLoading && <Loader2 className="h-4 w-4 animate-spin text-brand-600" aria-hidden="true" />}
+              {shareLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-600" aria-hidden="true" />}
               {shareLoading ? 'Preparing link…' : copied ? '✓ Link copied' : 'Create share link'}
             </button>
           ) : !user && !readOnly && status?.enforcement_mode !== 'disabled' ? (
@@ -791,9 +791,7 @@ export default function ReportView({
                 setActiveAction('share-signin')
                 signIn(location.pathname + location.search)
               }}
-              className={`journey-btn-secondary inline-flex items-center gap-1.5 ${
-                activeAction === 'share-signin' ? 'border-slate-600 bg-slate-100 text-slate-900' : ''
-              }`}
+              className={REPORT_SECONDARY_BTN}
               title="Sign in to create a private share link"
             >
               {activeAction === 'share-signin' ? (
@@ -806,17 +804,17 @@ export default function ReportView({
           ) : null}
 
           {!readOnly && !canManageSharing && user && status?.enforcement_mode === 'disabled' && (
-            <button type="button" onClick={() => void copyText(window.location.href)} className="journey-btn-secondary" title="Legacy shareable link works for 24 hours after the analysis">
+            <button type="button" onClick={() => void copyText(window.location.href)} className={REPORT_SECONDARY_BTN} title="Legacy shareable link works for 24 hours after the analysis">
               {copied ? '✓ Copied — expires in 24h' : 'Copy share link'}
             </button>
           )}
 
-          <Link 
-            to="/#analyze" 
+          <Link
+            to="/#analyze"
             onClick={() => setActiveAction('new-analysis')}
-            className={`journey-btn-secondary ${activeAction === 'new-analysis' ? 'border-slate-600 bg-slate-100 text-slate-900' : ''}`}
+            className={REPORT_SECONDARY_BTN}
           >
-            {activeAction === 'new-analysis' && <Loader2 className="h-4 w-4 animate-spin text-slate-600" aria-hidden="true" />}
+            {activeAction === 'new-analysis' && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-600" aria-hidden="true" />}
             New analysis
           </Link>
             </>
@@ -909,28 +907,28 @@ export default function ReportView({
 
           <div className="grid min-w-0 gap-6">
             {result.level_fit && LEVEL_FIT_META[result.level_fit.toLowerCase()] && (
-              <div className={`flex items-start gap-3 rounded-2xl border p-4 ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
+              <div className={`flex items-start gap-3 rounded-2xl border p-4 sm:p-5 shadow-xs ${LEVEL_FIT_META[result.level_fit.toLowerCase()].wrap}`}>
                 <span className="mt-0.5 shrink-0">{LEVEL_FIT_META[result.level_fit.toLowerCase()].icon}</span>
                 <div>
                   <div className={`text-sm font-semibold ${LEVEL_FIT_META[result.level_fit.toLowerCase()].label}`}>
                     {LEVEL_FIT_META[result.level_fit.toLowerCase()].title} · {result.level_fit}
                   </div>
-                  {result.level_fit_note && <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{result.level_fit_note}</p>}
+                  {result.level_fit_note && <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{result.level_fit_note}</p>}
                 </div>
               </div>
             )}
 
-            <div className="card journey-panel grid items-center gap-6 md:grid-cols-[auto_1fr]">
+            <div className={`${REPORT_CARD_CLASS} grid items-start gap-6 p-5 sm:p-6 md:grid-cols-[auto_1fr]`}>
               <div className="flex flex-col items-center">
-                <ScoreRing value={result.overall_match} size={148} label="Overall match" />
-                <div className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-400">Overall match</div>
-              </div>
-              <div className="grid gap-3">
-                <div className="flex flex-wrap items-center gap-2">
+                <ScoreRing value={result.overall_match} size={140} label="Overall match" />
+                <div className="mt-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Overall match</div>
+                <div className="mt-2">
                   <Pill tone={scoreTone(result.overall_match)}>Match: {result.overall_match}%</Pill>
-                  <AtsScoreGuide score={result.ats_score} />
                 </div>
-                <p className="journey-copy text-slate-700 dark:text-slate-300">{result.summary}</p>
+              </div>
+              <div className="grid gap-4">
+                <AtsScoreGuide score={result.ats_score} embedded />
+                <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{result.summary}</p>
               </div>
             </div>
 
@@ -1152,7 +1150,7 @@ export default function ReportView({
         </section>
       ) : (
         !readOnly && status?.cover_letter_available !== false && (
-          <section aria-labelledby="report-cover-letter-callout-heading" className="card mt-2 overflow-hidden border-slate-200/80 bg-white p-6 sm:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <section aria-labelledby="report-cover-letter-callout-heading" className={`${REPORT_CARD_CLASS} mt-2 overflow-hidden p-6 sm:p-8`}>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
               <div className="max-w-2xl">
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 mb-2">
@@ -1170,14 +1168,12 @@ export default function ReportView({
                   to={coverLetterUrl}
                   state={coverLetterState}
                   onClick={() => setActiveAction('callout-cover')}
-                  className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-[transform,background-color] duration-150 ease-out ${
-                    activeAction === 'callout-cover'
-                      ? 'bg-brand-800'
-                      : 'hover:bg-brand-700 active:scale-[0.98]'
+                  className={`${REPORT_PRIMARY_BTN} min-h-11 px-5 py-2.5 text-sm ${
+                    activeAction === 'callout-cover' ? 'bg-brand-700' : ''
                   }`}
                 >
                   {activeAction === 'callout-cover' ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : (
                     <Mail className="h-4 w-4" aria-hidden="true" />
                   )}
@@ -1190,19 +1186,14 @@ export default function ReportView({
                     setActiveAction('callout-signin')
                     signIn(location.pathname + location.search)
                   }}
-                  className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-[transform,background-color] duration-150 ease-out ${
-                    activeAction === 'callout-signin'
-                      ? 'bg-brand-800'
-                      : 'hover:bg-brand-700 active:scale-[0.98]'
+                  className={`${REPORT_PRIMARY_BTN} min-h-11 px-5 py-2.5 text-sm ${
+                    activeAction === 'callout-signin' ? 'bg-brand-700' : ''
                   }`}
                 >
                   {activeAction === 'callout-signin' ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : (
-                    <>
-                      <Lock className="h-4 w-4 text-brand-100" aria-hidden="true" />
-                      <Mail className="h-4 w-4" aria-hidden="true" />
-                    </>
+                    <Lock className="h-4 w-4 opacity-80" aria-hidden="true" />
                   )}
                   Sign in to Generate Cover Letter
                 </button>
