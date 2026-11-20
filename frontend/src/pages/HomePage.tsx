@@ -52,58 +52,55 @@ interface LiquidActionButtonProps {
   isNavigating: boolean
   defaultText: string
   loadingText: string
-  theme: 'brand' | 'indigo' | 'violet' | 'rose' | 'emerald' | 'blue' | 'purple'
+  theme: 'brand' | 'indigo' | 'violet' | 'rose' | 'emerald'
   className?: string
 }
 
-const ACTION_THEME_CLASSES: Record<string, { text: string; hover: string }> = {
+const TOOL_CARD_THEMES = {
   blue: {
-    text: 'text-blue-600 dark:text-blue-400',
-    hover: 'group-hover:text-blue-700 dark:group-hover:text-blue-300',
-  },
-  purple: {
-    text: 'text-purple-600 dark:text-purple-400',
-    hover: 'group-hover:text-purple-700 dark:group-hover:text-purple-300',
-  },
-  rose: {
-    text: 'text-rose-600 dark:text-rose-400',
-    hover: 'group-hover:text-rose-700 dark:group-hover:text-rose-300',
-  },
-  emerald: {
-    text: 'text-emerald-600 dark:text-emerald-400',
-    hover: 'group-hover:text-emerald-700 dark:group-hover:text-emerald-300',
-  },
-  brand: {
-    text: 'text-blue-600 dark:text-blue-400',
-    hover: 'group-hover:text-blue-700 dark:group-hover:text-blue-300',
-  },
-  indigo: {
-    text: 'text-purple-600 dark:text-purple-400',
-    hover: 'group-hover:text-purple-700 dark:group-hover:text-purple-300',
+    card: 'bg-blue-50/60 dark:bg-blue-950/20 border-blue-200/80 dark:border-blue-900/60 hover:border-blue-400 dark:hover:border-blue-600',
+    ring: 'ring-2 ring-blue-500/70',
+    icon: 'bg-blue-100/80 dark:bg-blue-950/70 border-blue-200/80 dark:border-blue-800 text-blue-600 dark:text-blue-400',
+    badge: 'bg-blue-100/80 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200/80 dark:border-blue-800/60',
+    titleHover: 'group-hover:text-blue-600 dark:group-hover:text-blue-400',
   },
   violet: {
-    text: 'text-purple-600 dark:text-purple-400',
-    hover: 'group-hover:text-purple-700 dark:group-hover:text-purple-300',
+    card: 'bg-violet-50/60 dark:bg-violet-950/20 border-violet-200/80 dark:border-violet-900/60 hover:border-violet-400 dark:hover:border-violet-600',
+    ring: 'ring-2 ring-violet-500/70',
+    icon: 'bg-violet-100/80 dark:bg-violet-950/70 border-violet-200/80 dark:border-violet-800 text-violet-600 dark:text-violet-400',
+    badge: 'bg-violet-100/80 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200/80 dark:border-violet-800/60',
+    titleHover: 'group-hover:text-violet-600 dark:group-hover:text-violet-400',
   },
-}
+  rose: {
+    card: 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200/80 dark:border-rose-900/60 hover:border-rose-400 dark:hover:border-rose-600',
+    ring: 'ring-2 ring-rose-500/70',
+    icon: 'bg-rose-100/80 dark:bg-rose-950/70 border-rose-200/80 dark:border-rose-800 text-rose-600 dark:text-rose-400',
+    badge: 'bg-rose-100/80 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/60',
+    titleHover: 'group-hover:text-rose-600 dark:group-hover:text-rose-400',
+  },
+  emerald: {
+    card: 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-900/60 hover:border-emerald-400 dark:hover:border-emerald-600',
+    ring: 'ring-2 ring-emerald-500/70',
+    icon: 'bg-emerald-100/80 dark:bg-emerald-950/70 border-emerald-200/80 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400',
+    badge: 'bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60',
+    titleHover: 'group-hover:text-emerald-600 dark:group-hover:text-emerald-400',
+  },
+} as const
 
 function LiquidActionButton({
   isNavigating,
   defaultText,
   loadingText,
-  theme,
   className = '',
 }: LiquidActionButtonProps) {
-  const themeStyle = ACTION_THEME_CLASSES[theme] ?? ACTION_THEME_CLASSES.blue
-
   if (isNavigating) {
     return (
       <div
         role="status"
         aria-live="polite"
-        className={`inline-flex items-center gap-2 pt-2 text-sm font-semibold ${themeStyle.text} ${className}`}
+        className={`w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white bg-brand-600 dark:bg-brand-500 shadow-xs ${className}`}
       >
-        <span className="h-2 w-2 rounded-full bg-current animate-pulse" aria-hidden="true" />
+        <span className="h-2 w-2 rounded-full bg-white animate-pulse" aria-hidden="true" />
         <span>{loadingText}</span>
       </div>
     )
@@ -111,10 +108,10 @@ function LiquidActionButton({
 
   return (
     <div
-      className={`inline-flex items-center gap-1.5 pt-2 text-sm font-semibold transition-colors duration-150 ${themeStyle.text} ${themeStyle.hover} ${className}`}
+      className={`w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 hover:bg-brand-600 dark:bg-slate-800 dark:hover:bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 shadow-xs ${className}`}
     >
       <span>{defaultText}</span>
-      <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1" />
+      <ArrowRight className="h-4 w-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 transition-transform" />
     </div>
   )
 }
@@ -238,88 +235,85 @@ export default function HomePage() {
             {/* Option 1: Builder */}
             <Link
               to="/resume-editor/guest"
-              aria-label="Build a Resume"
               aria-busy={navigatingPath === '/resume-editor/guest'}
               onClick={(e) => handleNavigate(e, '/resume-editor/guest')}
               onMouseEnter={prefetchResumeEditor}
               onFocus={prefetchResumeEditor}
-              className={`group p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-blue-400 dark:hover:border-blue-500 transition-colors flex flex-col h-full ${
+              className={`group p-6 rounded-2xl border shadow-xs transition-colors flex flex-col h-full ${TOOL_CARD_THEMES.blue.card} ${
                 navigatingPath ? 'pointer-events-none' : ''
               } ${
-                navigatingPath === '/resume-editor/guest' ? 'ring-2 ring-blue-500/70' : ''
+                navigatingPath === '/resume-editor/guest' ? TOOL_CARD_THEMES.blue.ring : ''
               }`}
             >
-              <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4 transition-colors">
+              <div className={`w-12 h-12 rounded-xl border flex items-center justify-center mb-4 ${TOOL_CARD_THEMES.blue.icon}`}>
                 <FilePlus2 className="h-6 w-6" />
               </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Resume Builder</h2>
+              <h2 className={`text-xl font-bold text-slate-900 dark:text-white mb-2 transition-colors ${TOOL_CARD_THEMES.blue.titleHover}`}>Build a Resume</h2>
               <p className="text-slate-600 dark:text-slate-400 mb-6 flex-1 text-sm leading-relaxed">
-                Create a professional, ATS-friendly resume from scratch.
+                Start from scratch or upload a file. Use our intelligent editor to format your experience.
               </p>
               <LiquidActionButton
                 isNavigating={navigatingPath === '/resume-editor/guest'}
-                defaultText="Build Resume"
+                defaultText="Start Building"
                 loadingText="Opening Resume Builder..."
-                theme="blue"
+                theme="brand"
               />
             </Link>
 
             {/* Option 2: Analyzer */}
             <Link
               to="/analyze"
-              aria-label="Analyze Resume"
               aria-busy={navigatingPath === '/analyze'}
               onClick={(e) => handleNavigate(e, '/analyze')}
-              className={`group p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-purple-400 dark:hover:border-purple-500 transition-colors flex flex-col h-full ${
+              className={`group p-6 rounded-2xl border shadow-xs transition-colors flex flex-col h-full ${TOOL_CARD_THEMES.violet.card} ${
                 navigatingPath ? 'pointer-events-none' : ''
               } ${
-                navigatingPath === '/analyze' ? 'ring-2 ring-purple-500/70' : ''
+                navigatingPath === '/analyze' ? TOOL_CARD_THEMES.violet.ring : ''
               }`}
             >
-              <div className="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-950/60 border border-purple-100 dark:border-purple-900/60 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-4 transition-colors">
+              <div className={`w-12 h-12 rounded-xl border flex items-center justify-center mb-4 ${TOOL_CARD_THEMES.violet.icon}`}>
                 <ScanSearch className="h-6 w-6" />
               </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Resume Analysis</h2>
+              <h2 className={`text-xl font-bold text-slate-900 dark:text-white mb-2 transition-colors ${TOOL_CARD_THEMES.violet.titleHover}`}>Analyze Resume</h2>
               <p className="text-slate-600 dark:text-slate-400 mb-6 flex-1 text-sm leading-relaxed">
-                Discover skill gaps and improve your job match.
+                Already have a resume? Compare it against a job description to find missing skills and ATS gaps.
               </p>
               <LiquidActionButton
                 isNavigating={navigatingPath === '/analyze'}
-                defaultText="Analyze Resume"
+                defaultText="Start Analysis"
                 loadingText="Opening Analyzer..."
-                theme="purple"
+                theme="indigo"
               />
             </Link>
 
             {/* Option 3: Cover Letter */}
             <Link
               to="/cover-letter"
-              aria-label="Write Cover Letter"
               aria-busy={navigatingPath === '/cover-letter'}
               onClick={(e) => handleNavigate(e, '/cover-letter')}
               onMouseEnter={prefetchCoverLetter}
               onFocus={prefetchCoverLetter}
-              className={`group p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-rose-400 dark:hover:border-rose-500 transition-colors flex flex-col h-full ${
+              className={`group p-6 rounded-2xl border shadow-xs transition-colors flex flex-col h-full ${TOOL_CARD_THEMES.rose.card} ${
                 navigatingPath ? 'pointer-events-none' : ''
               } ${
-                navigatingPath === '/cover-letter' ? 'ring-2 ring-rose-500/70' : ''
+                navigatingPath === '/cover-letter' ? TOOL_CARD_THEMES.rose.ring : ''
               }`}
             >
-              <div className="w-12 h-12 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-100 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-4 transition-colors">
+              <div className={`w-12 h-12 rounded-xl border flex items-center justify-center mb-4 ${TOOL_CARD_THEMES.rose.icon}`}>
                 <Mail className="h-6 w-6" />
               </div>
               <div className="flex items-center justify-between gap-2 mb-2">
-                <h2 className="text-xl font-bold text-slate-900 dark:text-white">Cover Letter</h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                <h2 className={`text-xl font-bold text-slate-900 dark:text-white transition-colors ${TOOL_CARD_THEMES.rose.titleHover}`}>Write Cover Letter</h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/80 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                   <Lock className="h-3 w-3" /> Sign in
                 </span>
               </div>
               <p className="text-slate-600 dark:text-slate-400 mb-6 flex-1 text-sm leading-relaxed">
-                Generate tailored cover letters for each opportunity.
+                Generate a tailored cover letter from your resume and any job description in seconds.
               </p>
               <LiquidActionButton
                 isNavigating={navigatingPath === '/cover-letter'}
-                defaultText="Create Letter"
+                defaultText="Start Cover Letter"
                 loadingText="Opening Cover Letter..."
                 theme="rose"
               />
@@ -328,28 +322,27 @@ export default function HomePage() {
             {/* Option 4: Recruiter Outreach */}
             <Link
               to="/outreach"
-              aria-label="Recruiter Outreach"
               aria-busy={navigatingPath === '/outreach'}
               onClick={(e) => handleNavigate(e, '/outreach')}
               onMouseEnter={prefetchOutreach}
               onFocus={prefetchOutreach}
-              className={`group p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-emerald-400 dark:hover:border-emerald-500 transition-colors flex flex-col h-full ${
+              className={`group p-6 rounded-2xl border shadow-xs transition-colors flex flex-col h-full ${TOOL_CARD_THEMES.emerald.card} ${
                 navigatingPath ? 'pointer-events-none' : ''
               } ${
-                navigatingPath === '/outreach' ? 'ring-2 ring-emerald-500/70' : ''
+                navigatingPath === '/outreach' ? TOOL_CARD_THEMES.emerald.ring : ''
               }`}
             >
-              <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4 transition-colors">
+              <div className={`w-12 h-12 rounded-xl border flex items-center justify-center mb-4 ${TOOL_CARD_THEMES.emerald.icon}`}>
                 <Send className="h-6 w-6" />
               </div>
               <div className="flex items-center justify-between gap-2 mb-2">
-                <h2 className="text-xl font-bold text-slate-900 dark:text-white">Recruiter Outreach</h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                <h2 className={`text-xl font-bold text-slate-900 dark:text-white transition-colors ${TOOL_CARD_THEMES.emerald.titleHover}`}>Recruiter Outreach</h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/80 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                   <Lock className="h-3 w-3" /> Sign in
                 </span>
               </div>
               <p className="text-slate-600 dark:text-slate-400 mb-6 flex-1 text-sm leading-relaxed">
-                Write personalized messages to recruiters and hiring managers.
+                Generate LinkedIn connection notes and cold emails tailored to hiring managers.
               </p>
               <LiquidActionButton
                 isNavigating={navigatingPath === '/outreach'}
@@ -382,38 +375,37 @@ export default function HomePage() {
                 {/* Option 1: Builder */}
                 <Link
                   to="/resume-editor/new"
-                  aria-label="Build a Resume"
                   aria-busy={navigatingPath === '/resume-editor/new'}
                   onClick={(e) => handleNavigate(e, '/resume-editor/new')}
                   onMouseEnter={prefetchResumeEditorNew}
                   onFocus={prefetchResumeEditorNew}
-                  className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-xs transition-colors hover:border-blue-400 dark:hover:border-blue-500 ${
+                  className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-6 sm:p-7 shadow-xs transition-colors ${TOOL_CARD_THEMES.blue.card} ${
                     navigatingPath ? 'pointer-events-none' : ''
                   } ${
-                    navigatingPath === '/resume-editor/new' ? 'ring-2 ring-blue-500/70' : ''
+                    navigatingPath === '/resume-editor/new' ? TOOL_CARD_THEMES.blue.ring : ''
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-4 mb-5">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 text-blue-600 dark:text-blue-400">
+                      <div className={`flex h-12 w-12 items-center justify-center rounded-xl border ${TOOL_CARD_THEMES.blue.icon}`}>
                         <FilePlus2 className="h-6 w-6" />
                       </div>
-                      <span className="rounded-full bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60">
+                      <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TOOL_CARD_THEMES.blue.badge}`}>
                         Resume Builder
                       </span>
                     </div>
-                    <h2 className="text-xl font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                      Resume Builder
+                    <h2 className={`text-xl font-bold text-slate-900 dark:text-white transition-colors ${TOOL_CARD_THEMES.blue.titleHover}`}>
+                      Build a Resume
                     </h2>
                     <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                      Create a professional, ATS-friendly resume from scratch.
+                      Start from scratch or upload an existing file. Use our intelligent editor to format your experience.
                     </p>
                   </div>
                   <LiquidActionButton
                     isNavigating={navigatingPath === '/resume-editor/new'}
-                    defaultText="Build Resume"
+                    defaultText="Start Building"
                     loadingText="Opening Resume Builder..."
-                    theme="blue"
+                    theme="brand"
                     className="mt-6"
                   />
                 </Link>
@@ -421,36 +413,35 @@ export default function HomePage() {
                 {/* Option 2: Analyzer */}
                 <Link
                   to="/analyze"
-                  aria-label="Analyze Resume"
                   aria-busy={navigatingPath === '/analyze'}
                   onClick={(e) => handleNavigate(e, '/analyze')}
-                  className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-xs transition-colors hover:border-purple-400 dark:hover:border-purple-500 ${
+                  className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-6 sm:p-7 shadow-xs transition-colors ${TOOL_CARD_THEMES.violet.card} ${
                     navigatingPath ? 'pointer-events-none' : ''
                   } ${
-                    navigatingPath === '/analyze' ? 'ring-2 ring-purple-500/70' : ''
+                    navigatingPath === '/analyze' ? TOOL_CARD_THEMES.violet.ring : ''
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-4 mb-5">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-50 dark:bg-purple-950/60 border border-purple-100 dark:border-purple-900/60 text-purple-600 dark:text-purple-400">
+                      <div className={`flex h-12 w-12 items-center justify-center rounded-xl border ${TOOL_CARD_THEMES.violet.icon}`}>
                         <ScanSearch className="h-6 w-6" />
                       </div>
-                      <span className="rounded-full bg-purple-50 dark:bg-purple-950/60 px-2.5 py-0.5 text-xs font-semibold text-purple-700 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/60">
+                      <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TOOL_CARD_THEMES.violet.badge}`}>
                         Job Fit Match
                       </span>
                     </div>
-                    <h2 className="text-xl font-bold text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
-                      Resume Analysis
+                    <h2 className={`text-xl font-bold text-slate-900 dark:text-white transition-colors ${TOOL_CARD_THEMES.violet.titleHover}`}>
+                      Analyze Resume
                     </h2>
                     <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                      Discover skill gaps and improve your job match.
+                      Already have a resume? Compare it against a job description to find missing skills and ATS gaps.
                     </p>
                   </div>
                   <LiquidActionButton
                     isNavigating={navigatingPath === '/analyze'}
-                    defaultText="Analyze Resume"
+                    defaultText="Start Analysis"
                     loadingText="Opening Analyzer..."
-                    theme="purple"
+                    theme="indigo"
                     className="mt-6"
                   />
                 </Link>
@@ -459,36 +450,35 @@ export default function HomePage() {
                 {status?.cover_letter_available && (
                   <Link
                     to="/cover-letter"
-                    aria-label="Write a Cover Letter"
                     aria-busy={navigatingPath === '/cover-letter'}
                     onClick={(e) => handleNavigate(e, '/cover-letter')}
                     onMouseEnter={prefetchCoverLetter}
                     onFocus={prefetchCoverLetter}
-                    className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-xs transition-colors hover:border-rose-400 dark:hover:border-rose-500 ${
+                    className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-6 sm:p-7 shadow-xs transition-colors ${TOOL_CARD_THEMES.rose.card} ${
                       navigatingPath ? 'pointer-events-none' : ''
                     } ${
-                      navigatingPath === '/cover-letter' ? 'ring-2 ring-rose-500/70' : ''
+                      navigatingPath === '/cover-letter' ? TOOL_CARD_THEMES.rose.ring : ''
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-4 mb-5">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-100 dark:border-rose-900/60 text-rose-600 dark:text-rose-400">
+                        <div className={`flex h-12 w-12 items-center justify-center rounded-xl border ${TOOL_CARD_THEMES.rose.icon}`}>
                           <Mail className="h-6 w-6" />
                         </div>
-                        <span className="rounded-full bg-rose-50 dark:bg-rose-950/60 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60">
+                        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TOOL_CARD_THEMES.rose.badge}`}>
                           Cover Letter
                         </span>
                       </div>
-                      <h2 className="text-xl font-bold text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
-                        Cover Letter
+                      <h2 className={`text-xl font-bold text-slate-900 dark:text-white transition-colors ${TOOL_CARD_THEMES.rose.titleHover}`}>
+                        Write a Cover Letter
                       </h2>
                       <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                        Generate tailored cover letters for each opportunity.
+                        Generate a tailored, persuasive cover letter from your resume and any job description in seconds.
                       </p>
                     </div>
                     <LiquidActionButton
                       isNavigating={navigatingPath === '/cover-letter'}
-                      defaultText="Create Letter"
+                      defaultText="Write Letter"
                       loadingText="Opening Cover Letter..."
                       theme="rose"
                       className="mt-6"
@@ -499,36 +489,35 @@ export default function HomePage() {
                 {/* Option 4: Recruiter Outreach */}
                 <Link
                   to="/outreach"
-                  aria-label="Recruiter Outreach"
                   aria-busy={navigatingPath === '/outreach'}
                   onClick={(e) => handleNavigate(e, '/outreach')}
                   onMouseEnter={prefetchOutreach}
                   onFocus={prefetchOutreach}
-                  className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-xs transition-colors hover:border-emerald-400 dark:hover:border-emerald-500 ${
+                  className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-6 sm:p-7 shadow-xs transition-colors ${TOOL_CARD_THEMES.emerald.card} ${
                     navigatingPath ? 'pointer-events-none' : ''
                   } ${
-                    navigatingPath === '/outreach' ? 'ring-2 ring-emerald-500/70' : ''
+                    navigatingPath === '/outreach' ? TOOL_CARD_THEMES.emerald.ring : ''
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-4 mb-5">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400">
+                      <div className={`flex h-12 w-12 items-center justify-center rounded-xl border ${TOOL_CARD_THEMES.emerald.icon}`}>
                         <Send className="h-6 w-6" />
                       </div>
-                      <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+                      <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TOOL_CARD_THEMES.emerald.badge}`}>
                         Recruiter Kit
                       </span>
                     </div>
-                    <h2 className="text-xl font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                    <h2 className={`text-xl font-bold text-slate-900 dark:text-white transition-colors ${TOOL_CARD_THEMES.emerald.titleHover}`}>
                       Recruiter Outreach
                     </h2>
                     <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                      Write personalized messages to recruiters and hiring managers.
+                      Generate punchy LinkedIn notes (&lt; 300 chars), InMails, and cold emails tailored to hiring managers.
                     </p>
                   </div>
                   <LiquidActionButton
                     isNavigating={navigatingPath === '/outreach'}
-                    defaultText="Start Outreach"
+                    defaultText="Draft Kit"
                     loadingText="Opening Outreach..."
                     theme="emerald"
                     className="mt-6"

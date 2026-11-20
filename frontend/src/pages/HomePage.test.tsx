@@ -53,7 +53,7 @@ describe('HomePage resume editor discovery', () => {
     auth.user = { id: 'user-1', display_name: 'Jane Doe' }
     renderPage()
 
-    expect(await screen.findByRole('heading', { name: /Resume Builder|Build a Resume/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Build a Resume' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Build a Resume/ })).toHaveAttribute('href', '/resume-editor/new')
     expect(screen.getByRole('link', { name: /Analyze Resume/ })).toHaveAttribute('href', '/analyze')
     expect(screen.getByRole('link', { name: /Recruiter Outreach/ })).toHaveAttribute('href', '/outreach')
@@ -152,11 +152,11 @@ describe('HomePage resume editor discovery', () => {
     ])
     try {
       renderPage()
-      expect(await screen.findByRole('heading', { name: /Resume Builder|Build a Resume/ })).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: /Resume Analysis|Analyze Resume/ })).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: /Cover Letter|Write a Cover Letter/ })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Build a Resume' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Analyze Resume' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Write a Cover Letter' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Recruiter Outreach' })).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: /Cover Letter|Write a Cover Letter/ })).toHaveAttribute('href', '/cover-letter')
+      expect(screen.getByRole('link', { name: /Write a Cover Letter/ })).toHaveAttribute('href', '/cover-letter')
       expect(screen.getByRole('link', { name: /Recruiter Outreach/ })).toHaveAttribute('href', '/outreach')
     } finally {
       auth.status.cover_letter_available = false
@@ -167,8 +167,8 @@ describe('HomePage resume editor discovery', () => {
     auth.user = null
     renderPage()
 
-    const buildLink = screen.getByRole('link', { name: /Resume Builder|Build a Resume/ })
-    expect(screen.getByText('Build Resume')).toBeInTheDocument()
+    const buildLink = screen.getByRole('link', { name: /Build a Resume/ })
+    expect(screen.getByText('Start Building')).toBeInTheDocument()
 
     fireEvent.click(buildLink)
 
@@ -182,8 +182,8 @@ describe('HomePage resume editor discovery', () => {
     auth.user = { id: 'user-1', display_name: 'Jane Doe' }
     renderPage()
 
-    const analyzeLink = await screen.findByRole('link', { name: /Resume Analysis|Analyze Resume/ })
-    expect(screen.getByText('Analyze Resume')).toBeInTheDocument()
+    const analyzeLink = await screen.findByRole('link', { name: /Analyze Resume/ })
+    expect(screen.getByText('Start Analysis')).toBeInTheDocument()
 
     fireEvent.click(analyzeLink)
 
