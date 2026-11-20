@@ -70,6 +70,25 @@ function csrfToken(): string | undefined {
   return entry ? decodeURIComponent(entry.slice(name.length)) : undefined
 }
 
+import {
+  clearFlow,
+  extractCorrelationId,
+  generateTraceId,
+  getCurrentFlowId,
+  getSessionId,
+  readTraceHeader,
+  setTraceHeader,
+  startFlow,
+} from './tracing'
+
+export {
+  clearFlow,
+  extractCorrelationId,
+  getCurrentFlowId,
+  getSessionId,
+  startFlow,
+}
+
 export const api = axios.create({ baseURL, withCredentials: true })
 
 api.interceptors.request.use((config) => {
@@ -77,6 +96,14 @@ api.interceptors.request.use((config) => {
   const token = csrfToken()
   if (token && method && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
     config.headers['X-CSRF-Token'] = token
+  }
+  const headerBag = (config.headers ?? {}) as unknown as Record<string, unknown>
+  if (!readTraceHeader(headerBag, 'X-Correlation-ID')) {
+    const correlationId = getCurrentFlowId() ?? generateTraceId('req')
+    setTraceHeader(headerBag, 'X-Correlation-ID', correlationId)
+  }
+  if (!readTraceHeader(headerBag, 'X-Session-ID')) {
+    setTraceHeader(headerBag, 'X-Session-ID', getSessionId())
   }
   return config
 })
@@ -91,13 +118,18 @@ export interface AnalyzeParams {
 }
 
 function extractError(err: unknown, fallback: string): string {
+  let message = fallback
   if (axios.isAxiosError(err)) {
     const detail = err.response?.data?.detail
-    if (typeof detail === 'string') return detail
-    if (detail && typeof detail === 'object' && typeof detail.message === 'string') return detail.message
-    if (err.message) return err.message
+    if (typeof detail === 'string') message = detail
+    else if (detail && typeof detail === 'object' && typeof detail.message === 'string') message = detail.message
+    else if (err.message) message = err.message
   }
-  return fallback
+  const correlationId = extractCorrelationId(err)
+  if (correlationId && !message.includes(`Ref: ${correlationId}`)) {
+    return `${message} (Ref: ${correlationId})`
+  }
+  return message
 }
 
 export async function analyze(params: AnalyzeParams): Promise<AnalysisResponse> {

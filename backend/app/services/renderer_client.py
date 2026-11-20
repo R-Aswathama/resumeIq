@@ -16,6 +16,8 @@ from app.config import settings
 from app.schemas.resume import ResumePresentation, ResumeTemplateVersion, StructuredResume
 
 
+from ..observability import get_correlation_id, sanitize_trace_id
+
 logger = logging.getLogger("resumeiq.renderer_client")
 _request_id_pattern = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
@@ -105,6 +107,7 @@ async def render_resume_pdf(
     template_version: ResumeTemplateVersion,
     presentation: ResumePresentation | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
+    correlation_id: str | None = None,
 ) -> RenderedResumePdf:
     # Fast path: in-memory cache check before network call (only when using default transport)
     if transport is None:
@@ -119,7 +122,17 @@ async def render_resume_pdf(
             503,
         )
 
-    headers = {"X-Request-ID": _safe_request_id(request_id)}
+    effective_request_id = _safe_request_id(request_id)
+    effective_correlation_id = (
+        sanitize_trace_id(correlation_id)
+        or sanitize_trace_id(get_correlation_id())
+        or sanitize_trace_id(request_id)
+        or effective_request_id
+    )
+    headers = {
+        "X-Request-ID": effective_request_id,
+        "X-Correlation-ID": effective_correlation_id,
+    }
     timeout = httpx.Timeout(settings.resume_renderer_timeout_seconds)
     try:
         async with httpx.AsyncClient(
@@ -154,10 +167,11 @@ async def render_resume_pdf(
 
     if response.status_code != 200:
         logger.warning(
-            "Resume renderer returned error status=%s response=%s request_id=%s",
+            "Resume renderer returned error status=%s correlation_id=%s request_id=%s response=%s",
             response.status_code,
-            response.text[:500],
+            headers.get("X-Correlation-ID"),
             headers.get("X-Request-ID"),
+            response.text[:500],
         )
         code, message = _safe_renderer_error(response)
         status_code = response.status_code if response.status_code in {413, 422, 504} else 503

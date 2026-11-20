@@ -256,3 +256,74 @@ def test_renderer_client_computes_etag_deterministically():
     doc2.contact.full_name = "Modified Name"
     key3 = compute_cache_key(doc2, "standard-v2", None)
     assert key1 != key3
+
+
+def test_render_resume_pdf_forwards_correlation_id_from_context_and_logs_error(monkeypatch, caplog):
+    import asyncio
+    import logging as _logging
+    import httpx
+    import pytest
+    from app import observability
+    from app.schemas import StructuredResume
+
+    monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
+
+    document = StructuredResume.model_validate({
+        "schema_version": "1",
+        "contact": {"full_name": "Alex Rivera", "links": []},
+        "experience": [],
+        "education": [],
+        "skills": [],
+        "projects": [],
+    })
+    captured_headers: list[tuple[str | None, str | None]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_headers.append(
+            (request.headers.get("x-request-id"), request.headers.get("x-correlation-id"))
+        )
+        if len(captured_headers) == 1:
+            return httpx.Response(
+                200,
+                content=b"%PDF-1.7",
+                headers={
+                    "Content-Type": "application/pdf",
+                    "X-Resume-Page-Count": "1",
+                    "X-Resume-Template-Version": "standard-v2",
+                },
+            )
+        return httpx.Response(500, json={"detail": {"code": "render_error", "message": "boom"}})
+
+    transport = httpx.MockTransport(handler)
+    renderer_logger = _logging.getLogger("resumeiq.renderer_client")
+    monkeypatch.setattr(renderer_logger, "disabled", False)
+    monkeypatch.setattr(renderer_logger, "propagate", True)
+
+    token = observability._correlation_id_var.set("flow-ctx-42")
+    try:
+        rendered = asyncio.run(
+            render_resume_pdf(
+                document,
+                "req-pdf-1",
+                template_version="standard-v2",
+                transport=transport,
+            )
+        )
+        assert rendered.page_count == 1
+        assert captured_headers[0] == ("req-pdf-1", "flow-ctx-42")
+
+        with caplog.at_level(_logging.WARNING, logger="resumeiq.renderer_client"):
+            with pytest.raises(RendererClientError):
+                asyncio.run(
+                    render_resume_pdf(
+                        document,
+                        "req-pdf-2",
+                        template_version="standard-v2",
+                        transport=transport,
+                    )
+                )
+        assert captured_headers[1] == ("req-pdf-2", "flow-ctx-42")
+        assert "correlation_id=flow-ctx-42" in caplog.text
+        assert "request_id=req-pdf-2" in caplog.text
+    finally:
+        observability._correlation_id_var.reset(token)

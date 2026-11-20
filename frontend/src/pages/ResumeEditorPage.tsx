@@ -30,6 +30,7 @@ import {
   upgradeResumeToFlexible,
   uploadResumeSource,
 } from '../api/client'
+import { clearFlow, startFlow } from '../api/tracing'
 import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import ResumeReviewModal from '../components/ResumeEditor/ResumeReviewModal'
 import CoverLetterModal from '../components/ResumeEditor/CoverLetterModal'
@@ -974,6 +975,7 @@ export default function ResumeEditorPage() {
     saveRequest.current = request
     setSaveStatus('saving')
     setError(null)
+    const flowId = startFlow('save_resume')
     try {
       const saveDocument = standalone ? saveManualResume : saveResumeDocument
       const saved = await saveDocument(
@@ -1003,6 +1005,7 @@ export default function ResumeEditorPage() {
       setSaveStatus('error')
     } finally {
       if (saveRequest.current === request) saveRequest.current = null
+      clearFlow(flowId)
     }
   }
 
@@ -1019,6 +1022,7 @@ export default function ResumeEditorPage() {
     downloadRequest.current = request
     setError(null)
     setDownloading(true)
+    const flowId = startFlow('export_pdf')
     try {
       const result = guestMode
         ? await downloadGuestResumePdf(prepared.document, editor?.presentation)
@@ -1042,6 +1046,7 @@ export default function ResumeEditorPage() {
         downloadRequest.current = null
         setDownloading(false)
       }
+      clearFlow(flowId)
     }
   }
 
@@ -1106,6 +1111,7 @@ export default function ResumeEditorPage() {
     }
     setCoverLetterLoading(true)
     setCoverLetterError(null)
+    const flowId = startFlow('cover_letter')
     try {
       const result = await generateCoverLetter(editor.resume_id, prepared.document, options)
       setCoverLetter(result)
@@ -1113,6 +1119,7 @@ export default function ResumeEditorPage() {
       setCoverLetterError(caught instanceof Error ? caught.message : 'Could not generate a cover letter right now.')
     } finally {
       setCoverLetterLoading(false)
+      clearFlow(flowId)
     }
   }
 

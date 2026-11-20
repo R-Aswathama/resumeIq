@@ -20,7 +20,10 @@ from app.latex import build_latex
 from app.schemas import ResumePresentation, StructuredResume, TemplateVersion
 
 
+from .tracing import get_correlation_id, get_request_id, install_renderer_trace_filter
+
 logger = logging.getLogger("resumeiq.renderer.compiler")
+install_renderer_trace_filter()
 MAX_PDF_BYTES = 5 * 1024 * 1024
 MAX_PAGES = 2
 DEFAULT_TIMEOUT_SECONDS = 35
@@ -158,7 +161,14 @@ def render_pdf(
         if completed.returncode != 0:
             err = completed.stderr.decode("utf-8", errors="replace") if completed.stderr else ""
             out = completed.stdout.decode("utf-8", errors="replace") if completed.stdout else ""
-            logger.error("Tectonic compilation failed returncode=%s stderr=%s stdout=%s", completed.returncode, err[:500], out[:500])
+            logger.error(
+                "Tectonic compilation failed returncode=%s correlation_id=%s request_id=%s stderr=%s stdout=%s",
+                completed.returncode,
+                get_correlation_id() or "-",
+                get_request_id() or "-",
+                err[:500],
+                out[:500],
+            )
             raise RendererError("compile_failed", "The resume could not be rendered.", 422)
 
         pdf_path = workdir / "resume.pdf"
@@ -235,7 +245,14 @@ async def render_pdf_async(
         if proc.returncode != 0:
             err = stderr.decode("utf-8", errors="replace") if stderr else ""
             out = stdout.decode("utf-8", errors="replace") if stdout else ""
-            logger.error("Tectonic async compilation failed returncode=%s stderr=%s stdout=%s", proc.returncode, err[:500], out[:500])
+            logger.error(
+                "Tectonic async compilation failed returncode=%s correlation_id=%s request_id=%s stderr=%s stdout=%s",
+                proc.returncode,
+                get_correlation_id() or "-",
+                get_request_id() or "-",
+                err[:500],
+                out[:500],
+            )
             raise RendererError("compile_failed", "The resume could not be rendered.", 422)
 
         pdf_path = workdir / "resume.pdf"

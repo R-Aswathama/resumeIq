@@ -23,7 +23,18 @@ from app.latex import build_latex
 from app.schemas import RenderRequest
 
 
+from starlette.middleware.base import BaseHTTPMiddleware
+
+from .tracing import (
+    get_correlation_id,
+    install_renderer_trace_filter,
+    reset_trace_context,
+    sanitize_trace_id,
+    set_trace_context,
+)
+
 logger = logging.getLogger("resumeiq.renderer")
+install_renderer_trace_filter()
 app = FastAPI(title="ResumeIQ Renderer", docs_url=None, redoc_url=None, openapi_url=None)
 _compile_slot = asyncio.Semaphore(1)
 _request_id_pattern = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
@@ -61,7 +72,12 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "resumeiq-renderer", "template": "standard-v1"}
 
 
-def _build_render_response(rendered: RenderedPdf, payload: RenderRequest, request_id: str) -> Response:
+def _build_render_response(
+    rendered: RenderedPdf,
+    payload: RenderRequest,
+    request_id: str,
+    correlation_id: str | None = None,
+) -> Response:
     etag = hashlib.sha256(rendered.content).hexdigest()
     headers = {
         "Cache-Control": "no-store",
@@ -69,6 +85,7 @@ def _build_render_response(rendered: RenderedPdf, payload: RenderRequest, reques
         "X-Resume-Page-Count": str(rendered.page_count),
         "X-Resume-Template-Version": payload.template_version,
         "X-Request-ID": request_id,
+        "X-Correlation-ID": correlation_id or request_id,
         "ETag": f'W/"{etag}"',
     }
     if payload.presentation is not None:
@@ -80,7 +97,8 @@ def _build_render_response(rendered: RenderedPdf, payload: RenderRequest, reques
 
 @app.post("/render")
 async def render(payload: RenderRequest, request: Request) -> Response:
-    request_id = _safe_request_id(request.headers.get("x-request-id"))
+    request_id = getattr(request.state, "request_id", None) or _safe_request_id(request.headers.get("x-request-id"))
+    correlation_id = getattr(request.state, "correlation_id", None) or get_correlation_id() or request_id
 
     latex = None
     # Fast path: check in-memory cache before taking the compile lock
@@ -152,10 +170,29 @@ async def render(payload: RenderRequest, request: Request) -> Response:
         len(rendered.content),
         rendered.duration_ms,
     )
-    return _build_render_response(rendered, payload, request_id)
+    return _build_render_response(rendered, payload, request_id, correlation_id)
+
+
+class RendererTraceMiddleware(BaseHTTPMiddleware):
+    """Extract, bind, log, and echo X-Correlation-ID and X-Request-ID for all renderer calls."""
+
+    async def dispatch(self, request: Request, call_next):
+        request_id = _safe_request_id(request.headers.get("x-request-id"))
+        correlation_id = sanitize_trace_id(request.headers.get("x-correlation-id")) or request_id
+        request.state.request_id = request_id
+        request.state.correlation_id = correlation_id
+        tokens = set_trace_context(correlation_id, request_id)
+        try:
+            response = await call_next(request)
+            response.headers["X-Request-ID"] = request_id
+            response.headers["X-Correlation-ID"] = correlation_id
+            return response
+        finally:
+            reset_trace_context(tokens)
+
+
+app.add_middleware(RendererTraceMiddleware)
 
 
 def _safe_request_id(value: str | None) -> str:
-    if value and _request_id_pattern.fullmatch(value):
-        return value
-    return uuid.uuid4().hex
+    return sanitize_trace_id(value) or uuid.uuid4().hex

@@ -89,3 +89,94 @@ def test_unexpected_errors_are_private_in_response_and_logs(caplog, monkeypatch)
     assert response.headers["x-request-id"]
     assert marker not in caplog.text
     assert "category=RuntimeError" in caplog.text
+
+
+def test_correlation_id_defaults_to_request_id_and_echoes_on_response():
+    resp = client.get("/api/health", headers={"X-Request-ID": "req-abc-123"})
+    assert resp.status_code == 200
+    assert resp.headers.get("x-request-id") == "req-abc-123"
+    assert resp.headers.get("x-correlation-id") == "req-abc-123"
+
+
+def test_correlation_and_session_id_propagate_into_resumeiq_logs(caplog, monkeypatch):
+    import logging as _logging
+    from app import observability
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "resume_editor_enabled", True)
+    analytics_logger = _logging.getLogger("resumeiq.analytics")
+    request_logger = _logging.getLogger("resumeiq.request")
+    monkeypatch.setattr(analytics_logger, "disabled", False)
+    monkeypatch.setattr(analytics_logger, "propagate", True)
+    monkeypatch.setattr(request_logger, "disabled", False)
+    monkeypatch.setattr(request_logger, "propagate", True)
+
+    with caplog.at_level(_logging.INFO):
+        resp = client.post(
+            "/api/guest-resumes",
+            json={"full_name": "Guest Trace"},
+            headers={
+                "X-Correlation-ID": "flow-xyz-1",
+                "X-Request-ID": "req-xyz-2",
+                "X-Session-ID": "tab-sess-3",
+            },
+        )
+
+    assert resp.status_code == 201, resp.text
+    assert resp.headers.get("x-correlation-id") == "flow-xyz-1"
+    assert resp.headers.get("x-request-id") == "req-xyz-2"
+
+    analytics_msgs = [
+        r.getMessage() for r in caplog.records if r.name == "resumeiq.analytics"
+    ]
+    request_msgs = [
+        r.getMessage() for r in caplog.records if r.name == "resumeiq.request"
+    ]
+    assert analytics_msgs, "Expected analytics log record"
+    assert request_msgs, "Expected request log record"
+    assert "correlation_id=flow-xyz-1" in analytics_msgs[-1]
+    assert "request_id=req-xyz-2" in analytics_msgs[-1]
+    assert "session_id=tab-sess-3" in analytics_msgs[-1]
+    assert "correlation_id=flow-xyz-1" in request_msgs[-1]
+    assert "request_id=req-xyz-2" in request_msgs[-1]
+    assert "session_id=tab-sess-3" in request_msgs[-1]
+    assert "Guest Trace" not in caplog.text
+
+    assert observability.get_correlation_id() is None
+    assert observability.get_request_id() is None
+    assert observability.get_session_id() is None
+
+
+def test_unsafe_trace_headers_are_rejected(caplog, monkeypatch):
+    import logging as _logging
+
+    request_logger = _logging.getLogger("resumeiq.request")
+    monkeypatch.setattr(request_logger, "disabled", False)
+    monkeypatch.setattr(request_logger, "propagate", True)
+
+    with caplog.at_level(_logging.INFO):
+        resp = client.get(
+            "/api/health",
+            headers={
+                "X-Correlation-ID": "alice@example.com",
+                "X-Request-ID": "bad header value",
+                "X-Session-ID": "sess@example.com",
+            },
+        )
+
+    assert resp.status_code == 200
+    assert resp.headers.get("x-request-id")
+    assert resp.headers.get("x-request-id") != "bad header value"
+    assert resp.headers.get("x-correlation-id") == resp.headers.get("x-request-id")
+    assert "alice@example.com" not in caplog.text
+    assert "sess@example.com" not in caplog.text
+    assert "bad header value" not in caplog.text
+    assert "session_id=" not in caplog.text
+
+
+def test_cors_exposes_trace_headers():
+    resp = client.get("/api/health", headers={"Origin": "http://localhost:5173"})
+    assert resp.status_code == 200
+    exposed = resp.headers.get("access-control-expose-headers", "").lower()
+    assert "x-correlation-id" in exposed
+    assert "x-request-id" in exposed
