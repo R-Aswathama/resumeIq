@@ -21,11 +21,6 @@ export default {
           900: '#0c4a6e',
           950: '#04273a',
         },
-        neon: {
-          rose: '#ff2d95',
-          'rose-glow': 'rgba(255, 45, 149, 0.35)',
-          'rose-subtle': 'rgba(255, 45, 149, 0.12)',
-        },
         surface: {
           DEFAULT: 'var(--color-bg-surface)',
           elevated: 'var(--color-bg-surface-elevated)',
@@ -45,8 +40,7 @@ export default {
         },
       },
       boxShadow: {
-        glow: '0 10px 30px -12px rgba(0, 123, 167, 0.35)',
-        'neon-glow': '0 10px 30px -10px rgba(255, 45, 149, 0.40)',
+        glow: '0 8px 24px -12px rgba(15, 23, 42, 0.16)',
       },
     },
   },

@@ -76,7 +76,7 @@ export function BrandMark({
         <linearGradient id={streamGradientId} x1="5" y1="34" x2="43" y2="9" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#7dd3fc" />
           <stop offset="50%" stopColor="#ffffff" />
-          <stop offset="100%" stopColor="#ff2d95" />
+          <stop offset="100%" stopColor="#0284c7" />
         </linearGradient>
 
         {/* Cuts a clean gap into the R wherever the trajectory crosses it — works on any background. */}
@@ -144,8 +144,8 @@ export function BrandMark({
           key={`node-${x}-${y}`}
           className={`brand-node ${
             i === lastIndex
-              ? 'fill-white stroke-[#ff2d95] dark:fill-[#0a0a0a] dark:stroke-[#ff2d95]'
-              : 'fill-white stroke-brand-500 dark:fill-brand-950 dark:stroke-brand-400'
+              ? 'fill-white stroke-brand-600 dark:fill-zinc-950 dark:stroke-brand-400'
+              : 'fill-white stroke-brand-500 dark:fill-zinc-950 dark:stroke-brand-400'
           }`}
           style={{ animationDelay: `${i * 100}ms` }}
           cx={x}

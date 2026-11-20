@@ -16,15 +16,15 @@ export default function AnalyzePage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs">
-          <div className="mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-xs">
+          <div className="mb-4 border-b border-slate-200 dark:border-zinc-800 pb-3">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">Upload your documents</h2>
           </div>
 
           <AnalyzeForm />
 
           {!user && (
-            <p className="mt-4 text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3 border border-slate-200/80 dark:border-slate-700/60">
+            <p className="mt-4 text-center text-xs leading-relaxed text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-zinc-800/60 rounded-xl p-3 border border-slate-200/80 dark:border-zinc-800">
               Free guest review. Your upload and report are not stored on our server unless you sign in.
             </p>
           )}

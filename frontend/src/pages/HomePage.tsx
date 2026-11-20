@@ -79,8 +79,8 @@ function LiquidActionButton({
 
   const buttonSurface =
     variant === 'secondary'
-      ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-800'
-      : 'bg-slate-900 hover:bg-brand-600 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-brand-400'
+      ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800'
+      : 'bg-slate-900 hover:bg-brand-600 text-white dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200'
 
   return (
     <div
@@ -126,10 +126,10 @@ const GUEST_TOOL_CARDS: GuestToolCardConfig[] = [
     Icon: FilePlus2,
     prefetch: prefetchResumeEditor,
     accent: {
-      iconBox: 'bg-sky-50 border-sky-200/70 text-brand-700 dark:bg-brand-950/60 dark:border-brand-800 dark:text-brand-400',
-      hoverBorder: 'hover:border-slate-300 dark:hover:border-slate-700',
+      iconBox: 'bg-sky-50 border-sky-200/70 text-brand-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-brand-400',
+      hoverBorder: 'hover:border-slate-300 dark:hover:border-zinc-700',
       ring: 'ring-2 ring-brand-500/70',
-      titleHover: 'group-hover:text-brand-700 dark:group-hover:text-brand-300',
+      titleHover: 'group-hover:text-brand-700 dark:group-hover:text-zinc-200',
     },
   },
   {
@@ -144,10 +144,10 @@ const GUEST_TOOL_CARDS: GuestToolCardConfig[] = [
     requiresSignIn: false,
     Icon: ScanSearch,
     accent: {
-      iconBox: 'bg-slate-100 border-slate-200 text-slate-800 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200',
-      hoverBorder: 'hover:border-slate-300 dark:hover:border-slate-700',
+      iconBox: 'bg-slate-100 border-slate-200 text-slate-800 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200',
+      hoverBorder: 'hover:border-slate-300 dark:hover:border-zinc-700',
       ring: 'ring-2 ring-slate-500/70',
-      titleHover: 'group-hover:text-brand-700 dark:group-hover:text-brand-300',
+      titleHover: 'group-hover:text-brand-700 dark:group-hover:text-zinc-200',
     },
   },
   {
@@ -163,8 +163,8 @@ const GUEST_TOOL_CARDS: GuestToolCardConfig[] = [
     Icon: Mail,
     prefetch: prefetchCoverLetter,
     accent: {
-      iconBox: 'bg-rose-50 border-rose-200/70 text-rose-700 dark:bg-rose-950/50 dark:border-rose-900 dark:text-rose-300',
-      hoverBorder: 'hover:border-slate-300 dark:hover:border-slate-700',
+      iconBox: 'bg-rose-50 border-rose-200/70 text-rose-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-rose-400',
+      hoverBorder: 'hover:border-slate-300 dark:hover:border-zinc-700',
       ring: 'ring-2 ring-rose-500/70',
       titleHover: 'group-hover:text-rose-700 dark:group-hover:text-rose-300',
     },
@@ -182,8 +182,8 @@ const GUEST_TOOL_CARDS: GuestToolCardConfig[] = [
     Icon: Send,
     prefetch: prefetchOutreach,
     accent: {
-      iconBox: 'bg-emerald-50 border-emerald-200/70 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-900 dark:text-emerald-300',
-      hoverBorder: 'hover:border-slate-300 dark:hover:border-slate-700',
+      iconBox: 'bg-emerald-50 border-emerald-200/70 text-emerald-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-emerald-400',
+      hoverBorder: 'hover:border-slate-300 dark:hover:border-zinc-700',
       ring: 'ring-2 ring-emerald-500/70',
       titleHover: 'group-hover:text-emerald-700 dark:group-hover:text-emerald-300',
     },
@@ -194,35 +194,35 @@ function StudioShowcaseFrame() {
   return (
     <div
       aria-hidden="true"
-      className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-100 via-sky-50/80 to-emerald-50/60 px-5 pt-6 sm:px-10 sm:pt-10 ring-1 ring-inset ring-slate-900/10 dark:from-slate-800/80 dark:via-slate-900 dark:to-brand-950/40 dark:ring-white/10"
+      className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-100 via-sky-50/80 to-emerald-50/60 px-5 pt-6 sm:px-10 sm:pt-10 ring-1 ring-inset ring-slate-900/10 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-900 dark:ring-white/10"
     >
-      <div className="overflow-hidden rounded-t-2xl border border-b-0 border-slate-200/90 bg-white shadow-2xl shadow-slate-900/10 dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-none">
-        <div className="flex items-center justify-between border-b border-slate-200/80 bg-slate-50/80 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900/80">
+      <div className="overflow-hidden rounded-t-2xl border border-b-0 border-slate-200/90 bg-white shadow-2xl shadow-slate-900/10 dark:border-zinc-800 dark:bg-zinc-950 dark:shadow-none">
+        <div className="flex items-center justify-between border-b border-slate-200/80 bg-slate-50/80 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/90">
           <div className="flex items-center gap-2">
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-slate-700" />
-              <span className="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-slate-700" />
-              <span className="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-slate-700" />
+              <span className="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-zinc-700" />
+              <span className="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-zinc-700" />
+              <span className="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-zinc-700" />
             </span>
-            <span className="ml-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <span className="ml-2 text-xs font-medium text-slate-600 dark:text-zinc-300">
               TryResumeIQ Studio · Senior Backend Engineer
             </span>
           </div>
-          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800">
+          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900">
             ATS fit 89%
           </span>
         </div>
 
         <div className="grid md:grid-cols-12">
-          <div className="hidden sm:flex sm:col-span-4 lg:col-span-3 flex-col gap-1 border-r border-slate-100 bg-slate-50/40 p-3 text-left text-xs dark:border-slate-800/80 dark:bg-slate-900/40">
-            <span className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Sections</span>
+          <div className="hidden sm:flex sm:col-span-4 lg:col-span-3 flex-col gap-1 border-r border-slate-100 bg-slate-50/40 p-3 text-left text-xs dark:border-zinc-800 dark:bg-zinc-900/50">
+            <span className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Sections</span>
             {['Contact', 'Summary', 'Experience', 'Projects', 'Skills', 'Education'].map((section) => (
               <span
                 key={section}
                 className={`rounded-lg px-2.5 py-1.5 ${
                   section === 'Experience'
-                    ? 'bg-white font-semibold text-slate-900 shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-800 dark:text-white dark:ring-slate-700'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'bg-white font-semibold text-slate-900 shadow-sm ring-1 ring-slate-200/80 dark:bg-zinc-800 dark:text-white dark:ring-zinc-700'
+                    : 'text-slate-600 dark:text-zinc-400'
                 }`}
               >
                 {section}
@@ -231,57 +231,57 @@ function StudioShowcaseFrame() {
           </div>
 
           <div className="sm:col-span-8 md:col-span-5 p-4 sm:p-5 text-left">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-zinc-800">
               <div>
                 <div className="text-xs font-semibold text-slate-900 dark:text-white">Evidence-based suggestion</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">Experience · Bullet #1</div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Experience · Bullet #1</div>
               </div>
-              <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-white dark:text-slate-900">
+              <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-white dark:text-zinc-950">
                 Apply edit
               </span>
             </div>
 
             <div className="mt-3 space-y-2.5 text-xs">
-              <div className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-slate-500 dark:bg-slate-900/70 dark:text-slate-400">
-                <span className="mt-0.5 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Before</span>
+              <div className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-slate-500 dark:bg-zinc-900 dark:text-zinc-400">
+                <span className="mt-0.5 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">Before</span>
                 <span className="leading-relaxed">Worked on backend APIs and improved database queries for dashboard.</span>
               </div>
-              <div className="flex items-start gap-2.5 rounded-xl bg-emerald-50/60 p-3 text-slate-900 ring-1 ring-emerald-200/70 dark:bg-emerald-950/20 dark:text-slate-100 dark:ring-emerald-900/60">
+              <div className="flex items-start gap-2.5 rounded-xl bg-emerald-50/60 p-3 text-slate-900 ring-1 ring-emerald-200/70 dark:bg-emerald-950/20 dark:text-zinc-100 dark:ring-emerald-900/50">
                 <span className="mt-0.5 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">After</span>
                 <span className="leading-relaxed font-medium">Redesigned PostgreSQL indexing and Go API caching, cutting p95 dashboard latency from 620ms to 140ms.</span>
               </div>
             </div>
 
-            <div className="mt-4 divide-y divide-slate-100 border-t border-slate-100 text-xs dark:divide-slate-800/80 dark:border-slate-800">
+            <div className="mt-4 divide-y divide-slate-100 border-t border-slate-100 text-xs dark:divide-zinc-800 dark:border-zinc-800">
               <div className="flex items-center justify-between py-2">
-                <span className="font-medium text-slate-700 dark:text-slate-300">PostgreSQL performance tuning</span>
+                <span className="font-medium text-slate-700 dark:text-zinc-300">PostgreSQL performance tuning</span>
                 <span className="font-semibold text-emerald-700 dark:text-emerald-400">Verified</span>
               </div>
               <div className="flex items-center justify-between py-2">
-                <span className="font-medium text-slate-700 dark:text-slate-300">Distributed job queues</span>
+                <span className="font-medium text-slate-700 dark:text-zinc-300">Distributed job queues</span>
                 <span className="font-semibold text-emerald-700 dark:text-emerald-400">Matched</span>
               </div>
               <div className="flex items-center justify-between py-2">
-                <span className="font-medium text-slate-700 dark:text-slate-300">Kubernetes operators</span>
+                <span className="font-medium text-slate-700 dark:text-zinc-300">Kubernetes operators</span>
                 <span className="font-semibold text-amber-700 dark:text-amber-400">1 gap flagged</span>
               </div>
             </div>
           </div>
 
-          <div className="hidden md:block md:col-span-4 border-l border-slate-100 bg-slate-50/70 p-5 text-left dark:border-slate-800/80 dark:bg-slate-900/50">
-            <div className="rounded-lg border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-950">
-              <div className="border-b border-slate-200 pb-2 dark:border-slate-800">
+          <div className="hidden md:block md:col-span-4 border-l border-slate-100 bg-slate-50/70 p-5 text-left dark:border-zinc-800 dark:bg-zinc-900/40">
+            <div className="rounded-lg border border-slate-200/80 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="border-b border-slate-200 pb-2 dark:border-zinc-800">
                 <div className="text-xs font-bold uppercase tracking-wide text-slate-900 dark:text-white">Alex Rivera</div>
-                <div className="mt-0.5 text-[10px] text-slate-500">alex@example.com · github.com/arivera</div>
+                <div className="mt-0.5 text-[10px] text-slate-500 dark:text-zinc-400">alex@example.com · github.com/arivera</div>
               </div>
-              <div className="mt-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Experience</div>
+              <div className="mt-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Experience</div>
               <div className="mt-1 text-[11px] font-semibold text-slate-900 dark:text-white">Senior Backend Engineer</div>
-              <ul className="mt-1 space-y-1 text-[10px] leading-snug text-slate-600 dark:text-slate-400">
+              <ul className="mt-1 space-y-1 text-[10px] leading-snug text-slate-600 dark:text-zinc-400">
                 <li>• Redesigned PostgreSQL indexing and Go API caching, cutting p95 latency 77%.</li>
                 <li>• Scaled idempotent queue workers to 40k daily RPS with 99.98% SLA.</li>
               </ul>
-              <div className="mt-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Skills</div>
-              <div className="mt-1 text-[10px] text-slate-600 dark:text-slate-400">Go, Python, PostgreSQL, Redis, Docker</div>
+              <div className="mt-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Skills</div>
+              <div className="mt-1 text-[10px] text-slate-600 dark:text-zinc-400">Go, Python, PostgreSQL, Redis, Docker</div>
             </div>
           </div>
         </div>
@@ -344,14 +344,14 @@ export default function HomePage() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {toolkitCards.map(({ key, Icon, title, body, href, cta }) => {
-          const cardClass = `group card flex h-full flex-col border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/80 p-5 transition-[transform,box-shadow,border-color] duration-150 ease-out hover:border-brand-300 hover:shadow-md active:scale-[0.98] dark:hover:border-brand-700 ${navigatingPath ? 'pointer-events-none' : ''}`
+          const cardClass = `group card flex h-full flex-col border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-5 transition-[transform,box-shadow,border-color] duration-150 ease-out hover:border-brand-300 hover:shadow-md active:scale-[0.98] dark:hover:border-zinc-700 ${navigatingPath ? 'pointer-events-none' : ''}`
           const inner = (
             <>
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-400">
+              <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-600 dark:bg-zinc-800 dark:text-brand-400">
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
-              <h3 className="mt-4 font-semibold text-slate-900 group-hover:text-brand-600 dark:text-white dark:group-hover:text-brand-400">{title}</h3>
-              <p className="mt-1 flex-1 text-sm leading-6 text-slate-600 dark:text-slate-400">{body}</p>
+              <h3 className="mt-4 font-semibold text-slate-900 group-hover:text-brand-600 dark:text-white dark:group-hover:text-zinc-200">{title}</h3>
+              <p className="mt-1 flex-1 text-sm leading-6 text-slate-600 dark:text-zinc-400">{body}</p>
               <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 group-hover:text-brand-800 dark:text-brand-400 dark:group-hover:text-brand-300">
                 {cta} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
@@ -400,13 +400,13 @@ export default function HomePage() {
           <div className="mx-auto w-full max-w-7xl px-1 sm:px-2">
             <section className="text-center">
               <div className="mx-auto max-w-3xl">
-                <p className="text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-400">
+                <p className="text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-zinc-400">
                   Privacy-first · Free guest PDF · No sign-up required
                 </p>
                 <h1 className="mt-4 text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-slate-900 dark:text-white leading-[1.06]">
                   Get past the ATS.<br className="hidden sm:block" /> Land the interview.
                 </h1>
-                <p className="mt-5 mx-auto max-w-2xl text-base sm:text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+                <p className="mt-5 mx-auto max-w-2xl text-base sm:text-lg leading-relaxed text-slate-600 dark:text-zinc-400">
                   Edit your resume beside a live LaTeX PDF preview, or compare your current resume against any job description before applying.
                 </p>
                 <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
@@ -414,7 +414,7 @@ export default function HomePage() {
                     type="button"
                     onClick={() => navigate('/resume-editor/guest')}
                     onMouseEnter={prefetchResumeEditor}
-                    className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-slate-900 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-brand-600 active:scale-[0.99] dark:bg-white dark:text-slate-900 dark:hover:bg-brand-400"
+                    className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-slate-900 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-brand-600 active:scale-[0.99] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
                   >
                     <span>Build a resume</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -422,7 +422,7 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => navigate('/analyze')}
-                    className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 shadow-xs transition-colors duration-150 hover:border-slate-400 hover:bg-slate-50 active:scale-[0.99] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                    className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 shadow-xs transition-colors duration-150 hover:border-slate-400 hover:bg-slate-50 active:scale-[0.99] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
                   >
                     <span>Analyze against a job</span>
                   </button>
@@ -434,7 +434,7 @@ export default function HomePage() {
               </div>
             </section>
 
-            <section aria-label="Application tools" className="mt-12 sm:mt-14 pt-10 border-t border-slate-200/80 dark:border-slate-800/80 text-left">
+            <section aria-label="Application tools" className="mt-12 sm:mt-14 pt-10 border-t border-slate-200/80 dark:border-zinc-800 text-left">
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {GUEST_TOOL_CARDS.map((card) => {
                   const { id, to, title, description, buttonText, loadingText, buttonTheme, primaryGuestAction, requiresSignIn, Icon, accent, prefetch } = card
@@ -447,7 +447,7 @@ export default function HomePage() {
                       onClick={(e) => handleNavigate(e, to)}
                       onMouseEnter={prefetch}
                       onFocus={prefetch}
-                      className={`group flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs transition-[transform,border-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] motion-reduce:transform-none dark:border-slate-800 dark:bg-slate-900 ${accent.hoverBorder} ${
+                      className={`group flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs transition-[transform,border-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] motion-reduce:transform-none dark:border-zinc-800 dark:bg-zinc-900 ${accent.hoverBorder} ${
                         navigatingPath ? 'pointer-events-none' : ''
                       } ${active ? accent.ring : ''}`}
                     >
@@ -457,7 +457,7 @@ export default function HomePage() {
                             <Icon className="h-5 w-5" aria-hidden="true" />
                           </div>
                           {requiresSignIn && (
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                               <Lock className="h-3 w-3" aria-hidden="true" /> Sign in
                             </span>
                           )}
@@ -465,7 +465,7 @@ export default function HomePage() {
                         <h2 className={`text-lg font-bold tracking-tight text-slate-900 transition-colors dark:text-white ${accent.titleHover}`}>
                           {title}
                         </h2>
-                        <p className="mt-2 mb-6 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                        <p className="mt-2 mb-6 text-sm leading-relaxed text-slate-600 dark:text-zinc-400">
                           {description}
                         </p>
                       </div>

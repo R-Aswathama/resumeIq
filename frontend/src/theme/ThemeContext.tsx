@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 
-export type Theme = 'light' | 'dark' | 'system'
+export type Theme = 'light' | 'dark'
 
 interface ThemeContextValue {
   theme: Theme
@@ -14,72 +14,67 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
 
 const STORAGE_KEY = 'theme'
 
+function parseTheme(value: string | null): Theme {
+  return value === 'dark' ? 'dark' : 'light'
+}
+
 function getInitialTheme(): Theme {
   if (typeof window === 'undefined') return 'light'
-  const stored = localStorage.getItem(STORAGE_KEY)
-  if (stored === 'light' || stored === 'dark' || stored === 'system') {
-    return stored
+  try {
+    return parseTheme(localStorage.getItem(STORAGE_KEY))
+  } catch {
+    return 'light'
   }
-  return 'light'
+}
+
+function syncColorSchemeMeta(theme: Theme) {
+  if (typeof document === 'undefined') return
+  const meta = document.querySelector('meta[name="color-scheme"]')
+  if (meta) {
+    meta.setAttribute('content', theme)
+  }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(getInitialTheme)
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false
-    const initial = getInitialTheme()
-    if (initial === 'dark') return true
-    if (initial === 'system') {
-      return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
-    }
-    return false
-  })
+  const isDark = theme === 'dark'
 
   useEffect(() => {
     const root = document.documentElement
-    const media = window.matchMedia?.('(prefers-color-scheme: dark)')
 
-    function applyTheme() {
-      const activeIsDark =
-        theme === 'dark' || (theme === 'system' && Boolean(media?.matches))
+    if (isDark) {
+      root.classList.add('dark')
+      root.style.colorScheme = 'dark'
+    } else {
+      root.classList.remove('dark')
+      root.style.colorScheme = 'light'
+    }
+    syncColorSchemeMeta(theme)
 
-      setIsDark(activeIsDark)
+    try {
+      localStorage.setItem(STORAGE_KEY, theme)
+    } catch {
+      // Ignore storage write errors in restricted browsing contexts.
+    }
+  }, [theme, isDark])
 
-      if (activeIsDark) {
-        root.classList.add('dark')
-        root.style.colorScheme = 'dark'
-      } else {
-        root.classList.remove('dark')
-        root.style.colorScheme = 'light'
+  useEffect(() => {
+    function handleStorage(event: StorageEvent) {
+      if (event.key === STORAGE_KEY) {
+        setThemeState(parseTheme(event.newValue))
       }
     }
 
-    applyTheme()
-
-    localStorage.setItem(STORAGE_KEY, theme)
-
-    if (!media) return
-    const listener = () => {
-      if (theme === 'system') {
-        applyTheme()
-      }
-    }
-
-    media.addEventListener?.('change', listener)
-    return () => media.removeEventListener?.('change', listener)
-  }, [theme])
+    window.addEventListener('storage', handleStorage)
+    return () => window.removeEventListener('storage', handleStorage)
+  }, [])
 
   function setTheme(newTheme: Theme) {
-    setThemeState(newTheme)
+    setThemeState(newTheme === 'dark' ? 'dark' : 'light')
   }
 
   function toggleTheme() {
-    setThemeState((current) => {
-      const currentlyDark =
-        current === 'dark' ||
-        (current === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
-      return currentlyDark ? 'light' : 'dark'
-    })
+    setThemeState((current) => (current === 'dark' ? 'light' : 'dark'))
   }
 
   return (

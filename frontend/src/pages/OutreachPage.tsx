@@ -362,17 +362,12 @@ export default function OutreachPage() {
   if (!user) {
     return (
       <div className="relative min-h-[calc(100dvh-10rem)] flex items-center justify-center px-4 py-8">
-        <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
-          <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-brand-500/15 blur-[120px]" />
-          <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-[#ff2d95]/15 blur-[130px]" />
-        </div>
-
-        <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 dark:shadow-slate-950/60 backdrop-blur-xl">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-brand-800/60 shadow-sm shadow-brand-500/10">
+        <section className="w-full max-w-lg rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-7 sm:p-9 text-center shadow-sm dark:shadow-none">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-zinc-800 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-zinc-700">
             <Send className="h-7 w-7" aria-hidden="true" />
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 dark:bg-brand-950/60 border border-brand-200/60 dark:border-brand-800/60 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300 mb-3">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 dark:bg-zinc-800 border border-brand-200/60 dark:border-zinc-700 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-700 dark:text-zinc-300 mb-3">
             <Lock className="h-3 w-3 text-brand-600 dark:text-brand-400" aria-hidden="true" />
             Recruiter Outreach Studio
           </span>
@@ -380,22 +375,22 @@ export default function OutreachPage() {
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             Sign in for Recruiter Outreach
           </h1>
-          <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-400 max-w-sm mx-auto">
+          <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-zinc-400 max-w-sm mx-auto">
             Generate tailored LinkedIn connection notes, InMails, and cold emails proven to convert.
           </p>
 
-          <div className="mt-6 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-5 text-left">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Why sign in?</h2>
+          <div className="mt-6 rounded-2xl border border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 p-5 text-left">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Why sign in?</h2>
             <ul className="mt-3 space-y-2.5">
-              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-zinc-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
                 <span className="leading-snug">Generate punchy notes under LinkedIn's strict 300-character limit.</span>
               </li>
-              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-zinc-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
                 <span className="leading-snug">Ground hooks directly in your saved resumes and verified achievements.</span>
               </li>
-              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-zinc-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
                 <span className="leading-snug">Open directly in Gmail or copy clean formatted pitches with one click.</span>
               </li>
@@ -404,15 +399,15 @@ export default function OutreachPage() {
 
           <button
             type="button"
-            className="mt-6 w-full min-h-12 rounded-2xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-sm shadow-md shadow-brand-500/20 hover:shadow-lg hover:shadow-brand-500/30 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+            className="mt-6 w-full min-h-12 rounded-2xl bg-slate-900 hover:bg-brand-600 text-white font-bold text-sm shadow-xs transition-colors flex items-center justify-center gap-2 active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
             onClick={() => signIn(location.pathname + location.search)}
           >
             <span>Continue to sign in</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
 
-          <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
-            <ShieldCheck className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+          <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-zinc-500">
+            <ShieldCheck className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" aria-hidden="true" />
             <span>Private & encrypted career workspace</span>
           </div>
         </section>
@@ -429,34 +424,28 @@ export default function OutreachPage() {
 
   return (
     <div className="relative flex-1">
-      {/* Background Ambient Glow */}
-      <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
-        <div className="absolute top-[-10%] right-[-10%] h-[500px] w-[500px] rounded-full bg-brand-400/15 dark:bg-brand-500/10 blur-[130px]" />
-        <div className="absolute bottom-[-10%] left-[-10%] h-[600px] w-[600px] rounded-full bg-sky-400/15 dark:bg-sky-500/10 blur-[140px]" />
-      </div>
-
       <div className="w-full py-2 sm:py-3">
         {/* Compact Top Navigation & Breadcrumbs */}
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Dashboard
             </Link>
-            <span className="text-slate-300 dark:text-slate-700">/</span>
+            <span className="text-slate-300 dark:text-zinc-700">/</span>
             <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">
-              <Sparkles className="h-3.5 w-3.5 text-[#ff2d95]" />
+              <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
               <span>Recruiter Outreach Studio</span>
             </div>
           </div>
           <Link
             to={reportId ? `/cover-letter?reportId=${reportId}` : '/cover-letter'}
             state={locationState}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 dark:border-pink-800/70 bg-pink-50/70 dark:bg-rose-950/40 px-3 py-1.5 text-xs font-semibold text-pink-800 dark:text-pink-300 hover:bg-pink-100 dark:hover:bg-rose-900/50 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-zinc-700 bg-rose-50/70 dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-rose-800 dark:text-zinc-200 hover:bg-rose-100 dark:hover:bg-zinc-800 transition-colors"
           >
-            <Mail className="h-3.5 w-3.5 text-[#ff2d95]" />
+            <Mail className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
             AI Cover Letter Studio →
           </Link>
         </header>
@@ -467,13 +456,13 @@ export default function OutreachPage() {
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
               Direct pitches that get read in 20 seconds.
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
               Skip the job board black hole with punchy LinkedIn notes, recruiter InMails, and cold emails.
             </p>
           </div>
           {(role || company) && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200/80 bg-brand-50/80 dark:border-brand-800/60 dark:bg-brand-950/40 px-3 py-1 text-xs text-brand-900 dark:text-brand-300">
-              <Sparkles className="h-3 w-3 text-[#ff2d95]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 px-3 py-1 text-xs text-slate-800 dark:text-zinc-200">
+              <Sparkles className="h-3 w-3 text-brand-600 dark:text-brand-400" />
               Targeting: <strong>{role || 'Role'}</strong> {company ? `at ${company}` : ''}
             </span>
           )}
@@ -707,7 +696,7 @@ export default function OutreachPage() {
               <button
                 type="submit"
                 disabled={!isReadyToGenerate || generating}
-                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-600 px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-lg shadow-brand-500/25 transition-[transform,box-shadow] duration-150 ease-out hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-slate-900 hover:bg-brand-600 px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-xs transition-colors duration-150 ease-out active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
               >
                 {generating ? (
                   <>

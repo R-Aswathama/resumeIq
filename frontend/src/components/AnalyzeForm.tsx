@@ -197,26 +197,26 @@ export default function AnalyzeForm() {
             aria-invalid={Boolean(fileError)}
             aria-describedby={uploadDescription}
             data-drag-over={dragOver}
-            className={`journey-upload group relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed py-4 px-4 transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out active:scale-[0.99] ${dragOver ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/40 scale-[1.02] shadow-lg shadow-brand-500/10' : fileError ? 'border-rose-400 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40' : 'border-slate-300 dark:border-slate-700 hover:border-brand-400 dark:hover:border-brand-500 hover:bg-slate-50/50 dark:hover:bg-slate-800/50'}`}
+            className={`journey-upload group relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed py-4 px-4 transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out active:scale-[0.99] ${dragOver ? 'border-brand-500 bg-brand-50/50 dark:bg-zinc-800/60 scale-[1.01]' : fileError ? 'border-rose-400 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40' : 'border-slate-300 dark:border-zinc-700 hover:border-brand-400 dark:hover:border-zinc-600 hover:bg-slate-50/50 dark:hover:bg-zinc-800/50'}`}
           >
             {file ? (
-              <div id="resume-selected-file" className="w-full min-w-0 text-slate-800 dark:text-slate-200 relative z-10 flex flex-col items-center text-center">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-900/60 mb-1.5 group-hover:scale-110 transition-transform duration-300 shadow-sm">
+              <div id="resume-selected-file" className="w-full min-w-0 text-slate-800 dark:text-zinc-200 relative z-10 flex flex-col items-center text-center">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 dark:bg-zinc-800 mb-1.5 group-hover:scale-105 transition-transform duration-200 shadow-xs">
                   <FileText className="h-5 w-5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
                 </div>
                 <div className="text-sm font-bold text-slate-900 dark:text-white">{file.name}</div>
-                <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                <div className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400 font-medium">
                   {file.size < 1024 ? `${file.size} bytes` : `${Math.ceil(file.size / 1024)} KB`} · File selected
                 </div>
-                <div className="mt-2 inline-flex items-center text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60 px-2.5 py-0.5 rounded-full group-hover:bg-brand-100 dark:group-hover:bg-brand-900/60 transition-colors">Replace</div>
+                <div className="mt-2 inline-flex items-center text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-zinc-300 bg-brand-50 dark:bg-zinc-800 px-2.5 py-0.5 rounded-full group-hover:bg-brand-100 dark:group-hover:bg-zinc-700 transition-colors">Replace</div>
               </div>
             ) : (
               <div className="relative z-10 flex flex-col items-center text-center">
-                <div className={`flex h-8 w-8 items-center justify-center rounded-full mb-1.5 transition-all duration-300 shadow-sm ${dragOver ? 'bg-brand-600 text-white scale-110 shadow-brand-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-brand-50 dark:group-hover:bg-brand-950/60 group-hover:text-brand-600 dark:group-hover:text-brand-400'}`}>
+                <div className={`flex h-8 w-8 items-center justify-center rounded-full mb-1.5 transition-all duration-200 shadow-xs ${dragOver ? 'bg-brand-600 text-white scale-105' : 'bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 group-hover:bg-brand-50 dark:group-hover:bg-zinc-700 group-hover:text-brand-600 dark:group-hover:text-zinc-200'}`}>
                   <Upload className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <div className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-300">
-                  <span className="text-brand-600 dark:text-brand-400 font-semibold group-hover:underline decoration-brand-300 dark:decoration-brand-600 underline-offset-4 transition-all">Click to browse</span> or drag and drop
+                <div className="mt-1 text-sm font-medium text-slate-700 dark:text-zinc-300">
+                  <span className="text-brand-600 dark:text-brand-400 font-semibold group-hover:underline decoration-brand-300 dark:decoration-zinc-600 underline-offset-4 transition-all">Click to browse</span> or drag and drop
                 </div>
               </div>
             )}
@@ -228,7 +228,7 @@ export default function AnalyzeForm() {
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <label htmlFor={jdMode === 'text' ? 'job-description-text' : 'job-description-url'} className="journey-label mb-0">Job description</label>
-            <div className="inline-flex max-w-full flex-wrap rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 p-0.5" role="group" aria-label="Job description input method">
+            <div className="inline-flex max-w-full flex-wrap rounded-2xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/80 p-0.5" role="group" aria-label="Job description input method">
               <button
                 type="button"
                 onClick={() => changeJdMode('text')}
@@ -248,37 +248,31 @@ export default function AnalyzeForm() {
             </div>
           </div>
           {jdMode === 'text' ? (
-            <div className="relative group">
-              <textarea
-                id="job-description-text"
-                ref={jdTextRef}
-                className="journey-input min-h-[80px] resize-y w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 px-3 py-2 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-brand-500/10 transition-[border-color,box-shadow,background-color] duration-150 ease-out text-base sm:text-sm"
-                placeholder="Paste the full job description here…"
-                value={jdText}
-                aria-describedby={jdTouched && jdError ? 'job-description-help job-description-error' : 'job-description-help'}
-                aria-invalid={jdTouched && Boolean(jdError)}
-                onBlur={() => setJdTouched(true)}
-                onChange={(e) => { setJdText(e.target.value); setError(null) }}
-              />
-              <div className="absolute inset-0 -z-10 rounded-2xl bg-gradient-to-b from-brand-500/0 to-brand-500/0 opacity-0 group-focus-within:opacity-100 group-focus-within:-inset-0.5 group-focus-within:bg-brand-500/10 blur-md transition-all duration-500" />
-            </div>
+            <textarea
+              id="job-description-text"
+              ref={jdTextRef}
+              className="journey-input min-h-[80px] resize-y w-full rounded-2xl border-2 border-slate-200 dark:border-zinc-700 bg-white/50 dark:bg-zinc-950/60 px-3 py-2 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-brand-600 focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-brand-600/20 transition-colors duration-150 ease-out text-base sm:text-sm"
+              placeholder="Paste the full job description here…"
+              value={jdText}
+              aria-describedby={jdTouched && jdError ? 'job-description-help job-description-error' : 'job-description-help'}
+              aria-invalid={jdTouched && Boolean(jdError)}
+              onBlur={() => setJdTouched(true)}
+              onChange={(e) => { setJdText(e.target.value); setError(null) }}
+            />
           ) : (
-            <div className="relative group">
-              <input
-                id="job-description-url"
-                ref={jdUrlRef}
-                type="url"
-                inputMode="url"
-                className="journey-input w-full rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 px-3 py-2 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-brand-500/10 transition-[border-color,box-shadow,background-color] duration-150 ease-out text-base sm:text-sm"
-                placeholder="https://careers.company.com/job/12345"
-                value={jdUrl}
-                aria-describedby={jdTouched && jdError ? 'job-description-help job-description-error' : 'job-description-help'}
-                aria-invalid={jdTouched && Boolean(jdError)}
-                onBlur={() => setJdTouched(true)}
-                onChange={(e) => { setJdUrl(e.target.value); setError(null) }}
-              />
-              <div className="absolute inset-0 -z-10 rounded-xl bg-gradient-to-b from-brand-500/0 to-brand-500/0 opacity-0 group-focus-within:opacity-100 group-focus-within:-inset-0.5 group-focus-within:bg-brand-500/10 blur-md transition-all duration-500" />
-            </div>
+            <input
+              id="job-description-url"
+              ref={jdUrlRef}
+              type="url"
+              inputMode="url"
+              className="journey-input w-full rounded-xl border-2 border-slate-200 dark:border-zinc-700 bg-white/50 dark:bg-zinc-950/60 px-3 py-2 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-brand-600 focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-brand-600/20 transition-colors duration-150 ease-out text-base sm:text-sm"
+              placeholder="https://careers.company.com/job/12345"
+              value={jdUrl}
+              aria-describedby={jdTouched && jdError ? 'job-description-help job-description-error' : 'job-description-help'}
+              aria-invalid={jdTouched && Boolean(jdError)}
+              onBlur={() => setJdTouched(true)}
+              onChange={(e) => { setJdUrl(e.target.value); setError(null) }}
+            />
           )}
           <p id="job-description-help" className="journey-copy mt-2">
             {jdMode === 'text'
@@ -319,17 +313,12 @@ export default function AnalyzeForm() {
         type="submit" 
         disabled={!canSubmit} 
         aria-describedby={loading ? 'analysis-status' : 'analysis-requirements'}
-        className={`group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl px-6 py-3 font-bold transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 ${
+        className={`group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl px-6 py-3 font-bold transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 ${
           canSubmit
-            ? 'bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 text-white shadow-lg shadow-brand-500/25 hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/40 active:scale-[0.99]'
-            : 'border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none'
+            ? 'bg-slate-900 hover:bg-brand-600 text-white shadow-xs active:scale-[0.99] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200'
+            : 'border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-800/60 text-slate-400 dark:text-zinc-500 cursor-not-allowed shadow-none'
         }`}
       >
-        {canSubmit && (
-          <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)]">
-            <div className="relative h-full w-8 bg-white/20" />
-          </div>
-        )}
         <span className="relative z-10 flex items-center gap-2 text-base sm:text-lg">
           {loading ? (
             <>

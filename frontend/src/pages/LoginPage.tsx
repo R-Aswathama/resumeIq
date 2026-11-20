@@ -109,40 +109,33 @@ export default function LoginPage() {
 
   return (
     <div className="relative min-h-[calc(100dvh-10rem)] flex items-center justify-center px-4 py-8">
-      {/* Ambient background decoration */}
-      <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
-        <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-brand-400/15 blur-[120px] dark:bg-brand-500/10" />
-        <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-[#ff2d95]/10 blur-[130px] dark:bg-[#ff2d95]/10" />
-      </div>
-
-      <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 dark:shadow-slate-950/60 backdrop-blur-xl">
+      <section className="w-full max-w-lg rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-7 sm:p-9 text-center shadow-sm dark:shadow-none">
         {/* Top Icon Badge */}
         {editorIntent ? (
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-brand-800/60 shadow-sm shadow-brand-500/10">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-zinc-800 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-zinc-700">
             <FileEdit className="h-7 w-7" aria-hidden="true" />
           </div>
         ) : coverLetterIntent ? (
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-[#ff2d95] border border-rose-100 dark:border-rose-900/60 shadow-sm shadow-pink-500/10">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 dark:bg-zinc-800 text-rose-600 dark:text-rose-400 border border-rose-200/70 dark:border-zinc-700">
             <Mail className="h-7 w-7" aria-hidden="true" />
           </div>
         ) : outreachIntent ? (
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-brand-800/60 shadow-sm shadow-brand-500/10">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-zinc-800 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-zinc-700">
             <Send className="h-7 w-7" aria-hidden="true" />
           </div>
         ) : reportsIntent ? (
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800/60 shadow-sm shadow-blue-500/10">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 dark:bg-zinc-800 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-zinc-700">
             <BarChart3 className="h-7 w-7" aria-hidden="true" />
           </div>
         ) : (
-          <div className="relative mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 border border-slate-700/80 shadow-xl shadow-brand-500/20 group transition-all duration-300 hover:scale-105 hover:border-brand-500/50 hover:shadow-brand-500/40 cursor-pointer">
+          <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-slate-900 dark:bg-zinc-950 border border-slate-800 dark:border-zinc-800 shadow-sm">
             <BrandMark size={54} animated />
-            <div className="absolute inset-0 rounded-3xl bg-brand-400/20 filter blur-lg pointer-events-none opacity-60 group-hover:opacity-100 transition-opacity" />
           </div>
         )}
 
         {/* Category Badge */}
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-3">
-          <Lock className="h-3 w-3 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-300 mb-3">
+          <Lock className="h-3 w-3 text-slate-500 dark:text-zinc-400" aria-hidden="true" />
           {categoryBadge}
         </span>
 
@@ -177,18 +170,18 @@ export default function LoginPage() {
         </p>
 
         {/* Why sign in benefits card */}
-        <div className="mt-6 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-5 text-left">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Why sign in?</h2>
+        <div className="mt-6 rounded-2xl border border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 p-5 text-left">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Why sign in?</h2>
           <ul className="mt-3 space-y-2.5">
             {benefits.map((benefit) => (
-              <li key={benefit} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+              <li key={benefit} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-zinc-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
                 <span className="leading-snug">{benefit}</span>
               </li>
             ))}
           </ul>
           {status?.resume_editor_available && (
-            <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-zinc-800 flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
               <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400 shrink-0" aria-hidden="true" />
               <span>AI changes stay as suggestions until you review and apply them.</span>
             </div>
@@ -209,11 +202,11 @@ export default function LoginPage() {
             setIsSigningIn(true)
             signIn(nextPath)
           }}
-          className="mt-6 w-full min-h-12 rounded-2xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 hover:from-brand-500 hover:to-sky-500 text-white font-bold text-sm shadow-lg shadow-brand-500/25 hover:shadow-xl hover:shadow-brand-500/35 transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-70"
+          className="mt-6 w-full min-h-12 rounded-2xl bg-slate-900 hover:bg-brand-600 text-white font-bold text-sm shadow-xs transition-colors flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-70 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
         >
           {isSigningIn ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               <span>Connecting securely…</span>
             </>
           ) : (
@@ -226,7 +219,7 @@ export default function LoginPage() {
 
         {/* Secondary link for guest mode if resume editor */}
         {editorIntent && (
-          <p className="mt-4 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-4 text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
             Just want a quick PDF?{' '}
             <Link to="/resume-editor/guest" className="font-semibold text-brand-700 dark:text-brand-400 hover:text-brand-800 dark:hover:text-brand-300 hover:underline">
               Try guest mode without an account →
@@ -235,8 +228,8 @@ export default function LoginPage() {
         )}
 
         {/* Security badge footer */}
-        <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
-          <ShieldCheck className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+        <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-zinc-500">
+          <ShieldCheck className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" aria-hidden="true" />
           <span>Private & encrypted career workspace</span>
         </div>
       </section>

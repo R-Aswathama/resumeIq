@@ -14,9 +14,6 @@ function TestConsumer() {
       <button type="button" onClick={() => setTheme('light')}>
         Set Light
       </button>
-      <button type="button" onClick={() => setTheme('system')}>
-        Set System
-      </button>
       <button type="button" onClick={toggleTheme}>
         Toggle
       </button>
@@ -25,16 +22,23 @@ function TestConsumer() {
 }
 
 describe('ThemeContext', () => {
+  let meta: HTMLMetaElement
+
   beforeEach(() => {
     localStorage.clear()
     document.documentElement.className = ''
     document.documentElement.style.colorScheme = ''
+    meta = document.createElement('meta')
+    meta.setAttribute('name', 'color-scheme')
+    meta.setAttribute('content', 'light')
+    document.head.appendChild(meta)
   })
 
   afterEach(() => {
     localStorage.clear()
     document.documentElement.className = ''
     document.documentElement.style.colorScheme = ''
+    meta.remove()
   })
 
   it('defaults to light theme when no preference is stored', () => {
@@ -48,9 +52,23 @@ describe('ThemeContext', () => {
     expect(screen.getByTestId('is-dark').textContent).toBe('false')
     expect(document.documentElement.classList.contains('dark')).toBe(false)
     expect(document.documentElement.style.colorScheme).toBe('light')
+    expect(meta.getAttribute('content')).toBe('light')
   })
 
-  it('allows switching to dark theme and updates storage and classes', () => {
+  it('treats legacy system storage value as light theme', () => {
+    localStorage.setItem('theme', 'system')
+    render(
+      <ThemeProvider>
+        <TestConsumer />
+      </ThemeProvider>,
+    )
+
+    expect(screen.getByTestId('theme').textContent).toBe('light')
+    expect(screen.getByTestId('is-dark').textContent).toBe('false')
+    expect(localStorage.getItem('theme')).toBe('light')
+  })
+
+  it('allows switching to dark theme and updates storage, classes, and meta color-scheme', () => {
     render(
       <ThemeProvider>
         <TestConsumer />
@@ -65,6 +83,7 @@ describe('ThemeContext', () => {
     expect(screen.getByTestId('is-dark').textContent).toBe('true')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(document.documentElement.style.colorScheme).toBe('dark')
+    expect(meta.getAttribute('content')).toBe('dark')
     expect(localStorage.getItem('theme')).toBe('dark')
   })
 
@@ -84,26 +103,11 @@ describe('ThemeContext', () => {
     expect(screen.getByTestId('is-dark').textContent).toBe('false')
     expect(document.documentElement.classList.contains('dark')).toBe(false)
     expect(document.documentElement.style.colorScheme).toBe('light')
+    expect(meta.getAttribute('content')).toBe('light')
     expect(localStorage.getItem('theme')).toBe('light')
   })
 
-  it('stores system preference when switching to system theme', () => {
-    localStorage.setItem('theme', 'dark')
-    render(
-      <ThemeProvider>
-        <TestConsumer />
-      </ThemeProvider>,
-    )
-
-    act(() => {
-      screen.getByText('Set System').click()
-    })
-
-    expect(screen.getByTestId('theme').textContent).toBe('system')
-    expect(localStorage.getItem('theme')).toBe('system')
-  })
-
-  it('toggles theme back and forth', () => {
+  it('toggles theme back and forth between light and dark', () => {
     render(
       <ThemeProvider>
         <TestConsumer />
@@ -121,6 +125,20 @@ describe('ThemeContext', () => {
     })
     expect(screen.getByTestId('theme').textContent).toBe('light')
     expect(screen.getByTestId('is-dark').textContent).toBe('false')
+  })
+
+  it('syncs theme across browser tabs via storage event', () => {
+    render(
+      <ThemeProvider>
+        <TestConsumer />
+      </ThemeProvider>,
+    )
+
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'theme', newValue: 'dark' }))
+    })
+    expect(screen.getByTestId('theme').textContent).toBe('dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 
   it('provides safe fallback defaults outside of ThemeProvider without crashing', () => {

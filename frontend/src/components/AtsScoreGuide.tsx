@@ -155,8 +155,8 @@ export default function AtsScoreGuide({ score, embedded = false }: { score: numb
       <div
         className={
           embedded
-            ? 'relative flex min-w-0 flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-800/40'
-            : 'card relative flex min-w-0 flex-col justify-between p-4 sm:p-5 transition-colors hover:border-slate-300/80 dark:hover:border-slate-700'
+            ? 'relative flex min-w-0 flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/80 p-4 dark:border-zinc-800 dark:bg-zinc-950/60'
+            : 'card relative flex min-w-0 flex-col justify-between p-4 sm:p-5 transition-colors hover:border-slate-300/80 dark:hover:border-zinc-700'
         }
       >
         <div className="flex items-center justify-between gap-2">
@@ -178,7 +178,7 @@ export default function AtsScoreGuide({ score, embedded = false }: { score: numb
           <span className="text-2xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">{normalized}%</span>
           <AtsScoreBadge score={normalized} />
         </div>
-        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800" aria-hidden="true">
+        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-zinc-800" aria-hidden="true">
           <div
             className={`h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none ${normalized >= 75 ? 'bg-emerald-500' : normalized >= 60 ? 'bg-amber-500' : 'bg-rose-500'}`}
             style={{ width: `${normalized}%` }}
@@ -188,7 +188,7 @@ export default function AtsScoreGuide({ score, embedded = false }: { score: numb
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-slate-950/40 backdrop-blur-xs sm:items-center sm:justify-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-xs sm:items-center sm:justify-center sm:p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeGuide()
           }}
@@ -198,9 +198,9 @@ export default function AtsScoreGuide({ score, embedded = false }: { score: numb
             role="dialog"
             aria-modal="true"
             aria-labelledby="ats-guide-title"
-            className="animate-modal-in flex max-h-[92vh] w-full flex-col overflow-hidden overscroll-contain rounded-t-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl sm:max-w-2xl sm:rounded-2xl"
+            className="animate-modal-in flex max-h-[92vh] w-full flex-col overflow-hidden overscroll-contain rounded-t-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl sm:max-w-2xl sm:rounded-2xl"
           >
-            <header className="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 px-5 py-4 sm:px-6">
+            <header className="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-zinc-800 px-5 py-4 sm:px-6">
               <div>
                 <h2 id="ats-guide-title" className="journey-heading">How ATS alignment works</h2>
                 <p className="journey-copy mt-1">Understand your range, what TryResumeIQ measures, and what to do next.</p>
