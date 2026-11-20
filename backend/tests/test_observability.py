@@ -101,7 +101,9 @@ def test_correlation_id_defaults_to_request_id_and_echoes_on_response():
 def test_correlation_and_session_id_propagate_into_resumeiq_logs(caplog, monkeypatch):
     import logging as _logging
     from app import observability
+    from app.config import settings
 
+    monkeypatch.setattr(settings, "resume_editor_enabled", True)
     analytics_logger = _logging.getLogger("resumeiq.analytics")
     request_logger = _logging.getLogger("resumeiq.request")
     monkeypatch.setattr(analytics_logger, "disabled", False)

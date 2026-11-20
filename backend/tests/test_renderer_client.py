@@ -258,13 +258,15 @@ def test_renderer_client_computes_etag_deterministically():
     assert key1 != key3
 
 
-def test_render_resume_pdf_forwards_correlation_id_from_context_and_logs_error(caplog):
+def test_render_resume_pdf_forwards_correlation_id_from_context_and_logs_error(monkeypatch, caplog):
     import asyncio
     import logging as _logging
     import httpx
     import pytest
     from app import observability
     from app.schemas import StructuredResume
+
+    monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
 
     document = StructuredResume.model_validate({
         "schema_version": "1",
@@ -294,8 +296,8 @@ def test_render_resume_pdf_forwards_correlation_id_from_context_and_logs_error(c
 
     transport = httpx.MockTransport(handler)
     renderer_logger = _logging.getLogger("resumeiq.renderer_client")
-    renderer_logger.disabled = False
-    renderer_logger.propagate = True
+    monkeypatch.setattr(renderer_logger, "disabled", False)
+    monkeypatch.setattr(renderer_logger, "propagate", True)
 
     token = observability._correlation_id_var.set("flow-ctx-42")
     try:
