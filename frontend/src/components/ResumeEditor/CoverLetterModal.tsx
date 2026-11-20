@@ -169,7 +169,7 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
                 id="cover-use-vault"
                 checked={useVault}
                 onChange={(event) => setUseVault(event.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-rose-300 dark:border-rose-700 text-[#ff2d95] focus:ring-[#ff2d95]"
+                className="mt-0.5 h-4 w-4 rounded border-rose-300 dark:border-rose-700 text-rose-600 focus:ring-rose-500"
               />
               <div className="grid gap-0.5">
                 <span className="text-xs font-semibold text-rose-900 dark:text-rose-200 flex items-center gap-1.5">

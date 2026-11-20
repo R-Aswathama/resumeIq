@@ -54,25 +54,20 @@ export default function ReportsPage() {
   if (!user) {
     return (
       <div className="relative min-h-[calc(100dvh-10rem)] flex items-center justify-center px-4 py-8">
-        <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
-          <div className="absolute top-[8%] right-[12%] h-[400px] w-[400px] rounded-full bg-brand-400/15 blur-[120px] dark:bg-brand-500/10" />
-          <div className="absolute bottom-[12%] left-[12%] h-[400px] w-[400px] rounded-full bg-[#ff2d95]/10 blur-[130px] dark:bg-[#ff2d95]/10" />
-        </div>
-
-        <section className="w-full max-w-lg rounded-3xl border border-slate-200/80 bg-white/95 p-7 sm:p-9 text-center shadow-xl shadow-slate-200/40 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/95 dark:shadow-none">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 border border-brand-100 shadow-sm shadow-brand-500/10 dark:border-brand-900/60 dark:bg-brand-950/60 dark:text-brand-300">
+        <section className="w-full max-w-lg rounded-3xl border border-slate-200/90 bg-white p-7 sm:p-9 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 border border-brand-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-brand-400">
             <BarChart3 className="h-7 w-7" aria-hidden="true" />
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight dark:text-white">Your reports stay with your account</h1>
-          <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 max-w-sm mx-auto dark:text-slate-300">
+          <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 max-w-sm mx-auto dark:text-zinc-400">
             Sign in to keep a private history of your readiness reports.
           </p>
 
           {status?.sign_in_available ? (
             <button
               type="button"
-              className="mt-6 w-full min-h-12 rounded-2xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 hover:from-brand-500 hover:to-sky-500 text-white font-bold text-sm shadow-lg shadow-brand-500/25 hover:shadow-xl hover:shadow-brand-500/35 transition-[transform,background-color,box-shadow] duration-150 ease-out flex items-center justify-center gap-2 active:scale-[0.98]"
+              className="mt-6 w-full min-h-12 rounded-2xl bg-slate-900 hover:bg-brand-600 text-white font-bold text-sm shadow-xs transition-colors duration-150 ease-out flex items-center justify-center gap-2 active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
               onClick={() => signIn('/reports')}
             >
               <span>Sign in to view reports</span>
@@ -81,7 +76,7 @@ export default function ReportsPage() {
           ) : (
             <Link
               to="/"
-              className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-[transform,background-color,box-shadow] duration-150 ease-out hover:scale-[1.01] active:scale-[0.98]"
+              className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-slate-900 hover:bg-brand-600 text-sm font-bold text-white shadow-xs transition-colors duration-150 ease-out active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
               Back to analysis
             </Link>
@@ -93,24 +88,17 @@ export default function ReportsPage() {
 
   return (
     <section className="relative mx-auto max-w-4xl py-4">
-      {/* Ambient Studio Lighting Orbs */}
-      <div className="fixed inset-0 pointer-events-none z-[-1] overflow-hidden">
-        <div className="absolute top-[5%] right-[10%] h-[500px] w-[500px] rounded-full bg-brand-400/15 blur-[130px] dark:bg-brand-500/10" />
-        <div className="absolute bottom-[10%] left-[5%] h-[500px] w-[500px] rounded-full bg-[#ff2d95]/10 blur-[140px] dark:bg-[#ff2d95]/10" />
-      </div>
-
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/80 pb-6 dark:border-slate-800/80">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/80 pb-6 dark:border-zinc-800">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-brand-500/20 bg-brand-500/10 px-3 py-1 text-xs font-semibold tracking-wider text-brand-700 uppercase dark:border-brand-400/30 dark:bg-brand-500/15 dark:text-brand-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-brand-500 shadow-sm shadow-brand-500 animate-pulse" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold tracking-wider text-slate-700 uppercase dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
             REPORT ARCHIVE
           </div>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Your reports</h1>
-          <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-400">Private readiness reports created from your account.</p>
+          <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-zinc-400">Private readiness reports created from your account.</p>
         </div>
         <Link
           to="/#analyze"
-          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-[transform,box-shadow] duration-150 ease-out hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/35 active:scale-[0.98]"
+          className="inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-brand-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors duration-150 ease-out active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
         >
           New analysis
         </Link>
@@ -131,12 +119,12 @@ export default function ReportsPage() {
         </div>
       )}
       {!reportsLoading && !error && reports.length === 0 && (
-        <div className="mt-8 rounded-3xl border border-slate-200/80 bg-white/70 px-5 py-12 text-center shadow-sm backdrop-blur-sm dark:border-slate-800/80 dark:bg-slate-900/60">
+        <div className="mt-8 rounded-3xl border border-slate-200/80 bg-white px-5 py-12 text-center shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">No reports yet</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-slate-600 dark:text-slate-400">Analyze a resume against a job description to create your first private report.</p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-slate-600 dark:text-zinc-400">Analyze a resume against a job description to create your first private report.</p>
           <Link
             to="/#analyze"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/25 transition-[transform,box-shadow] duration-150 ease-out hover:scale-[1.01] hover:shadow-xl hover:shadow-brand-500/35 active:scale-[0.98]"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-brand-600 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors duration-150 ease-out active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
           >
             Run an analysis →
           </Link>
@@ -147,15 +135,15 @@ export default function ReportsPage() {
           {reports.map((report) => (
             <div
               key={report.id}
-              className="group flex flex-col items-stretch gap-4 rounded-2xl border border-slate-200/80 bg-white/70 p-5 shadow-sm backdrop-blur-sm transition-[transform,box-shadow,border-color] duration-150 ease-out hover:scale-[1.005] hover:border-brand-500/30 hover:bg-white hover:shadow-md active:scale-[0.99] dark:border-slate-800/80 dark:bg-slate-900/60 dark:hover:border-brand-500/30 dark:hover:bg-slate-900 sm:flex-row sm:items-center sm:justify-between"
+              className="group flex flex-col items-stretch gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-[transform,box-shadow,border-color] duration-150 ease-out hover:border-slate-300 hover:shadow-md active:scale-[0.99] dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700 sm:flex-row sm:items-center sm:justify-between"
             >
               <Link to={`/report/${report.id}`} className="group/item flex min-w-0 flex-1 items-center gap-4">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition group-hover/item:border-brand-500/40 group-hover/item:bg-brand-500/10 group-hover/item:text-brand-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:group-hover/item:border-brand-500/40 dark:group-hover/item:bg-brand-500/15 dark:group-hover/item:text-brand-300">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-xs transition group-hover/item:border-brand-500/40 group-hover/item:bg-brand-500/10 group-hover/item:text-brand-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:group-hover/item:border-zinc-700 dark:group-hover/item:bg-zinc-800 dark:group-hover/item:text-white">
                   <BarChart3 className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold text-slate-900 transition group-hover/item:text-brand-600 dark:text-white dark:group-hover/item:text-brand-400">{reportLabel(report)}</span>
-                  <span className="mt-1 block text-sm text-slate-500 dark:text-slate-400">
+                  <span className="block truncate font-semibold text-slate-900 transition group-hover/item:text-brand-600 dark:text-white dark:group-hover/item:text-zinc-200">{reportLabel(report)}</span>
+                  <span className="mt-1 block text-sm text-slate-500 dark:text-zinc-400">
                     {report.target_company && report.target_role ? `${report.target_company} · ` : ''}
                     {new Date(report.created_at).toLocaleDateString()}
                   </span>

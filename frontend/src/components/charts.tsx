@@ -53,7 +53,7 @@ export function SkillsCoverage({ matched, missing }: { matched: number; missing:
   }
   const data = [
     { name: 'Matched', value: matched, color: '#007ba7' },
-    { name: 'Missing', value: missing, color: '#ff2d95' },
+    { name: 'Missing', value: missing, color: '#e11d48' },
   ]
   return (
     <div className="w-full" role="img" aria-label={`Skills coverage: ${matched} matched and ${missing} missing out of ${total} identified skills.`}>
@@ -89,7 +89,7 @@ export function SkillsCoverage({ matched, missing }: { matched: number; missing:
             <span className="h-2 w-2 rounded-full" style={{ background: '#007ba7' }} /> Matched {matched}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ background: '#ff2d95' }} /> Missing {missing}
+            <span className="h-2 w-2 rounded-full" style={{ background: '#e11d48' }} /> Missing {missing}
           </span>
         </div>
       </div>

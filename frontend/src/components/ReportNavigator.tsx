@@ -113,13 +113,13 @@ export default function ReportNavigator({
   return (
     <div className="sticky top-16 z-20 w-full min-w-0">
       <div
-        className="w-full min-w-0 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white/90 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/90"
+        className="w-full min-w-0 overflow-x-auto rounded-2xl border border-slate-200/90 bg-white/95 p-1.5 shadow-xs backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/95"
         role="tablist"
         aria-label="Report sections"
       >
         <div className="flex min-w-max items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-1">
-            <span className="mr-2 hidden shrink-0 pl-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 sm:inline">
+            <span className="mr-2 hidden shrink-0 pl-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 sm:inline">
               Sections
             </span>
             {items.map((item, index) => {
@@ -134,7 +134,11 @@ export default function ReportNavigator({
                   aria-selected={isSelected}
                   aria-controls={`report-panel-${item.id}`}
                   tabIndex={isSelected ? 0 : -1}
-                  className="journey-tab group/tab"
+                  className={`inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-xl px-3.5 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] ${
+                    isSelected
+                      ? 'bg-slate-900 font-semibold text-white shadow-xs dark:bg-white dark:text-zinc-950'
+                      : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white'
+                  }`}
                   onClick={() => {
                     onSelect(item.id)
                     if (pinnedGuideId) setPinnedGuideId(item.id)
@@ -154,13 +158,13 @@ export default function ReportNavigator({
             onMouseEnter={() => setHoveredGuideId(activeId)}
             onMouseLeave={() => setHoveredGuideId(null)}
             onClick={() => setPinnedGuideId((current) => (current ? null : activeId))}
-            className={`mr-1 inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`mr-1 inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
               displayedGuide
-                ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
-                : 'border-slate-200/80 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
+                ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-zinc-950'
+                : 'border-slate-200/90 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-zinc-800 dark:bg-zinc-800/70 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-white'
             }`}
           >
-            <Info className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+            <Info className={`h-3.5 w-3.5 ${displayedGuide ? '' : 'text-slate-500 dark:text-zinc-400'}`} aria-hidden="true" />
             <span>How to read</span>
           </button>
         </div>
@@ -174,33 +178,33 @@ export default function ReportNavigator({
             if (hoveredGuideId) setHoveredGuideId(displayedItem.id)
           }}
           onMouseLeave={() => setHoveredGuideId(null)}
-          className="mt-2 animate-in fade-in duration-150 rounded-2xl border border-brand-200/80 bg-white/95 p-4 shadow-lg backdrop-blur-md dark:border-brand-800/70 dark:bg-slate-900/95"
+          className="mt-2 animate-in fade-in duration-150 rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-lg backdrop-blur-md dark:border-zinc-700 dark:bg-zinc-900/95"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
               <div>
-                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-sky-300">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-400">
                   <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{displayedItem.label}: What this shows</span>
                 </div>
-                <p className="mt-1.5 text-sm font-medium leading-relaxed text-slate-800 dark:text-slate-100">
+                <p className="mt-1.5 text-sm font-medium leading-relaxed text-slate-800 dark:text-zinc-100">
                   {displayedGuide.summary}
                 </p>
-                <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-slate-600 dark:text-zinc-300">
                   {displayedGuide.whatItShows.map((point, index) => (
                     <li key={index} className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500 dark:bg-sky-400" aria-hidden="true" />
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500 dark:bg-brand-400" aria-hidden="true" />
                       <span>{point}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-              <div className="border-t border-slate-200/70 pt-3 lg:border-t-0 lg:border-l lg:pl-6 lg:pt-0 dark:border-slate-800">
-                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              <div className="border-t border-slate-200/70 pt-3 lg:border-t-0 lg:border-l lg:pl-6 lg:pt-0 dark:border-zinc-800">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                   <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>How to read the format</span>
                 </div>
-                <ol className="mt-2 space-y-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                <ol className="mt-2 space-y-2 text-xs leading-relaxed text-slate-600 dark:text-zinc-300">
                   {displayedGuide.howToRead.map((step, index) => (
                     <li key={index} className="flex items-start gap-2">
                       <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
@@ -220,7 +224,7 @@ export default function ReportNavigator({
                   setHoveredGuideId(null)
                 }}
                 aria-label="Close section guide"
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

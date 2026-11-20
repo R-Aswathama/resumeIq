@@ -104,44 +104,44 @@ export default function AnalysisProgress({
       aria-label="Analysis progress"
       aria-live="polite"
       aria-atomic="true"
-      className="overflow-hidden rounded-2xl border border-brand-200 dark:border-brand-800/80 bg-white/95 dark:bg-slate-900/95 shadow-xl shadow-brand-500/5 backdrop-blur-md transition-all duration-300"
+      className="overflow-hidden rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/95 shadow-sm backdrop-blur-md transition-all duration-300"
     >
       {/* Top progress track */}
-      <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800">
+      <div className="h-1.5 w-full bg-slate-100 dark:bg-zinc-800">
         <div
           role="progressbar"
           aria-valuenow={progressPercent}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label={`Progress: ${progressPercent}%`}
-          className="h-full bg-gradient-to-r from-brand-600 via-sky-400 to-[#ff2d95] transition-all duration-500 ease-out"
+          className="h-full bg-brand-600 dark:bg-brand-500 transition-all duration-500 ease-out"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
 
       <div className="p-5 sm:p-6">
         {/* Main status header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-zinc-800 pb-4">
           <div className="flex items-center gap-3">
-            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 dark:bg-brand-950/70 border border-brand-200/80 dark:border-brand-800/80 shadow-sm">
+            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 dark:bg-zinc-800 border border-brand-200/80 dark:border-zinc-700 shadow-xs">
               <LoaderCircle className="h-5 w-5 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
             </div>
             <div>
               <h3 className="font-bold text-slate-900 dark:text-white text-base sm:text-lg flex items-center gap-2">
                 {longWait ? 'Still waiting for your report' : 'Preparing your readiness review'}
-                <span className="inline-flex items-center rounded-full bg-brand-50 dark:bg-brand-950/60 px-2 py-0.5 text-[11px] font-semibold text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
+                <span className="inline-flex items-center rounded-full bg-brand-50 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold text-brand-700 dark:text-zinc-300 border border-brand-200 dark:border-zinc-700">
                   Step {activeStep + 1} of 4
                 </span>
               </h3>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 mt-0.5">
                 {longWait
                   ? 'The request is still in progress. Keep this page open; you do not need to submit again.'
                   : 'Keep this page open. We will open your report when it is ready.'}
               </p>
             </div>
           </div>
-          <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-slate-400 dark:text-slate-500">
-            <Sparkles className="h-3.5 w-3.5 text-[#ff2d95]" aria-hidden="true" />
+          <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-slate-400 dark:text-zinc-500">
+            <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
             AI Audit in progress
           </div>
         </div>

@@ -21,11 +21,11 @@ const RING_STROKE: Record<Tone, string> = {
 }
 
 const PILL: Record<Tone, string> = {
-  emerald: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-500/30',
-  amber: 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-500/30',
-  rose: 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-200 border-rose-200 dark:border-rose-500/30',
-  brand: 'bg-brand-50 dark:bg-sky-500/15 text-brand-700 dark:text-sky-200 border-brand-200 dark:border-sky-500/30',
-  slate: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700',
+  emerald: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/25',
+  amber: 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/25',
+  rose: 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/25',
+  brand: 'bg-brand-50 dark:bg-brand-500/10 text-brand-700 dark:text-brand-300 border-brand-200 dark:border-brand-500/25',
+  slate: 'bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700',
 }
 
 export function scoreTone(value: number): Tone {
@@ -62,7 +62,7 @@ export function ScoreRing({ value, size = 132, label = 'Score' }: { value: numbe
       aria-label={`${label}: ${Math.round(pct)} out of 100`}
     >
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth={stroke} className="text-slate-200/80 dark:text-slate-800" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth={stroke} className="text-slate-200/80 dark:text-zinc-800" />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -77,7 +77,7 @@ export function ScoreRing({ value, size = 132, label = 'Score' }: { value: numbe
       </svg>
       <div className="absolute flex flex-col items-center" aria-hidden="true">
         <span className={`text-3xl font-bold tracking-tight tabular-nums ${TONE_TEXT[tone]}`}>{Math.round(pct)}</span>
-        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">/ 100</span>
+        <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">/ 100</span>
       </div>
     </div>
   )
@@ -86,10 +86,10 @@ export function ScoreRing({ value, size = 132, label = 'Score' }: { value: numbe
 export function Stat({ label, value, tone: requestedTone }: { label: string; value: number; tone?: Tone }) {
   const tone = requestedTone ?? scoreTone(value)
   return (
-    <div className="card flex min-w-0 flex-col justify-between p-4 sm:p-5 transition-colors hover:border-slate-300/80 dark:hover:border-slate-700">
+    <div className="card flex min-w-0 flex-col justify-between p-4 sm:p-5 transition-colors hover:border-slate-300/80 dark:hover:border-zinc-700">
       <div className="journey-metric-label">{label}</div>
       <div className={`mt-2 text-2xl font-bold tracking-tight tabular-nums ${TONE_TEXT[tone]}`}>{Math.round(value)}%</div>
-      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
+      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-zinc-800">
         <div
           className={`h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none ${tone === 'emerald' ? 'bg-emerald-500' : tone === 'amber' ? 'bg-amber-500' : 'bg-rose-500'}`}
           style={{ width: `${Math.min(100, Math.max(0, value))}%` }}

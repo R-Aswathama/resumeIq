@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, BarChart3, FileText, Loader2, MessageSquareText, Monitor, Moon, ShieldCheck, Sun, Trash2, UserRound } from 'lucide-react'
+import { ArrowRight, BarChart3, FileText, Loader2, MessageSquareText, Moon, ShieldCheck, Sun, Trash2, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { requestFeedback } from '../components/FeedbackWidget'
@@ -18,13 +18,12 @@ export default function AccountPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 id="appearance-settings-title" className="text-base font-bold text-slate-900 dark:text-white">Appearance</h2>
-          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">Light theme is the default. Choose how TryResumeIQ looks on this device.</p>
+          <p className="mt-0.5 text-sm text-slate-600 dark:text-zinc-400">Light mode is the default. Choose between light and dark mode on this device.</p>
         </div>
-        <div role="group" aria-label="Theme preference" className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-900">
+        <div role="group" aria-label="Theme preference" className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-zinc-800 dark:bg-zinc-900">
           {([
             { key: 'light', label: 'Light', Icon: Sun },
             { key: 'dark', label: 'Dark', Icon: Moon },
-            { key: 'system', label: 'System', Icon: Monitor },
           ] as const).map(({ key, label, Icon }) => {
             const active = theme === key
             return (
@@ -35,8 +34,8 @@ export default function AccountPage() {
                 onClick={() => setTheme(key)}
                 className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />

@@ -138,7 +138,7 @@ export default function JobGuidancePanel({
               </div>
               <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">Add a skill only when it reflects your real experience.</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {guidance.missing_skills.length === 0 ? <span className="text-sm text-slate-600 dark:text-slate-400">No clear missing skills.</span> : guidance.missing_skills.map((skill) => <span key={skill} className="rounded-md border border-[#ff2d95]/40 bg-[#ff2d95]/10 px-2.5 py-1.5 text-xs font-semibold text-[#ff2d95] dark:border-[#ff2d95]/40 dark:bg-[#ff2d95]/15 dark:text-[#ff2d95]">{skill}</span>)}
+                {guidance.missing_skills.length === 0 ? <span className="text-sm text-slate-600 dark:text-zinc-400">No clear missing skills.</span> : guidance.missing_skills.map((skill) => <span key={skill} className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-300">{skill}</span>)}
               </div>
             </section>
           </div>

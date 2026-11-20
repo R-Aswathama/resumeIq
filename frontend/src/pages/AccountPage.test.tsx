@@ -71,9 +71,13 @@ describe('AccountPage', () => {
     expect(screen.getByRole('button', { name: 'Delete account' })).toBeEnabled()
   })
 
-  it('offers sign-in to guests', () => {
+  it('offers sign-in to guests and only shows Light and Dark appearance modes', () => {
     auth.user = null
     renderPage()
+
+    expect(screen.getByRole('button', { name: 'Light' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dark' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'System' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(auth.signIn).toHaveBeenCalledWith('/account')
