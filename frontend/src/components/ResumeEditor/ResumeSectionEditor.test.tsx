@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { AnalysisResult, StructuredResume } from '../../types'
 import type { BuiltInEditorTab } from './types'
-import ResumeSectionEditor from './ResumeSectionEditor'
+import ResumeSectionEditor, { analyzeBulletLength, type HighlightTarget } from './ResumeSectionEditor'
 
 function baseDocument(): StructuredResume {
   return {
@@ -311,6 +311,113 @@ describe('ResumeSectionEditor bullet polish', () => {
     const bulletTextarea = screen.getByLabelText('Education details 1')
     expect(bulletTextarea).toHaveAttribute('placeholder', 'Relevant coursework, academic honor, or key thesis milestone...')
     expect(screen.getByText('(Academic achievements, coursework, honors, or thesis milestones)')).toBeInTheDocument()
+  })
+
+  it('collapses and expands entries individually, supports Collapse all / Expand all, and auto-expands on canvas highlight', () => {
+    function MultiEntryHarness() {
+      const [document, setDocument] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        experience: [
+          {
+            id: 'exp-1',
+            organization: 'Acme Cloud',
+            title: 'Staff Engineer',
+            start_date: '2022',
+            end_date: 'Present',
+            bullets: [{ id: 'b-1', text: 'Reduced p95 latency by 42%.' }],
+          },
+          {
+            id: 'exp-2',
+            organization: 'Northstar Labs',
+            title: 'Backend Engineer',
+            start_date: '2020',
+            end_date: '2022',
+            bullets: [{ id: 'b-2', text: 'Built real-time billing pipeline.' }],
+          },
+        ],
+      }))
+      const [highlight, setHighlight] = useState<HighlightTarget | null>(null)
+      return (
+        <>
+          <button type="button" onClick={() => setHighlight({ section: 'experience', bulletId: 'b-2', focusField: true, tone: 'edit', nonce: 1 })}>
+            Jump to Northstar bullet
+          </button>
+          <ResumeSectionEditor
+            activeTab="experience"
+            document={document}
+            onChange={setDocument}
+            highlightTarget={highlight}
+            flexible
+          />
+        </>
+      )
+    }
+
+    render(<MultiEntryHarness />)
+
+    // Summary metadata renders inside each collapsible entry header
+    expect(screen.getByText('Staff Engineer · 2022 - Present · 1 bullet')).toBeInTheDocument()
+    const toggleAll = screen.getByRole('button', { name: 'Collapse all' })
+    expect(toggleAll).toHaveAttribute('aria-expanded', 'true')
+
+    const acmeToggle = () => within(screen.getByRole('heading', { name: /Acme Cloud/ })).getByRole('button')
+    const northstarToggle = () => within(screen.getByRole('heading', { name: /Northstar Labs/ })).getByRole('button')
+
+    // Collapse all entries cleanly
+    fireEvent.click(toggleAll)
+    expect(screen.getByRole('button', { name: 'Expand all' })).toHaveAttribute('aria-expanded', 'false')
+    expect(acmeToggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(northstarToggle()).toHaveAttribute('aria-expanded', 'false')
+
+    // Jumping to a bullet from the interactive canvas auto-expands its owning entry
+    fireEvent.click(screen.getByRole('button', { name: 'Jump to Northstar bullet' }))
+    expect(northstarToggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(acmeToggle()).toHaveAttribute('aria-expanded', 'false')
+
+    // Expanding all opens every item again
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+    expect(acmeToggle()).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('analyzes bullet line length and shows quiet cues on focus or 3-line overflow', () => {
+    expect(analyzeBulletLength('')).toBeNull()
+    expect(analyzeBulletLength('Too short')).toBeNull()
+    expect(analyzeBulletLength('Cut p95 API latency by 42% using tiered Redis caching.')).toEqual({
+      lines: 0.6,
+      label: '~1 line',
+      tone: 'good',
+    })
+    const twoLine = 'Led migration of 18 core microservices from monolithic deployment to regional Kubernetes clusters, improving availability to 99.98% across three continents.'
+    expect(analyzeBulletLength(twoLine)?.tone).toBe('neutral')
+    const orphanThirdLine = `${twoLine} Saved $180k annually in compute spend.`
+    expect(analyzeBulletLength(orphanThirdLine)?.tone).toBe('warn')
+    expect(analyzeBulletLength(orphanThirdLine)?.label).toContain('trim ~')
+
+    function BulletHintHarness() {
+      const [document, setDocument] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        experience: [
+          {
+            id: 'exp-1',
+            organization: 'Acme Cloud',
+            title: 'Engineer',
+            bullets: [
+              { id: 'b-short', text: 'Cut p95 API latency by 42% using tiered Redis caching.' },
+              { id: 'b-long', text: orphanThirdLine },
+            ],
+          },
+        ],
+      }))
+      return <ResumeSectionEditor activeTab="experience" document={document} onChange={setDocument} />
+    }
+
+    render(<BulletHintHarness />)
+    // Normal bullet stays quiet until focused; overflowing bullet warns proactively
+    expect(screen.queryByTestId('bullet-length-hint-b-short')).not.toBeInTheDocument()
+    expect(screen.getByTestId('bullet-length-hint-b-long')).toHaveTextContent('trim ~')
+
+    fireEvent.focus(screen.getByLabelText('Experience bullets 1'))
+    expect(screen.getByTestId('bullet-length-hint-b-short')).toHaveTextContent('~1 line')
   })
 })
 

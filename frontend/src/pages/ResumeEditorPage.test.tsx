@@ -821,10 +821,12 @@ describe('ResumeEditorPage', () => {
     renderPage()
 
     expect(await screen.findByText('Step 1 of 8')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Writing tip' }))
     expect(screen.getByText(/details a recruiter can use to identify and contact you/i)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next: Education' }))
 
     expect(screen.getByText('Step 2 of 8')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Writing tip' }))
     expect(screen.getByText(/education is often the strongest starting section/i)).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Contact' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next: Experience' })).toBeInTheDocument()
@@ -1837,6 +1839,47 @@ describe('ResumeEditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo design change from rail' }))
     expect(canvas).toHaveAttribute('data-accent-color', 'black')
     expect(canvas).toHaveAttribute('data-font-size-pt', '9.5')
+  })
+
+  it('provides a compact Writing tip toggle, resizable split-pane divider, and streamlined top bar', async () => {
+    localStorage.removeItem('resumeEditor_splitRatio')
+    const resume = flexibleDocument()
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-ui-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    }))
+
+    renderPage('/resume/resume-ui-1')
+    await screen.findByLabelText('Full name')
+
+    // #1 Compact Writing tip starts collapsed and toggles open on click, then closes on tab switch
+    const tipButton = screen.getByRole('button', { name: 'Writing tip' })
+    expect(tipButton).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('note', { name: 'Section writing tip' })).not.toBeInTheDocument()
+    fireEvent.click(tipButton)
+    expect(tipButton).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('note', { name: 'Section writing tip' })).toHaveTextContent(/Add the details a recruiter/)
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Experience' }))
+    expect(screen.getByRole('button', { name: 'Writing tip' })).toHaveAttribute('aria-expanded', 'false')
+
+    // #3 Resizable split-pane divider adjusts width via keyboard and resets on double-click
+    const splitter = screen.getByTestId('editor-split-handle')
+    expect(splitter).toHaveAttribute('aria-valuenow', '45')
+    fireEvent.keyDown(splitter, { key: 'ArrowRight' })
+    expect(splitter).toHaveAttribute('aria-valuenow', '47')
+    fireEvent.keyDown(splitter, { key: 'Home' })
+    expect(splitter).toHaveAttribute('aria-valuenow', '32')
+    fireEvent.doubleClick(splitter)
+    expect(splitter).toHaveAttribute('aria-valuenow', '45')
+
+    // #5 Clean header keeps accessible Back link and Resume tools group without noisy uppercase eyebrow
+    expect(screen.getByRole('link', { name: 'Back to my resumes' })).toHaveAttribute('href', '/resume-editor')
+    expect(screen.queryByText('Resume tools')).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Resume tools' })).toBeInTheDocument()
   })
 
   it('lets a legacy report owner upload the source once and enter the editor', async () => {

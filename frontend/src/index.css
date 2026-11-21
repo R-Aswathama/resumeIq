@@ -359,6 +359,9 @@ body {
     @apply grid min-w-0 gap-5;
     grid-template-columns: minmax(0, 1fr);
   }
+  .editor-split-handle {
+    display: none;
+  }
   .editor-preview-pane,
   .editor-edit-pane {
     @apply min-w-0;
@@ -379,11 +382,22 @@ body {
       display: none;
     }
     .editor-layout {
-      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      grid-template-columns: minmax(0, var(--editor-preview-fr, 0.45fr)) 10px minmax(0, var(--editor-edit-fr, 0.55fr));
+      gap: 0.25rem;
       align-items: stretch;
       height: 100%;
       min-height: 0;
       flex: 1 1 0%;
+    }
+    .editor-split-handle {
+      display: flex;
+    }
+    .editor-layout[data-resizing='true'] {
+      user-select: none;
+      cursor: col-resize;
+    }
+    .editor-layout[data-resizing='true'] .editor-preview-pane {
+      pointer-events: none;
     }
     .editor-preview-pane[data-active] {
       display: flex;

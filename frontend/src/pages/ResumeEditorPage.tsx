@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Plus, RefreshCw, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, HelpCircle, LoaderCircle, Lock, Pencil, Plus, RefreshCw, Sparkles, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -126,6 +126,26 @@ const CUSTOM_SECTION_GUIDANCE = {
   example: 'Use the section heading field to customize how this category appears in the PDF, or hide the heading if desired.',
 }
 
+const DEFAULT_SPLIT_RATIO = 0.45
+const MIN_SPLIT_RATIO = 0.32
+const MAX_SPLIT_RATIO = 0.68
+const SPLIT_RATIO_STORAGE_KEY = 'resumeEditor_splitRatio'
+
+function clampSplitRatio(ratio: number): number {
+  return Number(Math.min(MAX_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, ratio)).toFixed(3))
+}
+
+function readStoredSplitRatio(): number {
+  try {
+    const raw = localStorage.getItem(SPLIT_RATIO_STORAGE_KEY)
+    if (raw) {
+      const parsed = Number(raw)
+      if (Number.isFinite(parsed)) return clampSplitRatio(parsed)
+    }
+  } catch {}
+  return DEFAULT_SPLIT_RATIO
+}
+
 export default function ResumeEditorPage() {
   const { id } = useParams<{ id: string }>()
   const standalone = useMatch('/resume/:id') !== null
@@ -162,6 +182,16 @@ export default function ResumeEditorPage() {
   const [focusTarget, setFocusTarget] = useState<'edit' | 'preview' | null>(null)
   const editPanelRef = useRef<HTMLDivElement>(null)
   const previewPaneRef = useRef<HTMLDivElement>(null)
+  const splitContainerRef = useRef<HTMLDivElement>(null)
+  const splitDragRef = useRef<{ pointerId: number } | null>(null)
+  const sectionTipId = useId()
+  const [sectionTipOpen, setSectionTipOpen] = useState(false)
+  const [splitRatio, setSplitRatio] = useState<number>(readStoredSplitRatio)
+  const [resizingSplit, setResizingSplit] = useState(false)
+
+  useEffect(() => {
+    setSectionTipOpen(false)
+  }, [activeTab])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -1194,6 +1224,60 @@ export default function ResumeEditorPage() {
     }
   }
 
+  function updateSplitRatio(next: number) {
+    const clamped = clampSplitRatio(next)
+    setSplitRatio(clamped)
+    try {
+      localStorage.setItem(SPLIT_RATIO_STORAGE_KEY, String(clamped))
+    } catch {}
+  }
+
+  function handleSplitPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    splitDragRef.current = { pointerId: event.pointerId }
+    setResizingSplit(true)
+  }
+
+  function handleSplitPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!splitDragRef.current || splitDragRef.current.pointerId !== event.pointerId) return
+    const container = splitContainerRef.current
+    if (!container) return
+    const rect = container.getBoundingClientRect()
+    if (rect.width <= 0) return
+    const nextRatio = (event.clientX - rect.left) / rect.width
+    updateSplitRatio(nextRatio)
+  }
+
+  function handleSplitPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!splitDragRef.current || splitDragRef.current.pointerId !== event.pointerId) return
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    splitDragRef.current = null
+    setResizingSplit(false)
+  }
+
+  function handleSplitKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      updateSplitRatio(splitRatio - 0.02)
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      updateSplitRatio(splitRatio + 0.02)
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      updateSplitRatio(MIN_SPLIT_RATIO)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      updateSplitRatio(MAX_SPLIT_RATIO)
+    } else if (event.key === 'Enter' || event.key === '0') {
+      event.preventDefault()
+      updateSplitRatio(DEFAULT_SPLIT_RATIO)
+    }
+  }
+
   function reviewPreview() {
     setMobileView('preview')
     setFocusTarget('preview')
@@ -1386,11 +1470,16 @@ export default function ResumeEditorPage() {
 
   return (
     <div className="editor-workspace flex-1 min-h-0 flex flex-col h-full gap-3 sm:gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border-theme pb-2.5 shrink-0">
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="journey-btn-quiet -ml-2">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            {guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
+      <header className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-border-theme pb-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <Link
+            to={guestMode || standalone ? '/resume-editor' : `/report/${id}`}
+            aria-label={guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
+            title={guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 -ml-1.5 text-xs font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Back</span>
           </Link>
           <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
           {inlineRenaming ? (
@@ -1416,7 +1505,7 @@ export default function ResumeEditorPage() {
             </form>
           ) : (
             <div className="flex items-center gap-1.5 min-w-0">
-              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+              <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate max-w-[16rem] sm:max-w-[20rem]">
                 {resumeDisplayName || (draft.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')}
               </h1>
               <button
@@ -1425,7 +1514,7 @@ export default function ResumeEditorPage() {
                   setInlineNameDraft(resumeDisplayName || (draft.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'))
                   setInlineRenaming(true)
                 }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-surface-hover hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
                 title="Rename resume"
                 aria-label="Rename resume"
               >
@@ -1433,8 +1522,28 @@ export default function ResumeEditorPage() {
               </button>
             </div>
           )}
-          <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'}`}>
-            {saveMessage}
+          <p
+            role="status"
+            aria-label="Resume save status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="inline-flex items-center gap-1.5 px-1.5 text-xs font-medium text-content-muted"
+          >
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                saveStatus === 'error'
+                  ? 'bg-rose-500'
+                  : saveStatus === 'saving'
+                    ? 'bg-brand-500 animate-pulse'
+                    : !dirty && !guestMode
+                      ? 'bg-emerald-500'
+                      : 'bg-amber-500'
+              }`}
+            />
+            <span className={saveStatus === 'error' ? 'text-rose-700 dark:text-rose-300' : ''}>
+              {saveMessage}
+            </span>
           </p>
           {guidance && (() => {
             const baseAtsScore = guidance.ats_score ?? guidance.overall_match
@@ -1465,13 +1574,12 @@ export default function ResumeEditorPage() {
           })()}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mr-0.5 hidden xl:inline">Resume tools</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))}
-              className="journey-btn-quiet no-underline inline-flex items-center gap-1.5 font-medium"
+              className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline inline-flex items-center gap-1.5 font-medium"
             >
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
               <Target className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
@@ -1491,10 +1599,10 @@ export default function ResumeEditorPage() {
                 type="button"
                 onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))}
                 title="View your saved cover letter"
-                className="journey-btn-quiet no-underline inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium"
+                className="journey-btn-quiet !min-h-8 !py-1 !px-2 text-xs no-underline inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium"
               >
                 {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Saved cover letter</span>
               </button>
             )}
@@ -1502,12 +1610,12 @@ export default function ResumeEditorPage() {
 
           <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
 
-          <div role="group" aria-label="Save and download" className="flex items-center gap-2">
+          <div role="group" aria-label="Save and download" className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={handleOpenSaveModal}
               disabled={!dirty || saveStatus === 'saving'}
-              className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm font-medium"
+              className="journey-btn-secondary !min-h-8 !py-1 !px-2.5 text-xs font-medium"
             >
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
             </button>
@@ -1516,11 +1624,11 @@ export default function ResumeEditorPage() {
               onClick={() => void download()}
               disabled={downloading}
               aria-busy={downloading}
-              className="journey-btn-primary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm font-semibold shadow-sm shadow-brand-500/20"
+              className="journey-btn-primary !min-h-8 !py-1 !px-3 text-xs font-semibold shadow-sm shadow-brand-500/20"
             >
               {downloading ? (
                 <>
-                  <LoaderCircle className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   Downloading...
                 </>
               ) : (
@@ -1853,7 +1961,16 @@ export default function ResumeEditorPage() {
         ))}
       </div>
 
-      <div data-testid="resume-editor-columns" className="editor-layout flex-1 min-h-0">
+      <div
+        ref={splitContainerRef}
+        data-testid="resume-editor-columns"
+        data-resizing={resizingSplit ? 'true' : undefined}
+        className="editor-layout flex-1 min-h-0"
+        style={{
+          ['--editor-preview-fr' as string]: `${splitRatio}fr`,
+          ['--editor-edit-fr' as string]: `${Number((1 - splitRatio).toFixed(3))}fr`,
+        } as CSSProperties}
+      >
         <div id="resume-preview-pane" ref={previewPaneRef} role="group" aria-label="PDF preview pane" tabIndex={-1} data-testid="resume-preview-pane" data-active={mobileView === 'preview'} className="editor-preview-pane journey-focus-target scroll-mt-24 rounded-2xl">
           <ResumePreview
             url={previewUrl}
@@ -1879,6 +1996,34 @@ export default function ResumeEditorPage() {
                   }
                 : undefined
             }
+          />
+        </div>
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize preview and editor panes"
+          aria-valuemin={Math.round(MIN_SPLIT_RATIO * 100)}
+          aria-valuemax={Math.round(MAX_SPLIT_RATIO * 100)}
+          aria-valuenow={Math.round(splitRatio * 100)}
+          tabIndex={0}
+          title="Drag to resize panes · Double-click to reset"
+          data-testid="editor-split-handle"
+          data-dragging={resizingSplit ? 'true' : undefined}
+          onPointerDown={handleSplitPointerDown}
+          onPointerMove={handleSplitPointerMove}
+          onPointerUp={handleSplitPointerUp}
+          onPointerCancel={handleSplitPointerUp}
+          onDoubleClick={() => updateSplitRatio(DEFAULT_SPLIT_RATIO)}
+          onKeyDown={handleSplitKeyDown}
+          className="editor-split-handle group relative items-center justify-center cursor-col-resize select-none touch-none focus-visible:outline-none"
+        >
+          <span
+            aria-hidden="true"
+            className={`h-12 w-1 rounded-full transition-colors ${
+              resizingSplit
+                ? 'bg-brand-600 dark:bg-sky-400'
+                : 'bg-slate-300/90 group-hover:bg-brand-500 group-focus-visible:bg-brand-600 dark:bg-zinc-700 dark:group-hover:bg-sky-400'
+            }`}
           />
         </div>
         <fieldset id="resume-edit-pane" data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
@@ -1955,13 +2100,37 @@ export default function ResumeEditorPage() {
               </div>
             </div>
           </div>
-          <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid min-w-0 scroll-mt-24 gap-6">
-            <div className="border-b border-border-theme pb-5">
-              <p className="journey-copy">{activeGuidance.description}</p>
-              <details className="mt-3 text-sm">
-                <summary className="journey-btn-quiet -ml-2 cursor-pointer">What should I include?</summary>
-                <p className="journey-copy mt-2">{activeGuidance.example}</p>
-              </details>
+          <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid min-w-0 scroll-mt-24 gap-4">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  aria-expanded={sectionTipOpen}
+                  aria-controls={sectionTipId}
+                  onClick={() => setSectionTipOpen((current) => !current)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                    sectionTipOpen
+                      ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-sky-500/40 dark:bg-sky-950/50 dark:text-sky-300'
+                      : 'border-border-theme bg-surface-subtle text-content-muted hover:text-content-primary'
+                  }`}
+                >
+                  <HelpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Writing tip</span>
+                </button>
+              </div>
+              {sectionTipOpen && (
+                <div
+                  id={sectionTipId}
+                  role="note"
+                  aria-label="Section writing tip"
+                  className="rounded-xl border border-border-theme bg-surface-subtle/80 p-3.5 text-xs leading-5 text-content-secondary space-y-1.5"
+                >
+                  <p>{activeGuidance.description}</p>
+                  <p className="text-content-muted">
+                    <strong className="font-semibold text-content-primary">Example:</strong> {activeGuidance.example}
+                  </p>
+                </div>
+              )}
             </div>
             {activeTab === 'sections' ? (
               <FlexibleSectionsEditor
