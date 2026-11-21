@@ -2180,7 +2180,7 @@ export default function ResumeEditorPage() {
               </div>
             </div>
           </div>
-          <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid min-w-0 scroll-mt-24 gap-4">
+          <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid grid-cols-1 min-w-0 scroll-mt-24 gap-4">
             {sectionTipOpen && (
               <div
                 id={sectionTipId}

@@ -488,7 +488,7 @@ export default function ResumeSectionEditor({
 
   const sectionGuidance = getResumeSectionGuidance(guidance, document, activeTab, review)
   const suggestionPanel = sectionGuidance.count > 0 ? (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 min-w-0 gap-3">
       <SuggestionQualityNotice quality={guidance?.suggestion_quality} />
       <SectionSuggestions
         {...sectionGuidance}
@@ -523,16 +523,16 @@ export default function ResumeSectionEditor({
       onChange(next)
     }
     return (
-      <div className="grid gap-4" data-section="contact">
+      <div className="grid grid-cols-1 min-w-0 gap-4" data-section="contact">
         <h2 className="journey-heading">Contact</h2>
         {suggestionPanel}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Full name" value={document.contact?.full_name ?? ''} onChange={(value) => updateContact('full_name', value)} />
           <Field label="Professional email" type="email" placeholder="name@example.com" value={text(document.contact?.email)} onChange={(value) => updateContact('email', value)} />
           <Field label="Phone" placeholder="+1 555 010 1234" value={text(document.contact?.phone)} onChange={(value) => updateContact('phone', value)} />
           <Field label="City or region" placeholder="Austin, TX" value={text(document.contact?.location)} onChange={(value) => updateContact('location', value)} />
         </div>
-        <div className="grid gap-2.5">
+        <div className="grid grid-cols-1 min-w-0 gap-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <h3 className="text-sm font-semibold text-content-primary">Links</h3>
@@ -583,7 +583,7 @@ export default function ResumeSectionEditor({
     const summaryText = text(document.summary)
     const summaryHint = analyzeSummaryLength(summaryText)
     return (
-      <div className="grid gap-3.5" data-section="summary">
+      <div className="grid grid-cols-1 min-w-0 gap-3.5" data-section="summary">
         {suggestionPanel}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="journey-heading">{sectionTitle('summary', 'Summary')}</h2>
@@ -597,7 +597,7 @@ export default function ResumeSectionEditor({
             />
           )}
         </div>
-        <label className="grid gap-1.5">
+        <label className="grid grid-cols-1 min-w-0 gap-1.5">
           <span className="journey-label !mb-0 !text-xs">Professional summary</span>
           <textarea
             data-section="summary"
@@ -633,7 +633,7 @@ export default function ResumeSectionEditor({
     const experienceIds = experiences.map((e) => e.id)
     const allExperienceExpanded = experienceIds.every((entryId) => isEntryExpanded(entryId))
     return (
-      <div className="grid gap-3.5">
+      <div className="grid grid-cols-1 min-w-0 gap-3.5">
         {suggestionPanel}
         <Entries
           title={sectionTitle('experience', 'Experience')}
@@ -695,7 +695,7 @@ export default function ResumeSectionEditor({
                   onChange(next)
                 }}
               >
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {(['organization', 'title', 'location', 'start_date', 'end_date'] as const).map((field) => (
                     field === 'title' ? (
                       <RoleTitleField
@@ -736,7 +736,7 @@ export default function ResumeSectionEditor({
     const educationIds = educations.map((e) => e.id)
     const allEducationExpanded = educationIds.every((entryId) => isEntryExpanded(entryId))
     return (
-      <div className="grid gap-3.5">
+      <div className="grid grid-cols-1 min-w-0 gap-3.5">
         {suggestionPanel}
         <Entries
           title={sectionTitle('education', 'Education')}
@@ -798,7 +798,7 @@ export default function ResumeSectionEditor({
                   onChange(next)
                 }}
               >
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {(['institution', 'credential', 'location', 'start_date', 'end_date'] as const).map((field) => (
                     <Field key={field} label={label(field)} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
                       const next = copy(document)
@@ -842,7 +842,7 @@ export default function ResumeSectionEditor({
     const projectIds = projects.map((p) => p.id)
     const allProjectsExpanded = projectIds.every((entryId) => isEntryExpanded(entryId))
     return (
-      <div className="grid gap-3.5">
+      <div className="grid grid-cols-1 min-w-0 gap-3.5">
         {suggestionPanel}
         <Entries
           title={sectionTitle('projects', 'Projects')}
@@ -910,7 +910,7 @@ export default function ResumeSectionEditor({
                   const next = copy(document); next.projects[index].name = value; onChange(next)
                 }} />
                 {flexible && (
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {(['subtitle', 'location', 'start_date', 'end_date'] as const).map((field) => (
                       <Field key={field} label={`${label(field)} (optional)`} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
                         const next = copy(document); next.projects[index][field] = value || null; onChange(next)
@@ -918,7 +918,7 @@ export default function ResumeSectionEditor({
                     ))}
                   </div>
                 )}
-                <label>
+                <label className="block min-w-0">
                   <span className="journey-label">Summary</span>
                   <textarea className="journey-input min-h-24 resize-y" value={text(entry.summary)} placeholder="What the project does and why you built it" onChange={(event) => {
                     const next = copy(document); next.projects[index].summary = event.target.value || null; onChange(next)
@@ -927,7 +927,7 @@ export default function ResumeSectionEditor({
                 <CommaListField label="Technologies (comma separated)" placeholder="React, Python, PostgreSQL" values={entry.technologies} onChange={(values) => {
                   const next = copy(document); next.projects[index].technologies = values; onChange(next)
                 }} />
-                <div className="grid gap-2">
+                <div className="grid grid-cols-1 min-w-0 gap-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-sm font-medium text-content-secondary">Project links</span>
@@ -992,7 +992,7 @@ export default function ResumeSectionEditor({
     const achievementIds = achievements.map((a) => a.id)
     const allAchievementsExpanded = achievementIds.every((entryId) => isEntryExpanded(entryId))
     return (
-      <div className="grid gap-3.5" data-section="achievements">
+      <div className="grid grid-cols-1 min-w-0 gap-3.5" data-section="achievements">
         {suggestionPanel}
         <Entries
           title={sectionTitle('achievements', 'Achievements')}
@@ -1039,7 +1039,7 @@ export default function ResumeSectionEditor({
   const skillGroupIds = skillGroups.map((g) => g.id)
   const allSkillsExpanded = skillGroupIds.every((entryId) => isEntryExpanded(entryId))
   return (
-    <div className="grid gap-3.5" data-section="skills">
+    <div className="grid grid-cols-1 min-w-0 gap-3.5" data-section="skills">
       {suggestionPanel}
       <Entries
         title={sectionTitle('skills', 'Skills')}
@@ -1368,7 +1368,7 @@ function Field({
 
   if (!isEndDate) {
     return (
-      <label>
+      <label className="block min-w-0">
         <span className="journey-label !mb-1 !text-xs">{fieldLabel}</span>
         <input
           type={type}
@@ -1382,7 +1382,7 @@ function Field({
   }
 
   return (
-    <div>
+    <div className="min-w-0">
       <div className="mb-1 flex items-center justify-between gap-2">
         <label htmlFor={inputId} className="journey-label !mb-0 !text-xs">
           {fieldLabel}
@@ -1444,7 +1444,7 @@ function CommaListField({
   }
 
   const control = (
-    <div className="grid min-w-0 gap-1.5">
+    <div className="grid grid-cols-1 min-w-0 gap-1.5">
       <input
         type="text"
         aria-label={fieldLabel ? undefined : ariaLabel}
@@ -1482,7 +1482,7 @@ function CommaListField({
   )
 
   if (!fieldLabel) return control
-  return <label><span className="journey-label !mb-1 !text-xs">{fieldLabel}</span>{control}</label>
+  return <label className="block min-w-0"><span className="journey-label !mb-1 !text-xs">{fieldLabel}</span>{control}</label>
 }
 
 function AchievementsList({
@@ -1517,7 +1517,7 @@ function AchievementsList({
   }
 
   return (
-    <div className="grid min-w-0 gap-2.5">
+    <div className="grid grid-cols-1 min-w-0 gap-2.5">
       {list.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-content-muted">
@@ -1683,7 +1683,7 @@ function Entries({
   children: React.ReactNode
 }) {
   return (
-    <div className="grid min-w-0 gap-3">
+    <div className="grid grid-cols-1 min-w-0 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <h2 className="journey-heading">{title}</h2>
@@ -1771,9 +1771,9 @@ function Entry({
   return (
     <section
       data-entry-id={entryId}
-      className="grid min-w-0 rounded-xl border border-border-theme bg-surface-subtle transition-shadow duration-200"
+      className="grid grid-cols-1 min-w-0 rounded-xl border border-border-theme bg-surface-subtle transition-shadow duration-200"
     >
-      <div className={`flex items-center justify-between gap-2 px-3.5 ${expanded ? 'pt-3 pb-2' : 'py-2.5'}`}>
+      <div className={`flex min-w-0 items-center justify-between gap-2 px-3.5 ${expanded ? 'pt-3 pb-2' : 'py-2.5'}`}>
         <h3 className="min-w-0 flex-1">
           {onToggleExpand ? (
             <button
@@ -1829,7 +1829,7 @@ function Entry({
         hidden={expanded ? undefined : ('until-found' as unknown as boolean)}
         className={
           expanded
-            ? 'grid min-w-0 gap-4 border-t border-border-theme/70 px-4 pb-4 pt-3.5'
+            ? 'grid grid-cols-1 min-w-0 gap-4 border-t border-border-theme/70 px-4 pb-4 pt-3.5'
             : 'hidden'
         }
       >
@@ -1879,7 +1879,7 @@ function BulletEditor({
   }
 
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className="grid grid-cols-1 min-w-0 gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium text-content-secondary">{bulletLabel}</span>
@@ -2001,7 +2001,7 @@ function BulletEditor({
 }
 
 function LinkEditor({ label: linkLabel, links, onChange }: { label: string; links: Array<{ id: string; label: string; url: string }>; onChange: (links: Array<{ id: string; label: string; url: string }>) => void }) {
-  return <div className="grid min-w-0 gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-content-secondary">{linkLabel}</span><button type="button" className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...links, { id: id('education-link'), label: '', url: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button></div>{links.map((link, index) => <div key={link.id} className="grid min-w-0 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_auto]"><input aria-label={`${linkLabel} ${index + 1} label`} className={fieldClass} value={link.label} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, label: event.target.value } : item))} /><input aria-label={`${linkLabel} ${index + 1} URL`} type="url" className={fieldClass} value={link.url} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, url: event.target.value } : item))} /><RemoveButton compact label={`Remove ${linkLabel} ${index + 1}`} onClick={() => onChange(links.filter((item) => item.id !== link.id))} /></div>)}</div>
+  return <div className="grid grid-cols-1 min-w-0 gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-content-secondary">{linkLabel}</span><button type="button" className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...links, { id: id('education-link'), label: '', url: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button></div>{links.map((link, index) => <div key={link.id} className="grid min-w-0 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_auto]"><input aria-label={`${linkLabel} ${index + 1} label`} className={fieldClass} value={link.label} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, label: event.target.value } : item))} /><input aria-label={`${linkLabel} ${index + 1} URL`} type="url" className={fieldClass} value={link.url} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, url: event.target.value } : item))} /><RemoveButton compact label={`Remove ${linkLabel} ${index + 1}`} onClick={() => onChange(links.filter((item) => item.id !== link.id))} /></div>)}</div>
 }
 
 function IconButton({ label, disabled = false, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {

@@ -673,5 +673,32 @@ describe('ResumeSectionEditor bullet polish', () => {
     expect(screen.getByLabelText('Skill category')).toHaveValue('Cloud & DevOps')
     expect(screen.queryByTestId('skill-category-presets-1')).not.toBeInTheDocument()
   })
+
+  it('constrains project entry cards to grid-cols-1 with min-w-0 so long project titles cannot overflow the card', () => {
+    const doc: StructuredResume = {
+      ...baseDocument(),
+      projects: [
+        {
+          id: 'proj-long',
+          name: 'System Design Simulator: Distributed Systems Architecture Builder & Latency Simulator',
+          summary: null,
+          links: [],
+          technologies: ['TypeScript', 'React 18', 'Zustand'],
+          bullets: [],
+        },
+      ],
+    }
+
+    const { container } = render(
+      <ResumeSectionEditor activeTab="projects" document={doc} onChange={() => {}} flexible />,
+    )
+
+    const card = container.querySelector('[data-entry-id="proj-long"]')
+    expect(card).toHaveClass('grid', 'grid-cols-1', 'min-w-0')
+    const headerRow = card?.firstElementChild
+    expect(headerRow).toHaveClass('flex', 'min-w-0')
+    const body = card?.children[1]
+    expect(body).toHaveClass('grid', 'grid-cols-1', 'min-w-0')
+  })
 })
 

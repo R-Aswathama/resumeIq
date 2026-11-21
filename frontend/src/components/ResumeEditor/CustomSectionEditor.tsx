@@ -161,7 +161,7 @@ export default function CustomSectionEditor({
   )
 
   return (
-    <div className="grid gap-3.5" data-section={sectionId} data-testid={`custom-section-editor-${sectionId}`}>
+    <div className="grid grid-cols-1 min-w-0 gap-3.5" data-section={sectionId} data-testid={`custom-section-editor-${sectionId}`}>
       <CustomEntries
         entries={customSection.entries}
         sectionTitle={layoutItem.title || 'Custom'}
@@ -267,7 +267,7 @@ export function CustomEntries({
   }
 
   return (
-    <div className="grid min-w-0 gap-3">
+    <div className="grid grid-cols-1 min-w-0 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <h2 className="journey-heading">{entryLabel}</h2>
@@ -398,9 +398,9 @@ function CustomEntryCard({
   return (
     <section
       data-entry-id={entry.id}
-      className="grid min-w-0 rounded-xl border border-border-theme bg-surface-subtle transition-shadow duration-200"
+      className="grid grid-cols-1 min-w-0 rounded-xl border border-border-theme bg-surface-subtle transition-shadow duration-200"
     >
-      <div className={`flex items-center justify-between gap-2 px-3.5 ${expanded ? 'pt-3 pb-2' : 'py-2.5'}`}>
+      <div className={`flex min-w-0 items-center justify-between gap-2 px-3.5 ${expanded ? 'pt-3 pb-2' : 'py-2.5'}`}>
         <h3 className="min-w-0 flex-1">
           <button
             type="button"
@@ -449,11 +449,11 @@ function CustomEntryCard({
         hidden={expanded ? undefined : ('until-found' as unknown as boolean)}
         className={
           expanded
-            ? 'grid min-w-0 gap-3.5 border-t border-border-theme/70 px-4 pb-4 pt-3.5'
+            ? 'grid grid-cols-1 min-w-0 gap-3.5 border-t border-border-theme/70 px-4 pb-4 pt-3.5'
             : 'hidden'
         }
       >
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={`${entryLabel} entry ${index + 1} heading`} value={text(entry.heading)} onChange={(value) => onUpdate({ heading: value })} />
           <Field label={`${entryLabel} entry ${index + 1} subheading`} value={text(entry.subheading)} onChange={(value) => onUpdate({ subheading: value })} />
           <Field label={`${entryLabel} entry ${index + 1} location`} value={text(entry.location)} onChange={(value) => onUpdate({ location: value })} />
@@ -477,7 +477,7 @@ function CustomEntryCard({
 
 function CustomLinks({ links, onChange, label }: { links: StructuredResumeLink[]; onChange: (links: StructuredResumeLink[]) => void; label: string }) {
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-1 min-w-0 gap-2">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-content-secondary">Links</span>
         <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...(links ?? []), { id: id('custom-link'), label: '', url: '' }])}>
@@ -521,7 +521,7 @@ function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResume
   }
 
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-1 min-w-0 gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium text-content-secondary">Bullets</span>
@@ -649,7 +649,7 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
 
   if (!isEndDate) {
     return (
-      <label>
+      <label className="block min-w-0">
         <span className="journey-label !mb-1 !text-xs">{label}</span>
         <input className={fieldClass} value={value} onChange={(event) => onChange(event.target.value)} />
       </label>
@@ -657,7 +657,7 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
   }
 
   return (
-    <div>
+    <div className="min-w-0">
       <div className="mb-1 flex items-center justify-between gap-2">
         <label htmlFor={inputId} className="journey-label !mb-0 !text-xs">
           {label}
