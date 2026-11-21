@@ -589,6 +589,43 @@ body {
   -moz-appearance: textfield;
 }
 
+/* Slim Design Icon Rail & Flyout Popover */
+@keyframes design-rail-flyout-in {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .design-rail-flyout {
+    animation: design-rail-flyout-in 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@media (pointer: coarse) {
+  .design-rail-btn {
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .design-rail-btn[aria-expanded='true'] {
+    background-color: Highlight;
+    color: HighlightText;
+    outline: 1px solid ButtonText;
+  }
+
+  .design-rail-flyout {
+    border: 1px solid ButtonText;
+  }
+}
+
 /* Phase 2: Direct on-canvas block focus/hover outlines and floating action toolbars */
 .canvas-interactive-block {
   position: relative;

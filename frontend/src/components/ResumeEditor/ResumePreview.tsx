@@ -4,6 +4,7 @@ import type { ResumePresentation, StructuredResume } from '../../types'
 import type { CanvasAiHighlights } from './canvasAiHighlights'
 import type { InteractiveCanvasActions } from './CanvasFloatingToolbar'
 import InteractiveResumeCanvas from './InteractiveResumeCanvas'
+import ResumeDesignRail, { type ResumeDesignRailProps } from './ResumeDesignRail'
 
 export type ResumePreviewMode = 'interactive' | 'pdf'
 
@@ -19,6 +20,7 @@ interface ResumePreviewProps {
   initialMode?: ResumePreviewMode
   canvasActions?: InteractiveCanvasActions
   aiHighlights?: CanvasAiHighlights | null
+  designRail?: ResumeDesignRailProps
 }
 
 export default function ResumePreview({
@@ -33,6 +35,7 @@ export default function ResumePreview({
   initialMode = 'interactive',
   canvasActions,
   aiHighlights,
+  designRail,
 }: ResumePreviewProps) {
   const hasInteractiveCanvas = Boolean(document)
   const [selectedMode, setSelectedMode] = useState<ResumePreviewMode>(initialMode)
@@ -135,33 +138,36 @@ export default function ResumePreview({
           <button type="button" onClick={onRetry} className="journey-btn-secondary mt-2">Retry preview</button>
         </div>
       )}
-      {activeMode === 'interactive' && document ? (
-        <div className="bg-slate-100 dark:bg-slate-950 px-3 pb-5 pt-8 sm:px-5 sm:pt-9 transition-colors flex-1 min-h-0 overflow-y-auto overscroll-contain">
-          <InteractiveResumeCanvas
-            document={document}
-            presentation={presentation}
-            actions={canvasActions}
-            aiHighlights={aiHighlights}
-            showAiHighlights={showAiHighlights}
-          />
-        </div>
-      ) : url ? (
-        <div className="bg-slate-100 dark:bg-slate-950 p-3 sm:p-4 transition-colors flex-1 min-h-0 flex flex-col">
-          <iframe
-            title="Resume PDF preview"
-            src={`${url}#toolbar=0&navpanes=0`}
-            className="w-full flex-1 min-h-0 border border-slate-300 dark:border-slate-800 bg-white shadow-sm"
-          />
-        </div>
-      ) : (
-        <div className="journey-copy grid flex-1 min-h-[26rem] place-items-center bg-slate-50 dark:bg-slate-950 px-6 text-center">
-          {status === 'error'
-            ? 'The preview is unavailable. Your edits are still in the editor.'
-            : status === 'idle'
-              ? 'Enter your full name to generate a preview.'
-              : 'Preparing your exact PDF preview...'}
-        </div>
-      )}
+      <div className="relative flex flex-1 min-h-0 flex-col sm:flex-row">
+        {activeMode === 'interactive' && document ? (
+          <div className="bg-slate-100 dark:bg-slate-950 px-3 pb-5 pt-8 sm:px-5 sm:pt-9 transition-colors flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain">
+            <InteractiveResumeCanvas
+              document={document}
+              presentation={presentation}
+              actions={canvasActions}
+              aiHighlights={aiHighlights}
+              showAiHighlights={showAiHighlights}
+            />
+          </div>
+        ) : url ? (
+          <div className="bg-slate-100 dark:bg-slate-950 p-3 sm:p-4 transition-colors flex-1 min-w-0 min-h-0 flex flex-col">
+            <iframe
+              title="Resume PDF preview"
+              src={`${url}#toolbar=0&navpanes=0`}
+              className="w-full flex-1 min-h-0 border border-slate-300 dark:border-slate-800 bg-white shadow-sm"
+            />
+          </div>
+        ) : (
+          <div className="journey-copy grid flex-1 min-w-0 min-h-[26rem] place-items-center bg-slate-50 dark:bg-slate-950 px-6 text-center">
+            {status === 'error'
+              ? 'The preview is unavailable. Your edits are still in the editor.'
+              : status === 'idle'
+                ? 'Enter your full name to generate a preview.'
+                : 'Preparing your exact PDF preview...'}
+          </div>
+        )}
+        {designRail && <ResumeDesignRail {...designRail} />}
+      </div>
       {activeMode === 'interactive' ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-xs text-slate-500 dark:text-slate-400 shrink-0">
           <span>

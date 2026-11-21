@@ -1272,13 +1272,13 @@ describe('ResumeEditorPage', () => {
       await openDesign()
       expect(screen.getByTestId('resume-preview-pane')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
-      fireEvent.click(screen.getByRole('button', { name: /Edit content/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
       fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Keep my new name' } })
-      fireEvent.click(screen.getByRole('button', { name: /Customize design/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
       fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
 
       expect(screen.getByRole('button', { name: 'Classic layout preset' })).toHaveAttribute('aria-pressed', 'true')
-      fireEvent.click(screen.getByRole('button', { name: /Edit content/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
       expect(screen.getByLabelText('Full name')).toHaveValue('Keep my new name')
       await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
         'resume-1', expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Keep my new name' }) }),
@@ -1345,7 +1345,7 @@ describe('ResumeEditorPage', () => {
     it('clears undo history when the active account changes', async () => {
       await openDesign()
       fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
-      fireEvent.click(screen.getByRole('button', { name: /Edit content/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
       auth.user = { id: 'user-2', email: 'other@example.com', display_name: 'Other user' }
       fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Trigger account refresh' } })
       await waitFor(() => expect(mocks.getManualResume).toHaveBeenCalledTimes(2))
@@ -1437,7 +1437,8 @@ describe('ResumeEditorPage', () => {
 
     renderPage('/resume/resume-1')
     await waitFor(() => expect(screen.getAllByText('2 pages').length).toBeGreaterThanOrEqual(1))
-    fireEvent.click(screen.getByRole('button', { name: /Customize design/i }))
+    expect(screen.queryByRole('group', { name: 'Editor workspace mode' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
 
     expect(screen.getByTestId('resume-preview-pane')).toBeInTheDocument()
     expect(screen.getByText('Your resume spans 2 pages.')).toBeInTheDocument()
@@ -1487,11 +1488,12 @@ describe('ResumeEditorPage', () => {
     fireEvent.change(nameInput, { target: { value: 'Instant Live Name' } })
     expect(canvas.querySelector('[data-canvas-name="true"]')).toHaveTextContent('Instant Live Name')
 
-    fireEvent.click(screen.getByRole('button', { name: /Customize design/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
     fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
     fireEvent.click(screen.getByRole('button', { name: 'Left-aligned header' }))
     expect(canvas).toHaveAttribute('data-accent-color', 'teal')
     expect(canvas).toHaveAttribute('data-header-alignment', 'left')
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     await waitFor(() => expect(screen.getByText('Preview current')).toBeInTheDocument(), { timeout: 2000 })
     fireEvent.click(screen.getByRole('button', { name: 'Exact PDF' }))
@@ -1552,7 +1554,7 @@ describe('ResumeEditorPage', () => {
     expect(canvas).toHaveAttribute('data-header-alignment', 'left')
     expect(canvas).toHaveAttribute('data-accent-color', 'forest')
 
-    fireEvent.click(screen.getByRole('button', { name: /Customize design/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
     expect(screen.getByRole('button', { name: 'Forest accent' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Left-aligned header' })).toHaveAttribute('aria-pressed', 'true')
 
@@ -1635,14 +1637,14 @@ describe('ResumeEditorPage', () => {
     )
     expect(renderedIds()).toEqual(['summary', 'experience', 'education', 'skills'])
 
-    // Open Design Studio, then double-click a specific Experience bullet on canvas
-    fireEvent.click(screen.getByRole('button', { name: /Customize design/i }))
+    // Open Design panel, then double-click a specific Experience bullet on canvas
+    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
     expect(screen.getByRole('group', { name: 'Layout preset' })).toBeInTheDocument()
 
     const targetBullet = canvas.querySelector('[data-canvas-bullet="exp-b2"]') as HTMLElement
     fireEvent.doubleClick(targetBullet)
 
-    // Exits Design Studio, opens Experience tab, and focuses the exact bullet textarea
+    // Exits Design panel, opens Experience tab, and focuses the exact bullet textarea
     expect(screen.queryByRole('group', { name: 'Layout preset' })).not.toBeInTheDocument()
     const bulletTextarea = screen.getByLabelText('Experience bullets 2')
     expect(bulletTextarea).toHaveValue('Cut p99 latency by 40%.')
@@ -1660,8 +1662,8 @@ describe('ResumeEditorPage', () => {
     fireEvent.change(credentialInput, { target: { value: 'B.S. Computer Science (Honors)' } })
     expect(credentialInput).toHaveFocus()
 
-    // Opening Design Studio + pinning a canvas section: first Escape unpins canvas WITHOUT closing Design Studio
-    fireEvent.click(screen.getByRole('button', { name: /Customize design/i }))
+    // Opening Design panel + pinning a canvas section: first Escape unpins canvas WITHOUT closing Design panel
+    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
     expect(screen.getByRole('group', { name: 'Layout preset' })).toBeInTheDocument()
     const summaryCanvasBlock = canvas.querySelector('[data-canvas-section="summary"]') as HTMLElement
     fireEvent.click(summaryCanvasBlock)
@@ -1669,7 +1671,7 @@ describe('ResumeEditorPage', () => {
     fireEvent.keyDown(window.document, { key: 'Escape' })
     expect(summaryCanvasBlock).toHaveAttribute('data-pinned', 'false')
     expect(screen.getByRole('group', { name: 'Layout preset' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Edit content/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     // Inline rename Experience heading directly on the canvas -> syncs both canvas and editor tab nav
     const expSection = canvas.querySelector('[data-canvas-section="experience"]') as HTMLElement
@@ -1801,6 +1803,44 @@ describe('ResumeEditorPage', () => {
     }, { timeout: 2000 })
 
     sessionStorage.removeItem('resumeEditor_preloadedGuidance')
+  })
+
+  it('applies typography and accent updates from the right-edge design icon rail while keeping the content editor open', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = true
+    const resume = flexibleDocument()
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-rail-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    }))
+
+    renderPage('/resume/resume-rail-1')
+    const canvas = await screen.findByTestId('interactive-resume-canvas')
+    expect(screen.getByTestId('design-icon-rail')).toBeInTheDocument()
+    // Content editor remains open right beside the preview & icon rail
+    expect(screen.getByLabelText('Full name')).toBeInTheDocument()
+
+    // Open Type flyout from the rail and type a custom 9.5pt size
+    fireEvent.click(screen.getByRole('button', { name: 'Typography and text size' }))
+    fireEvent.change(screen.getByLabelText('Rail text size in pt'), { target: { value: '9.5' } })
+    expect(canvas).toHaveAttribute('data-font-size', '9.5')
+    expect(canvas).toHaveAttribute('data-font-size-pt', '9.5')
+
+    // Open Color flyout and switch accent to Forest while editor stays visible
+    fireEvent.click(screen.getByRole('button', { name: 'Accent color' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rail Forest accent' }))
+    expect(canvas).toHaveAttribute('data-accent-color', 'forest')
+    expect(screen.getByLabelText('Full name')).toBeInTheDocument()
+
+    // Undo from the rail reverts the accent color back to layout default while preserving 9.5pt
+    fireEvent.click(screen.getByRole('button', { name: 'Undo design change from rail' }))
+    expect(canvas).toHaveAttribute('data-accent-color', 'black')
+    expect(canvas).toHaveAttribute('data-font-size-pt', '9.5')
   })
 
   it('lets a legacy report owner upload the source once and enter the editor', async () => {
