@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ResumePresentation, StructuredResume } from '../../types'
+import type { AnalysisResult, ResumePresentation, StructuredResume } from '../../types'
+import { buildCanvasAiHighlights } from './canvasAiHighlights'
 import ResumePreview from './ResumePreview'
 
 function previewDocument(): StructuredResume {
@@ -93,5 +94,64 @@ describe('ResumePreview states', () => {
 
     fireEvent.click(interactiveBtn)
     expect(screen.getByTestId('interactive-resume-canvas')).toBeInTheDocument()
+  })
+
+  it('shows and toggles the AI tips control in Interactive mode when actionable highlights exist', () => {
+    const doc = previewDocument()
+    const guidance: AnalysisResult = {
+      resume_score: 70,
+      ats_score: 68,
+      experience_match: 70,
+      overall_match: 69,
+      interview_probability: 62,
+      interview_risk: 'Medium',
+      referral_ready: false,
+      referral_recommendation: 'Not Yet',
+      referral_reason: 'Add Docker.',
+      strengths: ['Python'],
+      missing_skills: ['Docker'],
+      missing_projects: [],
+      bullet_improvements: [],
+      resume_additions: [],
+      roadmap: [],
+      interview_questions: [],
+      company_scoring: null,
+      interview_prep: null,
+      summary: 'Good.',
+    }
+    const highlights = buildCanvasAiHighlights(doc, guidance, null)
+
+    render(
+      <ResumePreview
+        url="blob:compiled"
+        status="current"
+        pageCount={1}
+        warning={null}
+        error={null}
+        onRetry={() => {}}
+        document={doc}
+        presentation={previewPresentation}
+        canvasActions={{
+          onEditBlock: vi.fn(),
+          onMoveSection: vi.fn(),
+          onAddMissingSkill: vi.fn(),
+        }}
+        aiHighlights={highlights}
+      />,
+    )
+
+    const aiToggle = screen.getByRole('button', { name: 'Toggle AI highlights' })
+    expect(aiToggle).toHaveTextContent('AI tips (1)')
+    expect(aiToggle).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /\+ 1 suggested skill/ })).toBeInTheDocument()
+
+    // Turning AI highlights off hides the canvas chips
+    fireEvent.click(aiToggle)
+    expect(aiToggle).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('button', { name: /\+ 1 suggested skill/ })).not.toBeInTheDocument()
+
+    // Switching to Exact PDF hides the interactive AI tips toggle
+    fireEvent.click(screen.getByRole('button', { name: 'Exact PDF' }))
+    expect(screen.queryByRole('button', { name: 'Toggle AI highlights' })).not.toBeInTheDocument()
   })
 })

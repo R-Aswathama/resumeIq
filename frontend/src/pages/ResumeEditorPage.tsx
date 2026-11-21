@@ -42,6 +42,11 @@ import ResumeDesignStudio from '../components/ResumeEditor/ResumeDesignStudio'
 import AiToolsMenu from '../components/ResumeEditor/AiToolsMenu'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
+import {
+  applyCanvasBulletSuggestion,
+  buildCanvasAiHighlights,
+  type CanvasBulletSuggestion,
+} from '../components/ResumeEditor/canvasAiHighlights'
 import type { CanvasEditTarget, InteractiveCanvasActions } from '../components/ResumeEditor/CanvasFloatingToolbar'
 import { updateResumeStyle } from '../components/ResumeEditor/resumeStyleState'
 import ResumeSectionEditor, { type HighlightTarget } from '../components/ResumeEditor/ResumeSectionEditor'
@@ -50,6 +55,7 @@ import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/typ
 import { isSectionComplete, safeLocalFilename } from '../components/ResumeEditor/editorUtils'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import {
+  applyAdditionToResume,
   defaultSectionTitle,
   prepareResumeForPreview,
   prepareResumeForSubmission,
@@ -193,6 +199,8 @@ export default function ResumeEditorPage() {
   const [review, setReview] = useState<ResumeReview | null>(null)
   const [reviewLoading, setReviewLoading] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
+  const [dismissedAiKeys, setDismissedAiKeys] = useState<Set<string>>(() => new Set())
+  const [lastAiUndo, setLastAiUndo] = useState<{ previousDraft: StructuredResume; label: string } | null>(null)
   const [coverLetterOpen, setCoverLetterOpen] = useState(false)
   const [coverLetter, setCoverLetter] = useState<CoverLetter | null>(null)
   const [coverLetterLoading, setCoverLetterLoading] = useState(false)
@@ -347,6 +355,8 @@ export default function ResumeEditorPage() {
   useEffect(() => {
     setPreviousPresentation(null)
     setDesignOpen(false)
+    setDismissedAiKeys(new Set())
+    setLastAiUndo(null)
     let active = true
     const deactivate = () => {
       active = false
@@ -1137,12 +1147,13 @@ export default function ResumeEditorPage() {
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
   }
 
-  function changeDraft(next: StructuredResume) {
+  function changeDraft(next: StructuredResume, preserveAiUndo = false) {
     editRevision.current += 1
     setDraft(synchronizeResumeSectionOrder(next))
     setError(null)
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
     setDownloaded(null)
+    if (!preserveAiUndo) setLastAiUndo(null)
   }
 
   function selectSection(section: EditorTab) {
@@ -1322,6 +1333,47 @@ export default function ResumeEditorPage() {
     changeDraft(next)
   }
 
+  function handleCanvasApplyBulletSuggestion(suggestion: CanvasBulletSuggestion) {
+    if (!draft) return
+    const previousDraft = structuredClone(draft)
+    const result = applyCanvasBulletSuggestion(draft, suggestion)
+    if (!result.applied) return
+    setLastAiUndo({ previousDraft, label: 'Applied AI bullet rewrite' })
+    changeDraft(result.updated, true)
+  }
+
+  function handleCanvasAddMissingSkill(skill: string) {
+    if (!draft) return
+    const previousDraft = structuredClone(draft)
+    const result = applyAdditionToResume(draft, {
+      section: 'skills',
+      add: skill,
+      reason: 'Suggested skill for target role.',
+    })
+    if (!result.applied) return
+    setLastAiUndo({ previousDraft, label: `Added ${skill} to Skills` })
+    changeDraft(result.updated, true)
+  }
+
+  function handleCanvasDismissAiSuggestion(key: string) {
+    setDismissedAiKeys((current) => {
+      const next = new Set(current)
+      next.add(key)
+      return next
+    })
+  }
+
+  function handleCanvasUndoAiEdit() {
+    if (!lastAiUndo) return
+    const restore = lastAiUndo.previousDraft
+    setLastAiUndo(null)
+    changeDraft(restore)
+  }
+
+  const canvasAiHighlights = draft
+    ? buildCanvasAiHighlights(draft, guidance, review, dismissedAiKeys)
+    : null
+
   const canvasActions: InteractiveCanvasActions | undefined = draft ? {
     onEditBlock: handleCanvasEditBlock,
     onMoveSection: handleCanvasMoveSection,
@@ -1336,6 +1388,11 @@ export default function ResumeEditorPage() {
         }
       : undefined,
     canEditExtendedStyle: Boolean(stylePanelEnabled && editor?.presentation),
+    onApplyBulletSuggestion: handleCanvasApplyBulletSuggestion,
+    onAddMissingSkill: handleCanvasAddMissingSkill,
+    onDismissAiSuggestion: handleCanvasDismissAiSuggestion,
+    onUndoAiEdit: lastAiUndo ? handleCanvasUndoAiEdit : undefined,
+    aiUndoLabel: lastAiUndo?.label ?? null,
   } : undefined
 
   return (
@@ -1834,6 +1891,7 @@ export default function ResumeEditorPage() {
             document={draft}
             presentation={editor.presentation}
             canvasActions={canvasActions}
+            aiHighlights={canvasAiHighlights}
           />
         </div>
         <fieldset id="resume-edit-pane" data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">

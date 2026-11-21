@@ -11,7 +11,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
-import { Check, Eye, GripVertical, Link2, Mail, MapPin, Pencil, Phone, X } from 'lucide-react'
+import { Check, Eye, GripVertical, Link2, Mail, MapPin, Pencil, Phone, Plus, RotateCcw, Sparkles, X } from 'lucide-react'
 import type {
   ResumePresentation,
   StructuredResume,
@@ -19,6 +19,7 @@ import type {
   StructuredResumeLink,
   StructuredResumeSectionLayout,
 } from '../../types'
+import type { CanvasAiHighlights, CanvasBulletSuggestion } from './canvasAiHighlights'
 import {
   CanvasHeaderToolbar,
   CanvasSectionToolbar,
@@ -31,6 +32,8 @@ interface InteractiveResumeCanvasProps {
   document: StructuredResume
   presentation?: ResumePresentation | null
   actions?: InteractiveCanvasActions
+  aiHighlights?: CanvasAiHighlights | null
+  showAiHighlights?: boolean
 }
 
 const FONT_STACKS: Record<ResolvedResumeStyle['fontFamily'], string> = {
@@ -254,17 +257,129 @@ interface BulletListItem {
   text: string
 }
 
+interface CanvasAiBulletProps {
+  aiByBulletId?: Map<string, CanvasBulletSuggestion>
+  openAiBulletId?: string | null
+  onToggleAiBullet?: (bulletId: string) => void
+  onApplyAiBullet?: (suggestion: CanvasBulletSuggestion) => void
+  onDismissAiBullet?: (suggestion: CanvasBulletSuggestion) => void
+  onEditAiBullet?: (suggestion: CanvasBulletSuggestion) => void
+}
+
+function CanvasAiBulletCard({
+  suggestion,
+  onApply,
+  onEdit,
+  onDismiss,
+  onClose,
+}: {
+  suggestion: CanvasBulletSuggestion
+  onApply?: () => void
+  onEdit?: () => void
+  onDismiss?: () => void
+  onClose: () => void
+}) {
+  return (
+    <div
+      role="region"
+      aria-label="AI bullet suggestion"
+      data-canvas-ai-card={suggestion.bulletId}
+      data-canvas-entry-action="true"
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      className="mt-1.5 rounded-lg border border-amber-300/90 bg-white p-2.5 text-left font-sans text-xs leading-relaxed text-slate-900 shadow-md"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900">
+          <Sparkles className="h-3 w-3 shrink-0 text-amber-600" aria-hidden="true" />
+          <span>{suggestion.source === 'tailor' ? 'Job match rewrite' : 'Resume review rewrite'}</span>
+        </span>
+        <button
+          type="button"
+          aria-label="Close AI suggestion"
+          onClick={(event) => {
+            event.stopPropagation()
+            onClose()
+          }}
+          className="inline-flex h-5 w-5 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        >
+          <X className="h-3 w-3" aria-hidden="true" />
+        </button>
+      </div>
+      <div className="mt-1.5 space-y-1">
+        <p className="text-[11px] text-slate-500 line-through decoration-rose-400">
+          {suggestion.improvement.original}
+        </p>
+        <p className="rounded bg-emerald-50/90 px-1.5 py-1 text-[12px] font-medium text-slate-950">
+          {suggestion.improvement.improved}
+        </p>
+        {suggestion.improvement.reason && (
+          <p className="text-[11px] text-slate-600">
+            {suggestion.improvement.reason}
+          </p>
+        )}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {onApply && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onApply()
+            }}
+            className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
+            <Check className="h-3 w-3" aria-hidden="true" />
+            <span>Apply rewrite</span>
+          </button>
+        )}
+        {onEdit && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onEdit()
+            }}
+            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            <Pencil className="h-3 w-3" aria-hidden="true" />
+            <span>Edit in form</span>
+          </button>
+        )}
+        {onDismiss && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onDismiss()
+            }}
+            className="ml-auto inline-flex items-center rounded-md px-1.5 py-1 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            Dismiss
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function BulletList({
   items,
   bulletMt,
   bulletGap,
   onEditBullet,
+  aiByBulletId,
+  openAiBulletId,
+  onToggleAiBullet,
+  onApplyAiBullet,
+  onDismissAiBullet,
+  onEditAiBullet,
 }: {
   items: BulletListItem[]
   bulletMt: string
   bulletGap: string
   onEditBullet?: (bulletId: string) => void
-}) {
+} & CanvasAiBulletProps) {
   const cleaned = items
     .map((item) => ({ ...item, text: item.text.trim() }))
     .filter((item) => Boolean(item.text))
@@ -280,24 +395,57 @@ function BulletList({
         fontSize: '0.9em',
       }}
     >
-      {cleaned.map((item, index) => (
-        <li
-          key={item.id ?? index}
-          data-canvas-bullet={item.id}
-          title={item.id && onEditBullet ? 'Double-click to edit bullet' : undefined}
-          onDoubleClick={
-            item.id && onEditBullet
-              ? (event) => {
+      {cleaned.map((item, index) => {
+        const suggestion = item.id ? aiByBulletId?.get(item.id) : undefined
+        const isAiOpen = Boolean(suggestion && openAiBulletId === suggestion.bulletId)
+        return (
+          <li
+            key={item.id ?? index}
+            data-canvas-bullet={item.id}
+            data-canvas-ai-bullet={suggestion?.key}
+            title={item.id && onEditBullet ? 'Double-click to edit bullet' : undefined}
+            onDoubleClick={
+              item.id && onEditBullet
+                ? (event) => {
+                    if (event.target instanceof Element && event.target.closest('[data-canvas-entry-action]')) return
+                    event.stopPropagation()
+                    onEditBullet(item.id!)
+                  }
+                : undefined
+            }
+            className={`leading-[1.3] ${item.id && onEditBullet ? 'canvas-interactive-bullet' : ''} ${suggestion ? 'canvas-ai-bullet-highlight' : ''}`}
+          >
+            <span>{renderInlineMarkdown(item.text)}</span>
+            {suggestion && onToggleAiBullet && (
+              <button
+                type="button"
+                data-canvas-entry-action="true"
+                data-canvas-ai-trigger={suggestion.bulletId}
+                aria-expanded={isAiOpen}
+                aria-label="Review AI suggestion for bullet"
+                title="Review suggested bullet rewrite"
+                onClick={(event) => {
                   event.stopPropagation()
-                  onEditBullet(item.id!)
-                }
-              : undefined
-          }
-          className={`leading-[1.3] ${item.id && onEditBullet ? 'canvas-interactive-bullet' : ''}`}
-        >
-          {renderInlineMarkdown(item.text)}
-        </li>
-      ))}
+                  onToggleAiBullet(suggestion.bulletId)
+                }}
+                className="ml-1.5 inline-flex items-center gap-0.5 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 align-middle font-sans text-[10px] font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+              >
+                <Sparkles className="h-2.5 w-2.5 shrink-0 text-amber-600" aria-hidden="true" />
+                <span>Improve</span>
+              </button>
+            )}
+            {isAiOpen && suggestion && onToggleAiBullet && (
+              <CanvasAiBulletCard
+                suggestion={suggestion}
+                onApply={onApplyAiBullet ? () => onApplyAiBullet(suggestion) : undefined}
+                onEdit={onEditAiBullet ? () => onEditAiBullet(suggestion) : undefined}
+                onDismiss={onDismissAiBullet ? () => onDismissAiBullet(suggestion) : undefined}
+                onClose={() => onToggleAiBullet(suggestion.bulletId)}
+              />
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -379,6 +527,8 @@ export default function InteractiveResumeCanvas({
   document,
   presentation,
   actions,
+  aiHighlights,
+  showAiHighlights = true,
 }: InteractiveResumeCanvasProps) {
   const style = resolveEffectiveResumeStyle(presentation)
   const spacing = DENSITY_TOKENS[style.density]
@@ -391,6 +541,8 @@ export default function InteractiveResumeCanvas({
   const ignoringBlurRef = useRef(false)
   const pendingFocusHandleIdRef = useRef<string | null>(null)
   const [pinnedBlock, setPinnedBlock] = useState<string | null>(null)
+  const [openAiBulletId, setOpenAiBulletId] = useState<string | null>(null)
+  const [skillsTrayOpen, setSkillsTrayOpen] = useState(false)
   const [draggingSectionId, setDraggingSectionId] = useState<string | null>(null)
   const [grabbedSection, setGrabbedSection] = useState<{
     sectionId: string
@@ -404,6 +556,42 @@ export default function InteractiveResumeCanvas({
   } | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const interactive = Boolean(actions)
+  const activeAiHighlights = interactive && showAiHighlights && aiHighlights && aiHighlights.totalActionableCount > 0
+    ? aiHighlights
+    : null
+
+  const aiBulletProps: CanvasAiBulletProps = activeAiHighlights
+    ? {
+        aiByBulletId: activeAiHighlights.byBulletId,
+        openAiBulletId,
+        onToggleAiBullet: (bulletId) => {
+          setOpenAiBulletId((current) => (current === bulletId ? null : bulletId))
+        },
+        onApplyAiBullet: actions?.onApplyBulletSuggestion
+          ? (suggestion) => {
+              actions.onApplyBulletSuggestion?.(suggestion)
+              setOpenAiBulletId(null)
+              setAnnouncement('Applied AI bullet rewrite')
+            }
+          : undefined,
+        onDismissAiBullet: actions?.onDismissAiSuggestion
+          ? (suggestion) => {
+              actions.onDismissAiSuggestion?.(suggestion.key)
+              setOpenAiBulletId(null)
+              setAnnouncement('Dismissed AI suggestion')
+            }
+          : undefined,
+        onEditAiBullet: actions
+          ? (suggestion) => {
+              setOpenAiBulletId(null)
+              actions.onEditBlock(suggestion.section, {
+                entryId: suggestion.entryId,
+                bulletId: suggestion.bulletId,
+              })
+            }
+          : undefined,
+      }
+    : {}
 
   const snapshotSectionRects = useCallback((override?: { sectionId: string; top: number }) => {
     const list = sectionsListRef.current
@@ -445,14 +633,19 @@ export default function InteractiveResumeCanvas({
   }, [actions])
 
   useEffect(() => {
-    if (!pinnedBlock) return
+    if (!pinnedBlock && !openAiBulletId) return
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape' && !pointerDragRef.current && !grabbedSection && !renamingSection) {
+        if (openAiBulletId) {
+          setOpenAiBulletId(null)
+          return
+        }
         setPinnedBlock(null)
       }
     }
     const handlePointerDown = (event: PointerEvent) => {
       if (stageRef.current && event.target instanceof Node && !stageRef.current.contains(event.target)) {
+        setOpenAiBulletId(null)
         setPinnedBlock(null)
       }
     }
@@ -462,7 +655,7 @@ export default function InteractiveResumeCanvas({
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('pointerdown', handlePointerDown)
     }
-  }, [grabbedSection, pinnedBlock, renamingSection])
+  }, [grabbedSection, openAiBulletId, pinnedBlock, renamingSection])
 
   // Reveal the whole section when keyboard focus enters a handle or toolbar control
   useEffect(() => {
@@ -630,6 +823,7 @@ export default function InteractiveResumeCanvas({
     const cleaned = item.title.trim()
     if (!cleaned) return null
     const canRename = Boolean(interactive && actions?.onRenameSection)
+    const sectionAi = activeAiHighlights?.bySectionId.get(item.section_id)
     return (
       <div
         data-canvas-heading="true"
@@ -638,6 +832,7 @@ export default function InteractiveResumeCanvas({
         onDoubleClick={
           canRename
             ? (event) => {
+                if (event.target instanceof Element && event.target.closest('[data-canvas-entry-action]')) return
                 event.stopPropagation()
                 startRename(item, sectionLabel)
               }
@@ -646,21 +841,49 @@ export default function InteractiveResumeCanvas({
         className="flex items-center justify-between gap-2"
       >
         <span>{cleaned}</span>
-        {canRename && (
-          <button
-            type="button"
-            data-canvas-entry-action="true"
-            aria-label={`Rename ${sectionLabel} heading`}
-            title={`Rename ${sectionLabel} heading`}
-            onClick={(event) => {
-              event.stopPropagation()
-              startRename(item, sectionLabel)
-            }}
-            className="canvas-heading-rename-btn inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-medium normal-case tracking-normal text-slate-500 hover:bg-sky-50 hover:text-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
-          >
-            <Pencil className="h-2.5 w-2.5" aria-hidden="true" />
-            <span className="sr-only">Rename</span>
-          </button>
+        {(sectionAi || canRename) && (
+          <span className="inline-flex items-center gap-1">
+            {sectionAi && (
+              <button
+                type="button"
+                data-canvas-entry-action="true"
+                data-canvas-section-ai-badge={item.section_id}
+                aria-label={`${sectionAi.totalCount} AI ${sectionAi.totalCount === 1 ? 'suggestion' : 'suggestions'} for ${sectionLabel}`}
+                title={`Review ${sectionAi.totalCount} AI ${sectionAi.totalCount === 1 ? 'suggestion' : 'suggestions'} for ${sectionLabel}`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  if (sectionAi.bulletSuggestions.length > 0) {
+                    const firstId = sectionAi.bulletSuggestions[0].bulletId
+                    setOpenAiBulletId((current) => (current === firstId ? null : firstId))
+                  } else if (sectionAi.missingSkills.length > 0) {
+                    setSkillsTrayOpen((current) => !current)
+                  } else {
+                    actions?.onEditBlock(item.section_id)
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 bg-amber-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold normal-case tracking-normal text-amber-900 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+              >
+                <Sparkles className="h-2.5 w-2.5 shrink-0 text-amber-600" aria-hidden="true" />
+                <span>{sectionAi.totalCount} {sectionAi.totalCount === 1 ? 'tip' : 'tips'}</span>
+              </button>
+            )}
+            {canRename && (
+              <button
+                type="button"
+                data-canvas-entry-action="true"
+                aria-label={`Rename ${sectionLabel} heading`}
+                title={`Rename ${sectionLabel} heading`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  startRename(item, sectionLabel)
+                }}
+                className="canvas-heading-rename-btn inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-medium normal-case tracking-normal text-slate-500 hover:bg-sky-50 hover:text-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+              >
+                <Pencil className="h-2.5 w-2.5" aria-hidden="true" />
+                <span className="sr-only">Rename</span>
+              </button>
+            )}
+          </span>
         )}
       </div>
     )
@@ -855,6 +1078,7 @@ export default function InteractiveResumeCanvas({
                         ? (bulletId) => actions.onEditBlock('education', { entryId: entry.id, bulletId })
                         : undefined
                     }
+                    {...aiBulletProps}
                   />
                 </div>
               )
@@ -938,6 +1162,7 @@ export default function InteractiveResumeCanvas({
                         ? (bulletId) => actions.onEditBlock('experience', { entryId: entry.id, bulletId })
                         : undefined
                     }
+                    {...aiBulletProps}
                   />
                 </div>
               )
@@ -1023,6 +1248,7 @@ export default function InteractiveResumeCanvas({
                         ? (bulletId) => actions.onEditBlock('projects', { entryId: project.id, bulletId })
                         : undefined
                     }
+                    {...aiBulletProps}
                   />
                 </div>
               )
@@ -1045,10 +1271,14 @@ export default function InteractiveResumeCanvas({
           >
             {items.map((item) => {
               const href = safeHref(item.url)
+              const suggestion = activeAiHighlights?.byBulletId.get(item.id)
+              const isAiOpen = Boolean(suggestion && openAiBulletId === suggestion.bulletId)
               return (
                 <li
                   key={item.id}
                   data-canvas-entry={item.id}
+                  data-canvas-bullet={item.id}
+                  data-canvas-ai-bullet={suggestion?.key}
                   title={interactive ? 'Double-click to edit achievement' : undefined}
                   onDoubleClick={
                     interactive && actions
@@ -1059,7 +1289,7 @@ export default function InteractiveResumeCanvas({
                         }
                       : undefined
                   }
-                  className={`leading-[1.3] ${interactive ? 'canvas-interactive-entry pr-10' : ''}`}
+                  className={`leading-[1.3] ${interactive ? 'canvas-interactive-entry pr-10' : ''} ${suggestion ? 'canvas-ai-bullet-highlight' : ''}`}
                 >
                   {renderInlineMarkdown(item.text)}
                   {href && (
@@ -1074,10 +1304,36 @@ export default function InteractiveResumeCanvas({
                       <Link2 aria-hidden="true" style={{ width: '0.88em', height: '0.88em' }} />
                     </a>
                   )}
+                  {suggestion && aiBulletProps.onToggleAiBullet && (
+                    <button
+                      type="button"
+                      data-canvas-entry-action="true"
+                      data-canvas-ai-trigger={suggestion.bulletId}
+                      aria-expanded={isAiOpen}
+                      aria-label="Review AI suggestion for bullet"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        aiBulletProps.onToggleAiBullet?.(suggestion.bulletId)
+                      }}
+                      className="ml-1.5 inline-flex items-center gap-0.5 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 align-middle font-sans text-[10px] font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                    >
+                      <Sparkles className="h-2.5 w-2.5 shrink-0 text-amber-600" aria-hidden="true" />
+                      <span>Improve</span>
+                    </button>
+                  )}
                   {interactive && actions && (
                     <EntryEditPill
                       label={item.text.trim().slice(0, 32)}
                       onEdit={() => actions.onEditBlock('achievements', { entryId: item.id, bulletId: item.id })}
+                    />
+                  )}
+                  {isAiOpen && suggestion && aiBulletProps.onToggleAiBullet && (
+                    <CanvasAiBulletCard
+                      suggestion={suggestion}
+                      onApply={aiBulletProps.onApplyAiBullet ? () => aiBulletProps.onApplyAiBullet?.(suggestion) : undefined}
+                      onEdit={aiBulletProps.onEditAiBullet ? () => aiBulletProps.onEditAiBullet?.(suggestion) : undefined}
+                      onDismiss={aiBulletProps.onDismissAiBullet ? () => aiBulletProps.onDismissAiBullet?.(suggestion) : undefined}
+                      onClose={() => aiBulletProps.onToggleAiBullet?.(suggestion.bulletId)}
                     />
                   )}
                 </li>
@@ -1090,49 +1346,103 @@ export default function InteractiveResumeCanvas({
         const groups = (document.skills ?? []).filter(
           (group) => group.skills?.some((skill) => skill.trim()),
         )
-        if (groups.length === 0) return null
+        const missingSkills = activeAiHighlights?.bySectionId.get('skills')?.missingSkills ?? []
+        if (groups.length === 0 && missingSkills.length === 0) return null
         return (
-          <ul
-            className="list-disc pl-[1.55em]"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: spacing.bulletGap,
-              fontSize: '0.9em',
-            }}
-          >
-            {groups.map((group, idx) => {
-              const skills = group.skills.map((skill) => skill.trim()).filter(Boolean)
-              const label = group.label?.trim()
-              const entryLabel = label || `Skill group ${idx + 1}`
-              return (
-                <li
-                  key={group.id}
-                  data-canvas-entry={group.id}
-                  title={interactive ? 'Double-click to edit skill group' : undefined}
-                  onDoubleClick={
-                    interactive && actions
-                      ? (event) => {
-                          if (event.target instanceof Element && event.target.closest('a, [data-canvas-entry-action]')) return
-                          event.stopPropagation()
-                          actions.onEditBlock('skills', { entryId: group.id, bulletId: group.id })
-                        }
-                      : undefined
-                  }
-                  className={`leading-[1.3] ${interactive ? 'canvas-interactive-entry pr-10' : ''}`}
+          <div>
+            {groups.length > 0 && (
+              <ul
+                className="list-disc pl-[1.55em]"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: spacing.bulletGap,
+                  fontSize: '0.9em',
+                }}
+              >
+                {groups.map((group, idx) => {
+                  const skills = group.skills.map((skill) => skill.trim()).filter(Boolean)
+                  const label = group.label?.trim()
+                  const entryLabel = label || `Skill group ${idx + 1}`
+                  return (
+                    <li
+                      key={group.id}
+                      data-canvas-entry={group.id}
+                      title={interactive ? 'Double-click to edit skill group' : undefined}
+                      onDoubleClick={
+                        interactive && actions
+                          ? (event) => {
+                              if (event.target instanceof Element && event.target.closest('a, [data-canvas-entry-action]')) return
+                              event.stopPropagation()
+                              actions.onEditBlock('skills', { entryId: group.id, bulletId: group.id })
+                            }
+                          : undefined
+                      }
+                      className={`leading-[1.3] ${interactive ? 'canvas-interactive-entry pr-10' : ''}`}
+                    >
+                      {label && <strong className="font-bold text-slate-950">{label}: </strong>}
+                      <span>{skills.join(', ')}.</span>
+                      {interactive && actions && (
+                        <EntryEditPill
+                          label={entryLabel}
+                          onEdit={() => actions.onEditBlock('skills', { entryId: group.id, bulletId: group.id })}
+                        />
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {interactive && actions?.onAddMissingSkill && missingSkills.length > 0 && (
+              <div
+                data-canvas-entry-action="true"
+                onClick={(event) => event.stopPropagation()}
+                className="mt-2 font-sans"
+              >
+                <button
+                  type="button"
+                  aria-expanded={skillsTrayOpen}
+                  onClick={() => setSkillsTrayOpen((current) => !current)}
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                 >
-                  {label && <strong className="font-bold text-slate-950">{label}: </strong>}
-                  <span>{skills.join(', ')}.</span>
-                  {interactive && actions && (
-                    <EntryEditPill
-                      label={entryLabel}
-                      onEdit={() => actions.onEditBlock('skills', { entryId: group.id, bulletId: group.id })}
-                    />
-                  )}
-                </li>
-              )
-            })}
-          </ul>
+                  <Sparkles className="h-3 w-3 text-amber-600" aria-hidden="true" />
+                  <span>
+                    {skillsTrayOpen
+                      ? 'Hide suggested skills'
+                      : `+ ${missingSkills.length} suggested ${missingSkills.length === 1 ? 'skill' : 'skills'}`}
+                  </span>
+                </button>
+                {skillsTrayOpen && (
+                  <div
+                    role="region"
+                    aria-label="Suggested skills to add"
+                    className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50/70 p-2"
+                  >
+                    <p className="text-[11px] text-amber-900">
+                      Add only skills you have used:
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {missingSkills.map((skill) => (
+                        <button
+                          key={skill}
+                          type="button"
+                          aria-label={`Add ${skill} to Skills`}
+                          onClick={() => {
+                            actions.onAddMissingSkill?.(skill)
+                            setAnnouncement(`Added ${skill} to Skills`)
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-medium text-amber-950 hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                        >
+                          <Plus className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                          <span>{skill}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         )
       }
       case 'custom': {
@@ -1752,6 +2062,31 @@ export default function InteractiveResumeCanvas({
           </>
         )}
       </article>
+
+      {interactive && actions?.aiUndoLabel && actions?.onUndoAiEdit && (
+        <div
+          role="region"
+          aria-label="Recent AI edit"
+          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/90 dark:bg-emerald-950/60 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200 shadow-xs"
+        >
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span>{actions.aiUndoLabel}</span>
+          </span>
+          <button
+            type="button"
+            aria-label="Undo last AI edit"
+            onClick={() => {
+              actions.onUndoAiEdit?.()
+              setAnnouncement('Undid last AI edit')
+            }}
+            className="inline-flex items-center gap-1 rounded-md border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
+            <RotateCcw className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>Undo</span>
+          </button>
+        </div>
+      )}
 
       {interactive && actions?.onToggleSectionVisible && hiddenSections.length > 0 && (
         <div

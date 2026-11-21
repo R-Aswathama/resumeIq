@@ -822,6 +822,20 @@ html.canvas-dragging-sections * {
   }
 }
 
+/* Phase 4: Calm inline AI & ATS bullet highlight styling on the paper canvas */
+.canvas-ai-bullet-highlight {
+  background-color: rgb(254 243 199 / 0.52);
+  box-shadow: inset 2px 0 0 rgb(217 119 6 / 0.78);
+  padding-inline: 0.35em 0.2em;
+  border-radius: 2px;
+}
+
+@media (forced-colors: active) {
+  .canvas-ai-bullet-highlight {
+    outline: 1px dashed Highlight;
+  }
+}
+
 /* Brand mark: vector SVG career trajectory with kinetic moving flow micro-interactions. */
 .brand-mark-animated .brand-trajectory {
   stroke-dasharray: 1;

@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { FileText, LayoutTemplate } from 'lucide-react'
+import { FileText, LayoutTemplate, Sparkles } from 'lucide-react'
 import type { ResumePresentation, StructuredResume } from '../../types'
+import type { CanvasAiHighlights } from './canvasAiHighlights'
 import type { InteractiveCanvasActions } from './CanvasFloatingToolbar'
 import InteractiveResumeCanvas from './InteractiveResumeCanvas'
 
@@ -17,6 +18,7 @@ interface ResumePreviewProps {
   presentation?: ResumePresentation | null
   initialMode?: ResumePreviewMode
   canvasActions?: InteractiveCanvasActions
+  aiHighlights?: CanvasAiHighlights | null
 }
 
 export default function ResumePreview({
@@ -30,10 +32,13 @@ export default function ResumePreview({
   presentation,
   initialMode = 'interactive',
   canvasActions,
+  aiHighlights,
 }: ResumePreviewProps) {
   const hasInteractiveCanvas = Boolean(document)
   const [selectedMode, setSelectedMode] = useState<ResumePreviewMode>(initialMode)
+  const [showAiHighlights, setShowAiHighlights] = useState(true)
   const activeMode: ResumePreviewMode = hasInteractiveCanvas ? selectedMode : 'pdf'
+  const actionableAiCount = aiHighlights?.totalActionableCount ?? 0
 
   const statusText = status === 'updating'
     ? 'Updating preview...'
@@ -90,6 +95,23 @@ export default function ResumePreview({
               </button>
             </div>
           )}
+          {hasInteractiveCanvas && activeMode === 'interactive' && actionableAiCount > 0 && (
+            <button
+              type="button"
+              aria-pressed={showAiHighlights}
+              aria-label="Toggle AI highlights"
+              title={showAiHighlights ? 'Hide inline AI suggestions on canvas' : 'Show inline AI suggestions on canvas'}
+              onClick={() => setShowAiHighlights((current) => !current)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                showAiHighlights
+                  ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200'
+                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <span>AI tips ({actionableAiCount})</span>
+            </button>
+          )}
           {pageCount && (
             <span className={`rounded-full border px-3 py-1 text-sm font-semibold ${pageCount === 2 ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}`}>
               {pageCount} {pageCount === 1 ? 'page' : 'pages'}
@@ -115,7 +137,13 @@ export default function ResumePreview({
       )}
       {activeMode === 'interactive' && document ? (
         <div className="bg-slate-100 dark:bg-slate-950 px-3 pb-5 pt-8 sm:px-5 sm:pt-9 transition-colors flex-1 min-h-0 overflow-y-auto overscroll-contain">
-          <InteractiveResumeCanvas document={document} presentation={presentation} actions={canvasActions} />
+          <InteractiveResumeCanvas
+            document={document}
+            presentation={presentation}
+            actions={canvasActions}
+            aiHighlights={aiHighlights}
+            showAiHighlights={showAiHighlights}
+          />
         </div>
       ) : url ? (
         <div className="bg-slate-100 dark:bg-slate-950 p-3 sm:p-4 transition-colors flex-1 min-h-0 flex flex-col">

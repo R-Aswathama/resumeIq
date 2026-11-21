@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import type { ResumeExtendedStyleValues } from '../../types'
+import type { CanvasBulletSuggestion } from './canvasAiHighlights'
 import { ACCENT_COLOR_HEX, type ResolvedResumeStyle } from './resumeStyleState'
 
 export interface CanvasEditTarget {
@@ -32,6 +33,11 @@ export interface InteractiveCanvasActions {
     value: ResumeExtendedStyleValues[Key],
   ) => void
   canEditExtendedStyle?: boolean
+  onApplyBulletSuggestion?: (suggestion: CanvasBulletSuggestion) => void
+  onAddMissingSkill?: (skill: string) => void
+  onDismissAiSuggestion?: (key: string) => void
+  onUndoAiEdit?: () => void
+  aiUndoLabel?: string | null
 }
 
 const ACCENT_OPTIONS: Array<{

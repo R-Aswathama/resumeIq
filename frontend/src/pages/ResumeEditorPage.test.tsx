@@ -1689,6 +1689,105 @@ describe('ResumeEditorPage', () => {
     }, { timeout: 2000 })
   })
 
+  it('supports Phase 4 inline AI bullet rewrites, undo, missing skill chips, and dismiss directly on canvas', async () => {
+    const resume = flexibleDocument()
+    resume.experience = [
+      {
+        id: 'exp-1',
+        organization: 'Acme Cloud',
+        title: 'Backend Engineer',
+        bullets: [
+          { id: 'exp-b1', text: 'Built backend APIs for analytics.' },
+        ],
+      },
+    ]
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    }))
+    mocks.previewManualResumePdf.mockResolvedValue({
+      blob: new Blob(['%PDF-1'], { type: 'application/pdf' }),
+      filename: 'resume.pdf',
+      pageCount: 1,
+      templateVersion: 'standard-v2',
+      warning: null,
+    })
+
+    sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+      candidate_name: 'Jane Doe',
+      target_role: 'Backend Engineer',
+      resume_score: 72,
+      ats_score: 70,
+      experience_match: 71,
+      overall_match: 70,
+      interview_probability: 64,
+      interview_risk: 'Medium',
+      referral_ready: false,
+      referral_recommendation: 'Not Yet',
+      referral_reason: 'Quantify API throughput.',
+      strengths: ['Python'],
+      missing_skills: ['Kubernetes'],
+      missing_projects: [],
+      bullet_improvements: [
+        {
+          original: 'Built backend APIs for analytics.',
+          improved: 'Architected analytics REST APIs handling 25k requests per minute with 99.95% uptime.',
+          reason: 'Adds throughput and reliability metrics.',
+        },
+      ],
+      resume_additions: [],
+      roadmap: [],
+      interview_questions: [],
+      company_scoring: null,
+      interview_prep: null,
+      summary: 'Strong backend foundation.',
+    }))
+
+    renderPage('/resume/resume-1')
+    await screen.findByLabelText('Full name')
+
+    const canvas = screen.getByTestId('interactive-resume-canvas')
+    const aiToggle = screen.getByRole('button', { name: 'Toggle AI highlights' })
+    expect(aiToggle).toHaveTextContent('AI tips (2)')
+
+    // Open inline bullet suggestion and apply rewrite right on the canvas
+    fireEvent.click(within(canvas).getByRole('button', { name: 'Review AI suggestion for bullet' }))
+    expect(screen.getByRole('region', { name: 'AI bullet suggestion' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Apply rewrite' }))
+
+    expect(within(canvas).getByText(/Architected analytics REST APIs handling 25k requests per minute/)).toBeInTheDocument()
+    expect(aiToggle).toHaveTextContent('AI tips (1)')
+
+    // Undo restores the original bullet and brings back the highlight
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last AI edit' }))
+    expect(within(canvas).getByText('Built backend APIs for analytics.')).toBeInTheDocument()
+    expect(aiToggle).toHaveTextContent('AI tips (2)')
+
+    // Expand missing skills on canvas and add Kubernetes in 1 click
+    fireEvent.click(within(canvas).getByRole('button', { name: /\+ 1 suggested skill/ }))
+    fireEvent.click(within(canvas).getByRole('button', { name: 'Add Kubernetes to Skills' }))
+    expect(within(canvas).getByText(/Python, Kubernetes\./)).toBeInTheDocument()
+    expect(aiToggle).toHaveTextContent('AI tips (1)')
+
+    // Dismiss the remaining bullet rewrite -> AI tips button disappears cleanly
+    fireEvent.click(within(canvas).getByRole('button', { name: 'Review AI suggestion for bullet' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('button', { name: 'Toggle AI highlights' })).not.toBeInTheDocument()
+
+    // Live PDF preview receives the newly added Kubernetes skill
+    await waitFor(() => {
+      const calls = mocks.previewManualResumePdf.mock.calls
+      const lastDoc = calls[calls.length - 1]?.[1]
+      expect(lastDoc?.skills?.[0]?.skills).toContain('Kubernetes')
+    }, { timeout: 2000 })
+
+    sessionStorage.removeItem('resumeEditor_preloadedGuidance')
+  })
+
   it('lets a legacy report owner upload the source once and enter the editor', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor({
       status: 'source_required',

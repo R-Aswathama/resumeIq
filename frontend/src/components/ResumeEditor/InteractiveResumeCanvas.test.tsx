@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ResumePresentation, StructuredResume } from '../../types'
+import type { AnalysisResult, ResumePresentation, StructuredResume } from '../../types'
+import { buildCanvasAiHighlights } from './canvasAiHighlights'
 import type { InteractiveCanvasActions } from './CanvasFloatingToolbar'
 import InteractiveResumeCanvas from './InteractiveResumeCanvas'
 
@@ -531,5 +532,105 @@ describe('InteractiveResumeCanvas', () => {
     fireEvent.keyDown(expHandle, { key: ' ' })
     expect(expHandle).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('status', { name: 'Canvas action status' })).toHaveTextContent(/Dropped Experience/)
+  })
+
+  it('renders inline AI bullet highlights, scoped before/after cards, missing skill chips, and hides them when toggled off', () => {
+    const doc = sampleDocument()
+    const guidance: AnalysisResult = {
+      resume_score: 74,
+      ats_score: 70,
+      experience_match: 72,
+      overall_match: 71,
+      interview_probability: 66,
+      interview_risk: 'Medium',
+      referral_ready: false,
+      referral_recommendation: 'Not Yet',
+      referral_reason: 'Add scale metrics.',
+      strengths: ['TypeScript'],
+      missing_skills: ['Docker', 'Kubernetes'],
+      missing_projects: [],
+      bullet_improvements: [
+        {
+          original: 'Reduced latency by **42%** across API services.',
+          improved: 'Cut p99 API latency by **42%** across 12 microservices serving 1.5M daily requests.',
+          reason: 'Adds service scope and request volume.',
+        },
+      ],
+      resume_additions: [],
+      roadmap: [],
+      interview_questions: [],
+      company_scoring: null,
+      interview_prep: null,
+      summary: 'Strong base.',
+    }
+    const aiHighlights = buildCanvasAiHighlights(doc, guidance, null)
+    const actions: InteractiveCanvasActions = {
+      onEditBlock: vi.fn(),
+      onMoveSection: vi.fn(),
+      onApplyBulletSuggestion: vi.fn(),
+      onAddMissingSkill: vi.fn(),
+      onDismissAiSuggestion: vi.fn(),
+      onUndoAiEdit: vi.fn(),
+      aiUndoLabel: 'Applied AI bullet rewrite',
+    }
+
+    const { rerender } = render(
+      <InteractiveResumeCanvas
+        document={doc}
+        actions={actions}
+        aiHighlights={aiHighlights}
+        showAiHighlights
+      />,
+    )
+
+    const canvas = screen.getByTestId('interactive-resume-canvas')
+    expect(within(canvas).getByRole('button', { name: '1 AI suggestion for Experience' })).toBeInTheDocument()
+    expect(within(canvas).getByRole('button', { name: '2 AI suggestions for Skills' })).toBeInTheDocument()
+
+    // Open inline before/after suggestion card
+    const improveBtn = within(canvas).getByRole('button', { name: 'Review AI suggestion for bullet' })
+    fireEvent.click(improveBtn)
+    const card = screen.getByRole('region', { name: 'AI bullet suggestion' })
+    expect(within(card).getByText(/Adds service scope and request volume/)).toBeInTheDocument()
+
+    // Escape closes the card
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('region', { name: 'AI bullet suggestion' })).not.toBeInTheDocument()
+
+    // Reopen and click Apply rewrite
+    fireEvent.click(improveBtn)
+    fireEvent.click(screen.getByRole('button', { name: 'Apply rewrite' }))
+    expect(actions.onApplyBulletSuggestion).toHaveBeenCalledWith(aiHighlights.byBulletId.get('exp-b-1'))
+    expect(screen.getByRole('status', { name: 'Canvas action status' })).toHaveTextContent('Applied AI bullet rewrite')
+
+    // Reopen and test Edit in form & Dismiss
+    fireEvent.click(improveBtn)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit in form' }))
+    expect(actions.onEditBlock).toHaveBeenCalledWith('experience', { entryId: 'exp-1', bulletId: 'exp-b-1' })
+
+    fireEvent.click(improveBtn)
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(actions.onDismissAiSuggestion).toHaveBeenCalledWith(aiHighlights.byBulletId.get('exp-b-1')!.key)
+
+    // Expand missing skills tray on demand and add Docker
+    fireEvent.click(within(canvas).getByRole('button', { name: /\+ 2 suggested skills/ }))
+    fireEvent.click(within(canvas).getByRole('button', { name: 'Add Docker to Skills' }))
+    expect(actions.onAddMissingSkill).toHaveBeenCalledWith('Docker')
+
+    // Undo bar triggers onUndoAiEdit
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last AI edit' }))
+    expect(actions.onUndoAiEdit).toHaveBeenCalledOnce()
+
+    // Turning showAiHighlights off removes all inline AI triggers and badges
+    rerender(
+      <InteractiveResumeCanvas
+        document={doc}
+        actions={actions}
+        aiHighlights={aiHighlights}
+        showAiHighlights={false}
+      />,
+    )
+    expect(within(canvas).queryByRole('button', { name: 'Review AI suggestion for bullet' })).not.toBeInTheDocument()
+    expect(within(canvas).queryByRole('button', { name: /AI suggestion/ })).not.toBeInTheDocument()
   })
 })
