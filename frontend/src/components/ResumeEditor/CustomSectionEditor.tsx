@@ -10,6 +10,7 @@ import { defaultSectionTitle } from './resumeDraft'
 import {
   analyzeBulletLength,
   applyMarkdownWrap,
+  autoResizeBulletTextarea,
   formatEntryDateRange,
   summarizeMeta,
   useEditorHighlightTarget,
@@ -300,35 +301,56 @@ export function CustomEntries({
         </div>
       </div>
 
-      {safeEntries.map((entry, index) => {
-        const bulletCount = (entry.bullets ?? []).filter((b) => b.text.trim()).length
-        const summaryMeta = summarizeMeta([
-          entry.subheading,
-          formatEntryDateRange(entry.start_date, entry.end_date),
-          bulletCount > 0 ? `${bulletCount} bullet${bulletCount === 1 ? '' : 's'}` : null,
-        ])
-        const title = (entry.heading ?? '').trim() || `Entry ${index + 1}`
-        const expanded = isEntryExpanded(entry.id)
+      {safeEntries.length === 0 ? (
+        <div
+          data-testid={`empty-custom-section-${entryLabel.toLowerCase().replace(/\s+/g, '-')}`}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-theme bg-surface-subtle/70 px-4 py-3.5 text-xs text-content-secondary"
+        >
+          <span>No {entryLabel.toLowerCase()} entries added yet.</span>
+          <button
+            type="button"
+            onClick={() => {
+              const newId = id('custom-entry')
+              expandEntry(newId)
+              onChange([{ id: newId, heading: '', links: [], bullets: [] }])
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-semibold text-brand-600 hover:border-brand-400 hover:text-brand-700 dark:text-sky-400 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Add first entry</span>
+          </button>
+        </div>
+      ) : (
+        safeEntries.map((entry, index) => {
+          const bulletCount = (entry.bullets ?? []).filter((b) => b.text.trim()).length
+          const summaryMeta = summarizeMeta([
+            entry.subheading,
+            formatEntryDateRange(entry.start_date, entry.end_date),
+            bulletCount > 0 ? `${bulletCount} bullet${bulletCount === 1 ? '' : 's'}` : null,
+          ])
+          const title = (entry.heading ?? '').trim() || `Entry ${index + 1}`
+          const expanded = isEntryExpanded(entry.id)
 
-        return (
-          <CustomEntryCard
-            key={entry.id}
-            entry={entry}
-            index={index}
-            count={safeEntries.length}
-            entryLabel={entryLabel}
-            title={title}
-            summaryMeta={summaryMeta}
-            expanded={expanded}
-            onToggleExpand={() => toggleEntryExpanded(entry.id)}
-            onRevealFromFind={() => expandEntry(entry.id)}
-            onMove={(offset) => move(index, offset)}
-            onDuplicate={() => duplicate(index)}
-            onRemove={() => onChange(safeEntries.filter((_, entryIndex) => entryIndex !== index))}
-            onUpdate={(updates) => update(index, updates)}
-          />
-        )
-      })}
+          return (
+            <CustomEntryCard
+              key={entry.id}
+              entry={entry}
+              index={index}
+              count={safeEntries.length}
+              entryLabel={entryLabel}
+              title={title}
+              summaryMeta={summaryMeta}
+              expanded={expanded}
+              onToggleExpand={() => toggleEntryExpanded(entry.id)}
+              onRevealFromFind={() => expandEntry(entry.id)}
+              onMove={(offset) => move(index, offset)}
+              onDuplicate={() => duplicate(index)}
+              onRemove={() => onChange(safeEntries.filter((_, entryIndex) => entryIndex !== index))}
+              onUpdate={(updates) => update(index, updates)}
+            />
+          )
+        })
+      )}
     </div>
   )
 }
@@ -548,9 +570,11 @@ function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResume
                 <textarea
                   ref={(node) => {
                     textareaRefs.current[bullet.id] = node
+                    autoResizeBulletTextarea(node)
                   }}
+                  rows={2}
                   aria-label={`${label} bullet ${index + 1}`}
-                  className="journey-input min-h-20 resize-y flex-1"
+                  className="journey-input !min-h-14 !py-1.5 !px-3 !text-sm resize-y flex-1"
                   placeholder="Accomplished [X] as measured by [Y], by doing [Z]..."
                   value={bullet.text}
                   onFocus={() => setFocusedBulletId(bullet.id)}
@@ -564,10 +588,22 @@ function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResume
                       } else if (key === 'i') {
                         event.preventDefault()
                         formatActiveBullet('*', bullet.id)
+                      } else if (event.key === 'Enter') {
+                        event.preventDefault()
+                        const newBulletId = id('custom-bullet')
+                        const next = [...safeBullets]
+                        next.splice(index + 1, 0, { id: newBulletId, text: '' })
+                        onChange(next)
+                        queueMicrotask(() => {
+                          textareaRefs.current[newBulletId]?.focus()
+                        })
                       }
                     }
                   }}
-                  onChange={(event) => onChange(safeBullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))}
+                  onChange={(event) => {
+                    autoResizeBulletTextarea(event.currentTarget)
+                    onChange(safeBullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))
+                  }}
                 />
               </div>
               {showLengthHint && lengthHint && (
@@ -607,7 +643,42 @@ function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResume
 }
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label><span className="journey-label !mb-1 !text-xs">{label}</span><input className={fieldClass} value={value} onChange={(event) => onChange(event.target.value)} /></label>
+  const inputId = useId()
+  const isEndDate = label.toLowerCase().includes('end date')
+  const isPresent = value.trim().toLowerCase() === 'present'
+
+  if (!isEndDate) {
+    return (
+      <label>
+        <span className="journey-label !mb-1 !text-xs">{label}</span>
+        <input className={fieldClass} value={value} onChange={(event) => onChange(event.target.value)} />
+      </label>
+    )
+  }
+
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <label htmlFor={inputId} className="journey-label !mb-0 !text-xs">
+          {label}
+        </label>
+        <button
+          type="button"
+          aria-pressed={isPresent}
+          onClick={() => onChange(isPresent ? '' : 'Present')}
+          title={isPresent ? 'Clear Present end date' : 'Set end date to Present'}
+          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+            isPresent
+              ? 'bg-brand-600 text-white dark:bg-sky-500 dark:text-slate-950'
+              : 'border border-border-theme bg-surface text-content-muted hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300'
+          }`}
+        >
+          Present
+        </button>
+      </div>
+      <input id={inputId} className={fieldClass} value={value} onChange={(event) => onChange(event.target.value)} />
+    </div>
+  )
 }
 
 function IconButton({ label, disabled = false, tone = 'default', onClick, children }: { label: string; disabled?: boolean; tone?: 'default' | 'danger'; onClick: () => void; children: React.ReactNode }) {

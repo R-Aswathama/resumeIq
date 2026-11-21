@@ -2030,6 +2030,7 @@ export default function ResumeEditorPage() {
             presentation={editor.presentation}
             canvasActions={canvasActions}
             aiHighlights={canvasAiHighlights}
+            activeSectionId={activeTab}
             designRail={
               templateGalleryEnabled && editor.presentation
                 ? {

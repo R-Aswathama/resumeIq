@@ -152,6 +152,26 @@ const CONTACT_LINK_PRESETS: Array<{ label: string; placeholderUrl: string }> = [
   { label: 'Portfolio', placeholderUrl: 'https://' },
 ]
 
+const PROJECT_LINK_PRESETS: Array<{ label: string }> = [
+  { label: 'GitHub' },
+  { label: 'Live Demo' },
+]
+
+const SKILL_CATEGORY_PRESETS: string[] = [
+  'Languages',
+  'Frameworks',
+  'Cloud & DevOps',
+  'Databases',
+]
+
+export function autoResizeBulletTextarea(node: HTMLTextAreaElement | null) {
+  if (!node) return
+  node.style.height = 'auto'
+  if (node.scrollHeight > 0) {
+    node.style.height = `${Math.max(54, node.scrollHeight)}px`
+  }
+}
+
 export interface SummaryLengthHint {
   words: number
   lines: number
@@ -908,14 +928,39 @@ export default function ResumeSectionEditor({
                   const next = copy(document); next.projects[index].technologies = values; onChange(next)
                 }} />
                 <div className="grid gap-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-content-secondary">Project links</span>
-                    <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand-600 dark:text-brand-400" onClick={() => {
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-medium text-content-secondary">Project links</span>
+                      {PROJECT_LINK_PRESETS.map((preset) => {
+                        const alreadyHas = (entry.links ?? []).some(
+                          (link) => link.label.trim().toLowerCase() === preset.label.toLowerCase(),
+                        )
+                        if (alreadyHas) return null
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            aria-label={`Add ${preset.label} project link`}
+                            onClick={() => {
+                              const next = copy(document)
+                              if (!next.projects[index].links) next.projects[index].links = []
+                              next.projects[index].links.push({ id: id('project-link'), label: preset.label, url: '' })
+                              onChange(next)
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-border-theme bg-surface px-2 py-0.5 text-xs font-medium text-content-secondary hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                          >
+                            <Plus className="h-3 w-3" aria-hidden="true" />
+                            <span>{preset.label}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <button type="button" className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline" onClick={() => {
                       const next = copy(document)
                       if (!next.projects[index].links) next.projects[index].links = []
                       next.projects[index].links.push({ id: id('project-link'), label: '', url: '' })
                       onChange(next)
-                    }}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button>
+                    }}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add link</button>
                   </div>
                   {(entry.links ?? []).map((link, linkIndex) => (
                     <div key={link.id} className="grid min-w-0 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
@@ -1022,10 +1067,31 @@ export default function ResumeSectionEditor({
         }}
       >
       {allSkillsExpanded && skillGroups.map((group, index) => (
-        <div key={group.id} data-entry-id={group.id} data-bullet-id={group.id} className="grid min-w-0 gap-2.5 border-b border-border-theme pb-4 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto] items-start transition-colors duration-150 ease-out rounded-lg p-1">
-          <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
-            const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
-          }} />
+        <div key={group.id} data-entry-id={group.id} data-bullet-id={group.id} className="grid min-w-0 gap-2.5 border-b border-border-theme pb-4 sm:grid-cols-[10.5rem_minmax(0,1fr)_auto] items-start transition-colors duration-150 ease-out rounded-lg p-1">
+          <div className="grid min-w-0 gap-1.5">
+            <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
+              const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
+            }} />
+            {!group.label.trim() && (
+              <div className="flex flex-wrap gap-1" data-testid={`skill-category-presets-${index + 1}`}>
+                {SKILL_CATEGORY_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-label={`Set skill category to ${preset}`}
+                    onClick={() => {
+                      const next = copy(document)
+                      next.skills[index].label = preset
+                      onChange(next)
+                    }}
+                    className="rounded border border-border-theme bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-content-muted hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <CommaListField ariaLabel="Skills" showChips placeholder="Python, Java, TypeScript" values={group.skills ?? []} onChange={(values) => {
             const next = copy(document); next.skills[index].skills = values; onChange(next)
           }} />
@@ -1283,8 +1349,68 @@ function SectionSuggestions({
   )
 }
 
-function Field({ label: fieldLabel, value, onChange, type = 'text', placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string }) {
-  return <label><span className="journey-label !mb-1 !text-xs">{fieldLabel}</span><input type={type} className={fieldClass} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>
+function Field({
+  label: fieldLabel,
+  value,
+  onChange,
+  type = 'text',
+  placeholder,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  type?: string
+  placeholder?: string
+}) {
+  const inputId = useId()
+  const isEndDate = fieldLabel.toLowerCase().includes('end date')
+  const isPresent = value.trim().toLowerCase() === 'present'
+
+  if (!isEndDate) {
+    return (
+      <label>
+        <span className="journey-label !mb-1 !text-xs">{fieldLabel}</span>
+        <input
+          type={type}
+          className={fieldClass}
+          value={value}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </label>
+    )
+  }
+
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <label htmlFor={inputId} className="journey-label !mb-0 !text-xs">
+          {fieldLabel}
+        </label>
+        <button
+          type="button"
+          aria-pressed={isPresent}
+          onClick={() => onChange(isPresent ? '' : 'Present')}
+          title={isPresent ? 'Clear Present end date' : 'Set end date to Present'}
+          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+            isPresent
+              ? 'bg-brand-600 text-white dark:bg-sky-500 dark:text-slate-950'
+              : 'border border-border-theme bg-surface text-content-muted hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300'
+          }`}
+        >
+          Present
+        </button>
+      </div>
+      <input
+        id={inputId}
+        type={type}
+        className={fieldClass}
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  )
 }
 
 function CommaListField({
@@ -1579,7 +1705,24 @@ function Entries({
           </button>
         </div>
       </div>
-      {children}
+      {itemCount === 0 ? (
+        <div
+          data-testid={`empty-section-${title.toLowerCase().replace(/\s+/g, '-')}`}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-theme bg-surface-subtle/70 px-4 py-3.5 text-xs text-content-secondary"
+        >
+          <span>No {title.toLowerCase()} entries added yet.</span>
+          <button
+            type="button"
+            onClick={onAdd}
+            className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-semibold text-brand-600 hover:border-brand-400 hover:text-brand-700 dark:text-sky-400 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{addLabel} (first item)</span>
+          </button>
+        </div>
+      ) : (
+        children
+      )}
     </div>
   )
 }
@@ -1789,9 +1932,11 @@ function BulletEditor({
                 <textarea
                   ref={(node) => {
                     textareaRefs.current[bullet.id] = node
+                    autoResizeBulletTextarea(node)
                   }}
+                  rows={2}
                   aria-label={`${bulletLabel} ${index + 1}`}
-                  className="journey-input min-h-20 resize-y flex-1"
+                  className="journey-input !min-h-14 !py-1.5 !px-3 !text-sm resize-y flex-1"
                   placeholder={placeholder}
                   value={bullet.text}
                   onFocus={() => setFocusedBulletId(bullet.id)}
@@ -1805,10 +1950,22 @@ function BulletEditor({
                       } else if (key === 'i') {
                         event.preventDefault()
                         formatActiveBullet('*', bullet.id)
+                      } else if (event.key === 'Enter') {
+                        event.preventDefault()
+                        const newBulletId = id('bullet')
+                        const next = [...bullets]
+                        next.splice(index + 1, 0, { id: newBulletId, text: '' })
+                        onChange(next)
+                        queueMicrotask(() => {
+                          textareaRefs.current[newBulletId]?.focus()
+                        })
                       }
                     }
                   }}
-                  onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))}
+                  onChange={(event) => {
+                    autoResizeBulletTextarea(event.currentTarget)
+                    onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))
+                  }}
                 />
               </div>
               {showLengthHint && lengthHint && (

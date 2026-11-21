@@ -655,6 +655,11 @@ body {
   background-color: rgb(240 249 255 / 0.45);
 }
 
+.canvas-interactive-block[data-active-section='true']:not([data-pinned='true']) {
+  outline-color: rgb(2 132 199 / 0.42);
+  background-color: rgb(240 249 255 / 0.24);
+}
+
 .canvas-block-toolbar {
   opacity: 0;
   pointer-events: none;

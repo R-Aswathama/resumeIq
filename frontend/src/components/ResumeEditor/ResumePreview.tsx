@@ -22,6 +22,7 @@ interface ResumePreviewProps {
   canvasActions?: InteractiveCanvasActions
   aiHighlights?: CanvasAiHighlights | null
   designRail?: ResumeDesignRailProps
+  activeSectionId?: string | null
 }
 
 export default function ResumePreview({
@@ -37,6 +38,7 @@ export default function ResumePreview({
   canvasActions,
   aiHighlights,
   designRail,
+  activeSectionId = null,
 }: ResumePreviewProps) {
   const hasInteractiveCanvas = Boolean(document)
   const [selectedMode, setSelectedMode] = useState<ResumePreviewMode>(initialMode)
@@ -174,6 +176,7 @@ export default function ResumePreview({
               aiHighlights={aiHighlights}
               showAiHighlights={showAiHighlights}
               pageCount={pageCount}
+              activeSectionId={activeSectionId}
               onAutoFitOnePage={
                 designRail
                   ? () => {

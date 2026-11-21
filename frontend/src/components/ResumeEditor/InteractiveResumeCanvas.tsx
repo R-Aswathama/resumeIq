@@ -36,6 +36,7 @@ interface InteractiveResumeCanvasProps {
   showAiHighlights?: boolean
   pageCount?: number | null
   onAutoFitOnePage?: () => void
+  activeSectionId?: string | null
 }
 
 const FONT_STACKS: Record<ResolvedResumeStyle['fontFamily'], string> = {
@@ -533,6 +534,7 @@ export default function InteractiveResumeCanvas({
   showAiHighlights = true,
   pageCount = null,
   onAutoFitOnePage,
+  activeSectionId = null,
 }: InteractiveResumeCanvasProps) {
   const style = resolveEffectiveResumeStyle(presentation)
   const spacing = DENSITY_TOKENS[style.density]
@@ -701,6 +703,28 @@ export default function InteractiveResumeCanvas({
     window.document.documentElement.classList.remove('canvas-dragging-sections')
     pointerDragRef.current = null
   }, [])
+
+  const initialSectionRef = useRef<string | null>(activeSectionId)
+  useEffect(() => {
+    if (!activeSectionId || activeSectionId === 'sections') return
+    if (initialSectionRef.current === activeSectionId) {
+      initialSectionRef.current = null
+      return
+    }
+    initialSectionRef.current = null
+    const paper = paperRef.current
+    if (!paper) return
+    const target =
+      activeSectionId === 'contact'
+        ? paper.querySelector<HTMLElement>('[data-canvas-block="header"]')
+        : paper.querySelector<HTMLElement>(`[data-canvas-section="${activeSectionId}"]`)
+    if (!target) return
+    const reduced = prefersReducedMotion()
+    target.scrollIntoView?.({
+      behavior: reduced ? 'auto' : 'smooth',
+      block: 'nearest',
+    })
+  }, [activeSectionId])
 
   const handleBlockClick = (blockId: string) => (event: MouseEvent<HTMLElement>) => {
     if (!interactive) return
@@ -1937,6 +1961,7 @@ export default function InteractiveResumeCanvas({
               <header
                 data-canvas-block="header"
                 data-pinned={interactive ? String(pinnedBlock === 'header') : undefined}
+                data-active-section={activeSectionId === 'contact' ? 'true' : undefined}
                 title={interactive ? 'Click to adjust header · Double-click to edit contact details' : undefined}
                 onClick={handleBlockClick('header')}
                 onDoubleClick={
@@ -2071,6 +2096,7 @@ export default function InteractiveResumeCanvas({
                     data-canvas-section={item.section_id}
                     data-canvas-section-type={item.section_type}
                     data-pinned={interactive ? String(pinnedBlock === item.section_id) : undefined}
+                    data-active-section={activeSectionId === item.section_id ? 'true' : undefined}
                     data-dragging={isDragging ? 'true' : undefined}
                     data-grabbed={isGrabbed ? 'true' : undefined}
                     onClick={handleBlockClick(item.section_id)}

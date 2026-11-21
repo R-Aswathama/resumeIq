@@ -618,5 +618,60 @@ describe('ResumeSectionEditor bullet polish', () => {
     fireEvent.change(summaryInput, { target: { value: idealSummary } })
     expect(screen.getByTestId('summary-length-hint')).toHaveTextContent('Ideal length (2 to 3 lines)')
   })
+
+  it('supports 1-click Present end-date toggle, Cmd/Ctrl+Enter new bullet insertion, project link and skill category presets, and empty-section starter cards', () => {
+    function UxHarness() {
+      const [tab, setTab] = useState<BuiltInEditorTab>('experience')
+      const [doc, setDoc] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        experience: [],
+        projects: [{ id: 'proj-1', name: 'ResumeIQ', summary: null, links: [], technologies: [], bullets: [] }],
+        skills: [{ id: 'skill-1', label: '', skills: [] }],
+      }))
+      return (
+        <>
+          <button type="button" onClick={() => setTab('projects')}>Go projects</button>
+          <button type="button" onClick={() => setTab('skills')}>Go skills</button>
+          <ResumeSectionEditor activeTab={tab} document={doc} onChange={setDoc} flexible />
+        </>
+      )
+    }
+
+    render(<UxHarness />)
+
+    // 4. Empty-section starter card when Experience has 0 entries
+    expect(screen.getByTestId('empty-section-experience')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Add experience \(first item\)/i }))
+    expect(screen.queryByTestId('empty-section-experience')).not.toBeInTheDocument()
+
+    // 1. 1-click Present button sets and clears End date
+    const presentBtn = screen.getByRole('button', { name: 'Present' })
+    expect(presentBtn).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(presentBtn)
+    expect(presentBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('End date')).toHaveValue('Present')
+    fireEvent.click(presentBtn)
+    expect(screen.getByLabelText('End date')).toHaveValue('')
+
+    // 2. Cmd/Ctrl+Enter inside a bullet inserts a new bullet below it
+    fireEvent.click(screen.getByRole('button', { name: /Add bullet/i }))
+    const firstBullet = screen.getByLabelText('Experience bullets 1')
+    fireEvent.change(firstBullet, { target: { value: 'First accomplishment' } })
+    fireEvent.keyDown(firstBullet, { key: 'Enter', ctrlKey: true })
+    expect(screen.getByLabelText('Experience bullets 2')).toBeInTheDocument()
+
+    // 3a. Project link presets (+ GitHub, + Live Demo)
+    fireEvent.click(screen.getByRole('button', { name: 'Go projects' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add GitHub project link' }))
+    expect(screen.getByDisplayValue('GitHub')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add GitHub project link' })).not.toBeInTheDocument()
+
+    // 3b. Skill category presets when category label is empty
+    fireEvent.click(screen.getByRole('button', { name: 'Go skills' }))
+    expect(screen.getByTestId('skill-category-presets-1')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set skill category to Cloud & DevOps' }))
+    expect(screen.getByLabelText('Skill category')).toHaveValue('Cloud & DevOps')
+    expect(screen.queryByTestId('skill-category-presets-1')).not.toBeInTheDocument()
+  })
 })
 
