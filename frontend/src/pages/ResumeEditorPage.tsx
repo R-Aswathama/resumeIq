@@ -2074,10 +2074,10 @@ export default function ResumeEditorPage() {
           />
         </div>
         <fieldset id="resume-edit-pane" data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
-          <div className="sticky top-0 z-10 bg-page pb-2 pt-0.5 transition-colors">
+          <div className="sticky top-0 z-10 min-w-0 bg-page pb-2 pt-0.5 transition-colors">
             <div className="overflow-hidden rounded-xl border border-border-theme bg-surface shadow-sm">
-              <div className="flex items-center gap-1 p-1">
-                <nav className="flex flex-1 min-w-0 gap-1 overflow-x-auto" aria-label="Resume sections">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 p-1.5">
+                <nav className="flex flex-1 min-w-0 flex-wrap gap-1" aria-label="Resume sections">
                   {tabs.map((tab) => {
                     const suggestionCount = (tab.id in sectionSuggestionCounts)
                       ? sectionSuggestionCounts[tab.id as BuiltInEditorTab] ?? 0
@@ -2097,7 +2097,7 @@ export default function ResumeEditorPage() {
                         }
                         aria-current={activeTab === tab.id ? 'step' : undefined}
                         onClick={() => selectSection(tab.id)}
-                        className="journey-tab inline-flex items-center gap-1.5"
+                        className="journey-tab !min-h-8 !px-2.5 !py-1 !text-xs inline-flex items-center gap-1"
                       >
                         <span>{tab.label}</span>
                         {isComplete && (
@@ -2119,7 +2119,7 @@ export default function ResumeEditorPage() {
                     <button
                       type="button"
                       onClick={addCustomSection}
-                      className="journey-tab inline-flex items-center gap-1 text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium whitespace-nowrap cursor-pointer shrink-0"
+                      className="journey-tab !min-h-8 !px-2.5 !py-1 !text-xs inline-flex items-center gap-1 text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium whitespace-nowrap cursor-pointer shrink-0"
                       title="Add a new custom section"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2127,8 +2127,8 @@ export default function ResumeEditorPage() {
                     </button>
                   )}
                 </nav>
-                <div className="flex shrink-0 items-center gap-1.5 border-l border-border-theme pl-2 pr-1.5">
-                  <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] tabular-nums text-content-muted">
+                <div className="flex shrink-0 items-center gap-1.5 pl-1">
+                  <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] tabular-nums text-content-muted">
                     <span>Step {activeTabIndex + 1} of {tabs.length}</span>
                     <span className="font-semibold text-brand-600 dark:text-sky-400">{progressPercent}%</span>
                   </span>

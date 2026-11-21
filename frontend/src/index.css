@@ -365,12 +365,17 @@ body {
   .editor-preview-pane,
   .editor-edit-pane {
     @apply min-w-0;
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
   .editor-preview-pane {
     @apply grid content-start gap-4 pb-8;
   }
   .editor-edit-pane {
     @apply grid content-start gap-5 pb-14;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: hidden;
   }
   .editor-preview-pane[data-active='false'],
   .editor-edit-pane[data-active='false'] {
@@ -417,10 +422,12 @@ body {
     }
     .editor-edit-pane[data-active] {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       position: static;
       height: 100%;
       min-height: 0;
       max-height: 100%;
+      overflow-x: hidden;
       overflow-y: auto;
       overscroll-behavior: contain;
       scrollbar-width: thin;

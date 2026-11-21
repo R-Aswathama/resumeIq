@@ -103,11 +103,11 @@ export default function FlexibleSectionsEditor({
           return (
             <li
               key={item.section_id}
-              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2"
               data-section={item.section_id}
             >
-              <div className="flex min-w-[14rem] flex-1 items-center gap-2">
-                <span className="w-5 shrink-0 text-center text-xs font-semibold tabular-nums text-content-muted">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="w-4 shrink-0 text-center text-xs font-semibold tabular-nums text-content-muted">
                   {index + 1}
                 </span>
                 <label htmlFor={`section-title-${index + 1}`} className="sr-only">
@@ -116,7 +116,7 @@ export default function FlexibleSectionsEditor({
                 <input
                   id={`section-title-${index + 1}`}
                   type="text"
-                  className={`${fieldClass} !min-h-8 !py-1 !px-2.5 text-sm font-medium flex-1`}
+                  className={`${fieldClass} !min-h-8 !py-1 !px-2.5 text-sm font-medium min-w-[7rem] flex-1`}
                   aria-label={`Section title ${index + 1}`}
                   placeholder={`${defaultTitle} (leave blank to hide header)`}
                   value={item.title}
@@ -126,7 +126,7 @@ export default function FlexibleSectionsEditor({
                   <button
                     type="button"
                     onClick={() => changeLayout(index, { title: defaultTitle })}
-                    className="shrink-0 text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+                    className="shrink-0 whitespace-nowrap text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
                   >
                     Restore default ({defaultTitle})
                   </button>
@@ -134,7 +134,7 @@ export default function FlexibleSectionsEditor({
                   <button
                     type="button"
                     onClick={() => changeLayout(index, { title: defaultTitle })}
-                    className="shrink-0 text-xs text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+                    className="shrink-0 whitespace-nowrap text-xs text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
                   >
                     Reset to default ({defaultTitle})
                   </button>
@@ -142,14 +142,14 @@ export default function FlexibleSectionsEditor({
                   <button
                     type="button"
                     onClick={() => changeLayout(index, { title: '' })}
-                    className="shrink-0 text-xs text-content-muted hover:text-content-primary cursor-pointer"
+                    className="shrink-0 whitespace-nowrap text-xs text-content-muted hover:text-content-primary cursor-pointer"
                     title="Hide header and divider line in PDF"
                   >
                     Hide header
                   </button>
                 )}
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 {customSection && onSelectTab && (
                   <button
                     type="button"
@@ -160,7 +160,7 @@ export default function FlexibleSectionsEditor({
                     Edit content →
                   </button>
                 )}
-                <label className="inline-flex min-h-8 items-center gap-1.5 px-2 text-xs font-medium text-content-secondary cursor-pointer">
+                <label className="inline-flex min-h-8 items-center gap-1.5 px-1.5 text-xs font-medium text-content-secondary whitespace-nowrap cursor-pointer">
                   <input
                     type="checkbox"
                     aria-label={`Show ${item.title || 'section'} in PDF`}

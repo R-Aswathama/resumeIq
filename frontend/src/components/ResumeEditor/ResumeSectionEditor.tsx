@@ -466,7 +466,7 @@ export default function ResumeSectionEditor({
             }}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button>
           </div>
           {(document.contact?.links ?? []).map((link, index) => (
-            <div key={link.id} className="grid gap-2 border-b border-border-theme pb-3 sm:grid-cols-[10rem_1fr_auto]">
+            <div key={link.id} className="grid min-w-0 gap-2 border-b border-border-theme pb-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
               <input aria-label="Link label" className={fieldClass} value={link.label} placeholder="LinkedIn" onChange={(event) => {
                 const next = copy(document); next.contact.links[index].label = event.target.value; onChange(next)
               }} />
@@ -816,7 +816,7 @@ export default function ResumeSectionEditor({
                     }}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button>
                   </div>
                   {(entry.links ?? []).map((link, linkIndex) => (
-                    <div key={link.id} className="grid gap-2 sm:grid-cols-[10rem_1fr_auto]">
+                    <div key={link.id} className="grid min-w-0 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
                       <input aria-label="Project link label" className={fieldClass} value={link.label} placeholder="Live demo" onChange={(event) => {
                         const next = copy(document); next.projects[index].links[linkIndex].label = event.target.value; onChange(next)
                       }} />
@@ -893,7 +893,7 @@ export default function ResumeSectionEditor({
         onChange(next)
       }}>
       {(document.skills ?? []).map((group, index) => (
-        <div key={group.id} data-entry-id={group.id} data-bullet-id={group.id} className="grid gap-3 border-b border-border-theme pb-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] items-start transition-colors duration-150 ease-out rounded-lg p-1">
+        <div key={group.id} data-entry-id={group.id} data-bullet-id={group.id} className="grid min-w-0 gap-2.5 border-b border-border-theme pb-4 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto] items-start transition-colors duration-150 ease-out rounded-lg p-1">
           <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
             const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
           }} />
@@ -1300,7 +1300,7 @@ function AchievementsList({
             key={entry.id}
             data-entry-id={entry.id}
             data-bullet-id={entry.id}
-            className="group grid gap-2 border-b border-border-theme pb-3 sm:grid-cols-[minmax(0,1fr)_14rem_auto] items-start transition-colors duration-150 ease-out rounded-lg p-1"
+            className="group grid min-w-0 gap-2 border-b border-border-theme pb-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] items-start transition-colors duration-150 ease-out rounded-lg p-1"
           >
             <div className="min-w-0">
               <div className="flex items-start gap-2.5 min-w-0">
@@ -1706,7 +1706,7 @@ function BulletEditor({
 }
 
 function LinkEditor({ label: linkLabel, links, onChange }: { label: string; links: Array<{ id: string; label: string; url: string }>; onChange: (links: Array<{ id: string; label: string; url: string }>) => void }) {
-  return <div className="grid gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-content-secondary">{linkLabel}</span><button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...links, { id: id('education-link'), label: '', url: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button></div>{links.map((link, index) => <div key={link.id} className="grid gap-2 sm:grid-cols-[10rem_1fr_auto]"><input aria-label={`${linkLabel} ${index + 1} label`} className={fieldClass} value={link.label} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, label: event.target.value } : item))} /><input aria-label={`${linkLabel} ${index + 1} URL`} type="url" className={fieldClass} value={link.url} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, url: event.target.value } : item))} /><RemoveButton compact label={`Remove ${linkLabel} ${index + 1}`} onClick={() => onChange(links.filter((item) => item.id !== link.id))} /></div>)}</div>
+  return <div className="grid min-w-0 gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-content-secondary">{linkLabel}</span><button type="button" className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...links, { id: id('education-link'), label: '', url: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button></div>{links.map((link, index) => <div key={link.id} className="grid min-w-0 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_auto]"><input aria-label={`${linkLabel} ${index + 1} label`} className={fieldClass} value={link.label} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, label: event.target.value } : item))} /><input aria-label={`${linkLabel} ${index + 1} URL`} type="url" className={fieldClass} value={link.url} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, url: event.target.value } : item))} /><RemoveButton compact label={`Remove ${linkLabel} ${index + 1}`} onClick={() => onChange(links.filter((item) => item.id !== link.id))} /></div>)}</div>
 }
 
 function IconButton({ label, disabled = false, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
