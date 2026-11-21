@@ -55,16 +55,39 @@ export default function ResumePreview({
 
   return (
     <section aria-label="Resume preview" className="card flex min-w-0 flex-col overflow-hidden h-full">
-      <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 sm:px-5 py-3 shrink-0">
-        <div className="min-w-0">
-          <h2 className="journey-subheading">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-1.5 shrink-0">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
             {activeMode === 'interactive' ? 'Live preview' : 'Exact PDF preview'}
           </h2>
-          <p className={`journey-copy ${status === 'error' ? 'text-rose-700 dark:text-rose-400' : ''}`} role="status" aria-label="PDF preview status" aria-live="polite" aria-atomic="true">
-            {statusText}
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+          <p
+            className={`inline-flex items-center gap-1.5 text-xs font-medium truncate ${
+              status === 'error'
+                ? 'text-rose-700 dark:text-rose-400'
+                : 'text-slate-500 dark:text-slate-400'
+            }`}
+            role="status"
+            aria-label="PDF preview status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                status === 'error'
+                  ? 'bg-rose-500'
+                  : status === 'updating'
+                    ? 'bg-brand-500 animate-pulse'
+                    : status === 'current'
+                      ? 'bg-emerald-500'
+                      : 'bg-amber-500'
+              }`}
+            />
+            <span className="truncate">{statusText}</span>
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {hasInteractiveCanvas && (
             <div
               role="group"
@@ -75,7 +98,7 @@ export default function ResumePreview({
                 type="button"
                 aria-pressed={activeMode === 'interactive'}
                 onClick={() => setSelectedMode('interactive')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                   activeMode === 'interactive'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
@@ -88,7 +111,7 @@ export default function ResumePreview({
                 type="button"
                 aria-pressed={activeMode === 'pdf'}
                 onClick={() => setSelectedMode('pdf')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                   activeMode === 'pdf'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
@@ -106,7 +129,7 @@ export default function ResumePreview({
               aria-label="Toggle AI highlights"
               title={showAiHighlights ? 'Hide inline AI suggestions on canvas' : 'Show inline AI suggestions on canvas'}
               onClick={() => setShowAiHighlights((current) => !current)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+              className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 showAiHighlights
                   ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200'
                   : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
@@ -123,7 +146,7 @@ export default function ResumePreview({
                   ? 'One page is preferred, but two pages are allowed.'
                   : undefined
               }
-              className={`rounded-full border px-3 py-1 text-sm font-semibold ${pageCount === 2 ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}`}
+              className={`inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-semibold ${pageCount === 2 ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}`}
             >
               {pageCount} {pageCount === 1 ? 'page' : 'pages'}
             </span>
