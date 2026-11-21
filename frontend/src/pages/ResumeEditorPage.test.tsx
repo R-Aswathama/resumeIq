@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   upgradeResumeWithVault: vi.fn(),
   rewriteBulletInline: vi.fn(),
   draftSummaryInline: vi.fn(),
+  trimLongBullets: vi.fn(),
 }))
 
 const auth = vi.hoisted(() => ({
@@ -2565,5 +2566,66 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     expect(screen.getByLabelText('Experience bullets 1')).toHaveValue(
       'Architected Go backend services handling 2M daily requests at 99.98% uptime.',
     )
+  })
+
+  it('runs Smart AI Trim from the 2 pages badge, previews inline, applies all trims, and supports Undo AI', async () => {
+    const longBullet =
+      'Worked closely with multiple different backend teams in order to successfully design and implement a distributed caching layer utilizing Redis and PostgreSQL, cutting p99 latency by 45% across 2M daily queries.'
+    const trimmedBullet =
+      'Partnered with backend teams to build a Redis and PostgreSQL caching layer, cutting p99 latency by 45% across 2M daily queries.'
+
+    const docWithLongBullet: StructuredResume = {
+      ...document(),
+      experience: [
+        {
+          id: 'exp-1',
+          organization: 'Acme Cloud',
+          title: 'Backend Engineer',
+          bullets: [{ id: 'exp-long-1', text: longBullet }],
+        },
+      ],
+    }
+    mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithLongBullet }))
+    mocks.previewResumePdf.mockResolvedValue({
+      url: 'blob:two-pages',
+      pageCount: 2,
+      warning: 'two_pages',
+      etag: '"two-pages"',
+    })
+    mocks.trimLongBullets.mockResolvedValue({
+      proposals: [
+        {
+          bullet_id: 'exp-long-1',
+          section: 'experience',
+          entry_title: 'Acme Cloud',
+          original: longBullet,
+          trimmed: trimmedBullet,
+          chars_saved: 82,
+          estimated_lines_saved: 1.0,
+          preserved_metrics: ['45%', '2M'],
+          reason: 'Removed filler phrasing while keeping all metrics.',
+        },
+      ],
+      total_chars_saved: 82,
+      estimated_lines_saved: 1.0,
+      summary: 'Trimmed 1 long bullet, saving roughly 1.0 lines while keeping all metrics.',
+    })
+
+    renderPage()
+    expect(await screen.findByText('2 pages')).toBeInTheDocument()
+
+    const trimButtons = screen.getAllByRole('button', { name: 'AI trim' })
+    fireEvent.click(trimButtons[0])
+
+    const trimBar = await screen.findByRole('region', { name: 'AI trim summary' })
+    expect(within(trimBar).getByText(/AI Trim ready for 1 long bullet/i)).toBeInTheDocument()
+
+    // Apply all trims in 1 click and verify Experience bullet updated + Undo restores original
+    fireEvent.click(within(trimBar).getByRole('button', { name: 'Apply all (1)' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Experience' }))
+    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue(trimmedBullet)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo AI' }))
+    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue(longBullet)
   })
 })

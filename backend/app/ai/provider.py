@@ -128,5 +128,14 @@ class LLMProvider(ABC):
         """Draft a crisp 2-3 line professional summary from the active resume and Career Vault."""
         raise NotImplementedError
 
+    async def trim_long_bullets(
+        self,
+        *,
+        bullets: list[dict],
+        vault_text: str = "",
+    ) -> dict:
+        """Trim filler words only from long (3+ line) resume bullets while preserving every real metric."""
+        raise NotImplementedError
+
 
 

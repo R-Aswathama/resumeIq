@@ -11,7 +11,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
-import { Check, Eye, GripVertical, Link2, Mail, MapPin, Minimize2, Pencil, Phone, Plus, RotateCcw, Sparkles, X } from 'lucide-react'
+import { Check, Eye, GripVertical, Link2, LoaderCircle, Mail, MapPin, Minimize2, Pencil, Phone, Plus, RotateCcw, Scissors, Sparkles, X } from 'lucide-react'
 import type {
   ResumePresentation,
   StructuredResume,
@@ -36,6 +36,8 @@ interface InteractiveResumeCanvasProps {
   showAiHighlights?: boolean
   pageCount?: number | null
   onAutoFitOnePage?: () => void
+  onAiTrimOnePage?: () => void
+  aiTrimLoading?: boolean
   activeSectionId?: string | null
 }
 
@@ -296,11 +298,13 @@ function CanvasAiBulletCard({
         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900">
           <Sparkles className="h-3 w-3 shrink-0 text-amber-600" aria-hidden="true" />
           <span>
-            {suggestion.source === 'vault'
-              ? 'Vault metric upgrade'
-              : suggestion.source === 'tailor'
-                ? 'Job match rewrite'
-                : 'Resume review rewrite'}
+            {suggestion.source === 'trim'
+              ? `AI trim${suggestion.linesSaved ? ` (saves ~${suggestion.linesSaved} lines)` : ''}`
+              : suggestion.source === 'vault'
+                ? 'Vault metric upgrade'
+                : suggestion.source === 'tailor'
+                  ? 'Job match rewrite'
+                  : 'Resume review rewrite'}
           </span>
         </span>
         <button
@@ -545,6 +549,8 @@ export default function InteractiveResumeCanvas({
   showAiHighlights = true,
   pageCount = null,
   onAutoFitOnePage,
+  onAiTrimOnePage,
+  aiTrimLoading = false,
   activeSectionId = null,
 }: InteractiveResumeCanvasProps) {
   const style = resolveEffectiveResumeStyle(presentation)
@@ -2190,6 +2196,21 @@ export default function InteractiveResumeCanvas({
                 >
                   <Minimize2 className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                   <span>Fit to 1 page</span>
+                </button>
+              )}
+              {onAiTrimOnePage && (
+                <button
+                  type="button"
+                  disabled={aiTrimLoading}
+                  onClick={() => onAiTrimOnePage()}
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-400/90 bg-white px-2 py-0.5 text-[10px] font-bold text-amber-900 hover:bg-amber-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 disabled:opacity-50"
+                >
+                  {aiTrimLoading ? (
+                    <LoaderCircle className="h-2.5 w-2.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : (
+                    <Scissors className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{aiTrimLoading ? 'Trimming...' : 'AI trim'}</span>
                 </button>
               )}
             </div>

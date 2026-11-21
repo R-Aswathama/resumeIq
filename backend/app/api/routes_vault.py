@@ -15,6 +15,8 @@ from app.schemas.vault import (
     InlineBulletRewriteResponse,
     InlineSummaryDraftRequest,
     InlineSummaryDraftResponse,
+    TrimBulletsRequest,
+    TrimBulletsResponse,
     VaultGenerateResumeRequest,
     VaultGenerateResumeResponse,
     VaultImportResponse,
@@ -30,6 +32,7 @@ from app.services.vault_service import (
     import_vault_document,
     run_inline_bullet_rewrite,
     run_inline_summary_draft,
+    run_trim_long_bullets,
     run_vault_generate_resume,
     run_vault_polish,
     run_vault_upgrade,
@@ -191,6 +194,26 @@ async def draft_summary_inline(
         job_description=payload.job_description,
         tone=payload.tone,
     )
+
+
+@router.post("/trim-bullets", response_model=TrimBulletsResponse)
+async def trim_bullets_for_one_page(
+    payload: TrimBulletsRequest,
+    request: Request,
+    _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> TrimBulletsResponse:
+    """Trim filler wording only from long 3+ line bullets to fit 1 page while keeping every metric."""
+    require_csrf(request, auth_context)
+    return await run_trim_long_bullets(
+        db=db,
+        user_id=auth_context.user.id,
+        resume=payload.resume,
+        max_bullets=payload.max_bullets,
+        min_chars=payload.min_chars,
+    )
+
 
 
 

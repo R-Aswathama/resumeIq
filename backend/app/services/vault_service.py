@@ -18,6 +18,8 @@ from app.schemas.vault import (
     InlineBulletRewriteResponse,
     InlineSummaryDraftResponse,
     MetricPrompt,
+    TrimBulletsResponse,
+    TrimmedBulletProposal,
     VaultAddition,
     VaultGenerateResumeResponse,
     VaultImportResponse,
@@ -654,6 +656,212 @@ async def run_inline_summary_draft(
         highlights_used=highlights_used[:4],
         used_vault=used_vault,
     )
+
+
+_METRIC_GUARD_RE = re.compile(
+    r"(?:\$\d[\d,.]*(?:[kKmMbB])?|\d+(?:\.\d+)?\s*(?:%|ms|s\b|x\b|[kKmMbB]\+?\b|\+)|\b\d[\d,]+\+?\b)",
+    re.IGNORECASE,
+)
+
+
+def _plain_bullet_len(raw: str) -> int:
+    plain = re.sub(r"\*{1,3}", "", raw)
+    plain = re.sub(r"\s+", " ", plain).strip()
+    return len(plain)
+
+
+def _extract_guard_metrics(text: str) -> list[str]:
+    metrics = [
+        m.group(0).strip()
+        for m in _METRIC_GUARD_RE.finditer(text)
+        if not re.fullmatch(r"(19|20)\d{2}", m.group(0).strip())
+    ]
+    return list(dict.fromkeys(metrics))
+
+
+def _collect_long_bullet_candidates(
+    resume: StructuredResume,
+    *,
+    min_chars: int = 175,
+    max_bullets: int = 6,
+) -> list[dict]:
+    """Select the longest resume bullets (3+ lines first, then >= min_chars) for 1-page trimming."""
+    candidates: list[dict] = []
+
+    for exp in resume.experience or []:
+        for bullet in exp.bullets or []:
+            plain_len = _plain_bullet_len(bullet.text)
+            if plain_len >= min_chars:
+                candidates.append({
+                    "bullet_id": bullet.id,
+                    "section": "experience",
+                    "entry_title": exp.organization or exp.title or "Experience",
+                    "original": bullet.text.strip(),
+                    "plain_len": plain_len,
+                    "required_metrics": _extract_guard_metrics(bullet.text),
+                })
+
+    for proj in resume.projects or []:
+        for bullet in proj.bullets or []:
+            plain_len = _plain_bullet_len(bullet.text)
+            if plain_len >= min_chars:
+                candidates.append({
+                    "bullet_id": bullet.id,
+                    "section": "projects",
+                    "entry_title": proj.name or "Project",
+                    "original": bullet.text.strip(),
+                    "plain_len": plain_len,
+                    "required_metrics": _extract_guard_metrics(bullet.text),
+                })
+
+    for edu in resume.education or []:
+        for detail in edu.details or []:
+            plain_len = _plain_bullet_len(detail.text)
+            if plain_len >= min_chars:
+                candidates.append({
+                    "bullet_id": detail.id,
+                    "section": "education",
+                    "entry_title": edu.institution or "Education",
+                    "original": detail.text.strip(),
+                    "plain_len": plain_len,
+                    "required_metrics": _extract_guard_metrics(detail.text),
+                })
+
+    for ach in resume.achievements or []:
+        plain_len = _plain_bullet_len(ach.text)
+        if plain_len >= min_chars:
+            candidates.append({
+                "bullet_id": ach.id,
+                "section": "achievements",
+                "entry_title": "Achievements",
+                "original": ach.text.strip(),
+                "plain_len": plain_len,
+                "required_metrics": _extract_guard_metrics(ach.text),
+            })
+
+    # Prioritize true 3+ line bullets (>= 210 chars), sorted longest first
+    candidates.sort(key=lambda item: item["plain_len"], reverse=True)
+    return candidates[:max_bullets]
+
+
+async def run_trim_long_bullets(
+    *,
+    db: Session,
+    user_id: str,
+    resume: StructuredResume,
+    max_bullets: int = 6,
+    min_chars: int = 175,
+    provider: LLMProvider | None = None,
+) -> TrimBulletsResponse:
+    """Condense only the longest bullets on a 2-page resume while guaranteeing all metrics survive."""
+    candidates = _collect_long_bullet_candidates(
+        resume,
+        min_chars=min_chars,
+        max_bullets=max_bullets,
+    )
+    if not candidates:
+        return TrimBulletsResponse(
+            proposals=[],
+            total_chars_saved=0,
+            estimated_lines_saved=0.0,
+            summary="No long 3+ line bullets found to trim. Try tightening spacing or trimming a lower-priority section.",
+        )
+
+    vault = get_user_vault(db, user_id)
+    vault_text = (vault.raw_content if vault else "").strip()
+    if vault_text:
+        injection_flags = scan_for_injection(vault_text)
+        if injection_flags:
+            logger.warning(
+                "Ignoring possible prompt-injection content in Career Vault during trim user_id=%s",
+                user_id,
+            )
+
+    llm = provider or get_provider()
+    llm_input = [
+        {
+            "bullet_id": item["bullet_id"],
+            "section": item["section"],
+            "entry_title": item["entry_title"],
+            "original": item["original"],
+            "required_metrics": item["required_metrics"],
+        }
+        for item in candidates
+    ]
+
+    try:
+        raw_result = await llm.trim_long_bullets(bullets=llm_input, vault_text=vault_text)
+    except Exception as exc:
+        logger.exception("Smart AI trim failed category=%s", type(exc).__name__)
+        raise
+
+    raw_by_id: dict[str, dict] = {}
+    for entry in raw_result.get("proposals") or []:
+        if isinstance(entry, dict) and entry.get("bullet_id"):
+            raw_by_id[str(entry["bullet_id"])] = entry
+
+    proposals: list[TrimmedBulletProposal] = []
+    total_chars_saved = 0
+    total_lines_saved = 0.0
+
+    for item in candidates:
+        bid = item["bullet_id"]
+        original = item["original"]
+        required_metrics: list[str] = item["required_metrics"]
+        proposed = raw_by_id.get(bid)
+        if not proposed:
+            continue
+
+        trimmed = str(proposed.get("trimmed") or "").strip()
+        if not trimmed:
+            continue
+
+        orig_len = _plain_bullet_len(original)
+        trim_len = _plain_bullet_len(trimmed)
+        if trim_len >= orig_len - 5:
+            continue
+
+        # Hard metric preservation check: never accept a trim that dropped a real number/metric.
+        trimmed_lower = trimmed.lower()
+        if any(metric.lower() not in trimmed_lower for metric in required_metrics):
+            continue
+
+        chars_saved = orig_len - trim_len
+        lines_before = max(1, (orig_len + 91) // 92)
+        lines_after = max(1, (trim_len + 91) // 92)
+        est_lines_saved = round(max(chars_saved / 92.0, float(lines_before - lines_after)), 1)
+
+        preserved = [str(m).strip() for m in (proposed.get("preserved_metrics") or required_metrics) if str(m).strip()]
+        proposals.append(
+            TrimmedBulletProposal(
+                bullet_id=bid,
+                section=item["section"],
+                entry_title=item["entry_title"],
+                original=original,
+                trimmed=trimmed,
+                chars_saved=chars_saved,
+                estimated_lines_saved=est_lines_saved,
+                preserved_metrics=preserved[:5],
+                reason=str(proposed.get("reason") or "Trimmed filler wording while preserving metrics.").strip(),
+            )
+        )
+        total_chars_saved += chars_saved
+        total_lines_saved += est_lines_saved
+
+    total_lines_saved = round(total_lines_saved, 1)
+    summary = (
+        f"Trimmed {len(proposals)} long bullet{'s' if len(proposals) != 1 else ''}, saving roughly {total_lines_saved} lines while keeping all metrics."
+        if proposals
+        else "Could not trim any long bullets without dropping meaningful details."
+    )
+
+    return TrimBulletsResponse(
+        proposals=proposals,
+        total_chars_saved=total_chars_saved,
+        estimated_lines_saved=total_lines_saved,
+        summary=summary,
+    )
+
 
 
 

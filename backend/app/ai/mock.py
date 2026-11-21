@@ -1187,6 +1187,15 @@ class MockProvider(LLMProvider):
             tone=tone,
         )
 
+    async def trim_long_bullets(
+        self,
+        *,
+        bullets: list[dict],
+        vault_text: str = "",
+    ) -> dict:
+        """Deterministic 1-page bullet condenser that removes filler while keeping every metric."""
+        return trim_long_bullets_mock(bullets=bullets, vault_text=vault_text)
+
 
 def generate_resume_from_vault_mock(
     *,
@@ -1853,6 +1862,125 @@ def draft_summary_inline_mock(
         "highlights_used": highlights_used[:3],
         "used_vault": used_vault,
     }
+
+
+_TRIM_METRIC_RE = re.compile(
+    r"(?:\$\d[\d,.]*(?:[kKmMbB])?|\d+(?:\.\d+)?\s*(?:%|ms|s\b|x\b|[kKmMbB]\+?\b|\+)|\b\d[\d,]+\+?\b)",
+    re.IGNORECASE,
+)
+
+_TRIM_FILLER_REPLACEMENTS: list[tuple[str, str]] = [
+    (r"\bin order to\b", "to"),
+    (r"\bwith the goal of\b", "to"),
+    (r"\bthat was responsible for\b", "for"),
+    (r"\bwas responsible for\b", "owned"),
+    (r"\bresponsible for\b", "owned"),
+    (r"\bworked closely with\b", "partnered with"),
+    (r"\bcollaborated closely with\b", "partnered with"),
+    (r"\bmultiple different\b", "multiple"),
+    (r"\bvarious different\b", "various"),
+    (r"\ba wide variety of\b", "diverse"),
+    (r"\ba variety of\b", "various"),
+    (r"\beffectively\s+", ""),
+    (r"\bsuccessfully\s+", ""),
+    (r"\bsignificantly\s+", ""),
+    (r"\bcontinuously\s+", ""),
+    (r"\bseamlessly\s+", ""),
+    (r"\bcomprehensively\s+", ""),
+    (r"\bproactively\s+", ""),
+    (r"\bextensively\s+", ""),
+    (r"\bleveraged\b", "used"),
+    (r"\butilizing\b", "using"),
+    (r"\butilized\b", "used"),
+    (r"\bimplemented and deployed\b", "shipped"),
+    (r"\bdesigned and implemented\b", "built"),
+    (r"\bdeveloped and maintained\b", "built"),
+    (r"\bend-to-end\s+", ""),
+    (r"\bacross the entire\b", "across"),
+    (r"\bthroughout the\b", "across"),
+    (r"\bresulting in\b", "driving"),
+    (r"\bleading to\b", "driving"),
+]
+
+
+def _deterministic_condense_bullet(text: str) -> tuple[str, list[str]]:
+    """Trim filler wording from a long bullet while guaranteeing every numeric metric stays intact."""
+    metrics = [
+        m.group(0).strip()
+        for m in _TRIM_METRIC_RE.finditer(text)
+        if not re.fullmatch(r"(19|20)\d{2}", m.group(0).strip())
+    ]
+    dedup_metrics = list(dict.fromkeys(metrics))
+
+    condensed = _strengthen_verb(text)
+    for pattern, repl in _TRIM_FILLER_REPLACEMENTS:
+        condensed = re.sub(pattern, repl, condensed, flags=re.IGNORECASE)
+
+    condensed = re.sub(r"\s{2,}", " ", condensed).strip()
+    condensed = re.sub(r"\s+([,.;:])", r"\1", condensed)
+
+    # If still very long (> 165 chars), drop trailing non-metric parenthetical or secondary clause
+    if len(condensed) > 165:
+        # Try stripping parentheticals that do not contain any metric
+        def _strip_non_metric_parens(match: re.Match[str]) -> str:
+            inner = match.group(0)
+            if any(m.lower() in inner.lower() for m in dedup_metrics):
+                return inner
+            return ""
+
+        condensed = re.sub(r"\s*\([^)]{6,80}\)", _strip_non_metric_parens, condensed)
+        condensed = re.sub(r"\s{2,}", " ", condensed).strip()
+
+    if len(condensed) > 175:
+        # Split on comma/semicolon clauses and keep all clauses containing metrics plus the opening clause
+        clauses = [c.strip() for c in re.split(r"(?<=[,;])\s+", condensed) if c.strip()]
+        if len(clauses) > 2:
+            kept = [clauses[0]]
+            for clause in clauses[1:]:
+                if any(m.lower() in clause.lower() for m in dedup_metrics):
+                    kept.append(clause)
+            candidate = " ".join(kept).strip().rstrip(",;:")
+            if len(candidate) >= 60 and len(candidate) < len(condensed):
+                condensed = candidate
+
+    if len(condensed) > 185:
+        # Preserve every metric token while trimming trailing filler words from the end
+        words = condensed.split()
+        while len(" ".join(words)) > 175 and len(words) > 14:
+            candidate_str = " ".join(words[:-1]).rstrip(",;:-")
+            if all(m.lower() in candidate_str.lower() for m in dedup_metrics):
+                words.pop()
+            else:
+                break
+        condensed = " ".join(words).rstrip(",;:-")
+
+    if condensed and not condensed.endswith((".", "!", "?")):
+        condensed += "."
+
+    return condensed, dedup_metrics
+
+
+def trim_long_bullets_mock(*, bullets: list[dict], vault_text: str = "") -> dict:
+    proposals = []
+    for item in bullets:
+        bullet_id = str(item.get("bullet_id") or "")
+        original = str(item.get("original") or "").strip()
+        if not bullet_id or not original:
+            continue
+        trimmed, preserved_metrics = _deterministic_condense_bullet(original)
+        if len(trimmed) < len(original) - 8:
+            proposals.append({
+                "bullet_id": bullet_id,
+                "trimmed": trimmed,
+                "preserved_metrics": preserved_metrics,
+                "reason": (
+                    "Removed filler phrasing to recover a line while keeping every verified metric."
+                    if preserved_metrics
+                    else "Condensed wordy phrasing to fit cleanly on 1 to 2 lines."
+                ),
+            })
+    return {"proposals": proposals}
+
 
 
 

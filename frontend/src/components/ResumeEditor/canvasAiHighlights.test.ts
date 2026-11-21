@@ -258,4 +258,33 @@ describe('canvasAiHighlights', () => {
     const afterDismiss = buildCanvasAiHighlights(doc, null, null, dismissed, vaultUpgrade)
     expect(afterDismiss.totalActionableCount).toBe(1)
   })
+
+  it('maps Smart AI Trim proposals into inline bullet highlights with linesSaved and preserved metrics', () => {
+    const doc = sampleResume()
+    const trimResult = {
+      proposals: [
+        {
+          bullet_id: 'exp-b-1',
+          section: 'experience',
+          entry_title: 'Acme Corp',
+          original: 'Worked on backend services.',
+          trimmed: 'Engineered backend services.',
+          chars_saved: 60,
+          estimated_lines_saved: 1.1,
+          preserved_metrics: ['45%'],
+          reason: 'Trimmed filler words.',
+        },
+      ],
+      total_chars_saved: 60,
+      estimated_lines_saved: 1.1,
+      summary: 'Trimmed 1 long bullet.',
+    }
+
+    const highlights = buildCanvasAiHighlights(doc, null, null, undefined, null, trimResult)
+    const match = highlights.byBulletId.get('exp-b-1')
+    expect(match?.source).toBe('trim')
+    expect(match?.linesSaved).toBe(1.1)
+    expect(match?.metricsAdded).toEqual(['45%'])
+    expect(highlights.totalActionableCount).toBe(1)
+  })
 })

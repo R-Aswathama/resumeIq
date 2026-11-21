@@ -216,4 +216,24 @@ describe('ResumeDesignRail', () => {
     fireEvent.click(resetBtn)
     expect(readPresentation().style_options).toEqual({})
   })
+
+  it('shows AI trim long bullets inside Space when pageCount is 2 and invokes callback', () => {
+    const onAiTrimOnePage = vi.fn()
+    render(
+      <ResumeDesignRail
+        presentation={{ template_id: 'professional', style_options: {} }}
+        stylePanelEnabled
+        onSelectLayout={vi.fn()}
+        onChange={vi.fn()}
+        pageCount={2}
+        onAiTrimOnePage={onAiTrimOnePage}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Spacing and margins' }))
+    const trimBtn = screen.getByRole('button', { name: 'AI trim long bullets' })
+    expect(trimBtn).toBeEnabled()
+    fireEvent.click(trimBtn)
+    expect(onAiTrimOnePage).toHaveBeenCalledOnce()
+  })
 })

@@ -529,6 +529,31 @@ export interface InlineSummaryDraftResponse {
   used_vault: boolean
 }
 
+export interface TrimBulletsRequest {
+  resume: StructuredResume
+  max_bullets?: number
+  min_chars?: number
+}
+
+export interface TrimmedBulletProposal {
+  bullet_id: string
+  section: string
+  entry_title?: string | null
+  original: string
+  trimmed: string
+  chars_saved: number
+  estimated_lines_saved: number
+  preserved_metrics: string[]
+  reason: string
+}
+
+export interface TrimBulletsResponse {
+  proposals: TrimmedBulletProposal[]
+  total_chars_saved: number
+  estimated_lines_saved: number
+  summary: string
+}
+
 export interface VaultPolishResponse {
   polished_content: string
   original_word_count: number

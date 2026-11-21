@@ -4,6 +4,7 @@ import type {
   MetricPrompt,
   ResumeReview,
   StructuredResume,
+  TrimBulletsResponse,
   VaultAddition,
   VaultUpgradeResponse,
 } from '../../types'
@@ -16,9 +17,10 @@ export interface CanvasBulletSuggestion {
   entryId: string
   bulletId: string
   improvement: BulletImprovement
-  source: 'tailor' | 'review' | 'vault'
+  source: 'tailor' | 'review' | 'vault' | 'trim'
   vaultExcerpt?: string
   metricsAdded?: string[]
+  linesSaved?: number
 }
 
 export interface CanvasSectionHighlights {
@@ -177,11 +179,12 @@ export function buildCanvasAiHighlights(
   review?: ResumeReview | null,
   dismissedKeys?: ReadonlySet<string>,
   vaultUpgrade?: VaultUpgradeResponse | null,
+  trimResult?: TrimBulletsResponse | null,
 ): CanvasAiHighlights {
   const byBulletId = new Map<string, CanvasBulletSuggestion>()
   const bySectionId = new Map<string, CanvasSectionHighlights>()
 
-  if (!guidance && !review && !vaultUpgrade) {
+  if (!guidance && !review && !vaultUpgrade && !trimResult) {
     return { byBulletId, bySectionId, totalActionableCount: 0 }
   }
 
@@ -190,12 +193,33 @@ export function buildCanvasAiHighlights(
 
   const combinedImprovements: Array<{
     improvement: BulletImprovement
-    source: 'tailor' | 'review' | 'vault'
+    source: 'tailor' | 'review' | 'vault' | 'trim'
     preferredBulletId?: string | null
     vaultExcerpt?: string
     metricsAdded?: string[]
+    linesSaved?: number
   }> = []
   const seenKeys = new Set<string>()
+
+  // 0. Smart AI Trim proposals (explicit user action to fit 1 page)
+  for (const proposal of trimResult?.proposals ?? []) {
+    const improvement: BulletImprovement = {
+      original: proposal.original,
+      improved: proposal.trimmed,
+      reason: proposal.reason || 'Trimmed filler words while keeping every verified metric.',
+    }
+    const key = bulletSuggestionKey(improvement)
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key)
+      combinedImprovements.push({
+        improvement,
+        source: 'trim',
+        preferredBulletId: proposal.bullet_id,
+        metricsAdded: proposal.preserved_metrics?.length ? proposal.preserved_metrics : undefined,
+        linesSaved: proposal.estimated_lines_saved > 0 ? proposal.estimated_lines_saved : undefined,
+      })
+    }
+  }
 
   // 1. Career Vault bullet upgrades (highest grounding priority when matched by bullet_id or text)
   for (const upgrade of vaultUpgrade?.upgrades ?? []) {
@@ -232,7 +256,7 @@ export function buildCanvasAiHighlights(
     }
   }
 
-  for (const { improvement, source, preferredBulletId, vaultExcerpt, metricsAdded } of combinedImprovements) {
+  for (const { improvement, source, preferredBulletId, vaultExcerpt, metricsAdded, linesSaved } of combinedImprovements) {
     const key = bulletSuggestionKey(improvement)
     if (dismissedKeys?.has(key)) continue
     const origNorm = normalizeEvidence(improvement.original)
@@ -284,6 +308,7 @@ export function buildCanvasAiHighlights(
         source,
         vaultExcerpt,
         metricsAdded,
+        linesSaved,
       })
     }
   }

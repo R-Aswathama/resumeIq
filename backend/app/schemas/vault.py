@@ -152,4 +152,36 @@ class InlineSummaryDraftResponse(BaseModel):
     used_vault: bool = False
 
 
+class TrimBulletsRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    resume: StructuredResume
+    max_bullets: int = Field(default=6, ge=1, le=12)
+    min_chars: int = Field(default=175, ge=100, le=500)
+
+
+class TrimmedBulletProposal(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    bullet_id: str
+    section: str = "experience"
+    entry_title: str | None = None
+    original: str
+    trimmed: str
+    chars_saved: int = 0
+    estimated_lines_saved: float = 0.0
+    preserved_metrics: list[str] = Field(default_factory=list)
+    reason: str = ""
+
+
+class TrimBulletsResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    proposals: list[TrimmedBulletProposal] = Field(default_factory=list)
+    total_chars_saved: int = 0
+    estimated_lines_saved: float = 0.0
+    summary: str = ""
+
+
+
 

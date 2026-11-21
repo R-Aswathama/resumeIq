@@ -21,6 +21,8 @@ import type {
   InlineBulletRewriteResponse,
   InlineSummaryDraftRequest,
   InlineSummaryDraftResponse,
+  TrimBulletsRequest,
+  TrimBulletsResponse,
   VaultUpgradeRequest,
   VaultUpgradeResponse,
   VaultPolishResponse,
@@ -697,6 +699,17 @@ export async function draftSummaryInline(
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Could not draft a summary right now.'))
+  }
+}
+
+export async function trimLongBullets(
+  payload: TrimBulletsRequest,
+): Promise<TrimBulletsResponse> {
+  try {
+    const { data } = await api.post<TrimBulletsResponse>('/vault/trim-bullets', payload)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not trim long bullets right now.'))
   }
 }
 

@@ -613,5 +613,55 @@ def test_inline_summary_draft_uses_resume_and_vault(client, session_factory):
     assert len(data["highlights_used"]) >= 1
 
 
+def test_trim_bullets_targets_only_long_bullets_and_preserves_every_metric(client, session_factory):
+    unauth = client.post("/api/vault/trim-bullets", json={"resume": _sample_resume()})
+    assert unauth.status_code == 401
+
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "trim-bullets-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    long_bullet = (
+        "Worked closely with multiple different backend teams in order to successfully design and implement "
+        "a comprehensive distributed caching architecture utilizing Redis and PostgreSQL, effectively cutting "
+        "p99 query latency by 45% across 2M daily requests and saving $120k annually."
+    )
+    short_bullet = "Built CI/CD deployment checks in GitHub Actions."
+    resume = _sample_resume()
+    resume["experience"][0]["bullets"] = [
+        {"id": "long-b-1", "text": long_bullet},
+        {"id": "short-b-2", "text": short_bullet},
+    ]
+
+    resp = client.post(
+        "/api/vault/trim-bullets",
+        json={"resume": resume},
+        headers=_csrf_headers(csrf_token),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert len(data["proposals"]) == 1
+    proposal = data["proposals"][0]
+    assert proposal["bullet_id"] == "long-b-1"
+    assert len(proposal["trimmed"]) < len(long_bullet)
+    assert "45%" in proposal["trimmed"]
+    assert "2M" in proposal["trimmed"]
+    assert "$120k" in proposal["trimmed"]
+    assert data["total_chars_saved"] > 0
+    assert data["estimated_lines_saved"] > 0
+
+    # Short-only resume returns empty proposals cleanly without error
+    short_only = _sample_resume()
+    short_only["experience"][0]["bullets"] = [{"id": "short-only-1", "text": short_bullet}]
+    empty_resp = client.post(
+        "/api/vault/trim-bullets",
+        json={"resume": short_only},
+        headers=_csrf_headers(csrf_token),
+    )
+    assert empty_resp.status_code == 200
+    assert empty_resp.json()["proposals"] == []
+    assert "No long" in empty_resp.json()["summary"]
+
+
+
 
 

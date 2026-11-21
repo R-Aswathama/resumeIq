@@ -19,6 +19,7 @@ from app.ai.prompts import (
     SUGGESTION_EVALUATION_SYSTEM_PROMPT,
     SOURCE_EXTRACTION_SYSTEM_PROMPT,
     SYSTEM_PROMPT,
+    TRIM_LONG_BULLETS_SYSTEM_PROMPT,
     build_career_vault_generate_resume_user_prompt,
     build_career_vault_polish_user_prompt,
     build_career_vault_upgrade_user_prompt,
@@ -30,6 +31,7 @@ from app.ai.prompts import (
     build_review_user_prompt,
     build_suggestion_evaluation_user_prompt,
     build_source_extraction_user_prompt,
+    build_trim_long_bullets_user_prompt,
     build_user_prompt,
 )
 from app.ai.provider import (
@@ -426,6 +428,56 @@ class AzureOpenAIProvider(LLMProvider):
             "response_format": {"type": "json_object"},
             "temperature": 0.25,
             "max_completion_tokens": min(settings.azure_openai_max_output_tokens, 1200),
+        }
+        try:
+            response = await self._create(params)
+        except RateLimitError as exc:
+            retry_after = None
+            resp = getattr(exc, "response", None)
+            if resp is not None:
+                retry_after = resp.headers.get("retry-after")
+            raise ProviderRateLimitError(
+                "The AI model is rate-limited right now. Please retry in a few seconds.",
+                retry_after=retry_after,
+            ) from exc
+        except BadRequestError as exc:
+            msg = str(exc).lower()
+            if any(s in msg for s in ("content_filter", "content management policy", "responsibleaipolicyviolation", "jailbreak")):
+                raise ProviderContentFilterError(
+                    "The submitted content was blocked by the AI safety filter."
+                ) from exc
+            raise
+
+        content = response.choices[0].message.content or "{}"
+        return json.loads(content)
+
+    async def trim_long_bullets(
+        self,
+        *,
+        bullets: list[dict],
+        vault_text: str = "",
+    ) -> dict:
+        from openai import BadRequestError, RateLimitError
+
+        if not bullets:
+            return {"proposals": []}
+
+        messages = [
+            {"role": "system", "content": TRIM_LONG_BULLETS_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": build_trim_long_bullets_user_prompt(
+                    bullets=bullets,
+                    vault_text=vault_text,
+                ),
+            },
+        ]
+        params: dict = {
+            "model": self._deployment,
+            "messages": messages,
+            "response_format": {"type": "json_object"},
+            "temperature": 0.15,
+            "max_completion_tokens": min(settings.azure_openai_max_output_tokens, 2200),
         }
         try:
             response = await self._create(params)

@@ -1910,11 +1910,13 @@ function InlineBulletHighlightCard({
   onDismiss?: (key: string) => void
 }) {
   const sourceLabel =
-    suggestion.source === 'vault'
-      ? 'Vault metric upgrade'
-      : suggestion.source === 'tailor'
-        ? 'Job match rewrite'
-        : 'Resume review rewrite'
+    suggestion.source === 'trim'
+      ? `AI trim for 1-page fit${suggestion.linesSaved ? ` (saves ~${suggestion.linesSaved} lines)` : ''}`
+      : suggestion.source === 'vault'
+        ? 'Vault metric upgrade'
+        : suggestion.source === 'tailor'
+          ? 'Job match rewrite'
+          : 'Resume review rewrite'
 
   return (
     <div

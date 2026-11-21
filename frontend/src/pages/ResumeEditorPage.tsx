@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, HelpCircle, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, HelpCircle, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, Scissors, Sparkles, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -28,6 +28,7 @@ import {
   saveCoverLetter,
   saveManualResume,
   saveResumeDocument,
+  trimLongBullets,
   updateCareerVault,
   uploadResumeSource,
 } from '../api/client'
@@ -83,6 +84,7 @@ import type {
   ResumeProposalDecision,
   ResumeReview,
   StructuredResume,
+  TrimBulletsResponse,
   VaultAddition,
   VaultUpgradeResponse,
 } from '../types'
@@ -247,6 +249,9 @@ export default function ResumeEditorPage() {
   const [vaultDrawerOpen, setVaultDrawerOpen] = useState(false)
   const [vaultUpgradeOpen, setVaultUpgradeOpen] = useState(false)
   const [vaultUpgrade, setVaultUpgrade] = useState<VaultUpgradeResponse | null>(null)
+  const [trimResult, setTrimResult] = useState<TrimBulletsResponse | null>(null)
+  const [trimLoading, setTrimLoading] = useState(false)
+  const [trimNotice, setTrimNotice] = useState<string | null>(null)
   const [vaultBannerNotice, setVaultBannerNotice] = useState<string | null>(null)
   const [vaultGenInfo, setVaultGenInfo] = useState<{
     missing_fields: string[]
@@ -736,9 +741,9 @@ export default function ResumeEditorPage() {
     ? SECTION_GUIDANCE[activeTab as BuiltInEditorTab | 'sections']
     : CUSTOM_SECTION_GUIDANCE
   const canvasAiHighlights = draft
-    ? buildCanvasAiHighlights(draft, guidance, review, dismissedAiKeys, vaultUpgrade)
+    ? buildCanvasAiHighlights(draft, guidance, review, dismissedAiKeys, vaultUpgrade, trimResult)
     : null
-  const sectionSuggestionCounts = draft && (guidance || review || vaultUpgrade)
+  const sectionSuggestionCounts = draft && (guidance || review || vaultUpgrade || trimResult)
     ? Object.fromEntries(
         BASE_TABS.map((tab) => [
           tab.id,
@@ -1661,6 +1666,59 @@ export default function ResumeEditorPage() {
     })
   }
 
+  async function handleRunAiTrim() {
+    if (!draft || trimLoading) return
+    if (!user || guestMode) {
+      requireAuthForAction('upgrade-vault', () => {})
+      return
+    }
+    setTrimLoading(true)
+    setTrimNotice(null)
+    try {
+      const response = await trimLongBullets({ resume: draft })
+      if (response.proposals.length === 0) {
+        setTrimResult(null)
+        setTrimNotice(response.summary || 'No long 3+ line bullets found to trim.')
+      } else {
+        setTrimResult(response)
+      }
+    } catch (caught) {
+      setTrimNotice(caught instanceof Error ? caught.message : 'Could not trim long bullets right now.')
+    } finally {
+      setTrimLoading(false)
+    }
+  }
+
+  function handleApplyAllTrims() {
+    if (!draft || !canvasAiHighlights) return
+    const pendingTrims = Array.from(canvasAiHighlights.byBulletId.values()).filter(
+      (item) => item.source === 'trim',
+    )
+    if (pendingTrims.length === 0) {
+      setTrimResult(null)
+      return
+    }
+    const previousDraft = structuredClone(draft)
+    let current = draft
+    let appliedCount = 0
+    for (const suggestion of pendingTrims) {
+      const result = applyCanvasBulletSuggestion(current, suggestion)
+      if (result.applied) {
+        current = result.updated
+        appliedCount += 1
+      }
+    }
+    if (appliedCount > 0) {
+      setLastAiUndo({
+        previousDraft,
+        label: `Trimmed ${appliedCount} long bullet${appliedCount === 1 ? '' : 's'} for 1-page fit`,
+      })
+      setTrimResult(null)
+      setTrimNotice(null)
+      changeDraft(current, true)
+    }
+  }
+
   function handleJumpToNextAiSuggestion() {
     if (!canvasAiHighlights || canvasAiHighlights.totalActionableCount === 0) return
     const orderedSections = builtInTabs.map((tab) => tab.id)
@@ -2266,6 +2324,79 @@ export default function ResumeEditorPage() {
             canvasActions={canvasActions}
             aiHighlights={canvasAiHighlights}
             activeSectionId={activeTab}
+            onAiTrimOnePage={() => void handleRunAiTrim()}
+            aiTrimLoading={trimLoading}
+            trimBanner={(() => {
+              const activeTrimSuggestions = canvasAiHighlights
+                ? Array.from(canvasAiHighlights.byBulletId.values()).filter((item) => item.source === 'trim')
+                : []
+              if (activeTrimSuggestions.length > 0 && trimResult) {
+                const linesSaved = Number(
+                  activeTrimSuggestions
+                    .reduce((acc, item) => acc + (item.linesSaved ?? 0), 0)
+                    .toFixed(1),
+                )
+                return (
+                  <div
+                    role="region"
+                    aria-label="AI trim summary"
+                    className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/50 px-3.5 py-2 text-xs text-amber-950 dark:text-amber-100 shrink-0"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <Scissors className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                      <span>
+                        AI Trim ready for {activeTrimSuggestions.length} long bullet{activeTrimSuggestions.length === 1 ? '' : 's'}
+                        {linesSaved > 0 ? ` (~${linesSaved} lines saved, metrics kept)` : ' (metrics kept)'}
+                      </span>
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleApplyAllTrims}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Apply all ({activeTrimSuggestions.length})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleJumpToNextAiSuggestion}
+                        className="rounded-lg border border-amber-300 dark:border-amber-700 bg-surface px-2 py-1 text-xs font-medium text-content-primary hover:bg-surface-hover cursor-pointer"
+                      >
+                        Review inline
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Dismiss AI trim proposals"
+                        onClick={() => setTrimResult(null)}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-md text-amber-800/80 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/50 cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                )
+              }
+              if (trimNotice) {
+                return (
+                  <div
+                    role="status"
+                    className="flex items-center justify-between gap-2 border-b border-border-theme bg-surface-subtle px-3.5 py-2 text-xs text-content-secondary shrink-0"
+                  >
+                    <span>{trimNotice}</span>
+                    <button
+                      type="button"
+                      aria-label="Dismiss AI trim notice"
+                      onClick={() => setTrimNotice(null)}
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-content-muted hover:bg-surface-hover hover:text-content-primary cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                )
+              }
+              return null
+            })()}
             designRail={
               templateGalleryEnabled && editor.presentation
                 ? {
@@ -2276,6 +2407,8 @@ export default function ResumeEditorPage() {
                     pageCount,
                     canUndo: previousPresentation !== null,
                     onUndo: undoDesignChange,
+                    onAiTrimOnePage: () => void handleRunAiTrim(),
+                    aiTrimLoading: trimLoading,
                   }
                 : undefined
             }
