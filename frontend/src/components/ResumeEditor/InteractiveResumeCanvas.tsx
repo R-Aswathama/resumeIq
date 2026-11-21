@@ -295,7 +295,13 @@ function CanvasAiBulletCard({
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900">
           <Sparkles className="h-3 w-3 shrink-0 text-amber-600" aria-hidden="true" />
-          <span>{suggestion.source === 'tailor' ? 'Job match rewrite' : 'Resume review rewrite'}</span>
+          <span>
+            {suggestion.source === 'vault'
+              ? 'Vault metric upgrade'
+              : suggestion.source === 'tailor'
+                ? 'Job match rewrite'
+                : 'Resume review rewrite'}
+          </span>
         </span>
         <button
           type="button"
@@ -316,6 +322,11 @@ function CanvasAiBulletCard({
         <p className="rounded bg-emerald-50/90 px-1.5 py-1 text-[12px] font-medium text-slate-950">
           {suggestion.improvement.improved}
         </p>
+        {suggestion.vaultExcerpt && (
+          <p className="rounded bg-amber-50/80 px-1.5 py-1 text-[11px] text-amber-950">
+            <span className="font-semibold">Vault note:</span> {suggestion.vaultExcerpt}
+          </p>
+        )}
         {suggestion.improvement.reason && (
           <p className="text-[11px] text-slate-600">
             {suggestion.improvement.reason}

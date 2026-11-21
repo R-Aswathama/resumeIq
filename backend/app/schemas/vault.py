@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
@@ -102,5 +103,53 @@ class VaultGenerateResumeResponse(BaseModel):
     missing_fields: list[str] = Field(default_factory=list)
     matched_competencies: list[str] = Field(default_factory=list)
     vault_bullets_used: int = 0
+
+
+InlineBulletRewriteAction = Literal["vault_metric", "sharpen", "shorten", "tailor"]
+
+
+class InlineBulletRewriteRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    bullet_text: str = Field(..., min_length=1, max_length=1200)
+    action: InlineBulletRewriteAction = "sharpen"
+    section: str = Field(default="experience", max_length=60)
+    entry_title: str | None = Field(default=None, max_length=200)
+    entry_subtitle: str | None = Field(default=None, max_length=200)
+    target_role: str | None = Field(default=None, max_length=160)
+    job_description: str | None = Field(default=None, max_length=15_000)
+
+
+class InlineBulletRewriteResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    original: str
+    improved: str
+    reason: str = ""
+    vault_excerpt: str = ""
+    metrics_added: list[str] = Field(default_factory=list)
+    used_vault: bool = False
+
+
+InlineSummaryTone = Literal["concise", "technical", "leadership"]
+
+
+class InlineSummaryDraftRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    resume: StructuredResume
+    target_role: str | None = Field(default=None, max_length=160)
+    job_description: str | None = Field(default=None, max_length=15_000)
+    tone: InlineSummaryTone = "concise"
+
+
+class InlineSummaryDraftResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    summary: str
+    reason: str = ""
+    highlights_used: list[str] = Field(default_factory=list)
+    used_vault: bool = False
+
 
 

@@ -12,6 +12,8 @@ from app.ai.prompts import (
     CAREER_VAULT_UPGRADE_SYSTEM_PROMPT,
     COVER_LETTER_SYSTEM_PROMPT,
     EDITOR_SYSTEM_PROMPT,
+    INLINE_BULLET_REWRITE_SYSTEM_PROMPT,
+    INLINE_SUMMARY_DRAFT_SYSTEM_PROMPT,
     OUTREACH_KIT_SYSTEM_PROMPT,
     REVIEW_SYSTEM_PROMPT,
     SUGGESTION_EVALUATION_SYSTEM_PROMPT,
@@ -22,6 +24,8 @@ from app.ai.prompts import (
     build_career_vault_upgrade_user_prompt,
     build_cover_letter_user_prompt,
     build_editor_user_prompt,
+    build_inline_bullet_rewrite_user_prompt,
+    build_inline_summary_draft_user_prompt,
     build_outreach_kit_user_prompt,
     build_review_user_prompt,
     build_suggestion_evaluation_user_prompt,
@@ -333,7 +337,117 @@ class AzureOpenAIProvider(LLMProvider):
         content = response.choices[0].message.content or "{}"
         return json.loads(content)
 
+    async def rewrite_bullet_inline(
+        self,
+        *,
+        bullet_text: str,
+        action: str,
+        section: str = "experience",
+        entry_title: str | None = None,
+        entry_subtitle: str | None = None,
+        vault_text: str = "",
+        target_role: str | None = None,
+        jd_text: str | None = None,
+    ) -> dict:
+        from openai import BadRequestError, RateLimitError
 
+        messages = [
+            {"role": "system", "content": INLINE_BULLET_REWRITE_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": build_inline_bullet_rewrite_user_prompt(
+                    bullet_text=bullet_text,
+                    action=action,
+                    section=section,
+                    entry_title=entry_title,
+                    entry_subtitle=entry_subtitle,
+                    vault_text=vault_text,
+                    target_role=target_role,
+                    jd_text=jd_text,
+                ),
+            },
+        ]
+        params: dict = {
+            "model": self._deployment,
+            "messages": messages,
+            "response_format": {"type": "json_object"},
+            "temperature": 0.2,
+            "max_completion_tokens": min(settings.azure_openai_max_output_tokens, 1400),
+        }
+        try:
+            response = await self._create(params)
+        except RateLimitError as exc:
+            retry_after = None
+            resp = getattr(exc, "response", None)
+            if resp is not None:
+                retry_after = resp.headers.get("retry-after")
+            raise ProviderRateLimitError(
+                "The AI model is rate-limited right now. Please retry in a few seconds.",
+                retry_after=retry_after,
+            ) from exc
+        except BadRequestError as exc:
+            msg = str(exc).lower()
+            if any(s in msg for s in ("content_filter", "content management policy", "responsibleaipolicyviolation", "jailbreak")):
+                raise ProviderContentFilterError(
+                    "The submitted content was blocked by the AI safety filter."
+                ) from exc
+            raise
+
+        content = response.choices[0].message.content or "{}"
+        return json.loads(content)
+
+    async def draft_summary_inline(
+        self,
+        *,
+        resume_data: dict,
+        vault_text: str = "",
+        target_role: str | None = None,
+        jd_text: str | None = None,
+        tone: str = "concise",
+    ) -> dict:
+        from openai import BadRequestError, RateLimitError
+
+        messages = [
+            {"role": "system", "content": INLINE_SUMMARY_DRAFT_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": build_inline_summary_draft_user_prompt(
+                    resume_data=resume_data,
+                    vault_text=vault_text,
+                    target_role=target_role,
+                    jd_text=jd_text,
+                    tone=tone,
+                ),
+            },
+        ]
+        params: dict = {
+            "model": self._deployment,
+            "messages": messages,
+            "response_format": {"type": "json_object"},
+            "temperature": 0.25,
+            "max_completion_tokens": min(settings.azure_openai_max_output_tokens, 1200),
+        }
+        try:
+            response = await self._create(params)
+        except RateLimitError as exc:
+            retry_after = None
+            resp = getattr(exc, "response", None)
+            if resp is not None:
+                retry_after = resp.headers.get("retry-after")
+            raise ProviderRateLimitError(
+                "The AI model is rate-limited right now. Please retry in a few seconds.",
+                retry_after=retry_after,
+            ) from exc
+        except BadRequestError as exc:
+            msg = str(exc).lower()
+            if any(s in msg for s in ("content_filter", "content management policy", "responsibleaipolicyviolation", "jailbreak")):
+                raise ProviderContentFilterError(
+                    "The submitted content was blocked by the AI safety filter."
+                ) from exc
+            raise
+
+        content = response.choices[0].message.content or "{}"
+        return json.loads(content)
 
     async def evaluate_suggestions(self, data: AnalysisInput, suggestions: list[dict]) -> dict | None:
         """Run the bounded second-pass evaluator with structured JSON only.

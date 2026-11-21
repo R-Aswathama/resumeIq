@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Bold, Check, ChevronDown, Copy, Lightbulb, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, Bold, Check, ChevronDown, Copy, Lightbulb, LoaderCircle, Plus, RefreshCw, Sparkles, Trash2, Wand2, X } from 'lucide-react'
 import type { BuiltInEditorTab } from './types'
 import type {
   StructuredResume,
@@ -8,6 +8,12 @@ import type {
   ResumeReview,
   ResumeAddition,
   BulletImprovement,
+  InlineBulletRewriteAction,
+  InlineBulletRewriteResponse,
+  InlineSummaryDraftResponse,
+  InlineSummaryTone,
+  MetricPrompt,
+  VaultAddition,
 } from '../../types'
 import {
   normalizeResumeUrl,
@@ -16,6 +22,19 @@ import {
   defaultSectionTitle,
 } from './resumeDraft'
 import { getResumeSectionGuidance, normalizeEvidence } from './resumeGuidance'
+import {
+  bulletSuggestionKey,
+  metricPromptKey,
+  missingSkillKey,
+  vaultAdditionKey,
+  type CanvasAiHighlights,
+  type CanvasBulletSuggestion,
+} from './canvasAiHighlights'
+import {
+  BulletAiTrigger,
+  InlineBulletRewriteCard,
+  type BulletAiRewriteParams,
+} from './BulletAiPopover'
 import SuggestionQualityNotice from '../SuggestionQualityNotice'
 
 export interface HighlightTarget {
@@ -129,6 +148,15 @@ interface ResumeSectionEditorProps {
   flexible?: boolean
   highlightTarget?: HighlightTarget | null
   onClearHighlight?: () => void
+  aiHighlights?: CanvasAiHighlights | null
+  onApplyBulletSuggestion?: (suggestion: CanvasBulletSuggestion) => void
+  onDismissAiSuggestion?: (key: string) => void
+  onAddMissingSkill?: (skill: string) => void
+  onApplyVaultAddition?: (addition: VaultAddition) => void
+  onOpenVaultDrawer?: () => void
+  onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
+  onDraftSummary?: (tone: InlineSummaryTone) => Promise<InlineSummaryDraftResponse | null>
+  hasActiveJd?: boolean
 }
 
 function id(prefix: string): string {
@@ -435,9 +463,41 @@ export default function ResumeSectionEditor({
   flexible = false,
   highlightTarget,
   onClearHighlight,
+  aiHighlights,
+  onApplyBulletSuggestion,
+  onDismissAiSuggestion,
+  onAddMissingSkill,
+  onApplyVaultAddition,
+  onOpenVaultDrawer,
+  onRewriteBullet,
+  onDraftSummary,
+  hasActiveJd = false,
 }: ResumeSectionEditorProps) {
   const [appliedKeys, setAppliedKeys] = useState<Set<string>>(() => new Set())
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set())
+  const [summaryTone, setSummaryTone] = useState<InlineSummaryTone>('concise')
+  const [summaryDraftLoading, setSummaryDraftLoading] = useState(false)
+  const [summaryDraftError, setSummaryDraftError] = useState<string | null>(null)
+  const [summaryDraftResult, setSummaryDraftResult] = useState<InlineSummaryDraftResponse | null>(null)
+
+  const activeSectionHighlights = aiHighlights?.bySectionId.get(activeTab) ?? null
+
+  async function handleDraftSummary(tone: InlineSummaryTone) {
+    if (!onDraftSummary || summaryDraftLoading) return
+    setSummaryTone(tone)
+    setSummaryDraftLoading(true)
+    setSummaryDraftError(null)
+    try {
+      const result = await onDraftSummary(tone)
+      if (result) {
+        setSummaryDraftResult(result)
+      }
+    } catch (caught) {
+      setSummaryDraftError(caught instanceof Error ? caught.message : 'Could not draft summary right now.')
+    } finally {
+      setSummaryDraftLoading(false)
+    }
+  }
 
   const highlightedEntryId = resolveHighlightedEntryId(document, highlightTarget)
 
@@ -486,12 +546,37 @@ export default function ResumeSectionEditor({
     })
   }
 
-  const sectionGuidance = getResumeSectionGuidance(guidance, document, activeTab, review)
-  const suggestionPanel = sectionGuidance.count > 0 ? (
+  const rawSectionGuidance = getResumeSectionGuidance(guidance, document, activeTab, review)
+  const inlineBulletKeys = new Set(
+    Array.from(aiHighlights?.byBulletId.values() ?? []).map((item) => item.key),
+  )
+  const inlineSkillSet = new Set(
+    activeTab === 'skills' && onAddMissingSkill
+      ? (activeSectionHighlights?.missingSkills ?? []).map((s) => s.trim().toLowerCase())
+      : [],
+  )
+  const remainingBulletImprovements = rawSectionGuidance.bulletImprovements.filter(
+    (item) => !inlineBulletKeys.has(bulletSuggestionKey(item)),
+  )
+  const remainingMissingSkills = rawSectionGuidance.missingSkills.filter(
+    (skill) => !inlineSkillSet.has(skill.trim().toLowerCase()),
+  )
+  const remainingSectionGuidance = {
+    ...rawSectionGuidance,
+    bulletImprovements: remainingBulletImprovements,
+    missingSkills: remainingMissingSkills,
+    count:
+      rawSectionGuidance.additions.length
+      + remainingBulletImprovements.length
+      + remainingMissingSkills.length
+      + rawSectionGuidance.missingProjects.length
+      + rawSectionGuidance.placementSuggestions.length,
+  }
+  const suggestionPanel = remainingSectionGuidance.count > 0 ? (
     <div className="grid grid-cols-1 min-w-0 gap-3">
       <SuggestionQualityNotice quality={guidance?.suggestion_quality} />
       <SectionSuggestions
-        {...sectionGuidance}
+        {...remainingSectionGuidance}
         document={document}
         onChange={onChange}
         appliedKeys={appliedKeys}
@@ -582,6 +667,11 @@ export default function ResumeSectionEditor({
   if (activeTab === 'summary') {
     const summaryText = text(document.summary)
     const summaryHint = analyzeSummaryLength(summaryText)
+    const summaryTones: Array<{ id: InlineSummaryTone; label: string }> = [
+      { id: 'concise', label: 'Concise' },
+      { id: 'technical', label: 'Technical' },
+      { id: 'leadership', label: 'Leadership' },
+    ]
     return (
       <div className="grid grid-cols-1 min-w-0 gap-3.5" data-section="summary">
         {suggestionPanel}
@@ -597,9 +687,53 @@ export default function ResumeSectionEditor({
             />
           )}
         </div>
-        <label className="grid grid-cols-1 min-w-0 gap-1.5">
-          <span className="journey-label !mb-0 !text-xs">Professional summary</span>
+        <div className="grid grid-cols-1 min-w-0 gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="professional-summary-textarea" className="journey-label !mb-0 !text-xs">
+              Professional summary
+            </label>
+            {onDraftSummary && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div
+                  role="group"
+                  aria-label="Summary draft tone"
+                  className="inline-flex items-center rounded-lg border border-border-theme bg-surface-subtle p-0.5 text-[11px]"
+                >
+                  {summaryTones.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={summaryTone === option.id}
+                      onClick={() => setSummaryTone(option.id)}
+                      className={`rounded-md px-2 py-0.5 font-medium transition-colors cursor-pointer ${
+                        summaryTone === option.id
+                          ? 'bg-surface text-content-primary shadow-2xs'
+                          : 'text-content-muted hover:text-content-primary'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={summaryDraftLoading}
+                  onClick={() => void handleDraftSummary(summaryTone)}
+                  className="inline-flex min-h-7 items-center gap-1.5 rounded-lg border border-brand-200 dark:border-sky-800/70 bg-brand-50/70 dark:bg-sky-950/40 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100/80 dark:text-sky-300 dark:hover:bg-sky-900/50 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {summaryDraftLoading ? (
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{summaryDraftLoading ? 'Drafting...' : 'Draft from Vault & Resume'}</span>
+                </button>
+              </div>
+            )}
+          </div>
           <textarea
+            id="professional-summary-textarea"
+            aria-label="Professional summary"
             data-section="summary"
             data-entry-id="summary-body"
             className="journey-input !min-h-28 !py-2 !px-3 !text-sm resize-y transition-colors duration-150 ease-out rounded-lg"
@@ -623,7 +757,78 @@ export default function ResumeSectionEditor({
               {summaryHint.label}
             </p>
           )}
-        </label>
+          {summaryDraftError && (
+            <p role="alert" className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-800 dark:text-rose-200">
+              {summaryDraftError}
+            </p>
+          )}
+          {summaryDraftResult && (
+            <div
+              role="region"
+              aria-label="AI summary draft preview"
+              className="mt-1 rounded-xl border border-brand-200 dark:border-sky-800/70 bg-brand-50/50 dark:bg-sky-950/30 p-3 text-xs space-y-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-brand-100 dark:bg-sky-900/60 px-2 py-0.5 text-[11px] font-semibold text-brand-800 dark:text-sky-200">
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    <span>Drafted summary ({summaryTone})</span>
+                  </span>
+                  {summaryDraftResult.used_vault && (
+                    <span className="rounded-full border border-emerald-300/80 dark:border-emerald-700/70 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
+                      Grounded in Vault
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSummaryDraftResult(null)}
+                  aria-label="Dismiss summary draft"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-content-muted hover:bg-surface-hover hover:text-content-primary cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              <p className="rounded-lg border border-emerald-200/80 dark:border-emerald-800/60 bg-surface px-3 py-2 text-sm leading-relaxed text-content-primary">
+                {summaryDraftResult.summary}
+              </p>
+              {summaryDraftResult.reason && (
+                <p className="text-[11px] text-content-muted">{summaryDraftResult.reason}</p>
+              )}
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = copy(document)
+                    next.summary = summaryDraftResult.summary
+                    onChange(next)
+                    setSummaryDraftResult(null)
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Apply summary</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={summaryDraftLoading}
+                  onClick={() => void handleDraftSummary(summaryTone)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${summaryDraftLoading ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
+                  <span>Try again</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSummaryDraftResult(null)}
+                  className="rounded-lg px-2 py-1 text-xs font-medium text-content-muted hover:text-content-primary cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     )
   }
@@ -635,6 +840,12 @@ export default function ResumeSectionEditor({
     return (
       <div className="grid grid-cols-1 min-w-0 gap-3.5">
         {suggestionPanel}
+        <InlineVaultSectionCards
+          additions={activeSectionHighlights?.vaultAdditions ?? []}
+          metricPrompts={activeSectionHighlights?.metricPrompts ?? []}
+          onApplyAddition={onApplyVaultAddition}
+          onDismiss={onDismissAiSuggestion}
+        />
         <Entries
           title={sectionTitle('experience', 'Experience')}
           headingControl={
@@ -651,6 +862,7 @@ export default function ResumeSectionEditor({
           itemCount={experiences.length}
           allExpanded={allExperienceExpanded}
           onToggleAll={() => toggleAllInList(experienceIds)}
+          onOpenVaultDrawer={onOpenVaultDrawer}
           onAdd={() => {
             const next = copy(document)
             if (!next.experience) next.experience = []
@@ -720,9 +932,22 @@ export default function ResumeSectionEditor({
                     )
                   ))}
                 </div>
-                <BulletEditor label="Experience bullets" bullets={entry.bullets} flexible={flexible} onChange={(bullets) => {
-                  const next = copy(document); next.experience[index].bullets = bullets; onChange(next)
-                }} />
+                <BulletEditor
+                  label="Experience bullets"
+                  section="experience"
+                  entryTitle={entry.organization}
+                  entrySubtitle={entry.title}
+                  bullets={entry.bullets}
+                  flexible={flexible}
+                  aiHighlights={aiHighlights}
+                  onApplyBulletSuggestion={onApplyBulletSuggestion}
+                  onDismissAiSuggestion={onDismissAiSuggestion}
+                  onRewriteBullet={onRewriteBullet}
+                  hasActiveJd={hasActiveJd}
+                  onChange={(bullets) => {
+                    const next = copy(document); next.experience[index].bullets = bullets; onChange(next)
+                  }}
+                />
               </Entry>
             )
           })}
@@ -826,9 +1051,22 @@ export default function ResumeSectionEditor({
                     }} />
                   </>
                 )}
-                <BulletEditor label="Education details" bullets={entry.details} flexible={flexible} onChange={(details) => {
-                  const next = copy(document); next.education[index].details = details; onChange(next)
-                }} />
+                <BulletEditor
+                  label="Education details"
+                  section="education"
+                  entryTitle={entry.institution}
+                  entrySubtitle={entry.credential}
+                  bullets={entry.details}
+                  flexible={flexible}
+                  aiHighlights={aiHighlights}
+                  onApplyBulletSuggestion={onApplyBulletSuggestion}
+                  onDismissAiSuggestion={onDismissAiSuggestion}
+                  onRewriteBullet={onRewriteBullet}
+                  hasActiveJd={hasActiveJd}
+                  onChange={(details) => {
+                    const next = copy(document); next.education[index].details = details; onChange(next)
+                  }}
+                />
               </Entry>
             )
           })}
@@ -844,6 +1082,12 @@ export default function ResumeSectionEditor({
     return (
       <div className="grid grid-cols-1 min-w-0 gap-3.5">
         {suggestionPanel}
+        <InlineVaultSectionCards
+          additions={activeSectionHighlights?.vaultAdditions ?? []}
+          metricPrompts={activeSectionHighlights?.metricPrompts ?? []}
+          onApplyAddition={onApplyVaultAddition}
+          onDismiss={onDismissAiSuggestion}
+        />
         <Entries
           title={sectionTitle('projects', 'Projects')}
           headingControl={
@@ -860,6 +1104,7 @@ export default function ResumeSectionEditor({
           itemCount={projects.length}
           allExpanded={allProjectsExpanded}
           onToggleAll={() => toggleAllInList(projectIds)}
+          onOpenVaultDrawer={onOpenVaultDrawer}
           onAdd={() => {
             const next = copy(document)
             if (!next.projects) next.projects = []
@@ -976,9 +1221,22 @@ export default function ResumeSectionEditor({
                     </div>
                   ))}
                 </div>
-                <BulletEditor label="Project bullets" bullets={entry.bullets} flexible={flexible} onChange={(bullets) => {
-                  const next = copy(document); next.projects[index].bullets = bullets; onChange(next)
-                }} />
+                <BulletEditor
+                  label="Project bullets"
+                  section="projects"
+                  entryTitle={entry.name}
+                  entrySubtitle={entry.subtitle}
+                  bullets={entry.bullets}
+                  flexible={flexible}
+                  aiHighlights={aiHighlights}
+                  onApplyBulletSuggestion={onApplyBulletSuggestion}
+                  onDismissAiSuggestion={onDismissAiSuggestion}
+                  onRewriteBullet={onRewriteBullet}
+                  hasActiveJd={hasActiveJd}
+                  onChange={(bullets) => {
+                    const next = copy(document); next.projects[index].bullets = bullets; onChange(next)
+                  }}
+                />
               </Entry>
             )
           })}
@@ -1023,6 +1281,11 @@ export default function ResumeSectionEditor({
             <AchievementsList
               achievements={achievements}
               flexible={flexible}
+              aiHighlights={aiHighlights}
+              onApplyBulletSuggestion={onApplyBulletSuggestion}
+              onDismissAiSuggestion={onDismissAiSuggestion}
+              onRewriteBullet={onRewriteBullet}
+              hasActiveJd={hasActiveJd}
               onChange={(nextAchievements) => {
                 const next = copy(document)
                 next.achievements = nextAchievements
@@ -1038,9 +1301,52 @@ export default function ResumeSectionEditor({
   const skillGroups = document.skills ?? []
   const skillGroupIds = skillGroups.map((g) => g.id)
   const allSkillsExpanded = skillGroupIds.every((entryId) => isEntryExpanded(entryId))
+  const inlineMissingSkills = activeSectionHighlights?.missingSkills ?? []
   return (
     <div className="grid grid-cols-1 min-w-0 gap-3.5" data-section="skills">
       {suggestionPanel}
+      {inlineMissingSkills.length > 0 && onAddMissingSkill && (
+        <div
+          role="region"
+          aria-label="Suggested skills to add"
+          className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-3 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+              <Sparkles className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <span>Skills to add if truthful:</span>
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {inlineMissingSkills.map((skill) => (
+              <span
+                key={skill}
+                className="inline-flex items-center rounded-lg border border-amber-300/90 dark:border-amber-700/70 bg-surface text-xs font-medium text-content-primary overflow-hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() => onAddMissingSkill(skill)}
+                  className="inline-flex items-center gap-1 px-2 py-1 hover:bg-emerald-50 hover:text-emerald-800 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-300 transition-colors cursor-pointer"
+                  title={`Add ${skill} to Skills`}
+                >
+                  <Plus className="h-3 w-3" aria-hidden="true" />
+                  <span>{skill}</span>
+                </button>
+                {onDismissAiSuggestion && (
+                  <button
+                    type="button"
+                    aria-label={`Dismiss ${skill}`}
+                    onClick={() => onDismissAiSuggestion(missingSkillKey(skill))}
+                    className="inline-flex items-center justify-center border-l border-amber-200 dark:border-amber-800/60 px-1.5 py-1 text-content-muted hover:bg-surface-hover hover:text-content-primary cursor-pointer"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       <Entries
         title={sectionTitle('skills', 'Skills')}
         headingControl={
@@ -1485,18 +1791,262 @@ function CommaListField({
   return <label className="block min-w-0"><span className="journey-label !mb-1 !text-xs">{fieldLabel}</span>{control}</label>
 }
 
+function InlineVaultSectionCards({
+  additions,
+  metricPrompts,
+  onApplyAddition,
+  onDismiss,
+}: {
+  additions: VaultAddition[]
+  metricPrompts: MetricPrompt[]
+  onApplyAddition?: (addition: VaultAddition) => void
+  onDismiss?: (key: string) => void
+}) {
+  if (additions.length === 0 && metricPrompts.length === 0) return null
+
+  return (
+    <div className="grid grid-cols-1 min-w-0 gap-2.5" role="region" aria-label="Career Vault inline suggestions">
+      {additions.map((addition) => {
+        const key = vaultAdditionKey(addition)
+        return (
+          <div
+            key={key}
+            className="rounded-xl border border-brand-200 dark:border-sky-800/70 bg-brand-50/50 dark:bg-sky-950/30 p-3 text-xs space-y-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-brand-800 dark:text-sky-200">
+                <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Career Vault highlight · {addition.entry_title}</span>
+              </span>
+              {onDismiss && (
+                <button
+                  type="button"
+                  aria-label={`Dismiss Vault highlight for ${addition.entry_title}`}
+                  onClick={() => onDismiss(key)}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-content-muted hover:bg-surface-hover hover:text-content-primary cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <p className="rounded-lg border border-border-theme bg-surface px-2.5 py-2 text-sm text-content-primary">
+              {addition.bullet}
+            </p>
+            {addition.reason && <p className="text-[11px] text-content-muted">{addition.reason}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              {onApplyAddition && (
+                <button
+                  type="button"
+                  onClick={() => onApplyAddition(addition)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Add bullet to resume</span>
+                </button>
+              )}
+              {onDismiss && (
+                <button
+                  type="button"
+                  onClick={() => onDismiss(key)}
+                  className="rounded-lg px-2 py-1 text-xs font-medium text-content-muted hover:text-content-primary cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              )}
+            </div>
+          </div>
+        )
+      })}
+      {metricPrompts.map((prompt) => {
+        const key = metricPromptKey(prompt)
+        return (
+          <div
+            key={key}
+            className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/30 p-3 text-xs space-y-1.5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-200">
+                <Lightbulb className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Metric prompt · {prompt.project_name}</span>
+              </span>
+              {onDismiss && (
+                <button
+                  type="button"
+                  aria-label={`Dismiss metric prompt for ${prompt.project_name}`}
+                  onClick={() => onDismiss(key)}
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-amber-800/70 hover:bg-amber-100 dark:text-amber-300/80 dark:hover:bg-amber-900/50 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <p className="text-amber-950 dark:text-amber-100 leading-relaxed">{prompt.question}</p>
+            {prompt.suggested_metric_types.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {prompt.suggested_metric_types.map((metricType) => (
+                  <span
+                    key={metricType}
+                    className="rounded border border-amber-300/70 dark:border-amber-800 bg-surface px-1.5 py-0.5 text-[10px] font-medium text-content-secondary"
+                  >
+                    {metricType}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function InlineBulletHighlightCard({
+  suggestion,
+  onApply,
+  onDismiss,
+}: {
+  suggestion: CanvasBulletSuggestion
+  onApply?: (suggestion: CanvasBulletSuggestion) => void
+  onDismiss?: (key: string) => void
+}) {
+  const sourceLabel =
+    suggestion.source === 'vault'
+      ? 'Vault metric upgrade'
+      : suggestion.source === 'tailor'
+        ? 'Job match rewrite'
+        : 'Resume review rewrite'
+
+  return (
+    <div
+      role="region"
+      aria-label="Inline AI bullet suggestion"
+      data-testid={`inline-bullet-suggestion-${suggestion.bulletId}`}
+      className="mt-2 ml-4.5 rounded-xl border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/30 p-3 text-xs space-y-2"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-900/70 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+          <Sparkles className="h-3 w-3" aria-hidden="true" />
+          <span>{sourceLabel}</span>
+        </span>
+        {onDismiss && (
+          <button
+            type="button"
+            aria-label="Dismiss bullet suggestion"
+            onClick={() => onDismiss(suggestion.key)}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-content-muted hover:bg-surface-hover hover:text-content-primary cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      <p className="rounded-lg border border-emerald-200/80 dark:border-emerald-800/60 bg-surface px-2.5 py-2 text-sm font-medium leading-relaxed text-content-primary">
+        {suggestion.improvement.improved}
+      </p>
+
+      {suggestion.vaultExcerpt && (
+        <p className="rounded-lg bg-surface-subtle px-2.5 py-1.5 text-[11px] leading-relaxed text-content-secondary">
+          <span className="font-semibold text-content-primary">Vault note:</span> {suggestion.vaultExcerpt}
+        </p>
+      )}
+
+      {suggestion.metricsAdded && suggestion.metricsAdded.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1">
+          {suggestion.metricsAdded.map((metric) => (
+            <span
+              key={metric}
+              className="rounded border border-emerald-300/70 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300"
+            >
+              {metric}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {suggestion.improvement.reason && (
+        <p className="text-[11px] leading-relaxed text-content-muted">{suggestion.improvement.reason}</p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+        {onApply && (
+          <button
+            type="button"
+            onClick={() => onApply(suggestion)}
+            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+          >
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Apply rewrite</span>
+          </button>
+        )}
+        {onDismiss && (
+          <button
+            type="button"
+            onClick={() => onDismiss(suggestion.key)}
+            className="rounded-lg px-2 py-1 text-xs font-medium text-content-muted hover:text-content-primary cursor-pointer"
+          >
+            Dismiss
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function AchievementsList({
   achievements,
   flexible = false,
+  aiHighlights,
+  onApplyBulletSuggestion,
+  onDismissAiSuggestion,
+  onRewriteBullet,
+  hasActiveJd = false,
   onChange,
 }: {
   achievements: StructuredResume['achievements']
   flexible?: boolean
+  aiHighlights?: CanvasAiHighlights | null
+  onApplyBulletSuggestion?: (suggestion: CanvasBulletSuggestion) => void
+  onDismissAiSuggestion?: (key: string) => void
+  onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
+  hasActiveJd?: boolean
   onChange: (achievements: StructuredResume['achievements']) => void
 }) {
   const [focusedId, setFocusedId] = useState<string | null>(null)
+  const [rewritingId, setRewritingId] = useState<string | null>(null)
+  const [rewriteResults, setRewriteResults] = useState<
+    Record<string, { action: InlineBulletRewriteAction; result: InlineBulletRewriteResponse }>
+  >({})
+  const [rewriteErrors, setRewriteErrors] = useState<Record<string, string>>({})
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
   const list = achievements ?? []
+
+  async function runAchievementRewrite(entryId: string, textValue: string, action: InlineBulletRewriteAction) {
+    if (!onRewriteBullet || !textValue.trim()) return
+    setRewritingId(entryId)
+    setRewriteErrors((prev) => {
+      if (!(entryId in prev)) return prev
+      const next = { ...prev }
+      delete next[entryId]
+      return next
+    })
+    try {
+      const response = await onRewriteBullet({
+        bulletText: textValue,
+        action,
+        section: 'achievements',
+      })
+      if (response) {
+        setRewriteResults((prev) => ({ ...prev, [entryId]: { action, result: response } }))
+      }
+    } catch (caught) {
+      setRewriteErrors((prev) => ({
+        ...prev,
+        [entryId]: caught instanceof Error ? caught.message : 'Could not rewrite this item right now.',
+      }))
+    } finally {
+      setRewritingId((current) => (current === entryId ? null : current))
+    }
+  }
 
   const formatActiveAchievement = (marker: '**' | '*', targetId?: string) => {
     const activeId = targetId ?? focusedId ?? list[list.length - 1]?.id
@@ -1605,6 +2155,41 @@ function AchievementsList({
                   {lengthHint.label}
                 </p>
               )}
+              {rewriteErrors[entry.id] && (
+                <p role="alert" className="mt-1.5 ml-4.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 text-xs text-rose-800 dark:text-rose-200">
+                  {rewriteErrors[entry.id]}
+                </p>
+              )}
+              {rewriteResults[entry.id] ? (
+                <InlineBulletRewriteCard
+                  result={rewriteResults[entry.id].result}
+                  action={rewriteResults[entry.id].action}
+                  loading={rewritingId === entry.id}
+                  onApply={() => {
+                    const improvedText = rewriteResults[entry.id].result.improved
+                    onChange(list.map((item) => (item.id === entry.id ? { ...item, text: improvedText } : item)))
+                    setRewriteResults((prev) => {
+                      const next = { ...prev }
+                      delete next[entry.id]
+                      return next
+                    })
+                  }}
+                  onRetry={() => void runAchievementRewrite(entry.id, entry.text, rewriteResults[entry.id].action)}
+                  onDismiss={() =>
+                    setRewriteResults((prev) => {
+                      const next = { ...prev }
+                      delete next[entry.id]
+                      return next
+                    })
+                  }
+                />
+              ) : aiHighlights?.byBulletId.get(entry.id) ? (
+                <InlineBulletHighlightCard
+                  suggestion={aiHighlights.byBulletId.get(entry.id)!}
+                  onApply={onApplyBulletSuggestion}
+                  onDismiss={onDismissAiSuggestion}
+                />
+              ) : null}
             </div>
             <input
               aria-label={`Achievement ${index + 1} URL`}
@@ -1617,6 +2202,15 @@ function AchievementsList({
               }
             />
             <div className="flex flex-wrap gap-1 pt-0.5">
+              {onRewriteBullet && (
+                <BulletAiTrigger
+                  bulletLabel={`Achievement ${index + 1}`}
+                  bulletText={entry.text}
+                  loading={rewritingId === entry.id}
+                  hasActiveJd={hasActiveJd}
+                  onSelectAction={(action) => void runAchievementRewrite(entry.id, entry.text, action)}
+                />
+              )}
               {flexible && (
                 <>
                   <IconButton
@@ -1671,6 +2265,7 @@ function Entries({
   itemCount = 0,
   allExpanded = true,
   onToggleAll,
+  onOpenVaultDrawer,
   children,
 }: {
   title: string
@@ -1680,6 +2275,7 @@ function Entries({
   itemCount?: number
   allExpanded?: boolean
   onToggleAll?: () => void
+  onOpenVaultDrawer?: () => void
   children: React.ReactNode
 }) {
   return (
@@ -1711,14 +2307,26 @@ function Entries({
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-theme bg-surface-subtle/70 px-4 py-3.5 text-xs text-content-secondary"
         >
           <span>No {title.toLowerCase()} entries added yet.</span>
-          <button
-            type="button"
-            onClick={onAdd}
-            className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-semibold text-brand-600 hover:border-brand-400 hover:text-brand-700 dark:text-sky-400 cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{addLabel} (first item)</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenVaultDrawer && (
+              <button
+                type="button"
+                onClick={onOpenVaultDrawer}
+                className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-medium text-content-secondary hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300 cursor-pointer"
+              >
+                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Browse Career Vault</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onAdd}
+              className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-semibold text-brand-600 hover:border-brand-400 hover:text-brand-700 dark:text-sky-400 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{addLabel} (first item)</span>
+            </button>
+          </div>
         </div>
       ) : (
         children
@@ -1841,17 +2449,68 @@ function Entry({
 
 function BulletEditor({
   label: bulletLabel,
+  section = 'experience',
+  entryTitle,
+  entrySubtitle,
   bullets,
   flexible = false,
+  aiHighlights,
+  onApplyBulletSuggestion,
+  onDismissAiSuggestion,
+  onRewriteBullet,
+  hasActiveJd = false,
   onChange,
 }: {
   label: string
+  section?: string
+  entryTitle?: string | null
+  entrySubtitle?: string | null
   bullets: StructuredResumeBullet[]
   flexible?: boolean
+  aiHighlights?: CanvasAiHighlights | null
+  onApplyBulletSuggestion?: (suggestion: CanvasBulletSuggestion) => void
+  onDismissAiSuggestion?: (key: string) => void
+  onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
+  hasActiveJd?: boolean
   onChange: (bullets: StructuredResumeBullet[]) => void
 }) {
   const [focusedBulletId, setFocusedBulletId] = useState<string | null>(null)
+  const [rewritingId, setRewritingId] = useState<string | null>(null)
+  const [rewriteResults, setRewriteResults] = useState<
+    Record<string, { action: InlineBulletRewriteAction; result: InlineBulletRewriteResponse }>
+  >({})
+  const [rewriteErrors, setRewriteErrors] = useState<Record<string, string>>({})
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
+
+  async function runBulletRewrite(bulletId: string, bulletText: string, action: InlineBulletRewriteAction) {
+    if (!onRewriteBullet || !bulletText.trim()) return
+    setRewritingId(bulletId)
+    setRewriteErrors((prev) => {
+      if (!(bulletId in prev)) return prev
+      const next = { ...prev }
+      delete next[bulletId]
+      return next
+    })
+    try {
+      const response = await onRewriteBullet({
+        bulletText,
+        action,
+        section,
+        entryTitle,
+        entrySubtitle,
+      })
+      if (response) {
+        setRewriteResults((prev) => ({ ...prev, [bulletId]: { action, result: response } }))
+      }
+    } catch (caught) {
+      setRewriteErrors((prev) => ({
+        ...prev,
+        [bulletId]: caught instanceof Error ? caught.message : 'Could not rewrite this bullet right now.',
+      }))
+    } finally {
+      setRewritingId((current) => (current === bulletId ? null : current))
+    }
+  }
   const isEducation = bulletLabel.toLowerCase().includes('education')
   const placeholder = isEducation
     ? 'Relevant coursework, academic honor, or key thesis milestone...'
@@ -1982,8 +2641,52 @@ function BulletEditor({
                   {lengthHint.label}
                 </p>
               )}
+              {rewriteErrors[bullet.id] && (
+                <p role="alert" className="mt-1.5 ml-4.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 text-xs text-rose-800 dark:text-rose-200">
+                  {rewriteErrors[bullet.id]}
+                </p>
+              )}
+              {rewriteResults[bullet.id] ? (
+                <InlineBulletRewriteCard
+                  result={rewriteResults[bullet.id].result}
+                  action={rewriteResults[bullet.id].action}
+                  loading={rewritingId === bullet.id}
+                  onApply={() => {
+                    const improvedText = rewriteResults[bullet.id].result.improved
+                    onChange(bullets.map((item) => (item.id === bullet.id ? { ...item, text: improvedText } : item)))
+                    setRewriteResults((prev) => {
+                      const next = { ...prev }
+                      delete next[bullet.id]
+                      return next
+                    })
+                  }}
+                  onRetry={() => void runBulletRewrite(bullet.id, bullet.text, rewriteResults[bullet.id].action)}
+                  onDismiss={() =>
+                    setRewriteResults((prev) => {
+                      const next = { ...prev }
+                      delete next[bullet.id]
+                      return next
+                    })
+                  }
+                />
+              ) : aiHighlights?.byBulletId.get(bullet.id) ? (
+                <InlineBulletHighlightCard
+                  suggestion={aiHighlights.byBulletId.get(bullet.id)!}
+                  onApply={onApplyBulletSuggestion}
+                  onDismiss={onDismissAiSuggestion}
+                />
+              ) : null}
             </div>
             <div className="flex flex-wrap gap-1 shrink-0 pt-0.5">
+              {onRewriteBullet && (
+                <BulletAiTrigger
+                  bulletLabel={`${bulletLabel} ${index + 1}`}
+                  bulletText={bullet.text}
+                  loading={rewritingId === bullet.id}
+                  hasActiveJd={hasActiveJd}
+                  onSelectAction={(action) => void runBulletRewrite(bullet.id, bullet.text, action)}
+                />
+              )}
               {flexible && (
                 <>
                   <IconButton label={`Move ${bulletLabel} ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(bullets, index, -1))}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton>

@@ -4,7 +4,9 @@ import {
   applyCanvasBulletSuggestion,
   buildCanvasAiHighlights,
   bulletSuggestionKey,
+  metricPromptKey,
   missingSkillKey,
+  vaultAdditionKey,
 } from './canvasAiHighlights'
 
 function sampleResume(): StructuredResume {
@@ -205,5 +207,55 @@ describe('canvasAiHighlights', () => {
 
     const highlights = buildCanvasAiHighlights(doc, guidance, null)
     expect(highlights.byBulletId.has('short-b')).toBe(false)
+  })
+
+  it('unifies Career Vault upgrades, recommended additions, and metric prompts into inline highlights', () => {
+    const doc = sampleResume()
+    const vaultUpgrade = {
+      vault_word_count: 180,
+      upgrades: [
+        {
+          bullet_id: 'exp-b-1',
+          section: 'experience',
+          entry_title: 'Acme Corp',
+          original: 'Worked on backend services.',
+          improved: 'Architected distributed Go APIs serving 2M daily requests, cutting p99 latency by 45%.',
+          metrics_added: ['2M daily requests', '45% latency cut'],
+          jd_alignment_reason: 'Proves backend scale and latency optimization.',
+          vault_source_excerpt: 'Scaled Go services to 2M req/day and cut p99 latency by 45%.',
+        },
+      ],
+      recommended_additions: [
+        {
+          section: 'projects',
+          entry_title: 'Telemetry Pipeline',
+          bullet: 'Built OpenTelemetry ingestion pipeline handling 400k spans/min.',
+          reason: 'Proves observability ownership.',
+        },
+      ],
+      metric_prompts: [
+        {
+          project_name: 'Payment Service',
+          question: 'How many daily transactions did this service process?',
+          suggested_metric_types: ['TPS', 'SLA'],
+        },
+      ],
+    }
+
+    const highlights = buildCanvasAiHighlights(doc, null, null, undefined, vaultUpgrade)
+    const expSuggestion = highlights.byBulletId.get('exp-b-1')
+    expect(expSuggestion?.source).toBe('vault')
+    expect(expSuggestion?.vaultExcerpt).toContain('2M req/day')
+    expect(expSuggestion?.metricsAdded).toEqual(['2M daily requests', '45% latency cut'])
+    expect(highlights.bySectionId.get('projects')?.vaultAdditions).toHaveLength(1)
+    expect(highlights.bySectionId.get('experience')?.metricPrompts).toHaveLength(1)
+    expect(highlights.totalActionableCount).toBe(3)
+
+    const dismissed = new Set<string>([
+      vaultAdditionKey(vaultUpgrade.recommended_additions[0]),
+      metricPromptKey(vaultUpgrade.metric_prompts[0]),
+    ])
+    const afterDismiss = buildCanvasAiHighlights(doc, null, null, dismissed, vaultUpgrade)
+    expect(afterDismiss.totalActionableCount).toBe(1)
   })
 })

@@ -11,6 +11,10 @@ from app.database import get_db
 from app.schemas.vault import (
     CareerVaultResponse,
     CareerVaultUpdateRequest,
+    InlineBulletRewriteRequest,
+    InlineBulletRewriteResponse,
+    InlineSummaryDraftRequest,
+    InlineSummaryDraftResponse,
     VaultGenerateResumeRequest,
     VaultGenerateResumeResponse,
     VaultImportResponse,
@@ -24,6 +28,8 @@ from app.services.resume_parser import UnsupportedResumeError
 from app.services.vault_service import (
     get_user_vault,
     import_vault_document,
+    run_inline_bullet_rewrite,
+    run_inline_summary_draft,
     run_vault_generate_resume,
     run_vault_polish,
     run_vault_upgrade,
@@ -139,5 +145,52 @@ async def generate_resume_from_vault(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/rewrite-bullet", response_model=InlineBulletRewriteResponse)
+async def rewrite_bullet_inline(
+    payload: InlineBulletRewriteRequest,
+    request: Request,
+    _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> InlineBulletRewriteResponse:
+    """Rewrite a single resume bullet inline, grounded in the user's Career Vault."""
+    require_csrf(request, auth_context)
+    try:
+        return await run_inline_bullet_rewrite(
+            db=db,
+            user_id=auth_context.user.id,
+            bullet_text=payload.bullet_text,
+            action=payload.action,
+            section=payload.section,
+            entry_title=payload.entry_title,
+            entry_subtitle=payload.entry_subtitle,
+            target_role=payload.target_role,
+            job_description=payload.job_description,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/draft-summary", response_model=InlineSummaryDraftResponse)
+async def draft_summary_inline(
+    payload: InlineSummaryDraftRequest,
+    request: Request,
+    _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> InlineSummaryDraftResponse:
+    """Draft a crisp 2 to 3 line professional summary from the active resume and Career Vault."""
+    require_csrf(request, auth_context)
+    return await run_inline_summary_draft(
+        db=db,
+        user_id=auth_context.user.id,
+        resume=payload.resume,
+        target_role=payload.target_role,
+        job_description=payload.job_description,
+        tone=payload.tone,
+    )
+
 
 

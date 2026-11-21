@@ -16,6 +16,8 @@ export interface AiToolsMenuProps {
   onOpenVaultUpgrade: () => void
   onOpenCoverLetter: () => void
   guidanceActive?: boolean
+  reviewActive?: boolean
+  vaultUpgradeActive?: boolean
   hasSavedCoverLetter?: boolean
   isAuthenticated?: boolean
   disabled?: boolean
@@ -27,6 +29,8 @@ export default function AiToolsMenu({
   onOpenVaultUpgrade,
   onOpenCoverLetter,
   guidanceActive = false,
+  reviewActive = false,
+  vaultUpgradeActive = false,
   hasSavedCoverLetter = false,
   isAuthenticated = true,
   disabled = false,
@@ -75,6 +79,7 @@ export default function AiToolsMenu({
       icon: FileSearch,
       title: 'Review my resume',
       description: 'Comprehensive audit for impact, active voice, and formatting',
+      badge: reviewActive ? 'Active' : undefined,
       onClick: () => handleAction(onOpenReview),
     },
     {
@@ -82,6 +87,7 @@ export default function AiToolsMenu({
       icon: Wand2,
       title: 'Upgrade with Vault',
       description: 'Automatically weave metrics, scale, and math from your career notes',
+      badge: vaultUpgradeActive ? 'Active' : undefined,
       highlight: true,
       onClick: () => handleAction(onOpenVaultUpgrade),
     },
@@ -107,7 +113,7 @@ export default function AiToolsMenu({
       >
         <Sparkles className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />
         <span>AI Tools</span>
-        {(guidanceActive || hasSavedCoverLetter) && (
+        {(guidanceActive || reviewActive || vaultUpgradeActive || hasSavedCoverLetter) && (
           <span
             className="h-2 w-2 rounded-full bg-brand-500 ring-2 ring-white dark:ring-slate-900"
             title="Active AI enhancements available"

@@ -492,6 +492,43 @@ export interface VaultUpgradeResponse {
   vault_word_count: number
 }
 
+export type InlineBulletRewriteAction = 'vault_metric' | 'sharpen' | 'shorten' | 'tailor'
+
+export interface InlineBulletRewriteRequest {
+  bullet_text: string
+  action: InlineBulletRewriteAction
+  section?: string
+  entry_title?: string | null
+  entry_subtitle?: string | null
+  target_role?: string | null
+  job_description?: string | null
+}
+
+export interface InlineBulletRewriteResponse {
+  original: string
+  improved: string
+  reason: string
+  vault_excerpt: string
+  metrics_added: string[]
+  used_vault: boolean
+}
+
+export type InlineSummaryTone = 'concise' | 'technical' | 'leadership'
+
+export interface InlineSummaryDraftRequest {
+  resume: StructuredResume
+  target_role?: string | null
+  job_description?: string | null
+  tone?: InlineSummaryTone
+}
+
+export interface InlineSummaryDraftResponse {
+  summary: string
+  reason: string
+  highlights_used: string[]
+  used_vault: boolean
+}
+
 export interface VaultPolishResponse {
   polished_content: string
   original_word_count: number

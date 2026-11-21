@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, HelpCircle, LoaderCircle, Lock, Pencil, Plus, RefreshCw, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, HelpCircle, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, Sparkles, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -10,6 +10,7 @@ import {
   downloadGuestResumePdf,
   downloadResumePdf,
   downloadManualResumePdf,
+  draftSummaryInline,
   generateCoverLetter,
   getCareerVault,
   getManualResume,
@@ -23,6 +24,7 @@ import {
   previewResumePdf,
   renameManualResume,
   reviewManualResume,
+  rewriteBulletInline,
   saveCoverLetter,
   saveManualResume,
   saveResumeDocument,
@@ -34,10 +36,14 @@ import JobTailoringModal from '../components/ResumeEditor/JobTailoringModal'
 import ResumeReviewModal from '../components/ResumeEditor/ResumeReviewModal'
 import CoverLetterModal from '../components/ResumeEditor/CoverLetterModal'
 import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
+import CareerVaultDrawer, { type VaultInsertTarget } from '../components/ResumeEditor/CareerVaultDrawer'
 import VaultUpgradeModal from '../components/ResumeEditor/VaultUpgradeModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import CustomSectionEditor from '../components/ResumeEditor/CustomSectionEditor'
 import AiToolsMenu from '../components/ResumeEditor/AiToolsMenu'
+import type { BulletAiRewriteParams } from '../components/ResumeEditor/BulletAiPopover'
+import type { VaultSnippet } from '../components/ResumeEditor/vaultOutline'
+import { applyVaultAdditionToResume } from '../components/ResumeEditor/vaultUpgradeApply'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import {
@@ -68,12 +74,17 @@ import type {
   AnalysisResult,
   CoverLetter,
   GuestResumeDocument,
+  InlineBulletRewriteResponse,
+  InlineSummaryDraftResponse,
+  InlineSummaryTone,
   ManualResumeSummary,
   ResumeEditorDocument,
   ResumePresentation,
   ResumeProposalDecision,
   ResumeReview,
   StructuredResume,
+  VaultAddition,
+  VaultUpgradeResponse,
 } from '../types'
 
 const BASE_TABS: Array<{ id: BuiltInEditorTab; label: string }> = [
@@ -233,7 +244,9 @@ export default function ResumeEditorPage() {
   const [coverLetterLoading, setCoverLetterLoading] = useState(false)
   const [coverLetterError, setCoverLetterError] = useState<string | null>(null)
   const [careerVaultOpen, setCareerVaultOpen] = useState(false)
+  const [vaultDrawerOpen, setVaultDrawerOpen] = useState(false)
   const [vaultUpgradeOpen, setVaultUpgradeOpen] = useState(false)
+  const [vaultUpgrade, setVaultUpgrade] = useState<VaultUpgradeResponse | null>(null)
   const [vaultBannerNotice, setVaultBannerNotice] = useState<string | null>(null)
   const [vaultGenInfo, setVaultGenInfo] = useState<{
     missing_fields: string[]
@@ -722,9 +735,16 @@ export default function ResumeEditorPage() {
   const activeGuidance = (activeTab in SECTION_GUIDANCE)
     ? SECTION_GUIDANCE[activeTab as BuiltInEditorTab | 'sections']
     : CUSTOM_SECTION_GUIDANCE
-  const sectionSuggestionCounts = draft && (guidance || review)
+  const canvasAiHighlights = draft
+    ? buildCanvasAiHighlights(draft, guidance, review, dismissedAiKeys, vaultUpgrade)
+    : null
+  const sectionSuggestionCounts = draft && (guidance || review || vaultUpgrade)
     ? Object.fromEntries(
-        BASE_TABS.map((tab) => [tab.id, getResumeSectionGuidance(guidance, draft, tab.id, review).count]),
+        BASE_TABS.map((tab) => [
+          tab.id,
+          canvasAiHighlights?.bySectionId.get(tab.id)?.totalCount
+            ?? getResumeSectionGuidance(guidance, draft, tab.id, review).count,
+        ]),
       ) as Record<BuiltInEditorTab, number>
     : {} as Partial<Record<BuiltInEditorTab, number>>
   const guidanceSections = draft && guidance
@@ -1502,9 +1522,170 @@ export default function ResumeEditorPage() {
     changeDraft(restore)
   }
 
-  const canvasAiHighlights = draft
-    ? buildCanvasAiHighlights(draft, guidance, review, dismissedAiKeys)
-    : null
+  function handleApplyVaultAddition(addition: VaultAddition) {
+    if (!draft) return
+    const previousDraft = structuredClone(draft)
+    const updated = applyVaultAdditionToResume(draft, addition)
+    setLastAiUndo({ previousDraft, label: `Added Vault highlight to ${addition.entry_title}` })
+    changeDraft(updated, true)
+    setVaultBannerNotice(`Added Vault bullet to ${addition.entry_title}.`)
+    window.setTimeout(() => setVaultBannerNotice(null), 5000)
+  }
+
+  function handleInsertVaultSnippet(snippet: VaultSnippet, target: VaultInsertTarget) {
+    if (!draft) return
+    const previousDraft = structuredClone(draft)
+    const next = structuredClone(draft)
+    const bulletId = `vault-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const cleanBullet = snippet.text.trim()
+
+    if (target.section === 'experience') {
+      if (!next.experience) next.experience = []
+      const entry =
+        next.experience.find((item) => item.id === target.entryId) ?? next.experience[0]
+      if (entry) {
+        entry.bullets.push({ id: bulletId, text: cleanBullet })
+      } else {
+        const entryId = `exp-${Date.now()}`
+        next.experience.push({
+          id: entryId,
+          organization: snippet.sectionTitle || 'Experience',
+          title: '',
+          title_bold: false,
+          bullets: [{ id: bulletId, text: cleanBullet }],
+        })
+      }
+    } else if (target.section === 'projects') {
+      if (!next.projects) next.projects = []
+      const proj =
+        next.projects.find((item) => item.id === target.entryId) ?? next.projects[0]
+      if (proj) {
+        proj.bullets.push({ id: bulletId, text: cleanBullet })
+      } else {
+        next.projects.push({
+          id: `proj-${Date.now()}`,
+          name: snippet.sectionTitle || 'Project',
+          summary: null,
+          links: [],
+          technologies: [],
+          bullets: [{ id: bulletId, text: cleanBullet }],
+        })
+      }
+    } else if (target.section === 'achievements') {
+      if (!next.achievements) next.achievements = []
+      next.achievements.push({ id: bulletId, text: cleanBullet })
+    } else if (target.section === 'education') {
+      if (!next.education) next.education = []
+      const edu =
+        next.education.find((item) => item.id === target.entryId) ?? next.education[0]
+      if (edu) {
+        edu.details.push({ id: bulletId, text: cleanBullet })
+      } else {
+        next.education.push({
+          id: `edu-${Date.now()}`,
+          institution: snippet.sectionTitle || 'Education',
+          credential: '',
+          details: [{ id: bulletId, text: cleanBullet }],
+        })
+      }
+    } else if (target.section === 'summary') {
+      next.summary = next.summary?.trim()
+        ? `${next.summary.trim()} ${cleanBullet}`
+        : cleanBullet
+    } else {
+      const customSec = next.custom_sections?.find((item) => item.id === target.section)
+      if (customSec) {
+        const entry =
+          customSec.entries.find((item) => item.id === target.entryId) ?? customSec.entries[0]
+        if (entry) {
+          entry.bullets.push({ id: bulletId, text: cleanBullet })
+        } else {
+          customSec.entries.push({
+            id: `custom-entry-${Date.now()}`,
+            heading: snippet.sectionTitle || 'Entry',
+            links: [],
+            bullets: [{ id: bulletId, text: cleanBullet }],
+          })
+        }
+      }
+    }
+
+    setLastAiUndo({ previousDraft, label: `Inserted Vault note into ${target.label}` })
+    changeDraft(next, true)
+    setActiveTab(target.section)
+    setHighlightTarget({
+      section: target.section,
+      entryId: target.entryId,
+      bulletId,
+      tone: 'applied',
+      nonce: Date.now(),
+    })
+    setVaultBannerNotice(`Inserted Vault highlight into ${target.label}.`)
+    window.setTimeout(() => setVaultBannerNotice(null), 5000)
+  }
+
+  const activeTargetRole = guidance?.target_role || getAnalysisJdContext(editor?.report_id)?.targetRole || null
+  const activeJobDescription = getAnalysisJdContext(editor?.report_id)?.jdText || null
+
+  async function handleInlineRewriteBullet(
+    params: BulletAiRewriteParams,
+  ): Promise<InlineBulletRewriteResponse | null> {
+    if (!user || guestMode) {
+      requireAuthForAction('upgrade-vault', () => {})
+      return null
+    }
+    return rewriteBulletInline({
+      bullet_text: params.bulletText,
+      action: params.action,
+      section: params.section,
+      entry_title: params.entryTitle ?? null,
+      entry_subtitle: params.entrySubtitle ?? null,
+      target_role: activeTargetRole,
+      job_description: activeJobDescription,
+    })
+  }
+
+  async function handleInlineDraftSummary(
+    tone: InlineSummaryTone,
+  ): Promise<InlineSummaryDraftResponse | null> {
+    if (!draft) return null
+    if (!user || guestMode) {
+      requireAuthForAction('upgrade-vault', () => {})
+      return null
+    }
+    return draftSummaryInline({
+      resume: draft,
+      target_role: activeTargetRole,
+      job_description: activeJobDescription,
+      tone,
+    })
+  }
+
+  function handleJumpToNextAiSuggestion() {
+    if (!canvasAiHighlights || canvasAiHighlights.totalActionableCount === 0) return
+    const orderedSections = builtInTabs.map((tab) => tab.id)
+    const currentIdx = orderedSections.indexOf(activeTab as BuiltInEditorTab)
+    const searchOrder = [
+      ...orderedSections.slice(Math.max(0, currentIdx)),
+      ...orderedSections.slice(0, Math.max(0, currentIdx)),
+    ]
+    for (const sectionId of searchOrder) {
+      const sectionHighlights = canvasAiHighlights.bySectionId.get(sectionId)
+      if (!sectionHighlights || sectionHighlights.totalCount === 0) continue
+      const firstBullet = sectionHighlights.bulletSuggestions[0]
+      setActiveTab(sectionId)
+      setMobileView('edit')
+      setHighlightTarget({
+        section: sectionId,
+        entryId: firstBullet?.entryId,
+        bulletId: firstBullet?.bulletId,
+        focusField: false,
+        tone: 'edit',
+        nonce: Date.now(),
+      })
+      return
+    }
+  }
 
   const canvasActions: InteractiveCanvasActions | undefined = draft ? {
     onEditBlock: handleCanvasEditBlock,
@@ -1640,12 +1821,12 @@ export default function ResumeEditorPage() {
           <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))}
+              onClick={() => requireAuthForAction('career-vault', () => setVaultDrawerOpen(true))}
               className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline inline-flex items-center gap-1.5 font-medium"
             >
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-              <Target className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-              <span>{guidance ? 'View ATS guidance' : 'Tailor to a job'}</span>
+              <Archive className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+              <span>Career Vault</span>
             </button>
             <AiToolsMenu
               onOpenTailoring={() => requireAuthForAction('analyze', () => setTailoringOpen(true))}
@@ -1653,9 +1834,33 @@ export default function ResumeEditorPage() {
               onOpenVaultUpgrade={() => requireAuthForAction('upgrade-vault', () => setVaultUpgradeOpen(true))}
               onOpenCoverLetter={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))}
               guidanceActive={Boolean(guidance)}
+              reviewActive={Boolean(review)}
+              vaultUpgradeActive={Boolean(vaultUpgrade)}
               hasSavedCoverLetter={Boolean(editor.cover_letter)}
               isAuthenticated={Boolean(user)}
             />
+            {canvasAiHighlights && canvasAiHighlights.totalActionableCount > 0 && (
+              <button
+                type="button"
+                onClick={handleJumpToNextAiSuggestion}
+                title="Jump to next inline AI suggestion"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                <span>Next AI fix ({canvasAiHighlights.totalActionableCount})</span>
+              </button>
+            )}
+            {lastAiUndo && (
+              <button
+                type="button"
+                onClick={handleCanvasUndoAiEdit}
+                title={lastAiUndo.label}
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border-theme bg-surface-subtle px-2 py-1 text-xs font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Undo AI</span>
+              </button>
+            )}
             {status?.cover_letter_available && editor.cover_letter && (
               <button
                 type="button"
@@ -1913,13 +2118,28 @@ export default function ResumeEditorPage() {
           }}
         />
       )}
+      {draft && (
+        <CareerVaultDrawer
+          open={vaultDrawerOpen}
+          activeTab={activeTab}
+          document={draft}
+          onInsertSnippet={handleInsertVaultSnippet}
+          onOpenFullVault={() => setCareerVaultOpen(true)}
+          onOpenVaultUpgrade={() => requireAuthForAction('upgrade-vault', () => setVaultUpgradeOpen(true))}
+          onClose={() => setVaultDrawerOpen(false)}
+        />
+      )}
       {vaultUpgradeOpen && draft && (
         <VaultUpgradeModal
           open={vaultUpgradeOpen}
           activeDraft={draft}
-          targetRole={guidance?.target_role || getAnalysisJdContext(editor?.report_id)?.targetRole || null}
-          jobDescription={getAnalysisJdContext(editor?.report_id)?.jdText || null}
+          targetRole={activeTargetRole}
+          jobDescription={activeJobDescription}
+          initialResult={vaultUpgrade}
+          onResultLoaded={(data) => setVaultUpgrade(data)}
           onApplyDraft={(updatedDraft, message) => {
+            const previousDraft = structuredClone(draft)
+            setLastAiUndo({ previousDraft, label: 'Applied Career Vault upgrades' })
             setDraft(updatedDraft)
             setVaultBannerNotice(message)
             setTimeout(() => setVaultBannerNotice(null), 6000)
@@ -2208,6 +2428,9 @@ export default function ResumeEditorPage() {
                 onChange={changeDraft}
                 onDelete={deleteCustomSection}
                 highlightTarget={highlightTarget}
+                onOpenVaultDrawer={() => requireAuthForAction('career-vault', () => setVaultDrawerOpen(true))}
+                onRewriteBullet={handleInlineRewriteBullet}
+                hasActiveJd={Boolean(activeJobDescription || guidance)}
                 onClearHighlight={() => {
                   setHighlightTarget(null)
                   try {
@@ -2224,6 +2447,15 @@ export default function ResumeEditorPage() {
                 review={review}
                 flexible={flexibleControlsEnabled}
                 highlightTarget={highlightTarget}
+                aiHighlights={canvasAiHighlights}
+                onApplyBulletSuggestion={handleCanvasApplyBulletSuggestion}
+                onDismissAiSuggestion={handleCanvasDismissAiSuggestion}
+                onAddMissingSkill={handleCanvasAddMissingSkill}
+                onApplyVaultAddition={handleApplyVaultAddition}
+                onOpenVaultDrawer={() => requireAuthForAction('career-vault', () => setVaultDrawerOpen(true))}
+                onRewriteBullet={handleInlineRewriteBullet}
+                onDraftSummary={handleInlineDraftSummary}
+                hasActiveJd={Boolean(activeJobDescription || guidance)}
                 onClearHighlight={() => {
                   setHighlightTarget(null)
                   try {

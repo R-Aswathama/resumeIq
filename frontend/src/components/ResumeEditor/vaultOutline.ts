@@ -114,3 +114,81 @@ export function parseVaultOutline(text: string): VaultSection[] {
 
   return sections
 }
+
+export interface VaultSnippet {
+  id: string
+  text: string
+  sectionTitle: string
+  category: VaultSectionCategory
+  metrics: string[]
+  hasMetric: boolean
+}
+
+const METRIC_TOKEN_RE = /(?:\$\d[\d,.]*(?:[kKmMbB])?|\d+(?:\.\d+)?\s*(?:%|ms|s\b|x\b|[kKmMbB]\+?\b|\+\s*(?:users|engineers|clients|accounts|teams|services|regions|queries|requests|incidents|days|weeks|months|years))|\b\d[\d,]+\+?\b)/gi
+
+const CONTACT_LINE_RE = /^(?:candidate|name|email|phone|tel|mobile|cell|location|based in|city|linkedin|github|portfolio|website)\s*:/i
+
+export function extractVaultSnippets(rawText: string): VaultSnippet[] {
+  if (!rawText || !rawText.trim()) return []
+
+  const outline = parseVaultOutline(rawText)
+  const headingLines = new Map<number, VaultSection>()
+  for (const sec of outline) {
+    headingLines.set(sec.lineIndex, sec)
+  }
+
+  const lines = rawText.split('\n')
+  const snippets: VaultSnippet[] = []
+  const seen = new Set<string>()
+  let currentTitle = 'Career Notes'
+  let currentCategory: VaultSectionCategory = 'general'
+  let inCodeFence = false
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim()
+    if (trimmed.startsWith('```')) {
+      inCodeFence = !inCodeFence
+      continue
+    }
+    if (inCodeFence || !trimmed) continue
+
+    const heading = headingLines.get(i)
+    if (heading) {
+      currentTitle = heading.cleanTitle || heading.title
+      currentCategory = heading.category
+      continue
+    }
+
+    if (CONTACT_LINE_RE.test(trimmed)) continue
+    if (/^https?:\/\/\S+$/i.test(trimmed)) continue
+
+    const cleanText = trimmed.replace(/^[•\-*▪‣◦]\s+/, '').trim()
+    if (cleanText.length < 18) continue
+
+    const normalizedKey = cleanText.toLowerCase().replace(/\s+/g, ' ')
+    if (seen.has(normalizedKey)) continue
+    seen.add(normalizedKey)
+
+    const metrics = Array.from(
+      new Set(
+        Array.from(cleanText.matchAll(METRIC_TOKEN_RE))
+          .map((m) => m[0].trim())
+          .filter((token) => {
+            // Avoid mistaking standalone 4-digit years (e.g. 2023) for impact metrics
+            return !/^(19|20)\d{2}$/.test(token)
+          }),
+      ),
+    ).slice(0, 4)
+
+    snippets.push({
+      id: `vault-snippet-${i}`,
+      text: cleanText,
+      sectionTitle: currentTitle,
+      category: metrics.length > 0 && currentCategory === 'general' ? 'metric' : currentCategory,
+      metrics,
+      hasMetric: metrics.length > 0,
+    })
+  }
+
+  return snippets
+}

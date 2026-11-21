@@ -509,4 +509,109 @@ def test_vault_generate_resume_preserves_contact_info_and_clears_missing_fields(
     assert "linkedin" not in data["missing_fields"]
 
 
+def test_inline_bullet_rewrite_requires_auth_and_csrf(client, session_factory):
+    unauth = client.post(
+        "/api/vault/rewrite-bullet",
+        json={"bullet_text": "Worked on backend APIs.", "action": "sharpen"},
+    )
+    assert unauth.status_code == 401
+
+    _, session_token, _ = _create_user_with_session(session_factory, "inline-csrf-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+    no_csrf = client.post(
+        "/api/vault/rewrite-bullet",
+        json={"bullet_text": "Worked on backend APIs.", "action": "sharpen"},
+    )
+    assert no_csrf.status_code == 403
+
+
+def test_inline_bullet_rewrite_uses_vault_metrics_and_handles_all_actions(client, session_factory):
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "inline-bullet-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    vault_notes = (
+        "Acme Cloud:\n"
+        "- Optimized PostgreSQL database indexing and Redis caching, cutting p99 latency by 45% across 2M daily queries.\n"
+    )
+    client.put(
+        "/api/vault",
+        json={"raw_content": vault_notes},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    vault_resp = client.post(
+        "/api/vault/rewrite-bullet",
+        json={
+            "bullet_text": "Worked on database performance and query execution.",
+            "action": "vault_metric",
+            "section": "experience",
+            "entry_title": "Acme Cloud",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert vault_resp.status_code == 200
+    vault_data = vault_resp.json()
+    assert vault_data["used_vault"] is True
+    assert "45%" in vault_data["improved"] or "2M" in vault_data["improved"]
+    assert vault_data["vault_excerpt"] != ""
+    assert len(vault_data["metrics_added"]) >= 1
+
+    shorten_resp = client.post(
+        "/api/vault/rewrite-bullet",
+        json={
+            "bullet_text": (
+                "Worked on effectively building multiple different microservices in order to "
+                "successfully handle checkout traffic across regions and monitor every deployment."
+            ),
+            "action": "shorten",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert shorten_resp.status_code == 200
+    short_data = shorten_resp.json()
+    assert len(short_data["improved"].split()) <= 18
+    assert not short_data["improved"].lower().startswith("worked on")
+
+    tailor_resp = client.post(
+        "/api/vault/rewrite-bullet",
+        json={
+            "bullet_text": "Worked on database query execution.",
+            "action": "tailor",
+            "target_role": "Backend Engineer",
+            "job_description": "Need strong Redis and PostgreSQL caching experience.",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert tailor_resp.status_code == 200
+    assert "Redis" in tailor_resp.json()["improved"] or tailor_resp.json()["used_vault"] is True
+
+
+def test_inline_summary_draft_uses_resume_and_vault(client, session_factory):
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "inline-summary-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    client.put(
+        "/api/vault",
+        json={"raw_content": "Scaled event streaming pipeline to 3M events/sec, cutting p99 latency by 52%."},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    resp = client.post(
+        "/api/vault/draft-summary",
+        json={
+            "resume": _sample_resume(),
+            "target_role": "Senior Backend Engineer",
+            "tone": "technical",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["used_vault"] is True
+    assert "Senior Backend Engineer" in data["summary"]
+    assert "3M" in data["summary"] or "52%" in data["summary"]
+    assert len(data["highlights_used"]) >= 1
+
+
+
 

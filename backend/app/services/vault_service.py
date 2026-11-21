@@ -15,6 +15,8 @@ from app.schemas.resume import ResumeLink, StructuredResume
 from app.schemas.vault import (
     BulletUpgrade,
     CareerVaultResponse,
+    InlineBulletRewriteResponse,
+    InlineSummaryDraftResponse,
     MetricPrompt,
     VaultAddition,
     VaultGenerateResumeResponse,
@@ -542,5 +544,116 @@ async def run_vault_generate_resume(
         matched_competencies=matched_competencies,
         vault_bullets_used=bullets_used,
     )
+
+
+async def run_inline_bullet_rewrite(
+    *,
+    db: Session,
+    user_id: str,
+    bullet_text: str,
+    action: str = "sharpen",
+    section: str = "experience",
+    entry_title: str | None = None,
+    entry_subtitle: str | None = None,
+    target_role: str | None = None,
+    job_description: str | None = None,
+    provider: LLMProvider | None = None,
+) -> InlineBulletRewriteResponse:
+    """Rewrite a single resume bullet inline, grounded in the user's Career Vault."""
+    cleaned_bullet = bullet_text.strip()
+    if not cleaned_bullet:
+        raise ValueError("Bullet text cannot be empty.")
+
+    vault = get_user_vault(db, user_id)
+    vault_text = (vault.raw_content if vault else "").strip()
+
+    if vault_text:
+        injection_flags = scan_for_injection(vault_text)
+        if injection_flags:
+            logger.warning(
+                "Ignoring possible prompt-injection content in Career Vault during inline rewrite user_id=%s",
+                user_id,
+            )
+
+    llm = provider or get_provider()
+    try:
+        raw_result = await llm.rewrite_bullet_inline(
+            bullet_text=cleaned_bullet,
+            action=action,
+            section=section,
+            entry_title=entry_title,
+            entry_subtitle=entry_subtitle,
+            vault_text=vault_text,
+            target_role=target_role,
+            jd_text=job_description,
+        )
+    except Exception as exc:
+        logger.exception("Inline bullet rewrite failed action=%s category=%s", action, type(exc).__name__)
+        raise
+
+    improved = str(raw_result.get("improved") or "").strip() or cleaned_bullet
+    reason = str(raw_result.get("reason") or "").strip()
+    vault_excerpt = str(raw_result.get("vault_excerpt") or "").strip()
+    metrics_added = [str(m).strip() for m in (raw_result.get("metrics_added") or []) if str(m).strip()]
+    used_vault = bool(raw_result.get("used_vault")) and bool(vault_text)
+
+    return InlineBulletRewriteResponse(
+        original=cleaned_bullet,
+        improved=improved,
+        reason=reason,
+        vault_excerpt=vault_excerpt if used_vault else "",
+        metrics_added=metrics_added,
+        used_vault=used_vault,
+    )
+
+
+async def run_inline_summary_draft(
+    *,
+    db: Session,
+    user_id: str,
+    resume: StructuredResume,
+    target_role: str | None = None,
+    job_description: str | None = None,
+    tone: str = "concise",
+    provider: LLMProvider | None = None,
+) -> InlineSummaryDraftResponse:
+    """Draft a crisp 2 to 3 line professional summary grounded in the active resume and Career Vault."""
+    vault = get_user_vault(db, user_id)
+    vault_text = (vault.raw_content if vault else "").strip()
+
+    if vault_text:
+        injection_flags = scan_for_injection(vault_text)
+        if injection_flags:
+            logger.warning(
+                "Ignoring possible prompt-injection content in Career Vault during summary draft user_id=%s",
+                user_id,
+            )
+
+    llm = provider or get_provider()
+    resume_data = resume.model_dump(mode="json")
+    try:
+        raw_result = await llm.draft_summary_inline(
+            resume_data=resume_data,
+            vault_text=vault_text,
+            target_role=target_role,
+            jd_text=job_description,
+            tone=tone,
+        )
+    except Exception as exc:
+        logger.exception("Inline summary draft failed tone=%s category=%s", tone, type(exc).__name__)
+        raise
+
+    summary = str(raw_result.get("summary") or "").strip()
+    reason = str(raw_result.get("reason") or "").strip()
+    highlights_used = [str(h).strip() for h in (raw_result.get("highlights_used") or []) if str(h).strip()]
+    used_vault = bool(raw_result.get("used_vault")) and bool(vault_text)
+
+    return InlineSummaryDraftResponse(
+        summary=summary,
+        reason=reason,
+        highlights_used=highlights_used[:4],
+        used_vault=used_vault,
+    )
+
 
 

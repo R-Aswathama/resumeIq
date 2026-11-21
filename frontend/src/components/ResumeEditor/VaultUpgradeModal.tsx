@@ -9,6 +9,8 @@ interface VaultUpgradeModalProps {
   activeDraft: StructuredResume
   targetRole?: string | null
   jobDescription?: string | null
+  initialResult?: VaultUpgradeResponse | null
+  onResultLoaded?: (result: VaultUpgradeResponse) => void
   onApplyDraft: (updatedDraft: StructuredResume, message: string) => void
   onOpenVault: () => void
   onClose: () => void
@@ -19,13 +21,15 @@ export default function VaultUpgradeModal({
   activeDraft,
   targetRole,
   jobDescription,
+  initialResult = null,
+  onResultLoaded,
   onApplyDraft,
   onOpenVault,
   onClose,
 }: VaultUpgradeModalProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<VaultUpgradeResponse | null>(null)
+  const [result, setResult] = useState<VaultUpgradeResponse | null>(initialResult)
 
   // Target Job Lens state
   const [customRole, setCustomRole] = useState(targetRole || '')
@@ -55,6 +59,7 @@ export default function VaultUpgradeModal({
     })
       .then((data) => {
         setResult(data)
+        onResultLoaded?.(data)
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : 'Could not upgrade resume with vault.')
