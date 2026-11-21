@@ -871,6 +871,59 @@ def test_inline_skills_suggest_organizes_existing_and_surfaces_verified_vault_sk
     assert redis_item["jd_match"] is True
 
 
+def test_vault_metric_scan_and_enrich_routes(client, session_factory):
+    unauth_scan = client.post("/api/vault/metric-scan", json={"raw_content": "- Improved database query speed."})
+    assert unauth_scan.status_code == 401
+
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "metric-prompter-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    no_csrf = client.post("/api/vault/metric-scan", json={"raw_content": "- Improved database query speed."})
+    assert no_csrf.status_code == 403
+
+    vault_notes = (
+        "## Acme Cloud (2023-2025)\n"
+        "- Improved database query speed across core billing endpoints.\n"
+        "- Refactored internal microservices for deployment stability.\n"
+        "- Cut p99 search latency by 45% across 2M daily queries.\n"
+    )
+    client.put("/api/vault", json={"raw_content": vault_notes}, headers=_csrf_headers(csrf_token))
+
+    # Scanning with raw_content=None falls back to the authenticated user's saved Career Vault
+    scan_resp = client.post("/api/vault/metric-scan", json={}, headers=_csrf_headers(csrf_token))
+    assert scan_resp.status_code == 200
+    scan_data = scan_resp.json()
+    assert scan_data["total_bullets_scanned"] == 3
+    assert scan_data["quantified_count"] == 1
+    assert len(scan_data["weak_bullets"]) == 2
+    first_weak = scan_data["weak_bullets"][0]
+    assert "Improved database query speed" in first_weak["original"]
+    assert first_weak["section_title"] == "Acme Cloud (2023-2025)"
+    assert len(first_weak["questions"]) == 3
+    assert any("latency" in q["question"].lower() or "speed" in q["question"].lower() for q in first_weak["questions"])
+
+    # Enrich the weak bullet with candidate-verified metric answers
+    enrich_resp = client.post(
+        "/api/vault/metric-enrich",
+        json={
+            "original_bullet": first_weak["original"],
+            "section_title": first_weak["section_title"],
+            "answers": [
+                {"question": first_weak["questions"][0]["question"], "answer": "42% faster p99 latency"},
+                {"question": first_weak["questions"][1]["question"], "answer": "3M daily billing requests"},
+            ],
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert enrich_resp.status_code == 200
+    enrich_data = enrich_resp.json()
+    assert "42% faster p99 latency" in enrich_data["enriched"]
+    assert "3M daily billing requests" in enrich_data["enriched"]
+    assert enrich_data["metrics_incorporated"]
+    assert "XYZ" in enrich_data["reason"]
+
+
+
 
 
 

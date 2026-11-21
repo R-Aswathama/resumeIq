@@ -1385,6 +1385,20 @@ class MockProvider(LLMProvider):
             jd_text=jd_text,
         )
 
+    async def enrich_vault_metric_bullet(
+        self,
+        *,
+        original_bullet: str,
+        answers: list[dict[str, str]],
+        section_title: str | None = None,
+    ) -> dict:
+        """Deterministic Google XYZ synthesizer combining original vault bullet with user metric answers."""
+        return enrich_vault_metric_bullet_mock(
+            original_bullet=original_bullet,
+            answers=answers,
+            section_title=section_title,
+        )
+
 
 def generate_resume_from_vault_mock(
     *,
@@ -2359,6 +2373,62 @@ def suggest_skills_inline_mock(
         "used_vault": used_vault,
         "summary": " ".join(summary_parts),
     }
+
+
+_WEAK_START_UPGRADES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"^worked on\s+", re.IGNORECASE), "Engineered "),
+    (re.compile(r"^helped\s+(?:with\s+|to\s+)?", re.IGNORECASE), "Delivered "),
+    (re.compile(r"^assisted\s+(?:with\s+|in\s+)?", re.IGNORECASE), "Implemented "),
+    (re.compile(r"^responsible for\s+", re.IGNORECASE), "Owned "),
+    (re.compile(r"^tasked with\s+", re.IGNORECASE), "Led "),
+    (re.compile(r"^improved\s+", re.IGNORECASE), "Accelerated "),
+    (re.compile(r"^refactored\s+", re.IGNORECASE), "Re-architected "),
+)
+
+
+def enrich_vault_metric_bullet_mock(
+    *,
+    original_bullet: str,
+    answers: list[dict[str, str]],
+    section_title: str | None = None,
+) -> dict:
+    base = re.sub(r"^[\s\-•*▪‣◦]+", "", (original_bullet or "").strip()).rstrip(".")
+    for pattern, replacement in _WEAK_START_UPGRADES:
+        if pattern.match(base):
+            base = pattern.sub(replacement, base, count=1)
+            break
+    if base:
+        base = base[0].upper() + base[1:]
+
+    cleaned_answers = [
+        str(item.get("answer") or "").strip().rstrip(".")
+        for item in answers
+        if str(item.get("answer") or "").strip()
+    ]
+    if not cleaned_answers:
+        return {
+            "enriched": f"{base}.",
+            "metrics_incorporated": [],
+            "xyz_breakdown": "No metric answers provided.",
+            "reason": "Kept original accomplishment unchanged.",
+        }
+
+    metric_clause = ", ".join(cleaned_answers)
+    enriched = f"{base}, achieving {metric_clause}."
+
+    metric_tokens = re.findall(
+        r"(?:\$\d[\d,.]*(?:[kKmMbB])?|\d+(?:\.\d+)?\s*(?:%|ms|s\b|x\b|[kKmMbB]\+?\b|\+)|\b\d[\d,]+\+?)",
+        metric_clause,
+    )
+    metrics_incorporated = list(dict.fromkeys(m.strip() for m in metric_tokens if m.strip()))[:6] or cleaned_answers[:3]
+
+    return {
+        "enriched": enriched,
+        "metrics_incorporated": metrics_incorporated,
+        "xyz_breakdown": f"X/Z: {base} | Y (Measured impact): {metric_clause}",
+        "reason": "Upgraded into Google XYZ format using only your verified metrics.",
+    }
+
 
 
 

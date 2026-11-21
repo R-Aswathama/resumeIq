@@ -38,6 +38,8 @@ const mocks = vi.hoisted(() => ({
   trimLongBullets: vi.fn(),
   generateCoverLetter: vi.fn(),
   saveCoverLetter: vi.fn(),
+  scanVaultWeakMetrics: vi.fn(),
+  enrichVaultMetricBullet: vi.fn(),
 }))
 
 const auth = vi.hoisted(() => ({
@@ -2948,5 +2950,27 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     expect(screen.getByLabelText('Experience bullets 1')).toHaveValue('Worked on payment APIs.')
     expect(screen.getByLabelText('Experience bullets 2')).toHaveValue('Helped migrate database tables.')
     expect(screen.getByRole('button', { name: 'Apply all (2)' })).toBeInTheDocument()
+  })
+
+  it('exports the active resume draft as a formatted Word (.docx) file in 1 click', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor({ display_name: 'Jane Doe Backend' }))
+    const createObjectURL = vi.fn(() => 'blob:resume-docx')
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    renderPage()
+    await screen.findByLabelText('Full name')
+
+    const docxBtn = screen.getByRole('button', { name: 'Download Word (.docx)' })
+    fireEvent.click(docxBtn)
+
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled())
+    const exportedBlob = (createObjectURL.mock.calls[0] as unknown[])?.[0] as Blob
+    expect(exportedBlob).toBeInstanceOf(Blob)
+    expect(exportedBlob.type).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    expect(exportedBlob.size).toBeGreaterThan(2000)
+    expect(anchorClick).toHaveBeenCalled()
+
+    anchorClick.mockRestore()
   })
 })

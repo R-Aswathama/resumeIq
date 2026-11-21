@@ -186,9 +186,9 @@ function updateField<T extends object>(entry: T, fieldName: string, operation: R
   entry[key] = (operation === 'remove' ? null : text) as T[keyof T]
 }
 
-export function safeLocalFilename(fullName: string): string {
+export function safeLocalFilename(fullName: string, extension: 'pdf' | 'docx' = 'pdf'): string {
   const cleaned = fullName.replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, '').replace(/\s+/g, ' ').trim()
-  return `${cleaned || 'TryResumeIQ Resume'}.pdf`
+  return `${cleaned || 'TryResumeIQ Resume'}.${extension}`
 }
 
 export function isSectionComplete(document: StructuredResume | null | undefined, tabId: string): boolean {

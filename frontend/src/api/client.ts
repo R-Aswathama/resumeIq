@@ -35,6 +35,9 @@ import type {
   VaultAppendResponse,
   VaultGenerateResumeRequest,
   VaultGenerateResumeResponse,
+  VaultMetricEnrichRequest,
+  VaultMetricEnrichResponse,
+  VaultMetricScanResponse,
 } from '../types'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
@@ -824,6 +827,32 @@ export async function suggestSkillsInline(
     return data
   } catch (err) {
     throw buildApiError(err, 'Could not organize skills right now.')
+  }
+}
+
+export async function scanVaultWeakMetrics(
+  rawContent?: string,
+  maxItems = 8,
+): Promise<VaultMetricScanResponse> {
+  try {
+    const { data } = await api.post<VaultMetricScanResponse>('/vault/metric-scan', {
+      ...(rawContent !== undefined ? { raw_content: rawContent } : {}),
+      max_items: maxItems,
+    })
+    return data
+  } catch (err) {
+    throw buildApiError(err, 'Could not scan Career Vault for missing metrics.')
+  }
+}
+
+export async function enrichVaultMetricBullet(
+  payload: VaultMetricEnrichRequest,
+): Promise<VaultMetricEnrichResponse> {
+  try {
+    const { data } = await api.post<VaultMetricEnrichResponse>('/vault/metric-enrich', payload)
+    return data
+  } catch (err) {
+    throw buildApiError(err, 'Could not enrich this accomplishment right now.')
   }
 }
 

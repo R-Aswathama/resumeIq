@@ -630,6 +630,49 @@ export interface SuggestSkillsResponse {
   summary: string
 }
 
+export interface MetricQuestionPrompt {
+  id: string
+  question: string
+  placeholder: string
+  metric_type: string
+}
+
+export interface WeakVaultBullet {
+  id: string
+  line_index: number
+  section_title: string
+  original: string
+  reason: string
+  questions: MetricQuestionPrompt[]
+}
+
+export interface VaultMetricScanResponse {
+  weak_bullets: WeakVaultBullet[]
+  total_bullets_scanned: number
+  quantified_count: number
+  summary: string
+}
+
+export interface MetricAnswerItem {
+  question: string
+  answer: string
+}
+
+export interface VaultMetricEnrichRequest {
+  original_bullet: string
+  section_title?: string | null
+  answers: MetricAnswerItem[]
+}
+
+export interface VaultMetricEnrichResponse {
+  original: string
+  enriched: string
+  metrics_incorporated: string[]
+  xyz_breakdown: string
+  reason: string
+}
+
+
 
 
 

@@ -25,6 +25,7 @@ import {
   ShieldAlert,
   Sparkles,
   Tag,
+  TrendingUp,
   Wand2,
   X,
 } from 'lucide-react'
@@ -32,10 +33,12 @@ import {
   getCareerVault,
   importVaultDocument,
   polishCareerVault,
+  scanVaultWeakMetrics,
   updateCareerVault,
 } from '../../api/client'
-import type { VaultPolishResponse } from '../../types'
-import { parseVaultOutline, type VaultSection, type VaultSectionCategory } from './vaultOutline'
+import type { VaultMetricScanResponse, VaultPolishResponse, WeakVaultBullet } from '../../types'
+import { extractVaultSnippets, parseVaultOutline, type VaultSection, type VaultSectionCategory } from './vaultOutline'
+import MetricPrompterModal from './MetricPrompterModal'
 
 
 interface CareerVaultModalProps {
@@ -43,6 +46,7 @@ interface CareerVaultModalProps {
   onClose: () => void
   onUpgradeWithVault?: () => void
   onVaultUpdated?: (hasContent: boolean) => void
+  onBulletEnriched?: (original: string, enriched: string) => void
 }
 
 const TEMPLATES = [
@@ -121,6 +125,7 @@ export default function CareerVaultModal({
   onClose,
   onUpgradeWithVault,
   onVaultUpdated,
+  onBulletEnriched,
 }: CareerVaultModalProps) {
   const [content, setContent] = useState('')
   const [initialContent, setInitialContent] = useState('')
@@ -143,11 +148,22 @@ export default function CareerVaultModal({
   const [polishResult, setPolishResult] = useState<VaultPolishResponse | null>(null)
   const [showPolishModal, setShowPolishModal] = useState(false)
   const [polishMobileTab, setPolishMobileTab] = useState<'polished' | 'original'>('polished')
+  const [metricPrompterOpen, setMetricPrompterOpen] = useState(false)
+  const [metricScanning, setMetricScanning] = useState(false)
+  const [metricScanResult, setMetricScanResult] = useState<VaultMetricScanResponse | null>(null)
+  const [metricBannerDismissed, setMetricBannerDismissed] = useState(false)
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const sections = useMemo(() => parseVaultOutline(content), [content])
+
+  const weakBulletCount = useMemo(() => {
+    if (!content.trim()) return 0
+    return extractVaultSnippets(content).filter(
+      (snippet) => !snippet.hasMetric && !/\[(?:Project Name|Role|Year|System Name|X|Y|Z|A|B|C|D|N)\b/i.test(snippet.text),
+    ).length
+  }, [content])
 
   const filteredSections = useMemo(() => {
     if (selectedCategory === 'all') return sections
@@ -320,6 +336,70 @@ export default function CareerVaultModal({
     }
   }
 
+  async function handleOpenMetricPrompter() {
+    if (!content.trim() || metricScanning) return
+    setMetricPrompterOpen(true)
+    setMetricScanning(true)
+    setErrorMessage(null)
+    try {
+      const scan = await scanVaultWeakMetrics(content)
+      setMetricScanResult(scan)
+    } catch (err) {
+      setMetricPrompterOpen(false)
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to scan Career Vault for missing metrics.')
+    } finally {
+      setMetricScanning(false)
+    }
+  }
+
+  async function handleApplyEnrichedBullet(bullet: WeakVaultBullet, enrichedText: string): Promise<boolean> {
+    const lines = content.split('\n')
+    let replaced = false
+    const replaceAtIndex = (idx: number) => {
+      const rawLine = lines[idx]
+      const prefixMatch = rawLine.match(/^(\s*(?:[•\-*▪‣◦]\s+)?)/)
+      const prefix = prefixMatch ? prefixMatch[1] : '- '
+      lines[idx] = `${prefix}${enrichedText.trim()}`
+      replaced = true
+    }
+
+    if (
+      bullet.line_index >= 0
+      && bullet.line_index < lines.length
+      && lines[bullet.line_index].toLowerCase().includes(bullet.original.toLowerCase())
+    ) {
+      replaceAtIndex(bullet.line_index)
+    } else {
+      const foundIdx = lines.findIndex((line) => line.toLowerCase().includes(bullet.original.toLowerCase()))
+      if (foundIdx >= 0) {
+        replaceAtIndex(foundIdx)
+      }
+    }
+
+    const nextContent = replaced
+      ? lines.join('\n')
+      : `${content.trim()}\n- ${enrichedText.trim()}`
+
+    setContent(nextContent)
+    setSaving(true)
+    setErrorMessage(null)
+    try {
+      const updated = await updateCareerVault(nextContent)
+      setInitialContent(nextContent)
+      setLastUpdated(updated.updated_at)
+      setSavedSuccess(true)
+      onVaultUpdated?.(Boolean(updated.raw_content && updated.raw_content.trim().length > 0))
+      onBulletEnriched?.(bullet.original, enrichedText.trim())
+      setTimeout(() => setSavedSuccess(false), 3000)
+      return true
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to save enriched bullet to Career Vault.')
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+
 
   const handleCopyAll = async () => {
     if (!content) return
@@ -448,6 +528,31 @@ export default function CareerVaultModal({
                 <FileUp className="relative z-10 h-4 w-4 text-brand-500" />
               )}
               <span className="relative z-10 hidden md:inline">Import</span>
+            </button>
+
+            {/* Boost Metrics Button (#157) */}
+            <button
+              type="button"
+              onClick={() => void handleOpenMetricPrompter()}
+              disabled={metricScanning || loading || !content.trim()}
+              aria-busy={metricScanning}
+              title="Find accomplishments missing numbers and strengthen them with Google XYZ metrics"
+              className="group relative overflow-hidden px-2.5 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 active:scale-[0.98] text-xs font-semibold transition flex items-center gap-1.5 disabled:cursor-wait disabled:opacity-40 cursor-pointer"
+            >
+              {metricScanning ? (
+                <LoaderCircle className="h-4 w-4 animate-spin text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              ) : (
+                <TrendingUp className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">Boost metrics</span>
+              {weakBulletCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="rounded-full bg-amber-600 px-1.5 py-0.2 text-[10px] font-bold text-white tabular-nums"
+                >
+                  {weakBulletCount}
+                </span>
+              )}
             </button>
 
             {/* AI Polish Button */}
@@ -812,6 +917,43 @@ export default function CareerVaultModal({
               )}
             </div>
 
+            {/* Impact Metric Prompter inline alert (#157) */}
+            {!loading && weakBulletCount > 0 && !metricBannerDismissed && (
+              <div
+                role="region"
+                aria-label="Accomplishments missing metrics"
+                className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/35 px-3 py-2 text-xs text-amber-950 dark:text-amber-100"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <TrendingUp className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  <span>
+                    <strong className="font-semibold">
+                      {weakBulletCount} accomplishment{weakBulletCount === 1 ? '' : 's'}
+                    </strong>{' '}
+                    can be strengthened with metrics.
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenMetricPrompter()}
+                    className="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white transition cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Add metrics</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMetricBannerDismissed(true)}
+                    aria-label="Dismiss metric prompt notice"
+                    className="rounded-md p-1 text-amber-800/80 hover:bg-amber-200/60 dark:text-amber-300 dark:hover:bg-amber-900/50 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Feedback & Error states */}
             {importSuccess && (
               <div className="shrink-0 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-600 dark:text-emerald-400 flex items-center justify-between animate-fade-in">
@@ -1140,6 +1282,13 @@ Example notes:
           </div>
         </div>
       )}
+      <MetricPrompterModal
+        open={metricPrompterOpen}
+        scanResult={metricScanResult}
+        scanning={metricScanning}
+        onApplyEnrichedBullet={handleApplyEnrichedBullet}
+        onClose={() => setMetricPrompterOpen(false)}
+      />
     </div>
   )
 

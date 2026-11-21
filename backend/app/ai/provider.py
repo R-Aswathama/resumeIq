@@ -148,5 +148,16 @@ class LLMProvider(ABC):
         """Organize existing resume skills cleanly and surface verified skills from Career Vault and bullets."""
         raise NotImplementedError
 
+    async def enrich_vault_metric_bullet(
+        self,
+        *,
+        original_bullet: str,
+        answers: list[dict[str, str]],
+        section_title: str | None = None,
+    ) -> dict:
+        """Rewrite a weak Career Vault bullet using candidate metric answers into a Google XYZ bullet."""
+        raise NotImplementedError
+
+
 
 

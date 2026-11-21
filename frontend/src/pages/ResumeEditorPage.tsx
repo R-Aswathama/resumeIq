@@ -240,6 +240,7 @@ export default function ResumeEditorPage() {
   const [inlineNameDraft, setInlineNameDraft] = useState('')
   const [downloaded, setDownloaded] = useState<'current' | 'earlier' | null>(null)
   const [downloading, setDownloading] = useState(false)
+  const [downloadingDocx, setDownloadingDocx] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [previewStatus, setPreviewStatus] = useState<'idle' | 'updating' | 'current' | 'error'>('idle')
   const [previewError, setPreviewError] = useState<string | null>(null)
@@ -1430,6 +1431,33 @@ export default function ResumeEditorPage() {
     }
   }
 
+  async function downloadDocx() {
+    if (!draft || downloadingDocx) return
+    const prepared = prepareResumeForSubmission(draft)
+    if (!prepared.document) {
+      showDraftIssue(prepared.issue)
+      return
+    }
+    setError(null)
+    setDownloadingDocx(true)
+    const flowId = startFlow('export_docx')
+    try {
+      const { resumeDocxBlob } = await import('../components/ResumeEditor/resumeDocx')
+      const blob = await resumeDocxBlob(prepared.document, editor?.presentation)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = safeLocalFilename(resumeDisplayName || prepared.document.contact.full_name, 'docx')
+      anchor.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 0)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not download the Word (.docx) file.')
+    } finally {
+      setDownloadingDocx(false)
+      clearFlow(flowId)
+    }
+  }
+
   async function analyzeJob(source: { jdText?: string; jdUrl?: string }) {
     if (!editor?.resume_id || !draft || guidanceLoading) return
     const prepared = prepareResumeForSubmission(draft)
@@ -2475,6 +2503,22 @@ export default function ResumeEditorPage() {
             </button>
             <button
               type="button"
+              onClick={() => void downloadDocx()}
+              disabled={downloadingDocx}
+              aria-busy={downloadingDocx}
+              aria-label="Download Word (.docx)"
+              title="Download editable Word (.docx) resume"
+              className="journey-btn-secondary !min-h-8 !py-1 !px-2.5 text-xs font-medium inline-flex items-center gap-1"
+            >
+              {downloadingDocx ? (
+                <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              ) : (
+                <FileText className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-sky-400" aria-hidden="true" />
+              )}
+              <span>{downloadingDocx ? 'Exporting...' : 'DOCX'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => void download()}
               disabled={downloading}
               aria-busy={downloading}
@@ -2867,6 +2911,39 @@ export default function ResumeEditorPage() {
                   if (res && typeof res.raw_content === 'string') setVaultRawContent(res.raw_content)
                 })
                 .catch(() => {})
+            }
+          }}
+          onBulletEnriched={(original, enriched) => {
+            if (!draft) return
+            const normTarget = original.trim().toLowerCase()
+            const next = structuredClone(draft)
+            let updatedAny = false
+            for (const exp of next.experience ?? []) {
+              for (const bullet of exp.bullets ?? []) {
+                if (bullet.text.trim().toLowerCase() === normTarget) {
+                  bullet.text = enriched
+                  updatedAny = true
+                }
+              }
+            }
+            for (const proj of next.projects ?? []) {
+              for (const bullet of proj.bullets ?? []) {
+                if (bullet.text.trim().toLowerCase() === normTarget) {
+                  bullet.text = enriched
+                  updatedAny = true
+                }
+              }
+            }
+            for (const ach of next.achievements ?? []) {
+              if (ach.text.trim().toLowerCase() === normTarget) {
+                ach.text = enriched
+                updatedAny = true
+              }
+            }
+            if (updatedAny) {
+              changeDraft(next, { label: 'Synced enriched Vault metric bullet', isAi: true })
+              setVaultBannerNotice('Updated your Career Vault and synced the metric-backed bullet to your resume.')
+              window.setTimeout(() => setVaultBannerNotice(null), 5000)
             }
           }}
           onUpgradeWithVault={() => {

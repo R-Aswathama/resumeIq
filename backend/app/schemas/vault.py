@@ -240,6 +240,68 @@ class SuggestSkillsResponse(BaseModel):
     summary: str = ""
 
 
+class MetricQuestionPrompt(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    question: str
+    placeholder: str = ""
+    metric_type: str = "impact"
+
+
+class WeakVaultBullet(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    line_index: int
+    section_title: str = "Career Notes"
+    original: str
+    reason: str = "Missing quantifiable metrics such as %, scale, latency, or dollar impact."
+    questions: list[MetricQuestionPrompt] = Field(default_factory=list)
+
+
+class VaultMetricScanRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    raw_content: str | None = Field(default=None, max_length=200_000)
+    max_items: int = Field(default=8, ge=1, le=20)
+
+
+class VaultMetricScanResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    weak_bullets: list[WeakVaultBullet] = Field(default_factory=list)
+    total_bullets_scanned: int = 0
+    quantified_count: int = 0
+    summary: str = ""
+
+
+class MetricAnswerItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    question: str = Field(..., min_length=1, max_length=400)
+    answer: str = Field(..., min_length=1, max_length=400)
+
+
+class VaultMetricEnrichRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    original_bullet: str = Field(..., min_length=3, max_length=1200)
+    section_title: str | None = Field(default=None, max_length=200)
+    answers: list[MetricAnswerItem] = Field(..., min_length=1, max_length=6)
+
+
+class VaultMetricEnrichResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    original: str
+    enriched: str
+    metrics_incorporated: list[str] = Field(default_factory=list)
+    xyz_breakdown: str = ""
+    reason: str = ""
+
+
+
 
 
 

@@ -18,7 +18,9 @@ from app.schemas.vault import (
     CareerVaultResponse,
     InlineBulletRewriteResponse,
     InlineSummaryDraftResponse,
+    MetricAnswerItem,
     MetricPrompt,
+    MetricQuestionPrompt,
     SkillGroupSuggestion,
     SuggestSkillsResponse,
     SuggestedVaultSkill,
@@ -29,8 +31,11 @@ from app.schemas.vault import (
     VaultAppendResponse,
     VaultGenerateResumeResponse,
     VaultImportResponse,
+    VaultMetricEnrichResponse,
+    VaultMetricScanResponse,
     VaultPolishResponse,
     VaultUpgradeResponse,
+    WeakVaultBullet,
 )
 from app.services.sanitize import scan_for_injection
 
@@ -1048,6 +1053,262 @@ async def run_inline_skills_suggest(
         used_vault=bool(raw_result.get("used_vault")) and bool(vault_text),
         summary=str(raw_result.get("summary") or "").strip(),
     )
+
+
+_VAULT_METRIC_RE = re.compile(
+    r"(?:\$\d[\d,.]*(?:[kKmMbB])?|\d+(?:\.\d+)?\s*(?:%|ms|s\b|x\b|[kKmMbB]\+?\b|\+\s*(?:users|engineers|clients|accounts|teams|services|regions|queries|requests|incidents|days|weeks|months|years|hours|hrs|mins|minutes))|\b\d[\d,]+\+?\b)",
+    re.IGNORECASE,
+)
+_VAULT_YEAR_RE = re.compile(r"^(?:19|20)\d{2}$")
+_VAULT_CONTACT_RE = re.compile(
+    r"^(?:candidate|name|email|phone|tel|mobile|cell|location|based in|city|linkedin|github|portfolio|website|role|focus|tech stack|skills)\s*:",
+    re.IGNORECASE,
+)
+_VAULT_HEADING_RE = re.compile(r"^(?:#{1,4}\s+.+|[•\-*]\s+[A-Z0-9\[].{2,65}[:\]]|[A-Z0-9\s\-_&/]{3,45}:)$")
+_VAULT_TEMPLATE_PLACEHOLDER_RE = re.compile(r"\[(?:Project Name|Role|Year|System Name|Sev-1|X|Y|Z|A|B|C|D|N)\b", re.IGNORECASE)
+
+
+def _vault_bullet_has_metric(text: str) -> bool:
+    for match in _VAULT_METRIC_RE.finditer(text):
+        token = match.group(0).strip()
+        if not _VAULT_YEAR_RE.match(token):
+            return True
+    return False
+
+
+def _tailored_questions_for_bullet(bullet: str) -> list[MetricQuestionPrompt]:
+    lower = bullet.lower()
+    if any(kw in lower for kw in ("query", "queries", "database", "sql", "postgres", "redis", "cache", "latency", "api", "endpoint", "throughput", "pipeline", "index", "microservice", "backend", "search")):
+        return [
+            MetricQuestionPrompt(
+                id="speed",
+                question="By what percentage or time did speed or latency improve?",
+                placeholder="e.g., 40% faster queries, p99 dropped from 450ms to 120ms",
+                metric_type="Performance",
+            ),
+            MetricQuestionPrompt(
+                id="scale",
+                question="What was the request, data, or user scale?",
+                placeholder="e.g., 2M daily queries, 500k active users",
+                metric_type="Scale",
+            ),
+            MetricQuestionPrompt(
+                id="cost",
+                question="Did this lower cloud spend or save engineering hours?",
+                placeholder="e.g., saved $18k/year on RDS, 6 hrs/week",
+                metric_type="Cost / Time",
+            ),
+        ]
+    if any(kw in lower for kw in ("incident", "outage", "reliability", "uptime", "monitoring", "alert", "ci/cd", "deploy", "release", "testing", "test", "on-call", "security")):
+        return [
+            MetricQuestionPrompt(
+                id="reliability",
+                question="How much did uptime, MTTR, or deployment speed improve?",
+                placeholder="e.g., 99.95% uptime, MTTR cut from 45 min to 5 min",
+                metric_type="Reliability",
+            ),
+            MetricQuestionPrompt(
+                id="reduction",
+                question="How many incidents, regressions, or manual steps were eliminated?",
+                placeholder="e.g., 60% fewer rollbacks, 12 hrs/week saved",
+                metric_type="Efficiency",
+            ),
+            MetricQuestionPrompt(
+                id="scope",
+                question="How many services, pipelines, or engineers depended on this?",
+                placeholder="e.g., 14 microservices, 35 engineers",
+                metric_type="Scope",
+            ),
+        ]
+    if any(kw in lower for kw in ("ui", "ux", "frontend", "react", "mobile", "onboarding", "checkout", "conversion", "page", "dashboard", "design", "customer", "user")):
+        return [
+            MetricQuestionPrompt(
+                id="engagement",
+                question="Did this lift conversion, retention, or adoption?",
+                placeholder="e.g., +18% signup conversion, 35% higher weekly usage",
+                metric_type="Growth",
+            ),
+            MetricQuestionPrompt(
+                id="ux_speed",
+                question="Did page load time, task completion speed, or support tickets improve?",
+                placeholder="e.g., cut load time by 50%, 30% fewer support tickets",
+                metric_type="Performance",
+            ),
+            MetricQuestionPrompt(
+                id="audience",
+                question="How many users or customers experienced this feature?",
+                placeholder="e.g., 120k monthly active users across 40 enterprise clients",
+                metric_type="Scale",
+            ),
+        ]
+    return [
+        MetricQuestionPrompt(
+            id="impact",
+            question="What measurable result or percentage improvement did this deliver?",
+            placeholder="e.g., 30% faster delivery, 2x throughput",
+            metric_type="Impact",
+        ),
+        MetricQuestionPrompt(
+            id="scale",
+            question="What was the scope or scale (users, teams, systems, or volume)?",
+            placeholder="e.g., 50k active users, 8 cross-functional teams",
+            metric_type="Scale",
+        ),
+        MetricQuestionPrompt(
+            id="savings",
+            question="Did it save money, generate revenue, or reclaim team hours?",
+            placeholder="e.g., saved $25k/year, reclaimed 10 hrs/week",
+            metric_type="Business Value",
+        ),
+    ]
+
+
+def scan_vault_weak_bullets(
+    raw_content: str,
+    *,
+    max_items: int = 8,
+) -> VaultMetricScanResponse:
+    """Scan Career Vault notes and return bullets lacking quantifiable metrics with tailored prompts."""
+    if not raw_content or not raw_content.strip():
+        return VaultMetricScanResponse(
+            weak_bullets=[],
+            total_bullets_scanned=0,
+            quantified_count=0,
+            summary="Your Career Vault is empty. Add your career notes first to scan for missing metrics.",
+        )
+
+    lines = raw_content.splitlines()
+    current_section = "Career Notes"
+    in_code_fence = False
+    weak_bullets: list[WeakVaultBullet] = []
+    seen_norm: set[str] = set()
+    total_scanned = 0
+    quantified_count = 0
+
+    for idx, raw_line in enumerate(lines):
+        trimmed = raw_line.strip()
+        if trimmed.startswith("```"):
+            in_code_fence = not in_code_fence
+            continue
+        if in_code_fence or not trimmed:
+            continue
+
+        md_heading = re.match(r"^#{1,4}\s+(.+)$", trimmed)
+        if md_heading:
+            current_section = md_heading.group(1).strip()
+            continue
+        if _VAULT_HEADING_RE.match(trimmed):
+            current_section = re.sub(r"^[•\-*\[\s]+|[:\]]+$", "", trimmed).strip() or current_section
+            continue
+        if _VAULT_CONTACT_RE.match(trimmed) or re.match(r"^https?://\S+$", trimmed, re.IGNORECASE):
+            continue
+        if _VAULT_TEMPLATE_PLACEHOLDER_RE.search(trimmed):
+            continue
+
+        clean = re.sub(r"^[•\-*▪‣◦]\s+", "", trimmed).strip()
+        if len(clean) < 18:
+            continue
+
+        # Skip short key-value metadata lines like "Ownership: Lead architect"
+        if re.match(r"^[A-Za-z][A-Za-z\s/&]{1,22}:\s+\S+", clean) and len(clean) < 42:
+            continue
+
+        norm = _normalize_vault_bullet(clean)
+        if not norm or norm in seen_norm:
+            continue
+        seen_norm.add(norm)
+
+        total_scanned += 1
+        if _vault_bullet_has_metric(clean):
+            quantified_count += 1
+            continue
+
+        if len(weak_bullets) < max_items:
+            weak_bullets.append(
+                WeakVaultBullet(
+                    id=f"vault-weak-{idx}",
+                    line_index=idx,
+                    section_title=current_section,
+                    original=clean,
+                    reason="No measurable outcome (%, time, scale, or $ impact) detected yet.",
+                    questions=_tailored_questions_for_bullet(clean),
+                )
+            )
+
+    if weak_bullets:
+        summary = (
+            f"Found {len(weak_bullets)} accomplishment{'s' if len(weak_bullets) != 1 else ''} "
+            f"that can be strengthened with metrics ({quantified_count}/{total_scanned} already quantified)."
+        )
+    elif total_scanned > 0:
+        summary = f"All {total_scanned} scanned accomplishments already include quantifiable metrics."
+    else:
+        summary = "No bullet accomplishments detected yet. Add bullet points describing your work."
+
+    return VaultMetricScanResponse(
+        weak_bullets=weak_bullets,
+        total_bullets_scanned=total_scanned,
+        quantified_count=quantified_count,
+        summary=summary,
+    )
+
+
+async def run_vault_metric_enrich(
+    *,
+    user_id: str,
+    original_bullet: str,
+    answers: list[MetricAnswerItem],
+    section_title: str | None = None,
+    provider: LLMProvider | None = None,
+) -> VaultMetricEnrichResponse:
+    """Enrich a single weak Career Vault bullet with candidate-supplied metrics in Google XYZ format."""
+    clean_bullet = original_bullet.strip()
+    if not clean_bullet:
+        raise ValueError("Provide an original accomplishment bullet to enrich.")
+
+    valid_answers = [
+        {"question": item.question.strip(), "answer": item.answer.strip()}
+        for item in answers
+        if item.answer.strip()
+    ]
+    if not valid_answers:
+        raise ValueError("Answer at least one metric question before generating a rewrite.")
+
+    injection_flags = scan_for_injection(
+        clean_bullet + "\n" + "\n".join(item["answer"] for item in valid_answers)
+    )
+    if injection_flags:
+        logger.warning(
+            "Ignoring possible prompt-injection content during vault metric enrich user_id=%s",
+            user_id,
+        )
+
+    llm = provider or get_provider()
+    raw_result = await llm.enrich_vault_metric_bullet(
+        original_bullet=clean_bullet,
+        answers=valid_answers,
+        section_title=section_title,
+    )
+
+    enriched = str(raw_result.get("enriched") or "").strip()
+    enriched = re.sub(r"^[\s\-•*▪‣◦]+", "", enriched).strip()
+    if not enriched:
+        enriched = clean_bullet
+
+    metrics_incorporated = [
+        str(m).strip()
+        for m in (raw_result.get("metrics_incorporated") or [])
+        if str(m).strip()
+    ][:6]
+
+    return VaultMetricEnrichResponse(
+        original=clean_bullet,
+        enriched=enriched,
+        metrics_incorporated=metrics_incorporated,
+        xyz_breakdown=str(raw_result.get("xyz_breakdown") or "").strip(),
+        reason=str(raw_result.get("reason") or "Rewritten in Google XYZ format with your verified metrics.").strip(),
+    )
+
 
 
 
