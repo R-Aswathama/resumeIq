@@ -196,8 +196,7 @@ export function CustomEntries({
     })
   }, [highlightedEntryId, highlightNonce])
 
-  const isEntryExpanded = (entryId: string) =>
-    highlightedEntryId === entryId || !collapsedIds.has(entryId)
+  const isEntryExpanded = (entryId: string) => !collapsedIds.has(entryId)
 
   const toggleEntryExpanded = (entryId: string) => {
     setCollapsedIds((prev) => {
@@ -418,7 +417,11 @@ function CustomEntryCard({
         ref={bodyRef}
         id={bodyId}
         hidden={expanded ? undefined : ('until-found' as unknown as boolean)}
-        className="grid min-w-0 gap-3.5 border-t border-border-theme/70 px-4 pb-4 pt-3.5"
+        className={
+          expanded
+            ? 'grid min-w-0 gap-3.5 border-t border-border-theme/70 px-4 pb-4 pt-3.5'
+            : 'hidden'
+        }
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={`${entryLabel} entry ${index + 1} heading`} value={text(entry.heading)} onChange={(value) => onUpdate({ heading: value })} />

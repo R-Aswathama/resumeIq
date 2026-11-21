@@ -368,15 +368,25 @@ describe('ResumeSectionEditor bullet polish', () => {
     expect(screen.getByRole('button', { name: 'Expand all' })).toHaveAttribute('aria-expanded', 'false')
     expect(acmeToggle()).toHaveAttribute('aria-expanded', 'false')
     expect(northstarToggle()).toHaveAttribute('aria-expanded', 'false')
+    // Collapsed entry body uses className="hidden" so Tailwind display:grid never overrides hidden="until-found"
+    const acmeBodyId = acmeToggle().getAttribute('aria-controls')!
+    expect(document.getElementById(acmeBodyId)).toHaveClass('hidden')
+    expect(document.getElementById(acmeBodyId)).not.toHaveClass('grid')
 
     // Jumping to a bullet from the interactive canvas auto-expands its owning entry
     fireEvent.click(screen.getByRole('button', { name: 'Jump to Northstar bullet' }))
     expect(northstarToggle()).toHaveAttribute('aria-expanded', 'true')
     expect(acmeToggle()).toHaveAttribute('aria-expanded', 'false')
 
+    // User can still collapse a highlighted entry immediately on click
+    fireEvent.click(northstarToggle())
+    expect(northstarToggle()).toHaveAttribute('aria-expanded', 'false')
+
     // Expanding all opens every item again
     fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
     expect(acmeToggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(document.getElementById(acmeBodyId)).toHaveClass('grid')
+    expect(document.getElementById(acmeBodyId)).not.toHaveClass('hidden')
   })
 
   it('analyzes bullet line length and shows quiet cues on focus or 3-line overflow', () => {
