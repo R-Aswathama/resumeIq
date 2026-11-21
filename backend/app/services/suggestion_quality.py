@@ -282,10 +282,22 @@ def _is_conditional(text: str) -> bool:
     return any(phrase in text for phrase in _CONDITIONAL_PHRASES)
 
 
-def _deterministic_evaluation(candidate: _Candidate, resume_text: str, jd_text: str) -> SuggestionEvaluation:
+def _deterministic_evaluation(
+    candidate: _Candidate,
+    resume_text: str,
+    jd_text: str,
+    vault_text: str | None = None,
+) -> SuggestionEvaluation:
     suggestion = candidate.suggestion
     flags: list[str] = list(candidate.evidence_flags)
     evidence_sources = {item.source for item in suggestion.evidence}
+    vault_clean = (vault_text or "").strip()
+    vault_metrics = (
+        {"".join(match.group(0).lower().split()) for match in _METRIC_RE.finditer(vault_clean)}
+        if vault_clean else set()
+    )
+    vault_skills = knowledge.extract_skills(vault_clean) if vault_clean else set()
+
     if not jd_text.strip():
         flags.append("missing_job_description")
     if not suggestion.evidence or evidence_sources == {"inference"}:
@@ -297,21 +309,25 @@ def _deterministic_evaluation(candidate: _Candidate, resume_text: str, jd_text: 
             flags.append("rewritten_bullet_not_in_resume")
         else:
             original_metrics = {"".join(match.group(0).lower().split()) for match in _METRIC_RE.finditer(original)}
+            allowed_metrics = original_metrics | vault_metrics
             rewritten_metrics = {"".join(match.group(0).lower().split()) for match in _METRIC_RE.finditer(suggestion.text)}
-            if not rewritten_metrics.issubset(original_metrics):
+            if not rewritten_metrics.issubset(allowed_metrics):
                 flags.append("invented_metric")
             if len(_tokens(suggestion.text) & _tokens(original)) < 2:
                 flags.append("rewritten_bullet_changes_facts")
             if suggestion.citation_status is not None:
-                if knowledge.extract_skills(suggestion.text) - knowledge.extract_skills(original):
+                if knowledge.extract_skills(suggestion.text) - (knowledge.extract_skills(original) | vault_skills):
                     flags.append("rewritten_bullet_changes_facts")
-                if set(re.findall(r"\b(?:19|20)\d{2}\b", suggestion.text)) - set(re.findall(r"\b(?:19|20)\d{2}\b", original)):
+                allowed_years = set(re.findall(r"\b(?:19|20)\d{2}\b", original)) | (
+                    set(re.findall(r"\b(?:19|20)\d{2}\b", vault_clean)) if vault_clean else set()
+                )
+                if set(re.findall(r"\b(?:19|20)\d{2}\b", suggestion.text)) - allowed_years:
                     flags.append("rewritten_bullet_changes_facts")
                 if re.search(r"\b(?:led|owned|managed|architected)\b", suggestion.text, re.I) and not re.search(r"\b(?:led|owned|managed|architected)\b", original, re.I):
                     flags.append("responsibility_change_needs_review")
 
     resume_skills = knowledge.extract_skills(resume_text)
-    jd_only_skills = knowledge.extract_skills(jd_text) - resume_skills
+    jd_only_skills = knowledge.extract_skills(jd_text) - (resume_skills | vault_skills)
     suggested_skills = knowledge.extract_skills(f"{suggestion.text} {suggestion.reason}")
     directs_resume_change = suggestion.category in {"keyword", "resume_bullet", "summary"}
     if directs_resume_change and suggested_skills & jd_only_skills and not _is_conditional(suggestion.text):
@@ -405,7 +421,10 @@ async def evaluate_analysis_suggestions(
             grounded.append(replace(item, suggestion=suggestion, evidence_flags=flags))
         candidates = grounded
     candidates, duplicate_refs = _deduplicate(candidates)
-    deterministic = {item.suggestion.id: _deterministic_evaluation(item, resume_text, jd_text) for item in candidates}
+    deterministic = {
+        item.suggestion.id: _deterministic_evaluation(item, resume_text, jd_text, analysis_input.vault_text)
+        for item in candidates
+    }
     eligible = [item for item in candidates if deterministic[item.suggestion.id].passed]
     provider_scores: dict[str, object] = {}
     evaluator = "deterministic"

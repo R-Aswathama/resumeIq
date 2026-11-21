@@ -541,17 +541,21 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByRole('heading', { name: 'Your cover letter' })).toBeInTheDocument()
   })
 
-  it('opens modals through the streamlined AI Tools menu', async () => {
+  it('opens modals through the direct AI toolbar and compact AI Tools menu', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
 
     const tools = await screen.findByRole('group', { name: 'Resume tools' })
+    expect(within(tools).getByRole('button', { name: 'Tailor to job' })).toBeInTheDocument()
+    expect(within(tools).getByRole('button', { name: 'Review & upgrade' })).toBeInTheDocument()
+    expect(within(tools).getByRole('button', { name: 'Cover letter' })).toBeInTheDocument()
+
     const aiToolsBtn = within(tools).getByRole('button', { name: /AI Tools/i })
     fireEvent.click(aiToolsBtn)
 
-    const reviewItem = screen.getByRole('menuitem', { name: /Review my resume/i })
+    const reviewItem = screen.getByRole('menuitem', { name: /Review & upgrade/i })
     fireEvent.click(reviewItem)
-    expect(await screen.findByRole('heading', { name: 'Review my resume' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Review & upgrade' })).toBeInTheDocument()
   })
 
   it('saves drafts and allows PDF download without confirmation', async () => {
@@ -925,9 +929,10 @@ describe('ResumeEditorPage', () => {
     expect(within(primary).getByRole('button', { name: 'Save to account' })).toBeInTheDocument()
     expect(within(primary).getByRole('button', { name: 'Download PDF' })).toBeInTheDocument()
     expect(within(tools).getByRole('button', { name: 'Career Vault' })).toBeInTheDocument()
+    expect(within(tools).getByRole('button', { name: 'Review & upgrade' })).toBeInTheDocument()
     expect(within(tools).getByRole('button', { name: /AI Tools/i })).toBeInTheDocument()
     fireEvent.click(within(tools).getByRole('button', { name: /AI Tools/i }))
-    expect(screen.getByRole('menuitem', { name: /Review my resume/i })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /Review & upgrade/i })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /Tailor to a job/i })).toBeInTheDocument()
   })
 
@@ -2515,7 +2520,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     )
   })
 
-  it('persists Upgrade with Vault results inline in the editor and header after closing the modal', async () => {
+  it('persists unified Review & upgrade Vault results inline in the editor and header after closing the modal', async () => {
     const docWithExp: StructuredResume = {
       ...document(),
       experience: [
@@ -2550,8 +2555,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     await screen.findByLabelText('Full name')
 
     const tools = screen.getByRole('group', { name: 'Resume tools' })
-    fireEvent.click(within(tools).getByRole('button', { name: /AI Tools/i }))
-    fireEvent.click(screen.getByRole('menuitem', { name: /Upgrade with Vault/i }))
+    fireEvent.click(within(tools).getByRole('button', { name: 'Review & upgrade' }))
 
     await waitFor(() => expect(mocks.upgradeResumeWithVault).toHaveBeenCalled())
     fireEvent.keyDown(window, { key: 'Escape' })

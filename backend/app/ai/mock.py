@@ -97,6 +97,40 @@ def _guess_name(text: str) -> str | None:
 
 
 def _extract_bullets(text: str) -> list[str]:
+    stripped = text.strip()
+    if stripped.startswith("{"):
+        try:
+            import json
+            parsed = json.loads(stripped)
+            if isinstance(parsed, dict):
+                extracted: list[str] = []
+                for exp in parsed.get("experience") or []:
+                    if isinstance(exp, dict):
+                        for b in exp.get("bullets") or []:
+                            txt = (b.get("text") if isinstance(b, dict) else str(b)).strip()
+                            if len(txt) >= 15:
+                                extracted.append(txt)
+                for proj in parsed.get("projects") or []:
+                    if isinstance(proj, dict):
+                        for b in proj.get("bullets") or []:
+                            txt = (b.get("text") if isinstance(b, dict) else str(b)).strip()
+                            if len(txt) >= 15:
+                                extracted.append(txt)
+                for edu in parsed.get("education") or []:
+                    if isinstance(edu, dict):
+                        for d in edu.get("details") or []:
+                            txt = (d.get("text") if isinstance(d, dict) else str(d)).strip()
+                            if len(txt) >= 15:
+                                extracted.append(txt)
+                for ach in parsed.get("achievements") or []:
+                    txt = (ach.get("text") if isinstance(ach, dict) else str(ach)).strip()
+                    if len(txt) >= 15:
+                        extracted.append(txt)
+                if extracted:
+                    return extracted
+        except Exception:
+            pass
+
     bullets: list[str] = []
     for raw in text.splitlines():
         line = raw.strip()
@@ -600,8 +634,46 @@ def analyze(data: AnalysisInput) -> dict:
             if len(missing_projects) >= 2:
                 break
 
-    # Bullet improvements.
-    bullet_improvements = [_improve_bullet(b) for b in bullets[:3]]
+    # Bullet improvements (enriched with Career Vault metrics when available).
+    vault_clean = (data.vault_text or "").strip()
+    vault_metric_sentences: list[str] = []
+    if vault_clean:
+        vault_metric_re = re.compile(
+            r"(\$?\d+(?:\.\d+)?(?:%|ms|s\b|k|M|B|x|\+)?\s*(?:MAU|DAU|QPS|users|reduction|increase|queries|revenue|cost|speedup|team)?|\b\d[\d,]+\+?\b)",
+            re.IGNORECASE,
+        )
+        for sentence in re.split(r"[.\n;]+", vault_clean):
+            s = sentence.strip().lstrip("-•*▪‣◦ ").strip()
+            if len(s) > 16 and vault_metric_re.search(s):
+                vault_metric_sentences.append(s)
+
+    bullet_improvements = []
+    used_vault_sentences: set[str] = set()
+    used_vault_for_analysis = False
+    for b in bullets[:3]:
+        clean_b = b.lstrip("-•*▪‣◦ ").strip()
+        matched_vault = None
+        if vault_metric_sentences:
+            b_words = {_simple_stem(w) for w in re.findall(r"\b[A-Za-z]{4,}\b", clean_b)}
+            best_score = 0
+            for candidate in vault_metric_sentences:
+                if candidate in used_vault_sentences:
+                    continue
+                cand_words = {_simple_stem(w) for w in re.findall(r"\b[A-Za-z]{4,}\b", candidate)}
+                overlap = len(b_words & cand_words)
+                if overlap > best_score:
+                    best_score = overlap
+                    matched_vault = candidate
+        if matched_vault:
+            used_vault_sentences.add(matched_vault)
+            used_vault_for_analysis = True
+            bullet_improvements.append({
+                "original": clean_b,
+                "improved": _synthesize_vault_bullet(clean_b, matched_vault),
+                "reason": "Enriched with verified metrics from your Career Vault aligned to this role.",
+            })
+        else:
+            bullet_improvements.append(_improve_bullet(b))
     if not bullet_improvements:
         bullet_improvements = [{
             "original": "Worked on backend services.",
@@ -663,6 +735,40 @@ def analyze(data: AnalysisInput) -> dict:
         data.role, data.company, strengths, missing_skills, jd_skills, quantified, resume_low
     )
 
+    vault_verified_missing: list[str] = []
+    if vault_clean:
+        vault_skills = knowledge.extract_skills(vault_clean)
+        vault_verified_missing = [s for s in missing_skills if s in vault_skills]
+        if vault_verified_missing:
+            used_vault_for_analysis = True
+            skill_list = ", ".join(vault_verified_missing[:4])
+            resume_additions = [
+                {
+                    "section": "Skills",
+                    "add": f"Surface verified skills from your Career Vault that this job requires: {skill_list}.",
+                    "reason": "Your Career Vault already shows hands-on experience with these target job skills, but they are missing from this resume.",
+                },
+                *resume_additions,
+            ][:5]
+        unrepresented_win = next(
+            (
+                s for s in vault_metric_sentences
+                if s not in used_vault_sentences and s.lower()[:28] not in resume_low
+            ),
+            None,
+        )
+        if unrepresented_win:
+            used_vault_for_analysis = True
+            snippet = unrepresented_win[:140].rstrip("., ") + ("..." if len(unrepresented_win) > 140 else "")
+            resume_additions = [
+                *resume_additions[:4],
+                {
+                    "section": "Experience",
+                    "add": f"Pull this quantified win from your Career Vault: \"{snippet}\"",
+                    "reason": "Adds verified scale and measurable impact from your Career Vault directly relevant to this role.",
+                },
+            ][:5]
+
     role_label = (
         f"{data.role} at {data.company}" if data.role and data.company
         else data.role or (f"the role at {data.company}" if data.company else "this role")
@@ -704,6 +810,15 @@ def analyze(data: AnalysisInput) -> dict:
         f"Your resume is about a {overall_match}% match for {role_label}. "
         f"{ats_line} Interview readiness sits around {interview_probability}% "
         f"with {interview_risk.lower()} risk. {next_step}"
+        + (
+            f" Good news: your Career Vault already has verified evidence for {', '.join(vault_verified_missing[:3])} that you can add right away."
+            if vault_verified_missing
+            else (
+                " Cross-referenced your Career Vault to enrich suggestions with verified metrics."
+                if used_vault_for_analysis
+                else ""
+            )
+        )
     )
 
     if overqualified:
@@ -1413,7 +1528,9 @@ def _synthesize_vault_bullet(original: str, vault_match: str) -> str:
 
 def _simple_stem(w: str) -> str:
     w = w.lower()
-    for s in ("ing", "ies", "ed", "es", "s"):
+    if w.endswith("ies") and len(w) > 5:
+        return w[:-3] + "y"
+    for s in ("ing", "ed", "es", "s"):
         if w.endswith(s) and len(w) > len(s) + 2:
             return w[:-len(s)]
     return w

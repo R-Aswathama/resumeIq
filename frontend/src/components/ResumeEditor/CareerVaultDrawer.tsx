@@ -514,7 +514,7 @@ export default function CareerVaultDrawer({
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline dark:text-sky-400 cursor-pointer"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Run full Vault upgrade</span>
+              <span>Review &amp; upgrade resume</span>
             </button>
           )}
           <button

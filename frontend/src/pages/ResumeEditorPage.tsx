@@ -30,6 +30,7 @@ import {
   saveResumeDocument,
   trimLongBullets,
   updateCareerVault,
+  upgradeResumeWithVault,
   uploadResumeSource,
 } from '../api/client'
 import { clearFlow, startFlow } from '../api/tracing'
@@ -38,7 +39,6 @@ import ResumeReviewModal from '../components/ResumeEditor/ResumeReviewModal'
 import CoverLetterModal from '../components/ResumeEditor/CoverLetterModal'
 import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import CareerVaultDrawer, { type VaultInsertTarget } from '../components/ResumeEditor/CareerVaultDrawer'
-import VaultUpgradeModal from '../components/ResumeEditor/VaultUpgradeModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import CustomSectionEditor from '../components/ResumeEditor/CustomSectionEditor'
 import AiToolsMenu from '../components/ResumeEditor/AiToolsMenu'
@@ -247,8 +247,9 @@ export default function ResumeEditorPage() {
   const [coverLetterError, setCoverLetterError] = useState<string | null>(null)
   const [careerVaultOpen, setCareerVaultOpen] = useState(false)
   const [vaultDrawerOpen, setVaultDrawerOpen] = useState(false)
-  const [vaultUpgradeOpen, setVaultUpgradeOpen] = useState(false)
   const [vaultUpgrade, setVaultUpgrade] = useState<VaultUpgradeResponse | null>(null)
+  const [vaultUpgradeLoading, setVaultUpgradeLoading] = useState(false)
+  const [vaultUpgradeError, setVaultUpgradeError] = useState<string | null>(null)
   const [trimResult, setTrimResult] = useState<TrimBulletsResponse | null>(null)
   const [trimLoading, setTrimLoading] = useState(false)
   const [trimNotice, setTrimNotice] = useState<string | null>(null)
@@ -537,11 +538,12 @@ export default function ResumeEditorPage() {
       setTailoringOpen(true)
     } else if (action === 'review') {
       setReviewOpen(true)
-      if (!review) void reviewResume()
+      if (!review && !vaultUpgrade) void reviewResume()
     } else if (action === 'career-vault') {
       setCareerVaultOpen(true)
     } else if (action === 'upgrade-vault') {
-      setVaultUpgradeOpen(true)
+      setReviewOpen(true)
+      void reviewResume()
     } else {
       setError('The requested editor action could not be restored. Your draft is available to review.')
     }
@@ -555,7 +557,8 @@ export default function ResumeEditorPage() {
     } else if (params.get('tool') === 'career-vault') {
       setCareerVaultOpen(true)
     } else if (params.get('tool') === 'upgrade-vault') {
-      setVaultUpgradeOpen(true)
+      setReviewOpen(true)
+      void reviewResume()
     }
   }, [editor?.document, loading, location.search])
 
@@ -1196,22 +1199,61 @@ export default function ResumeEditorPage() {
   }
 
   async function reviewResume() {
-    if (!editor?.resume_id || !draft || reviewLoading) return
+    if (!draft || reviewLoading || vaultUpgradeLoading) return
     const prepared = prepareResumeForSubmission(draft)
     if (!prepared.document) {
       showDraftIssue(prepared.issue)
       setReviewOpen(false)
       return
     }
-    setReviewLoading(true)
     setReviewError(null)
-    try {
-      const result = await reviewManualResume(editor.resume_id, prepared.document)
-      setReview(result)
-    } catch (caught) {
-      setReviewError(caught instanceof Error ? caught.message : 'Could not review this resume right now.')
-    } finally {
-      setReviewLoading(false)
+    setVaultUpgradeError(null)
+
+    const tasks: Array<Promise<unknown>> = []
+
+    if (editor?.resume_id) {
+      setReviewLoading(true)
+      tasks.push(
+        Promise.resolve(reviewManualResume(editor.resume_id, prepared.document))
+          .then((result) => {
+            if (result) setReview(result)
+          })
+          .catch((caught: unknown) => {
+            setReviewError(caught instanceof Error ? caught.message : 'Could not review this resume right now.')
+          })
+          .finally(() => {
+            setReviewLoading(false)
+          }),
+      )
+    }
+
+    setVaultUpgradeLoading(true)
+    tasks.push(
+      Promise.resolve(
+        upgradeResumeWithVault({
+          resume: prepared.document,
+          target_role: activeTargetRole?.trim() || null,
+          job_description: activeJobDescription?.trim() || null,
+        }),
+      )
+        .then((result) => {
+          if (result) setVaultUpgrade(result)
+        })
+        .catch((caught: unknown) => {
+          setVaultUpgradeError(caught instanceof Error ? caught.message : 'Could not check Career Vault metrics.')
+        })
+        .finally(() => {
+          setVaultUpgradeLoading(false)
+        }),
+    )
+
+    await Promise.allSettled(tasks)
+  }
+
+  function openReviewAndUpgrade(forceRefresh = false) {
+    setReviewOpen(true)
+    if (forceRefresh || (!review && !vaultUpgrade)) {
+      void reviewResume()
     }
   }
 
@@ -1888,13 +1930,11 @@ export default function ResumeEditorPage() {
             </button>
             <AiToolsMenu
               onOpenTailoring={() => requireAuthForAction('analyze', () => setTailoringOpen(true))}
-              onOpenReview={() => requireAuthForAction('review', () => { setReviewOpen(true); if (!review) void reviewResume() })}
-              onOpenVaultUpgrade={() => requireAuthForAction('upgrade-vault', () => setVaultUpgradeOpen(true))}
+              onOpenReview={() => requireAuthForAction('review', () => openReviewAndUpgrade())}
               onOpenCoverLetter={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))}
               guidanceActive={Boolean(guidance)}
-              reviewActive={Boolean(review)}
-              vaultUpgradeActive={Boolean(vaultUpgrade)}
-              hasSavedCoverLetter={Boolean(editor.cover_letter)}
+              reviewActive={Boolean(review || vaultUpgrade)}
+              hasSavedCoverLetter={Boolean(status?.cover_letter_available && editor.cover_letter)}
               isAuthenticated={Boolean(user)}
             />
             {canvasAiHighlights && canvasAiHighlights.totalActionableCount > 0 && (
@@ -1917,18 +1957,6 @@ export default function ResumeEditorPage() {
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Undo AI</span>
-              </button>
-            )}
-            {status?.cover_letter_available && editor.cover_letter && (
-              <button
-                type="button"
-                onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))}
-                title="View your saved cover letter"
-                className="journey-btn-quiet !min-h-8 !py-1 !px-2 text-xs no-underline inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium"
-              >
-                {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Saved cover letter</span>
               </button>
             )}
           </div>
@@ -2151,6 +2179,22 @@ export default function ResumeEditorPage() {
           loading={reviewLoading}
           review={review}
           error={reviewError}
+          vaultUpgrade={vaultUpgrade}
+          vaultLoading={vaultUpgradeLoading}
+          vaultError={vaultUpgradeError}
+          activeDraft={draft}
+          onApplyDraft={(updatedDraft, message) => {
+            if (!draft) return
+            const previousDraft = structuredClone(draft)
+            setLastAiUndo({ previousDraft, label: message })
+            changeDraft(updatedDraft, true)
+            setVaultBannerNotice(message)
+            window.setTimeout(() => setVaultBannerNotice(null), 6000)
+          }}
+          onOpenVault={() => {
+            setReviewOpen(false)
+            setCareerVaultOpen(true)
+          }}
           onReview={() => void reviewResume()}
           onEditSection={editReviewSection}
           onClose={() => setReviewOpen(false)}
@@ -2172,7 +2216,7 @@ export default function ResumeEditorPage() {
           onClose={() => setCareerVaultOpen(false)}
           onUpgradeWithVault={() => {
             setCareerVaultOpen(false)
-            setVaultUpgradeOpen(true)
+            openReviewAndUpgrade(true)
           }}
         />
       )}
@@ -2183,30 +2227,8 @@ export default function ResumeEditorPage() {
           document={draft}
           onInsertSnippet={handleInsertVaultSnippet}
           onOpenFullVault={() => setCareerVaultOpen(true)}
-          onOpenVaultUpgrade={() => requireAuthForAction('upgrade-vault', () => setVaultUpgradeOpen(true))}
+          onOpenVaultUpgrade={() => requireAuthForAction('review', () => openReviewAndUpgrade(true))}
           onClose={() => setVaultDrawerOpen(false)}
-        />
-      )}
-      {vaultUpgradeOpen && draft && (
-        <VaultUpgradeModal
-          open={vaultUpgradeOpen}
-          activeDraft={draft}
-          targetRole={activeTargetRole}
-          jobDescription={activeJobDescription}
-          initialResult={vaultUpgrade}
-          onResultLoaded={(data) => setVaultUpgrade(data)}
-          onApplyDraft={(updatedDraft, message) => {
-            const previousDraft = structuredClone(draft)
-            setLastAiUndo({ previousDraft, label: 'Applied Career Vault upgrades' })
-            setDraft(updatedDraft)
-            setVaultBannerNotice(message)
-            setTimeout(() => setVaultBannerNotice(null), 6000)
-          }}
-          onOpenVault={() => {
-            setVaultUpgradeOpen(false)
-            setCareerVaultOpen(true)
-          }}
-          onClose={() => setVaultUpgradeOpen(false)}
         />
       )}
       {saveModalOpen && (

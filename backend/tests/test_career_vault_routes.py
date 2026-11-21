@@ -662,6 +662,94 @@ def test_trim_bullets_targets_only_long_bullets_and_preserves_every_metric(clien
     assert "No long" in empty_resp.json()["summary"]
 
 
+def test_job_guidance_and_analyze_use_career_vault_for_verified_skills_and_metrics(client, session_factory):
+    from app.ai.prompts import build_user_prompt
+    from app.ai.provider import AnalysisInput
+
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "tailor-vault-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    vault_notes = (
+        "Acme Cloud:\n"
+        "- Built Redis caching layer and PostgreSQL indexing that cut p99 latency by 45% across 2M daily queries.\n"
+        "- Deployed multi-region microservices on Kubernetes, saving $110k annually."
+    )
+    client.put(
+        "/api/vault",
+        json={"raw_content": vault_notes},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    # Verify prompt includes Career Vault section
+    prompt = build_user_prompt(
+        AnalysisInput(
+            resume_text="Jane Developer\nExperience\n- Optimized database performance and query execution.",
+            jd_text="Seeking Backend Engineer with Redis and Kubernetes experience.",
+            vault_text=vault_notes,
+        )
+    )
+    assert "<<<CAREER_VAULT_START>>>" in prompt
+    assert "45%" in prompt
+
+    # Create a standalone resume and invoke Tailor to a job (/resumes/{id}/job-guidance)
+    create_resp = client.post(
+        "/api/resumes",
+        json={"full_name": "Jane Developer"},
+        headers=_csrf_headers(csrf_token),
+    )
+    assert create_resp.status_code == 201
+    resume_id = create_resp.json()["resume_id"]
+
+    guidance_resp = client.post(
+        f"/api/resumes/{resume_id}/job-guidance",
+        json={
+            "document": _sample_resume(),
+            "jd_text": (
+                "Backend Software Engineer required to build distributed services using Python, "
+                "Redis caching, and Kubernetes deployments at high scale."
+            ),
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert guidance_resp.status_code == 200
+    data = guidance_resp.json()
+    assert any("45%" in b["improved"] or "2M" in b["improved"] for b in data["bullet_improvements"])
+    assert any("Career Vault" in a["add"] and ("Redis" in a["add"] or "Kubernetes" in a["add"]) for a in data["resume_additions"])
+    assert "Career Vault" in data["summary"]
+
+    # Also verify POST /api/analyze passes the signed-in user's Career Vault end-to-end
+    analyze_resp = client.post(
+        "/api/analyze",
+        files={
+            "resume": (
+                "jane.txt",
+                (
+                    "Jane Developer\nExperience\nAcme Cloud | Software Engineer\n"
+                    "- Optimized database performance and query execution.\n"
+                    "- Built backend microservices in Python.\n"
+                ).encode("utf-8"),
+                "text/plain",
+            )
+        },
+        data={
+            "jd_text": (
+                "Backend Software Engineer required to build distributed services using Python, "
+                "Redis caching, and Kubernetes deployments at high scale."
+            )
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert analyze_resp.status_code == 200
+    analyze_result = analyze_resp.json()["result"]
+    assert any("45%" in b["improved"] or "2M" in b["improved"] for b in analyze_result["bullet_improvements"])
+    assert any(
+        "Career Vault" in a["add"] and ("Redis" in a["add"] or "Kubernetes" in a["add"])
+        for a in analyze_result["resume_additions"]
+    )
+
+
+
+
 
 
 
