@@ -23,6 +23,7 @@ export interface CanvasEditTarget {
 
 export interface InteractiveCanvasActions {
   onEditBlock: (target: string, details?: Omit<CanvasEditTarget, 'section'>) => void
+  onSelectSection?: (section: string) => void
   onMoveSection: (sectionId: string, direction: -1 | 1, neighborSectionId?: string) => void
   onReorderSection?: (sectionId: string, targetIndex: number, orderedVisibleIds: string[]) => void
   onRenameSection?: (sectionId: string, title: string) => void

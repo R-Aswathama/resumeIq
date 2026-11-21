@@ -1496,6 +1496,9 @@ export default function ResumeEditorPage() {
 
   const canvasActions: InteractiveCanvasActions | undefined = draft ? {
     onEditBlock: handleCanvasEditBlock,
+    onSelectSection: (section) => {
+      setActiveTab((current) => (current === section ? current : (section as EditorTab)))
+    },
     onMoveSection: handleCanvasMoveSection,
     onReorderSection: handleCanvasReorderSection,
     onRenameSection: handleCanvasRenameSection,
@@ -2216,14 +2219,14 @@ export default function ResumeEditorPage() {
                 }}
               />
             )}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-3">
               {previousTab ? (
                 <button
                   type="button"
-                  className="journey-btn-secondary !min-h-10 !py-2 !px-3.5 inline-flex items-center gap-2 text-xs sm:text-sm font-medium"
+                  className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 inline-flex items-center gap-1.5 text-xs font-medium"
                   onClick={() => selectSection(previousTab.id)}
                 >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Previous: {previousTab.label}</span>
                 </button>
               ) : (
@@ -2231,35 +2234,39 @@ export default function ResumeEditorPage() {
                   type="button"
                   disabled
                   aria-disabled="true"
-                  className="journey-btn-quiet opacity-40 cursor-not-allowed inline-flex items-center gap-2 text-xs sm:text-sm font-medium"
+                  className="journey-btn-quiet !min-h-9 !py-1.5 !px-3 opacity-40 cursor-not-allowed inline-flex items-center gap-1.5 text-xs font-medium"
                 >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Previous</span>
                 </button>
               )}
 
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 hidden sm:flex items-center gap-1.5">
+              <div className="text-[11px] font-medium text-content-muted hidden sm:flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
                 <span>Step {activeTabIndex + 1} of {tabs.length} · {tabs[activeTabIndex]?.label}</span>
+                <span aria-hidden="true">·</span>
+                <kbd className="rounded border border-border-theme bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-content-secondary">
+                  Cmd/Ctrl + [ or ]
+                </kbd>
               </div>
 
               {nextTab ? (
                 <button
                   type="button"
-                  className="journey-btn-primary !min-h-10 !py-2 !px-4 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold shadow-sm shadow-brand-500/20"
+                  className="journey-btn-primary !min-h-9 !py-1.5 !px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold shadow-sm shadow-brand-500/20"
                   onClick={() => selectSection(nextTab.id)}
                 >
                   <span>Next: {nextTab.label}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               ) : (
                 <button
                   type="button"
-                  className="journey-btn-primary !min-h-10 !py-2 !px-4 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold shadow-sm shadow-brand-500/20"
+                  className="journey-btn-primary !min-h-9 !py-1.5 !px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold shadow-sm shadow-brand-500/20"
                   onClick={reviewPreview}
                 >
                   <span>Review PDF</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>

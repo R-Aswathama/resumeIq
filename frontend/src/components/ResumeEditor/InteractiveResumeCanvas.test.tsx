@@ -292,6 +292,7 @@ describe('InteractiveResumeCanvas', () => {
   it('pins header and section toolbars on click, supports keyboard navigation, and dispatches direct actions', () => {
     const actions: InteractiveCanvasActions = {
       onEditBlock: vi.fn(),
+      onSelectSection: vi.fn(),
       onMoveSection: vi.fn(),
       onToggleSectionVisible: vi.fn(),
       onToggleSectionTitle: vi.fn(),
@@ -304,9 +305,16 @@ describe('InteractiveResumeCanvas', () => {
     const header = canvas.querySelector('[data-canvas-block="header"]') as HTMLElement
     expect(header).toHaveAttribute('data-pinned', 'false')
 
-    // Click header to pin
+    // Click header to pin and sync right editor tab to 'contact'
     fireEvent.click(header)
     expect(header).toHaveAttribute('data-pinned', 'true')
+    expect(actions.onSelectSection).toHaveBeenCalledWith('contact')
+
+    // Click Experience section to pin and sync right editor tab to 'experience'
+    const expSection = canvas.querySelector('[data-canvas-section="experience"]') as HTMLElement
+    fireEvent.click(expSection)
+    expect(actions.onSelectSection).toHaveBeenCalledWith('experience')
+    fireEvent.click(header)
 
     const headerToolbar = screen.getByRole('toolbar', { name: 'Header quick actions' })
     fireEvent.click(within(headerToolbar).getByRole('button', { name: 'Align header left' }))

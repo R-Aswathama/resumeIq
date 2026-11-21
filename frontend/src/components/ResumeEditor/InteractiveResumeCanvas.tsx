@@ -737,6 +737,8 @@ export default function InteractiveResumeCanvas({
     event.stopPropagation()
     if (openAiBulletId) setOpenAiBulletId(null)
     setPinnedBlock((current) => (current === blockId ? null : blockId))
+    const targetSection = blockId === 'header' ? 'contact' : blockId
+    actions?.onSelectSection?.(targetSection)
   }
 
   const startRename = (item: StructuredResumeSectionLayout, sectionLabel: string) => {
