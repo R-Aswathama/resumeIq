@@ -144,18 +144,63 @@ function text(value: string | null | undefined): string {
   return value ?? ''
 }
 
-const fieldClass = 'journey-input'
+const fieldClass = 'journey-input !min-h-9.5 !py-1.5 !px-3 !text-sm'
+
+const CONTACT_LINK_PRESETS: Array<{ label: string; placeholderUrl: string }> = [
+  { label: 'LinkedIn', placeholderUrl: 'https://linkedin.com/in/' },
+  { label: 'GitHub', placeholderUrl: 'https://github.com/' },
+  { label: 'Portfolio', placeholderUrl: 'https://' },
+]
+
+export interface SummaryLengthHint {
+  words: number
+  lines: number
+  label: string
+  tone: 'good' | 'neutral' | 'warn'
+}
+
+export function analyzeSummaryLength(raw: string): SummaryLengthHint | null {
+  const plain = raw.replace(/\*{1,3}/g, '').replace(/\s+/g, ' ').trim()
+  if (!plain) return null
+  const words = plain.split(' ').filter(Boolean).length
+  const charsPerLine = 96
+  const lines = Number(Math.max(0.5, plain.length / charsPerLine).toFixed(1))
+  if (words >= 20 && words <= 55 && lines <= 3.3) {
+    return {
+      words,
+      lines,
+      label: `${words} words · ~${lines} lines · Ideal length (2 to 3 lines)`,
+      tone: 'good',
+    }
+  }
+  if (words > 55 || lines > 3.3) {
+    return {
+      words,
+      lines,
+      label: `${words} words · ~${lines} lines · Consider trimming to 2 to 3 lines`,
+      tone: 'warn',
+    }
+  }
+  return {
+    words,
+    lines,
+    label: `${words} word${words === 1 ? '' : 's'} · ~${lines} lines · Aim for 2 to 3 lines (25 to 50 words)`,
+    tone: 'neutral',
+  }
+}
 
 function SectionHeadingControl({
   sectionId,
   document,
   onChange,
   isSummary = false,
+  inline = false,
 }: {
   sectionId: string
   document: StructuredResume
   onChange: (document: StructuredResume) => void
   isSummary?: boolean
+  inline?: boolean
 }) {
   const layoutItem = document.section_layout?.find((item) => item.section_id === sectionId)
   if (!layoutItem) return null
@@ -176,12 +221,16 @@ function SectionHeadingControl({
   return (
     <div
       data-testid={`section-heading-control-${sectionId}`}
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-theme/80 bg-surface-subtle px-3 py-1.5"
+      className={
+        inline
+          ? 'inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-border-theme/80 bg-surface-subtle px-2.5 py-1'
+          : 'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-theme/80 bg-surface-subtle px-3 py-1.5'
+      }
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-1.5">
         <label
           htmlFor={`section-heading-input-${sectionId}`}
-          className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-content-muted"
+          className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-content-muted"
         >
           PDF heading
         </label>
@@ -189,13 +238,13 @@ function SectionHeadingControl({
           id={`section-heading-input-${sectionId}`}
           aria-label={`Section heading in PDF for ${defaultTitle}`}
           type="text"
-          className="journey-input !min-h-8 !py-1 !px-2.5 text-sm font-medium max-w-xs"
+          className="journey-input !min-h-7 !py-0.5 !px-2 text-xs font-medium w-36 sm:w-44"
           value={layoutItem.title}
-          placeholder={`${defaultTitle} (blank hides header)`}
+          placeholder={`${defaultTitle} (blank hides)`}
           onChange={(event) => handleTitleChange(event.target.value)}
         />
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         {isHidden && (
           <span className="text-[11px] text-content-muted">
             Heading and divider line are omitted in the finished PDF.
@@ -444,28 +493,52 @@ export default function ResumeSectionEditor({
       else next.contact[field] = value || null
       onChange(next)
     }
+    const existingLinkLabels = new Set(
+      (document.contact?.links ?? []).map((link) => link.label.trim().toLowerCase()),
+    )
+    const addContactLink = (presetLabel = '', presetUrl = '') => {
+      const next = copy(document)
+      if (!next.contact.links) next.contact.links = []
+      next.contact.links.push({ id: id('contact-link'), label: presetLabel, url: presetUrl })
+      onChange(next)
+    }
     return (
-      <div className="grid gap-5" data-section="contact">
+      <div className="grid gap-4" data-section="contact">
         <h2 className="journey-heading">Contact</h2>
         {suggestionPanel}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Full name" value={document.contact?.full_name ?? ''} onChange={(value) => updateContact('full_name', value)} />
           <Field label="Professional email" type="email" placeholder="name@example.com" value={text(document.contact?.email)} onChange={(value) => updateContact('email', value)} />
           <Field label="Phone" placeholder="+1 555 010 1234" value={text(document.contact?.phone)} onChange={(value) => updateContact('phone', value)} />
           <Field label="City or region" placeholder="Austin, TX" value={text(document.contact?.location)} onChange={(value) => updateContact('location', value)} />
         </div>
-        <div className="grid gap-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-content-primary">Links</h3>
-            <button type="button" className="journey-btn-quiet no-underline" onClick={() => {
-              const next = copy(document)
-              if (!next.contact.links) next.contact.links = []
-              next.contact.links.push({ id: id('contact-link'), label: '', url: '' })
-              onChange(next)
-            }}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button>
+        <div className="grid gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h3 className="text-sm font-semibold text-content-primary">Links</h3>
+              {CONTACT_LINK_PRESETS.map((preset) => {
+                const alreadyAdded = existingLinkLabels.has(preset.label.toLowerCase())
+                if (alreadyAdded) return null
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    aria-label={`Add ${preset.label} link`}
+                    onClick={() => addContactLink(preset.label, '')}
+                    className="inline-flex items-center gap-1 rounded-md border border-border-theme bg-surface-subtle px-2 py-0.5 text-xs font-medium text-content-secondary hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-3 w-3" aria-hidden="true" />
+                    <span>{preset.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <button type="button" className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline" onClick={() => addContactLink()}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add link
+            </button>
           </div>
           {(document.contact?.links ?? []).map((link, index) => (
-            <div key={link.id} className="grid min-w-0 gap-2 border-b border-border-theme pb-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
+            <div key={link.id} className="grid min-w-0 gap-2 border-b border-border-theme pb-2.5 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
               <input aria-label="Link label" className={fieldClass} value={link.label} placeholder="LinkedIn" onChange={(event) => {
                 const next = copy(document); next.contact.links[index].label = event.target.value; onChange(next)
               }} />
@@ -487,28 +560,49 @@ export default function ResumeSectionEditor({
   }
 
   if (activeTab === 'summary') {
+    const summaryText = text(document.summary)
+    const summaryHint = analyzeSummaryLength(summaryText)
     return (
-      <div className="grid gap-4" data-section="summary">
+      <div className="grid gap-3.5" data-section="summary">
         {suggestionPanel}
-        {flexible && document.section_layout && (
-          <SectionHeadingControl
-            sectionId="summary"
-            document={document}
-            onChange={onChange}
-            isSummary
-          />
-        )}
-        <label>
-          <span className="journey-label">Professional summary</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="journey-heading">{sectionTitle('summary', 'Summary')}</h2>
+          {flexible && document.section_layout && (
+            <SectionHeadingControl
+              sectionId="summary"
+              document={document}
+              onChange={onChange}
+              isSummary
+              inline
+            />
+          )}
+        </div>
+        <label className="grid gap-1.5">
+          <span className="journey-label !mb-0 !text-xs">Professional summary</span>
           <textarea
             data-section="summary"
             data-entry-id="summary-body"
-            className="journey-input min-h-44 resize-y transition-colors duration-150 ease-out rounded-lg"
-            value={text(document.summary)}
+            className="journey-input !min-h-28 !py-2 !px-3 !text-sm resize-y transition-colors duration-150 ease-out rounded-lg"
+            placeholder="2 to 3 crisp lines highlighting your role, core stack, and quantified impact..."
+            value={summaryText}
             onChange={(event) => {
               const next = copy(document); next.summary = event.target.value || null; onChange(next)
             }}
           />
+          {summaryHint && (
+            <p
+              data-testid="summary-length-hint"
+              className={`text-[11px] font-medium tabular-nums ${
+                summaryHint.tone === 'warn'
+                  ? 'text-amber-700 dark:text-amber-300'
+                  : summaryHint.tone === 'good'
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-content-muted'
+              }`}
+            >
+              {summaryHint.label}
+            </p>
+          )}
         </label>
       </div>
     )
@@ -519,17 +613,20 @@ export default function ResumeSectionEditor({
     const experienceIds = experiences.map((e) => e.id)
     const allExperienceExpanded = experienceIds.every((entryId) => isEntryExpanded(entryId))
     return (
-      <div className="grid gap-4">
+      <div className="grid gap-3.5">
         {suggestionPanel}
-        {flexible && document.section_layout && (
-          <SectionHeadingControl
-            sectionId="experience"
-            document={document}
-            onChange={onChange}
-          />
-        )}
         <Entries
           title={sectionTitle('experience', 'Experience')}
+          headingControl={
+            flexible && document.section_layout ? (
+              <SectionHeadingControl
+                sectionId="experience"
+                document={document}
+                onChange={onChange}
+                inline
+              />
+            ) : undefined
+          }
           addLabel="Add experience"
           itemCount={experiences.length}
           allExpanded={allExperienceExpanded}
@@ -619,17 +716,20 @@ export default function ResumeSectionEditor({
     const educationIds = educations.map((e) => e.id)
     const allEducationExpanded = educationIds.every((entryId) => isEntryExpanded(entryId))
     return (
-      <div className="grid gap-4">
+      <div className="grid gap-3.5">
         {suggestionPanel}
-        {flexible && document.section_layout && (
-          <SectionHeadingControl
-            sectionId="education"
-            document={document}
-            onChange={onChange}
-          />
-        )}
         <Entries
           title={sectionTitle('education', 'Education')}
+          headingControl={
+            flexible && document.section_layout ? (
+              <SectionHeadingControl
+                sectionId="education"
+                document={document}
+                onChange={onChange}
+                inline
+              />
+            ) : undefined
+          }
           addLabel="Add education"
           itemCount={educations.length}
           allExpanded={allEducationExpanded}
@@ -722,17 +822,20 @@ export default function ResumeSectionEditor({
     const projectIds = projects.map((p) => p.id)
     const allProjectsExpanded = projectIds.every((entryId) => isEntryExpanded(entryId))
     return (
-      <div className="grid gap-4">
+      <div className="grid gap-3.5">
         {suggestionPanel}
-        {flexible && document.section_layout && (
-          <SectionHeadingControl
-            sectionId="projects"
-            document={document}
-            onChange={onChange}
-          />
-        )}
         <Entries
           title={sectionTitle('projects', 'Projects')}
+          headingControl={
+            flexible && document.section_layout ? (
+              <SectionHeadingControl
+                sectionId="projects"
+                document={document}
+                onChange={onChange}
+                inline
+              />
+            ) : undefined
+          }
           addLabel="Add project"
           itemCount={projects.length}
           allExpanded={allProjectsExpanded}
@@ -844,17 +947,20 @@ export default function ResumeSectionEditor({
     const achievementIds = achievements.map((a) => a.id)
     const allAchievementsExpanded = achievementIds.every((entryId) => isEntryExpanded(entryId))
     return (
-      <div className="grid gap-4" data-section="achievements">
+      <div className="grid gap-3.5" data-section="achievements">
         {suggestionPanel}
-        {flexible && document.section_layout && (
-          <SectionHeadingControl
-            sectionId="achievements"
-            document={document}
-            onChange={onChange}
-          />
-        )}
         <Entries
           title={sectionTitle('achievements', 'Achievements')}
+          headingControl={
+            flexible && document.section_layout ? (
+              <SectionHeadingControl
+                sectionId="achievements"
+                document={document}
+                onChange={onChange}
+                inline
+              />
+            ) : undefined
+          }
           addLabel="Add achievement"
           itemCount={achievements.length}
           allExpanded={allAchievementsExpanded}
@@ -888,17 +994,20 @@ export default function ResumeSectionEditor({
   const skillGroupIds = skillGroups.map((g) => g.id)
   const allSkillsExpanded = skillGroupIds.every((entryId) => isEntryExpanded(entryId))
   return (
-    <div className="grid gap-4" data-section="skills">
+    <div className="grid gap-3.5" data-section="skills">
       {suggestionPanel}
-      {flexible && document.section_layout && (
-        <SectionHeadingControl
-          sectionId="skills"
-          document={document}
-          onChange={onChange}
-        />
-      )}
       <Entries
         title={sectionTitle('skills', 'Skills')}
+        headingControl={
+          flexible && document.section_layout ? (
+            <SectionHeadingControl
+              sectionId="skills"
+              document={document}
+              onChange={onChange}
+              inline
+            />
+          ) : undefined
+        }
         addLabel="Add skill group"
         itemCount={skillGroups.length}
         allExpanded={allSkillsExpanded}
@@ -1175,7 +1284,7 @@ function SectionSuggestions({
 }
 
 function Field({ label: fieldLabel, value, onChange, type = 'text', placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string }) {
-  return <label><span className="journey-label">{fieldLabel}</span><input type={type} className={fieldClass} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>
+  return <label><span className="journey-label !mb-1 !text-xs">{fieldLabel}</span><input type={type} className={fieldClass} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>
 }
 
 function CommaListField({
@@ -1247,7 +1356,7 @@ function CommaListField({
   )
 
   if (!fieldLabel) return control
-  return <label><span className="journey-label">{fieldLabel}</span>{control}</label>
+  return <label><span className="journey-label !mb-1 !text-xs">{fieldLabel}</span>{control}</label>
 }
 
 function AchievementsList({
@@ -1425,11 +1534,12 @@ function AchievementsList({
 
 function RoleTitleField({ entryId, value, bold, onChange, onBoldChange }: { entryId: string; value: string; bold: boolean; onChange: (value: string) => void; onBoldChange: (value: boolean) => void }) {
   const inputId = `${entryId}-title`
-  return <div><label className="journey-label" htmlFor={inputId}>Role or title</label><div className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2"><input id={inputId} className={fieldClass} value={value} placeholder={fieldPlaceholder('title')} onChange={(event) => onChange(event.target.value)} /><button type="button" aria-label="Bold role title" aria-pressed={bold} title={bold ? 'Turn off bold role title' : 'Bold role title'} onClick={() => onBoldChange(!bold)} className="journey-tab h-11 w-11 px-2"><Bold className="h-4 w-4" aria-hidden="true" /></button></div></div>
+  return <div><label className="journey-label !mb-1 !text-xs" htmlFor={inputId}>Role or title</label><div className="grid grid-cols-[minmax(0,1fr)_2.375rem] gap-1.5"><input id={inputId} className={fieldClass} value={value} placeholder={fieldPlaceholder('title')} onChange={(event) => onChange(event.target.value)} /><button type="button" aria-label="Bold role title" aria-pressed={bold} title={bold ? 'Turn off bold role title' : 'Bold role title'} onClick={() => onBoldChange(!bold)} className="journey-tab !min-h-9.5 h-9.5 w-9.5 px-2"><Bold className="h-3.5 w-3.5" aria-hidden="true" /></button></div></div>
 }
 
 function Entries({
   title,
+  headingControl,
   addLabel,
   onAdd,
   itemCount = 0,
@@ -1438,6 +1548,7 @@ function Entries({
   children,
 }: {
   title: string
+  headingControl?: React.ReactNode
   addLabel: string
   onAdd: () => void
   itemCount?: number
@@ -1446,9 +1557,12 @@ function Entries({
   children: React.ReactNode
 }) {
   return (
-    <div className="grid min-w-0 gap-3.5">
+    <div className="grid min-w-0 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="journey-heading">{title}</h2>
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <h2 className="journey-heading">{title}</h2>
+          {headingControl}
+        </div>
         <div className="flex items-center gap-1.5">
           {itemCount >= 1 && onToggleAll && (
             <button
@@ -1460,8 +1574,8 @@ function Entries({
               {allExpanded ? 'Collapse all' : 'Expand all'}
             </button>
           )}
-          <button type="button" onClick={onAdd} className="journey-btn-quiet no-underline">
-            <Plus className="h-4 w-4" aria-hidden="true" /> {addLabel}
+          <button type="button" onClick={onAdd} className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline">
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {addLabel}
           </button>
         </div>
       </div>

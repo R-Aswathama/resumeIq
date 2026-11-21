@@ -25,7 +25,7 @@ interface CustomSectionEditorProps {
   onClearHighlight?: () => void
 }
 
-const fieldClass = 'journey-input'
+const fieldClass = 'journey-input !min-h-9.5 !py-1.5 !px-3 !text-sm'
 
 function id(prefix: string): string {
   const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 12)
@@ -93,75 +93,78 @@ export default function CustomSectionEditor({
     onChange(next)
   }
 
-  return (
-    <div className="grid gap-4" data-section={sectionId} data-testid={`custom-section-editor-${sectionId}`}>
-      <div
-        data-testid={`custom-section-heading-${sectionId}`}
-        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-theme/80 bg-surface-subtle px-3 py-1.5"
-      >
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <label
-            htmlFor={`custom-heading-input-${sectionId}`}
-            className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-content-muted"
-          >
-            PDF heading
-          </label>
-          <input
-            id={`custom-heading-input-${sectionId}`}
-            aria-label="Section heading in PDF"
-            type="text"
-            className="journey-input !min-h-8 !py-1 !px-2.5 text-sm font-medium max-w-xs"
-            value={layoutItem.title}
-            placeholder="e.g. Certifications, Leadership, Volunteering"
-            onChange={(event) => handleTitleChange(event.target.value)}
-          />
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {isHidden && (
-            <span className="text-[11px] text-content-muted">
-              Heading and divider line are omitted in the finished PDF.
-            </span>
-          )}
-          {isHidden ? (
-            <button
-              type="button"
-              onClick={() => handleTitleChange(defaultTitle)}
-              className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
-            >
-              Restore heading ("{defaultTitle}")
-            </button>
-          ) : isCustomized ? (
-            <button
-              type="button"
-              onClick={() => handleTitleChange(defaultTitle)}
-              className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
-            >
-              Reset to default ("{defaultTitle}")
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleTitleChange('')}
-              className="text-xs font-medium text-content-secondary hover:text-content-primary cursor-pointer"
-            >
-              Hide heading & line
-            </button>
-          )}
+  const headingControl = (
+    <div
+      data-testid={`custom-section-heading-${sectionId}`}
+      className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-border-theme/80 bg-surface-subtle px-2.5 py-1"
+    >
+      <div className="flex min-w-0 items-center gap-1.5">
+        <label
+          htmlFor={`custom-heading-input-${sectionId}`}
+          className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-content-muted"
+        >
+          PDF heading
+        </label>
+        <input
+          id={`custom-heading-input-${sectionId}`}
+          aria-label="Section heading in PDF"
+          type="text"
+          className="journey-input !min-h-7 !py-0.5 !px-2 text-xs font-medium w-40 sm:w-48"
+          value={layoutItem.title}
+          placeholder="e.g. Certifications, Leadership"
+          onChange={(event) => handleTitleChange(event.target.value)}
+        />
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {isHidden && (
+          <span className="text-[11px] text-content-muted">
+            Heading and divider line are omitted in the finished PDF.
+          </span>
+        )}
+        {isHidden ? (
           <button
             type="button"
-            onClick={() => onDelete(sectionId)}
-            className="inline-flex items-center gap-1 border-l border-border-theme pl-2 text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 cursor-pointer"
-            title="Delete this custom section"
+            onClick={() => handleTitleChange(defaultTitle)}
+            className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
           >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Delete section
+            Restore heading ("{defaultTitle}")
           </button>
-        </div>
+        ) : isCustomized ? (
+          <button
+            type="button"
+            onClick={() => handleTitleChange(defaultTitle)}
+            className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+          >
+            Reset to default ("{defaultTitle}")
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => handleTitleChange('')}
+            className="text-xs font-medium text-content-secondary hover:text-content-primary cursor-pointer"
+          >
+            Hide heading & line
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => onDelete(sectionId)}
+          className="inline-flex items-center gap-1 border-l border-border-theme pl-2 text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 cursor-pointer"
+          title="Delete this custom section"
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          Delete section
+        </button>
       </div>
+    </div>
+  )
 
+  return (
+    <div className="grid gap-3.5" data-section={sectionId} data-testid={`custom-section-editor-${sectionId}`}>
       <CustomEntries
         entries={customSection.entries}
         sectionTitle={layoutItem.title || 'Custom'}
+        headingControl={headingControl}
         onChange={handleEntriesChange}
         highlightedEntryId={highlightedEntryId}
         highlightNonce={highlightTarget?.nonce}
@@ -173,12 +176,14 @@ export default function CustomSectionEditor({
 export function CustomEntries({
   entries,
   sectionTitle,
+  headingControl,
   onChange,
   highlightedEntryId,
   highlightNonce,
 }: {
   entries: StructuredResumeCustomEntry[]
   sectionTitle: string
+  headingControl?: React.ReactNode
   onChange: (entries: StructuredResumeCustomEntry[]) => void
   highlightedEntryId?: string | null
   highlightNonce?: number
@@ -261,9 +266,12 @@ export function CustomEntries({
   }
 
   return (
-    <div className="grid min-w-0 gap-3.5">
+    <div className="grid min-w-0 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="journey-heading">{entryLabel}</h2>
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <h2 className="journey-heading">{entryLabel}</h2>
+          {headingControl}
+        </div>
         <div className="flex items-center gap-1.5">
           {safeEntries.length >= 1 && (
             <button
@@ -277,7 +285,7 @@ export function CustomEntries({
           )}
           <button
             type="button"
-            className="journey-btn-quiet no-underline"
+            className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline"
             onClick={() => {
               const newId = id('custom-entry')
               expandEntry(newId)
@@ -287,7 +295,7 @@ export function CustomEntries({
               ])
             }}
           >
-            <Plus className="h-4 w-4" aria-hidden="true" /> Add entry
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add entry
           </button>
         </div>
       </div>
@@ -599,7 +607,7 @@ function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResume
 }
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label><span className="journey-label">{label}</span><input className={fieldClass} value={value} onChange={(event) => onChange(event.target.value)} /></label>
+  return <label><span className="journey-label !mb-1 !text-xs">{label}</span><input className={fieldClass} value={value} onChange={(event) => onChange(event.target.value)} /></label>
 }
 
 function IconButton({ label, disabled = false, tone = 'default', onClick, children }: { label: string; disabled?: boolean; tone?: 'default' | 'danger'; onClick: () => void; children: React.ReactNode }) {

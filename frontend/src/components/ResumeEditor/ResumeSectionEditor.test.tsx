@@ -3,7 +3,12 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { AnalysisResult, StructuredResume } from '../../types'
 import type { BuiltInEditorTab } from './types'
-import ResumeSectionEditor, { analyzeBulletLength, applyMarkdownWrap, type HighlightTarget } from './ResumeSectionEditor'
+import ResumeSectionEditor, {
+  analyzeBulletLength,
+  analyzeSummaryLength,
+  applyMarkdownWrap,
+  type HighlightTarget,
+} from './ResumeSectionEditor'
 
 function baseDocument(): StructuredResume {
   return {
@@ -576,6 +581,42 @@ describe('ResumeSectionEditor bullet polish', () => {
     expect(screen.queryByDisplayValue('Hackathon winner')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
     expect(screen.getByDisplayValue('Hackathon winner')).toBeInTheDocument()
+  })
+
+  it('adds 1-click contact link presets (LinkedIn, GitHub, Portfolio) and shows live summary word/line length cues', () => {
+    expect(analyzeSummaryLength('')).toBeNull()
+    expect(analyzeSummaryLength('Short summary text')?.tone).toBe('neutral')
+    const idealSummary =
+      'Staff Software Engineer with 7 years of experience building low-latency distributed systems, Kubernetes infrastructure, and real-time analytics pipelines across multi-region cloud environments.'
+    expect(analyzeSummaryLength(idealSummary)?.tone).toBe('good')
+
+    function ContactAndSummaryHarness() {
+      const [tab, setTab] = useState<BuiltInEditorTab>('contact')
+      const [doc, setDoc] = useState<StructuredResume>(baseDocument)
+      return (
+        <>
+          <button type="button" onClick={() => setTab('summary')}>
+            Switch to summary
+          </button>
+          <ResumeSectionEditor activeTab={tab} document={doc} onChange={setDoc} flexible />
+        </>
+      )
+    }
+
+    render(<ContactAndSummaryHarness />)
+
+    // Quick-add LinkedIn link preset populates label and hides the LinkedIn preset button
+    const linkedinBtn = screen.getByRole('button', { name: 'Add LinkedIn link' })
+    fireEvent.click(linkedinBtn)
+    expect(screen.getByDisplayValue('LinkedIn')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add LinkedIn link' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add GitHub link' })).toBeInTheDocument()
+
+    // Switch to Summary tab and verify live word/line counter
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to summary' }))
+    const summaryInput = screen.getByLabelText('Professional summary')
+    fireEvent.change(summaryInput, { target: { value: idealSummary } })
+    expect(screen.getByTestId('summary-length-hint')).toHaveTextContent('Ideal length (2 to 3 lines)')
   })
 })
 
