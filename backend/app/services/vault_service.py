@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
+from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -18,9 +19,14 @@ from app.schemas.vault import (
     InlineBulletRewriteResponse,
     InlineSummaryDraftResponse,
     MetricPrompt,
+    SkillGroupSuggestion,
+    SuggestSkillsResponse,
+    SuggestedVaultSkill,
     TrimBulletsResponse,
     TrimmedBulletProposal,
     VaultAddition,
+    VaultAppendItem,
+    VaultAppendResponse,
     VaultGenerateResumeResponse,
     VaultImportResponse,
     VaultPolishResponse,
@@ -861,6 +867,188 @@ async def run_trim_long_bullets(
         estimated_lines_saved=total_lines_saved,
         summary=summary,
     )
+
+
+def _normalize_vault_bullet(text: str) -> str:
+    cleaned = re.sub(r"\*{1,3}|`", "", text or "")
+    cleaned = re.sub(r"^[\s\-•*▪‣◦]+", "", cleaned)
+    cleaned = re.sub(r"[^a-z0-9\s]+", " ", cleaned.lower())
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def append_bullets_to_vault(
+    *,
+    db: Session,
+    user_id: str,
+    items: list[VaultAppendItem],
+) -> VaultAppendResponse:
+    """Append newly authored resume bullets into the user's Career Vault without overwriting existing notes."""
+    vault = get_user_vault(db, user_id)
+    current_content = (vault.raw_content if vault else "") or ""
+
+    existing_normalized_lines = {
+        _normalize_vault_bullet(line)
+        for line in current_content.splitlines()
+        if _normalize_vault_bullet(line)
+    }
+
+    # Group non-duplicate items by section/entry heading
+    grouped: dict[str, list[str]] = {}
+    skipped = 0
+    added = 0
+
+    for item in items:
+        bullet_clean = re.sub(r"^[\s\-•*▪‣◦]+", "", item.bullet.strip()).strip()
+        if not bullet_clean:
+            continue
+        norm = _normalize_vault_bullet(bullet_clean)
+        if not norm or norm in existing_normalized_lines:
+            skipped += 1
+            continue
+        existing_normalized_lines.add(norm)
+        heading_title = (item.entry_title or "").strip() or (
+            item.section.strip().title() if item.section.strip() else "Resume Highlights"
+        )
+        grouped.setdefault(heading_title, []).append(bullet_clean)
+        added += 1
+
+    if added == 0:
+        return VaultAppendResponse(
+            raw_content=current_content,
+            added_count=0,
+            skipped_duplicates=skipped,
+            updated_at=vault.updated_at if vault else None,
+        )
+
+    date_tag = datetime.now(timezone.utc).strftime("%Y-%m")
+    updated = current_content.rstrip()
+
+    for heading_title, bullets in grouped.items():
+        bullet_block = "\n".join(f"- {b}" for b in bullets)
+        # If a markdown heading matching this company/project already exists, insert right under it
+        heading_pattern = re.compile(
+            rf"^(#{{1,3}}\s+[^\n]*{re.escape(heading_title)}[^\n]*)$",
+            re.IGNORECASE | re.MULTILINE,
+        )
+        match = heading_pattern.search(updated)
+        if match:
+            after_header = match.end()
+            rest = updated[after_header:]
+            next_heading = re.search(r"\n#{1,3}\s+", rest)
+            if next_heading:
+                insert_pos = after_header + next_heading.start()
+                section_body = updated[after_header:insert_pos].rstrip()
+                updated = (
+                    updated[:after_header]
+                    + (f"{section_body}\n" if section_body else "\n")
+                    + f"{bullet_block}\n"
+                    + updated[insert_pos:]
+                )
+            else:
+                updated = f"{updated.rstrip()}\n{bullet_block}"
+        else:
+            new_section = f"## {heading_title} [Added: {date_tag}]\n{bullet_block}"
+            updated = f"{updated}\n\n{new_section}" if updated else new_section
+
+    saved = save_user_vault(db, user_id, updated.strip() + "\n")
+    logger.info("Career vault append: user_id=%s added=%d skipped=%d", user_id, added, skipped)
+    return VaultAppendResponse(
+        raw_content=saved.raw_content,
+        added_count=added,
+        skipped_duplicates=skipped,
+        updated_at=saved.updated_at,
+    )
+
+
+async def run_inline_skills_suggest(
+    *,
+    db: Session,
+    user_id: str,
+    resume: StructuredResume,
+    target_role: str | None = None,
+    job_description: str | None = None,
+    provider: LLMProvider | None = None,
+) -> SuggestSkillsResponse:
+    """Organize existing resume skills and surface verified missing skills from Career Vault and bullets."""
+    vault = get_user_vault(db, user_id)
+    vault_text = (vault.raw_content if vault else "").strip()
+    if vault_text:
+        injection_flags = scan_for_injection(vault_text)
+        if injection_flags:
+            logger.warning(
+                "Ignoring possible prompt-injection content in Career Vault during skills suggest user_id=%s",
+                user_id,
+            )
+
+    llm = provider or get_provider()
+    resume_data = resume.model_dump(mode="json")
+
+    try:
+        raw_result = await llm.suggest_skills_inline(
+            resume_data=resume_data,
+            vault_text=vault_text,
+            target_role=target_role,
+            jd_text=job_description,
+        )
+    except Exception as exc:
+        logger.exception("Inline skills suggest failed category=%s", type(exc).__name__)
+        raise
+
+    existing_skill_lower = {
+        skill.strip().lower()
+        for grp in (resume.skills or [])
+        for skill in (grp.skills or [])
+        if skill.strip()
+    }
+
+    suggested_groups: list[SkillGroupSuggestion] = []
+    for raw_grp in raw_result.get("suggested_groups") or []:
+        if not isinstance(raw_grp, dict):
+            continue
+        grp_label = str(raw_grp.get("label") or "").strip()
+        if not grp_label:
+            continue
+        seen_in_group: set[str] = set()
+        cleaned_skills: list[str] = []
+        for s in raw_grp.get("skills") or []:
+            val = str(s or "").strip()
+            if val and val.lower() not in seen_in_group:
+                seen_in_group.add(val.lower())
+                cleaned_skills.append(val)
+        if cleaned_skills:
+            suggested_groups.append(SkillGroupSuggestion(label=grp_label[:80], skills=cleaned_skills[:20]))
+
+    vault_skills: list[SuggestedVaultSkill] = []
+    seen_suggested: set[str] = set()
+    for raw_item in raw_result.get("vault_skills") or []:
+        if not isinstance(raw_item, dict):
+            continue
+        skill_name = str(raw_item.get("skill") or "").strip()
+        if not skill_name or len(skill_name) > 60:
+            continue
+        if skill_name.lower() in existing_skill_lower or skill_name.lower() in seen_suggested:
+            continue
+        seen_suggested.add(skill_name.lower())
+        source_val = "vault" if str(raw_item.get("source") or "").lower() == "vault" else "resume"
+        vault_skills.append(
+            SuggestedVaultSkill(
+                skill=skill_name,
+                category=str(raw_item.get("category") or "Technologies").strip()[:60] or "Technologies",
+                source=source_val,
+                jd_match=bool(raw_item.get("jd_match")),
+                evidence=str(raw_item.get("evidence") or "").strip()[:180],
+            )
+        )
+        if len(vault_skills) >= 10:
+            break
+
+    return SuggestSkillsResponse(
+        suggested_groups=suggested_groups[:8],
+        vault_skills=vault_skills,
+        used_vault=bool(raw_result.get("used_vault")) and bool(vault_text),
+        summary=str(raw_result.get("summary") or "").strip(),
+    )
+
 
 
 

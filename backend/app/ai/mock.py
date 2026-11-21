@@ -1369,6 +1369,22 @@ class MockProvider(LLMProvider):
         """Deterministic 1-page bullet condenser that removes filler while keeping every metric."""
         return trim_long_bullets_mock(bullets=bullets, vault_text=vault_text)
 
+    async def suggest_skills_inline(
+        self,
+        *,
+        resume_data: dict,
+        vault_text: str = "",
+        target_role: str | None = None,
+        jd_text: str | None = None,
+    ) -> dict:
+        """Deterministic skills organizer and verified Career Vault skill extractor."""
+        return suggest_skills_inline_mock(
+            resume_data=resume_data,
+            vault_text=vault_text,
+            target_role=target_role,
+            jd_text=jd_text,
+        )
+
 
 def generate_resume_from_vault_mock(
     *,
@@ -2155,6 +2171,195 @@ def trim_long_bullets_mock(*, bullets: list[dict], vault_text: str = "") -> dict
                 ),
             })
     return {"proposals": proposals}
+
+
+_SKILL_CATEGORY_MAP: dict[str, str] = {
+    "Python": "Languages",
+    "C#": "Languages",
+    "Java": "Languages",
+    "JavaScript": "Languages",
+    "TypeScript": "Languages",
+    "Go": "Languages",
+    "C++": "Languages",
+    "Rust": "Languages",
+    "React": "Frameworks & Web",
+    "Angular": "Frameworks & Web",
+    "Vue": "Frameworks & Web",
+    "REST APIs": "Frameworks & Web",
+    "GraphQL": "Frameworks & Web",
+    "gRPC": "Frameworks & Web",
+    "Azure": "Cloud & DevOps",
+    "AWS": "Cloud & DevOps",
+    "GCP": "Cloud & DevOps",
+    "Docker": "Cloud & DevOps",
+    "Kubernetes": "Cloud & DevOps",
+    "CI/CD": "Cloud & DevOps",
+    "Terraform": "Cloud & DevOps",
+    "Bicep": "Cloud & DevOps",
+    "Linux": "Cloud & DevOps",
+    "Git": "Cloud & DevOps",
+    "Observability": "Cloud & DevOps",
+    "SQL": "Databases & Data",
+    "NoSQL": "Databases & Data",
+    "Redis": "Databases & Data",
+    "Kafka": "Databases & Data",
+    "RabbitMQ": "Databases & Data",
+    "Azure Service Bus": "Databases & Data",
+    "Event Hubs": "Databases & Data",
+    "Distributed Systems": "Systems & AI",
+    "System Design": "Systems & AI",
+    "Microservices": "Systems & AI",
+    "Scalability": "Systems & AI",
+    "Machine Learning": "Systems & AI",
+    "LLM/GenAI": "Systems & AI",
+    "Testing": "Systems & AI",
+    "Algorithms": "Systems & AI",
+}
+
+
+def _classify_skill(skill: str, fallback_category: str = "Technologies") -> str:
+    if skill in _SKILL_CATEGORY_MAP:
+        return _SKILL_CATEGORY_MAP[skill]
+    low = skill.lower().strip()
+    for canonical, cat in _SKILL_CATEGORY_MAP.items():
+        if canonical.lower() == low:
+            return cat
+    if any(tok in low for tok in ("postgres", "mysql", "mongo", "dynamo", "redis", "kafka", "spark", "kusto", "sql", "snowflake", "elastic")):
+        return "Databases & Data"
+    if any(tok in low for tok in ("react", "next", "node", "django", "fastapi", "flask", "spring", "tailwind", "express", "vue", "angular", ".net")):
+        return "Frameworks & Web"
+    if any(tok in low for tok in ("aws", "azure", "gcp", "docker", "kube", "terraform", "github", "jenkins", "ci/cd", "linux", "helm", "prometheus", "grafana")):
+        return "Cloud & DevOps"
+    if any(tok in low for tok in ("python", "java", "c++", "c#", "typescript", "javascript", "golang", "rust", "ruby", "kotlin", "swift", "scala", "bash")):
+        return "Languages"
+    return fallback_category or "Technologies"
+
+
+def _excerpt_for_skill(text: str, skill: str) -> str:
+    if not text:
+        return ""
+    aliases = knowledge.SKILL_VOCAB.get(skill, [skill.lower()])
+    for line in text.splitlines():
+        clean = line.strip().lstrip("-•*▪‣◦ ").strip()
+        if not clean:
+            continue
+        low = clean.lower()
+        if any(re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", low) for alias in aliases):
+            return clean[:140]
+    return ""
+
+
+def suggest_skills_inline_mock(
+    *,
+    resume_data: dict,
+    vault_text: str = "",
+    target_role: str | None = None,
+    jd_text: str | None = None,
+) -> dict:
+    existing_groups = resume_data.get("skills") or []
+    existing_skills: list[tuple[str, str]] = []
+    existing_lower: set[str] = set()
+    for group in existing_groups:
+        if not isinstance(group, dict):
+            continue
+        grp_label = str(group.get("label") or "").strip()
+        for raw_skill in group.get("skills") or []:
+            cleaned = str(raw_skill or "").strip()
+            if cleaned and cleaned.lower() not in existing_lower:
+                existing_lower.add(cleaned.lower())
+                existing_skills.append((cleaned, grp_label))
+
+    # Collect text from experience, projects, summary, and custom sections
+    resume_corpus_parts: list[str] = []
+    if resume_data.get("summary"):
+        resume_corpus_parts.append(str(resume_data["summary"]))
+    for exp in resume_data.get("experience") or []:
+        if isinstance(exp, dict):
+            resume_corpus_parts.append(str(exp.get("title") or ""))
+            for b in exp.get("bullets") or []:
+                resume_corpus_parts.append(str(b.get("text") if isinstance(b, dict) else b))
+    for proj in resume_data.get("projects") or []:
+        if isinstance(proj, dict):
+            resume_corpus_parts.append(str(proj.get("name") or ""))
+            resume_corpus_parts.append(str(proj.get("summary") or ""))
+            for tech in proj.get("technologies") or []:
+                resume_corpus_parts.append(str(tech))
+            for b in proj.get("bullets") or []:
+                resume_corpus_parts.append(str(b.get("text") if isinstance(b, dict) else b))
+    resume_corpus = "\n".join(p for p in resume_corpus_parts if p)
+
+    vault_clean = (vault_text or "").strip()
+    jd_skills = knowledge.extract_skills(f"{target_role or ''} {jd_text or ''}")
+    resume_bullet_skills = knowledge.extract_skills(resume_corpus)
+    vault_extracted_skills = knowledge.extract_skills(vault_clean) if vault_clean else set()
+
+    # Build organized groups from existing skills (or resume skills if Skills tab is currently empty)
+    categorized: dict[str, list[str]] = {}
+    category_order = ["Languages", "Frameworks & Web", "Cloud & DevOps", "Databases & Data", "Systems & AI", "Technologies"]
+    source_for_groups = existing_skills if existing_skills else [(s, "") for s in sorted(resume_bullet_skills)]
+    for skill_name, orig_label in source_for_groups:
+        category = _classify_skill(skill_name, orig_label or "Technologies")
+        bucket = categorized.setdefault(category, [])
+        if skill_name.lower() not in {x.lower() for x in bucket}:
+            bucket.append(skill_name)
+
+    suggested_groups = [
+        {"label": cat, "skills": categorized[cat]}
+        for cat in category_order
+        if cat in categorized and categorized[cat]
+    ]
+    for cat, skills in categorized.items():
+        if cat not in category_order and skills:
+            suggested_groups.append({"label": cat, "skills": skills})
+
+    # Surface verified skills missing from existing Skills list
+    existing_canonical = knowledge.extract_skills(" ".join(s for s, _ in existing_skills))
+    missing_candidates: list[dict] = []
+    seen_suggested: set[str] = set()
+
+    for skill in sorted(vault_extracted_skills | resume_bullet_skills):
+        if skill.lower() in existing_lower or skill in existing_canonical:
+            continue
+        if skill.lower() in seen_suggested:
+            continue
+        seen_suggested.add(skill.lower())
+        from_vault = skill in vault_extracted_skills
+        source = "vault" if from_vault else "resume"
+        evidence = _excerpt_for_skill(vault_clean if from_vault else resume_corpus, skill)
+        missing_candidates.append({
+            "skill": skill,
+            "category": _classify_skill(skill),
+            "source": source,
+            "jd_match": skill in jd_skills,
+            "evidence": evidence or (
+                f"Found in your Career Vault notes." if from_vault else "Mentioned in your resume bullets."
+            ),
+        })
+
+    # Prioritize JD matches first, then Career Vault skills
+    missing_candidates.sort(key=lambda item: (not item["jd_match"], item["source"] != "vault", item["skill"]))
+    vault_skills = missing_candidates[:10]
+    used_vault = bool(vault_clean and any(item["source"] == "vault" for item in vault_skills))
+
+    summary_parts: list[str] = []
+    if suggested_groups:
+        summary_parts.append(f"Organized skills into {len(suggested_groups)} clean categories.")
+    if vault_skills:
+        vault_count = sum(1 for item in vault_skills if item["source"] == "vault")
+        if vault_count:
+            summary_parts.append(f"Found {vault_count} verified skill{'s' if vault_count != 1 else ''} in your Career Vault not yet listed.")
+        else:
+            summary_parts.append(f"Found {len(vault_skills)} skill{'s' if len(vault_skills) != 1 else ''} mentioned in your bullets not yet listed.")
+    if not summary_parts:
+        summary_parts.append("Your skills are already cleanly organized and match your resume and Career Vault.")
+
+    return {
+        "suggested_groups": suggested_groups,
+        "vault_skills": vault_skills,
+        "used_vault": used_vault,
+        "summary": " ".join(summary_parts),
+    }
+
 
 
 

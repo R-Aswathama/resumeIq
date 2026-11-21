@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Archive, ArrowDown, ArrowUp, Bold, Check, ChevronDown, Copy, Lightbulb, LoaderCircle, Plus, RefreshCw, Sparkles, Trash2, Wand2, X } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, Bold, BookmarkPlus, Check, ChevronDown, Copy, Lightbulb, LoaderCircle, Plus, RefreshCw, Sparkles, Trash2, Wand2, X } from 'lucide-react'
 import type { BuiltInEditorTab } from './types'
 import type {
   StructuredResume,
@@ -13,7 +13,10 @@ import type {
   InlineSummaryDraftResponse,
   InlineSummaryTone,
   MetricPrompt,
+  SuggestSkillsResponse,
+  SuggestedVaultSkill,
   VaultAddition,
+  VaultAppendItem,
 } from '../../types'
 import {
   normalizeResumeUrl,
@@ -35,6 +38,8 @@ import {
   InlineBulletRewriteCard,
   type BulletAiRewriteParams,
 } from './BulletAiPopover'
+import { analyzeBulletCoach } from './bulletCoach'
+import { isBulletInVault } from './vaultSyncUtils'
 import SuggestionQualityNotice from '../SuggestionQualityNotice'
 
 export interface HighlightTarget {
@@ -156,6 +161,10 @@ interface ResumeSectionEditorProps {
   onOpenVaultDrawer?: () => void
   onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
   onDraftSummary?: (tone: InlineSummaryTone) => Promise<InlineSummaryDraftResponse | null>
+  onSuggestSkills?: () => Promise<SuggestSkillsResponse | null>
+  onApplyAiDraft?: (document: StructuredResume, label: string) => void
+  onSaveBulletToVault?: (item: VaultAppendItem) => Promise<boolean>
+  vaultRawContent?: string | null
   hasActiveJd?: boolean
 }
 
@@ -471,6 +480,10 @@ export default function ResumeSectionEditor({
   onOpenVaultDrawer,
   onRewriteBullet,
   onDraftSummary,
+  onSuggestSkills,
+  onApplyAiDraft,
+  onSaveBulletToVault,
+  vaultRawContent,
   hasActiveJd = false,
 }: ResumeSectionEditorProps) {
   const [appliedKeys, setAppliedKeys] = useState<Set<string>>(() => new Set())
@@ -479,8 +492,88 @@ export default function ResumeSectionEditor({
   const [summaryDraftLoading, setSummaryDraftLoading] = useState(false)
   const [summaryDraftError, setSummaryDraftError] = useState<string | null>(null)
   const [summaryDraftResult, setSummaryDraftResult] = useState<InlineSummaryDraftResponse | null>(null)
+  const [skillsAiLoading, setSkillsAiLoading] = useState(false)
+  const [skillsAiError, setSkillsAiError] = useState<string | null>(null)
+  const [skillsAiResult, setSkillsAiResult] = useState<SuggestSkillsResponse | null>(null)
 
   const activeSectionHighlights = aiHighlights?.bySectionId.get(activeTab) ?? null
+
+  function commitAiDraft(next: StructuredResume, labelText: string) {
+    if (onApplyAiDraft) {
+      onApplyAiDraft(next, labelText)
+    } else {
+      onChange(next)
+    }
+  }
+
+  async function handleSuggestSkills() {
+    if (!onSuggestSkills || skillsAiLoading) return
+    setSkillsAiLoading(true)
+    setSkillsAiError(null)
+    try {
+      const result = await onSuggestSkills()
+      if (result) {
+        setSkillsAiResult(result)
+      }
+    } catch (caught) {
+      setSkillsAiError(caught instanceof Error ? caught.message : 'Could not organize skills right now.')
+    } finally {
+      setSkillsAiLoading(false)
+    }
+  }
+
+  function handleAddVerifiedSkill(item: SuggestedVaultSkill) {
+    const next = copy(document)
+    if (!next.skills) next.skills = []
+    const skillLower = item.skill.trim().toLowerCase()
+    const alreadyExists = next.skills.some((grp) =>
+      (grp.skills ?? []).some((s) => s.trim().toLowerCase() === skillLower),
+    )
+    if (alreadyExists) return
+
+    const catLower = item.category.trim().toLowerCase()
+    const matchingGroup = next.skills.find((grp) => grp.label.trim().toLowerCase() === catLower)
+    if (matchingGroup) {
+      matchingGroup.skills = [...(matchingGroup.skills ?? []), item.skill.trim()]
+    } else {
+      const newId = id('skill-group')
+      next.skills.push({
+        id: newId,
+        label: item.category.trim() || 'Technologies',
+        skills: [item.skill.trim()],
+      })
+      expandEntry(newId)
+    }
+    commitAiDraft(next, `Added ${item.skill.trim()} to Skills`)
+  }
+
+  function handleApplyOrganizedSkillGroups() {
+    if (!skillsAiResult?.suggested_groups.length) return
+    const next = copy(document)
+    // Preserve any existing skills that may have been added after the AI call
+    const suggestedLower = new Set(
+      skillsAiResult.suggested_groups.flatMap((grp) => grp.skills.map((s) => s.trim().toLowerCase())),
+    )
+    const extraExisting = (document.skills ?? [])
+      .flatMap((grp) => grp.skills ?? [])
+      .map((s) => s.trim())
+      .filter((s) => s && !suggestedLower.has(s.toLowerCase()))
+
+    const newGroups = skillsAiResult.suggested_groups.map((grp) => ({
+      id: id('skill-group'),
+      label: grp.label,
+      skills: [...grp.skills],
+    }))
+    if (extraExisting.length > 0) {
+      const last = newGroups[newGroups.length - 1]
+      if (last) {
+        last.skills.push(...extraExisting)
+      }
+    }
+    next.skills = newGroups
+    commitAiDraft(next, 'Organized Skills with AI')
+    setSkillsAiResult((prev) => (prev ? { ...prev, suggested_groups: [] } : null))
+  }
 
   async function handleDraftSummary(tone: InlineSummaryTone) {
     if (!onDraftSummary || summaryDraftLoading) return
@@ -801,7 +894,7 @@ export default function ResumeSectionEditor({
                   onClick={() => {
                     const next = copy(document)
                     next.summary = summaryDraftResult.summary
-                    onChange(next)
+                    commitAiDraft(next, 'Applied AI summary draft')
                     setSummaryDraftResult(null)
                   }}
                   className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
@@ -943,7 +1036,12 @@ export default function ResumeSectionEditor({
                   onApplyBulletSuggestion={onApplyBulletSuggestion}
                   onDismissAiSuggestion={onDismissAiSuggestion}
                   onRewriteBullet={onRewriteBullet}
+                  onSaveBulletToVault={onSaveBulletToVault}
+                  vaultRawContent={vaultRawContent}
                   hasActiveJd={hasActiveJd}
+                  onApplyAiBullets={(bullets) => {
+                    const next = copy(document); next.experience[index].bullets = bullets; commitAiDraft(next, 'Applied AI bullet rewrite')
+                  }}
                   onChange={(bullets) => {
                     const next = copy(document); next.experience[index].bullets = bullets; onChange(next)
                   }}
@@ -1232,7 +1330,12 @@ export default function ResumeSectionEditor({
                   onApplyBulletSuggestion={onApplyBulletSuggestion}
                   onDismissAiSuggestion={onDismissAiSuggestion}
                   onRewriteBullet={onRewriteBullet}
+                  onSaveBulletToVault={onSaveBulletToVault}
+                  vaultRawContent={vaultRawContent}
                   hasActiveJd={hasActiveJd}
+                  onApplyAiBullets={(bullets) => {
+                    const next = copy(document); next.projects[index].bullets = bullets; commitAiDraft(next, 'Applied AI bullet rewrite')
+                  }}
                   onChange={(bullets) => {
                     const next = copy(document); next.projects[index].bullets = bullets; onChange(next)
                   }}
@@ -1302,9 +1405,117 @@ export default function ResumeSectionEditor({
   const skillGroupIds = skillGroups.map((g) => g.id)
   const allSkillsExpanded = skillGroupIds.every((entryId) => isEntryExpanded(entryId))
   const inlineMissingSkills = activeSectionHighlights?.missingSkills ?? []
+  const existingSkillsLower = new Set(
+    skillGroups.flatMap((g) => (g.skills ?? []).map((s) => s.trim().toLowerCase()).filter(Boolean)),
+  )
+  const pendingVerifiedVaultSkills = (skillsAiResult?.vault_skills ?? []).filter(
+    (item) => !existingSkillsLower.has(item.skill.trim().toLowerCase()),
+  )
   return (
     <div className="grid grid-cols-1 min-w-0 gap-3.5" data-section="skills">
       {suggestionPanel}
+      {skillsAiError && (
+        <p role="alert" className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-800 dark:text-rose-200">
+          {skillsAiError}
+        </p>
+      )}
+      {skillsAiResult && (
+        <div
+          role="region"
+          aria-label="AI skills organizer"
+          className="rounded-xl border border-brand-200 dark:border-sky-800/70 bg-brand-50/50 dark:bg-sky-950/30 p-3.5 text-xs space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand-100 dark:bg-sky-900/60 px-2 py-0.5 text-[11px] font-semibold text-brand-800 dark:text-sky-200">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                <span>AI Skills Organizer</span>
+              </span>
+              {skillsAiResult.used_vault && (
+                <span className="rounded-full border border-emerald-300/80 dark:border-emerald-700/70 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
+                  Grounded in Vault
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSkillsAiResult(null)}
+              aria-label="Dismiss AI skills organizer"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-content-muted hover:bg-surface-hover hover:text-content-primary cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {skillsAiResult.summary && (
+            <p className="text-xs leading-relaxed text-content-secondary">{skillsAiResult.summary}</p>
+          )}
+
+          {pendingVerifiedVaultSkills.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold text-content-primary">
+                Verified skills from your Career Vault &amp; bullets (click to add):
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {pendingVerifiedVaultSkills.map((item) => (
+                  <button
+                    key={item.skill}
+                    type="button"
+                    onClick={() => handleAddVerifiedSkill(item)}
+                    title={item.evidence || `Add ${item.skill} to ${item.category}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 dark:border-sky-800/70 bg-surface px-2.5 py-1 text-xs font-medium text-content-primary hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-900 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-200 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-3 w-3 text-brand-600 dark:text-sky-400" aria-hidden="true" />
+                    <span>{item.skill}</span>
+                    {item.jd_match ? (
+                      <span className="rounded bg-emerald-100 dark:bg-emerald-950/80 px-1 py-0.5 text-[9px] font-bold uppercase text-emerald-800 dark:text-emerald-300">
+                        JD match
+                      </span>
+                    ) : item.source === 'vault' ? (
+                      <span className="rounded bg-slate-100 dark:bg-slate-800 px-1 py-0.5 text-[9px] font-semibold uppercase text-content-muted">
+                        Vault
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {skillsAiResult.suggested_groups.length > 0 && (
+            <div className="space-y-2 border-t border-brand-200/70 dark:border-sky-800/50 pt-2.5">
+              <p className="text-[11px] font-semibold text-content-primary">Suggested clean grouping:</p>
+              <div className="grid gap-1.5 rounded-lg border border-border-theme bg-surface p-2.5">
+                {skillsAiResult.suggested_groups.map((grp) => (
+                  <div key={grp.label} className="text-xs leading-relaxed">
+                    <span className="font-semibold text-content-primary">{grp.label}: </span>
+                    <span className="text-content-secondary">{grp.skills.join(', ')}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={handleApplyOrganizedSkillGroups}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Apply organized groups</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={skillsAiLoading}
+                  onClick={() => void handleSuggestSkills()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${skillsAiLoading ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
+                  <span>Refresh</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {inlineMissingSkills.length > 0 && onAddMissingSkill && (
         <div
           role="region"
@@ -1357,6 +1568,23 @@ export default function ResumeSectionEditor({
               onChange={onChange}
               inline
             />
+          ) : undefined
+        }
+        extraHeaderAction={
+          onSuggestSkills ? (
+            <button
+              type="button"
+              disabled={skillsAiLoading}
+              onClick={() => void handleSuggestSkills()}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-brand-200 dark:border-sky-800/70 bg-brand-50/70 dark:bg-sky-950/40 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100/80 dark:text-sky-300 dark:hover:bg-sky-900/50 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {skillsAiLoading ? (
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{skillsAiLoading ? 'Organizing...' : 'Organize & suggest with AI'}</span>
+            </button>
           ) : undefined
         }
         addLabel="Add skill group"
@@ -2262,6 +2490,7 @@ function RoleTitleField({ entryId, value, bold, onChange, onBoldChange }: { entr
 function Entries({
   title,
   headingControl,
+  extraHeaderAction,
   addLabel,
   onAdd,
   itemCount = 0,
@@ -2272,6 +2501,7 @@ function Entries({
 }: {
   title: string
   headingControl?: React.ReactNode
+  extraHeaderAction?: React.ReactNode
   addLabel: string
   onAdd: () => void
   itemCount?: number
@@ -2287,7 +2517,8 @@ function Entries({
           <h2 className="journey-heading">{title}</h2>
           {headingControl}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {extraHeaderAction}
           {itemCount >= 1 && onToggleAll && (
             <button
               type="button"
@@ -2460,6 +2691,9 @@ function BulletEditor({
   onApplyBulletSuggestion,
   onDismissAiSuggestion,
   onRewriteBullet,
+  onApplyAiBullets,
+  onSaveBulletToVault,
+  vaultRawContent,
   hasActiveJd = false,
   onChange,
 }: {
@@ -2473,16 +2707,38 @@ function BulletEditor({
   onApplyBulletSuggestion?: (suggestion: CanvasBulletSuggestion) => void
   onDismissAiSuggestion?: (key: string) => void
   onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
+  onApplyAiBullets?: (bullets: StructuredResumeBullet[]) => void
+  onSaveBulletToVault?: (item: VaultAppendItem) => Promise<boolean>
+  vaultRawContent?: string | null
   hasActiveJd?: boolean
   onChange: (bullets: StructuredResumeBullet[]) => void
 }) {
   const [focusedBulletId, setFocusedBulletId] = useState<string | null>(null)
   const [rewritingId, setRewritingId] = useState<string | null>(null)
+  const [savingVaultId, setSavingVaultId] = useState<string | null>(null)
+  const [savedVaultIds, setSavedVaultIds] = useState<Set<string>>(() => new Set())
   const [rewriteResults, setRewriteResults] = useState<
     Record<string, { action: InlineBulletRewriteAction; result: InlineBulletRewriteResponse }>
   >({})
   const [rewriteErrors, setRewriteErrors] = useState<Record<string, string>>({})
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
+
+  async function handleSaveSingleBulletToVault(bulletId: string, bulletText: string) {
+    if (!onSaveBulletToVault || !bulletText.trim() || savingVaultId === bulletId) return
+    setSavingVaultId(bulletId)
+    try {
+      const ok = await onSaveBulletToVault({
+        bullet: bulletText.trim(),
+        section,
+        entry_title: entryTitle ?? null,
+      })
+      if (ok) {
+        setSavedVaultIds((prev) => new Set([...prev, bulletId]))
+      }
+    } finally {
+      setSavingVaultId((current) => (current === bulletId ? null : current))
+    }
+  }
 
   async function runBulletRewrite(bulletId: string, bulletText: string, action: InlineBulletRewriteAction) {
     if (!onRewriteBullet || !bulletText.trim()) return
@@ -2576,7 +2832,19 @@ function BulletEditor({
       </div>
       {bullets.map((bullet, index) => {
         const lengthHint = analyzeBulletLength(bullet.text)
+        const siblingTexts = bullets.filter((item) => item.id !== bullet.id).map((item) => item.text)
+        const coach = analyzeBulletCoach(bullet.text, siblingTexts, {
+          skipMetricsCheck: isEducation,
+          isLong: lengthHint?.tone === 'warn',
+        })
+        const hasOpenAiCard = Boolean(rewriteResults[bullet.id] || aiHighlights?.byBulletId.get(bullet.id))
         const showLengthHint = Boolean(lengthHint) && (focusedBulletId === bullet.id || lengthHint?.tone === 'warn')
+        const showCoachTip =
+          Boolean(coach.tip) &&
+          !hasOpenAiCard &&
+          (focusedBulletId === bullet.id || coach.tip?.tone === 'warn')
+        const alreadyInVault =
+          savedVaultIds.has(bullet.id) || (vaultRawContent ? isBulletInVault(bullet.text, vaultRawContent) : false)
         return (
           <div
             key={bullet.id}
@@ -2629,19 +2897,57 @@ function BulletEditor({
                   }}
                 />
               </div>
-              {showLengthHint && lengthHint && (
-                <p
-                  data-testid={`bullet-length-hint-${bullet.id}`}
-                  className={`mt-1 pl-4.5 text-[11px] font-medium tabular-nums ${
-                    lengthHint.tone === 'warn'
-                      ? 'text-amber-700 dark:text-amber-300'
-                      : lengthHint.tone === 'good'
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-content-muted'
-                  }`}
-                >
-                  {lengthHint.label}
-                </p>
+              {(showLengthHint || showCoachTip) && (
+                <div className="mt-1 pl-4.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium">
+                  {showLengthHint && lengthHint && (
+                    <span
+                      data-testid={`bullet-length-hint-${bullet.id}`}
+                      className={`tabular-nums ${
+                        lengthHint.tone === 'warn'
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : lengthHint.tone === 'good'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-content-muted'
+                      }`}
+                    >
+                      {lengthHint.label}
+                    </span>
+                  )}
+                  {showCoachTip && coach.tip && (
+                    <span
+                      data-testid={`bullet-coach-${bullet.id}`}
+                      className="inline-flex flex-wrap items-center gap-1.5"
+                    >
+                      {coach.tip.kind !== 'long_bullet' && (
+                        <span
+                          className={
+                            coach.tip.tone === 'warn'
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-content-muted'
+                          }
+                        >
+                          {coach.tip.message}
+                        </span>
+                      )}
+                      {onRewriteBullet && (
+                        <button
+                          type="button"
+                          disabled={rewritingId === bullet.id}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => void runBulletRewrite(bullet.id, bullet.text, coach.tip!.aiAction)}
+                          className="inline-flex items-center gap-1 rounded-md border border-brand-200 dark:border-sky-800/70 bg-brand-50/70 dark:bg-sky-950/40 px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 hover:bg-brand-100/80 dark:text-sky-300 dark:hover:bg-sky-900/50 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {rewritingId === bullet.id ? (
+                            <LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                          ) : (
+                            <Sparkles className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          <span>{coach.tip.aiLabel}</span>
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </div>
               )}
               {rewriteErrors[bullet.id] && (
                 <p role="alert" className="mt-1.5 ml-4.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 text-xs text-rose-800 dark:text-rose-200">
@@ -2655,7 +2961,12 @@ function BulletEditor({
                   loading={rewritingId === bullet.id}
                   onApply={() => {
                     const improvedText = rewriteResults[bullet.id].result.improved
-                    onChange(bullets.map((item) => (item.id === bullet.id ? { ...item, text: improvedText } : item)))
+                    const nextBullets = bullets.map((item) => (item.id === bullet.id ? { ...item, text: improvedText } : item))
+                    if (onApplyAiBullets) {
+                      onApplyAiBullets(nextBullets)
+                    } else {
+                      onChange(nextBullets)
+                    }
                     setRewriteResults((prev) => {
                       const next = { ...prev }
                       delete next[bullet.id]
@@ -2688,6 +2999,40 @@ function BulletEditor({
                   hasActiveJd={hasActiveJd}
                   onSelectAction={(action) => void runBulletRewrite(bullet.id, bullet.text, action)}
                 />
+              )}
+              {!isEducation && onSaveBulletToVault && (
+                <button
+                  type="button"
+                  disabled={savingVaultId === bullet.id || alreadyInVault || bullet.text.trim().length < 12}
+                  aria-label={
+                    alreadyInVault
+                      ? `${bulletLabel} ${index + 1} saved in Career Vault`
+                      : `Save ${bulletLabel} ${index + 1} to Career Vault`
+                  }
+                  title={
+                    alreadyInVault
+                      ? 'Already saved in Career Vault'
+                      : coach.hasMetric
+                        ? 'Save this quantified bullet to Career Vault'
+                        : 'Save bullet to Career Vault'
+                  }
+                  onClick={() => void handleSaveSingleBulletToVault(bullet.id, bullet.text)}
+                  className={`journey-btn-quiet !min-h-8 h-8 w-8 px-1.5 no-underline disabled:opacity-45 ${
+                    alreadyInVault
+                      ? 'text-emerald-600 dark:text-emerald-400 !opacity-80'
+                      : coach.hasMetric
+                        ? 'text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300'
+                        : 'text-content-muted hover:text-brand-700 dark:hover:text-sky-300'
+                  }`}
+                >
+                  {savingVaultId === bullet.id ? (
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : alreadyInVault ? (
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </button>
               )}
               {flexible && (
                 <>

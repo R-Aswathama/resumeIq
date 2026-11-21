@@ -15,8 +15,12 @@ from app.schemas.vault import (
     InlineBulletRewriteResponse,
     InlineSummaryDraftRequest,
     InlineSummaryDraftResponse,
+    SuggestSkillsRequest,
+    SuggestSkillsResponse,
     TrimBulletsRequest,
     TrimBulletsResponse,
+    VaultAppendRequest,
+    VaultAppendResponse,
     VaultGenerateResumeRequest,
     VaultGenerateResumeResponse,
     VaultImportResponse,
@@ -28,9 +32,11 @@ from app.schemas.vault import (
 from app.services.ratelimit import rate_limit_analyze
 from app.services.resume_parser import UnsupportedResumeError
 from app.services.vault_service import (
+    append_bullets_to_vault,
     get_user_vault,
     import_vault_document,
     run_inline_bullet_rewrite,
+    run_inline_skills_suggest,
     run_inline_summary_draft,
     run_trim_long_bullets,
     run_vault_generate_resume,
@@ -213,6 +219,43 @@ async def trim_bullets_for_one_page(
         max_bullets=payload.max_bullets,
         min_chars=payload.min_chars,
     )
+
+
+@router.post("/append", response_model=VaultAppendResponse)
+async def append_to_vault(
+    payload: VaultAppendRequest,
+    request: Request,
+    _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> VaultAppendResponse:
+    """Append newly authored resume bullets to the user's Career Vault without overwriting existing notes."""
+    require_csrf(request, auth_context)
+    return append_bullets_to_vault(
+        db=db,
+        user_id=auth_context.user.id,
+        items=payload.items,
+    )
+
+
+@router.post("/suggest-skills", response_model=SuggestSkillsResponse)
+async def suggest_skills_inline(
+    payload: SuggestSkillsRequest,
+    request: Request,
+    _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> SuggestSkillsResponse:
+    """Organize existing skills cleanly and surface verified missing skills from Career Vault and resume bullets."""
+    require_csrf(request, auth_context)
+    return await run_inline_skills_suggest(
+        db=db,
+        user_id=auth_context.user.id,
+        resume=payload.resume,
+        target_role=payload.target_role,
+        job_description=payload.job_description,
+    )
+
 
 
 

@@ -29,9 +29,11 @@ const mocks = vi.hoisted(() => ({
   reviewManualResume: vi.fn().mockResolvedValue({ overall_score: 85, summary: 'Solid resume', strengths: [], areas_for_improvement: [] }),
   getCareerVault: vi.fn().mockResolvedValue({ raw_content: '# Career Notes\n\nSome accomplishments', updated_at: '2026-01-01' }),
   updateCareerVault: vi.fn().mockResolvedValue({ raw_content: '# Career Notes\n\nSome accomplishments', updated_at: '2026-01-01' }),
+  appendToCareerVault: vi.fn().mockResolvedValue({ raw_content: '# Career Notes\n\n- Saved bullet', added_count: 1, skipped_duplicates: 0 }),
   upgradeResumeWithVault: vi.fn(),
   rewriteBulletInline: vi.fn(),
   draftSummaryInline: vi.fn(),
+  suggestSkillsInline: vi.fn(),
   trimLongBullets: vi.fn(),
 }))
 
@@ -2631,5 +2633,75 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo AI' }))
     expect(screen.getByLabelText('Experience bullets 1')).toHaveValue(longBullet)
+  })
+
+  it('supports multi-step Undo / Redo via header buttons and Cmd/Ctrl+Z and prompts 2-way Vault sync on save', async () => {
+    const docWithExp: StructuredResume = {
+      ...document(),
+      experience: [
+        {
+          id: 'exp-1',
+          organization: 'Acme Cloud',
+          title: 'Backend Engineer',
+          bullets: [
+            { id: 'exp-b-1', text: 'Cut p99 API latency by 45% across 2M daily requests.' },
+          ],
+        },
+      ],
+    }
+    mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithExp }))
+    mocks.getCareerVault.mockResolvedValue({ raw_content: '# Existing notes\n- Older work.', updated_at: '2026-01-01' })
+    mocks.saveResumeDocument.mockImplementation(
+      async (_reportId, savedDocument, decisions) => editor({
+        version: 2,
+        document: savedDocument,
+        decisions,
+      }),
+    )
+    mocks.appendToCareerVault.mockResolvedValue({
+      raw_content: '# Existing notes\n- Older work.\n\n## Acme Cloud [Added: 2026-11]\n- Cut p99 API latency by 45% across 2M daily requests.\n',
+      added_count: 1,
+      skipped_duplicates: 0,
+    })
+
+    renderPage()
+    const nameInput = await screen.findByLabelText('Full name')
+
+    // Make an edit, then undo and redo via header controls & keyboard shortcut
+    fireEvent.change(nameInput, { target: { value: 'Jane Q. Doe' } })
+    expect(nameInput).toHaveValue('Jane Q. Doe')
+
+    const historyGroup = screen.getByRole('group', { name: 'Edit history' })
+    fireEvent.click(within(historyGroup).getByRole('button', { name: /Undo/i }))
+    expect(nameInput).toHaveValue('Jane Doe')
+
+    fireEvent.click(within(historyGroup).getByRole('button', { name: 'Redo' }))
+    expect(nameInput).toHaveValue('Jane Q. Doe')
+
+    // Global Ctrl+Z when focus is outside input undoes cleanly
+    nameInput.blur()
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
+    expect(nameInput).toHaveValue('Jane Doe')
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true, shiftKey: true })
+    expect(nameInput).toHaveValue('Jane Q. Doe')
+
+    // Save resume -> triggers 2-way Career Vault sync banner for the unsynced quantified bullet
+    fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const syncBanner = await screen.findByRole('region', { name: 'Sync new quantified bullets to Career Vault' })
+    expect(within(syncBanner).getByText(/1 new quantified bullet/i)).toBeInTheDocument()
+
+    fireEvent.click(within(syncBanner).getByRole('button', { name: 'Sync to Career Vault' }))
+    await waitFor(() =>
+      expect(mocks.appendToCareerVault).toHaveBeenCalledWith([
+        {
+          bullet: 'Cut p99 API latency by 45% across 2M daily requests.',
+          section: 'experience',
+          entry_title: 'Acme Cloud',
+        },
+      ]),
+    )
+    expect(await screen.findByText(/Synced 1 quantified bullet to your Career Vault/i)).toBeInTheDocument()
   })
 })

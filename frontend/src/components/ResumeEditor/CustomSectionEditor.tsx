@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Archive, ArrowDown, ArrowUp, ChevronDown, Copy, Plus, Trash2 } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, BookmarkPlus, Check, ChevronDown, Copy, LoaderCircle, Plus, Sparkles, Trash2 } from 'lucide-react'
 import type {
   InlineBulletRewriteAction,
   InlineBulletRewriteResponse,
@@ -7,6 +7,7 @@ import type {
   StructuredResumeBullet,
   StructuredResumeCustomEntry,
   StructuredResumeLink,
+  VaultAppendItem,
 } from '../../types'
 import { defaultSectionTitle } from './resumeDraft'
 import {
@@ -14,6 +15,8 @@ import {
   InlineBulletRewriteCard,
   type BulletAiRewriteParams,
 } from './BulletAiPopover'
+import { analyzeBulletCoach } from './bulletCoach'
+import { isBulletInVault } from './vaultSyncUtils'
 import {
   analyzeBulletLength,
   applyMarkdownWrap,
@@ -33,6 +36,8 @@ interface CustomSectionEditorProps {
   onClearHighlight?: () => void
   onOpenVaultDrawer?: () => void
   onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
+  onSaveBulletToVault?: (item: VaultAppendItem) => Promise<boolean>
+  vaultRawContent?: string | null
   hasActiveJd?: boolean
 }
 
@@ -67,6 +72,8 @@ export default function CustomSectionEditor({
   onClearHighlight,
   onOpenVaultDrawer,
   onRewriteBullet,
+  onSaveBulletToVault,
+  vaultRawContent,
   hasActiveJd = false,
 }: CustomSectionEditorProps) {
   useEditorHighlightTarget(highlightTarget, sectionId, onClearHighlight)
@@ -184,6 +191,8 @@ export default function CustomSectionEditor({
         highlightNonce={highlightTarget?.nonce}
         onOpenVaultDrawer={onOpenVaultDrawer}
         onRewriteBullet={onRewriteBullet}
+        onSaveBulletToVault={onSaveBulletToVault}
+        vaultRawContent={vaultRawContent}
         hasActiveJd={hasActiveJd}
       />
     </div>
@@ -199,6 +208,8 @@ export function CustomEntries({
   highlightNonce,
   onOpenVaultDrawer,
   onRewriteBullet,
+  onSaveBulletToVault,
+  vaultRawContent,
   hasActiveJd = false,
 }: {
   entries: StructuredResumeCustomEntry[]
@@ -209,6 +220,8 @@ export function CustomEntries({
   highlightNonce?: number
   onOpenVaultDrawer?: () => void
   onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
+  onSaveBulletToVault?: (item: VaultAppendItem) => Promise<boolean>
+  vaultRawContent?: string | null
   hasActiveJd?: boolean
 }) {
   const entryLabel = (sectionTitle ?? '').trim() || 'Custom'
@@ -382,6 +395,8 @@ export function CustomEntries({
               onRemove={() => onChange(safeEntries.filter((_, entryIndex) => entryIndex !== index))}
               onUpdate={(updates) => update(index, updates)}
               onRewriteBullet={onRewriteBullet}
+              onSaveBulletToVault={onSaveBulletToVault}
+              vaultRawContent={vaultRawContent}
               hasActiveJd={hasActiveJd}
             />
           )
@@ -406,6 +421,8 @@ function CustomEntryCard({
   onRemove,
   onUpdate,
   onRewriteBullet,
+  onSaveBulletToVault,
+  vaultRawContent,
   hasActiveJd = false,
 }: {
   entry: StructuredResumeCustomEntry
@@ -422,6 +439,8 @@ function CustomEntryCard({
   onRemove: () => void
   onUpdate: (updates: Partial<StructuredResumeCustomEntry>) => void
   onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
+  onSaveBulletToVault?: (item: VaultAppendItem) => Promise<boolean>
+  vaultRawContent?: string | null
   hasActiveJd?: boolean
 }) {
   const bodyRef = useRef<HTMLDivElement | null>(null)
@@ -517,6 +536,8 @@ function CustomEntryCard({
           entryTitle={entry.heading}
           entrySubtitle={entry.subheading}
           onRewriteBullet={onRewriteBullet}
+          onSaveBulletToVault={onSaveBulletToVault}
+          vaultRawContent={vaultRawContent}
           hasActiveJd={hasActiveJd}
         />
       </div>
@@ -554,6 +575,8 @@ function CustomBullets({
   entryTitle,
   entrySubtitle,
   onRewriteBullet,
+  onSaveBulletToVault,
+  vaultRawContent,
   hasActiveJd = false,
 }: {
   bullets: StructuredResumeBullet[]
@@ -563,16 +586,37 @@ function CustomBullets({
   entryTitle?: string | null
   entrySubtitle?: string | null
   onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
+  onSaveBulletToVault?: (item: VaultAppendItem) => Promise<boolean>
+  vaultRawContent?: string | null
   hasActiveJd?: boolean
 }) {
   const [focusedBulletId, setFocusedBulletId] = useState<string | null>(null)
   const [rewritingId, setRewritingId] = useState<string | null>(null)
+  const [savingVaultId, setSavingVaultId] = useState<string | null>(null)
+  const [savedVaultIds, setSavedVaultIds] = useState<Set<string>>(() => new Set())
   const [rewriteResults, setRewriteResults] = useState<
     Record<string, { action: InlineBulletRewriteAction; result: InlineBulletRewriteResponse }>
   >({})
   const [rewriteErrors, setRewriteErrors] = useState<Record<string, string>>({})
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
   const safeBullets = bullets ?? []
+
+  async function handleSaveSingleBulletToVault(bulletId: string, bulletText: string) {
+    if (!onSaveBulletToVault || !bulletText.trim() || savingVaultId === bulletId) return
+    setSavingVaultId(bulletId)
+    try {
+      const ok = await onSaveBulletToVault({
+        bullet: bulletText.trim(),
+        section,
+        entry_title: entryTitle ?? null,
+      })
+      if (ok) {
+        setSavedVaultIds((prev) => new Set([...prev, bulletId]))
+      }
+    } finally {
+      setSavingVaultId((current) => (current === bulletId ? null : current))
+    }
+  }
 
   async function runBulletRewrite(bulletId: string, bulletText: string, action: InlineBulletRewriteAction) {
     if (!onRewriteBullet || !bulletText.trim()) return
@@ -659,7 +703,17 @@ function CustomBullets({
       </div>
       {safeBullets.map((bullet, index) => {
         const lengthHint = analyzeBulletLength(bullet.text)
+        const siblingTexts = safeBullets.filter((item) => item.id !== bullet.id).map((item) => item.text)
+        const coach = analyzeBulletCoach(bullet.text, siblingTexts, {
+          isLong: lengthHint?.tone === 'warn',
+        })
         const showLengthHint = Boolean(lengthHint) && (focusedBulletId === bullet.id || lengthHint?.tone === 'warn')
+        const showCoachTip =
+          Boolean(coach.tip) &&
+          !rewriteResults[bullet.id] &&
+          (focusedBulletId === bullet.id || coach.tip?.tone === 'warn')
+        const alreadyInVault =
+          savedVaultIds.has(bullet.id) || (vaultRawContent ? isBulletInVault(bullet.text, vaultRawContent) : false)
         return (
           <div key={bullet.id} data-bullet-id={bullet.id} className="group grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] items-start transition-all duration-300 rounded-lg p-1">
             <div className="min-w-0">
@@ -708,19 +762,57 @@ function CustomBullets({
                   }}
                 />
               </div>
-              {showLengthHint && lengthHint && (
-                <p
-                  data-testid={`bullet-length-hint-${bullet.id}`}
-                  className={`mt-1 pl-4.5 text-[11px] font-medium tabular-nums ${
-                    lengthHint.tone === 'warn'
-                      ? 'text-amber-700 dark:text-amber-300'
-                      : lengthHint.tone === 'good'
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-content-muted'
-                  }`}
-                >
-                  {lengthHint.label}
-                </p>
+              {(showLengthHint || showCoachTip) && (
+                <div className="mt-1 pl-4.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium">
+                  {showLengthHint && lengthHint && (
+                    <span
+                      data-testid={`bullet-length-hint-${bullet.id}`}
+                      className={`tabular-nums ${
+                        lengthHint.tone === 'warn'
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : lengthHint.tone === 'good'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-content-muted'
+                      }`}
+                    >
+                      {lengthHint.label}
+                    </span>
+                  )}
+                  {showCoachTip && coach.tip && (
+                    <span
+                      data-testid={`bullet-coach-${bullet.id}`}
+                      className="inline-flex flex-wrap items-center gap-1.5"
+                    >
+                      {coach.tip.kind !== 'long_bullet' && (
+                        <span
+                          className={
+                            coach.tip.tone === 'warn'
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-content-muted'
+                          }
+                        >
+                          {coach.tip.message}
+                        </span>
+                      )}
+                      {onRewriteBullet && (
+                        <button
+                          type="button"
+                          disabled={rewritingId === bullet.id}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => void runBulletRewrite(bullet.id, bullet.text, coach.tip!.aiAction)}
+                          className="inline-flex items-center gap-1 rounded-md border border-brand-200 dark:border-sky-800/70 bg-brand-50/70 dark:bg-sky-950/40 px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 hover:bg-brand-100/80 dark:text-sky-300 dark:hover:bg-sky-900/50 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {rewritingId === bullet.id ? (
+                            <LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                          ) : (
+                            <Sparkles className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          <span>{coach.tip.aiLabel}</span>
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </div>
               )}
               {rewriteErrors[bullet.id] && (
                 <p role="alert" className="mt-1.5 ml-4.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 text-xs text-rose-800 dark:text-rose-200">
@@ -761,6 +853,40 @@ function CustomBullets({
                   hasActiveJd={hasActiveJd}
                   onSelectAction={(action) => void runBulletRewrite(bullet.id, bullet.text, action)}
                 />
+              )}
+              {onSaveBulletToVault && (
+                <button
+                  type="button"
+                  disabled={savingVaultId === bullet.id || alreadyInVault || bullet.text.trim().length < 12}
+                  aria-label={
+                    alreadyInVault
+                      ? `${label} bullet ${index + 1} saved in Career Vault`
+                      : `Save ${label} bullet ${index + 1} to Career Vault`
+                  }
+                  title={
+                    alreadyInVault
+                      ? 'Already saved in Career Vault'
+                      : coach.hasMetric
+                        ? 'Save this quantified bullet to Career Vault'
+                        : 'Save bullet to Career Vault'
+                  }
+                  onClick={() => void handleSaveSingleBulletToVault(bullet.id, bullet.text)}
+                  className={`journey-btn-quiet !min-h-8 h-8 w-8 px-1.5 no-underline disabled:opacity-45 ${
+                    alreadyInVault
+                      ? 'text-emerald-600 dark:text-emerald-400 !opacity-80'
+                      : coach.hasMetric
+                        ? 'text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300'
+                        : 'text-content-muted hover:text-brand-700 dark:hover:text-sky-300'
+                  }`}
+                >
+                  {savingVaultId === bullet.id ? (
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : alreadyInVault ? (
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </button>
               )}
               <IconButton label={`Move ${label} bullet ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(safeBullets, index, -1))}>
                 <ArrowUp className="h-4 w-4" aria-hidden="true" />

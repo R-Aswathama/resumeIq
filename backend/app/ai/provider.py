@@ -137,5 +137,16 @@ class LLMProvider(ABC):
         """Trim filler words only from long (3+ line) resume bullets while preserving every real metric."""
         raise NotImplementedError
 
+    async def suggest_skills_inline(
+        self,
+        *,
+        resume_data: dict,
+        vault_text: str = "",
+        target_role: str | None = None,
+        jd_text: str | None = None,
+    ) -> dict:
+        """Organize existing resume skills cleanly and surface verified skills from Career Vault and bullets."""
+        raise NotImplementedError
+
 
 
