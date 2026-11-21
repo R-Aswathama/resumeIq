@@ -7,9 +7,7 @@ from urllib.parse import quote, urlsplit
 
 from app.schemas import (
     ResumePresentation,
-    ResumeSection,
     ResumeSectionType,
-    ResumeStyleOptions,
     ResumeStyleOverrides,
     StructuredResume,
     TemplateVersion,
@@ -18,7 +16,6 @@ from app.schemas import (
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
 TEMPLATE_PATHS: dict[TemplateVersion, Path] = {
-    "standard-v1": TEMPLATE_DIR / "standard-v1.tex",
     "standard-v2": TEMPLATE_DIR / "standard-v2.tex",
     "compact-v1": TEMPLATE_DIR / "compact-v1.tex",
     "student-v1": TEMPLATE_DIR / "student-v1.tex",
@@ -27,9 +24,6 @@ PRESENTATION_TEMPLATE_PATHS: dict[tuple[TemplateVersion, str], Path] = {
     ("standard-v2", "professional"): TEMPLATE_DIR / "standard-v2.tex",
     ("compact-v1", "compact"): TEMPLATE_DIR / "compact-v1.tex",
     ("student-v1", "student"): TEMPLATE_DIR / "student-v1.tex",
-    ("professional-style-v1", "professional"): TEMPLATE_DIR / "standard-v2.tex",
-    ("compact-style-v1", "compact"): TEMPLATE_DIR / "compact-v1.tex",
-    ("student-style-v1", "student"): TEMPLATE_DIR / "student-v1.tex",
     ("professional-style-v2", "professional"): TEMPLATE_DIR / "standard-v2.tex",
     ("compact-style-v2", "compact"): TEMPLATE_DIR / "compact-v1.tex",
     ("student-style-v2", "student"): TEMPLATE_DIR / "student-v1.tex",
@@ -50,11 +44,69 @@ _MARGIN_PREAMBLES = {
     "narrow": r"\usepackage[letterpaper,margin=0.48in]{geometry}",
     "standard": r"\usepackage[letterpaper,margin=0.65in]{geometry}",
 }
+
+
+def _margin_preamble(margin: str | int | float) -> str:
+    if isinstance(margin, str):
+        return _MARGIN_PREAMBLES[margin]
+    formatted = f"{float(margin):.2f}".rstrip("0").rstrip(".")
+    return rf"\usepackage[letterpaper,margin={formatted}in]{{geometry}}"
 _ACCENT_COLORS = {
     "black": "0,0,0",
     "navy": "0.122,0.227,0.373",
     "teal": "0.059,0.384,0.400",
+    "slate": "0.278,0.333,0.412",
+    "forest": "0.106,0.349,0.227",
 }
+_FONT_SIZE_PT = {
+    "small": 10.0,
+    "medium": 11.0,
+    "large": 12.0,
+}
+_DOCUMENTCLASS_SIZE_RE = re.compile(r"\\documentclass\[letterpaper,(?:10|11|12)pt\]\{article\}")
+
+
+def _resolve_font_size_pt(font_size: str | int | float) -> float:
+    if isinstance(font_size, str):
+        return _FONT_SIZE_PT[font_size]
+    return float(font_size)
+
+
+def _documentclass_pt_for_size(pt: float) -> str:
+    if pt <= 10.5:
+        return "10pt"
+    if pt <= 11.5:
+        return "11pt"
+    return "12pt"
+
+
+def _fmt_pt(value: float) -> str:
+    return f"{value:.2f}".rstrip("0").rstrip(".")
+
+
+def _custom_font_size_preamble(pt: float) -> str:
+    if pt in (10.0, 11.0, 12.0):
+        return ""
+    ns, nb = _fmt_pt(pt), _fmt_pt(pt * 1.2)
+    ss, sb = _fmt_pt(pt * 0.909), _fmt_pt(pt * 1.09)
+    fs, fb = _fmt_pt(pt * 0.818), _fmt_pt(pt * 0.98)
+    ls, lb = _fmt_pt(pt * 1.12), _fmt_pt(pt * 1.35)
+    large_s, large_b = _fmt_pt(pt * 1.31), _fmt_pt(pt * 1.58)
+    huge_s, huge_b = _fmt_pt(pt * 1.55), _fmt_pt(pt * 1.85)
+    max_s, max_b = _fmt_pt(pt * 2.15), _fmt_pt(pt * 2.55)
+    return "\n".join((
+        r"\usepackage{fix-cm}",
+        r"\makeatletter",
+        rf"\renewcommand\normalsize{{\@setfontsize\normalsize{{{ns}pt}}{{{nb}pt}}}}",
+        rf"\renewcommand\small{{\@setfontsize\small{{{ss}pt}}{{{sb}pt}}}}",
+        rf"\renewcommand\footnotesize{{\@setfontsize\footnotesize{{{fs}pt}}{{{fb}pt}}}}",
+        rf"\renewcommand\large{{\@setfontsize\large{{{ls}pt}}{{{lb}pt}}}}",
+        rf"\renewcommand\Large{{\@setfontsize\Large{{{large_s}pt}}{{{large_b}pt}}}}",
+        rf"\renewcommand\LARGE{{\@setfontsize\LARGE{{{huge_s}pt}}{{{huge_b}pt}}}}",
+        rf"\renewcommand\Huge{{\@setfontsize\Huge{{{max_s}pt}}{{{max_b}pt}}}}",
+        r"\makeatother",
+        r"\AtBeginDocument{\normalsize}",
+    ))
 _DENSITY_PREAMBLES = {
     "compact": "\n".join(
         (
@@ -145,7 +197,7 @@ def escape_latex_url(value: str) -> str:
 
 def build_latex(
     document: StructuredResume,
-    template_version: TemplateVersion = "standard-v1",
+    template_version: TemplateVersion = "standard-v2",
     presentation: ResumePresentation | None = None,
 ) -> str:
     if presentation is None:
@@ -158,86 +210,41 @@ def build_latex(
         except KeyError as exc:
             raise ValueError("unsupported resume presentation") from exc
     template = template_path.read_text(encoding="utf-8")
-    styled_options = (
-        presentation.style_options
-        if presentation is not None and presentation.style_options.style_revision == "style-v1"
-        else None
-    )
-    if styled_options is not None:
-        template = template.replace(
-            r"\begin{document}",
-            _style_preamble(styled_options, presentation.template_id) + "\n\n" + r"\begin{document}",
-            1,
-        )
-    header = (
-        _header(document)
-        if styled_options is None
-        else _header(
-            document,
-            contact_icons=styled_options.contact_icons,
-            styled=True,
-        )
-    )
-    if presentation is not None and isinstance(presentation.style_options, ResumeStyleOverrides):
+    header = _header(document)
+    if presentation is not None and presentation.style_options.style_revision == "style-v2":
         overrides = presentation.style_options
+        if overrides.font_size is not None:
+            target_pt = _documentclass_pt_for_size(_resolve_font_size_pt(overrides.font_size))
+            template = _DOCUMENTCLASS_SIZE_RE.sub(
+                rf"\\documentclass[letterpaper,{target_pt}]{{article}}",
+                template,
+                count=1,
+            )
         preamble = _style_overrides_preamble(overrides, presentation.template_id)
         if preamble:
             template = template.replace(
                 r"\begin{document}", preamble + "\n\n" + r"\begin{document}", 1,
             )
-        if overrides.contact_icons is not None:
-            header = _header(document, contact_icons=overrides.contact_icons)
-    if document.schema_version == "2":
-        body = _flexible_sections(document)
-        return template.replace("%%RESUME_HEADER%%", header).replace("%%RESUME_SECTIONS%%", body)
-
-    sections = {
-        ResumeSection.SUMMARY: _summary_section(document),
-        ResumeSection.EDUCATION: _education_section(document),
-        ResumeSection.EXPERIENCE: _experience_section(document),
-        ResumeSection.PROJECTS: _projects_section(document),
-        ResumeSection.ACHIEVEMENTS: _achievements_section(document),
-        ResumeSection.SKILLS: _skills_section(document),
-    }
-    body = "\n\n".join(sections[section] for section in document.section_order if sections[section])
+        if overrides.contact_icons is not None or overrides.header_alignment is not None:
+            header = _header(
+                document,
+                contact_icons=True if overrides.contact_icons is None else overrides.contact_icons,
+                alignment=overrides.header_alignment or "center",
+            )
+    body = _flexible_sections(document)
     return template.replace("%%RESUME_HEADER%%", header).replace("%%RESUME_SECTIONS%%", body)
-
-
-def _style_preamble(styles: ResumeStyleOptions, template_id: str) -> str:
-    heading_size = r"\normalsize" if template_id == "compact" else r"\large"
-    if styles.heading_style == "ruled":
-        heading_face = r"\bfseries"
-        heading_rule = r"[\titleline{\color{ResumeAccent}\titlerule}]"
-    else:
-        heading_face = r"\bfseries"
-        heading_rule = ""
-    heading = "\n".join(
-        (
-            r"\titleformat{\section}{",
-            rf"  \color{{ResumeAccent}}{heading_face}\raggedright{heading_size}",
-            rf"}}{{}}{{0em}}{{}}{heading_rule}",
-        )
-    )
-    accent = _ACCENT_COLORS[styles.accent_color]
-    return "\n".join(
-        (
-            "% ResumeIQ style-v1",
-            _FONT_PREAMBLES[styles.font_family],
-            _MARGIN_PREAMBLES[styles.margin],
-            rf"\definecolor{{ResumeAccent}}{{rgb}}{{{accent}}}",
-            r"\hypersetup{colorlinks=true,urlcolor=ResumeAccent,linkcolor=ResumeAccent}",
-            heading,
-            _DENSITY_PREAMBLES[styles.density],
-        )
-    )
 
 
 def _style_overrides_preamble(styles: ResumeStyleOverrides, template_id: str) -> str:
     fragments: list[str] = []
+    if styles.font_size is not None:
+        custom_size = _custom_font_size_preamble(_resolve_font_size_pt(styles.font_size))
+        if custom_size:
+            fragments.append(custom_size)
     if styles.font_family is not None:
         fragments.append(_FONT_PREAMBLES[styles.font_family])
     if styles.margin is not None:
-        fragments.append(_MARGIN_PREAMBLES[styles.margin])
+        fragments.append(_margin_preamble(styles.margin))
     if styles.accent_color is not None:
         accent = _ACCENT_COLORS[styles.accent_color]
         fragments.extend((
@@ -289,7 +296,7 @@ def _header(
     document: StructuredResume,
     *,
     contact_icons: bool = True,
-    styled: bool = False,
+    alignment: str = "center",
 ) -> str:
     contact = document.contact
     details: list[str] = []
@@ -310,13 +317,13 @@ def _header(
     detail_line = " ~\n    ".join(details)
     if detail_line:
         detail_line = rf"\small {detail_line}"
-    name_style = r"\Huge\bfseries" if styled else r"\Huge \scshape"
+    env = "flushleft" if alignment == "left" else "center"
     return (
-        "\\begin{center}\n"
-        rf"    {{{name_style} {escape_latex(contact.full_name)}}} \\ \vspace{{4pt}}"
+        f"\\begin{{{env}}}\n"
+        rf"    {{\Huge \scshape {escape_latex(contact.full_name)}}} \\ \vspace{{4pt}}"
         "\n"
         rf"    {detail_line}"
-        "\n\\end{center}\\resumeHeaderEndSpacing"
+        f"\n\\end{{{env}}}\\resumeHeaderEndSpacing"
     )
 
 

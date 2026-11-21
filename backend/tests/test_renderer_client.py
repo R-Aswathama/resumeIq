@@ -17,7 +17,7 @@ def _document() -> StructuredResume:
     )
 
 
-@pytest.mark.parametrize("template_version", ["standard-v1", "standard-v2"])
+@pytest.mark.parametrize("template_version", ["standard-v2", "compact-v1", "student-v1"])
 def test_renderer_client_returns_pdf_metadata(monkeypatch, template_version):
     monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
 
@@ -59,9 +59,6 @@ def test_renderer_client_returns_pdf_metadata(monkeypatch, template_version):
         ("professional", "standard-v2", None),
         ("compact", "compact-v1", None),
         ("student", "student-v1", None),
-        ("professional", "professional-style-v1", "style-v1"),
-        ("compact", "compact-style-v1", "style-v1"),
-        ("student", "student-style-v1", "style-v1"),
         ("professional", "professional-style-v2", "style-v2"),
         ("compact", "compact-style-v2", "style-v2"),
         ("student", "student-style-v2", "style-v2"),
@@ -269,7 +266,7 @@ def test_render_resume_pdf_forwards_correlation_id_from_context_and_logs_error(m
     monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
 
     document = StructuredResume.model_validate({
-        "schema_version": "1",
+        "schema_version": "2",
         "contact": {"full_name": "Alex Rivera", "links": []},
         "experience": [],
         "education": [],

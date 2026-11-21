@@ -66,7 +66,7 @@ def enable_resume_editor(monkeypatch):
 
 def _guest_document(name: str = "Guest Candidate") -> dict:
     return {
-        "schema_version": "1",
+        "schema_version": "2",
         "contact": {"full_name": name, "email": None, "phone": None, "location": None, "links": []},
         "summary": "Backend engineer.",
         "education": [],
@@ -74,7 +74,15 @@ def _guest_document(name: str = "Guest Candidate") -> dict:
         "projects": [],
         "achievements": [],
         "skills": [{"id": "skills-1", "label": "Languages", "skills": ["Python"]}],
-        "section_order": ["skills", "summary"],
+        "custom_sections": [],
+        "section_layout": [
+            {"section_id": "summary", "section_type": "summary", "title": "Summary"},
+            {"section_id": "experience", "section_type": "experience", "title": "Experience"},
+            {"section_id": "projects", "section_type": "projects", "title": "Projects"},
+            {"section_id": "education", "section_type": "education", "title": "Education"},
+            {"section_id": "skills", "section_type": "skills", "title": "Skills"},
+            {"section_id": "achievements", "section_type": "achievements", "title": "Achievements"},
+        ],
     }
 
 
@@ -102,7 +110,7 @@ def test_guest_can_import_resume_without_persisting(monkeypatch, client, session
             assert "Guest Imported" in payload.resume_text
             assert payload.include_resume_editor is False
             return {
-                "schema_version": "1",
+                "schema_version": "2",
                 "contact": {
                     "full_name": "Guest Imported",
                     "email": None,
@@ -141,11 +149,12 @@ def test_guest_can_preview_and_download_pdf(monkeypatch, client):
     async def fake_render(document, request_id, *, template_version, presentation=None):
         assert document.contact.full_name == "Guest Candidate"
         assert template_version == "standard-v2"
-        assert presentation is None
+        assert presentation is not None and presentation.template_id == "professional"
         return RenderedResumePdf(
             content=b"%PDF-guest",
             page_count=1,
             template_version="standard-v2",
+            presentation=presentation,
             warning=None,
         )
 
@@ -156,7 +165,7 @@ def test_guest_can_preview_and_download_pdf(monkeypatch, client):
     assert preview.status_code == 200, preview.text
     assert preview.content == b"%PDF-guest"
     assert preview.headers["x-resume-template-version"] == "standard-v2"
-    assert "x-resume-template-id" not in {k.lower() for k in preview.headers}
+    assert preview.headers["x-resume-template-id"] == "professional"
 
     download = client.post(
         "/api/guest-resumes/pdf",
@@ -183,7 +192,8 @@ def test_guest_render_rejects_tailoring_decisions(client):
     assert response.json()["detail"]["code"] == "invalid_proposal_decision"
 
 
-def test_guest_render_rejects_flexible_schema_and_presentation(client):
+def test_guest_render_rejects_non_default_template_when_gallery_is_off(monkeypatch, client):
+    monkeypatch.setattr(settings, "resume_template_gallery_enabled", False)
     document = _guest_document()
     response = client.post(
         "/api/guest-resumes/preview",
@@ -193,9 +203,7 @@ def test_guest_render_rejects_flexible_schema_and_presentation(client):
             "presentation": {"template_id": "compact"},
         },
     )
-    # Guests are limited to the classic schema/template; either the request
-    # schema itself or the guest render validator rejects a presentation.
-    assert response.status_code == 422
+    assert response.status_code == 404
 
 
 def test_guest_download_requires_truthfulness_confirmation(client):
@@ -215,27 +223,7 @@ def test_guest_endpoints_are_hidden_when_rollout_flag_is_off(monkeypatch, client
     ).status_code == 404
 
 
-def _guest_flexible_document(name: str = "Guest Candidate") -> dict:
-    document = _guest_document(name)
-    document.update(
-        {
-            "schema_version": "2",
-            "custom_sections": [],
-            "section_layout": [
-                {"section_id": "summary", "section_type": "summary", "title": "Summary"},
-                {"section_id": "experience", "section_type": "experience", "title": "Experience"},
-                {"section_id": "projects", "section_type": "projects", "title": "Projects"},
-                {"section_id": "education", "section_type": "education", "title": "Education"},
-                {"section_id": "skills", "section_type": "skills", "title": "Skills"},
-                {"section_id": "achievements", "section_type": "achievements", "title": "Achievements"},
-            ],
-        }
-    )
-    return document
-
-
-def test_guest_create_uses_flexible_layout_when_enabled(monkeypatch, client):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+def test_guest_create_uses_v2_layout_and_default_presentation(client):
     response = client.post("/api/guest-resumes", json={"full_name": "Guest Candidate"})
     assert response.status_code == 201, response.text
     body = response.json()
@@ -244,16 +232,7 @@ def test_guest_create_uses_flexible_layout_when_enabled(monkeypatch, client):
     assert body["presentation"]["template_id"] == "professional"
 
 
-def test_guest_create_stays_classic_when_flexible_disabled(client):
-    response = client.post("/api/guest-resumes", json={"full_name": "Guest Candidate"})
-    assert response.status_code == 201, response.text
-    body = response.json()
-    assert body["document"]["schema_version"] == "1"
-    assert body["presentation"] is None
-
-
-def test_guest_can_preview_flexible_pdf_when_enabled(monkeypatch, client):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+def test_guest_can_preview_compact_template_when_gallery_enabled(monkeypatch, client):
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
 
     async def fake_render(document, request_id, *, template_version, presentation=None):
@@ -263,11 +242,12 @@ def test_guest_can_preview_flexible_pdf_when_enabled(monkeypatch, client):
             content=b"%PDF-guest-flex",
             page_count=1,
             template_version=template_version,
+            presentation=presentation,
             warning=None,
         )
 
     monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
-    document = _guest_flexible_document()
+    document = _guest_document()
 
     preview = client.post(
         "/api/guest-resumes/preview",
@@ -275,15 +255,6 @@ def test_guest_can_preview_flexible_pdf_when_enabled(monkeypatch, client):
     )
     assert preview.status_code == 200, preview.text
     assert preview.content == b"%PDF-guest-flex"
-
-
-def test_guest_render_rejects_flexible_layout_when_disabled(client):
-    document = _guest_flexible_document()
-    response = client.post(
-        "/api/guest-resumes/preview",
-        json={"document": document, "decisions": []},
-    )
-    assert response.status_code == 404
 
 
 def _enable_analytics_logging(monkeypatch):
@@ -309,7 +280,7 @@ def test_guest_import_creation_is_tracked_without_identifiers(monkeypatch, clien
 
     async def fake_extract(payload):
         return {
-            "schema_version": "1",
+            "schema_version": "2",
             "contact": {"full_name": "Guest Imported", "email": None, "phone": None, "location": None, "links": []},
             "summary": None,
             "education": [],

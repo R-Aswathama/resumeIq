@@ -80,11 +80,11 @@ export default function FlexibleSectionsEditor({
   }
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 min-w-0 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="journey-heading">Sections</h2>
-          <p className="journey-copy mt-1">
+          <p className="text-xs text-content-secondary mt-0.5">
             Rename, show, hide, and arrange sections without deleting their content. Leave a title blank to hide its header and line in the PDF.
           </p>
         </div>
@@ -93,7 +93,7 @@ export default function FlexibleSectionsEditor({
         </button>
       </div>
 
-      <ol className="border-y border-slate-200">
+      <ol className="divide-y divide-border-theme rounded-xl border border-border-theme bg-surface-subtle">
         {layout.map((item, index) => {
           const defaultTitle = defaultSectionTitle(item.section_type)
           const isHidden = (item.title ?? '').trim() === ''
@@ -103,93 +103,91 @@ export default function FlexibleSectionsEditor({
           return (
             <li
               key={item.section_id}
-              className="border-t border-slate-200 py-3.5 first:border-t-0"
+              className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2"
               data-section={item.section_id}
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="w-5 text-sm font-semibold text-content-secondary">{index + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label htmlFor={`section-title-${index + 1}`} className="text-xs font-semibold uppercase tracking-wider text-content-secondary">
-                      Section title {index + 1}
-                    </label>
-                    {isHidden ? (
-                      <button
-                        type="button"
-                        onClick={() => changeLayout(index, { title: defaultTitle })}
-                        className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
-                      >
-                        Restore default ({defaultTitle})
-                      </button>
-                    ) : isCustomized ? (
-                      <button
-                        type="button"
-                        onClick={() => changeLayout(index, { title: defaultTitle })}
-                        className="text-xs text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
-                      >
-                        Reset to default ({defaultTitle})
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => changeLayout(index, { title: '' })}
-                        className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
-                        title="Hide header and divider line in PDF"
-                      >
-                        Hide header
-                      </button>
-                    )}
-                  </div>
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="w-4 shrink-0 text-center text-xs font-semibold tabular-nums text-content-muted">
+                  {index + 1}
+                </span>
+                <label htmlFor={`section-title-${index + 1}`} className="sr-only">
+                  Section title {index + 1}
+                </label>
+                <input
+                  id={`section-title-${index + 1}`}
+                  type="text"
+                  className={`${fieldClass} !min-h-8 !py-1 !px-2.5 text-sm font-medium min-w-[7rem] flex-1`}
+                  aria-label={`Section title ${index + 1}`}
+                  placeholder={`${defaultTitle} (leave blank to hide header)`}
+                  value={item.title}
+                  onChange={(event) => changeLayout(index, { title: event.target.value })}
+                />
+                {isHidden ? (
+                  <button
+                    type="button"
+                    onClick={() => changeLayout(index, { title: defaultTitle })}
+                    className="shrink-0 whitespace-nowrap text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+                  >
+                    Restore default ({defaultTitle})
+                  </button>
+                ) : isCustomized ? (
+                  <button
+                    type="button"
+                    onClick={() => changeLayout(index, { title: defaultTitle })}
+                    className="shrink-0 whitespace-nowrap text-xs text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+                  >
+                    Reset to default ({defaultTitle})
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => changeLayout(index, { title: '' })}
+                    className="shrink-0 whitespace-nowrap text-xs text-content-muted hover:text-content-primary cursor-pointer"
+                    title="Hide header and divider line in PDF"
+                  >
+                    Hide header
+                  </button>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                {customSection && onSelectTab && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab(item.section_id)}
+                    className="journey-btn-quiet text-xs font-semibold px-2 h-8 inline-flex items-center gap-1 text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+                    title="Edit entries in dedicated tab"
+                  >
+                    Edit content →
+                  </button>
+                )}
+                <label className="inline-flex min-h-8 items-center gap-1.5 px-1.5 text-xs font-medium text-content-secondary whitespace-nowrap cursor-pointer">
                   <input
-                    id={`section-title-${index + 1}`}
-                    type="text"
-                    className={`${fieldClass} mt-1`}
-                    aria-label={`Section title ${index + 1}`}
-                    placeholder={`${defaultTitle} (leave blank to hide header)`}
-                    value={item.title}
-                    onChange={(event) => changeLayout(index, { title: event.target.value })}
+                    type="checkbox"
+                    aria-label={`Show ${item.title || 'section'} in PDF`}
+                    checked={item.visible}
+                    onChange={(event) => changeLayout(index, { visible: event.target.checked })}
                   />
-                </div>
-                <div className="flex flex-wrap items-center gap-1">
-                  {customSection && onSelectTab && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectTab(item.section_id)}
-                      className="journey-btn-quiet text-xs font-semibold px-2.5 h-11 inline-flex items-center gap-1 text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
-                      title="Edit entries in dedicated tab"
-                    >
-                      Edit content →
-                    </button>
-                  )}
-                  <label className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-medium text-content-secondary">
-                    <input
-                      type="checkbox"
-                      aria-label={`Show ${item.title || 'section'} in PDF`}
-                      checked={item.visible}
-                      onChange={(event) => changeLayout(index, { visible: event.target.checked })}
-                    />
-                    <span aria-hidden="true">Show in PDF</span>
-                  </label>
-                  <IconButton
-                    label={`Move ${item.title || 'section'} earlier`}
-                    disabled={index === 0}
-                    onClick={() => moveSection(index, -1)}
-                  >
-                    <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                  <span aria-hidden="true">Show in PDF</span>
+                </label>
+                <IconButton
+                  label={`Move ${item.title || 'section'} earlier`}
+                  disabled={index === 0}
+                  onClick={() => moveSection(index, -1)}
+                >
+                  <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                </IconButton>
+                <IconButton
+                  label={`Move ${item.title || 'section'} later`}
+                  disabled={index === layout.length - 1}
+                  onClick={() => moveSection(index, 1)}
+                >
+                  <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                </IconButton>
+                {customSection && (
+                  <IconButton label={`Remove ${item.title || 'custom section'}`} tone="danger" onClick={() => removeCustomSection(item.section_id)}>
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </IconButton>
-                  <IconButton
-                    label={`Move ${item.title || 'section'} later`}
-                    disabled={index === layout.length - 1}
-                    onClick={() => moveSection(index, 1)}
-                  >
-                    <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                  </IconButton>
-                  {customSection && (
-                    <IconButton label={`Remove ${item.title || 'custom section'}`} tone="danger" onClick={() => removeCustomSection(item.section_id)}>
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </IconButton>
-                  )}
-                </div>
+                )}
               </div>
             </li>
           )
@@ -207,7 +205,7 @@ function IconButton({ label, disabled = false, tone = 'default', onClick, childr
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className={`${tone === 'danger' ? 'journey-btn-danger' : 'journey-btn-quiet'} h-11 w-11 px-2 no-underline`}
+      className={`${tone === 'danger' ? 'journey-btn-danger' : 'journey-btn-quiet'} h-8 w-8 px-1.5 no-underline`}
     >
       {children}
     </button>

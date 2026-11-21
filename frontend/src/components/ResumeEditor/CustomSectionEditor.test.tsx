@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { StructuredResume } from '../../types'
 import CustomSectionEditor from './CustomSectionEditor'
+import type { HighlightTarget } from './ResumeSectionEditor'
 
 function sampleDocument(): StructuredResume {
   return {
@@ -157,6 +158,65 @@ describe('CustomSectionEditor', () => {
 
     const newBullet = screen.getByLabelText('Certifications entry 1 bullet 2')
     expect(newBullet).toHaveAttribute('placeholder', 'Accomplished [X] as measured by [Y], by doing [Z]...')
+  })
+
+  it('supports collapsible custom entries, Collapse all / Expand all, canvas highlight auto-expand, and bold/italic formatting', () => {
+    function MultiCustomHarness() {
+      const [doc, setDoc] = useState<StructuredResume>(() => {
+        const base = sampleDocument()
+        base.custom_sections![0].entries.push({
+          id: 'entry-2',
+          heading: 'AWS Certified Architect',
+          subheading: 'Professional',
+          start_date: '2025',
+          bullets: [{ id: 'b-2', text: 'Designed multi-region failover.' }],
+          links: [],
+        })
+        return base
+      })
+      const [highlight, setHighlight] = useState<HighlightTarget | null>(null)
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() =>
+              setHighlight({ section: 'custom-1', bulletId: 'b-2', focusField: true, tone: 'edit', nonce: 1 })
+            }
+          >
+            Jump to AWS bullet
+          </button>
+          <CustomSectionEditor
+            sectionId="custom-1"
+            document={doc}
+            onChange={setDoc}
+            onDelete={vi.fn()}
+            highlightTarget={highlight}
+          />
+        </>
+      )
+    }
+
+    render(<MultiCustomHarness />)
+
+    expect(screen.getByText('Specialist · 2024 · 1 bullet')).toBeInTheDocument()
+    const collapseAll = screen.getByRole('button', { name: 'Collapse all' })
+    fireEvent.click(collapseAll)
+
+    const certToggle = () => within(screen.getByRole('heading', { name: /Cert Organization/ })).getByRole('button')
+    const awsToggle = () => within(screen.getByRole('heading', { name: /AWS Certified Architect/ })).getByRole('button')
+    expect(certToggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(awsToggle()).toHaveAttribute('aria-expanded', 'false')
+
+    // Auto-expands on canvas highlight
+    fireEvent.click(screen.getByRole('button', { name: 'Jump to AWS bullet' }))
+    expect(awsToggle()).toHaveAttribute('aria-expanded', 'true')
+
+    // Bold button wraps selection in custom bullet
+    const awsBullet = screen.getByLabelText('Certifications entry 2 bullet 1') as HTMLTextAreaElement
+    fireEvent.focus(awsBullet)
+    awsBullet.setSelectionRange(9, 21)
+    fireEvent.click(screen.getByRole('button', { name: 'Bold Certifications entry 2 bullets' }))
+    expect(awsBullet).toHaveValue('Designed **multi-region** failover.')
   })
 })
 

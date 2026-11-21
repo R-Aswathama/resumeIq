@@ -23,16 +23,39 @@ const CONTENT_SECTIONS: ResumeSection[] = [
   'achievements',
 ]
 
+export function defaultSectionLayout(order: ResumeSection[] = CONTENT_SECTIONS) {
+  const ordered: ResumeSection[] = [...order]
+  for (const section of CONTENT_SECTIONS) {
+    if (!ordered.includes(section)) ordered.push(section)
+  }
+  return ordered.map((section) => ({
+    section_id: section,
+    section_type: section,
+    title: defaultSectionTitle(section),
+    visible: true,
+  }))
+}
+
 export function synchronizeResumeSectionOrder(document: StructuredResume): StructuredResume {
-  if (document.schema_version === '2') return document
-  const currentOrder = Array.isArray(document.section_order) ? document.section_order : CONTENT_SECTIONS
-  const missingSections = CONTENT_SECTIONS.filter(
-    (section) => hasSectionContent(document, section) && !currentOrder.includes(section),
-  )
-  if (missingSections.length === 0 && Array.isArray(document.section_order)) return document
+  const hasLayout = Array.isArray(document.section_layout) && document.section_layout.length > 0
+  const layout = hasLayout
+    ? document.section_layout!
+    : defaultSectionLayout(Array.isArray(document.section_order) ? document.section_order : CONTENT_SECTIONS)
+  const syncedOrder = layout
+    .filter((item) => item.section_type !== 'custom')
+    .map((item) => item.section_type as ResumeSection)
+  const orderMatches = Array.isArray(document.section_order)
+    && document.section_order.length === syncedOrder.length
+    && document.section_order.every((section, index) => section === syncedOrder[index])
+  if (hasLayout && orderMatches && Array.isArray(document.custom_sections)) {
+    return document
+  }
   return {
     ...document,
-    section_order: [...currentOrder, ...missingSections],
+    schema_version: '2',
+    custom_sections: document.custom_sections ?? [],
+    section_layout: layout,
+    section_order: syncedOrder,
   }
 }
 
@@ -159,23 +182,21 @@ function firstDraftIssue(document: StructuredResume): ResumeDraftIssue | null {
     return issue('contact', 'Complete or remove the unfinished contact link.')
   }
 
-  if (document.schema_version === '2') {
-    for (const section of document.custom_sections ?? []) {
-      const layout = document.section_layout?.find((item) => item.section_id === section.id)
-      const sectionName = layout?.title?.trim() || 'Custom section'
-      if ((section.entries ?? []).length === 0) {
-        return issue('sections', `Add an entry to ${sectionName}, or remove the section.`)
+  for (const section of document.custom_sections ?? []) {
+    const layout = document.section_layout?.find((item) => item.section_id === section.id)
+    const sectionName = layout?.title?.trim() || 'Custom section'
+    if ((section.entries ?? []).length === 0) {
+      return issue('sections', `Add an entry to ${sectionName}, or remove the section.`)
+    }
+    for (const [index, entry] of (section.entries ?? []).entries()) {
+      if (!hasCustomEntryContent(entry)) {
+        return issue('sections', `Complete or remove Entry ${index + 1} in ${sectionName}.`)
       }
-      for (const [index, entry] of (section.entries ?? []).entries()) {
-        if (!hasCustomEntryContent(entry)) {
-          return issue('sections', `Complete or remove Entry ${index + 1} in ${sectionName}.`)
-        }
-        if ((entry.links ?? []).some((link) => !validLink(link))) {
-          return issue('sections', `Complete or remove the unfinished link in ${sectionName}, Entry ${index + 1}.`)
-        }
-        if ((entry.bullets ?? []).some((bullet) => !bullet.text?.trim())) {
-          return issue('sections', `Complete or remove the empty bullet in ${sectionName}, Entry ${index + 1}.`)
-        }
+      if ((entry.links ?? []).some((link) => !validLink(link))) {
+        return issue('sections', `Complete or remove the unfinished link in ${sectionName}, Entry ${index + 1}.`)
+      }
+      if ((entry.bullets ?? []).some((bullet) => !bullet.text?.trim())) {
+        return issue('sections', `Complete or remove the empty bullet in ${sectionName}, Entry ${index + 1}.`)
       }
     }
   }

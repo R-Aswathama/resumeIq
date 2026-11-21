@@ -154,14 +154,7 @@ def test_resume_presentation_defaults_are_strict_and_stable():
 
     assert presentation.model_dump(mode="json") == {
         "template_id": "professional",
-        "style_options": {
-            "font_family": "lato",
-            "density": "balanced",
-            "margin": "standard",
-            "heading_style": "ruled",
-            "accent_color": "black",
-            "contact_icons": True,
-        },
+        "style_options": {},
     }
     assert presentation.style_options.style_revision is None
     assert "style_revision" not in presentation.style_options.model_dump(mode="json")
@@ -174,7 +167,7 @@ def test_resume_presentation_defaults_are_strict_and_stable():
         {
             "template_id": "compact",
             "style_options": {
-                "style_revision": "style-v1",
+                "style_revision": "style-v2",
                 "font_family": "libertinus",
                 "density": "spacious",
                 "margin": "narrow",
@@ -184,8 +177,15 @@ def test_resume_presentation_defaults_are_strict_and_stable():
             },
         }
     )
-    assert styled.style_options.style_revision == "style-v1"
-    assert styled.style_options.model_dump(mode="json")["style_revision"] == "style-v1"
+    assert styled.style_options.style_revision == "style-v2"
+    assert styled.style_options.model_dump(mode="json")["style_revision"] == "style-v2"
+    with pytest.raises(ValidationError):
+        ResumePresentation.model_validate(
+            {
+                "template_id": "professional",
+                "style_options": {"style_revision": "style-v1"},
+            }
+        )
     with pytest.raises(ValidationError):
         ResumePresentation.model_validate(
             {
@@ -198,7 +198,7 @@ def test_resume_presentation_defaults_are_strict_and_stable():
             {
                 "template_id": "professional",
                 "style_options": {
-                    "style_revision": "style-v1",
+                    "style_revision": "style-v2",
                     "accent_color": "#ff00ff",
                 },
             }
@@ -220,13 +220,63 @@ def test_sparse_styles_do_not_activate_unspecified_values(template):
     assert presentation.style_options.margin is None
     assert presentation.style_options.heading_style is None
     assert presentation.style_options.contact_icons is None
+    assert presentation.style_options.header_alignment is None
+    assert presentation.style_options.font_size is None
     assert ResumePresentation.model_validate(presentation.model_dump()) == presentation
+
+
+@pytest.mark.parametrize("accent", ["slate", "forest"])
+@pytest.mark.parametrize("alignment", ["center", "left"])
+@pytest.mark.parametrize("font_size", ["small", "medium", "large", 8.5, 9, 9.5, 10.5, 11.5, 12.5, 13])
+def test_extended_style_v2_overrides_validate_and_serialize(accent, alignment, font_size):
+    presentation = ResumePresentation.model_validate({
+        "template_id": "student",
+        "style_options": {
+            "style_revision": "style-v2",
+            "accent_color": accent,
+            "header_alignment": alignment,
+            "font_size": font_size,
+        },
+    })
+    assert presentation.model_dump(mode="json") == {
+        "template_id": "student",
+        "style_options": {
+            "style_revision": "style-v2",
+            "accent_color": accent,
+            "header_alignment": alignment,
+            "font_size": font_size,
+        },
+    }
+
+
+@pytest.mark.parametrize("margin", ["narrow", "standard", 0.4, 0.55, 0.85])
+def test_custom_numeric_margins_validate_and_serialize(margin):
+    presentation = ResumePresentation.model_validate({
+        "template_id": "professional",
+        "style_options": {"style_revision": "style-v2", "margin": margin},
+    })
+    assert presentation.model_dump(mode="json") == {
+        "template_id": "professional",
+        "style_options": {"style_revision": "style-v2", "margin": margin},
+    }
 
 
 @pytest.mark.parametrize("styles", [
     {"style_revision": "style-v2", "font_family": "Comic Sans"},
     {"style_revision": "style-v2", "margin": "0.1in"},
+    {"style_revision": "style-v2", "margin": 0.35},
+    {"style_revision": "style-v2", "margin": 0.52},
+    {"style_revision": "style-v2", "margin": 0.9},
+    {"style_revision": "style-v2", "margin": True},
     {"style_revision": "style-v2", "accent_color": "#ffffff"},
+    {"style_revision": "style-v2", "header_alignment": "right"},
+    {"style_revision": "style-v2", "font_size": "14pt"},
+    {"style_revision": "style-v2", "font_size": 8},
+    {"style_revision": "style-v2", "font_size": 10.3},
+    {"style_revision": "style-v2", "font_size": 13.5},
+    {"style_revision": "style-v2", "font_size": True},
+    {"style_revision": "style-v1", "header_alignment": "left"},
+    {"style_revision": "style-v1", "font_size": "small"},
     {"style_revision": "style-v2", "latex_source": r"\input{custom.tex}"},
     {"style_revision": "style-v1", "font_family": None},
     {"style_revision": "style-v2", "unexpected": True},
@@ -236,41 +286,24 @@ def test_style_overrides_remain_a_strict_bounded_contract(styles):
         ResumePresentation.model_validate({"template_id": "professional", "style_options": styles})
 
 
-def test_new_resume_defaults_are_flag_dependent_and_preserve_content():
+def test_new_resume_defaults_always_produce_v2_and_preserve_content():
     document = StructuredResume.model_validate(_resume_payload())
 
-    legacy = new_resume_document_defaults(document, flexible_enabled=False)
-    flexible = new_resume_document_defaults(document, flexible_enabled=True)
+    defaults = new_resume_document_defaults(document)
 
-    assert legacy.document == document
-    assert legacy.document.schema_version == "1"
-    assert legacy.presentation is None
-    assert legacy.template_version == "standard-v2"
-    assert flexible.document.schema_version == "2"
-    assert flexible.document.contact == document.contact
-    assert flexible.document.experience == document.experience
-    assert flexible.presentation is not None
-    assert flexible.presentation.template_id == "professional"
-    assert flexible.template_version == "standard-v2"
+    assert defaults.document.schema_version == "2"
+    assert defaults.document.contact == document.contact
+    assert defaults.document.experience == document.experience
+    assert defaults.presentation.template_id == "professional"
+    assert defaults.template_version == "standard-v2"
 
 
-def test_schema_version_one_rejects_flexible_section_fields():
+def test_legacy_schema_version_one_is_rejected():
     payload = _resume_payload()
-    payload["custom_sections"] = [{"id": "custom-certifications", "entries": []}]
+    payload["schema_version"] = "1"
 
-    with pytest.raises(ValidationError, match="schema version 1"):
+    with pytest.raises(ValidationError):
         StructuredResume.model_validate(payload)
-
-
-def test_schema_version_one_rejects_presentation_metadata():
-    with pytest.raises(ValidationError, match="schema version 2"):
-        ResumeDocumentSaveRequest.model_validate(
-            {
-                "document": _resume_payload(),
-                "presentation": {"template_id": "compact"},
-                "base_version": 1,
-            }
-        )
 
 
 @pytest.mark.parametrize(

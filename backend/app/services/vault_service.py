@@ -370,7 +370,7 @@ def _normalize_generated_resume(raw: dict) -> StructuredResume:
         })
 
     normalized = {
-        "schema_version": "1",
+        "schema_version": "2",
         "contact": contact,
         "summary": summary,
         "experience": experiences[:20],

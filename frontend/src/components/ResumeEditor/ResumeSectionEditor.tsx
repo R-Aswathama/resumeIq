@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Bold, Check, Copy, Lightbulb, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Bold, Check, ChevronDown, Copy, Lightbulb, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import type { BuiltInEditorTab } from './types'
 import type {
   StructuredResume,
@@ -20,8 +20,104 @@ import SuggestionQualityNotice from '../SuggestionQualityNotice'
 
 export interface HighlightTarget {
   section: string
+  entryId?: string
   bulletId?: string
   snippet?: string
+  focusField?: boolean
+  tone?: 'applied' | 'edit'
+  nonce?: number
+}
+
+function escapeAttrValue(value: string): string {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+    return CSS.escape(value)
+  }
+  return value.replace(/["\\]/g, '\\$&')
+}
+
+export function useEditorHighlightTarget(
+  highlightTarget: HighlightTarget | null | undefined,
+  activeSection: string,
+  onClearHighlight?: () => void,
+) {
+  const onClearRef = useRef(onClearHighlight)
+  onClearRef.current = onClearHighlight
+
+  useEffect(() => {
+    if (!highlightTarget) return
+    if (highlightTarget.section && highlightTarget.section !== activeSection) return
+    const win = typeof globalThis !== 'undefined' ? globalThis.window : undefined
+    if (!win) return
+
+    const isEditTone = highlightTarget.tone === 'edit'
+    const classes = isEditTone
+      ? [
+          'ring-2',
+          'ring-brand-500',
+          'shadow-md',
+          'shadow-brand-500/15',
+          'bg-brand-50/50',
+          'dark:bg-sky-950/35',
+        ]
+      : [
+          'ring-2',
+          'ring-emerald-500',
+          'shadow-md',
+          'shadow-emerald-500/20',
+          'bg-emerald-50/60',
+          'dark:bg-emerald-950/40',
+        ]
+
+    let fadeTimer: number | undefined
+    let highlightedEl: HTMLElement | null = null
+
+    const run = () => {
+      const doc = win.document
+      if (!doc?.querySelector) return
+      let targetEl: HTMLElement | null = null
+      if (highlightTarget.bulletId) {
+        targetEl = doc.querySelector(`[data-bullet-id="${escapeAttrValue(highlightTarget.bulletId)}"]`)
+      }
+      if (!targetEl && highlightTarget.entryId) {
+        targetEl = doc.querySelector(`[data-entry-id="${escapeAttrValue(highlightTarget.entryId)}"]`)
+      }
+      if (!targetEl && highlightTarget.section) {
+        targetEl = doc.querySelector(`[data-section="${escapeAttrValue(highlightTarget.section)}"]`)
+      }
+
+      if (targetEl) {
+        highlightedEl = targetEl
+        const reducedMotion = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+        targetEl.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
+        targetEl.classList.add(...classes)
+
+        if (highlightTarget.focusField) {
+          const focusable = targetEl.matches('input, textarea')
+            ? targetEl
+            : targetEl.querySelector<HTMLElement>('textarea, input:not([type="hidden"])')
+          focusable?.focus?.({ preventScroll: true })
+        }
+
+        fadeTimer = win.setTimeout(() => {
+          targetEl?.classList.remove(...classes)
+          onClearRef.current?.()
+        }, isEditTone ? 2200 : 3000)
+      }
+    }
+
+    let timer: number | undefined
+    if (isEditTone) {
+      run()
+    } else {
+      timer = win.setTimeout(run, 150)
+    }
+
+    return () => {
+      if (timer !== undefined) win.clearTimeout(timer)
+      if (fadeTimer !== undefined) win.clearTimeout(fadeTimer)
+      highlightedEl?.classList.remove(...classes)
+    }
+  }, [highlightTarget, activeSection])
 }
 
 interface ResumeSectionEditorProps {
@@ -48,18 +144,83 @@ function text(value: string | null | undefined): string {
   return value ?? ''
 }
 
-const fieldClass = 'journey-input'
+const fieldClass = 'journey-input !min-h-9.5 !py-1.5 !px-3 !text-sm'
+
+const CONTACT_LINK_PRESETS: Array<{ label: string; placeholderUrl: string }> = [
+  { label: 'LinkedIn', placeholderUrl: 'https://linkedin.com/in/' },
+  { label: 'GitHub', placeholderUrl: 'https://github.com/' },
+  { label: 'Portfolio', placeholderUrl: 'https://' },
+]
+
+const PROJECT_LINK_PRESETS: Array<{ label: string }> = [
+  { label: 'GitHub' },
+  { label: 'Live Demo' },
+]
+
+const SKILL_CATEGORY_PRESETS: string[] = [
+  'Languages',
+  'Frameworks',
+  'Cloud & DevOps',
+  'Databases',
+]
+
+export function autoResizeBulletTextarea(node: HTMLTextAreaElement | null) {
+  if (!node) return
+  node.style.height = 'auto'
+  if (node.scrollHeight > 0) {
+    node.style.height = `${Math.max(54, node.scrollHeight)}px`
+  }
+}
+
+export interface SummaryLengthHint {
+  words: number
+  lines: number
+  label: string
+  tone: 'good' | 'neutral' | 'warn'
+}
+
+export function analyzeSummaryLength(raw: string): SummaryLengthHint | null {
+  const plain = raw.replace(/\*{1,3}/g, '').replace(/\s+/g, ' ').trim()
+  if (!plain) return null
+  const words = plain.split(' ').filter(Boolean).length
+  const charsPerLine = 96
+  const lines = Number(Math.max(0.5, plain.length / charsPerLine).toFixed(1))
+  if (words >= 20 && words <= 55 && lines <= 3.3) {
+    return {
+      words,
+      lines,
+      label: `${words} words · ~${lines} lines · Ideal length (2 to 3 lines)`,
+      tone: 'good',
+    }
+  }
+  if (words > 55 || lines > 3.3) {
+    return {
+      words,
+      lines,
+      label: `${words} words · ~${lines} lines · Consider trimming to 2 to 3 lines`,
+      tone: 'warn',
+    }
+  }
+  return {
+    words,
+    lines,
+    label: `${words} word${words === 1 ? '' : 's'} · ~${lines} lines · Aim for 2 to 3 lines (25 to 50 words)`,
+    tone: 'neutral',
+  }
+}
 
 function SectionHeadingControl({
   sectionId,
   document,
   onChange,
   isSummary = false,
+  inline = false,
 }: {
   sectionId: string
   document: StructuredResume
   onChange: (document: StructuredResume) => void
   isSummary?: boolean
+  inline?: boolean
 }) {
   const layoutItem = document.section_layout?.find((item) => item.section_id === sectionId)
   if (!layoutItem) return null
@@ -80,71 +241,189 @@ function SectionHeadingControl({
   return (
     <div
       data-testid={`section-heading-control-${sectionId}`}
-      className="rounded-xl border border-border-theme bg-surface p-3.5 shadow-sm"
+      className={
+        inline
+          ? 'inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-border-theme/80 bg-surface-subtle px-2.5 py-1'
+          : 'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-theme/80 bg-surface-subtle px-3 py-1.5'
+      }
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-1.5">
         <label
           htmlFor={`section-heading-input-${sectionId}`}
-          className="text-xs font-semibold uppercase tracking-wider text-content-secondary"
+          className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-content-muted"
         >
-          Section heading in PDF
+          PDF heading
         </label>
-        <div className="flex items-center gap-2">
-          {isHidden ? (
-            <button
-              type="button"
-              onClick={() => handleTitleChange(defaultTitle)}
-              className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
-            >
-              Restore heading ("{defaultTitle}")
-            </button>
-          ) : isSummary ? (
-            <button
-              type="button"
-              onClick={() => handleTitleChange('')}
-              className="text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
-            >
-              Hide heading & line
-            </button>
-          ) : isCustomized ? (
-            <button
-              type="button"
-              onClick={() => handleTitleChange(defaultTitle)}
-              className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
-            >
-              Reset to default ("{defaultTitle}")
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleTitleChange('')}
-              className="text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
-            >
-              Hide heading
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="mt-1.5 flex items-center gap-2">
         <input
           id={`section-heading-input-${sectionId}`}
           aria-label={`Section heading in PDF for ${defaultTitle}`}
           type="text"
-          className="journey-input !py-1.5 text-sm"
+          className="journey-input !min-h-7 !py-0.5 !px-2 text-xs font-medium w-36 sm:w-44"
           value={layoutItem.title}
-          placeholder={`${defaultTitle} (leave blank to hide header and line)`}
+          placeholder={`${defaultTitle} (blank hides)`}
           onChange={(event) => handleTitleChange(event.target.value)}
         />
       </div>
-      <p className="mt-1 text-xs text-content-secondary">
-        {isHidden
-          ? 'Heading and divider line are omitted in the finished PDF.'
-          : isSummary
-            ? 'Shown as a section header with divider line. Click "Hide heading & line" or leave blank to blend into the top of the resume without a header line.'
-            : 'Appears as the section title and dividing line in the PDF. You can rename it or leave it blank to omit the header.'}
-      </p>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {isHidden && (
+          <span className="text-[11px] text-content-muted">
+            Heading and divider line are omitted in the finished PDF.
+          </span>
+        )}
+        {isHidden ? (
+          <button
+            type="button"
+            onClick={() => handleTitleChange(defaultTitle)}
+            className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+          >
+            Restore heading ("{defaultTitle}")
+          </button>
+        ) : isSummary ? (
+          <button
+            type="button"
+            onClick={() => handleTitleChange('')}
+            className="text-xs font-medium text-content-secondary hover:text-content-primary cursor-pointer"
+          >
+            Hide heading & line
+          </button>
+        ) : isCustomized ? (
+          <button
+            type="button"
+            onClick={() => handleTitleChange(defaultTitle)}
+            className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+          >
+            Reset to default ("{defaultTitle}")
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => handleTitleChange('')}
+            className="text-xs font-medium text-content-secondary hover:text-content-primary cursor-pointer"
+          >
+            Hide heading
+          </button>
+        )}
+      </div>
     </div>
   )
+}
+
+export function applyMarkdownWrap(
+  currentText: string,
+  selectionStart: number,
+  selectionEnd: number,
+  marker: '**' | '*',
+  placeholderWord = marker === '**' ? 'bold' : 'italic',
+): { text: string; selectionStart: number; selectionEnd: number } {
+  const start = Math.max(0, Math.min(selectionStart, currentText.length))
+  const end = Math.max(start, Math.min(selectionEnd, currentText.length))
+  const before = currentText.slice(0, start)
+  const selected = currentText.slice(start, end)
+  const after = currentText.slice(end)
+  const len = marker.length
+
+  if (selected.length > 0) {
+    // Toggle off if selection itself is wrapped
+    if (
+      selected.length >= len * 2 &&
+      selected.startsWith(marker) &&
+      selected.endsWith(marker) &&
+      (len === 2 || !selected.startsWith('**'))
+    ) {
+      const inner = selected.slice(len, selected.length - len)
+      return {
+        text: `${before}${inner}${after}`,
+        selectionStart: start,
+        selectionEnd: start + inner.length,
+      }
+    }
+    // Toggle off if markers immediately surround the selection
+    if (
+      before.endsWith(marker) &&
+      after.startsWith(marker) &&
+      (len === 2 || (!before.endsWith('**') && !after.startsWith('**')))
+    ) {
+      const nextBefore = before.slice(0, before.length - len)
+      const nextAfter = after.slice(len)
+      return {
+        text: `${nextBefore}${selected}${nextAfter}`,
+        selectionStart: start - len,
+        selectionEnd: end - len,
+      }
+    }
+    return {
+      text: `${before}${marker}${selected}${marker}${after}`,
+      selectionStart: start + len,
+      selectionEnd: end + len,
+    }
+  }
+
+  const inserted = `${marker}${placeholderWord}${marker}`
+  return {
+    text: `${before}${inserted}${after}`,
+    selectionStart: start + len,
+    selectionEnd: start + len + placeholderWord.length,
+  }
+}
+
+export interface BulletLengthHint {
+  lines: number
+  label: string
+  tone: 'good' | 'neutral' | 'warn'
+}
+
+export function analyzeBulletLength(raw: string): BulletLengthHint | null {
+  const plain = raw.replace(/\*{1,3}/g, '').replace(/\s+/g, ' ').trim()
+  if (plain.length < 12) return null
+  const charsPerLine = 92
+  const lines = Number((plain.length / charsPerLine).toFixed(1))
+  if (plain.length <= 96) {
+    return { lines: Math.max(0.2, lines), label: '~1 line', tone: 'good' }
+  }
+  if (plain.length <= 188) {
+    return { lines, label: `~${lines.toFixed(1)} lines`, tone: 'neutral' }
+  }
+  if (plain.length <= 218) {
+    const excessWords = Math.max(1, Math.ceil((plain.length - 184) / 6))
+    return {
+      lines,
+      label: `~${lines.toFixed(1)} lines · trim ~${excessWords} word${excessWords === 1 ? '' : 's'} to keep on 2 lines`,
+      tone: 'warn',
+    }
+  }
+  return {
+    lines,
+    label: `~${lines.toFixed(1)} lines · long bullet, consider trimming`,
+    tone: 'warn',
+  }
+}
+
+function resolveHighlightedEntryId(
+  document: StructuredResume,
+  target: HighlightTarget | null | undefined,
+): string | null {
+  if (!target) return null
+  if (target.entryId) return target.entryId
+  if (!target.bulletId) return null
+  const exp = (document.experience ?? []).find((e) => e.bullets.some((b) => b.id === target.bulletId))
+  if (exp) return exp.id
+  const edu = (document.education ?? []).find((e) => e.details.some((d) => d.id === target.bulletId))
+  if (edu) return edu.id
+  const proj = (document.projects ?? []).find((p) => p.bullets.some((b) => b.id === target.bulletId))
+  if (proj) return proj.id
+  return null
+}
+
+export function formatEntryDateRange(start?: string | null, end?: string | null): string | null {
+  const s = start?.trim() ?? ''
+  const e = end?.trim() ?? ''
+  if (s && e) return `${s} - ${e}`
+  return s || e || null
+}
+
+export function summarizeMeta(parts: Array<string | null | undefined | false>): string | undefined {
+  const clean = parts.map((p) => (typeof p === 'string' ? p.trim() : '')).filter(Boolean)
+  return clean.length > 0 ? clean.join(' · ') : undefined
 }
 
 export default function ResumeSectionEditor({
@@ -158,58 +437,58 @@ export default function ResumeSectionEditor({
   onClearHighlight,
 }: ResumeSectionEditorProps) {
   const [appliedKeys, setAppliedKeys] = useState<Set<string>>(() => new Set())
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set())
+
+  const highlightedEntryId = resolveHighlightedEntryId(document, highlightTarget)
 
   useEffect(() => {
-    if (!highlightTarget) return
-    const win = typeof globalThis !== 'undefined' ? globalThis.window : undefined
-    if (!win) return
+    if (!highlightedEntryId) return
+    setCollapsedIds((prev) => {
+      if (!prev.has(highlightedEntryId)) return prev
+      const next = new Set(prev)
+      next.delete(highlightedEntryId)
+      return next
+    })
+  }, [highlightedEntryId, highlightTarget?.nonce])
 
-    let fadeTimer: number | undefined
-    const timer = win.setTimeout(() => {
-      const doc = win.document
-      if (!doc?.querySelector) return
-      let targetEl: HTMLElement | null = null
-      if (highlightTarget.bulletId) {
-        targetEl = doc.querySelector(`[data-bullet-id="${highlightTarget.bulletId}"]`)
+  useEditorHighlightTarget(highlightTarget, activeTab, onClearHighlight)
+
+  const isEntryExpanded = (entryId: string) => !collapsedIds.has(entryId)
+
+  const toggleEntryExpanded = (entryId: string) => {
+    setCollapsedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(entryId)) next.delete(entryId)
+      else next.add(entryId)
+      return next
+    })
+  }
+
+  const expandEntry = (entryId: string) => {
+    setCollapsedIds((prev) => {
+      if (!prev.has(entryId)) return prev
+      const next = new Set(prev)
+      next.delete(entryId)
+      return next
+    })
+  }
+
+  const toggleAllInList = (ids: string[]) => {
+    const allOpen = ids.every((entryId) => isEntryExpanded(entryId))
+    setCollapsedIds((prev) => {
+      const next = new Set(prev)
+      if (allOpen) {
+        ids.forEach((entryId) => next.add(entryId))
+      } else {
+        ids.forEach((entryId) => next.delete(entryId))
       }
-      if (!targetEl && highlightTarget.section) {
-        targetEl = doc.querySelector(`[data-section="${highlightTarget.section}"]`)
-      }
-
-      if (targetEl) {
-        targetEl.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
-        targetEl.classList.add(
-          'ring-2',
-          'ring-emerald-500',
-          'shadow-md',
-          'shadow-emerald-500/20',
-          'bg-emerald-50/60',
-          'dark:bg-emerald-950/40',
-        )
-
-        fadeTimer = win.setTimeout(() => {
-          targetEl?.classList.remove(
-            'ring-2',
-            'ring-emerald-500',
-            'shadow-md',
-            'shadow-emerald-500/20',
-            'bg-emerald-50/60',
-            'dark:bg-emerald-950/40',
-          )
-          onClearHighlight?.()
-        }, 3000)
-      }
-    }, 150)
-
-    return () => {
-      win.clearTimeout(timer)
-      if (fadeTimer) win.clearTimeout(fadeTimer)
-    }
-  }, [highlightTarget, activeTab, onClearHighlight])
+      return next
+    })
+  }
 
   const sectionGuidance = getResumeSectionGuidance(guidance, document, activeTab, review)
   const suggestionPanel = sectionGuidance.count > 0 ? (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 min-w-0 gap-3">
       <SuggestionQualityNotice quality={guidance?.suggestion_quality} />
       <SectionSuggestions
         {...sectionGuidance}
@@ -234,28 +513,52 @@ export default function ResumeSectionEditor({
       else next.contact[field] = value || null
       onChange(next)
     }
+    const existingLinkLabels = new Set(
+      (document.contact?.links ?? []).map((link) => link.label.trim().toLowerCase()),
+    )
+    const addContactLink = (presetLabel = '', presetUrl = '') => {
+      const next = copy(document)
+      if (!next.contact.links) next.contact.links = []
+      next.contact.links.push({ id: id('contact-link'), label: presetLabel, url: presetUrl })
+      onChange(next)
+    }
     return (
-      <div className="grid gap-5">
+      <div className="grid grid-cols-1 min-w-0 gap-4" data-section="contact">
         <h2 className="journey-heading">Contact</h2>
         {suggestionPanel}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Full name" value={document.contact?.full_name ?? ''} onChange={(value) => updateContact('full_name', value)} />
           <Field label="Professional email" type="email" placeholder="name@example.com" value={text(document.contact?.email)} onChange={(value) => updateContact('email', value)} />
           <Field label="Phone" placeholder="+1 555 010 1234" value={text(document.contact?.phone)} onChange={(value) => updateContact('phone', value)} />
           <Field label="City or region" placeholder="Austin, TX" value={text(document.contact?.location)} onChange={(value) => updateContact('location', value)} />
         </div>
-        <div className="grid gap-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-content-primary">Links</h3>
-            <button type="button" className="journey-btn-quiet no-underline" onClick={() => {
-              const next = copy(document)
-              if (!next.contact.links) next.contact.links = []
-              next.contact.links.push({ id: id('contact-link'), label: '', url: '' })
-              onChange(next)
-            }}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button>
+        <div className="grid grid-cols-1 min-w-0 gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h3 className="text-sm font-semibold text-content-primary">Links</h3>
+              {CONTACT_LINK_PRESETS.map((preset) => {
+                const alreadyAdded = existingLinkLabels.has(preset.label.toLowerCase())
+                if (alreadyAdded) return null
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    aria-label={`Add ${preset.label} link`}
+                    onClick={() => addContactLink(preset.label, '')}
+                    className="inline-flex items-center gap-1 rounded-md border border-border-theme bg-surface-subtle px-2 py-0.5 text-xs font-medium text-content-secondary hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-3 w-3" aria-hidden="true" />
+                    <span>{preset.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <button type="button" className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline" onClick={() => addContactLink()}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add link
+            </button>
           </div>
           {(document.contact?.links ?? []).map((link, index) => (
-            <div key={link.id} className="grid gap-2 border-b border-border-theme pb-3 sm:grid-cols-[10rem_1fr_auto]">
+            <div key={link.id} className="grid min-w-0 gap-2 border-b border-border-theme pb-2.5 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
               <input aria-label="Link label" className={fieldClass} value={link.label} placeholder="LinkedIn" onChange={(event) => {
                 const next = copy(document); next.contact.links[index].label = event.target.value; onChange(next)
               }} />
@@ -277,316 +580,523 @@ export default function ResumeSectionEditor({
   }
 
   if (activeTab === 'summary') {
+    const summaryText = text(document.summary)
+    const summaryHint = analyzeSummaryLength(summaryText)
     return (
-      <div className="grid gap-4" data-section="summary">
+      <div className="grid grid-cols-1 min-w-0 gap-3.5" data-section="summary">
         {suggestionPanel}
-        {flexible && document.section_layout && (
-          <SectionHeadingControl
-            sectionId="summary"
-            document={document}
-            onChange={onChange}
-            isSummary
-          />
-        )}
-        <label>
-          <span className="journey-label">Professional summary</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="journey-heading">{sectionTitle('summary', 'Summary')}</h2>
+          {flexible && document.section_layout && (
+            <SectionHeadingControl
+              sectionId="summary"
+              document={document}
+              onChange={onChange}
+              isSummary
+              inline
+            />
+          )}
+        </div>
+        <label className="grid grid-cols-1 min-w-0 gap-1.5">
+          <span className="journey-label !mb-0 !text-xs">Professional summary</span>
           <textarea
             data-section="summary"
-            className="journey-input min-h-44 resize-y transition-colors duration-150 ease-out rounded-lg"
-            value={text(document.summary)}
+            data-entry-id="summary-body"
+            className="journey-input !min-h-28 !py-2 !px-3 !text-sm resize-y transition-colors duration-150 ease-out rounded-lg"
+            placeholder="2 to 3 crisp lines highlighting your role, core stack, and quantified impact..."
+            value={summaryText}
             onChange={(event) => {
               const next = copy(document); next.summary = event.target.value || null; onChange(next)
             }}
           />
+          {summaryHint && (
+            <p
+              data-testid="summary-length-hint"
+              className={`text-[11px] font-medium tabular-nums ${
+                summaryHint.tone === 'warn'
+                  ? 'text-amber-700 dark:text-amber-300'
+                  : summaryHint.tone === 'good'
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-content-muted'
+              }`}
+            >
+              {summaryHint.label}
+            </p>
+          )}
         </label>
       </div>
     )
   }
 
   if (activeTab === 'experience') {
+    const experiences = document.experience ?? []
+    const experienceIds = experiences.map((e) => e.id)
+    const allExperienceExpanded = experienceIds.every((entryId) => isEntryExpanded(entryId))
     return (
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 min-w-0 gap-3.5">
         {suggestionPanel}
-        {flexible && document.section_layout && (
-          <SectionHeadingControl
-            sectionId="experience"
-            document={document}
-            onChange={onChange}
-          />
-        )}
-        <Entries title={sectionTitle('experience', 'Experience')} addLabel="Add experience" onAdd={() => {
-          const next = copy(document)
-          if (!next.experience) next.experience = []
-          next.experience.push({ id: id('experience'), organization: '', title: '', title_bold: false, bullets: [] })
-          onChange(next)
-        }}>
-          {(document.experience ?? []).map((entry, index) => (
-          <Entry key={entry.id} title={entry.organization || entry.title || `Experience ${index + 1}`} onRemove={() => {
-            const next = copy(document); next.experience.splice(index, 1); onChange(next)
-          }} flexible={flexible} index={index} count={(document.experience ?? []).length} onMove={(offset) => {
-            const next = copy(document); next.experience = moveItem(next.experience, index, offset); onChange(next)
-          }} onDuplicate={() => {
+        <Entries
+          title={sectionTitle('experience', 'Experience')}
+          headingControl={
+            flexible && document.section_layout ? (
+              <SectionHeadingControl
+                sectionId="experience"
+                document={document}
+                onChange={onChange}
+                inline
+              />
+            ) : undefined
+          }
+          addLabel="Add experience"
+          itemCount={experiences.length}
+          allExpanded={allExperienceExpanded}
+          onToggleAll={() => toggleAllInList(experienceIds)}
+          onAdd={() => {
             const next = copy(document)
-            const duplicate = structuredClone(next.experience[index])
-            duplicate.id = id('experience')
-            duplicate.bullets = duplicate.bullets.map((bullet) => ({ ...bullet, id: id('bullet') }))
-            next.experience.splice(index + 1, 0, duplicate)
+            if (!next.experience) next.experience = []
+            const newId = id('experience')
+            next.experience.push({ id: newId, organization: '', title: '', title_bold: false, bullets: [] })
+            expandEntry(newId)
             onChange(next)
-          }}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(['organization', 'title', 'location', 'start_date', 'end_date'] as const).map((field) => (
-                field === 'title' ? (
-                  <RoleTitleField
-                    key={field}
-                    entryId={entry.id}
-                    value={entry.title}
-                    bold={Boolean(entry.title_bold)}
-                    onChange={(value) => {
-                      const next = copy(document); next.experience[index].title = value; onChange(next)
-                    }}
-                    onBoldChange={(value) => {
-                      const next = copy(document); next.experience[index].title_bold = value; onChange(next)
-                    }}
-                  />
-                ) : (
-                  <Field key={field} label={field === 'organization' ? 'Company or organization (optional)' : field === 'location' ? 'Location (optional)' : label(field)} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
-                    const next = copy(document)
-                    if (field === 'organization') next.experience[index][field] = value || null
-                    else next.experience[index][field] = value || null
-                    onChange(next)
-                  }} />
-                )
-              ))}
-            </div>
-            <BulletEditor label="Experience bullets" bullets={entry.bullets} flexible={flexible} onChange={(bullets) => {
-              const next = copy(document); next.experience[index].bullets = bullets; onChange(next)
-            }} />
-          </Entry>
-        ))}
-      </Entries>
+          }}
+        >
+          {experiences.map((entry, index) => {
+            const bulletCount = (entry.bullets ?? []).filter((b) => b.text.trim()).length
+            const summaryMeta = summarizeMeta([
+              entry.organization && entry.title ? entry.title : null,
+              formatEntryDateRange(entry.start_date, entry.end_date),
+              bulletCount > 0 ? `${bulletCount} bullet${bulletCount === 1 ? '' : 's'}` : null,
+            ])
+            return (
+              <Entry
+                key={entry.id}
+                entryId={entry.id}
+                title={entry.organization || entry.title || `Experience ${index + 1}`}
+                summaryMeta={summaryMeta}
+                expanded={isEntryExpanded(entry.id)}
+                onToggleExpand={() => toggleEntryExpanded(entry.id)}
+                onRevealFromFind={() => expandEntry(entry.id)}
+                onRemove={() => {
+                  const next = copy(document); next.experience.splice(index, 1); onChange(next)
+                }}
+                flexible={flexible}
+                index={index}
+                count={experiences.length}
+                onMove={(offset) => {
+                  const next = copy(document); next.experience = moveItem(next.experience, index, offset); onChange(next)
+                }}
+                onDuplicate={() => {
+                  const next = copy(document)
+                  const duplicate = structuredClone(next.experience[index])
+                  duplicate.id = id('experience')
+                  duplicate.bullets = duplicate.bullets.map((bullet) => ({ ...bullet, id: id('bullet') }))
+                  next.experience.splice(index + 1, 0, duplicate)
+                  expandEntry(duplicate.id)
+                  onChange(next)
+                }}
+              >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {(['organization', 'title', 'location', 'start_date', 'end_date'] as const).map((field) => (
+                    field === 'title' ? (
+                      <RoleTitleField
+                        key={field}
+                        entryId={entry.id}
+                        value={entry.title}
+                        bold={Boolean(entry.title_bold)}
+                        onChange={(value) => {
+                          const next = copy(document); next.experience[index].title = value; onChange(next)
+                        }}
+                        onBoldChange={(value) => {
+                          const next = copy(document); next.experience[index].title_bold = value; onChange(next)
+                        }}
+                      />
+                    ) : (
+                      <Field key={field} label={field === 'organization' ? 'Company or organization (optional)' : field === 'location' ? 'Location (optional)' : label(field)} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
+                        const next = copy(document)
+                        if (field === 'organization') next.experience[index][field] = value || null
+                        else next.experience[index][field] = value || null
+                        onChange(next)
+                      }} />
+                    )
+                  ))}
+                </div>
+                <BulletEditor label="Experience bullets" bullets={entry.bullets} flexible={flexible} onChange={(bullets) => {
+                  const next = copy(document); next.experience[index].bullets = bullets; onChange(next)
+                }} />
+              </Entry>
+            )
+          })}
+        </Entries>
       </div>
     )
   }
 
   if (activeTab === 'education') {
+    const educations = document.education ?? []
+    const educationIds = educations.map((e) => e.id)
+    const allEducationExpanded = educationIds.every((entryId) => isEntryExpanded(entryId))
     return (
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 min-w-0 gap-3.5">
         {suggestionPanel}
-        {flexible && document.section_layout && (
-          <SectionHeadingControl
-            sectionId="education"
-            document={document}
-            onChange={onChange}
-          />
-        )}
-        <Entries title={sectionTitle('education', 'Education')} addLabel="Add education" onAdd={() => {
-        const next = copy(document)
-        if (!next.education) next.education = []
-        next.education.push({ id: id('education'), institution: '', credential: '', details: [] })
-        onChange(next)
-      }}>
-        {(document.education ?? []).map((entry, index) => (
-          <Entry key={entry.id} title={entry.institution || `Education ${index + 1}`} onRemove={() => {
-            const next = copy(document); next.education.splice(index, 1); onChange(next)
-          }} flexible={flexible} index={index} count={(document.education ?? []).length} onMove={(offset) => {
-            const next = copy(document); next.education = moveItem(next.education, index, offset); onChange(next)
-          }} onDuplicate={() => {
+        <Entries
+          title={sectionTitle('education', 'Education')}
+          headingControl={
+            flexible && document.section_layout ? (
+              <SectionHeadingControl
+                sectionId="education"
+                document={document}
+                onChange={onChange}
+                inline
+              />
+            ) : undefined
+          }
+          addLabel="Add education"
+          itemCount={educations.length}
+          allExpanded={allEducationExpanded}
+          onToggleAll={() => toggleAllInList(educationIds)}
+          onAdd={() => {
             const next = copy(document)
-            const duplicate = structuredClone(next.education[index])
-            duplicate.id = id('education')
-            duplicate.details = duplicate.details.map((detail) => ({ ...detail, id: id('bullet') }))
-            duplicate.links = duplicate.links?.map((link) => ({ ...link, id: id('education-link') }))
-            next.education.splice(index + 1, 0, duplicate)
+            if (!next.education) next.education = []
+            const newId = id('education')
+            next.education.push({ id: newId, institution: '', credential: '', details: [] })
+            expandEntry(newId)
             onChange(next)
-          }}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(['institution', 'credential', 'location', 'start_date', 'end_date'] as const).map((field) => (
-                <Field key={field} label={label(field)} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
+          }}
+        >
+          {educations.map((entry, index) => {
+            const summaryMeta = summarizeMeta([
+              entry.credential,
+              formatEntryDateRange(entry.start_date, entry.end_date),
+              entry.gpa ? `GPA ${entry.gpa}` : null,
+            ])
+            return (
+              <Entry
+                key={entry.id}
+                entryId={entry.id}
+                title={entry.institution || `Education ${index + 1}`}
+                summaryMeta={summaryMeta}
+                expanded={isEntryExpanded(entry.id)}
+                onToggleExpand={() => toggleEntryExpanded(entry.id)}
+                onRevealFromFind={() => expandEntry(entry.id)}
+                onRemove={() => {
+                  const next = copy(document); next.education.splice(index, 1); onChange(next)
+                }}
+                flexible={flexible}
+                index={index}
+                count={educations.length}
+                onMove={(offset) => {
+                  const next = copy(document); next.education = moveItem(next.education, index, offset); onChange(next)
+                }}
+                onDuplicate={() => {
                   const next = copy(document)
-                  if (field === 'institution' || field === 'credential') next.education[index][field] = value
-                  else next.education[index][field] = value || null
+                  const duplicate = structuredClone(next.education[index])
+                  duplicate.id = id('education')
+                  duplicate.details = duplicate.details.map((detail) => ({ ...detail, id: id('bullet') }))
+                  duplicate.links = duplicate.links?.map((link) => ({ ...link, id: id('education-link') }))
+                  next.education.splice(index + 1, 0, duplicate)
+                  expandEntry(duplicate.id)
                   onChange(next)
-                }} />
-              ))}
-            </div>
-            {flexible && (
-              <>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="GPA (optional)" value={text(entry.gpa)} placeholder="3.8/4.0" onChange={(value) => {
-                    const next = copy(document); next.education[index].gpa = value || null; onChange(next)
-                  }} />
-                  <CommaListField label="Honors (comma separated)" values={entry.honors ?? []} placeholder="Dean's List" onChange={(values) => {
-                    const next = copy(document); next.education[index].honors = values; onChange(next)
-                  }} />
+                }}
+              >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {(['institution', 'credential', 'location', 'start_date', 'end_date'] as const).map((field) => (
+                    <Field key={field} label={label(field)} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
+                      const next = copy(document)
+                      if (field === 'institution' || field === 'credential') next.education[index][field] = value
+                      else next.education[index][field] = value || null
+                      onChange(next)
+                    }} />
+                  ))}
                 </div>
-                <CommaListField label="Relevant coursework (comma separated)" values={entry.coursework ?? []} placeholder="Distributed Systems, Databases" onChange={(values) => {
-                  const next = copy(document); next.education[index].coursework = values; onChange(next)
+                {flexible && (
+                  <>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="GPA (optional)" value={text(entry.gpa)} placeholder="3.8/4.0" onChange={(value) => {
+                        const next = copy(document); next.education[index].gpa = value || null; onChange(next)
+                      }} />
+                      <CommaListField label="Honors (comma separated)" values={entry.honors ?? []} placeholder="Dean's List" onChange={(values) => {
+                        const next = copy(document); next.education[index].honors = values; onChange(next)
+                      }} />
+                    </div>
+                    <CommaListField label="Relevant coursework (comma separated)" values={entry.coursework ?? []} placeholder="Distributed Systems, Databases" onChange={(values) => {
+                      const next = copy(document); next.education[index].coursework = values; onChange(next)
+                    }} />
+                    <LinkEditor label="Education links" links={entry.links ?? []} onChange={(links) => {
+                      const next = copy(document); next.education[index].links = links; onChange(next)
+                    }} />
+                  </>
+                )}
+                <BulletEditor label="Education details" bullets={entry.details} flexible={flexible} onChange={(details) => {
+                  const next = copy(document); next.education[index].details = details; onChange(next)
                 }} />
-                <LinkEditor label="Education links" links={entry.links ?? []} onChange={(links) => {
-                  const next = copy(document); next.education[index].links = links; onChange(next)
-                }} />
-              </>
-            )}
-            <BulletEditor label="Education details" bullets={entry.details} flexible={flexible} onChange={(details) => {
-              const next = copy(document); next.education[index].details = details; onChange(next)
-            }} />
-          </Entry>
-        ))}
+              </Entry>
+            )
+          })}
         </Entries>
       </div>
     )
   }
 
   if (activeTab === 'projects') {
+    const projects = document.projects ?? []
+    const projectIds = projects.map((p) => p.id)
+    const allProjectsExpanded = projectIds.every((entryId) => isEntryExpanded(entryId))
     return (
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 min-w-0 gap-3.5">
         {suggestionPanel}
-        {flexible && document.section_layout && (
-          <SectionHeadingControl
-            sectionId="projects"
-            document={document}
-            onChange={onChange}
-          />
-        )}
-        <Entries title={sectionTitle('projects', 'Projects')} addLabel="Add project" onAdd={() => {
-        const next = copy(document)
-        if (!next.projects) next.projects = []
-        next.projects.push({ id: id('project'), name: '', summary: null, links: [], technologies: [], bullets: [] })
-        onChange(next)
-      }}>
-        {(document.projects ?? []).map((entry, index) => (
-          <Entry key={entry.id} title={entry.name || `Project ${index + 1}`} onRemove={() => {
-            const next = copy(document); next.projects.splice(index, 1); onChange(next)
-          }} flexible={flexible} index={index} count={(document.projects ?? []).length} onMove={(offset) => {
-            const next = copy(document); next.projects = moveItem(next.projects, index, offset); onChange(next)
-          }} onDuplicate={() => {
+        <Entries
+          title={sectionTitle('projects', 'Projects')}
+          headingControl={
+            flexible && document.section_layout ? (
+              <SectionHeadingControl
+                sectionId="projects"
+                document={document}
+                onChange={onChange}
+                inline
+              />
+            ) : undefined
+          }
+          addLabel="Add project"
+          itemCount={projects.length}
+          allExpanded={allProjectsExpanded}
+          onToggleAll={() => toggleAllInList(projectIds)}
+          onAdd={() => {
             const next = copy(document)
-            const duplicate = structuredClone(next.projects[index])
-            duplicate.id = id('project')
-            duplicate.links = duplicate.links.map((link) => ({ ...link, id: id('project-link') }))
-            duplicate.bullets = duplicate.bullets.map((bullet) => ({ ...bullet, id: id('bullet') }))
-            next.projects.splice(index + 1, 0, duplicate)
+            if (!next.projects) next.projects = []
+            const newId = id('project')
+            next.projects.push({ id: newId, name: '', summary: null, links: [], technologies: [], bullets: [] })
+            expandEntry(newId)
             onChange(next)
-          }}>
-            <Field label="Project name" placeholder="Campus Event Planner" value={entry.name} onChange={(value) => {
-              const next = copy(document); next.projects[index].name = value; onChange(next)
-            }} />
-            {flexible && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {(['subtitle', 'location', 'start_date', 'end_date'] as const).map((field) => (
-                  <Field key={field} label={`${label(field)} (optional)`} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
-                    const next = copy(document); next.projects[index][field] = value || null; onChange(next)
-                  }} />
-                ))}
-              </div>
-            )}
-            <label>
-              <span className="journey-label">Summary</span>
-              <textarea className="journey-input min-h-24 resize-y" value={text(entry.summary)} placeholder="What the project does and why you built it" onChange={(event) => {
-                const next = copy(document); next.projects[index].summary = event.target.value || null; onChange(next)
-              }} />
-            </label>
-            <CommaListField label="Technologies (comma separated)" placeholder="React, Python, PostgreSQL" values={entry.technologies} onChange={(values) => {
-              const next = copy(document); next.projects[index].technologies = values; onChange(next)
-            }} />
-            <div className="grid gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-content-secondary">Project links</span>
-                <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand-600 dark:text-brand-400" onClick={() => {
+          }}
+        >
+          {projects.map((entry, index) => {
+            const bulletCount = (entry.bullets ?? []).filter((b) => b.text.trim()).length
+            const techPreview = (entry.technologies ?? []).slice(0, 3).join(', ')
+            const summaryMeta = summarizeMeta([
+              entry.subtitle,
+              techPreview || null,
+              bulletCount > 0 ? `${bulletCount} bullet${bulletCount === 1 ? '' : 's'}` : null,
+            ])
+            return (
+              <Entry
+                key={entry.id}
+                entryId={entry.id}
+                title={entry.name || `Project ${index + 1}`}
+                summaryMeta={summaryMeta}
+                expanded={isEntryExpanded(entry.id)}
+                onToggleExpand={() => toggleEntryExpanded(entry.id)}
+                onRevealFromFind={() => expandEntry(entry.id)}
+                onRemove={() => {
+                  const next = copy(document); next.projects.splice(index, 1); onChange(next)
+                }}
+                flexible={flexible}
+                index={index}
+                count={projects.length}
+                onMove={(offset) => {
+                  const next = copy(document); next.projects = moveItem(next.projects, index, offset); onChange(next)
+                }}
+                onDuplicate={() => {
                   const next = copy(document)
-                  if (!next.projects[index].links) next.projects[index].links = []
-                  next.projects[index].links.push({ id: id('project-link'), label: '', url: '' })
+                  const duplicate = structuredClone(next.projects[index])
+                  duplicate.id = id('project')
+                  duplicate.links = duplicate.links.map((link) => ({ ...link, id: id('project-link') }))
+                  duplicate.bullets = duplicate.bullets.map((bullet) => ({ ...bullet, id: id('bullet') }))
+                  next.projects.splice(index + 1, 0, duplicate)
+                  expandEntry(duplicate.id)
                   onChange(next)
-                }}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button>
-              </div>
-              {(entry.links ?? []).map((link, linkIndex) => (
-                <div key={link.id} className="grid gap-2 sm:grid-cols-[10rem_1fr_auto]">
-                  <input aria-label="Project link label" className={fieldClass} value={link.label} placeholder="Live demo" onChange={(event) => {
-                    const next = copy(document); next.projects[index].links[linkIndex].label = event.target.value; onChange(next)
+                }}
+              >
+                <Field label="Project name" placeholder="Campus Event Planner" value={entry.name} onChange={(value) => {
+                  const next = copy(document); next.projects[index].name = value; onChange(next)
+                }} />
+                {flexible && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {(['subtitle', 'location', 'start_date', 'end_date'] as const).map((field) => (
+                      <Field key={field} label={`${label(field)} (optional)`} placeholder={fieldPlaceholder(field)} value={text(entry[field])} onChange={(value) => {
+                        const next = copy(document); next.projects[index][field] = value || null; onChange(next)
+                      }} />
+                    ))}
+                  </div>
+                )}
+                <label className="block min-w-0">
+                  <span className="journey-label">Summary</span>
+                  <textarea className="journey-input min-h-24 resize-y" value={text(entry.summary)} placeholder="What the project does and why you built it" onChange={(event) => {
+                    const next = copy(document); next.projects[index].summary = event.target.value || null; onChange(next)
                   }} />
-                  <input aria-label="Project link URL" type="url" className={fieldClass} value={link.url} placeholder="https://example.com/project" onChange={(event) => {
-                    const next = copy(document); next.projects[index].links[linkIndex].url = event.target.value; onChange(next)
-                  }} />
-                  <RemoveButton onClick={() => {
-                    const next = copy(document); next.projects[index].links.splice(linkIndex, 1); onChange(next)
-                  }} />
+                </label>
+                <CommaListField label="Technologies (comma separated)" placeholder="React, Python, PostgreSQL" values={entry.technologies} onChange={(values) => {
+                  const next = copy(document); next.projects[index].technologies = values; onChange(next)
+                }} />
+                <div className="grid grid-cols-1 min-w-0 gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-medium text-content-secondary">Project links</span>
+                      {PROJECT_LINK_PRESETS.map((preset) => {
+                        const alreadyHas = (entry.links ?? []).some(
+                          (link) => link.label.trim().toLowerCase() === preset.label.toLowerCase(),
+                        )
+                        if (alreadyHas) return null
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            aria-label={`Add ${preset.label} project link`}
+                            onClick={() => {
+                              const next = copy(document)
+                              if (!next.projects[index].links) next.projects[index].links = []
+                              next.projects[index].links.push({ id: id('project-link'), label: preset.label, url: '' })
+                              onChange(next)
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-border-theme bg-surface px-2 py-0.5 text-xs font-medium text-content-secondary hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                          >
+                            <Plus className="h-3 w-3" aria-hidden="true" />
+                            <span>{preset.label}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <button type="button" className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline" onClick={() => {
+                      const next = copy(document)
+                      if (!next.projects[index].links) next.projects[index].links = []
+                      next.projects[index].links.push({ id: id('project-link'), label: '', url: '' })
+                      onChange(next)
+                    }}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add link</button>
+                  </div>
+                  {(entry.links ?? []).map((link, linkIndex) => (
+                    <div key={link.id} className="grid min-w-0 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
+                      <input aria-label="Project link label" className={fieldClass} value={link.label} placeholder="Live demo" onChange={(event) => {
+                        const next = copy(document); next.projects[index].links[linkIndex].label = event.target.value; onChange(next)
+                      }} />
+                      <input aria-label="Project link URL" type="url" className={fieldClass} value={link.url} placeholder="https://example.com/project" onChange={(event) => {
+                        const next = copy(document); next.projects[index].links[linkIndex].url = event.target.value; onChange(next)
+                      }} />
+                      <RemoveButton onClick={() => {
+                        const next = copy(document); next.projects[index].links.splice(linkIndex, 1); onChange(next)
+                      }} />
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <BulletEditor label="Project bullets" bullets={entry.bullets} flexible={flexible} onChange={(bullets) => {
-              const next = copy(document); next.projects[index].bullets = bullets; onChange(next)
-            }} />
-          </Entry>
-        ))}
+                <BulletEditor label="Project bullets" bullets={entry.bullets} flexible={flexible} onChange={(bullets) => {
+                  const next = copy(document); next.projects[index].bullets = bullets; onChange(next)
+                }} />
+              </Entry>
+            )
+          })}
         </Entries>
       </div>
     )
   }
 
   if (activeTab === 'achievements') {
+    const achievements = document.achievements ?? []
+    const achievementIds = achievements.map((a) => a.id)
+    const allAchievementsExpanded = achievementIds.every((entryId) => isEntryExpanded(entryId))
     return (
-      <div className="grid gap-4" data-section="achievements">
+      <div className="grid grid-cols-1 min-w-0 gap-3.5" data-section="achievements">
         {suggestionPanel}
-        {flexible && document.section_layout && (
-          <SectionHeadingControl
-            sectionId="achievements"
-            document={document}
-            onChange={onChange}
-          />
-        )}
-        <Entries title={sectionTitle('achievements', 'Achievements')} addLabel="Add achievement" onAdd={() => {
-        const next = copy(document)
-        if (!next.achievements) next.achievements = []
-        next.achievements.push({ id: id('achievement'), text: '' })
-        onChange(next)
-      }}>
-        {(document.achievements ?? []).map((entry, index) => (
-          <div key={entry.id} data-bullet-id={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[minmax(0,1fr)_16rem_auto] transition-colors duration-150 ease-out rounded-lg p-1">
-            <textarea aria-label={`Achievement ${index + 1}`} className="journey-input min-h-20 resize-y" value={entry.text} placeholder="Won first place at the 2026 campus hackathon" onChange={(event) => {
-              const next = copy(document); next.achievements[index].text = event.target.value; onChange(next)
-            }} />
-            <input aria-label={`Achievement ${index + 1} URL`} type="url" className="journey-input" value={text(entry.url)} placeholder="Optional evidence URL" onChange={(event) => {
-              const next = copy(document); next.achievements[index].url = event.target.value || null; onChange(next)
-            }} />
-            <div className="flex flex-wrap gap-1">
-              {flexible && <><IconButton label={`Move Achievement ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.achievements = moveItem(next.achievements, index, -1); onChange(next) }}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move Achievement ${index + 1} later`} disabled={index === (document.achievements ?? []).length - 1} onClick={() => { const next = copy(document); next.achievements = moveItem(next.achievements, index, 1); onChange(next) }}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Achievement ${index + 1}`} onClick={() => { const next = copy(document); next.achievements.splice(index + 1, 0, { ...structuredClone(entry), id: id('achievement') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}
-              <RemoveButton compact={flexible} label={`Remove Achievement ${index + 1}`} onClick={() => {
-                const next = copy(document); next.achievements.splice(index, 1); onChange(next)
-              }} />
-            </div>
-          </div>
-        ))}
+        <Entries
+          title={sectionTitle('achievements', 'Achievements')}
+          headingControl={
+            flexible && document.section_layout ? (
+              <SectionHeadingControl
+                sectionId="achievements"
+                document={document}
+                onChange={onChange}
+                inline
+              />
+            ) : undefined
+          }
+          addLabel="Add achievement"
+          itemCount={achievements.length}
+          allExpanded={allAchievementsExpanded}
+          onToggleAll={() => toggleAllInList(achievementIds)}
+          onAdd={() => {
+            const next = copy(document)
+            if (!next.achievements) next.achievements = []
+            const newId = id('achievement')
+            next.achievements.push({ id: newId, text: '' })
+            expandEntry(newId)
+            onChange(next)
+          }}
+        >
+          {allAchievementsExpanded && (
+            <AchievementsList
+              achievements={achievements}
+              flexible={flexible}
+              onChange={(nextAchievements) => {
+                const next = copy(document)
+                next.achievements = nextAchievements
+                onChange(next)
+              }}
+            />
+          )}
         </Entries>
       </div>
     )
   }
 
+  const skillGroups = document.skills ?? []
+  const skillGroupIds = skillGroups.map((g) => g.id)
+  const allSkillsExpanded = skillGroupIds.every((entryId) => isEntryExpanded(entryId))
   return (
-    <div className="grid gap-4" data-section="skills">
+    <div className="grid grid-cols-1 min-w-0 gap-3.5" data-section="skills">
       {suggestionPanel}
-      {flexible && document.section_layout && (
-        <SectionHeadingControl
-          sectionId="skills"
-          document={document}
-          onChange={onChange}
-        />
-      )}
-      <Entries title={sectionTitle('skills', 'Skills')} addLabel="Add skill group" onAdd={() => {
-        const next = copy(document)
-        if (!next.skills) next.skills = []
-        next.skills.push({ id: id('skill-group'), label: '', skills: [] })
-        onChange(next)
-      }}>
-      {(document.skills ?? []).map((group, index) => (
-        <div key={group.id} data-bullet-id={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] transition-colors duration-150 ease-out rounded-lg p-1">
-          <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
-            const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
-          }} />
-          <CommaListField ariaLabel="Skills" placeholder="Python, Java, TypeScript" values={group.skills ?? []} onChange={(values) => {
+      <Entries
+        title={sectionTitle('skills', 'Skills')}
+        headingControl={
+          flexible && document.section_layout ? (
+            <SectionHeadingControl
+              sectionId="skills"
+              document={document}
+              onChange={onChange}
+              inline
+            />
+          ) : undefined
+        }
+        addLabel="Add skill group"
+        itemCount={skillGroups.length}
+        allExpanded={allSkillsExpanded}
+        onToggleAll={() => toggleAllInList(skillGroupIds)}
+        onAdd={() => {
+          const next = copy(document)
+          if (!next.skills) next.skills = []
+          const newId = id('skill-group')
+          next.skills.push({ id: newId, label: '', skills: [] })
+          expandEntry(newId)
+          onChange(next)
+        }}
+      >
+      {allSkillsExpanded && skillGroups.map((group, index) => (
+        <div key={group.id} data-entry-id={group.id} data-bullet-id={group.id} className="grid min-w-0 gap-2.5 border-b border-border-theme pb-4 sm:grid-cols-[10.5rem_minmax(0,1fr)_auto] items-start transition-colors duration-150 ease-out rounded-lg p-1">
+          <div className="grid min-w-0 gap-1.5">
+            <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
+              const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
+            }} />
+            {!group.label.trim() && (
+              <div className="flex flex-wrap gap-1" data-testid={`skill-category-presets-${index + 1}`}>
+                {SKILL_CATEGORY_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-label={`Set skill category to ${preset}`}
+                    onClick={() => {
+                      const next = copy(document)
+                      next.skills[index].label = preset
+                      onChange(next)
+                    }}
+                    className="rounded border border-border-theme bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-content-muted hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <CommaListField ariaLabel="Skills" showChips placeholder="Python, Java, TypeScript" values={group.skills ?? []} onChange={(values) => {
             const next = copy(document); next.skills[index].skills = values; onChange(next)
           }} />
-          <div className="flex flex-wrap gap-1">
-            {flexible && <><IconButton label={`Move Skill group ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, -1); onChange(next) }}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move Skill group ${index + 1} later`} disabled={index === (document.skills ?? []).length - 1} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, 1); onChange(next) }}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Skill group ${index + 1}`} onClick={() => { const next = copy(document); next.skills.splice(index + 1, 0, { ...structuredClone(group), id: id('skill-group') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}
+          <div className="flex flex-wrap gap-1 pt-0.5">
+            {flexible && <><IconButton label={`Move Skill group ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, -1); onChange(next) }}><ArrowUp className="h-3.5 w-3.5" aria-hidden="true" /></IconButton><IconButton label={`Move Skill group ${index + 1} later`} disabled={index === (document.skills ?? []).length - 1} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, 1); onChange(next) }}><ArrowDown className="h-3.5 w-3.5" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Skill group ${index + 1}`} onClick={() => { const next = copy(document); next.skills.splice(index + 1, 0, { ...structuredClone(group), id: id('skill-group') }); onChange(next) }}><Copy className="h-3.5 w-3.5" aria-hidden="true" /></IconButton></>}
             <RemoveButton compact={flexible} label={`Remove Skill group ${index + 1}`} onClick={() => {
               const next = copy(document); next.skills.splice(index, 1); onChange(next)
             }} />
@@ -839,11 +1349,85 @@ function SectionSuggestions({
   )
 }
 
-function Field({ label: fieldLabel, value, onChange, type = 'text', placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string }) {
-  return <label><span className="journey-label">{fieldLabel}</span><input type={type} className={fieldClass} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>
+function Field({
+  label: fieldLabel,
+  value,
+  onChange,
+  type = 'text',
+  placeholder,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  type?: string
+  placeholder?: string
+}) {
+  const inputId = useId()
+  const isEndDate = fieldLabel.toLowerCase().includes('end date')
+  const isPresent = value.trim().toLowerCase() === 'present'
+
+  if (!isEndDate) {
+    return (
+      <label className="block min-w-0">
+        <span className="journey-label !mb-1 !text-xs">{fieldLabel}</span>
+        <input
+          type={type}
+          className={fieldClass}
+          value={value}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </label>
+    )
+  }
+
+  return (
+    <div className="min-w-0">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <label htmlFor={inputId} className="journey-label !mb-0 !text-xs">
+          {fieldLabel}
+        </label>
+        <button
+          type="button"
+          aria-pressed={isPresent}
+          onClick={() => onChange(isPresent ? '' : 'Present')}
+          title={isPresent ? 'Clear Present end date' : 'Set end date to Present'}
+          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+            isPresent
+              ? 'bg-brand-600 text-white dark:bg-sky-500 dark:text-slate-950'
+              : 'border border-border-theme bg-surface text-content-muted hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300'
+          }`}
+        >
+          Present
+        </button>
+      </div>
+      <input
+        id={inputId}
+        type={type}
+        className={fieldClass}
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  )
 }
 
-function CommaListField({ label: fieldLabel, ariaLabel, values, placeholder, onChange }: { label?: string; ariaLabel?: string; values: string[]; placeholder?: string; onChange: (values: string[]) => void }) {
+function CommaListField({
+  label: fieldLabel,
+  ariaLabel,
+  values,
+  placeholder,
+  showChips = false,
+  onChange,
+}: {
+  label?: string
+  ariaLabel?: string
+  values: string[]
+  placeholder?: string
+  showChips?: boolean
+  onChange: (values: string[]) => void
+}) {
   const canonical = values.join(', ')
   const [draft, setDraft] = useState(canonical)
 
@@ -853,39 +1437,421 @@ function CommaListField({ label: fieldLabel, ariaLabel, values, placeholder, onC
     setDraft((current) => (commaList(current).join(', ') === canonical ? current : canonical))
   }, [canonical])
 
+  const removeChip = (indexToRemove: number) => {
+    const nextValues = values.filter((_, idx) => idx !== indexToRemove)
+    setDraft(nextValues.join(', '))
+    onChange(nextValues)
+  }
+
   const control = (
-    <input
-      type="text"
-      aria-label={fieldLabel ? undefined : ariaLabel}
-      className={fieldClass}
-      value={draft}
-      placeholder={placeholder}
-      onChange={(event) => {
-        setDraft(event.target.value)
-        onChange(commaList(event.target.value))
-      }}
-      onBlur={() => setDraft(commaList(draft).join(', '))}
-    />
+    <div className="grid grid-cols-1 min-w-0 gap-1.5">
+      <input
+        type="text"
+        aria-label={fieldLabel ? undefined : ariaLabel}
+        className={fieldClass}
+        value={draft}
+        placeholder={placeholder}
+        onChange={(event) => {
+          setDraft(event.target.value)
+          onChange(commaList(event.target.value))
+        }}
+        onBlur={() => setDraft(commaList(draft).join(', '))}
+      />
+      {showChips && values.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" data-testid="skill-chip-list">
+          {values.map((skill, chipIdx) => (
+            <span
+              key={`${skill}-${chipIdx}`}
+              className="inline-flex items-center gap-1 rounded-md border border-border-theme bg-surface-subtle px-2 py-0.5 text-xs font-medium text-content-secondary"
+            >
+              <span>{skill}</span>
+              <button
+                type="button"
+                aria-label={`Remove ${skill}`}
+                title={`Remove ${skill}`}
+                onClick={() => removeChip(chipIdx)}
+                className="inline-flex h-4 w-4 items-center justify-center rounded text-content-muted hover:bg-surface-hover hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   )
 
   if (!fieldLabel) return control
-  return <label><span className="journey-label">{fieldLabel}</span>{control}</label>
+  return <label className="block min-w-0"><span className="journey-label !mb-1 !text-xs">{fieldLabel}</span>{control}</label>
+}
+
+function AchievementsList({
+  achievements,
+  flexible = false,
+  onChange,
+}: {
+  achievements: StructuredResume['achievements']
+  flexible?: boolean
+  onChange: (achievements: StructuredResume['achievements']) => void
+}) {
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
+  const list = achievements ?? []
+
+  const formatActiveAchievement = (marker: '**' | '*', targetId?: string) => {
+    const activeId = targetId ?? focusedId ?? list[list.length - 1]?.id
+    if (!activeId) return
+    const target = list.find((a) => a.id === activeId)
+    if (!target) return
+    const el = textareaRefs.current[activeId]
+    const start = el ? el.selectionStart ?? target.text.length : target.text.length
+    const end = el ? el.selectionEnd ?? target.text.length : target.text.length
+    const result = applyMarkdownWrap(target.text, start, end, marker)
+    onChange(list.map((item) => (item.id === activeId ? { ...item, text: result.text } : item)))
+    queueMicrotask(() => {
+      const node = textareaRefs.current[activeId]
+      if (!node) return
+      node.focus()
+      node.setSelectionRange(result.selectionStart, result.selectionEnd)
+    })
+  }
+
+  return (
+    <div className="grid grid-cols-1 min-w-0 gap-2.5">
+      {list.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-content-muted">
+            (Awards, scholarships, hackathons, or publications)
+          </span>
+          <div className="inline-flex items-center gap-0.5 rounded-md border border-border-theme bg-surface-subtle p-0.5 text-[11px] font-mono">
+            <button
+              type="button"
+              aria-label="Bold Achievements"
+              title="Wrap selection in **bold** (Cmd/Ctrl+B)"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => formatActiveAchievement('**')}
+              className="rounded px-1.5 py-0.5 font-semibold text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+            >
+              **bold**
+            </button>
+            <button
+              type="button"
+              aria-label="Italic Achievements"
+              title="Wrap selection in *italic* (Cmd/Ctrl+I)"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => formatActiveAchievement('*')}
+              className="rounded px-1.5 py-0.5 italic text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+            >
+              *italic*
+            </button>
+          </div>
+        </div>
+      )}
+      {list.map((entry, index) => {
+        const lengthHint = analyzeBulletLength(entry.text)
+        const showLengthHint = Boolean(lengthHint) && (focusedId === entry.id || lengthHint?.tone === 'warn')
+        return (
+          <div
+            key={entry.id}
+            data-entry-id={entry.id}
+            data-bullet-id={entry.id}
+            className="group grid min-w-0 gap-2 border-b border-border-theme pb-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] items-start transition-colors duration-150 ease-out rounded-lg p-1"
+          >
+            <div className="min-w-0">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <span
+                  data-testid="bullet-marker"
+                  className="mt-3.5 flex h-2 w-2 shrink-0 rounded-full bg-slate-500 dark:bg-slate-400 group-focus-within:bg-brand-500 dark:group-focus-within:bg-brand-400 group-focus-within:scale-125 transition-all"
+                  aria-hidden="true"
+                />
+                <textarea
+                  ref={(node) => {
+                    textareaRefs.current[entry.id] = node
+                  }}
+                  aria-label={`Achievement ${index + 1}`}
+                  className="journey-input min-h-20 resize-y flex-1"
+                  value={entry.text}
+                  placeholder="Won first place at the 2026 campus hackathon"
+                  onFocus={() => setFocusedId(entry.id)}
+                  onBlur={() => setFocusedId((current) => (current === entry.id ? null : current))}
+                  onKeyDown={(event) => {
+                    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
+                      const key = event.key.toLowerCase()
+                      if (key === 'b') {
+                        event.preventDefault()
+                        formatActiveAchievement('**', entry.id)
+                      } else if (key === 'i') {
+                        event.preventDefault()
+                        formatActiveAchievement('*', entry.id)
+                      }
+                    }
+                  }}
+                  onChange={(event) =>
+                    onChange(list.map((item, idx) => (idx === index ? { ...item, text: event.target.value } : item)))
+                  }
+                />
+              </div>
+              {showLengthHint && lengthHint && (
+                <p
+                  data-testid={`bullet-length-hint-${entry.id}`}
+                  className={`mt-1 pl-4.5 text-[11px] font-medium tabular-nums ${
+                    lengthHint.tone === 'warn'
+                      ? 'text-amber-700 dark:text-amber-300'
+                      : lengthHint.tone === 'good'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-content-muted'
+                  }`}
+                >
+                  {lengthHint.label}
+                </p>
+              )}
+            </div>
+            <input
+              aria-label={`Achievement ${index + 1} URL`}
+              type="url"
+              className="journey-input"
+              value={text(entry.url)}
+              placeholder="Optional evidence URL"
+              onChange={(event) =>
+                onChange(list.map((item, idx) => (idx === index ? { ...item, url: event.target.value || null } : item)))
+              }
+            />
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {flexible && (
+                <>
+                  <IconButton
+                    label={`Move Achievement ${index + 1} earlier`}
+                    disabled={index === 0}
+                    onClick={() => onChange(moveItem(list, index, -1))}
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
+                    label={`Move Achievement ${index + 1} later`}
+                    disabled={index === list.length - 1}
+                    onClick={() => onChange(moveItem(list, index, 1))}
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
+                    label={`Duplicate Achievement ${index + 1}`}
+                    onClick={() => {
+                      const next = [...list]
+                      next.splice(index + 1, 0, { ...structuredClone(entry), id: id('achievement') })
+                      onChange(next)
+                    }}
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  </IconButton>
+                </>
+              )}
+              <RemoveButton
+                compact={flexible}
+                label={`Remove Achievement ${index + 1}`}
+                onClick={() => onChange(list.filter((_, idx) => idx !== index))}
+              />
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 function RoleTitleField({ entryId, value, bold, onChange, onBoldChange }: { entryId: string; value: string; bold: boolean; onChange: (value: string) => void; onBoldChange: (value: boolean) => void }) {
   const inputId = `${entryId}-title`
-  return <div><label className="journey-label" htmlFor={inputId}>Role or title</label><div className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2"><input id={inputId} className={fieldClass} value={value} placeholder={fieldPlaceholder('title')} onChange={(event) => onChange(event.target.value)} /><button type="button" aria-label="Bold role title" aria-pressed={bold} title={bold ? 'Turn off bold role title' : 'Bold role title'} onClick={() => onBoldChange(!bold)} className="journey-tab h-11 w-11 px-2"><Bold className="h-4 w-4" aria-hidden="true" /></button></div></div>
+  return <div><label className="journey-label !mb-1 !text-xs" htmlFor={inputId}>Role or title</label><div className="grid grid-cols-[minmax(0,1fr)_2.375rem] gap-1.5"><input id={inputId} className={fieldClass} value={value} placeholder={fieldPlaceholder('title')} onChange={(event) => onChange(event.target.value)} /><button type="button" aria-label="Bold role title" aria-pressed={bold} title={bold ? 'Turn off bold role title' : 'Bold role title'} onClick={() => onBoldChange(!bold)} className="journey-tab !min-h-9.5 h-9.5 w-9.5 px-2"><Bold className="h-3.5 w-3.5" aria-hidden="true" /></button></div></div>
 }
 
-function Entries({ title, addLabel, onAdd, children }: { title: string; addLabel: string; onAdd: () => void; children: React.ReactNode }) {
-  return <div className="grid min-w-0 gap-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="journey-heading">{title}</h2><button type="button" onClick={onAdd} className="journey-btn-quiet no-underline"><Plus className="h-4 w-4" aria-hidden="true" /> {addLabel}</button></div>{children}</div>
+function Entries({
+  title,
+  headingControl,
+  addLabel,
+  onAdd,
+  itemCount = 0,
+  allExpanded = true,
+  onToggleAll,
+  children,
+}: {
+  title: string
+  headingControl?: React.ReactNode
+  addLabel: string
+  onAdd: () => void
+  itemCount?: number
+  allExpanded?: boolean
+  onToggleAll?: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <div className="grid grid-cols-1 min-w-0 gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <h2 className="journey-heading">{title}</h2>
+          {headingControl}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {itemCount >= 1 && onToggleAll && (
+            <button
+              type="button"
+              aria-expanded={allExpanded}
+              onClick={onToggleAll}
+              className="inline-flex min-h-8 items-center rounded-lg px-2.5 py-1 text-xs font-medium text-content-muted hover:bg-surface-hover hover:text-content-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 cursor-pointer"
+            >
+              {allExpanded ? 'Collapse all' : 'Expand all'}
+            </button>
+          )}
+          <button type="button" onClick={onAdd} className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline">
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {addLabel}
+          </button>
+        </div>
+      </div>
+      {itemCount === 0 ? (
+        <div
+          data-testid={`empty-section-${title.toLowerCase().replace(/\s+/g, '-')}`}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-theme bg-surface-subtle/70 px-4 py-3.5 text-xs text-content-secondary"
+        >
+          <span>No {title.toLowerCase()} entries added yet.</span>
+          <button
+            type="button"
+            onClick={onAdd}
+            className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-semibold text-brand-600 hover:border-brand-400 hover:text-brand-700 dark:text-sky-400 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{addLabel} (first item)</span>
+          </button>
+        </div>
+      ) : (
+        children
+      )}
+    </div>
+  )
 }
 
-function Entry({ title, onRemove, flexible = false, index = 0, count = 1, onMove, onDuplicate, children }: { title: string; onRemove: () => void; flexible?: boolean; index?: number; count?: number; onMove?: (offset: -1 | 1) => void; onDuplicate?: () => void; children: React.ReactNode }) {
-  return <section className="grid min-w-0 gap-4 rounded-xl border border-border-theme bg-surface-subtle p-4"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="journey-subheading min-w-0">{title}</h3><div className="flex flex-wrap gap-1">{flexible && onMove && <><IconButton label={`Move ${title} earlier`} disabled={index === 0} onClick={() => onMove(-1)}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move ${title} later`} disabled={index === count - 1} onClick={() => onMove(1)}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton></>}{flexible && onDuplicate && <IconButton label={`Duplicate ${title}`} onClick={onDuplicate}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton>}<RemoveButton onClick={onRemove} compact={flexible} label={`Remove ${title}`} /></div></div>{children}</section>
+function Entry({
+  entryId,
+  title,
+  summaryMeta,
+  expanded = true,
+  onToggleExpand,
+  onRevealFromFind,
+  onRemove,
+  flexible = false,
+  index = 0,
+  count = 1,
+  onMove,
+  onDuplicate,
+  children,
+}: {
+  entryId?: string
+  title: string
+  summaryMeta?: string
+  expanded?: boolean
+  onToggleExpand?: () => void
+  onRevealFromFind?: () => void
+  onRemove: () => void
+  flexible?: boolean
+  index?: number
+  count?: number
+  onMove?: (offset: -1 | 1) => void
+  onDuplicate?: () => void
+  children: React.ReactNode
+}) {
+  const bodyRef = useRef<HTMLDivElement | null>(null)
+  const bodyId = useId()
+
+  // Native Find-in-Page (`beforematch`) expands hidden="until-found" entries automatically
+  useEffect(() => {
+    const el = bodyRef.current
+    if (!el || !onRevealFromFind) return
+    const handleBeforeMatch = () => onRevealFromFind()
+    el.addEventListener('beforematch', handleBeforeMatch)
+    return () => el.removeEventListener('beforematch', handleBeforeMatch)
+  }, [onRevealFromFind])
+
+  return (
+    <section
+      data-entry-id={entryId}
+      className="grid grid-cols-1 min-w-0 rounded-xl border border-border-theme bg-surface-subtle transition-shadow duration-200"
+    >
+      <div className={`flex min-w-0 items-center justify-between gap-2 px-3.5 ${expanded ? 'pt-3 pb-2' : 'py-2.5'}`}>
+        <h3 className="min-w-0 flex-1">
+          {onToggleExpand ? (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-controls={bodyId}
+              onClick={onToggleExpand}
+              className="group flex w-full min-w-0 items-center gap-2 rounded-lg py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+            >
+              <ChevronDown
+                aria-hidden="true"
+                className={`h-4 w-4 shrink-0 text-content-muted transition-transform duration-150 motion-reduce:transition-none ${
+                  expanded ? 'rotate-0' : '-rotate-90'
+                }`}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="journey-subheading block truncate group-hover:text-brand-700 dark:group-hover:text-sky-300 transition-colors">
+                  {title}
+                </span>
+                {summaryMeta && (
+                  <span className="block truncate text-xs font-normal text-content-muted">
+                    {summaryMeta}
+                  </span>
+                )}
+              </span>
+            </button>
+          ) : (
+            <span className="journey-subheading block min-w-0 truncate">{title}</span>
+          )}
+        </h3>
+        <div className="flex shrink-0 items-center gap-1">
+          {flexible && onMove && (
+            <>
+              <IconButton label={`Move ${title} earlier`} disabled={index === 0} onClick={() => onMove(-1)}>
+                <ArrowUp className="h-4 w-4" aria-hidden="true" />
+              </IconButton>
+              <IconButton label={`Move ${title} later`} disabled={index === count - 1} onClick={() => onMove(1)}>
+                <ArrowDown className="h-4 w-4" aria-hidden="true" />
+              </IconButton>
+            </>
+          )}
+          {flexible && onDuplicate && (
+            <IconButton label={`Duplicate ${title}`} onClick={onDuplicate}>
+              <Copy className="h-4 w-4" aria-hidden="true" />
+            </IconButton>
+          )}
+          <RemoveButton onClick={onRemove} compact={flexible} label={`Remove ${title}`} />
+        </div>
+      </div>
+      <div
+        ref={bodyRef}
+        id={bodyId}
+        hidden={expanded ? undefined : ('until-found' as unknown as boolean)}
+        className={
+          expanded
+            ? 'grid grid-cols-1 min-w-0 gap-4 border-t border-border-theme/70 px-4 pb-4 pt-3.5'
+            : 'hidden'
+        }
+      >
+        {children}
+      </div>
+    </section>
+  )
 }
 
-function BulletEditor({ label: bulletLabel, bullets, flexible = false, onChange }: { label: string; bullets: StructuredResumeBullet[]; flexible?: boolean; onChange: (bullets: StructuredResumeBullet[]) => void }) {
+function BulletEditor({
+  label: bulletLabel,
+  bullets,
+  flexible = false,
+  onChange,
+}: {
+  label: string
+  bullets: StructuredResumeBullet[]
+  flexible?: boolean
+  onChange: (bullets: StructuredResumeBullet[]) => void
+}) {
+  const [focusedBulletId, setFocusedBulletId] = useState<string | null>(null)
+  const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
   const isEducation = bulletLabel.toLowerCase().includes('education')
   const placeholder = isEducation
     ? 'Relevant coursework, academic honor, or key thesis milestone...'
@@ -894,69 +1860,156 @@ function BulletEditor({ label: bulletLabel, bullets, flexible = false, onChange 
     ? 'Academic achievements, coursework, honors, or thesis milestones'
     : 'XYZ formula: Accomplished [X], measured by [Y], by doing [Z]'
 
+  const formatActiveBullet = (marker: '**' | '*', targetBulletId?: string) => {
+    const activeId = targetBulletId ?? focusedBulletId ?? bullets[bullets.length - 1]?.id
+    if (!activeId) return
+    const targetBullet = bullets.find((b) => b.id === activeId)
+    if (!targetBullet) return
+    const el = textareaRefs.current[activeId]
+    const start = el ? el.selectionStart ?? targetBullet.text.length : targetBullet.text.length
+    const end = el ? el.selectionEnd ?? targetBullet.text.length : targetBullet.text.length
+    const result = applyMarkdownWrap(targetBullet.text, start, end, marker)
+    onChange(bullets.map((item) => (item.id === activeId ? { ...item, text: result.text } : item)))
+    queueMicrotask(() => {
+      const node = textareaRefs.current[activeId]
+      if (!node) return
+      node.focus()
+      node.setSelectionRange(result.selectionStart, result.selectionEnd)
+    })
+  }
+
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className="grid grid-cols-1 min-w-0 gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium text-content-secondary">{bulletLabel}</span>
           <span className="text-xs text-content-muted">
             ({helperText})
           </span>
-          <span className="inline-flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-            <span>**bold**</span>
-            <span>*italic*</span>
-          </span>
+          <div className="inline-flex items-center gap-0.5 rounded-md border border-border-theme bg-surface-subtle p-0.5 text-[11px] font-mono">
+            <button
+              type="button"
+              aria-label={`Bold ${bulletLabel}`}
+              title="Wrap selection in **bold** (Cmd/Ctrl+B)"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => formatActiveBullet('**')}
+              className="rounded px-1.5 py-0.5 font-semibold text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+            >
+              **bold**
+            </button>
+            <button
+              type="button"
+              aria-label={`Italic ${bulletLabel}`}
+              title="Wrap selection in *italic* (Cmd/Ctrl+I)"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => formatActiveBullet('*')}
+              className="rounded px-1.5 py-0.5 italic text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+            >
+              *italic*
+            </button>
+          </div>
         </div>
         <button type="button" className="journey-btn-quiet no-underline" onClick={() => onChange([...bullets, { id: id('bullet'), text: '' }])}>
           <Plus className="h-4 w-4" aria-hidden="true" /> Add bullet
         </button>
       </div>
-      {bullets.map((bullet, index) => (
-        <div
-          key={bullet.id}
-          data-bullet-id={bullet.id}
-          className="group grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] items-start transition-all duration-300 rounded-lg p-1"
-        >
-          <div className="flex items-start gap-2.5 min-w-0">
-            <span
-              data-testid="bullet-marker"
-              className="mt-3.5 flex h-2 w-2 shrink-0 rounded-full bg-slate-500 dark:bg-slate-400 group-focus-within:bg-brand-500 dark:group-focus-within:bg-brand-400 group-focus-within:scale-125 transition-all"
-              aria-hidden="true"
-            />
-            <textarea
-              aria-label={`${bulletLabel} ${index + 1}`}
-              className="journey-input min-h-20 resize-y flex-1"
-              placeholder={placeholder}
-              value={bullet.text}
-              onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))}
-            />
+      {bullets.map((bullet, index) => {
+        const lengthHint = analyzeBulletLength(bullet.text)
+        const showLengthHint = Boolean(lengthHint) && (focusedBulletId === bullet.id || lengthHint?.tone === 'warn')
+        return (
+          <div
+            key={bullet.id}
+            data-bullet-id={bullet.id}
+            className="group grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] items-start transition-all duration-300 rounded-lg p-1"
+          >
+            <div className="min-w-0">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <span
+                  data-testid="bullet-marker"
+                  className="mt-3.5 flex h-2 w-2 shrink-0 rounded-full bg-slate-500 dark:bg-slate-400 group-focus-within:bg-brand-500 dark:group-focus-within:bg-brand-400 group-focus-within:scale-125 transition-all"
+                  aria-hidden="true"
+                />
+                <textarea
+                  ref={(node) => {
+                    textareaRefs.current[bullet.id] = node
+                    autoResizeBulletTextarea(node)
+                  }}
+                  rows={2}
+                  aria-label={`${bulletLabel} ${index + 1}`}
+                  className="journey-input !min-h-14 !py-1.5 !px-3 !text-sm resize-y flex-1"
+                  placeholder={placeholder}
+                  value={bullet.text}
+                  onFocus={() => setFocusedBulletId(bullet.id)}
+                  onBlur={() => setFocusedBulletId((current) => (current === bullet.id ? null : current))}
+                  onKeyDown={(event) => {
+                    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
+                      const key = event.key.toLowerCase()
+                      if (key === 'b') {
+                        event.preventDefault()
+                        formatActiveBullet('**', bullet.id)
+                      } else if (key === 'i') {
+                        event.preventDefault()
+                        formatActiveBullet('*', bullet.id)
+                      } else if (event.key === 'Enter') {
+                        event.preventDefault()
+                        const newBulletId = id('bullet')
+                        const next = [...bullets]
+                        next.splice(index + 1, 0, { id: newBulletId, text: '' })
+                        onChange(next)
+                        queueMicrotask(() => {
+                          textareaRefs.current[newBulletId]?.focus()
+                        })
+                      }
+                    }
+                  }}
+                  onChange={(event) => {
+                    autoResizeBulletTextarea(event.currentTarget)
+                    onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))
+                  }}
+                />
+              </div>
+              {showLengthHint && lengthHint && (
+                <p
+                  data-testid={`bullet-length-hint-${bullet.id}`}
+                  className={`mt-1 pl-4.5 text-[11px] font-medium tabular-nums ${
+                    lengthHint.tone === 'warn'
+                      ? 'text-amber-700 dark:text-amber-300'
+                      : lengthHint.tone === 'good'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-content-muted'
+                  }`}
+                >
+                  {lengthHint.label}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1 shrink-0 pt-0.5">
+              {flexible && (
+                <>
+                  <IconButton label={`Move ${bulletLabel} ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(bullets, index, -1))}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton>
+                  <IconButton label={`Move ${bulletLabel} ${index + 1} later`} disabled={index === bullets.length - 1} onClick={() => onChange(moveItem(bullets, index, 1))}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton>
+                  <IconButton label={`Duplicate ${bulletLabel} ${index + 1}`} onClick={() => { const next = [...bullets]; next.splice(index + 1, 0, { ...bullet, id: id('bullet') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton>
+                </>
+              )}
+              <RemoveButton label={`Remove ${bulletLabel} ${index + 1}`} onClick={() => onChange(bullets.filter((item) => item.id !== bullet.id))} compact={flexible} />
+            </div>
           </div>
-          <div className="flex flex-wrap gap-1 shrink-0 pt-0.5">
-            {flexible && (
-              <>
-                <IconButton label={`Move ${bulletLabel} ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(bullets, index, -1))}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton>
-                <IconButton label={`Move ${bulletLabel} ${index + 1} later`} disabled={index === bullets.length - 1} onClick={() => onChange(moveItem(bullets, index, 1))}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton>
-                <IconButton label={`Duplicate ${bulletLabel} ${index + 1}`} onClick={() => { const next = [...bullets]; next.splice(index + 1, 0, { ...bullet, id: id('bullet') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton>
-              </>
-            )}
-            <RemoveButton label={`Remove ${bulletLabel} ${index + 1}`} onClick={() => onChange(bullets.filter((item) => item.id !== bullet.id))} compact={flexible} />
-          </div>
-        </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
 
 function LinkEditor({ label: linkLabel, links, onChange }: { label: string; links: Array<{ id: string; label: string; url: string }>; onChange: (links: Array<{ id: string; label: string; url: string }>) => void }) {
-  return <div className="grid gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-content-secondary">{linkLabel}</span><button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...links, { id: id('education-link'), label: '', url: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button></div>{links.map((link, index) => <div key={link.id} className="grid gap-2 sm:grid-cols-[10rem_1fr_auto]"><input aria-label={`${linkLabel} ${index + 1} label`} className={fieldClass} value={link.label} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, label: event.target.value } : item))} /><input aria-label={`${linkLabel} ${index + 1} URL`} type="url" className={fieldClass} value={link.url} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, url: event.target.value } : item))} /><RemoveButton compact label={`Remove ${linkLabel} ${index + 1}`} onClick={() => onChange(links.filter((item) => item.id !== link.id))} /></div>)}</div>
+  return <div className="grid grid-cols-1 min-w-0 gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-content-secondary">{linkLabel}</span><button type="button" className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...links, { id: id('education-link'), label: '', url: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button></div>{links.map((link, index) => <div key={link.id} className="grid min-w-0 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_auto]"><input aria-label={`${linkLabel} ${index + 1} label`} className={fieldClass} value={link.label} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, label: event.target.value } : item))} /><input aria-label={`${linkLabel} ${index + 1} URL`} type="url" className={fieldClass} value={link.url} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, url: event.target.value } : item))} /><RemoveButton compact label={`Remove ${linkLabel} ${index + 1}`} onClick={() => onChange(links.filter((item) => item.id !== link.id))} /></div>)}</div>
 }
 
 function IconButton({ label, disabled = false, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="journey-btn-quiet h-11 w-11 px-2 no-underline">{children}</button>
+  return <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="journey-btn-quiet !min-h-8 h-8 w-8 px-1.5 no-underline">{children}</button>
 }
 
 function RemoveButton({ onClick, compact = false, label: accessibleLabel = 'Remove' }: { onClick: () => void; compact?: boolean; label?: string }) {
-  return <button type="button" aria-label={compact ? accessibleLabel : undefined} title={accessibleLabel} onClick={onClick} className={`journey-btn-danger self-start ${compact ? 'h-11 w-11 px-2' : ''}`}><Trash2 className="h-4 w-4" aria-hidden="true" />{!compact && ' Remove'}</button>
+  return <button type="button" aria-label={compact ? accessibleLabel : undefined} title={accessibleLabel} onClick={onClick} className={`journey-btn-danger self-start ${compact ? '!min-h-8 h-8 w-8 px-1.5' : '!min-h-8 py-1 px-2.5 text-xs'}`}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />{!compact && ' Remove'}</button>
 }
 
 function label(value: string): string {

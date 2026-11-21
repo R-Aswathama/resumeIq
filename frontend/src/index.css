@@ -359,15 +359,23 @@ body {
     @apply grid min-w-0 gap-5;
     grid-template-columns: minmax(0, 1fr);
   }
+  .editor-split-handle {
+    display: none;
+  }
   .editor-preview-pane,
   .editor-edit-pane {
     @apply min-w-0;
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
   .editor-preview-pane {
     @apply grid content-start gap-4 pb-8;
   }
   .editor-edit-pane {
     @apply grid content-start gap-5 pb-14;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: hidden;
   }
   .editor-preview-pane[data-active='false'],
   .editor-edit-pane[data-active='false'] {
@@ -379,11 +387,22 @@ body {
       display: none;
     }
     .editor-layout {
-      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      grid-template-columns: minmax(0, var(--editor-preview-fr, 0.45fr)) 10px minmax(0, var(--editor-edit-fr, 0.55fr));
+      gap: 0.25rem;
       align-items: stretch;
       height: 100%;
       min-height: 0;
       flex: 1 1 0%;
+    }
+    .editor-split-handle {
+      display: flex;
+    }
+    .editor-layout[data-resizing='true'] {
+      user-select: none;
+      cursor: col-resize;
+    }
+    .editor-layout[data-resizing='true'] .editor-preview-pane {
+      pointer-events: none;
     }
     .editor-preview-pane[data-active] {
       display: flex;
@@ -403,10 +422,12 @@ body {
     }
     .editor-edit-pane[data-active] {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       position: static;
       height: 100%;
       min-height: 0;
       max-height: 100%;
+      overflow-x: hidden;
       overflow-y: auto;
       overscroll-behavior: contain;
       scrollbar-width: thin;
@@ -431,6 +452,557 @@ body {
     .editor-preview-pane::-webkit-scrollbar-thumb:hover {
       background-color: var(--color-text-muted);
     }
+  }
+}
+
+/* Interactive resume paper canvas: container-driven scaling with WCAG 1.4.4-safe clamp bounds (max <= 2.5x min). */
+/* Hide the scrollbar on single-row horizontally scrollable strips (section tabs) while keeping scroll. */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.resume-paper-stage {
+  container-type: inline-size;
+  container-name: resume-paper;
+}
+
+.resume-paper-sheet {
+  --paper-font-scale: 1;
+  --paper-margin-scale: 1;
+  --paper-base-font-size: 0.78rem;
+  --paper-font-size: calc(var(--paper-base-font-size) * var(--paper-font-scale));
+  --paper-base-pad-x: 1.5rem;
+  --paper-base-pad-y: 1.45rem;
+  --paper-pad-x: calc(var(--paper-base-pad-x) * var(--paper-margin-scale));
+  --paper-pad-y: calc(var(--paper-base-pad-y) * var(--paper-margin-scale));
+  font-size: var(--paper-font-size);
+  padding: var(--paper-pad-y) var(--paper-pad-x);
+  aspect-ratio: 8.5 / 11;
+  line-height: 1.32;
+  font-kerning: normal;
+  overflow-wrap: break-word;
+}
+
+@supports (font-size: 1cqi) {
+  .resume-paper-sheet {
+    --paper-base-font-size: clamp(0.6875rem, 1.8cqi, 1.03125rem);
+    --paper-font-size: calc(var(--paper-base-font-size) * var(--paper-font-scale));
+    --paper-base-pad-x: clamp(1.15rem, 7.6cqi, 2.75rem);
+    --paper-base-pad-y: clamp(1.05rem, 6.8cqi, 2.45rem);
+    --paper-pad-x: calc(var(--paper-base-pad-x) * var(--paper-margin-scale));
+    --paper-pad-y: calc(var(--paper-base-pad-y) * var(--paper-margin-scale));
+  }
+}
+
+/* Design Studio native range slider (separate WebKit & Firefox pseudo-rules + progress() calc fallback). */
+.studio-range-slider {
+  --slider-track-size: 0.25rem;
+  --slider-thumb-size: 0.9375rem;
+  --slider-track-radius: 999px;
+  --slider-thumb-radius: 50%;
+  --slider-track-color: #cbd5e1;
+  --slider-fill-color: #0f172a;
+  --slider-thumb-color: #0f172a;
+  --slider-direction: to right;
+  --attr-min: 0;
+  --attr-max: 2;
+  --control-value: 1;
+  --slider-progress: calc(
+    progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+  );
+
+  appearance: none;
+  -webkit-appearance: none;
+  inline-size: 100%;
+  block-size: 1.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.studio-range-slider:dir(rtl) {
+  --slider-direction: to left;
+}
+
+.dark .studio-range-slider {
+  --slider-track-color: #3f3f46;
+  --slider-fill-color: #f8fafc;
+  --slider-thumb-color: #f8fafc;
+}
+
+@supports not (opacity: progress(1, 0, 100)) {
+  .studio-range-slider {
+    --slider-progress: calc(
+      (var(--control-value) - var(--attr-min)) /
+      (var(--attr-max) - var(--attr-min)) * 100%
+    );
+  }
+}
+
+.studio-range-slider::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: linear-gradient(
+    var(--slider-direction),
+    var(--slider-fill-color) var(--slider-progress),
+    var(--slider-track-color) var(--slider-progress)
+  );
+}
+
+.studio-range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc(
+    (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+  );
+  border: 0;
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+.studio-range-slider::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-track-color);
+}
+
+.studio-range-slider::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-fill-color);
+}
+
+.studio-range-slider::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border: 0;
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+.studio-range-slider:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.dark .studio-range-slider:focus-visible {
+  outline-color: #38bdf8;
+}
+
+/* Hide browser number spinners inside custom studio pt stepper */
+.studio-pt-input::-webkit-inner-spin-button,
+.studio-pt-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.studio-pt-input {
+  -moz-appearance: textfield;
+}
+
+/* Slim Design Icon Rail & Flyout Popover */
+@keyframes design-rail-flyout-in {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .design-rail-flyout {
+    animation: design-rail-flyout-in 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@media (pointer: coarse) {
+  .design-rail-btn {
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .design-rail-btn[aria-expanded='true'] {
+    background-color: Highlight;
+    color: HighlightText;
+    outline: 1px solid ButtonText;
+  }
+
+  .design-rail-flyout {
+    border: 1px solid ButtonText;
+  }
+}
+
+/* Phase 2: Direct on-canvas block focus/hover outlines and floating action toolbars */
+.canvas-interactive-block {
+  position: relative;
+  border-radius: 4px;
+  outline: 1.5px solid transparent;
+  outline-offset: 4px;
+}
+
+.canvas-interactive-block[data-pinned='true'] {
+  outline-color: rgb(2 132 199 / 0.85);
+  background-color: rgb(240 249 255 / 0.45);
+}
+
+.canvas-interactive-block[data-active-section='true']:not([data-pinned='true']) {
+  outline-color: rgb(2 132 199 / 0.42);
+  background-color: rgb(240 249 255 / 0.24);
+}
+
+.canvas-block-toolbar {
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: bottom right;
+}
+
+.canvas-interactive-block[data-pinned='true'] > .canvas-block-toolbar,
+.canvas-interactive-block:focus-within > .canvas-block-toolbar {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .canvas-interactive-block:hover {
+    outline-color: rgb(14 165 233 / 0.5);
+    background-color: rgb(240 249 255 / 0.3);
+  }
+  .canvas-interactive-block:hover > .canvas-block-toolbar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-interactive-block {
+    transition: outline-color 140ms ease-out, background-color 140ms ease-out;
+  }
+  .canvas-block-toolbar {
+    transition: opacity 140ms ease-out;
+  }
+}
+
+.canvas-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  color: rgb(226 232 240);
+  background-color: transparent;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .canvas-toolbar-btn {
+    min-inline-size: 36px;
+    min-block-size: 36px;
+  }
+}
+
+@media (hover: hover) {
+  .canvas-toolbar-btn:not([aria-disabled='true']):hover {
+    background-color: rgb(51 65 85 / 0.9);
+    color: #ffffff;
+  }
+}
+
+.canvas-toolbar-btn:not([aria-disabled='true']):active {
+  transform: scale(0.96);
+}
+
+.canvas-toolbar-btn:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.canvas-toolbar-btn[aria-pressed='true'] {
+  background-color: rgb(14 165 233 / 0.28);
+  border-color: rgb(56 189 248 / 0.65);
+  color: #e0f2fe;
+}
+
+.canvas-toolbar-btn.canvas-toolbar-swatch[aria-pressed='true'] {
+  background-color: rgb(255 255 255 / 0.16);
+  border-color: #ffffff;
+}
+
+.canvas-toolbar-btn[aria-disabled='true'] {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  .canvas-toolbar-btn[aria-pressed='true'] {
+    border-color: Highlight;
+    color: HighlightText;
+    background-color: Highlight;
+  }
+  .canvas-toolbar-btn:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* Phase 3: Direct drag-to-reorder sections, drop marker, and click-to-edit entry polish */
+.canvas-sections-list {
+  --drop-marker-color: #0284c7;
+  --drop-line-size: 2px;
+  --drop-ring-size: 8px;
+}
+
+.canvas-sections-list[data-drop='true']::before,
+.canvas-sections-list[data-drop='true']::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: 40;
+  top: var(--drop-y, 0px);
+}
+
+.canvas-sections-list[data-drop='true']::before {
+  left: -4px;
+  width: var(--drop-ring-size);
+  height: var(--drop-ring-size);
+  border-radius: 9999px;
+  border: 2px solid var(--drop-marker-color);
+  background-color: #ffffff;
+  transform: translateY(-50%);
+}
+
+.canvas-sections-list[data-drop='true']::after {
+  left: 4px;
+  right: 0;
+  height: var(--drop-line-size);
+  border-radius: 9999px;
+  background-color: var(--drop-marker-color);
+  transform: translateY(-50%);
+}
+
+.canvas-section-drag-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.canvas-interactive-block[data-pinned='true'] > .canvas-section-drag-bar,
+.canvas-interactive-block[data-dragging='true'] > .canvas-section-drag-bar,
+.canvas-interactive-block[data-grabbed='true'] > .canvas-section-drag-bar,
+.canvas-interactive-block:focus-within > .canvas-section-drag-bar {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .canvas-interactive-block:hover > .canvas-section-drag-bar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.canvas-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-inline-size: 26px;
+  min-block-size: 26px;
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(51 65 85 / 0.9);
+  background-color: rgb(15 23 42 / 0.94);
+  color: rgb(226 232 240);
+  box-shadow: 0 4px 12px -2px rgb(15 23 42 / 0.25);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@media (pointer: coarse) {
+  .canvas-drag-handle {
+    min-inline-size: 36px;
+    min-block-size: 36px;
+  }
+}
+
+.canvas-drag-handle:is(:hover, :focus-visible) {
+  background-color: rgb(30 41 59);
+  color: #ffffff;
+  border-color: rgb(56 189 248 / 0.8);
+}
+
+.canvas-drag-handle:focus-visible {
+  outline: none;
+}
+
+.canvas-drag-handle[aria-pressed='true'] {
+  background-color: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+  cursor: grabbing;
+}
+
+.canvas-drag-key-hint {
+  display: none;
+  align-items: center;
+  border-radius: 0.375rem;
+  background-color: rgb(15 23 42 / 0.92);
+  color: rgb(226 232 240);
+  padding: 0.15rem 0.45rem;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px -2px rgb(15 23 42 / 0.22);
+}
+
+.canvas-section-drag-bar:has(.canvas-drag-handle:focus-visible) .canvas-drag-key-hint,
+.canvas-section-drag-bar:has(.canvas-drag-handle[aria-pressed='true']) .canvas-drag-key-hint {
+  display: inline-flex;
+}
+
+.canvas-interactive-block:has(.canvas-drag-handle:focus-visible) {
+  outline: 2px solid #0284c7;
+  outline-offset: 4px;
+  background-color: rgb(240 249 255 / 0.45);
+}
+
+.canvas-interactive-block[data-dragging='true'],
+.canvas-interactive-block[data-grabbed='true'] {
+  position: relative;
+  z-index: 30;
+  scale: 1.01;
+  background-color: #ffffff;
+  outline: 1.5px solid rgb(2 132 199 / 0.9);
+  outline-offset: 4px;
+  box-shadow: 0 12px 28px -6px rgb(15 23 42 / 0.22);
+}
+
+.canvas-interactive-block[data-dragging='true'] {
+  opacity: 0.96;
+  pointer-events: none;
+}
+
+.canvas-interactive-block[data-settling='true'] {
+  position: relative;
+  z-index: 25;
+}
+
+html.canvas-dragging-sections,
+html.canvas-dragging-sections * {
+  cursor: grabbing !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+.canvas-interactive-entry {
+  position: relative;
+  border-radius: 3px;
+}
+
+.canvas-entry-edit-btn {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.canvas-interactive-entry:focus-within > .canvas-entry-edit-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.canvas-heading-rename-btn {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.canvas-interactive-block[data-pinned='true'] .canvas-heading-rename-btn,
+.canvas-interactive-block:focus-within .canvas-heading-rename-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .canvas-interactive-entry:hover {
+    background-color: rgb(14 165 233 / 0.08);
+    box-shadow: 0 0 0 1px rgb(14 165 233 / 0.24);
+  }
+  .canvas-interactive-entry:hover > .canvas-entry-edit-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .canvas-interactive-bullet:hover {
+    background-color: rgb(14 165 233 / 0.12);
+    border-radius: 2px;
+  }
+  .canvas-interactive-block:hover .canvas-heading-rename-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-section-drag-bar,
+  .canvas-entry-edit-btn,
+  .canvas-heading-rename-btn {
+    transition: opacity 140ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-interactive-block[data-dragging='true'],
+  .canvas-interactive-block[data-grabbed='true'] {
+    scale: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .canvas-sections-list {
+    --drop-marker-color: Highlight;
+  }
+  .canvas-interactive-block:has(.canvas-drag-handle:focus-visible),
+  .canvas-interactive-block[data-dragging='true'],
+  .canvas-interactive-block[data-grabbed='true'] {
+    outline-color: Highlight;
+  }
+  .canvas-drag-handle[aria-pressed='true'] {
+    background-color: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+}
+
+/* Phase 4: Calm inline AI & ATS bullet highlight styling on the paper canvas */
+.canvas-ai-bullet-highlight {
+  background-color: rgb(254 243 199 / 0.52);
+  box-shadow: inset 2px 0 0 rgb(217 119 6 / 0.78);
+  padding-inline: 0.35em 0.2em;
+  border-radius: 2px;
+}
+
+@media (forced-colors: active) {
+  .canvas-ai-bullet-highlight {
+    outline: 1px dashed Highlight;
   }
 }
 

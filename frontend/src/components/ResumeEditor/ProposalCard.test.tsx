@@ -4,7 +4,7 @@ import type { ResumeProposal, StructuredResume } from '../../types'
 import ProposalCard from './ProposalCard'
 
 const document: StructuredResume = {
-  schema_version: '1',
+  schema_version: '2',
   contact: { full_name: 'Jane Doe', links: [] },
   summary: null,
   education: [],

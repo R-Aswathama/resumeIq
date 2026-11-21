@@ -387,7 +387,7 @@ export default function ReportView({
   function getBaseDraft(): StructuredResume {
     return (
       activeDraft ?? {
-        schema_version: '1' as const,
+        schema_version: '2' as const,
         contact: {
           full_name: result.candidate_name || 'My Resume',
           email: null,
@@ -401,6 +401,15 @@ export default function ReportView({
         projects: [],
         achievements: [],
         skills: [],
+        custom_sections: [],
+        section_layout: [
+          { section_id: 'summary', section_type: 'summary', title: 'Summary', visible: true },
+          { section_id: 'education', section_type: 'education', title: 'Education', visible: true },
+          { section_id: 'experience', section_type: 'experience', title: 'Experience', visible: true },
+          { section_id: 'projects', section_type: 'projects', title: 'Projects', visible: true },
+          { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
+          { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: true },
+        ],
         section_order: ['summary', 'education', 'experience', 'projects', 'skills', 'achievements'],
       }
     )

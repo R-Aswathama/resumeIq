@@ -7,7 +7,7 @@ import {
 } from './vaultUpgradeApply'
 
 const sampleResume: StructuredResume = {
-  schema_version: '1',
+  schema_version: '2',
   contact: {
     full_name: 'Alex Developer',
     email: 'alex@example.test',

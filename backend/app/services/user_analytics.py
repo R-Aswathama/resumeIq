@@ -98,16 +98,24 @@ class UserActivityTracker:
         *,
         font_family: str | None = None,
         density: str | None = None,
-        margin: str | None = None,
+        margin: str | int | float | None = None,
         heading_style: str | None = None,
         accent_color: str | None = None,
         contact_icons: bool | None = None,
+        header_alignment: str | None = None,
+        font_size: str | int | float | None = None,
     ) -> None:
         """Log the bounded layout/style saved with a resume. Fields are fixed enums only."""
+        extra_suffix = ""
+        extra_args: list[object] = []
+        if header_alignment is not None or font_size is not None:
+            extra_suffix = " header_alignment=%s font_size=%s"
+            extra_args.extend((header_alignment or "-", font_size or "-"))
         logger.info(
             "user_event event=resume_presentation_saved user_id=%s resume_id=%s "
             "template_id=%s customized=%s font_family=%s density=%s margin=%s "
-            "heading_style=%s accent_color=%s contact_icons=%s timestamp=%s",
+            "heading_style=%s accent_color=%s contact_icons=%s"
+            f"{extra_suffix} timestamp=%s",
             user_id,
             resume_id,
             template_id,
@@ -118,6 +126,7 @@ class UserActivityTracker:
             heading_style or "-",
             accent_color or "-",
             "-" if contact_icons is None else contact_icons,
+            *extra_args,
             datetime.now(timezone.utc).isoformat(),
         )
 
@@ -268,10 +277,12 @@ def track_resume_presentation(
     *,
     font_family: str | None = None,
     density: str | None = None,
-    margin: str | None = None,
+    margin: str | int | float | None = None,
     heading_style: str | None = None,
     accent_color: str | None = None,
     contact_icons: bool | None = None,
+    header_alignment: str | None = None,
+    font_size: str | int | float | None = None,
 ) -> None:
     """Track the bounded resume layout/style an owner saved."""
     UserActivityTracker.log_resume_presentation_saved(
@@ -285,6 +296,8 @@ def track_resume_presentation(
         heading_style=heading_style,
         accent_color=accent_color,
         contact_icons=contact_icons,
+        header_alignment=header_alignment,
+        font_size=font_size,
     )
 
 

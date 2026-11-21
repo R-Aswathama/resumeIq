@@ -16,16 +16,10 @@ VERSIONS = {
     "student": "student-v1",
 }
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "flexible-resume.json"
-LEGACY_HASHES = {
-    "professional/default": "30a1e052010b50e43a449a8625700d8e6ea6f6c7e4cb726a574e370d9321bb6c",
-    "professional/style-v1": "78d325b74855a269e3f5e5f8f9ab01d15c4e3354ccb053d41f1c078081e63753",
-    "professional/custom-v1": "97f37646d95efbb0279a5921a0dbcd547b35fb7bde8b80bd53a71e403f670190",
-    "compact/default": "5c9196dea9734228369335fe01763ee00832e4a81314d18586276d551ee29c8e",
-    "compact/style-v1": "f7e12c93b1d177f875fe66e971859fc5af068f4869a7e18faf9fe6c82ac4a4a5",
-    "compact/custom-v1": "3cb09d87e78cc05a881ba7cfb0e325090ae9aebe38d69f064490e9c9be40cd77",
-    "student/default": "63f0b2fb7ddc66c9b69a8befff06c5b96cafa7a9e63621d097df961b38e1954e",
-    "student/style-v1": "1ee4e5fd6778c40ac2c39b5668837b9b81f0e018c4bd64da8ad790c0b5bd6b3d",
-    "student/custom-v1": "cae57cba291b75b555816b9408cca65bc89e61ca0b4ffec42d807be59c5b292d",
+BASELINE_HASHES = {
+    "professional": "30a1e052010b50e43a449a8625700d8e6ea6f6c7e4cb726a574e370d9321bb6c",
+    "compact": "5c9196dea9734228369335fe01763ee00832e4a81314d18586276d551ee29c8e",
+    "student": "63f0b2fb7ddc66c9b69a8befff06c5b96cafa7a9e63621d097df961b38e1954e",
 }
 FIELDS = ("font_family", "density", "margin", "heading_style", "accent_color", "contact_icons")
 OPTIONS = (
@@ -58,20 +52,9 @@ def baseline(template_id):
     )
 
 
-@pytest.mark.parametrize("key,expected", LEGACY_HASHES.items())
-def test_previous_versions_remain_byte_for_byte_unchanged(key, expected):
-    template, revision = key.split("/")
-    styles = {} if revision == "default" else {"style_revision": "style-v1"}
-    if revision == "custom-v1":
-        styles.update(
-            font_family="source-sans", density="spacious", margin="narrow",
-            heading_style="clean", accent_color="navy", contact_icons=False,
-        )
-    output = build_latex(
-        StructuredResume.model_validate_json(FIXTURE.read_text()),
-        VERSIONS[template] if revision == "default" else f"{template}-style-v1",
-        ResumePresentation(template_id=template, style_options=styles),
-    )
+@pytest.mark.parametrize("template,expected", BASELINE_HASHES.items())
+def test_default_layouts_remain_byte_for_byte_unchanged(template, expected):
+    output = baseline(template)
     assert sha256(output.encode()).hexdigest() == expected
 
 
@@ -86,6 +69,8 @@ def test_empty_or_null_overrides_render_the_exact_layout_default(template):
     ("black", "0,0,0"),
     ("navy", "0.122,0.227,0.373"),
     ("teal", "0.059,0.384,0.400"),
+    ("slate", "0.278,0.333,0.412"),
+    ("forest", "0.106,0.349,0.227"),
 ])
 def test_accent_changes_only_color_preserving_font_margins_spacing_and_name(template, accent, rgb):
     face = r"\bfseries" if template == "student" else r"\scshape"
@@ -115,12 +100,27 @@ def test_font_only_replaces_the_font_family(template, font, fragment):
 
 
 @pytest.mark.parametrize("template", VERSIONS)
-@pytest.mark.parametrize("margin,inches", [("narrow", "0.48"), ("standard", "0.65")])
+@pytest.mark.parametrize("margin,inches", [
+    ("narrow", "0.48"),
+    ("standard", "0.65"),
+    (0.4, "0.4"),
+    (0.55, "0.55"),
+    (0.85, "0.85"),
+])
 def test_margins_do_not_change_other_settings(template, margin, inches):
     fragment = rf"\usepackage[letterpaper,margin={inches}in]{{geometry}}"
     assert render(template, margin=margin) == baseline(template).replace(
         r"\begin{document}", fragment + "\n\n" + r"\begin{document}", 1,
     )
+
+
+@pytest.mark.parametrize("invalid_margin", [0.35, 0.9, 0.52, True, False, "0.5in", "wide"])
+def test_custom_margin_rejects_out_of_range_or_invalid_values(invalid_margin):
+    with pytest.raises(ValidationError):
+        ResumePresentation.model_validate({
+            "template_id": "professional",
+            "style_options": {"style_revision": "style-v2", "margin": invalid_margin},
+        })
 
 
 @pytest.mark.parametrize("template", VERSIONS)
@@ -152,6 +152,66 @@ def test_heading_and_icons_remain_independent_of_all_other_settings(template):
     assert r"\faIcon" not in hidden.split(r"\section{", 1)[0]
 
 
+@pytest.mark.parametrize("template", VERSIONS)
+def test_header_alignment_changes_only_header_environment(template):
+    before = baseline(template)
+    assert render(template, header_alignment="center") == before
+    left = render(template, header_alignment="left")
+    assert left.split(r"\begin{document}", 1)[0] == before.split(r"\begin{document}", 1)[0]
+    assert left.split(r"\section{", 1)[1] == before.split(r"\section{", 1)[1]
+    header_block = left.split(r"\begin{document}", 1)[1].split(r"\section{", 1)[0]
+    assert r"\begin{flushleft}" in header_block
+    assert r"\end{flushleft}\resumeHeaderEndSpacing" in header_block
+    assert r"\begin{center}" not in header_block
+
+
+@pytest.mark.parametrize("template", VERSIONS)
+@pytest.mark.parametrize("font_size,expected_pt", [
+    ("small", "10pt"),
+    ("medium", "11pt"),
+    ("large", "12pt"),
+    (10, "10pt"),
+    (11, "11pt"),
+    (12, "12pt"),
+])
+def test_font_size_changes_only_documentclass_point_size(template, font_size, expected_pt):
+    before = baseline(template)
+    after = render(template, font_size=font_size)
+    assert after.startswith(rf"\documentclass[letterpaper,{expected_pt}]{{article}}")
+    assert after.split("\n", 1)[1] == before.split("\n", 1)[1]
+
+
+@pytest.mark.parametrize("template", VERSIONS)
+@pytest.mark.parametrize("font_size,expected_class_pt,expected_norm", [
+    (8.5, "10pt", "{8.5pt}{10.2pt}"),
+    (9.5, "10pt", "{9.5pt}{11.4pt}"),
+    (10.5, "10pt", "{10.5pt}{12.6pt}"),
+    (11.5, "11pt", "{11.5pt}{13.8pt}"),
+    (12.5, "12pt", "{12.5pt}{15pt}"),
+    (13, "12pt", "{13pt}{15.6pt}"),
+])
+def test_custom_numeric_font_size_emits_bounded_fontsize_preamble(template, font_size, expected_class_pt, expected_norm):
+    after = render(template, font_size=font_size)
+    assert after.startswith(rf"\documentclass[letterpaper,{expected_class_pt}]{{article}}")
+    assert rf"\renewcommand\normalsize{{\@setfontsize\normalsize{expected_norm}}}" in after
+    assert r"\AtBeginDocument{\normalsize}" in after
+    assert r"\usepackage{fix-cm}" in after
+
+
+@pytest.mark.parametrize("invalid_size", [8, 8.2, 10.25, 13.5, 14, True, False, "10pt", "14pt"])
+def test_custom_font_size_rejects_out_of_range_or_invalid_values(invalid_size):
+    with pytest.raises(ValidationError):
+        ResumePresentation.model_validate({
+            "template_id": "professional",
+            "style_options": {"style_revision": "style-v2", "font_size": invalid_size},
+        })
+
+
+@pytest.mark.parametrize("template", VERSIONS)
+def test_null_extended_style_overrides_keep_exact_layout_default(template):
+    assert render(template, header_alignment=None, font_size=None) == baseline(template)
+
+
 def test_all_bounded_inheritance_combinations_validate_and_generate():
     document = StructuredResume.model_validate_json(FIXTURE.read_text())
     count = 0
@@ -172,8 +232,6 @@ def test_all_bounded_inheritance_combinations_validate_and_generate():
 
 
 @pytest.mark.parametrize("version,revision,template", [
-    ("compact-style-v1", "style-v2", "compact"),
-    ("compact-style-v2", "style-v1", "compact"),
     ("standard-v2", "style-v2", "professional"),
     ("student-style-v2", "style-v2", "professional"),
 ])
@@ -183,6 +241,15 @@ def test_style_revision_must_match_template_version(version, revision, template)
             "document": StructuredResume.model_validate_json(FIXTURE.read_text()),
             "template_version": version,
             "presentation": {"template_id": template, "style_options": {"style_revision": revision}},
+        })
+
+
+def test_legacy_style_v1_is_rejected():
+    with pytest.raises(ValidationError):
+        RenderRequest.model_validate({
+            "document": StructuredResume.model_validate_json(FIXTURE.read_text()),
+            "template_version": "compact-style-v2",
+            "presentation": {"template_id": "compact", "style_options": {"style_revision": "style-v1"}},
         })
 
 
@@ -210,7 +277,7 @@ def test_pdf_validation_gate_covers_inheritance_and_every_single_override(monkey
     monkeypatch.setattr(validation, "_embedded_font_names", lambda _: set(validation.EXPECTED_FONT_MARKERS.values()))
     validation.main()
 
-    assert len(seen) == 54
+    assert len(seen) == 99
     for template in VERSIONS:
         for field, values in validation.OVERRIDE_OPTIONS.items():
             for value in values:

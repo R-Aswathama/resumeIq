@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from enum import Enum
+import math
 from typing import Annotated, Literal, TypeAlias
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_serializer, model_validator
@@ -18,52 +19,101 @@ CustomSectionId = Annotated[
 ShortText = Annotated[str, Field(min_length=1, max_length=200)]
 BodyText = Annotated[str, Field(min_length=1, max_length=2000)]
 TemplateVersion: TypeAlias = Literal[
-    "standard-v1",
     "standard-v2",
     "compact-v1",
     "student-v1",
-    "professional-style-v1",
-    "compact-style-v1",
-    "student-style-v1",
     "professional-style-v2",
     "compact-style-v2",
     "student-style-v2",
 ]
 TemplateId: TypeAlias = Literal["professional", "compact", "student"]
-StyleRevision: TypeAlias = Literal["style-v1"]
+AccentColor: TypeAlias = Literal["black", "navy", "teal", "slate", "forest"]
+HeaderAlignment: TypeAlias = Literal["center", "left"]
+MarginPreset: TypeAlias = Literal["narrow", "standard"]
+Margin: TypeAlias = MarginPreset | float | int
+MIN_MARGIN_IN = 0.40
+MAX_MARGIN_IN = 0.85
+FontSizePreset: TypeAlias = Literal["small", "medium", "large"]
+FontSize: TypeAlias = FontSizePreset | float | int
+MIN_FONT_SIZE_PT = 8.5
+MAX_FONT_SIZE_PT = 13.0
+
+_STYLE_OVERRIDE_FIELDS = (
+    "font_family",
+    "density",
+    "margin",
+    "heading_style",
+    "accent_color",
+    "contact_icons",
+    "header_alignment",
+    "font_size",
+)
 
 
 class StrictRendererModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class ResumeStyleOptions(StrictRendererModel):
-    style_revision: StyleRevision | None = None
-    font_family: Literal["lato", "source-sans", "libertinus"] = "lato"
-    density: Literal["compact", "balanced", "spacious"] = "balanced"
-    margin: Literal["narrow", "standard"] = "standard"
-    heading_style: Literal["ruled", "clean"] = "ruled"
-    accent_color: Literal["black", "navy", "teal"] = "black"
-    contact_icons: bool = True
-
-    @model_serializer(mode="wrap")
-    def serialize_active_revision(self, handler):
-        data = handler(self)
-        if self.style_revision is None:
-            data.pop("style_revision", None)
-        return data
-
-
 class ResumeStyleOverrides(StrictRendererModel):
     """Omitted or null values inherit from the selected layout."""
 
-    style_revision: Literal["style-v2"]
+    style_revision: Literal["style-v2"] | None = None
     font_family: Literal["lato", "source-sans", "libertinus"] | None = None
     density: Literal["compact", "balanced", "spacious"] | None = None
-    margin: Literal["narrow", "standard"] | None = None
+    margin: Margin | None = None
     heading_style: Literal["ruled", "clean"] | None = None
-    accent_color: Literal["black", "navy", "teal"] | None = None
+    accent_color: AccentColor | None = None
     contact_icons: bool | None = None
+    header_alignment: HeaderAlignment | None = None
+    font_size: FontSize | None = None
+
+    @field_validator("margin", mode="before")
+    @classmethod
+    def validate_margin(cls, value: object) -> Margin | None:
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            raise ValueError("unsupported resume presentation")
+        if isinstance(value, str):
+            if value in ("narrow", "standard"):
+                return value
+            raise ValueError("unsupported resume presentation")
+        if isinstance(value, (int, float)):
+            num = float(value)
+            if not math.isfinite(num) or num < MIN_MARGIN_IN - 1e-9 or num > MAX_MARGIN_IN + 1e-9:
+                raise ValueError("unsupported resume presentation")
+            if abs(num * 20 - round(num * 20)) > 1e-9:
+                raise ValueError("unsupported resume presentation")
+            return round(round(num * 20) / 20, 2)
+        raise ValueError("unsupported resume presentation")
+
+    @field_validator("font_size", mode="before")
+    @classmethod
+    def validate_font_size(cls, value: object) -> FontSize | None:
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            raise ValueError("unsupported resume presentation")
+        if isinstance(value, str):
+            if value in ("small", "medium", "large"):
+                return value
+            raise ValueError("unsupported resume presentation")
+        if isinstance(value, (int, float)):
+            num = float(value)
+            if not math.isfinite(num) or num < MIN_FONT_SIZE_PT or num > MAX_FONT_SIZE_PT:
+                raise ValueError("unsupported resume presentation")
+            if abs(num * 2 - round(num * 2)) > 1e-9:
+                raise ValueError("unsupported resume presentation")
+            snapped = round(num * 2) / 2
+            return int(snapped) if snapped.is_integer() else snapped
+        raise ValueError("unsupported resume presentation")
+
+    @model_validator(mode="after")
+    def validate_revision_for_overrides(self) -> "ResumeStyleOverrides":
+        has_overrides = any(getattr(self, field) is not None for field in _STYLE_OVERRIDE_FIELDS)
+        if has_overrides and self.style_revision is None:
+            raise ValueError("unsupported resume presentation")
+        return self
 
     @model_serializer(mode="wrap")
     def serialize_overrides(self, handler):
@@ -72,7 +122,7 @@ class ResumeStyleOverrides(StrictRendererModel):
 
 class ResumePresentation(StrictRendererModel):
     template_id: TemplateId
-    style_options: ResumeStyleOptions | ResumeStyleOverrides = Field(default_factory=ResumeStyleOptions)
+    style_options: ResumeStyleOverrides = Field(default_factory=ResumeStyleOverrides)
 
 
 class ResumeSection(str, Enum):
@@ -220,8 +270,33 @@ class ResumeSectionLayout(StrictRendererModel):
         return self
 
 
+_DEFAULT_SECTION_TITLES = {
+    ResumeSection.SUMMARY: "Summary",
+    ResumeSection.EDUCATION: "Education",
+    ResumeSection.EXPERIENCE: "Experience",
+    ResumeSection.PROJECTS: "Projects",
+    ResumeSection.ACHIEVEMENTS: "Achievements",
+    ResumeSection.SKILLS: "Skills",
+}
+
+
+def default_section_layout(order: list[ResumeSection] | None = None) -> list[ResumeSectionLayout]:
+    ordered = list(order or [])
+    for section in ResumeSection:
+        if section not in ordered:
+            ordered.append(section)
+    return [
+        ResumeSectionLayout(
+            section_id=section.value,
+            section_type=ResumeSectionType(section.value),
+            title=_DEFAULT_SECTION_TITLES[section],
+        )
+        for section in ordered
+    ]
+
+
 class StructuredResume(StrictRendererModel):
-    schema_version: Literal["1", "2"] = "1"
+    schema_version: Literal["2"] = "2"
     contact: ResumeContact
     summary: Annotated[str, Field(min_length=1, max_length=2000)] | None = None
     education: list[ResumeEducation] = Field(default_factory=list, max_length=10)
@@ -252,14 +327,12 @@ class StructuredResume(StrictRendererModel):
         return value
 
     @model_validator(mode="after")
-    def validate_versioned_layout(self) -> "StructuredResume":
-        if self.schema_version == "1":
-            if self.custom_sections or self.section_layout:
-                raise ValueError("schema version 1 does not support flexible sections")
-            return self
-
+    def validate_layout(self) -> "StructuredResume":
         if not self.section_layout:
-            raise ValueError("schema version 2 requires section_layout")
+            if self.custom_sections:
+                raise ValueError("schema version 2 requires section_layout")
+            self.section_layout = default_section_layout(self.section_order)
+
         layout_ids = [item.section_id for item in self.section_layout]
         if len(layout_ids) != len(set(layout_ids)):
             raise ValueError("section_layout cannot contain duplicate IDs")
@@ -293,21 +366,14 @@ class StructuredResume(StrictRendererModel):
 
 
 class RenderRequest(StrictRendererModel):
-    template_version: TemplateVersion = "standard-v1"
-    presentation: ResumePresentation | None = None
+    template_version: TemplateVersion = "standard-v2"
+    presentation: ResumePresentation = Field(
+        default_factory=lambda: ResumePresentation(template_id="professional")
+    )
     document: StructuredResume
 
     @model_validator(mode="after")
     def validate_supported_presentation(self) -> "RenderRequest":
-        if self.document.schema_version == "2" and self.presentation is None:
-            raise ValueError("flexible resume documents require a presentation")
-        if self.document.schema_version == "1" and self.presentation is not None:
-            raise ValueError("resume presentation requires schema version 2")
-        if self.presentation is None:
-            if self.template_version not in ("standard-v1", "standard-v2"):
-                raise ValueError("unsupported resume presentation")
-            return self
-        default_styles = ResumePresentation(template_id="professional").style_options
         styles = self.presentation.style_options
         if styles.style_revision is None:
             expected_version = {
@@ -315,21 +381,12 @@ class RenderRequest(StrictRendererModel):
                 "compact": "compact-v1",
                 "student": "student-v1",
             }[self.presentation.template_id]
-            supported = styles == default_styles
-        elif styles.style_revision == "style-v1":
-            expected_version = {
-                "professional": "professional-style-v1",
-                "compact": "compact-style-v1",
-                "student": "student-style-v1",
-            }[self.presentation.template_id]
-            supported = True
         else:
             expected_version = {
                 "professional": "professional-style-v2",
                 "compact": "compact-style-v2",
                 "student": "student-style-v2",
             }[self.presentation.template_id]
-            supported = True
-        if not supported or self.template_version != expected_version:
+        if self.template_version != expected_version:
             raise ValueError("unsupported resume presentation")
         return self

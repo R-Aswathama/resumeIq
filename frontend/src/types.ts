@@ -335,28 +335,33 @@ export interface StructuredResumeSectionLayout {
   visible: boolean
 }
 
+export type ResumeMargin = 'narrow' | 'standard' | number
+
 export interface ResumeStyleValues {
   font_family: 'lato' | 'source-sans' | 'libertinus'
   density: 'compact' | 'balanced' | 'spacious'
-  margin: 'narrow' | 'standard'
+  margin: ResumeMargin
   heading_style: 'ruled' | 'clean'
-  accent_color: 'black' | 'navy' | 'teal'
+  accent_color: 'black' | 'navy' | 'teal' | 'slate' | 'forest'
   contact_icons: boolean
 }
 
-export interface LegacyResumeStyleOptions extends ResumeStyleValues {
-  style_revision?: 'style-v1' | null
+export type ResumeFontSize = 'small' | 'medium' | 'large' | number
+
+export interface ResumeExtendedStyleValues extends ResumeStyleValues {
+  header_alignment: 'center' | 'left'
+  font_size: ResumeFontSize
 }
 
 export type ResumeStyleOverrideValues = {
-  [Key in keyof ResumeStyleValues]?: ResumeStyleValues[Key] | null
+  [Key in keyof ResumeExtendedStyleValues]?: ResumeExtendedStyleValues[Key] | null
 }
 
 export type ResumeStyleOverrides = ResumeStyleOverrideValues & {
-  style_revision: 'style-v2'
+  style_revision?: 'style-v2' | null
 }
 
-export type ResumeStyleOptions = LegacyResumeStyleOptions | ResumeStyleOverrides
+export type ResumeStyleOptions = ResumeStyleOverrides
 
 export type ResumeTemplateId = 'professional' | 'compact' | 'student'
 
@@ -366,7 +371,7 @@ export interface ResumePresentation {
 }
 
 export interface StructuredResume {
-  schema_version: '1' | '2'
+  schema_version: '2'
   contact: StructuredResumeContact
   summary?: string | null
   education: StructuredResumeEducation[]

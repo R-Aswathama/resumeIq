@@ -69,7 +69,6 @@ def test_cover_letter_status_requires_the_resume_editor(monkeypatch):
 def test_flexible_builder_status_requires_the_resume_editor(monkeypatch):
     monkeypatch.setattr(settings, "resume_editor_enabled", True)
     monkeypatch.setattr(settings, "resume_renderer_url", "http://localhost:8081")
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
 
     with TestClient(app) as client:
         available = client.get("/api/auth/status")
@@ -80,15 +79,14 @@ def test_flexible_builder_status_requires_the_resume_editor(monkeypatch):
     assert unavailable.json()["flexible_resume_builder_available"] is False
 
 
-def test_template_gallery_status_requires_the_flexible_builder(monkeypatch):
+def test_template_gallery_status_requires_the_resume_editor(monkeypatch):
     monkeypatch.setattr(settings, "resume_editor_enabled", True)
     monkeypatch.setattr(settings, "resume_renderer_url", "http://localhost:8081")
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
 
     with TestClient(app) as client:
         available = client.get("/api/auth/status")
-        monkeypatch.setattr(settings, "flexible_resume_builder_enabled", False)
+        monkeypatch.setattr(settings, "resume_editor_enabled", False)
         unavailable = client.get("/api/auth/status")
 
     assert available.json()["resume_template_gallery_available"] is True
@@ -98,7 +96,6 @@ def test_template_gallery_status_requires_the_flexible_builder(monkeypatch):
 def test_style_panel_status_requires_the_template_gallery(monkeypatch):
     monkeypatch.setattr(settings, "resume_editor_enabled", True)
     monkeypatch.setattr(settings, "resume_renderer_url", "http://localhost:8081")
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
     monkeypatch.setattr(settings, "resume_style_panel_enabled", True)
 

@@ -1,9 +1,14 @@
 import { useState } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { AnalysisResult, StructuredResume } from '../../types'
 import type { BuiltInEditorTab } from './types'
-import ResumeSectionEditor from './ResumeSectionEditor'
+import ResumeSectionEditor, {
+  analyzeBulletLength,
+  analyzeSummaryLength,
+  applyMarkdownWrap,
+  type HighlightTarget,
+} from './ResumeSectionEditor'
 
 function baseDocument(): StructuredResume {
   return {
@@ -311,6 +316,389 @@ describe('ResumeSectionEditor bullet polish', () => {
     const bulletTextarea = screen.getByLabelText('Education details 1')
     expect(bulletTextarea).toHaveAttribute('placeholder', 'Relevant coursework, academic honor, or key thesis milestone...')
     expect(screen.getByText('(Academic achievements, coursework, honors, or thesis milestones)')).toBeInTheDocument()
+  })
+
+  it('collapses and expands entries individually, supports Collapse all / Expand all, and auto-expands on canvas highlight', () => {
+    function MultiEntryHarness() {
+      const [document, setDocument] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        experience: [
+          {
+            id: 'exp-1',
+            organization: 'Acme Cloud',
+            title: 'Staff Engineer',
+            start_date: '2022',
+            end_date: 'Present',
+            bullets: [{ id: 'b-1', text: 'Reduced p95 latency by 42%.' }],
+          },
+          {
+            id: 'exp-2',
+            organization: 'Northstar Labs',
+            title: 'Backend Engineer',
+            start_date: '2020',
+            end_date: '2022',
+            bullets: [{ id: 'b-2', text: 'Built real-time billing pipeline.' }],
+          },
+        ],
+      }))
+      const [highlight, setHighlight] = useState<HighlightTarget | null>(null)
+      return (
+        <>
+          <button type="button" onClick={() => setHighlight({ section: 'experience', bulletId: 'b-2', focusField: true, tone: 'edit', nonce: 1 })}>
+            Jump to Northstar bullet
+          </button>
+          <ResumeSectionEditor
+            activeTab="experience"
+            document={document}
+            onChange={setDocument}
+            highlightTarget={highlight}
+            flexible
+          />
+        </>
+      )
+    }
+
+    render(<MultiEntryHarness />)
+
+    // Summary metadata renders inside each collapsible entry header
+    expect(screen.getByText('Staff Engineer · 2022 - Present · 1 bullet')).toBeInTheDocument()
+    const toggleAll = screen.getByRole('button', { name: 'Collapse all' })
+    expect(toggleAll).toHaveAttribute('aria-expanded', 'true')
+
+    const acmeToggle = () => within(screen.getByRole('heading', { name: /Acme Cloud/ })).getByRole('button')
+    const northstarToggle = () => within(screen.getByRole('heading', { name: /Northstar Labs/ })).getByRole('button')
+
+    // Collapse all entries cleanly
+    fireEvent.click(toggleAll)
+    expect(screen.getByRole('button', { name: 'Expand all' })).toHaveAttribute('aria-expanded', 'false')
+    expect(acmeToggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(northstarToggle()).toHaveAttribute('aria-expanded', 'false')
+    // Collapsed entry body uses className="hidden" so Tailwind display:grid never overrides hidden="until-found"
+    const acmeBodyId = acmeToggle().getAttribute('aria-controls')!
+    expect(document.getElementById(acmeBodyId)).toHaveClass('hidden')
+    expect(document.getElementById(acmeBodyId)).not.toHaveClass('grid')
+
+    // Jumping to a bullet from the interactive canvas auto-expands its owning entry
+    fireEvent.click(screen.getByRole('button', { name: 'Jump to Northstar bullet' }))
+    expect(northstarToggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(acmeToggle()).toHaveAttribute('aria-expanded', 'false')
+
+    // User can still collapse a highlighted entry immediately on click
+    fireEvent.click(northstarToggle())
+    expect(northstarToggle()).toHaveAttribute('aria-expanded', 'false')
+
+    // Expanding all opens every item again
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+    expect(acmeToggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(document.getElementById(acmeBodyId)).toHaveClass('grid')
+    expect(document.getElementById(acmeBodyId)).not.toHaveClass('hidden')
+  })
+
+  it('analyzes bullet line length and shows quiet cues on focus or 3-line overflow', () => {
+    expect(analyzeBulletLength('')).toBeNull()
+    expect(analyzeBulletLength('Too short')).toBeNull()
+    expect(analyzeBulletLength('Cut p95 API latency by 42% using tiered Redis caching.')).toEqual({
+      lines: 0.6,
+      label: '~1 line',
+      tone: 'good',
+    })
+    const twoLine = 'Led migration of 18 core microservices from monolithic deployment to regional Kubernetes clusters, improving availability to 99.98% across three continents.'
+    expect(analyzeBulletLength(twoLine)?.tone).toBe('neutral')
+    const orphanThirdLine = `${twoLine} Saved $180k annually in compute spend.`
+    expect(analyzeBulletLength(orphanThirdLine)?.tone).toBe('warn')
+    expect(analyzeBulletLength(orphanThirdLine)?.label).toContain('trim ~')
+
+    function BulletHintHarness() {
+      const [document, setDocument] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        experience: [
+          {
+            id: 'exp-1',
+            organization: 'Acme Cloud',
+            title: 'Engineer',
+            bullets: [
+              { id: 'b-short', text: 'Cut p95 API latency by 42% using tiered Redis caching.' },
+              { id: 'b-long', text: orphanThirdLine },
+            ],
+          },
+        ],
+      }))
+      return <ResumeSectionEditor activeTab="experience" document={document} onChange={setDocument} />
+    }
+
+    render(<BulletHintHarness />)
+    // Normal bullet stays quiet until focused; overflowing bullet warns proactively
+    expect(screen.queryByTestId('bullet-length-hint-b-short')).not.toBeInTheDocument()
+    expect(screen.getByTestId('bullet-length-hint-b-long')).toHaveTextContent('trim ~')
+
+    fireEvent.focus(screen.getByLabelText('Experience bullets 1'))
+    expect(screen.getByTestId('bullet-length-hint-b-short')).toHaveTextContent('~1 line')
+  })
+
+  it('wraps and toggles bold and italic formatting via toolbar buttons and Cmd/Ctrl+B / Cmd/Ctrl+I shortcuts', () => {
+    expect(applyMarkdownWrap('Reduced latency by 42%', 19, 22, '**')).toEqual({
+      text: 'Reduced latency by **42%**',
+      selectionStart: 21,
+      selectionEnd: 24,
+    })
+    // Toggles off when selection is already wrapped
+    expect(applyMarkdownWrap('Reduced latency by **42%**', 21, 24, '**')).toEqual({
+      text: 'Reduced latency by 42%',
+      selectionStart: 19,
+      selectionEnd: 22,
+    })
+
+    function FormatHarness() {
+      const [document, setDocument] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        experience: [
+          {
+            id: 'exp-1',
+            organization: 'Acme Cloud',
+            title: 'Engineer',
+            bullets: [{ id: 'b-1', text: 'Reduced latency by 42%' }],
+          },
+        ],
+      }))
+      return <ResumeSectionEditor activeTab="experience" document={document} onChange={setDocument} />
+    }
+
+    render(<FormatHarness />)
+
+    const textarea = screen.getByLabelText('Experience bullets 1') as HTMLTextAreaElement
+    fireEvent.focus(textarea)
+    textarea.setSelectionRange(19, 22)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bold Experience bullets' }))
+    expect(textarea).toHaveValue('Reduced latency by **42%**')
+
+    // Ctrl+I wraps current selection in italic
+    textarea.setSelectionRange(0, 7)
+    fireEvent.keyDown(textarea, { key: 'i', ctrlKey: true })
+    expect(textarea).toHaveValue('*Reduced* latency by **42%**')
+  })
+
+  it('renders interactive removable skill chips and formats achievement entries with bold/italic and length hints', () => {
+    function SkillsAndAchievementsHarness() {
+      const [tab, setTab] = useState<BuiltInEditorTab>('skills')
+      const [document, setDocument] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        skills: [{ id: 'skill-1', label: 'Languages', skills: ['Python', 'TypeScript', 'Rust'] }],
+        achievements: [{ id: 'ach-1', text: 'Won first place at the 2026 national cloud systems hackathon.' }],
+      }))
+      return (
+        <>
+          <button type="button" onClick={() => setTab('achievements')}>Switch to achievements</button>
+          <ResumeSectionEditor activeTab={tab} document={document} onChange={setDocument} flexible />
+        </>
+      )
+    }
+
+    render(<SkillsAndAchievementsHarness />)
+
+    // Removable skill chips appear below the Skills input
+    expect(screen.getByTestId('skill-chip-list')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove TypeScript' }))
+    expect(screen.getByLabelText('Skills')).toHaveValue('Python, Rust')
+
+    // Switch to achievements and verify bullet marker, bold toolbar, and length cue
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to achievements' }))
+    const achInput = screen.getByLabelText('Achievement 1') as HTMLTextAreaElement
+    fireEvent.focus(achInput)
+    expect(screen.getByTestId('bullet-length-hint-ach-1')).toHaveTextContent('~1 line')
+
+    achInput.setSelectionRange(4, 15)
+    fireEvent.click(screen.getByRole('button', { name: 'Bold Achievements' }))
+    expect(achInput).toHaveValue('Won **first place** at the 2026 national cloud systems hackathon.')
+  })
+
+  it('collapses and expands single and multi-item entries across Education, Experience, Projects, Skills, and Achievements', () => {
+    function AllSectionsHarness() {
+      const [tab, setTab] = useState<BuiltInEditorTab>('education')
+      const [doc, setDoc] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        education: [{ id: 'edu-1', institution: 'IIIT Lucknow', credential: 'B.Tech CS', details: [] }],
+        experience: [{ id: 'exp-1', organization: 'Acme Corp', title: 'Engineer', bullets: [] }],
+        projects: [{ id: 'proj-1', name: 'ResumeIQ', summary: 'AI resume studio', links: [], technologies: [], bullets: [] }],
+        skills: [{ id: 'skill-1', label: 'Languages', skills: ['Python'] }],
+        achievements: [{ id: 'ach-1', text: 'Hackathon winner' }],
+      }))
+      return (
+        <>
+          <div>
+            {(['education', 'experience', 'projects', 'skills', 'achievements'] as const).map((t) => (
+              <button key={t} type="button" onClick={() => setTab(t)}>
+                Tab {t}
+              </button>
+            ))}
+          </div>
+          <ResumeSectionEditor activeTab={tab} document={doc} onChange={setDoc} flexible />
+        </>
+      )
+    }
+
+    render(<AllSectionsHarness />)
+
+    // 1. Education (single item): header button + Collapse all both hide body
+    const eduToggle = () => within(screen.getByRole('heading', { name: /IIIT Lucknow/ })).getByRole('button')
+    const eduBodyId = eduToggle().getAttribute('aria-controls')!
+    expect(document.getElementById(eduBodyId)).toHaveClass('grid')
+    fireEvent.click(eduToggle())
+    expect(eduToggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(document.getElementById(eduBodyId)).toHaveClass('hidden')
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+    expect(eduToggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(document.getElementById(eduBodyId)).toHaveClass('grid')
+
+    // 2. Experience
+    fireEvent.click(screen.getByRole('button', { name: 'Tab experience' }))
+    const expToggle = () => within(screen.getByRole('heading', { name: /Acme Corp/ })).getByRole('button')
+    const expBodyId = expToggle().getAttribute('aria-controls')!
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
+    expect(expToggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(document.getElementById(expBodyId)).toHaveClass('hidden')
+
+    // 3. Projects
+    fireEvent.click(screen.getByRole('button', { name: 'Tab projects' }))
+    const projToggle = () => within(screen.getByRole('heading', { name: /ResumeIQ/ })).getByRole('button')
+    const projBodyId = projToggle().getAttribute('aria-controls')!
+    fireEvent.click(projToggle())
+    expect(projToggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(document.getElementById(projBodyId)).toHaveClass('hidden')
+
+    // 4. Skills
+    fireEvent.click(screen.getByRole('button', { name: 'Tab skills' }))
+    expect(screen.getByDisplayValue('Languages')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
+    expect(screen.queryByDisplayValue('Languages')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+    expect(screen.getByDisplayValue('Languages')).toBeInTheDocument()
+
+    // 5. Achievements
+    fireEvent.click(screen.getByRole('button', { name: 'Tab achievements' }))
+    expect(screen.getByDisplayValue('Hackathon winner')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
+    expect(screen.queryByDisplayValue('Hackathon winner')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+    expect(screen.getByDisplayValue('Hackathon winner')).toBeInTheDocument()
+  })
+
+  it('adds 1-click contact link presets (LinkedIn, GitHub, Portfolio) and shows live summary word/line length cues', () => {
+    expect(analyzeSummaryLength('')).toBeNull()
+    expect(analyzeSummaryLength('Short summary text')?.tone).toBe('neutral')
+    const idealSummary =
+      'Staff Software Engineer with 7 years of experience building low-latency distributed systems, Kubernetes infrastructure, and real-time analytics pipelines across multi-region cloud environments.'
+    expect(analyzeSummaryLength(idealSummary)?.tone).toBe('good')
+
+    function ContactAndSummaryHarness() {
+      const [tab, setTab] = useState<BuiltInEditorTab>('contact')
+      const [doc, setDoc] = useState<StructuredResume>(baseDocument)
+      return (
+        <>
+          <button type="button" onClick={() => setTab('summary')}>
+            Switch to summary
+          </button>
+          <ResumeSectionEditor activeTab={tab} document={doc} onChange={setDoc} flexible />
+        </>
+      )
+    }
+
+    render(<ContactAndSummaryHarness />)
+
+    // Quick-add LinkedIn link preset populates label and hides the LinkedIn preset button
+    const linkedinBtn = screen.getByRole('button', { name: 'Add LinkedIn link' })
+    fireEvent.click(linkedinBtn)
+    expect(screen.getByDisplayValue('LinkedIn')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add LinkedIn link' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add GitHub link' })).toBeInTheDocument()
+
+    // Switch to Summary tab and verify live word/line counter
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to summary' }))
+    const summaryInput = screen.getByLabelText('Professional summary')
+    fireEvent.change(summaryInput, { target: { value: idealSummary } })
+    expect(screen.getByTestId('summary-length-hint')).toHaveTextContent('Ideal length (2 to 3 lines)')
+  })
+
+  it('supports 1-click Present end-date toggle, Cmd/Ctrl+Enter new bullet insertion, project link and skill category presets, and empty-section starter cards', () => {
+    function UxHarness() {
+      const [tab, setTab] = useState<BuiltInEditorTab>('experience')
+      const [doc, setDoc] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        experience: [],
+        projects: [{ id: 'proj-1', name: 'ResumeIQ', summary: null, links: [], technologies: [], bullets: [] }],
+        skills: [{ id: 'skill-1', label: '', skills: [] }],
+      }))
+      return (
+        <>
+          <button type="button" onClick={() => setTab('projects')}>Go projects</button>
+          <button type="button" onClick={() => setTab('skills')}>Go skills</button>
+          <ResumeSectionEditor activeTab={tab} document={doc} onChange={setDoc} flexible />
+        </>
+      )
+    }
+
+    render(<UxHarness />)
+
+    // 4. Empty-section starter card when Experience has 0 entries
+    expect(screen.getByTestId('empty-section-experience')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Add experience \(first item\)/i }))
+    expect(screen.queryByTestId('empty-section-experience')).not.toBeInTheDocument()
+
+    // 1. 1-click Present button sets and clears End date
+    const presentBtn = screen.getByRole('button', { name: 'Present' })
+    expect(presentBtn).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(presentBtn)
+    expect(presentBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('End date')).toHaveValue('Present')
+    fireEvent.click(presentBtn)
+    expect(screen.getByLabelText('End date')).toHaveValue('')
+
+    // 2. Cmd/Ctrl+Enter inside a bullet inserts a new bullet below it
+    fireEvent.click(screen.getByRole('button', { name: /Add bullet/i }))
+    const firstBullet = screen.getByLabelText('Experience bullets 1')
+    fireEvent.change(firstBullet, { target: { value: 'First accomplishment' } })
+    fireEvent.keyDown(firstBullet, { key: 'Enter', ctrlKey: true })
+    expect(screen.getByLabelText('Experience bullets 2')).toBeInTheDocument()
+
+    // 3a. Project link presets (+ GitHub, + Live Demo)
+    fireEvent.click(screen.getByRole('button', { name: 'Go projects' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add GitHub project link' }))
+    expect(screen.getByDisplayValue('GitHub')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add GitHub project link' })).not.toBeInTheDocument()
+
+    // 3b. Skill category presets when category label is empty
+    fireEvent.click(screen.getByRole('button', { name: 'Go skills' }))
+    expect(screen.getByTestId('skill-category-presets-1')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set skill category to Cloud & DevOps' }))
+    expect(screen.getByLabelText('Skill category')).toHaveValue('Cloud & DevOps')
+    expect(screen.queryByTestId('skill-category-presets-1')).not.toBeInTheDocument()
+  })
+
+  it('constrains project entry cards to grid-cols-1 with min-w-0 so long project titles cannot overflow the card', () => {
+    const doc: StructuredResume = {
+      ...baseDocument(),
+      projects: [
+        {
+          id: 'proj-long',
+          name: 'System Design Simulator: Distributed Systems Architecture Builder & Latency Simulator',
+          summary: null,
+          links: [],
+          technologies: ['TypeScript', 'React 18', 'Zustand'],
+          bullets: [],
+        },
+      ],
+    }
+
+    const { container } = render(
+      <ResumeSectionEditor activeTab="projects" document={doc} onChange={() => {}} flexible />,
+    )
+
+    const card = container.querySelector('[data-entry-id="proj-long"]')
+    expect(card).toHaveClass('grid', 'grid-cols-1', 'min-w-0')
+    const headerRow = card?.firstElementChild
+    expect(headerRow).toHaveClass('flex', 'min-w-0')
+    const body = card?.children[1]
+    expect(body).toHaveClass('grid', 'grid-cols-1', 'min-w-0')
   })
 })
 

@@ -10,7 +10,7 @@ import {
 
 function document(): StructuredResume {
   return {
-    schema_version: '1',
+    schema_version: '2',
     contact: { full_name: ' Jane Doe ', email: ' jane@example.com ', links: [] },
     summary: null,
     education: [],

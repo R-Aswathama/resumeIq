@@ -57,7 +57,7 @@ class _PrivateOutputProvider(LLMProvider):
 
     async def extract_resume_source(self, data: AnalysisInput) -> dict:
         return {
-            "schema_version": "1",
+            "schema_version": "2",
             "contact": {"full_name": "Alex Candidate"},
             "skills": [
                 {

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Pencil, Plus, RefreshCw, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, HelpCircle, LoaderCircle, Lock, Pencil, Plus, RefreshCw, Sparkles, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -27,7 +27,6 @@ import {
   saveManualResume,
   saveResumeDocument,
   updateCareerVault,
-  upgradeResumeToFlexible,
   uploadResumeSource,
 } from '../api/client'
 import { clearFlow, startFlow } from '../api/tracing'
@@ -38,16 +37,23 @@ import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import VaultUpgradeModal from '../components/ResumeEditor/VaultUpgradeModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import CustomSectionEditor from '../components/ResumeEditor/CustomSectionEditor'
-import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
 import AiToolsMenu from '../components/ResumeEditor/AiToolsMenu'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
+import {
+  applyCanvasBulletSuggestion,
+  buildCanvasAiHighlights,
+  type CanvasBulletSuggestion,
+} from '../components/ResumeEditor/canvasAiHighlights'
+import type { CanvasEditTarget, InteractiveCanvasActions } from '../components/ResumeEditor/CanvasFloatingToolbar'
+import { updateResumeStyle } from '../components/ResumeEditor/resumeStyleState'
 import ResumeSectionEditor, { type HighlightTarget } from '../components/ResumeEditor/ResumeSectionEditor'
 import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuidance'
 import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/types'
 import { isSectionComplete, safeLocalFilename } from '../components/ResumeEditor/editorUtils'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import {
+  applyAdditionToResume,
   defaultSectionTitle,
   prepareResumeForPreview,
   prepareResumeForSubmission,
@@ -67,7 +73,6 @@ import type {
   ResumePresentation,
   ResumeProposalDecision,
   ResumeReview,
-  ResumeSection,
   StructuredResume,
 } from '../types'
 
@@ -121,6 +126,26 @@ const CUSTOM_SECTION_GUIDANCE = {
   example: 'Use the section heading field to customize how this category appears in the PDF, or hide the heading if desired.',
 }
 
+const DEFAULT_SPLIT_RATIO = 0.45
+const MIN_SPLIT_RATIO = 0.32
+const MAX_SPLIT_RATIO = 0.68
+const SPLIT_RATIO_STORAGE_KEY = 'resumeEditor_splitRatio'
+
+function clampSplitRatio(ratio: number): number {
+  return Number(Math.min(MAX_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, ratio)).toFixed(3))
+}
+
+function readStoredSplitRatio(): number {
+  try {
+    const raw = localStorage.getItem(SPLIT_RATIO_STORAGE_KEY)
+    if (raw) {
+      const parsed = Number(raw)
+      if (Number.isFinite(parsed)) return clampSplitRatio(parsed)
+    }
+  } catch {}
+  return DEFAULT_SPLIT_RATIO
+}
+
 export default function ResumeEditorPage() {
   const { id } = useParams<{ id: string }>()
   const standalone = useMatch('/resume/:id') !== null
@@ -156,7 +181,18 @@ export default function ResumeEditorPage() {
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit')
   const [focusTarget, setFocusTarget] = useState<'edit' | 'preview' | null>(null)
   const editPanelRef = useRef<HTMLDivElement>(null)
+  const tabNavRef = useRef<HTMLElement>(null)
   const previewPaneRef = useRef<HTMLDivElement>(null)
+  const splitContainerRef = useRef<HTMLDivElement>(null)
+  const splitDragRef = useRef<{ pointerId: number } | null>(null)
+  const sectionTipId = useId()
+  const [sectionTipOpen, setSectionTipOpen] = useState(false)
+  const [splitRatio, setSplitRatio] = useState<number>(readStoredSplitRatio)
+  const [resizingSplit, setResizingSplit] = useState(false)
+
+  useEffect(() => {
+    setSectionTipOpen(false)
+  }, [activeTab])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -167,7 +203,6 @@ export default function ResumeEditorPage() {
   const [saveModalError, setSaveModalError] = useState<string | null>(null)
   const [inlineRenaming, setInlineRenaming] = useState(false)
   const [inlineNameDraft, setInlineNameDraft] = useState('')
-  const [upgradeStatus, setUpgradeStatus] = useState<'idle' | 'upgrading'>('idle')
   const [downloaded, setDownloaded] = useState<'current' | 'earlier' | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -191,6 +226,8 @@ export default function ResumeEditorPage() {
   const [review, setReview] = useState<ResumeReview | null>(null)
   const [reviewLoading, setReviewLoading] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
+  const [dismissedAiKeys, setDismissedAiKeys] = useState<Set<string>>(() => new Set())
+  const [lastAiUndo, setLastAiUndo] = useState<{ previousDraft: StructuredResume; label: string } | null>(null)
   const [coverLetterOpen, setCoverLetterOpen] = useState(false)
   const [coverLetter, setCoverLetter] = useState<CoverLetter | null>(null)
   const [coverLetterLoading, setCoverLetterLoading] = useState(false)
@@ -344,6 +381,8 @@ export default function ResumeEditorPage() {
 
   useEffect(() => {
     setPreviousPresentation(null)
+    setDismissedAiKeys(new Set())
+    setLastAiUndo(null)
     let active = true
     const deactivate = () => {
       active = false
@@ -647,12 +686,9 @@ export default function ResumeEditorPage() {
 
   const currentSignature = draft ? signature(draft, decisions, editor?.presentation) : ''
   const dirty = guestMode ? Boolean(draft) : Boolean(draft && currentSignature !== savedSignature)
-  const flexibleControlsEnabled = Boolean(
-    status?.flexible_resume_builder_available && draft?.schema_version === '2',
-  )
+  const flexibleControlsEnabled = true
   const templateGalleryEnabled = Boolean(
     status?.resume_template_gallery_available
-    && draft?.schema_version === '2'
     && editor?.presentation,
   )
   const stylePanelEnabled = Boolean(
@@ -712,6 +748,17 @@ export default function ResumeEditorPage() {
           : saveStatus === 'saved' ? 'Saved' : 'No unsaved changes'
 
   useEffect(() => {
+    const nav = tabNavRef.current
+    if (!nav || typeof nav.scrollTo !== 'function') return
+    const activeButton = nav.querySelector<HTMLElement>('[aria-current="step"]')
+    if (!activeButton) return
+    const reduced = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const left = activeButton.offsetLeft - (nav.clientWidth - activeButton.offsetWidth) / 2
+    nav.scrollTo({ left: Math.max(0, left), behavior: reduced ? 'auto' : 'smooth' })
+  }, [activeTab, tabs.length])
+
+  useEffect(() => {
     if (!focusTarget) return
     const target = focusTarget === 'edit' ? editPanelRef.current : previewPaneRef.current
     target?.focus({ preventScroll: true })
@@ -739,6 +786,53 @@ export default function ResumeEditorPage() {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [saveModalOpen, saveStatus])
+
+  const globalShortcutRef = useRef<{
+    triggerSave: () => void
+    prevTab: () => void
+    nextTab: () => void
+  }>({
+    triggerSave: () => {},
+    prevTab: () => {},
+    nextTab: () => {},
+  })
+
+  globalShortcutRef.current = {
+    triggerSave: () => {
+      if (!draft || !dirty || saveStatus === 'saving' || saveModalOpen) return
+      handleOpenSaveModal()
+    },
+    prevTab: () => {
+      if (previousTab) selectSection(previousTab.id)
+    },
+    nextTab: () => {
+      if (nextTab) selectSection(nextTab.id)
+    },
+  }
+
+  useEffect(() => {
+    function handleGlobalEditorKeys(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
+        const key = e.key.toLowerCase()
+        if (key === 's') {
+          e.preventDefault()
+          globalShortcutRef.current.triggerSave()
+          return
+        }
+        if (key === '[') {
+          e.preventDefault()
+          globalShortcutRef.current.prevTab()
+          return
+        }
+        if (key === ']') {
+          e.preventDefault()
+          globalShortcutRef.current.nextTab()
+        }
+      }
+    }
+    window.addEventListener('keydown', handleGlobalEditorKeys)
+    return () => window.removeEventListener('keydown', handleGlobalEditorKeys)
+  }, [])
 
   const resumingGuestDraft = guestMode && Boolean(user) && !handoffError && hasPendingEditorHandoff(location.pathname)
   if (authLoading || loading || resumingGuestDraft) {
@@ -919,7 +1013,7 @@ export default function ResumeEditorPage() {
   }
 
   function handleOpenSaveModal() {
-    if (!draft || !dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading') return
+    if (!draft || !dirty || saveStatus === 'saving') return
     const prepared = prepareResumeForSubmission(draft)
     if (!prepared.document) {
       showDraftIssue(prepared.issue)
@@ -1137,12 +1231,13 @@ export default function ResumeEditorPage() {
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
   }
 
-  function changeDraft(next: StructuredResume) {
+  function changeDraft(next: StructuredResume, preserveAiUndo = false) {
     editRevision.current += 1
     setDraft(synchronizeResumeSectionOrder(next))
     setError(null)
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
     setDownloaded(null)
+    if (!preserveAiUndo) setLastAiUndo(null)
   }
 
   function selectSection(section: EditorTab) {
@@ -1188,6 +1283,60 @@ export default function ResumeEditorPage() {
     }
   }
 
+  function updateSplitRatio(next: number) {
+    const clamped = clampSplitRatio(next)
+    setSplitRatio(clamped)
+    try {
+      localStorage.setItem(SPLIT_RATIO_STORAGE_KEY, String(clamped))
+    } catch {}
+  }
+
+  function handleSplitPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    splitDragRef.current = { pointerId: event.pointerId }
+    setResizingSplit(true)
+  }
+
+  function handleSplitPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!splitDragRef.current || splitDragRef.current.pointerId !== event.pointerId) return
+    const container = splitContainerRef.current
+    if (!container) return
+    const rect = container.getBoundingClientRect()
+    if (rect.width <= 0) return
+    const nextRatio = (event.clientX - rect.left) / rect.width
+    updateSplitRatio(nextRatio)
+  }
+
+  function handleSplitPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!splitDragRef.current || splitDragRef.current.pointerId !== event.pointerId) return
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    splitDragRef.current = null
+    setResizingSplit(false)
+  }
+
+  function handleSplitKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      updateSplitRatio(splitRatio - 0.02)
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      updateSplitRatio(splitRatio + 0.02)
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      updateSplitRatio(MIN_SPLIT_RATIO)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      updateSplitRatio(MAX_SPLIT_RATIO)
+    } else if (event.key === 'Enter' || event.key === '0') {
+      event.preventDefault()
+      updateSplitRatio(DEFAULT_SPLIT_RATIO)
+    }
+  }
+
   function reviewPreview() {
     setMobileView('preview')
     setFocusTarget('preview')
@@ -1215,38 +1364,184 @@ export default function ResumeEditorPage() {
     setPreviousPresentation(null)
   }
 
-  async function enableFlexibleEditing() {
-    if (!editor?.resume_id || upgradeStatus === 'upgrading') return
-    if (dirty || saveRequest.current) {
-      setError('Save your changes before enabling flexible editing.')
+  function handleCanvasEditBlock(target: string, details?: Omit<CanvasEditTarget, 'section'>) {
+    if (details?.entryId || details?.bulletId || details?.field) {
+      setActiveTab(target as EditorTab)
+      setMobileView('edit')
+      setFocusTarget(null)
+      setHighlightTarget({
+        section: target,
+        entryId: details.entryId,
+        bulletId: details.bulletId,
+        focusField: true,
+        tone: 'edit',
+        nonce: Date.now(),
+      })
       return
     }
-    setUpgradeStatus('upgrading')
-    setError(null)
-    try {
-      const upgraded = await upgradeResumeToFlexible(editor.resume_id, editor.version)
-      setPreviousPresentation(null)
-      setEditor(upgraded)
-      if (upgraded.document) {
-        setDraft(upgraded.document)
-        setSavedSignature(signature(upgraded.document, upgraded.decisions, upgraded.presentation))
-      }
-      setDecisions(upgraded.decisions)
-      setSaveStatus('saved')
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not enable flexible editing.')
-    } finally {
-      setUpgradeStatus('idle')
-    }
+    selectSection(target as EditorTab)
   }
+
+  function handleCanvasMoveSection(sectionId: string, direction: -1 | 1, neighborSectionId?: string) {
+    if (!draft) return
+    const next = synchronizeResumeSectionOrder(structuredClone(draft))
+    const layout = next.section_layout ?? []
+    const fromIndex = layout.findIndex((item) => item.section_id === sectionId)
+    if (fromIndex < 0) return
+    const [moved] = layout.splice(fromIndex, 1)
+    let insertIndex: number
+    if (neighborSectionId) {
+      const neighborIndex = layout.findIndex((item) => item.section_id === neighborSectionId)
+      insertIndex = neighborIndex >= 0
+        ? direction === -1 ? neighborIndex : neighborIndex + 1
+        : Math.max(0, Math.min(layout.length, fromIndex + direction))
+    } else {
+      insertIndex = Math.max(0, Math.min(layout.length, fromIndex + direction))
+    }
+    layout.splice(insertIndex, 0, moved)
+    next.section_layout = layout
+    changeDraft(next)
+  }
+
+  function handleCanvasReorderSection(sectionId: string, _targetIndex: number, orderedVisibleIds: string[]) {
+    if (!draft) return
+    const next = synchronizeResumeSectionOrder(structuredClone(draft))
+    const layout = next.section_layout ?? []
+    const fromIndex = layout.findIndex((item) => item.section_id === sectionId)
+    const newVisiblePos = orderedVisibleIds.indexOf(sectionId)
+    if (fromIndex < 0 || newVisiblePos < 0) return
+
+    const [moved] = layout.splice(fromIndex, 1)
+    if (newVisiblePos < orderedVisibleIds.length - 1) {
+      const nextVisibleId = orderedVisibleIds[newVisiblePos + 1]
+      const nextIdx = layout.findIndex((item) => item.section_id === nextVisibleId)
+      if (nextIdx >= 0) {
+        layout.splice(nextIdx, 0, moved)
+      } else {
+        layout.push(moved)
+      }
+    } else if (newVisiblePos > 0) {
+      const prevVisibleId = orderedVisibleIds[newVisiblePos - 1]
+      const prevIdx = layout.findIndex((item) => item.section_id === prevVisibleId)
+      if (prevIdx >= 0) {
+        layout.splice(prevIdx + 1, 0, moved)
+      } else {
+        layout.push(moved)
+      }
+    } else {
+      layout.unshift(moved)
+    }
+
+    next.section_layout = layout
+    changeDraft(next)
+  }
+
+  function handleCanvasRenameSection(sectionId: string, title: string) {
+    if (!draft) return
+    const next = synchronizeResumeSectionOrder(structuredClone(draft))
+    const item = next.section_layout?.find((entry) => entry.section_id === sectionId)
+    if (!item) return
+    const trimmed = title.trim()
+    if (item.title === trimmed) return
+    item.title = trimmed
+    changeDraft(next)
+  }
+
+  function handleCanvasToggleSectionVisible(sectionId: string, visible: boolean) {
+    if (!draft) return
+    const next = synchronizeResumeSectionOrder(structuredClone(draft))
+    const item = next.section_layout?.find((entry) => entry.section_id === sectionId)
+    if (!item || item.visible === visible) return
+    item.visible = visible
+    changeDraft(next)
+  }
+
+  function handleCanvasToggleSectionTitle(sectionId: string) {
+    if (!draft) return
+    const next = synchronizeResumeSectionOrder(structuredClone(draft))
+    const item = next.section_layout?.find((entry) => entry.section_id === sectionId)
+    if (!item) return
+    item.title = item.title.trim() ? '' : defaultSectionTitle(item.section_type)
+    changeDraft(next)
+  }
+
+  function handleCanvasApplyBulletSuggestion(suggestion: CanvasBulletSuggestion) {
+    if (!draft) return
+    const previousDraft = structuredClone(draft)
+    const result = applyCanvasBulletSuggestion(draft, suggestion)
+    if (!result.applied) return
+    setLastAiUndo({ previousDraft, label: 'Applied AI bullet rewrite' })
+    changeDraft(result.updated, true)
+  }
+
+  function handleCanvasAddMissingSkill(skill: string) {
+    if (!draft) return
+    const previousDraft = structuredClone(draft)
+    const result = applyAdditionToResume(draft, {
+      section: 'skills',
+      add: skill,
+      reason: 'Suggested skill for target role.',
+    })
+    if (!result.applied) return
+    setLastAiUndo({ previousDraft, label: `Added ${skill} to Skills` })
+    changeDraft(result.updated, true)
+  }
+
+  function handleCanvasDismissAiSuggestion(key: string) {
+    setDismissedAiKeys((current) => {
+      const next = new Set(current)
+      next.add(key)
+      return next
+    })
+  }
+
+  function handleCanvasUndoAiEdit() {
+    if (!lastAiUndo) return
+    const restore = lastAiUndo.previousDraft
+    setLastAiUndo(null)
+    changeDraft(restore)
+  }
+
+  const canvasAiHighlights = draft
+    ? buildCanvasAiHighlights(draft, guidance, review, dismissedAiKeys)
+    : null
+
+  const canvasActions: InteractiveCanvasActions | undefined = draft ? {
+    onEditBlock: handleCanvasEditBlock,
+    onSelectSection: (section) => {
+      setActiveTab((current) => (current === section ? current : (section as EditorTab)))
+    },
+    onMoveSection: handleCanvasMoveSection,
+    onReorderSection: handleCanvasReorderSection,
+    onRenameSection: handleCanvasRenameSection,
+    onToggleSectionVisible: handleCanvasToggleSectionVisible,
+    onToggleSectionTitle: handleCanvasToggleSectionTitle,
+    onUpdateStyle: stylePanelEnabled && editor?.presentation
+      ? (key, value) => {
+          if (!editor.presentation) return
+          changePresentation(updateResumeStyle(editor.presentation, key, value))
+        }
+      : undefined,
+    canEditExtendedStyle: Boolean(stylePanelEnabled && editor?.presentation),
+    onApplyBulletSuggestion: handleCanvasApplyBulletSuggestion,
+    onAddMissingSkill: handleCanvasAddMissingSkill,
+    onDismissAiSuggestion: handleCanvasDismissAiSuggestion,
+    onUndoAiEdit: lastAiUndo ? handleCanvasUndoAiEdit : undefined,
+    aiUndoLabel: lastAiUndo?.label ?? null,
+  } : undefined
 
   return (
     <div className="editor-workspace flex-1 min-h-0 flex flex-col h-full gap-3 sm:gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border-theme pb-2.5 shrink-0">
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <Link to={guestMode || standalone ? '/resume-editor' : `/report/${id}`} className="journey-btn-quiet -ml-2">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            {guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
+      <header className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-border-theme pb-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <Link
+            to={guestMode || standalone ? '/resume-editor' : `/report/${id}`}
+            aria-label={guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
+            title={guestMode || standalone ? 'Back to my resumes' : 'Back to report'}
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 -ml-1.5 text-xs font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Back</span>
           </Link>
           <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
           {inlineRenaming ? (
@@ -1272,7 +1567,7 @@ export default function ResumeEditorPage() {
             </form>
           ) : (
             <div className="flex items-center gap-1.5 min-w-0">
-              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+              <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate max-w-[16rem] sm:max-w-[20rem]">
                 {resumeDisplayName || (draft.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')}
               </h1>
               <button
@@ -1281,7 +1576,7 @@ export default function ResumeEditorPage() {
                   setInlineNameDraft(resumeDisplayName || (draft.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume'))
                   setInlineRenaming(true)
                 }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-surface-hover hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
                 title="Rename resume"
                 aria-label="Rename resume"
               >
@@ -1289,8 +1584,28 @@ export default function ResumeEditorPage() {
               </button>
             </div>
           )}
-          <p role="status" aria-label="Resume save status" aria-live="polite" aria-atomic="true" className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${saveStatus === 'error' ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300' : !dirty && !guestMode ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'}`}>
-            {saveMessage}
+          <p
+            role="status"
+            aria-label="Resume save status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="inline-flex items-center gap-1.5 px-1.5 text-xs font-medium text-content-muted"
+          >
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                saveStatus === 'error'
+                  ? 'bg-rose-500'
+                  : saveStatus === 'saving'
+                    ? 'bg-brand-500 animate-pulse'
+                    : !dirty && !guestMode
+                      ? 'bg-emerald-500'
+                      : 'bg-amber-500'
+              }`}
+            />
+            <span className={saveStatus === 'error' ? 'text-rose-700 dark:text-rose-300' : ''}>
+              {saveMessage}
+            </span>
           </p>
           {guidance && (() => {
             const baseAtsScore = guidance.ats_score ?? guidance.overall_match
@@ -1321,25 +1636,12 @@ export default function ResumeEditorPage() {
           })()}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mr-0.5 hidden xl:inline">Resume tools</span>
-            {templateGalleryEnabled && editor.presentation && (
-              <ResumeDesignPanel
-                presentation={editor.presentation}
-                stylePanelEnabled={stylePanelEnabled}
-                onSelectLayout={changeTemplate}
-                onChange={changePresentation}
-                canUndo={previousPresentation !== null}
-                onUndo={undoDesignChange}
-                disabled={upgradeStatus === 'upgrading'}
-              />
-            )}
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              disabled={upgradeStatus === 'upgrading'}
               onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))}
-              className="journey-btn-quiet no-underline inline-flex items-center gap-1.5 font-medium"
+              className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline inline-flex items-center gap-1.5 font-medium"
             >
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
               <Target className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
@@ -1353,18 +1655,16 @@ export default function ResumeEditorPage() {
               guidanceActive={Boolean(guidance)}
               hasSavedCoverLetter={Boolean(editor.cover_letter)}
               isAuthenticated={Boolean(user)}
-              disabled={upgradeStatus === 'upgrading'}
             />
             {status?.cover_letter_available && editor.cover_letter && (
               <button
                 type="button"
-                disabled={upgradeStatus === 'upgrading'}
                 onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))}
                 title="View your saved cover letter"
-                className="journey-btn-quiet no-underline inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium"
+                className="journey-btn-quiet !min-h-8 !py-1 !px-2 text-xs no-underline inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium"
               >
                 {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Saved cover letter</span>
               </button>
             )}
@@ -1372,25 +1672,25 @@ export default function ResumeEditorPage() {
 
           <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
 
-          <div role="group" aria-label="Save and download" className="flex items-center gap-2">
+          <div role="group" aria-label="Save and download" className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={handleOpenSaveModal}
-              disabled={!dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'}
-              className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm font-medium"
+              disabled={!dirty || saveStatus === 'saving'}
+              className="journey-btn-secondary !min-h-8 !py-1 !px-2.5 text-xs font-medium"
             >
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
             </button>
             <button
               type="button"
               onClick={() => void download()}
-              disabled={downloading || upgradeStatus === 'upgrading'}
+              disabled={downloading}
               aria-busy={downloading}
-              className="journey-btn-primary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm font-semibold shadow-sm shadow-brand-500/20"
+              className="journey-btn-primary !min-h-8 !py-1 !px-3 text-xs font-semibold shadow-sm shadow-brand-500/20"
             >
               {downloading ? (
                 <>
-                  <LoaderCircle className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   Downloading...
                 </>
               ) : (
@@ -1552,27 +1852,6 @@ export default function ResumeEditorPage() {
             Sign in
           </button>
         </div>
-      )}
-
-      {status?.flexible_resume_builder_available && draft.schema_version === '1' && editor.resume_id && (
-        <section className="rounded-xl border border-border-theme bg-surface p-3 sm:p-3.5 shadow-xs sm:flex sm:items-center sm:justify-between sm:gap-4">
-          <div className="min-w-0">
-            <h2 className="text-xs sm:text-sm font-semibold text-content-primary">Flexible resume editing</h2>
-            <p className="mt-0.5 text-xs text-content-secondary">
-              Enable custom sections, section visibility, and richer project and education fields. Your content is preserved and the resume moves to the Classic layout.
-            </p>
-            {dirty && <p id="editor-upgrade-help" className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">Save your changes before enabling flexible editing.</p>}
-          </div>
-          <button
-            type="button"
-            className="journey-btn-secondary !min-h-8 !py-1 !px-3 text-xs shrink-0 mt-2 sm:mt-0"
-            disabled={dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'}
-            aria-describedby={dirty ? 'editor-upgrade-help' : undefined}
-            onClick={() => void enableFlexibleEditing()}
-          >
-            {upgradeStatus === 'upgrading' ? 'Enabling...' : 'Enable flexible editing'}
-          </button>
-        </section>
       )}
 
       {error && <p className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs text-rose-800 dark:text-rose-200" role="alert">{error}</p>}
@@ -1744,20 +2023,146 @@ export default function ResumeEditorPage() {
         ))}
       </div>
 
-      <div data-testid="resume-editor-columns" className="editor-layout flex-1 min-h-0">
+      <div
+        ref={splitContainerRef}
+        data-testid="resume-editor-columns"
+        data-resizing={resizingSplit ? 'true' : undefined}
+        className="editor-layout flex-1 min-h-0"
+        style={{
+          ['--editor-preview-fr' as string]: `${splitRatio}fr`,
+          ['--editor-edit-fr' as string]: `${Number((1 - splitRatio).toFixed(3))}fr`,
+        } as CSSProperties}
+      >
         <div id="resume-preview-pane" ref={previewPaneRef} role="group" aria-label="PDF preview pane" tabIndex={-1} data-testid="resume-preview-pane" data-active={mobileView === 'preview'} className="editor-preview-pane journey-focus-target scroll-mt-24 rounded-2xl">
-          <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
+          <ResumePreview
+            url={previewUrl}
+            status={previewStatus}
+            pageCount={pageCount}
+            warning={previewWarning}
+            error={previewError}
+            onRetry={() => setPreviewNonce((value) => value + 1)}
+            document={draft}
+            presentation={editor.presentation}
+            canvasActions={canvasActions}
+            aiHighlights={canvasAiHighlights}
+            activeSectionId={activeTab}
+            designRail={
+              templateGalleryEnabled && editor.presentation
+                ? {
+                    presentation: editor.presentation,
+                    stylePanelEnabled,
+                    onSelectLayout: changeTemplate,
+                    onChange: changePresentation,
+                    pageCount,
+                    canUndo: previousPresentation !== null,
+                    onUndo: undoDesignChange,
+                  }
+                : undefined
+            }
+          />
         </div>
-        <fieldset id="resume-edit-pane" disabled={upgradeStatus === 'upgrading'} aria-busy={upgradeStatus === 'upgrading'} data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
-          <div className="sticky top-0 z-10 grid gap-2.5 bg-page pb-2 pt-0.5 transition-colors">
-            <div className="flex flex-col gap-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                <span className="font-semibold text-slate-900 dark:text-white">Guided resume setup</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-600 dark:text-slate-400">Step {activeTabIndex + 1} of {tabs.length}</span>
-                  <span className="text-xs font-semibold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60 px-2 py-0.5 rounded-full border border-brand-200/50 dark:border-brand-800/50">
-                    {progressPercent}%
-                  </span>
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize preview and editor panes"
+          aria-valuemin={Math.round(MIN_SPLIT_RATIO * 100)}
+          aria-valuemax={Math.round(MAX_SPLIT_RATIO * 100)}
+          aria-valuenow={Math.round(splitRatio * 100)}
+          tabIndex={0}
+          title="Drag to resize panes · Double-click to reset"
+          data-testid="editor-split-handle"
+          data-dragging={resizingSplit ? 'true' : undefined}
+          onPointerDown={handleSplitPointerDown}
+          onPointerMove={handleSplitPointerMove}
+          onPointerUp={handleSplitPointerUp}
+          onPointerCancel={handleSplitPointerUp}
+          onDoubleClick={() => updateSplitRatio(DEFAULT_SPLIT_RATIO)}
+          onKeyDown={handleSplitKeyDown}
+          className="editor-split-handle group relative items-center justify-center cursor-col-resize select-none touch-none focus-visible:outline-none"
+        >
+          <span
+            aria-hidden="true"
+            className={`h-12 w-1 rounded-full transition-colors ${
+              resizingSplit
+                ? 'bg-brand-600 dark:bg-sky-400'
+                : 'bg-slate-300/90 group-hover:bg-brand-500 group-focus-visible:bg-brand-600 dark:bg-zinc-700 dark:group-hover:bg-sky-400'
+            }`}
+          />
+        </div>
+        <fieldset id="resume-edit-pane" data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
+          <div className="sticky top-0 z-10 min-w-0 bg-page pb-2 pt-0.5 transition-colors">
+            <div className="overflow-hidden rounded-xl border border-border-theme bg-surface shadow-sm">
+              <div className="flex min-h-11 items-center gap-1.5 p-1.5">
+                <nav
+                  ref={tabNavRef}
+                  className="no-scrollbar flex flex-1 min-w-0 flex-nowrap items-center gap-1 overflow-x-auto"
+                  aria-label="Resume sections"
+                >
+                  {tabs.map((tab) => {
+                    const suggestionCount = (tab.id in sectionSuggestionCounts)
+                      ? sectionSuggestionCounts[tab.id as BuiltInEditorTab] ?? 0
+                      : 0
+                    const isComplete = isSectionComplete(draft, tab.id)
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
+                        title={
+                          suggestionCount > 0
+                            ? `${tab.label} · ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}${isComplete ? ' · Completed' : ''}`
+                            : isComplete
+                              ? `${tab.label} · Completed`
+                              : undefined
+                        }
+                        aria-current={activeTab === tab.id ? 'step' : undefined}
+                        onClick={() => selectSection(tab.id)}
+                        className="journey-tab !min-h-8 !px-2.5 !py-1 !text-xs inline-flex shrink-0 items-center gap-1"
+                      >
+                        <span>{tab.label}</span>
+                        {isComplete && (
+                          <span
+                            data-testid={`section-complete-${tab.id}`}
+                            aria-hidden="true"
+                            className="inline-flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0"
+                          >
+                            <Check className="h-3 w-3 stroke-[2.5]" />
+                          </span>
+                        )}
+                        {suggestionCount > 0 && (
+                          <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">{suggestionCount}</span>
+                        )}
+                      </button>
+                    )
+                  })}
+                  {flexibleControlsEnabled && (
+                    <button
+                      type="button"
+                      onClick={addCustomSection}
+                      className="journey-tab !min-h-8 !px-2.5 !py-1 !text-xs inline-flex items-center gap-1 text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium whitespace-nowrap cursor-pointer shrink-0"
+                      title="Add a new custom section"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Add section</span>
+                    </button>
+                  )}
+                </nav>
+                <div className="flex shrink-0 items-center border-l border-border-theme pl-1.5">
+                  <button
+                    type="button"
+                    aria-label="Writing tip"
+                    title="Writing tip"
+                    aria-expanded={sectionTipOpen}
+                    aria-controls={sectionTipId}
+                    onClick={() => setSectionTipOpen((current) => !current)}
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 cursor-pointer ${
+                      sectionTipOpen
+                        ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-sky-500/40 dark:bg-sky-950/50 dark:text-sky-300'
+                        : 'border-border-theme bg-surface-subtle text-content-muted hover:text-content-primary'
+                    }`}
+                  >
+                    <HelpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </button>
                 </div>
               </div>
               <div
@@ -1766,73 +2171,29 @@ export default function ResumeEditorPage() {
                 aria-valuemin={1}
                 aria-valuemax={tabs.length}
                 aria-label="Resume completion progress"
-                className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700/80"
+                className="h-0.5 w-full overflow-hidden bg-slate-200/70 dark:bg-slate-800"
               >
                 <div
-                  className="h-full rounded-full bg-brand-600 dark:bg-brand-500 transition-all duration-300 ease-out"
+                  className="h-full bg-brand-600 dark:bg-sky-400 transition-all duration-300 ease-out motion-reduce:transition-none"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
             </div>
-            <nav className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-border-theme bg-surface p-1 shadow-sm" aria-label="Resume sections">
-              {tabs.map((tab) => {
-                const suggestionCount = (tab.id in sectionSuggestionCounts)
-                  ? sectionSuggestionCounts[tab.id as BuiltInEditorTab] ?? 0
-                  : 0
-                const isComplete = isSectionComplete(draft, tab.id)
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
-                    title={
-                      suggestionCount > 0
-                        ? `${tab.label} · ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}${isComplete ? ' · Completed' : ''}`
-                        : isComplete
-                          ? `${tab.label} · Completed`
-                          : undefined
-                    }
-                    aria-current={activeTab === tab.id ? 'step' : undefined}
-                    onClick={() => selectSection(tab.id)}
-                    className="journey-tab inline-flex items-center gap-1.5"
-                  >
-                    <span>{tab.label}</span>
-                    {isComplete && (
-                      <span
-                        data-testid={`section-complete-${tab.id}`}
-                        aria-hidden="true"
-                        className="inline-flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0"
-                      >
-                        <Check className="h-3 w-3 stroke-[2.5]" />
-                      </span>
-                    )}
-                    {suggestionCount > 0 && (
-                      <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">{suggestionCount}</span>
-                    )}
-                  </button>
-                )
-              })}
-              {flexibleControlsEnabled && (
-                <button
-                  type="button"
-                  onClick={addCustomSection}
-                  className="journey-tab inline-flex items-center gap-1 text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium whitespace-nowrap cursor-pointer shrink-0"
-                  title="Add a new custom section"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Add section</span>
-                </button>
-              )}
-            </nav>
           </div>
-          <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid min-w-0 scroll-mt-24 gap-6">
-            <div className="border-b border-border-theme pb-5">
-              <p className="journey-copy">{activeGuidance.description}</p>
-              <details className="mt-3 text-sm">
-                <summary className="journey-btn-quiet -ml-2 cursor-pointer">What should I include?</summary>
-                <p className="journey-copy mt-2">{activeGuidance.example}</p>
-              </details>
-            </div>
+          <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid grid-cols-1 min-w-0 scroll-mt-24 gap-4">
+            {sectionTipOpen && (
+              <div
+                id={sectionTipId}
+                role="note"
+                aria-label="Section writing tip"
+                className="rounded-xl border border-border-theme bg-surface-subtle/80 p-3.5 text-xs leading-5 text-content-secondary space-y-1.5"
+              >
+                <p>{activeGuidance.description}</p>
+                <p className="text-content-muted">
+                  <strong className="font-semibold text-content-primary">Example:</strong> {activeGuidance.example}
+                </p>
+              </div>
+            )}
             {activeTab === 'sections' ? (
               <FlexibleSectionsEditor
                 document={draft}
@@ -1846,6 +2207,13 @@ export default function ResumeEditorPage() {
                 document={draft}
                 onChange={changeDraft}
                 onDelete={deleteCustomSection}
+                highlightTarget={highlightTarget}
+                onClearHighlight={() => {
+                  setHighlightTarget(null)
+                  try {
+                    sessionStorage.removeItem('resumeEditor_highlightTarget')
+                  } catch {}
+                }}
               />
             ) : (
               <ResumeSectionEditor
@@ -1864,34 +2232,14 @@ export default function ResumeEditorPage() {
                 }}
               />
             )}
-            {activeTab === 'summary' && draft.schema_version === '1' && (
-              <details className="border-t border-slate-200 dark:border-slate-800 pt-5">
-                <summary className="journey-btn-quiet -ml-2 cursor-pointer">Arrange PDF sections</summary>
-                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">Optional. Keep the most relevant evidence near the top of the finished resume.</p>
-                <ol className="mt-3 divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
-                  {(draft.section_order ?? []).map((section, index) => (
-                    <li key={section} className="flex min-h-12 items-center gap-3 py-2">
-                      <span className="w-6 text-sm text-slate-400 dark:text-slate-500">{index + 1}</span>
-                      <span className="min-w-0 flex-1 text-sm font-medium text-slate-800 dark:text-slate-200">{sectionLabel(section)}</span>
-                      <button type="button" aria-label={`Move ${sectionLabel(section)} earlier`} title="Move earlier" className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline" disabled={index === 0} onClick={() => changeDraft(moveSection(draft, section, -1))}>
-                        <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      <button type="button" aria-label={`Move ${sectionLabel(section)} later`} title="Move later" className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline" disabled={index === (draft.section_order ?? []).length - 1} onClick={() => changeDraft(moveSection(draft, section, 1))}>
-                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              </details>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-3">
               {previousTab ? (
                 <button
                   type="button"
-                  className="journey-btn-secondary !min-h-10 !py-2 !px-3.5 inline-flex items-center gap-2 text-xs sm:text-sm font-medium"
+                  className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 inline-flex items-center gap-1.5 text-xs font-medium"
                   onClick={() => selectSection(previousTab.id)}
                 >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Previous: {previousTab.label}</span>
                 </button>
               ) : (
@@ -1899,35 +2247,40 @@ export default function ResumeEditorPage() {
                   type="button"
                   disabled
                   aria-disabled="true"
-                  className="journey-btn-quiet opacity-40 cursor-not-allowed inline-flex items-center gap-2 text-xs sm:text-sm font-medium"
+                  className="journey-btn-quiet !min-h-9 !py-1.5 !px-3 opacity-40 cursor-not-allowed inline-flex items-center gap-1.5 text-xs font-medium"
                 >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Previous</span>
                 </button>
               )}
 
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 hidden sm:flex items-center gap-1.5">
+              <div className="text-[11px] font-medium text-content-muted hidden sm:flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
                 <span>Step {activeTabIndex + 1} of {tabs.length} · {tabs[activeTabIndex]?.label}</span>
+                <span className="font-semibold tabular-nums text-brand-600 dark:text-sky-400">{progressPercent}%</span>
+                <span aria-hidden="true">·</span>
+                <kbd className="rounded border border-border-theme bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-content-secondary">
+                  Cmd/Ctrl + [ or ]
+                </kbd>
               </div>
 
               {nextTab ? (
                 <button
                   type="button"
-                  className="journey-btn-primary !min-h-10 !py-2 !px-4 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold shadow-sm shadow-brand-500/20"
+                  className="journey-btn-primary !min-h-9 !py-1.5 !px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold shadow-sm shadow-brand-500/20"
                   onClick={() => selectSection(nextTab.id)}
                 >
                   <span>Next: {nextTab.label}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               ) : (
                 <button
                   type="button"
-                  className="journey-btn-primary !min-h-10 !py-2 !px-4 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold shadow-sm shadow-brand-500/20"
+                  className="journey-btn-primary !min-h-9 !py-1.5 !px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold shadow-sm shadow-brand-500/20"
                   onClick={reviewPreview}
                 >
                   <span>Review PDF</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -1989,20 +2342,6 @@ function canonicalize(value: unknown): unknown {
     )
   }
   return value
-}
-
-function moveSection(document: StructuredResume, section: ResumeSection, offset: -1 | 1): StructuredResume {
-  const next = structuredClone(document)
-  const index = next.section_order.indexOf(section)
-  const destination = index + offset
-  if (index < 0 || destination < 0 || destination >= next.section_order.length) return document
-  const [moved] = next.section_order.splice(index, 1)
-  next.section_order.splice(destination, 0, moved)
-  return next
-}
-
-function sectionLabel(section: ResumeSection): string {
-  return BASE_TABS.find((tab) => tab.id === section)?.label ?? section
 }
 
 function StatePanel({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {

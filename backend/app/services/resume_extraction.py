@@ -45,8 +45,8 @@ def prepare_extracted_resume_payload(
     if not isinstance(payload, dict):
         raise TypeError("source resume payload must be an object")
     prepared = deepcopy(payload)
-    if prepared.get("schema_version") == 1:
-        prepared["schema_version"] = "1"
+    if prepared.get("schema_version") in (1, "1", 2):
+        prepared["schema_version"] = "2"
 
     contact = prepared.get("contact")
     if not isinstance(contact, dict):

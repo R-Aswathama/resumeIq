@@ -23,9 +23,9 @@ client = TestClient(main.app)
 
 def _sample_payload() -> dict:
     return {
-        "template_version": "standard-v1",
+        "template_version": "standard-v2",
         "document": {
-            "schema_version": "1",
+            "schema_version": "2",
             "contact": {"full_name": "Alex Rivera", "links": []},
             "experience": [],
             "education": [],
@@ -128,7 +128,7 @@ def test_tectonic_compilation_failures_log_correlation_and_request_ids(monkeypat
     try:
         with caplog.at_level(logging.ERROR, logger="resumeiq.renderer.compiler"):
             with pytest.raises(RendererError) as exc_info:
-                compiler.render_pdf(document, template_version="standard-v1")
+                compiler.render_pdf(document, template_version="standard-v2")
         assert exc_info.value.code == "compile_failed"
     finally:
         reset_trace_context(tokens)
@@ -158,7 +158,7 @@ def test_tectonic_async_compilation_failures_log_correlation_and_request_ids(mon
     try:
         with caplog.at_level(logging.ERROR, logger="resumeiq.renderer.compiler"):
             with pytest.raises(RendererError) as exc_info:
-                asyncio.run(compiler.render_pdf_async(document, template_version="standard-v1"))
+                asyncio.run(compiler.render_pdf_async(document, template_version="standard-v2"))
         assert exc_info.value.code == "compile_failed"
     finally:
         reset_trace_context(tokens)

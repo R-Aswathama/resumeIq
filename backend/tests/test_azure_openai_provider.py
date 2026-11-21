@@ -39,7 +39,7 @@ def _input(include_resume_editor: bool) -> AnalysisInput:
 def test_signed_in_analysis_uses_separate_public_and_private_calls():
     private = {
         "resume": {
-            "schema_version": "1",
+            "schema_version": "2",
             "contact": {
                 "full_name": "Synthetic Candidate",
                 "email": None,
@@ -127,7 +127,7 @@ def test_invalid_private_json_does_not_discard_public_report():
 
 def test_source_recovery_uses_one_dedicated_schema_call():
     source = {
-        "schema_version": "1",
+        "schema_version": "2",
         "contact": {
             "full_name": "Synthetic Candidate",
             "email": None,
@@ -179,7 +179,7 @@ def test_non_object_source_recovery_uses_safe_retry():
 
 def test_source_recovery_uses_validation_feedback_on_retry():
     corrected = {
-        "schema_version": "1",
+        "schema_version": "2",
         "contact": {
             "full_name": "Synthetic Candidate",
             "email": None,
