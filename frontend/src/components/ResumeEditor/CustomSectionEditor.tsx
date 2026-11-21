@@ -265,12 +265,12 @@ export function CustomEntries({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="journey-heading">{entryLabel}</h2>
         <div className="flex items-center gap-1.5">
-          {safeEntries.length >= 2 && (
+          {safeEntries.length >= 1 && (
             <button
               type="button"
               aria-expanded={allExpanded}
               onClick={toggleAll}
-              className="inline-flex min-h-9 items-center rounded-lg px-2.5 py-1 text-xs font-medium text-content-muted hover:bg-surface-hover hover:text-content-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+              className="inline-flex min-h-8 items-center rounded-lg px-2.5 py-1 text-xs font-medium text-content-muted hover:bg-surface-hover hover:text-content-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 cursor-pointer"
             >
               {allExpanded ? 'Collapse all' : 'Expand all'}
             </button>

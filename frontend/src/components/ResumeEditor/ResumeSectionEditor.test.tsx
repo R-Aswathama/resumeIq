@@ -506,5 +506,76 @@ describe('ResumeSectionEditor bullet polish', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Bold Achievements' }))
     expect(achInput).toHaveValue('Won **first place** at the 2026 national cloud systems hackathon.')
   })
+
+  it('collapses and expands single and multi-item entries across Education, Experience, Projects, Skills, and Achievements', () => {
+    function AllSectionsHarness() {
+      const [tab, setTab] = useState<BuiltInEditorTab>('education')
+      const [doc, setDoc] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        education: [{ id: 'edu-1', institution: 'IIIT Lucknow', credential: 'B.Tech CS', details: [] }],
+        experience: [{ id: 'exp-1', organization: 'Acme Corp', title: 'Engineer', bullets: [] }],
+        projects: [{ id: 'proj-1', name: 'ResumeIQ', summary: 'AI resume studio', links: [], technologies: [], bullets: [] }],
+        skills: [{ id: 'skill-1', label: 'Languages', skills: ['Python'] }],
+        achievements: [{ id: 'ach-1', text: 'Hackathon winner' }],
+      }))
+      return (
+        <>
+          <div>
+            {(['education', 'experience', 'projects', 'skills', 'achievements'] as const).map((t) => (
+              <button key={t} type="button" onClick={() => setTab(t)}>
+                Tab {t}
+              </button>
+            ))}
+          </div>
+          <ResumeSectionEditor activeTab={tab} document={doc} onChange={setDoc} flexible />
+        </>
+      )
+    }
+
+    render(<AllSectionsHarness />)
+
+    // 1. Education (single item): header button + Collapse all both hide body
+    const eduToggle = () => within(screen.getByRole('heading', { name: /IIIT Lucknow/ })).getByRole('button')
+    const eduBodyId = eduToggle().getAttribute('aria-controls')!
+    expect(document.getElementById(eduBodyId)).toHaveClass('grid')
+    fireEvent.click(eduToggle())
+    expect(eduToggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(document.getElementById(eduBodyId)).toHaveClass('hidden')
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+    expect(eduToggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(document.getElementById(eduBodyId)).toHaveClass('grid')
+
+    // 2. Experience
+    fireEvent.click(screen.getByRole('button', { name: 'Tab experience' }))
+    const expToggle = () => within(screen.getByRole('heading', { name: /Acme Corp/ })).getByRole('button')
+    const expBodyId = expToggle().getAttribute('aria-controls')!
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
+    expect(expToggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(document.getElementById(expBodyId)).toHaveClass('hidden')
+
+    // 3. Projects
+    fireEvent.click(screen.getByRole('button', { name: 'Tab projects' }))
+    const projToggle = () => within(screen.getByRole('heading', { name: /ResumeIQ/ })).getByRole('button')
+    const projBodyId = projToggle().getAttribute('aria-controls')!
+    fireEvent.click(projToggle())
+    expect(projToggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(document.getElementById(projBodyId)).toHaveClass('hidden')
+
+    // 4. Skills
+    fireEvent.click(screen.getByRole('button', { name: 'Tab skills' }))
+    expect(screen.getByDisplayValue('Languages')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
+    expect(screen.queryByDisplayValue('Languages')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+    expect(screen.getByDisplayValue('Languages')).toBeInTheDocument()
+
+    // 5. Achievements
+    fireEvent.click(screen.getByRole('button', { name: 'Tab achievements' }))
+    expect(screen.getByDisplayValue('Hackathon winner')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
+    expect(screen.queryByDisplayValue('Hackathon winner')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+    expect(screen.getByDisplayValue('Hackathon winner')).toBeInTheDocument()
+  })
 })
 

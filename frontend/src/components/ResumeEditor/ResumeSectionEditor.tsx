@@ -841,6 +841,8 @@ export default function ResumeSectionEditor({
 
   if (activeTab === 'achievements') {
     const achievements = document.achievements ?? []
+    const achievementIds = achievements.map((a) => a.id)
+    const allAchievementsExpanded = achievementIds.every((entryId) => isEntryExpanded(entryId))
     return (
       <div className="grid gap-4" data-section="achievements">
         {suggestionPanel}
@@ -854,27 +856,37 @@ export default function ResumeSectionEditor({
         <Entries
           title={sectionTitle('achievements', 'Achievements')}
           addLabel="Add achievement"
+          itemCount={achievements.length}
+          allExpanded={allAchievementsExpanded}
+          onToggleAll={() => toggleAllInList(achievementIds)}
           onAdd={() => {
             const next = copy(document)
             if (!next.achievements) next.achievements = []
-            next.achievements.push({ id: id('achievement'), text: '' })
+            const newId = id('achievement')
+            next.achievements.push({ id: newId, text: '' })
+            expandEntry(newId)
             onChange(next)
           }}
         >
-          <AchievementsList
-            achievements={achievements}
-            flexible={flexible}
-            onChange={(nextAchievements) => {
-              const next = copy(document)
-              next.achievements = nextAchievements
-              onChange(next)
-            }}
-          />
+          {allAchievementsExpanded && (
+            <AchievementsList
+              achievements={achievements}
+              flexible={flexible}
+              onChange={(nextAchievements) => {
+                const next = copy(document)
+                next.achievements = nextAchievements
+                onChange(next)
+              }}
+            />
+          )}
         </Entries>
       </div>
     )
   }
 
+  const skillGroups = document.skills ?? []
+  const skillGroupIds = skillGroups.map((g) => g.id)
+  const allSkillsExpanded = skillGroupIds.every((entryId) => isEntryExpanded(entryId))
   return (
     <div className="grid gap-4" data-section="skills">
       {suggestionPanel}
@@ -885,13 +897,22 @@ export default function ResumeSectionEditor({
           onChange={onChange}
         />
       )}
-      <Entries title={sectionTitle('skills', 'Skills')} addLabel="Add skill group" onAdd={() => {
-        const next = copy(document)
-        if (!next.skills) next.skills = []
-        next.skills.push({ id: id('skill-group'), label: '', skills: [] })
-        onChange(next)
-      }}>
-      {(document.skills ?? []).map((group, index) => (
+      <Entries
+        title={sectionTitle('skills', 'Skills')}
+        addLabel="Add skill group"
+        itemCount={skillGroups.length}
+        allExpanded={allSkillsExpanded}
+        onToggleAll={() => toggleAllInList(skillGroupIds)}
+        onAdd={() => {
+          const next = copy(document)
+          if (!next.skills) next.skills = []
+          const newId = id('skill-group')
+          next.skills.push({ id: newId, label: '', skills: [] })
+          expandEntry(newId)
+          onChange(next)
+        }}
+      >
+      {allSkillsExpanded && skillGroups.map((group, index) => (
         <div key={group.id} data-entry-id={group.id} data-bullet-id={group.id} className="grid min-w-0 gap-2.5 border-b border-border-theme pb-4 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto] items-start transition-colors duration-150 ease-out rounded-lg p-1">
           <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
             const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
@@ -1429,12 +1450,12 @@ function Entries({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="journey-heading">{title}</h2>
         <div className="flex items-center gap-1.5">
-          {itemCount >= 2 && onToggleAll && (
+          {itemCount >= 1 && onToggleAll && (
             <button
               type="button"
               aria-expanded={allExpanded}
               onClick={onToggleAll}
-              className="inline-flex min-h-9 items-center rounded-lg px-2.5 py-1 text-xs font-medium text-content-muted hover:bg-surface-hover hover:text-content-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+              className="inline-flex min-h-8 items-center rounded-lg px-2.5 py-1 text-xs font-medium text-content-muted hover:bg-surface-hover hover:text-content-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 cursor-pointer"
             >
               {allExpanded ? 'Collapse all' : 'Expand all'}
             </button>
