@@ -441,7 +441,9 @@ body {
 }
 
 .resume-paper-sheet {
-  --paper-font-size: 0.78rem;
+  --paper-font-scale: 1;
+  --paper-base-font-size: 0.78rem;
+  --paper-font-size: calc(var(--paper-base-font-size) * var(--paper-font-scale));
   --paper-pad-x: 1.5rem;
   --paper-pad-y: 1.45rem;
   font-size: var(--paper-font-size);
@@ -452,14 +454,6 @@ body {
   overflow-wrap: break-word;
 }
 
-.resume-paper-sheet[data-font-size='small'] {
-  --paper-font-size: 0.72rem;
-}
-
-.resume-paper-sheet[data-font-size='large'] {
-  --paper-font-size: 0.85rem;
-}
-
 .resume-paper-sheet[data-margin='narrow'] {
   --paper-pad-x: 1.1rem;
   --paper-pad-y: 1.05rem;
@@ -467,23 +461,132 @@ body {
 
 @supports (font-size: 1cqi) {
   .resume-paper-sheet {
-    --paper-font-size: clamp(0.6875rem, 1.8cqi, 1.03125rem);
+    --paper-base-font-size: clamp(0.6875rem, 1.8cqi, 1.03125rem);
+    --paper-font-size: calc(var(--paper-base-font-size) * var(--paper-font-scale));
     --paper-pad-x: clamp(1.15rem, 7.6cqi, 2.75rem);
     --paper-pad-y: clamp(1.05rem, 6.8cqi, 2.45rem);
-  }
-
-  .resume-paper-sheet[data-font-size='small'] {
-    --paper-font-size: clamp(0.625rem, 1.63cqi, 0.9375rem);
-  }
-
-  .resume-paper-sheet[data-font-size='large'] {
-    --paper-font-size: clamp(0.75rem, 1.96cqi, 1.125rem);
   }
 
   .resume-paper-sheet[data-margin='narrow'] {
     --paper-pad-x: clamp(0.85rem, 5.6cqi, 2.05rem);
     --paper-pad-y: clamp(0.8rem, 5.1cqi, 1.85rem);
   }
+}
+
+/* Design Studio native range slider (separate WebKit & Firefox pseudo-rules + progress() calc fallback). */
+.studio-range-slider {
+  --slider-track-size: 0.25rem;
+  --slider-thumb-size: 0.9375rem;
+  --slider-track-radius: 999px;
+  --slider-thumb-radius: 50%;
+  --slider-track-color: #cbd5e1;
+  --slider-fill-color: #0f172a;
+  --slider-thumb-color: #0f172a;
+  --slider-direction: to right;
+  --attr-min: 0;
+  --attr-max: 2;
+  --control-value: 1;
+  --slider-progress: calc(
+    progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+  );
+
+  appearance: none;
+  -webkit-appearance: none;
+  inline-size: 100%;
+  block-size: 1.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.studio-range-slider:dir(rtl) {
+  --slider-direction: to left;
+}
+
+.dark .studio-range-slider {
+  --slider-track-color: #3f3f46;
+  --slider-fill-color: #f8fafc;
+  --slider-thumb-color: #f8fafc;
+}
+
+@supports not (opacity: progress(1, 0, 100)) {
+  .studio-range-slider {
+    --slider-progress: calc(
+      (var(--control-value) - var(--attr-min)) /
+      (var(--attr-max) - var(--attr-min)) * 100%
+    );
+  }
+}
+
+.studio-range-slider::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: linear-gradient(
+    var(--slider-direction),
+    var(--slider-fill-color) var(--slider-progress),
+    var(--slider-track-color) var(--slider-progress)
+  );
+}
+
+.studio-range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc(
+    (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+  );
+  border: 0;
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+.studio-range-slider::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-track-color);
+}
+
+.studio-range-slider::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-fill-color);
+}
+
+.studio-range-slider::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border: 0;
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+.studio-range-slider:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.dark .studio-range-slider:focus-visible {
+  outline-color: #38bdf8;
+}
+
+/* Hide browser number spinners inside custom studio pt stepper */
+.studio-pt-input::-webkit-inner-spin-button,
+.studio-pt-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.studio-pt-input {
+  -moz-appearance: textfield;
 }
 
 /* Phase 2: Direct on-canvas block focus/hover outlines and floating action toolbars */

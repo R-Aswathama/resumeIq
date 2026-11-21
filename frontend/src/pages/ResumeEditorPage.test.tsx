@@ -1123,20 +1123,20 @@ describe('ResumeEditorPage', () => {
 
     expect(await screen.findByText('Classic · Default styling')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    expect(await screen.findByText('Using layout defaults. Change any setting to customize.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Layout default font' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByText('Layout defaults')).toBeInTheDocument()
+    expect(screen.getByLabelText('Font family')).toHaveValue('')
     expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Source Sans font' }))
-    expect(screen.getByText('Custom styling is active.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'source-sans' } })
+    expect(screen.getByText('1 custom')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Restore layout defaults' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Relaxed spacing' }))
+    fireEvent.change(screen.getByRole('slider', { name: 'Spacing density' }), { target: { value: '2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Narrow margins' }))
     fireEvent.click(screen.getByRole('button', { name: 'Left-aligned header' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Compact 10pt text size' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Without divider' }))
+    fireEvent.change(screen.getByLabelText('Text size in pt'), { target: { value: '10.5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Section dividers' }))
     fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Hide contact icons' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Contact icons' }))
     fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
 
     const expectedPresentation = {
@@ -1147,7 +1147,7 @@ describe('ResumeEditorPage', () => {
         density: 'spacious',
         margin: 'narrow',
         header_alignment: 'left',
-        font_size: 'small',
+        font_size: 10.5,
         heading_style: 'clean',
         accent_color: 'teal',
         contact_icons: false,
@@ -1214,15 +1214,10 @@ describe('ResumeEditorPage', () => {
     renderPage('/resume/resume-1')
     fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
     expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
-    for (const defaultButton of [
-      'Layout default font',
-      'Layout default spacing',
-      'Layout default margins',
-      'Layout default dividers',
-      'Layout default contact icons',
-    ]) {
-      expect(screen.getByRole('button', { name: defaultButton })).toHaveAttribute('aria-pressed', 'true')
-    }
+    expect(screen.getByLabelText('Font family')).toHaveValue('')
+    expect(screen.queryByRole('button', { name: 'Reset typography to layout default' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reset spacing and margins to layout default' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reset layout details to layout default' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
   })
 
@@ -1268,7 +1263,8 @@ describe('ResumeEditorPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
       fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
 
-      expect(screen.getByRole('button', { name: 'Layout default accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.queryByRole('button', { name: 'Reset accent color to layout default' })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
     })
 
@@ -1298,10 +1294,10 @@ describe('ResumeEditorPage', () => {
       mocks.getManualResume.mockResolvedValue({ ...loaded, presentation: styled, template_version: 'compact-style-v2' })
       await openDesign()
       fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
-      expect(screen.getByRole('button', { name: 'Layout default font' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByLabelText('Font family')).toHaveValue('')
       fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
 
-      expect(screen.getByRole('button', { name: 'Source Sans font' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByLabelText('Font family')).toHaveValue('source-sans')
       expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
     })
@@ -1317,7 +1313,8 @@ describe('ResumeEditorPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
       await act(async () => pending.resolve({ ...loaded, presentation: navy, version: 2 }))
 
-      expect(screen.getByRole('button', { name: 'Layout default accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.queryByRole('button', { name: 'Reset accent color to layout default' })).not.toBeInTheDocument()
       expect(screen.getByRole('status', { name: 'Resume save status' })).toHaveTextContent('Unsaved changes')
       mocks.saveManualResume.mockResolvedValueOnce({ ...loaded, version: 3 })
       fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
@@ -1341,7 +1338,8 @@ describe('ResumeEditorPage', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
 
       expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
-      expect(screen.getByRole('button', { name: 'Layout default accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.queryByRole('button', { name: 'Reset accent color to layout default' })).not.toBeInTheDocument()
     })
 
     it('clears undo history when the active account changes', async () => {
@@ -1380,11 +1378,11 @@ describe('ResumeEditorPage', () => {
 
     expect(await screen.findByText('Classic · 3 custom settings · Other settings use layout defaults')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    expect(screen.getByText('Custom styling is active.')).toBeInTheDocument()
+    expect(screen.getByText('3 custom')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
 
-    expect(screen.getByText('Using layout defaults. Change any setting to customize.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Layout default font' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Layout defaults')).toBeInTheDocument()
+    expect(screen.getByLabelText('Font family')).toHaveValue('')
     expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
     await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
       'resume-1',

@@ -52,21 +52,21 @@ describe('Resume design workflow clarity', () => {
     expect(screen.queryByRole('group', { name: 'Layout preset' })).not.toBeInTheDocument()
   })
 
-  it('surfaces font specimen cards, accents, spacing, margins, dividers, and icons upfront without accordions', () => {
+  it('surfaces compact flat inspector rows upfront without card blocks or nested accordions', () => {
     render(<Harness />)
     expandDesign()
-    expect(screen.getByRole('button', { name: 'Lato font' })).toBeVisible()
+    expect(screen.getByLabelText('Font family')).toBeVisible()
+    expect(screen.getByLabelText('Text size in pt')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Navy accent' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Tight spacing' })).toBeVisible()
+    expect(screen.getByRole('slider', { name: 'Spacing density' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Narrow margins' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'With divider' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Without divider' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Show contact icons' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Hide contact icons' })).toBeVisible()
-    expect(screen.getByRole('group', { name: 'Section dividers' })).toHaveAccessibleDescription('Lines below headings.')
+    expect(screen.getByRole('button', { name: 'Centered header' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Left-aligned header' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Section dividers' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Contact icons' })).toBeVisible()
   })
 
-  it('uses clearer preset names while preserving the three existing template IDs', () => {
+  it('uses clearer preset names while preserving the three existing template IDs and optional samples drawer', () => {
     const select = vi.fn()
     render(<Harness onSelect={select} />)
     expandDesign()
@@ -81,6 +81,11 @@ describe('Resume design workflow clarity', () => {
     fireEvent.click(within(presets).getByRole('button', { name: 'Classic layout preset' }))
     expect(select).toHaveBeenLastCalledWith('professional')
     expect(screen.queryByRole('button', { name: /Bold layout/ })).not.toBeInTheDocument()
+
+    // Expanding Samples shows template preview images and sample PDF links
+    fireEvent.click(screen.getByRole('button', { name: 'Samples' }))
+    expect(screen.getAllByRole('img')).toHaveLength(3)
+    expect(screen.getByRole('link', { name: 'View Classic sample PDF in a new tab' })).toBeVisible()
   })
 
   it('closes without saving or reverting changes and restores focus to the toggle', () => {
@@ -104,22 +109,22 @@ describe('Resume design workflow clarity', () => {
     expect(change).toHaveBeenCalledOnce()
   })
 
-  it('shows active custom styling pills cleanly and allows resetting individual overrides', () => {
+  it('shows active custom styling states cleanly and allows resetting individual rows via modified dot', () => {
     render(<Harness initial={{ ...defaultPresentation, style_options: { style_revision: 'style-v2', margin: 'narrow', contact_icons: false } }} />)
     expandDesign()
     expect(screen.getByRole('button', { name: 'Narrow margins' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Hide contact icons' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'Layout default margins' }))
-    expect(screen.getByRole('button', { name: 'Layout default margins' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Hide contact icons' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Contact icons' })).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(screen.getByRole('button', { name: 'Reset spacing and margins to layout default' }))
+    expect(screen.queryByRole('button', { name: 'Reset spacing and margins to layout default' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Contact icons' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('does not expose style controls when the style rollout is disabled', () => {
     render(<ResumeDesignPanel presentation={defaultPresentation} stylePanelEnabled={false} onChange={vi.fn()} onSelectLayout={vi.fn()} />)
     expandDesign()
     expect(screen.getByRole('group', { name: 'Layout preset' })).toBeVisible()
-    expect(screen.queryByRole('group', { name: 'Font family' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Spacing' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Font family')).not.toBeInTheDocument()
+    expect(screen.queryByRole('slider', { name: 'Spacing density' })).not.toBeInTheDocument()
   })
 
   it('assigns independent disclosure targets when multiple panels are rendered', () => {

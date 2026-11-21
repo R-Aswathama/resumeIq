@@ -155,12 +155,41 @@ def test_header_alignment_changes_only_header_environment(template):
     ("small", "10pt"),
     ("medium", "11pt"),
     ("large", "12pt"),
+    (10, "10pt"),
+    (11, "11pt"),
+    (12, "12pt"),
 ])
 def test_font_size_changes_only_documentclass_point_size(template, font_size, expected_pt):
     before = baseline(template)
     after = render(template, font_size=font_size)
     assert after.startswith(rf"\documentclass[letterpaper,{expected_pt}]{{article}}")
     assert after.split("\n", 1)[1] == before.split("\n", 1)[1]
+
+
+@pytest.mark.parametrize("template", VERSIONS)
+@pytest.mark.parametrize("font_size,expected_class_pt,expected_norm", [
+    (8.5, "10pt", "{8.5pt}{10.2pt}"),
+    (9.5, "10pt", "{9.5pt}{11.4pt}"),
+    (10.5, "10pt", "{10.5pt}{12.6pt}"),
+    (11.5, "11pt", "{11.5pt}{13.8pt}"),
+    (12.5, "12pt", "{12.5pt}{15pt}"),
+    (13, "12pt", "{13pt}{15.6pt}"),
+])
+def test_custom_numeric_font_size_emits_bounded_fontsize_preamble(template, font_size, expected_class_pt, expected_norm):
+    after = render(template, font_size=font_size)
+    assert after.startswith(rf"\documentclass[letterpaper,{expected_class_pt}]{{article}}")
+    assert rf"\renewcommand\normalsize{{\@setfontsize\normalsize{expected_norm}}}" in after
+    assert r"\AtBeginDocument{\normalsize}" in after
+    assert r"\usepackage{fix-cm}" not in after
+
+
+@pytest.mark.parametrize("invalid_size", [8, 8.2, 10.25, 13.5, 14, True, False, "10pt", "14pt"])
+def test_custom_font_size_rejects_out_of_range_or_invalid_values(invalid_size):
+    with pytest.raises(ValidationError):
+        ResumePresentation.model_validate({
+            "template_id": "professional",
+            "style_options": {"style_revision": "style-v2", "font_size": invalid_size},
+        })
 
 
 @pytest.mark.parametrize("template", VERSIONS)
@@ -233,7 +262,7 @@ def test_pdf_validation_gate_covers_inheritance_and_every_single_override(monkey
     monkeypatch.setattr(validation, "_embedded_font_names", lambda _: set(validation.EXPECTED_FONT_MARKERS.values()))
     validation.main()
 
-    assert len(seen) == 75
+    assert len(seen) == 90
     for template in VERSIONS:
         for field, values in validation.OVERRIDE_OPTIONS.items():
             for value in values:

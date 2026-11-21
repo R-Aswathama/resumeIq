@@ -34,7 +34,7 @@ OVERRIDE_OPTIONS = {
     "accent_color": ("black", "navy", "teal", "slate", "forest"),
     "contact_icons": (True, False),
     "header_alignment": ("center", "left"),
-    "font_size": ("small", "medium", "large"),
+    "font_size": ("small", "medium", "large", 8.5, 9.5, 10.5, 12.5, 13),
 }
 
 

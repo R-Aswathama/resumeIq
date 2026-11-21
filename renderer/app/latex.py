@@ -52,11 +52,53 @@ _ACCENT_COLORS = {
     "forest": "0.106,0.349,0.227",
 }
 _FONT_SIZE_PT = {
-    "small": "10pt",
-    "medium": "11pt",
-    "large": "12pt",
+    "small": 10.0,
+    "medium": 11.0,
+    "large": 12.0,
 }
 _DOCUMENTCLASS_SIZE_RE = re.compile(r"\\documentclass\[letterpaper,(?:10|11|12)pt\]\{article\}")
+
+
+def _resolve_font_size_pt(font_size: str | int | float) -> float:
+    if isinstance(font_size, str):
+        return _FONT_SIZE_PT[font_size]
+    return float(font_size)
+
+
+def _documentclass_pt_for_size(pt: float) -> str:
+    if pt <= 10.5:
+        return "10pt"
+    if pt <= 11.5:
+        return "11pt"
+    return "12pt"
+
+
+def _fmt_pt(value: float) -> str:
+    return f"{value:.2f}".rstrip("0").rstrip(".")
+
+
+def _custom_font_size_preamble(pt: float) -> str:
+    if pt in (10.0, 11.0, 12.0):
+        return ""
+    ns, nb = _fmt_pt(pt), _fmt_pt(pt * 1.2)
+    ss, sb = _fmt_pt(pt * 0.909), _fmt_pt(pt * 1.09)
+    fs, fb = _fmt_pt(pt * 0.818), _fmt_pt(pt * 0.98)
+    ls, lb = _fmt_pt(pt * 1.12), _fmt_pt(pt * 1.35)
+    large_s, large_b = _fmt_pt(pt * 1.31), _fmt_pt(pt * 1.58)
+    huge_s, huge_b = _fmt_pt(pt * 1.55), _fmt_pt(pt * 1.85)
+    max_s, max_b = _fmt_pt(pt * 2.15), _fmt_pt(pt * 2.55)
+    return "\n".join((
+        r"\makeatletter",
+        rf"\renewcommand\normalsize{{\@setfontsize\normalsize{{{ns}pt}}{{{nb}pt}}}}",
+        rf"\renewcommand\small{{\@setfontsize\small{{{ss}pt}}{{{sb}pt}}}}",
+        rf"\renewcommand\footnotesize{{\@setfontsize\footnotesize{{{fs}pt}}{{{fb}pt}}}}",
+        rf"\renewcommand\large{{\@setfontsize\large{{{ls}pt}}{{{lb}pt}}}}",
+        rf"\renewcommand\Large{{\@setfontsize\Large{{{large_s}pt}}{{{large_b}pt}}}}",
+        rf"\renewcommand\LARGE{{\@setfontsize\LARGE{{{huge_s}pt}}{{{huge_b}pt}}}}",
+        rf"\renewcommand\Huge{{\@setfontsize\Huge{{{max_s}pt}}{{{max_b}pt}}}}",
+        r"\makeatother",
+        r"\AtBeginDocument{\normalsize}",
+    ))
 _DENSITY_PREAMBLES = {
     "compact": "\n".join(
         (
@@ -164,7 +206,7 @@ def build_latex(
     if presentation is not None and presentation.style_options.style_revision == "style-v2":
         overrides = presentation.style_options
         if overrides.font_size is not None:
-            target_pt = _FONT_SIZE_PT[overrides.font_size]
+            target_pt = _documentclass_pt_for_size(_resolve_font_size_pt(overrides.font_size))
             template = _DOCUMENTCLASS_SIZE_RE.sub(
                 rf"\\documentclass[letterpaper,{target_pt}]{{article}}",
                 template,
@@ -187,6 +229,10 @@ def build_latex(
 
 def _style_overrides_preamble(styles: ResumeStyleOverrides, template_id: str) -> str:
     fragments: list[str] = []
+    if styles.font_size is not None:
+        custom_size = _custom_font_size_preamble(_resolve_font_size_pt(styles.font_size))
+        if custom_size:
+            fragments.append(custom_size)
     if styles.font_family is not None:
         fragments.append(_FONT_PREAMBLES[styles.font_family])
     if styles.margin is not None:

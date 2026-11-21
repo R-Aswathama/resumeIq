@@ -1,17 +1,26 @@
-import { RotateCcw } from 'lucide-react'
-import { useId } from 'react'
+import { AlignCenter, AlignLeft, Minus, Plus, RotateCcw } from 'lucide-react'
+import { useEffect, useId, useState, type CSSProperties } from 'react'
 import type { ResumeExtendedStyleValues, ResumePresentation } from '../../types'
-import { DEFAULT_RESUME_STYLE_OPTIONS, selectedResumeStyle, updateResumeStyle } from './resumeStyleState'
+import {
+  DEFAULT_RESUME_STYLE_OPTIONS,
+  FONT_SIZE_STEP_PT,
+  MAX_FONT_SIZE_PT,
+  MIN_FONT_SIZE_PT,
+  countActiveStyleOverrides,
+  fontSizeToPt,
+  normalizeFontSizeOverride,
+  resolveEffectiveResumeStyle,
+  selectedResumeStyle,
+  updateResumeStyle,
+} from './resumeStyleState'
 
 const FONT_OPTIONS: Array<{
   id: ResumeExtendedStyleValues['font_family']
   label: string
-  hint: string
-  sampleClass: string
 }> = [
-  { id: 'lato', label: 'Lato', hint: 'Clean geometric', sampleClass: 'font-sans tracking-tight' },
-  { id: 'source-sans', label: 'Source Sans', hint: 'Modern sans', sampleClass: 'font-sans' },
-  { id: 'libertinus', label: 'Libertinus', hint: 'Editorial serif', sampleClass: 'font-serif' },
+  { id: 'lato', label: 'Lato · Clean sans' },
+  { id: 'source-sans', label: 'Source Sans · Modern' },
+  { id: 'libertinus', label: 'Libertinus · Editorial serif' },
 ]
 
 const ACCENTS: Array<{
@@ -19,17 +28,39 @@ const ACCENTS: Array<{
   label: string
   swatch: string
 }> = [
-  { id: 'black', label: 'Black', swatch: 'bg-black dark:bg-zinc-950' },
+  { id: 'black', label: 'Black', swatch: 'bg-neutral-950' },
   { id: 'navy', label: 'Navy', swatch: 'bg-[#1f3a5f]' },
   { id: 'teal', label: 'Teal', swatch: 'bg-[#0f6266]' },
   { id: 'slate', label: 'Slate', swatch: 'bg-[#475569]' },
   { id: 'forest', label: 'Forest', swatch: 'bg-[#1b593a]' },
 ]
 
-const ACTIVE_PILL =
-  'border-slate-900 bg-slate-900 text-white shadow-xs dark:border-white dark:bg-white dark:text-zinc-950'
-const INACTIVE_PILL =
-  'border-border-theme bg-surface text-content-secondary hover:border-slate-400 hover:bg-surface-hover hover:text-content-primary dark:hover:border-zinc-500'
+const DENSITY_STEPS: ResumeExtendedStyleValues['density'][] = ['compact', 'balanced', 'spacious']
+const DENSITY_LABELS: Record<ResumeExtendedStyleValues['density'], string> = {
+  compact: 'Tight',
+  balanced: 'Balanced',
+  spacious: 'Open',
+}
+
+const SEG_ACTIVE =
+  'bg-slate-900 text-white shadow-2xs dark:bg-white dark:text-zinc-950'
+const SEG_INACTIVE =
+  'text-content-muted hover:text-content-primary'
+
+function updateMultipleStyles(
+  presentation: ResumePresentation,
+  updates: Partial<{ [K in keyof ResumeExtendedStyleValues]: ResumeExtendedStyleValues[K] | null }>,
+): ResumePresentation {
+  let next = presentation
+  for (const [key, value] of Object.entries(updates)) {
+    next = updateResumeStyle(
+      next,
+      key as keyof ResumeExtendedStyleValues,
+      value as ResumeExtendedStyleValues[keyof ResumeExtendedStyleValues] | null,
+    )
+  }
+  return next
+}
 
 export default function ResumeStylePanel({
   presentation,
@@ -40,10 +71,31 @@ export default function ResumeStylePanel({
   onChange: (presentation: ResumePresentation) => void
   embedded?: boolean
 }) {
-  const customized = presentation.style_options.style_revision === 'style-v2'
-  const dividerHelpId = useId()
-  const fontHeadingId = useId()
-  const accentHeadingId = useId()
+  const customizedCount = countActiveStyleOverrides(presentation)
+  const customized = customizedCount > 0
+  const effective = resolveEffectiveResumeStyle(presentation)
+
+  const fontSelectId = useId()
+  const sizeInputId = useId()
+  const densitySliderId = useId()
+  const accentGroupId = useId()
+  const detailsGroupId = useId()
+
+  const activeFont = selectedResumeStyle(presentation, 'font_family')
+  const activeAccent = selectedResumeStyle(presentation, 'accent_color')
+  const activeDensity = selectedResumeStyle(presentation, 'density')
+  const activeMargin = selectedResumeStyle(presentation, 'margin')
+  const activeHeadingStyle = selectedResumeStyle(presentation, 'heading_style')
+  const activeContactIcons = selectedResumeStyle(presentation, 'contact_icons')
+  const activeHeaderAlignment = selectedResumeStyle(presentation, 'header_alignment')
+  const activeFontSize = selectedResumeStyle(presentation, 'font_size')
+
+  const effectiveSizePt = fontSizeToPt(activeFontSize, presentation.template_id)
+  const [sizeDraft, setSizeDraft] = useState(() => String(effectiveSizePt))
+
+  useEffect(() => {
+    setSizeDraft(String(effectiveSizePt))
+  }, [effectiveSizePt])
 
   function restoreDefaults() {
     onChange({
@@ -59,266 +111,419 @@ export default function ResumeStylePanel({
     onChange(updateResumeStyle(presentation, key, value))
   }
 
-  const activeFont = selectedResumeStyle(presentation, 'font_family')
-  const activeAccent = selectedResumeStyle(presentation, 'accent_color')
-  const activeDensity = selectedResumeStyle(presentation, 'density')
-  const activeMargin = selectedResumeStyle(presentation, 'margin')
-  const activeHeadingStyle = selectedResumeStyle(presentation, 'heading_style')
-  const activeContactIcons = selectedResumeStyle(presentation, 'contact_icons')
-  const activeHeaderAlignment = selectedResumeStyle(presentation, 'header_alignment')
-  const activeFontSize = selectedResumeStyle(presentation, 'font_size')
+  function applyNumericSize(pt: number) {
+    const normalized = normalizeFontSizeOverride(pt)
+    const snappedPt = fontSizeToPt(normalized, presentation.template_id)
+    setSizeDraft(String(snappedPt))
+    updateStyle('font_size', normalized)
+  }
+
+  function handleSizeInputChange(raw: string) {
+    setSizeDraft(raw)
+    const trimmed = raw.trim()
+    if (!trimmed || trimmed.endsWith('.')) return
+    const parsed = Number(trimmed)
+    if (
+      Number.isFinite(parsed)
+      && parsed >= MIN_FONT_SIZE_PT
+      && parsed <= MAX_FONT_SIZE_PT
+      && Math.abs(parsed * 2 - Math.round(parsed * 2)) < 1e-9
+    ) {
+      updateStyle('font_size', normalizeFontSizeOverride(parsed))
+    }
+  }
+
+  function commitSizeDraft() {
+    const trimmed = sizeDraft.trim()
+    if (!trimmed) {
+      updateStyle('font_size', null)
+      setSizeDraft(String(fontSizeToPt(null, presentation.template_id)))
+      return
+    }
+    const parsed = Number(trimmed)
+    if (!Number.isFinite(parsed)) {
+      setSizeDraft(String(effectiveSizePt))
+      return
+    }
+    applyNumericSize(parsed)
+  }
+
+  function stepSize(delta: number) {
+    const base = Number.isFinite(Number(sizeDraft.trim())) && sizeDraft.trim() !== ''
+      ? Number(sizeDraft.trim())
+      : effectiveSizePt
+    applyNumericSize(base + delta)
+  }
+
+  const densityIndex = DENSITY_STEPS.indexOf(effective.density)
+  const activeAccentMeta = ACCENTS.find((item) => item.id === effective.accentColor) ?? ACCENTS[0]
+
+  const typeCustomized = activeFont !== null || activeFontSize !== null
+  const accentCustomized = activeAccent !== null
+  const spaceCustomized = activeDensity !== null || activeMargin !== null
+  const detailsCustomized =
+    activeHeaderAlignment !== null || activeHeadingStyle !== null || activeContactIcons !== null
 
   return (
-    <fieldset className={`min-w-0 ${embedded ? '' : 'border-y border-border-theme py-4'}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-        <div className="min-w-0">
-          <legend className="text-sm font-semibold text-content-primary">Styling</legend>
-          <p className="mt-0.5 text-xs leading-4 text-content-muted">
-            {customized ? 'Custom styling is active.' : 'Using layout defaults. Change any setting to customize.'}{' '}
-            <span className="journey-copy">Only selected overrides change the layout.</span>
-          </p>
+    <fieldset className={`min-w-0 ${embedded ? '' : 'border-y border-border-theme py-3'}`}>
+      {/* Slim header */}
+      <div className="flex items-center justify-between gap-2 pb-1.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <legend className="text-xs font-semibold uppercase tracking-wide text-content-muted">
+            Styling
+          </legend>
+          <span className="text-[11px] text-content-muted">
+            {customized ? `${customizedCount} custom` : 'Layout defaults'}
+          </span>
         </div>
         {customized && (
           <button
             type="button"
             onClick={restoreDefaults}
-            className="journey-btn-secondary !min-h-8 !py-1 !px-2.5 text-xs inline-flex items-center gap-1.5 shrink-0"
+            aria-label="Restore layout defaults"
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-content-muted hover:bg-surface-hover hover:text-content-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Restore layout defaults
+            <RotateCcw className="h-3 w-3 shrink-0" aria-hidden="true" />
+            Reset
           </button>
         )}
       </div>
 
-      <div className="mt-3 grid gap-3">
-        {/* Typography specimen cards */}
-        <div role="group" aria-labelledby={fontHeadingId} className="min-w-0 rounded-xl border border-border-theme bg-surface-subtle/50 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span id={fontHeadingId} className="journey-label !mb-0">Font family</span>
-            <button
-              type="button"
-              aria-label="Layout default font"
-              aria-pressed={activeFont === null}
-              onClick={() => updateStyle('font_family', null)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
-                activeFont === null ? ACTIVE_PILL : INACTIVE_PILL
+      {/* Flat hairline inspector rows — zero nested card blocks */}
+      <div className="divide-y divide-border-theme">
+        {/* Row 1: Typography (Font family + editable numeric pt stepper on ONE row) */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+          <RowLabel
+            label="Type"
+            htmlFor={fontSelectId}
+            customized={typeCustomized}
+            resetAriaLabel="Reset typography to layout default"
+            onReset={() => onChange(updateMultipleStyles(presentation, { font_family: null, font_size: null }))}
+          />
+          <div className="flex flex-1 min-w-0 flex-wrap items-center gap-2">
+            <select
+              id={fontSelectId}
+              aria-label="Font family"
+              value={activeFont ?? ''}
+              onChange={(event) => {
+                const value = event.target.value
+                updateStyle(
+                  'font_family',
+                  value ? (value as ResumeExtendedStyleValues['font_family']) : null,
+                )
+              }}
+              className={`h-8 min-w-[140px] flex-1 rounded-lg border border-border-theme bg-surface-subtle px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                activeFont ? 'text-content-primary' : 'text-content-secondary'
               }`}
             >
-              Layout default
-            </button>
-          </div>
-          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {FONT_OPTIONS.map((font) => {
-              const active = activeFont === font.id
-              return (
-                <button
-                  key={font.id}
-                  type="button"
-                  aria-label={`${font.label} font`}
-                  aria-pressed={active}
-                  onClick={() => updateStyle('font_family', font.id)}
-                  className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-[border-color,background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 active:scale-[0.98] motion-reduce:transition-none ${
-                    active ? ACTIVE_PILL : INACTIVE_PILL
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border text-sm font-bold ${
-                      active
-                        ? 'border-white/20 bg-white/10 dark:border-zinc-900/20 dark:bg-zinc-900/10'
-                        : 'border-border-theme bg-surface-subtle text-content-primary'
-                    } ${font.sampleClass}`}
-                  >
-                    Aa
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold">{font.label}</span>
-                    <span className={`block truncate text-[11px] ${active ? 'opacity-80' : 'text-content-muted'}`}>{font.hint}</span>
-                  </span>
-                </button>
-              )
-            })}
+              <option value="">Layout default</option>
+              {FONT_OPTIONS.map((font) => (
+                <option key={font.id} value={font.id}>
+                  {font.label}
+                </option>
+              ))}
+            </select>
+
+            <div
+              className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border-theme bg-surface-subtle overflow-hidden focus-within:ring-2 focus-within:ring-brand-600"
+              title="Enter any text size from 8.5 to 13 pt (0.5pt steps). Clear to use layout default."
+            >
+              <button
+                type="button"
+                aria-label="Decrease text size"
+                disabled={effectiveSizePt <= MIN_FONT_SIZE_PT}
+                onClick={() => stepSize(-FONT_SIZE_STEP_PT)}
+                className="grid h-full w-7 place-items-center text-content-muted hover:bg-surface-hover hover:text-content-primary disabled:opacity-35 disabled:pointer-events-none transition-colors"
+              >
+                <Minus className="h-3 w-3" aria-hidden="true" />
+              </button>
+              <input
+                id={sizeInputId}
+                type="number"
+                inputMode="decimal"
+                min={MIN_FONT_SIZE_PT}
+                max={MAX_FONT_SIZE_PT}
+                step={FONT_SIZE_STEP_PT}
+                aria-label="Text size in pt"
+                value={sizeDraft}
+                onChange={(event) => handleSizeInputChange(event.target.value)}
+                onBlur={commitSizeDraft}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    commitSizeDraft()
+                  }
+                }}
+                className={`studio-pt-input h-full w-11 bg-transparent text-center text-xs font-semibold tabular-nums focus:outline-none ${
+                  activeFontSize !== null ? 'text-content-primary' : 'text-content-secondary'
+                }`}
+              />
+              <span className="pr-1.5 text-[11px] font-medium text-content-muted select-none">pt</span>
+              <button
+                type="button"
+                aria-label="Increase text size"
+                disabled={effectiveSizePt >= MAX_FONT_SIZE_PT}
+                onClick={() => stepSize(FONT_SIZE_STEP_PT)}
+                className="grid h-full w-7 place-items-center text-content-muted hover:bg-surface-hover hover:text-content-primary disabled:opacity-35 disabled:pointer-events-none transition-colors"
+              >
+                <Plus className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Accent Color */}
-        <div role="group" aria-labelledby={accentHeadingId} className="min-w-0 rounded-xl border border-border-theme bg-surface-subtle/50 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span id={accentHeadingId} className="journey-label !mb-0">Accent color</span>
+        {/* Row 2: Accent Color (Pure circular dots, zero pills) */}
+        <div role="group" aria-labelledby={accentGroupId} className="flex items-center gap-3 py-2.5">
+          <RowLabel
+            id={accentGroupId}
+            label="Accent"
+            customized={accentCustomized}
+            resetAriaLabel="Reset accent color to layout default"
+            onReset={() => updateStyle('accent_color', null)}
+          />
+          <div className="flex flex-1 min-w-0 items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              {ACCENTS.map((accent) => {
+                const isOverride = activeAccent === accent.id
+                const isEffective = effective.accentColor === accent.id
+                return (
+                  <button
+                    key={accent.id}
+                    type="button"
+                    aria-label={`${accent.label} accent`}
+                    aria-pressed={isOverride}
+                    title={accent.label}
+                    onClick={() => updateStyle('accent_color', accent.id)}
+                    className={`relative h-5 w-5 shrink-0 rounded-full border border-slate-400/50 dark:border-zinc-500/70 transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 focus-visible:ring-offset-surface motion-reduce:transition-none ${accent.swatch} ${
+                      isOverride
+                        ? 'ring-2 ring-slate-900 ring-offset-2 ring-offset-surface dark:ring-white'
+                        : isEffective
+                          ? 'ring-1 ring-slate-400 ring-offset-2 ring-offset-surface dark:ring-zinc-400'
+                          : ''
+                    }`}
+                  />
+                )
+              })}
+            </div>
+            <span className="truncate text-xs text-content-muted">
+              {activeAccentMeta.label}
+              {!accentCustomized && <span className="opacity-70"> (default)</span>}
+            </span>
+          </div>
+        </div>
+
+        {/* Row 3: Space & Margins (Native range slider + compact margin switch) */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+          <RowLabel
+            label="Space"
+            htmlFor={densitySliderId}
+            customized={spaceCustomized}
+            resetAriaLabel="Reset spacing and margins to layout default"
+            onReset={() => onChange(updateMultipleStyles(presentation, { density: null, margin: null }))}
+          />
+          <div className="flex flex-1 min-w-0 flex-wrap items-center gap-3">
+            <div className="flex min-w-[130px] flex-1 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => updateStyle('density', 'compact')}
+                className="text-[11px] font-medium text-content-muted hover:text-content-primary transition-colors"
+              >
+                Tight
+              </button>
+              <input
+                id={densitySliderId}
+                type="range"
+                min={0}
+                max={2}
+                step={1}
+                value={densityIndex}
+                aria-label="Spacing density"
+                aria-valuetext={DENSITY_LABELS[effective.density]}
+                onChange={(event) => {
+                  const next = DENSITY_STEPS[Number(event.target.value)] ?? 'balanced'
+                  updateStyle('density', next)
+                }}
+                className="studio-range-slider flex-1"
+                style={{
+                  '--attr-min': 0,
+                  '--attr-max': 2,
+                  '--control-value': densityIndex,
+                } as CSSProperties}
+              />
+              <button
+                type="button"
+                onClick={() => updateStyle('density', 'spacious')}
+                className="text-[11px] font-medium text-content-muted hover:text-content-primary transition-colors"
+              >
+                Open
+              </button>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Margins"
+              className="inline-flex h-7 shrink-0 items-center rounded-lg border border-border-theme bg-surface-subtle p-0.5 text-[11px] font-semibold"
+            >
+              <button
+                type="button"
+                aria-label="Narrow margins"
+                aria-pressed={activeMargin === 'narrow'}
+                title="Narrow margins (0.48 in)"
+                onClick={() => updateStyle('margin', 'narrow')}
+                className={`h-full rounded-md px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                  effective.margin === 'narrow' ? SEG_ACTIVE : SEG_INACTIVE
+                }`}
+              >
+                0.48&quot;
+              </button>
+              <button
+                type="button"
+                aria-label="Standard margins"
+                aria-pressed={activeMargin === 'standard'}
+                title="Standard margins (0.65 in)"
+                onClick={() => updateStyle('margin', 'standard')}
+                className={`h-full rounded-md px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                  effective.margin === 'standard' ? SEG_ACTIVE : SEG_INACTIVE
+                }`}
+              >
+                0.65&quot;
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 4: Details (Header alignment + Section lines + Contact icons on ONE row) */}
+        <div role="group" aria-labelledby={detailsGroupId} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+          <RowLabel
+            id={detailsGroupId}
+            label="Details"
+            customized={detailsCustomized}
+            resetAriaLabel="Reset layout details to layout default"
+            onReset={() =>
+              onChange(
+                updateMultipleStyles(presentation, {
+                  header_alignment: null,
+                  heading_style: null,
+                  contact_icons: null,
+                }),
+              )
+            }
+          />
+          <div className="flex flex-1 min-w-0 flex-wrap items-center gap-2">
+            {/* Header Alignment segmented icon pair */}
+            <div
+              role="group"
+              aria-label="Header alignment"
+              className="inline-flex h-7 items-center rounded-lg border border-border-theme bg-surface-subtle p-0.5"
+            >
+              <button
+                type="button"
+                aria-label="Centered header"
+                aria-pressed={activeHeaderAlignment === 'center'}
+                title="Centered header"
+                onClick={() => updateStyle('header_alignment', 'center')}
+                className={`inline-flex h-full items-center gap-1 rounded-md px-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                  effective.headerAlignment === 'center' ? SEG_ACTIVE : SEG_INACTIVE
+                }`}
+              >
+                <AlignCenter className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Center</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Left-aligned header"
+                aria-pressed={activeHeaderAlignment === 'left'}
+                title="Left-aligned header"
+                onClick={() => updateStyle('header_alignment', 'left')}
+                className={`inline-flex h-full items-center gap-1 rounded-md px-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                  effective.headerAlignment === 'left' ? SEG_ACTIVE : SEG_INACTIVE
+                }`}
+              >
+                <AlignLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Left</span>
+              </button>
+            </div>
+
+            {/* Section dividers toggle */}
             <button
               type="button"
-              aria-label="Layout default accent"
-              aria-pressed={activeAccent === null}
-              onClick={() => updateStyle('accent_color', null)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
-                activeAccent === null ? ACTIVE_PILL : INACTIVE_PILL
+              aria-label="Section dividers"
+              aria-pressed={effective.headingStyle === 'ruled'}
+              title="Toggle horizontal lines below section headings"
+              onClick={() =>
+                updateStyle('heading_style', effective.headingStyle === 'ruled' ? 'clean' : 'ruled')
+              }
+              className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                effective.headingStyle === 'ruled'
+                  ? 'border-border-theme bg-surface-subtle text-content-primary hover:bg-surface-hover'
+                  : 'border-border-theme bg-surface text-content-muted hover:text-content-primary'
               }`}
             >
-              Layout default
+              <span>Lines: {effective.headingStyle === 'ruled' ? 'On' : 'Off'}</span>
+            </button>
+
+            {/* Contact icons toggle */}
+            <button
+              type="button"
+              aria-label="Contact icons"
+              aria-pressed={effective.contactIcons}
+              title="Show or hide small contact icons in the header"
+              onClick={() => updateStyle('contact_icons', !effective.contactIcons)}
+              className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                effective.contactIcons
+                  ? 'border-border-theme bg-surface-subtle text-content-primary hover:bg-surface-hover'
+                  : 'border-border-theme bg-surface text-content-muted hover:text-content-primary'
+              }`}
+            >
+              <span>Icons: {effective.contactIcons ? 'On' : 'Off'}</span>
             </button>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {ACCENTS.map((accent) => {
-              const active = activeAccent === accent.id
-              return (
-                <button
-                  key={accent.id}
-                  type="button"
-                  aria-label={`${accent.label} accent`}
-                  aria-pressed={active}
-                  onClick={() => updateStyle('accent_color', accent.id)}
-                  className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-[border-color,background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 active:scale-[0.98] motion-reduce:transition-none ${
-                    active ? ACTIVE_PILL : INACTIVE_PILL
-                  }`}
-                >
-                  <span className={`h-3.5 w-3.5 shrink-0 rounded-full border border-white/80 shadow-xs ${accent.swatch}`} aria-hidden="true" />
-                  <span>{accent.label}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Spacing & Margins (Promoted to main surface for quick 1-page fit) */}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <SegmentedField
-            label="Spacing"
-            value={activeDensity}
-            defaultAriaLabel="Layout default spacing"
-            options={[
-              { value: 'compact', label: 'Tight', ariaLabel: 'Tight spacing' },
-              { value: 'balanced', label: 'Balanced', ariaLabel: 'Balanced spacing' },
-              { value: 'spacious', label: 'Relaxed', ariaLabel: 'Relaxed spacing' },
-            ]}
-            onChange={(value) => updateStyle('density', value)}
-          />
-          <SegmentedField
-            label="Margins"
-            value={activeMargin}
-            defaultAriaLabel="Layout default margins"
-            options={[
-              { value: 'narrow', label: 'Narrow', ariaLabel: 'Narrow margins' },
-              { value: 'standard', label: 'Standard', ariaLabel: 'Standard margins' },
-            ]}
-            onChange={(value) => updateStyle('margin', value)}
-          />
-        </div>
-
-        {/* Header alignment & Base text size */}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <SegmentedField
-            label="Header alignment"
-            value={activeHeaderAlignment}
-            defaultAriaLabel="Layout default header alignment"
-            options={[
-              { value: 'center', label: 'Centered', ariaLabel: 'Centered header' },
-              { value: 'left', label: 'Left', ariaLabel: 'Left-aligned header' },
-            ]}
-            onChange={(value) => updateStyle('header_alignment', value)}
-          />
-          <SegmentedField
-            label="Text size"
-            value={activeFontSize}
-            defaultAriaLabel="Layout default text size"
-            options={[
-              { value: 'small', label: '10pt', ariaLabel: 'Compact 10pt text size' },
-              { value: 'medium', label: '11pt', ariaLabel: 'Standard 11pt text size' },
-              { value: 'large', label: '12pt', ariaLabel: 'Large 12pt text size' },
-            ]}
-            onChange={(value) => updateStyle('font_size', value)}
-          />
-        </div>
-
-        {/* Dividers & Contact Icons */}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <SegmentedField
-            label="Section dividers"
-            hint="Lines below headings."
-            hintId={dividerHelpId}
-            value={activeHeadingStyle}
-            defaultAriaLabel="Layout default dividers"
-            options={[
-              { value: 'ruled', label: 'With line', ariaLabel: 'With divider' },
-              { value: 'clean', label: 'Clean', ariaLabel: 'Without divider' },
-            ]}
-            onChange={(value) => updateStyle('heading_style', value)}
-          />
-          <SegmentedField
-            label="Contact icons"
-            value={activeContactIcons === null ? null : activeContactIcons ? 'show' : 'hide'}
-            defaultAriaLabel="Layout default contact icons"
-            options={[
-              { value: 'show', label: 'Show', ariaLabel: 'Show contact icons' },
-              { value: 'hide', label: 'Hide', ariaLabel: 'Hide contact icons' },
-            ]}
-            onChange={(value) => updateStyle('contact_icons', value === null ? null : value === 'show')}
-          />
         </div>
       </div>
+
+      {customized && (
+        <p className="mt-1.5 text-[11px] text-content-muted">
+          Click any blue dot beside a label to reset that row to layout defaults.
+        </p>
+      )}
     </fieldset>
   )
 }
 
-function SegmentedField<Value extends string>({
+function RowLabel({
+  id,
   label,
-  value,
-  options,
-  onChange,
-  defaultAriaLabel,
-  hint,
-  hintId,
+  htmlFor,
+  customized,
+  resetAriaLabel,
+  onReset,
 }: {
+  id?: string
   label: string
-  value: Value | null
-  options: Array<{ value: Value; label: string; ariaLabel: string }>
-  onChange: (value: Value | null) => void
-  defaultAriaLabel: string
-  hint?: string
-  hintId?: string
+  htmlFor?: string
+  customized: boolean
+  resetAriaLabel: string
+  onReset: () => void
 }) {
-  const headingId = useId()
   return (
-    <div
-      role="group"
-      aria-labelledby={headingId}
-      className="min-w-0 rounded-xl border border-border-theme bg-surface-subtle/50 p-3"
-      aria-describedby={hint && hintId ? hintId : undefined}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <span id={headingId} className="journey-label !mb-0">{label}</span>
+    <div className="flex w-16 shrink-0 items-center gap-1.5">
+      {htmlFor ? (
+        <label id={id} htmlFor={htmlFor} className="text-xs font-medium text-content-muted">
+          {label}
+        </label>
+      ) : (
+        <span id={id} className="text-xs font-medium text-content-muted">
+          {label}
+        </span>
+      )}
+      {customized && (
         <button
           type="button"
-          aria-label={defaultAriaLabel}
-          aria-pressed={value === null}
-          onClick={() => onChange(null)}
-          className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
-            value === null ? ACTIVE_PILL : INACTIVE_PILL
-          }`}
-        >
-          Default
-        </button>
-      </div>
-      <div className={`mt-2 grid gap-1.5 ${options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-        {options.map((option) => {
-          const active = value === option.value
-          return (
-            <button
-              key={option.value}
-              type="button"
-              aria-label={option.ariaLabel}
-              aria-pressed={active}
-              onClick={() => onChange(option.value)}
-              className={`min-h-9 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-[border-color,background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 active:scale-[0.98] motion-reduce:transition-none ${
-                active ? ACTIVE_PILL : INACTIVE_PILL
-              }`}
-            >
-              {option.label}
-            </button>
-          )
-        })}
-      </div>
-      {hint && hintId && (
-        <span id={hintId} className="mt-1.5 block text-[11px] text-content-muted">{hint}</span>
+          aria-label={resetAriaLabel}
+          title={resetAriaLabel}
+          onClick={onReset}
+          className="h-2 w-2 shrink-0 rounded-full bg-brand-600 transition-transform hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-1 dark:bg-sky-400"
+        />
       )}
     </div>
   )

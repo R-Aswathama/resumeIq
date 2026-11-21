@@ -1868,7 +1868,8 @@ export default function InteractiveResumeCanvas({
         data-testid="interactive-resume-canvas"
         data-template-id={style.templateId}
         data-font-family={style.fontFamily}
-        data-font-size={style.fontSize}
+        data-font-size={String(style.fontSize)}
+        data-font-size-pt={String(style.fontSizePt)}
         data-density={style.density}
         data-margin={style.margin}
         data-heading-style={style.headingStyle}
@@ -1880,7 +1881,10 @@ export default function InteractiveResumeCanvas({
           if (pinnedBlock) setPinnedBlock(null)
         }}
         className="resume-paper-sheet w-full rounded-[2px] border border-slate-300/90 dark:border-slate-700 bg-white text-slate-950 shadow-sm transition-[padding,font-size] duration-150 motion-reduce:transition-none"
-        style={{ fontFamily: FONT_STACKS[style.fontFamily] }}
+        style={{
+          fontFamily: FONT_STACKS[style.fontFamily],
+          ['--paper-font-scale' as string]: String(Number((style.fontSizePt / 11).toFixed(4))),
+        }}
       >
         {!hasAnyContent ? (
           <div className="grid min-h-[20rem] place-items-center text-center text-slate-500">

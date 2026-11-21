@@ -103,7 +103,7 @@ class UserActivityTracker:
         accent_color: str | None = None,
         contact_icons: bool | None = None,
         header_alignment: str | None = None,
-        font_size: str | None = None,
+        font_size: str | int | float | None = None,
     ) -> None:
         """Log the bounded layout/style saved with a resume. Fields are fixed enums only."""
         extra_suffix = ""
@@ -282,7 +282,7 @@ def track_resume_presentation(
     accent_color: str | None = None,
     contact_icons: bool | None = None,
     header_alignment: str | None = None,
-    font_size: str | None = None,
+    font_size: str | int | float | None = None,
 ) -> None:
     """Track the bounded resume layout/style an owner saved."""
     UserActivityTracker.log_resume_presentation_saved(

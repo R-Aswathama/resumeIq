@@ -344,9 +344,11 @@ export interface ResumeStyleValues {
   contact_icons: boolean
 }
 
+export type ResumeFontSize = 'small' | 'medium' | 'large' | number
+
 export interface ResumeExtendedStyleValues extends ResumeStyleValues {
   header_alignment: 'center' | 'left'
-  font_size: 'small' | 'medium' | 'large'
+  font_size: ResumeFontSize
 }
 
 export type ResumeStyleOverrideValues = {

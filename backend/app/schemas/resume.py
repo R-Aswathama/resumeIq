@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
+import math
 from typing import Annotated, Literal, TypeAlias
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_serializer, model_validator
@@ -36,7 +37,10 @@ ResumeMargin: TypeAlias = Literal["narrow", "standard"]
 ResumeHeadingStyle: TypeAlias = Literal["ruled", "clean"]
 ResumeAccentColor: TypeAlias = Literal["black", "navy", "teal", "slate", "forest"]
 ResumeHeaderAlignment: TypeAlias = Literal["center", "left"]
-ResumeFontSize: TypeAlias = Literal["small", "medium", "large"]
+ResumeFontSizePreset: TypeAlias = Literal["small", "medium", "large"]
+ResumeFontSize: TypeAlias = ResumeFontSizePreset | float | int
+MIN_RESUME_FONT_SIZE_PT = 8.5
+MAX_RESUME_FONT_SIZE_PT = 13.0
 
 _STYLE_OVERRIDE_FIELDS = (
     "font_family",
@@ -66,6 +70,27 @@ class ResumeStyleOverrides(StrictResumeModel):
     contact_icons: bool | None = None
     header_alignment: ResumeHeaderAlignment | None = None
     font_size: ResumeFontSize | None = None
+
+    @field_validator("font_size", mode="before")
+    @classmethod
+    def validate_font_size(cls, value: object) -> ResumeFontSize | None:
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            raise ValueError("font_size must be a supported preset or numeric pt value")
+        if isinstance(value, str):
+            if value in ("small", "medium", "large"):
+                return value
+            raise ValueError("font_size must be a supported preset or numeric pt value")
+        if isinstance(value, (int, float)):
+            num = float(value)
+            if not math.isfinite(num) or num < MIN_RESUME_FONT_SIZE_PT or num > MAX_RESUME_FONT_SIZE_PT:
+                raise ValueError("font_size must be between 8.5 and 13 pt")
+            if abs(num * 2 - round(num * 2)) > 1e-9:
+                raise ValueError("font_size must use 0.5pt increments")
+            snapped = round(num * 2) / 2
+            return int(snapped) if snapped.is_integer() else snapped
+        raise ValueError("font_size must be a supported preset or numeric pt value")
 
     @model_validator(mode="after")
     def validate_revision_for_overrides(self) -> "ResumeStyleOverrides":

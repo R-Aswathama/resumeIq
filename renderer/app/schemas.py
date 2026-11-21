@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from enum import Enum
+import math
 from typing import Annotated, Literal, TypeAlias
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_serializer, model_validator
@@ -28,7 +29,10 @@ TemplateVersion: TypeAlias = Literal[
 TemplateId: TypeAlias = Literal["professional", "compact", "student"]
 AccentColor: TypeAlias = Literal["black", "navy", "teal", "slate", "forest"]
 HeaderAlignment: TypeAlias = Literal["center", "left"]
-FontSize: TypeAlias = Literal["small", "medium", "large"]
+FontSizePreset: TypeAlias = Literal["small", "medium", "large"]
+FontSize: TypeAlias = FontSizePreset | float | int
+MIN_FONT_SIZE_PT = 8.5
+MAX_FONT_SIZE_PT = 13.0
 
 _STYLE_OVERRIDE_FIELDS = (
     "font_family",
@@ -58,6 +62,27 @@ class ResumeStyleOverrides(StrictRendererModel):
     contact_icons: bool | None = None
     header_alignment: HeaderAlignment | None = None
     font_size: FontSize | None = None
+
+    @field_validator("font_size", mode="before")
+    @classmethod
+    def validate_font_size(cls, value: object) -> FontSize | None:
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            raise ValueError("unsupported resume presentation")
+        if isinstance(value, str):
+            if value in ("small", "medium", "large"):
+                return value
+            raise ValueError("unsupported resume presentation")
+        if isinstance(value, (int, float)):
+            num = float(value)
+            if not math.isfinite(num) or num < MIN_FONT_SIZE_PT or num > MAX_FONT_SIZE_PT:
+                raise ValueError("unsupported resume presentation")
+            if abs(num * 2 - round(num * 2)) > 1e-9:
+                raise ValueError("unsupported resume presentation")
+            snapped = round(num * 2) / 2
+            return int(snapped) if snapped.is_integer() else snapped
+        raise ValueError("unsupported resume presentation")
 
     @model_validator(mode="after")
     def validate_revision_for_overrides(self) -> "ResumeStyleOverrides":

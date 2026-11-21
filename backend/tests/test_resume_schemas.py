@@ -227,7 +227,7 @@ def test_sparse_styles_do_not_activate_unspecified_values(template):
 
 @pytest.mark.parametrize("accent", ["slate", "forest"])
 @pytest.mark.parametrize("alignment", ["center", "left"])
-@pytest.mark.parametrize("font_size", ["small", "medium", "large"])
+@pytest.mark.parametrize("font_size", ["small", "medium", "large", 8.5, 9, 9.5, 10.5, 11.5, 12.5, 13])
 def test_extended_style_v2_overrides_validate_and_serialize(accent, alignment, font_size):
     presentation = ResumePresentation.model_validate({
         "template_id": "student",
@@ -255,6 +255,10 @@ def test_extended_style_v2_overrides_validate_and_serialize(accent, alignment, f
     {"style_revision": "style-v2", "accent_color": "#ffffff"},
     {"style_revision": "style-v2", "header_alignment": "right"},
     {"style_revision": "style-v2", "font_size": "14pt"},
+    {"style_revision": "style-v2", "font_size": 8},
+    {"style_revision": "style-v2", "font_size": 10.3},
+    {"style_revision": "style-v2", "font_size": 13.5},
+    {"style_revision": "style-v2", "font_size": True},
     {"style_revision": "style-v1", "header_alignment": "left"},
     {"style_revision": "style-v1", "font_size": "small"},
     {"style_revision": "style-v2", "latex_source": r"\input{custom.tex}"},

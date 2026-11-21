@@ -16,7 +16,9 @@ export default function ResumeTemplateGallery({
 
   return (
     <fieldset className={`min-w-0 ${embedded ? '' : 'border-y border-border-theme py-4'}`}>
-      <legend className="px-1 text-sm font-semibold text-content-primary">Layout preset</legend>
+      <legend className="px-1 text-sm font-semibold text-content-primary">
+        {embedded ? 'Layout samples' : 'Layout preset'}
+      </legend>
       <p className="journey-copy mt-0.5 px-1 text-xs">Choose the overall layout. Your content and explicit style overrides stay unchanged.</p>
       <div className="mt-2.5 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
         {Object.values(RESUME_DESIGN_PRESETS).map((option) => {
@@ -25,7 +27,7 @@ export default function ResumeTemplateGallery({
             <div key={option.id} className="grid min-w-0 content-start gap-1.5">
               <button
                 type="button"
-                aria-label={`${option.name} layout preset`}
+                aria-label={embedded ? `Select ${option.name} sample layout` : `${option.name} layout preset`}
                 aria-pressed={active}
                 onClick={() => onSelect(option.id)}
                 className={`group grid w-full min-w-0 grid-cols-[minmax(0,1fr)] rounded-xl border text-left transition-[border-color,box-shadow,background-color,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:transition-none ${

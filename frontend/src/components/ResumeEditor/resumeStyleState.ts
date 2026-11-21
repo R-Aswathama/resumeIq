@@ -8,6 +8,33 @@ import type {
 
 export const DEFAULT_RESUME_STYLE_OPTIONS: ResumeStyleOptions = {}
 
+export const MIN_FONT_SIZE_PT = 8.5
+export const MAX_FONT_SIZE_PT = 13
+export const FONT_SIZE_STEP_PT = 0.5
+
+export function fontSizeToPt(
+  value: ResumeExtendedStyleValues['font_size'] | null | undefined,
+  templateId: ResumeTemplateId = 'professional',
+): number {
+  if (value === 'small') return 10
+  if (value === 'medium') return 11
+  if (value === 'large') return 12
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const clamped = Math.min(MAX_FONT_SIZE_PT, Math.max(MIN_FONT_SIZE_PT, value))
+    return Math.round(clamped * 2) / 2
+  }
+  return templateId === 'compact' ? 10 : 11
+}
+
+export function normalizeFontSizeOverride(pt: number): ResumeExtendedStyleValues['font_size'] {
+  const clamped = Math.min(MAX_FONT_SIZE_PT, Math.max(MIN_FONT_SIZE_PT, pt))
+  const snapped = Math.round(clamped * 2) / 2
+  if (snapped === 10) return 'small'
+  if (snapped === 11) return 'medium'
+  if (snapped === 12) return 'large'
+  return snapped
+}
+
 export const ACCENT_COLOR_HEX: Record<ResumeExtendedStyleValues['accent_color'], string> = {
   black: '#000000',
   navy: '#1f3a5f',
@@ -20,6 +47,7 @@ export interface ResolvedResumeStyle {
   templateId: ResumeTemplateId
   fontFamily: 'default' | ResumeExtendedStyleValues['font_family']
   fontSize: ResumeExtendedStyleValues['font_size']
+  fontSizePt: number
   density: ResumeExtendedStyleValues['density']
   margin: ResumeExtendedStyleValues['margin']
   headingStyle: ResumeExtendedStyleValues['heading_style']
@@ -39,6 +67,7 @@ export function resolveEffectiveResumeStyle(
   const fontFamily = presentation ? selectedResumeStyle(presentation, 'font_family') : null
   const fontSize = (presentation ? selectedResumeStyle(presentation, 'font_size') : null)
     ?? (templateId === 'compact' ? 'small' : 'medium')
+  const fontSizePt = fontSizeToPt(fontSize, templateId)
   const density = (presentation ? selectedResumeStyle(presentation, 'density') : null)
     ?? (templateId === 'compact' ? 'compact' : templateId === 'student' ? 'spacious' : 'balanced')
   const margin = (presentation ? selectedResumeStyle(presentation, 'margin') : null)
@@ -53,6 +82,7 @@ export function resolveEffectiveResumeStyle(
     templateId,
     fontFamily: fontFamily ?? 'default',
     fontSize,
+    fontSizePt,
     density,
     margin,
     headingStyle,
@@ -111,9 +141,16 @@ export function presentationsMatch(left: ResumePresentation, right: ResumePresen
   const leftRev = left.style_options.style_revision ?? null
   const rightRev = right.style_options.style_revision ?? null
   if (leftRev !== rightRev) return false
-  return STYLE_FIELDS.every(
-    (field) => selectedResumeStyle(left, field) === selectedResumeStyle(right, field),
-  )
+  return STYLE_FIELDS.every((field) => {
+    const leftVal = selectedResumeStyle(left, field)
+    const rightVal = selectedResumeStyle(right, field)
+    if (field === 'font_size') {
+      if (leftVal === null || rightVal === null) return leftVal === rightVal
+      return fontSizeToPt(leftVal as ResumeExtendedStyleValues['font_size'], left.template_id)
+        === fontSizeToPt(rightVal as ResumeExtendedStyleValues['font_size'], right.template_id)
+    }
+    return leftVal === rightVal
+  })
 }
 
 export function updateResumeStyle<Key extends keyof ResumeExtendedStyleValues>(

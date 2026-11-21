@@ -206,6 +206,20 @@ describe('InteractiveResumeCanvas', () => {
     const heading = canvas.querySelector('[data-canvas-heading="true"]') as HTMLElement
     expect(heading.style.borderBottomStyle).toBe('none')
     expect(heading.style.color).toBe('rgb(27, 89, 58)')
+
+    rerender(
+      <InteractiveResumeCanvas
+        document={sampleDocument()}
+        presentation={{
+          template_id: 'professional',
+          style_options: { style_revision: 'style-v2', font_size: 9.5 },
+        }}
+      />,
+    )
+    canvas = screen.getByTestId('interactive-resume-canvas')
+    expect(canvas).toHaveAttribute('data-font-size', '9.5')
+    expect(canvas).toHaveAttribute('data-font-size-pt', '9.5')
+    expect(canvas.style.getPropertyValue('--paper-font-scale')).toBe('0.8636')
   })
 
   it('blocks unsafe javascript URLs and derives section order when section_layout is omitted', () => {
