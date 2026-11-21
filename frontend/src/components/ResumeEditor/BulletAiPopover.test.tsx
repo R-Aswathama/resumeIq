@@ -18,6 +18,7 @@ describe('BulletAiPopover', () => {
     fireEvent.click(trigger)
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tailor to JD/i })).not.toBeInTheDocument()
     const vaultBtn = screen.getByRole('button', { name: /Add Vault metric/i })
     fireEvent.click(vaultBtn)
     expect(onSelectAction).toHaveBeenCalledWith('vault_metric')

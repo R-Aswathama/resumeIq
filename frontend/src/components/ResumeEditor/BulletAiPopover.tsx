@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, LoaderCircle, RefreshCw, Scissors, Sparkles, Target, Wand2, X } from 'lucide-react'
+import { Check, LoaderCircle, RefreshCw, Scissors, Sparkles, Wand2, X } from 'lucide-react'
 import type { InlineBulletRewriteAction, InlineBulletRewriteResponse } from '../../types'
 
 export interface BulletAiRewriteParams {
@@ -36,12 +36,6 @@ const BULLET_AI_OPTIONS: BulletAiActionOption[] = [
     hint: 'Trim filler words while keeping core metrics',
     icon: Scissors,
   },
-  {
-    id: 'tailor',
-    label: 'Tailor to JD',
-    hint: 'Align wording with your active target role',
-    icon: Target,
-  },
 ]
 
 function hasNativePopover(): boolean {
@@ -69,7 +63,6 @@ export function BulletAiTrigger({
   bulletText,
   disabled = false,
   loading = false,
-  hasActiveJd = false,
   onSelectAction,
 }: BulletAiTriggerProps) {
   const panelId = useId()
@@ -118,10 +111,6 @@ export function BulletAiTrigger({
       </div>
       {BULLET_AI_OPTIONS.map((option) => {
         const Icon = option.icon
-        const hint =
-          option.id === 'tailor' && !hasActiveJd
-            ? 'Refine phrasing for your target role'
-            : option.hint
         return (
           <button
             key={option.id}
@@ -134,7 +123,7 @@ export function BulletAiTrigger({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-content-primary">{option.label}</span>
-              <span className="block text-[11px] leading-snug text-content-muted">{hint}</span>
+              <span className="block text-[11px] leading-snug text-content-muted">{option.hint}</span>
             </span>
           </button>
         )
