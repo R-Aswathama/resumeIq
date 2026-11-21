@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, HelpCircle, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, Scissors, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, HelpCircle, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
+  appendToCareerVault,
   createGuestResume,
   createManualResume,
   downloadGuestResumePdf,
@@ -28,6 +29,7 @@ import {
   saveCoverLetter,
   saveManualResume,
   saveResumeDocument,
+  suggestSkillsInline,
   trimLongBullets,
   updateCareerVault,
   upgradeResumeWithVault,
@@ -68,9 +70,17 @@ import {
 } from '../components/ResumeEditor/resumeDraft'
 import {
   calculatePendingMissingFields,
+  findUnsyncedQuantifiedBullets,
   integrateMissingIntoVault,
   syncVaultIntoResumeDraft,
 } from '../components/ResumeEditor/vaultSyncUtils'
+import {
+  createEmptyDraftHistory,
+  pushDraftHistory,
+  stepDraftRedo,
+  stepDraftUndo,
+  type DraftHistoryState,
+} from '../components/ResumeEditor/draftHistory'
 import type {
   AnalysisResult,
   CoverLetter,
@@ -84,8 +94,10 @@ import type {
   ResumeProposalDecision,
   ResumeReview,
   StructuredResume,
+  SuggestSkillsResponse,
   TrimBulletsResponse,
   VaultAddition,
+  VaultAppendItem,
   VaultUpgradeResponse,
 } from '../types'
 
@@ -240,7 +252,10 @@ export default function ResumeEditorPage() {
   const [reviewLoading, setReviewLoading] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [dismissedAiKeys, setDismissedAiKeys] = useState<Set<string>>(() => new Set())
-  const [lastAiUndo, setLastAiUndo] = useState<{ previousDraft: StructuredResume; label: string } | null>(null)
+  const [draftHistory, setDraftHistory] = useState<DraftHistoryState>(() => createEmptyDraftHistory())
+  const [vaultRawContent, setVaultRawContent] = useState<string | null>(null)
+  const [pendingVaultSyncBullets, setPendingVaultSyncBullets] = useState<VaultAppendItem[]>([])
+  const [syncingNewBullets, setSyncingNewBullets] = useState(false)
   const [coverLetterOpen, setCoverLetterOpen] = useState(false)
   const [coverLetter, setCoverLetter] = useState<CoverLetter | null>(null)
   const [coverLetterLoading, setCoverLetterLoading] = useState(false)
@@ -401,7 +416,8 @@ export default function ResumeEditorPage() {
   useEffect(() => {
     setPreviousPresentation(null)
     setDismissedAiKeys(new Set())
-    setLastAiUndo(null)
+    setDraftHistory(createEmptyDraftHistory())
+    setPendingVaultSyncBullets([])
     let active = true
     const deactivate = () => {
       active = false
@@ -819,11 +835,26 @@ export default function ResumeEditorPage() {
     triggerSave: () => void
     prevTab: () => void
     nextTab: () => void
+    undo: () => void
+    redo: () => void
+    canUndo: boolean
+    canRedo: boolean
+    topUndoIsAi: boolean
+    topRedoIsAi: boolean
   }>({
     triggerSave: () => {},
     prevTab: () => {},
     nextTab: () => {},
+    undo: () => {},
+    redo: () => {},
+    canUndo: false,
+    canRedo: false,
+    topUndoIsAi: false,
+    topRedoIsAi: false,
   })
+
+  const topUndoEntry = draftHistory.past[draftHistory.past.length - 1] ?? null
+  const topRedoEntry = draftHistory.future[draftHistory.future.length - 1] ?? null
 
   globalShortcutRef.current = {
     triggerSave: () => {
@@ -836,12 +867,59 @@ export default function ResumeEditorPage() {
     nextTab: () => {
       if (nextTab) selectSection(nextTab.id)
     },
+    undo: () => handleUndoDraft(),
+    redo: () => handleRedoDraft(),
+    canUndo: draftHistory.past.length > 0,
+    canRedo: draftHistory.future.length > 0,
+    topUndoIsAi: Boolean(topUndoEntry?.isAi),
+    topRedoIsAi: Boolean(topRedoEntry?.isAi),
   }
+
+  // Quietly load the signed-in user's Career Vault text for 2-way bullet sync detection
+  useEffect(() => {
+    if (!user || guestMode) {
+      setVaultRawContent(null)
+      return
+    }
+    let active = true
+    Promise.resolve(getCareerVault())
+      .then((res) => {
+        if (active && res && typeof res.raw_content === 'string') {
+          setVaultRawContent(res.raw_content)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [user?.id, guestMode])
 
   useEffect(() => {
     function handleGlobalEditorKeys(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
-        const key = e.key.toLowerCase()
+      const hasMod = e.metaKey || e.ctrlKey
+      if (!hasMod || e.altKey) return
+      const key = e.key.toLowerCase()
+      const target = e.target as HTMLElement | null
+      const isTextInput = Boolean(
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable),
+      )
+
+      if (!e.shiftKey && key === 'z') {
+        if (globalShortcutRef.current.canUndo && (!isTextInput || globalShortcutRef.current.topUndoIsAi)) {
+          e.preventDefault()
+          globalShortcutRef.current.undo()
+        }
+        return
+      }
+      if ((e.shiftKey && key === 'z') || (!e.shiftKey && key === 'y' && e.ctrlKey)) {
+        if (globalShortcutRef.current.canRedo && (!isTextInput || globalShortcutRef.current.topRedoIsAi)) {
+          e.preventDefault()
+          globalShortcutRef.current.redo()
+        }
+        return
+      }
+
+      if (!e.shiftKey) {
         if (key === 's') {
           e.preventDefault()
           globalShortcutRef.current.triggerSave()
@@ -1118,6 +1196,10 @@ export default function ResumeEditorPage() {
       setSavedSignature(signature(saved.document, saved.decisions, saved.presentation))
       setSaveStatus('saved')
       setDownloaded(null)
+      if (user && !guestMode && vaultRawContent !== null) {
+        const unsynced = findUnsyncedQuantifiedBullets(saved.document, vaultRawContent)
+        setPendingVaultSyncBullets(unsynced)
+      }
       try {
         sessionStorage.removeItem('resumeEditor_appliedDraft')
       } catch {}
@@ -1298,13 +1380,31 @@ export default function ResumeEditorPage() {
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
   }
 
-  function changeDraft(next: StructuredResume, preserveAiUndo = false) {
+  function changeDraft(
+    next: StructuredResume,
+    options?: boolean | { label?: string; isAi?: boolean; skipHistory?: boolean },
+  ) {
+    const resolved =
+      typeof options === 'boolean'
+        ? { skipHistory: false, isAi: options, label: options ? 'Applied AI edit' : 'Edit resume' }
+        : {
+            skipHistory: Boolean(options?.skipHistory),
+            isAi: Boolean(options?.isAi),
+            label: options?.label ?? (options?.isAi ? 'Applied AI edit' : 'Edit resume'),
+          }
+    if (!resolved.skipHistory && draft) {
+      setDraftHistory((current) =>
+        pushDraftHistory(current, draft, {
+          label: resolved.label,
+          isAi: resolved.isAi,
+        }),
+      )
+    }
     editRevision.current += 1
     setDraft(synchronizeResumeSectionOrder(next))
     setError(null)
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
     setDownloaded(null)
-    if (!preserveAiUndo) setLastAiUndo(null)
   }
 
   function selectSection(section: EditorTab) {
@@ -1534,24 +1634,20 @@ export default function ResumeEditorPage() {
 
   function handleCanvasApplyBulletSuggestion(suggestion: CanvasBulletSuggestion) {
     if (!draft) return
-    const previousDraft = structuredClone(draft)
     const result = applyCanvasBulletSuggestion(draft, suggestion)
     if (!result.applied) return
-    setLastAiUndo({ previousDraft, label: 'Applied AI bullet rewrite' })
-    changeDraft(result.updated, true)
+    changeDraft(result.updated, { label: 'Applied AI bullet rewrite', isAi: true })
   }
 
   function handleCanvasAddMissingSkill(skill: string) {
     if (!draft) return
-    const previousDraft = structuredClone(draft)
     const result = applyAdditionToResume(draft, {
       section: 'skills',
       add: skill,
       reason: 'Suggested skill for target role.',
     })
     if (!result.applied) return
-    setLastAiUndo({ previousDraft, label: `Added ${skill} to Skills` })
-    changeDraft(result.updated, true)
+    changeDraft(result.updated, { label: `Added ${skill} to Skills`, isAi: true })
   }
 
   function handleCanvasDismissAiSuggestion(key: string) {
@@ -1562,26 +1658,32 @@ export default function ResumeEditorPage() {
     })
   }
 
-  function handleCanvasUndoAiEdit() {
-    if (!lastAiUndo) return
-    const restore = lastAiUndo.previousDraft
-    setLastAiUndo(null)
-    changeDraft(restore)
+  function handleUndoDraft() {
+    if (!draft) return
+    const stepped = stepDraftUndo(draftHistory, draft)
+    if (!stepped) return
+    setDraftHistory(stepped.nextHistory)
+    changeDraft(stepped.restoredDraft, { skipHistory: true })
+  }
+
+  function handleRedoDraft() {
+    if (!draft) return
+    const stepped = stepDraftRedo(draftHistory, draft)
+    if (!stepped) return
+    setDraftHistory(stepped.nextHistory)
+    changeDraft(stepped.restoredDraft, { skipHistory: true })
   }
 
   function handleApplyVaultAddition(addition: VaultAddition) {
     if (!draft) return
-    const previousDraft = structuredClone(draft)
     const updated = applyVaultAdditionToResume(draft, addition)
-    setLastAiUndo({ previousDraft, label: `Added Vault highlight to ${addition.entry_title}` })
-    changeDraft(updated, true)
+    changeDraft(updated, { label: `Added Vault highlight to ${addition.entry_title}`, isAi: true })
     setVaultBannerNotice(`Added Vault bullet to ${addition.entry_title}.`)
     window.setTimeout(() => setVaultBannerNotice(null), 5000)
   }
 
   function handleInsertVaultSnippet(snippet: VaultSnippet, target: VaultInsertTarget) {
     if (!draft) return
-    const previousDraft = structuredClone(draft)
     const next = structuredClone(draft)
     const bulletId = `vault-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     const cleanBullet = snippet.text.trim()
@@ -1657,8 +1759,7 @@ export default function ResumeEditorPage() {
       }
     }
 
-    setLastAiUndo({ previousDraft, label: `Inserted Vault note into ${target.label}` })
-    changeDraft(next, true)
+    changeDraft(next, { label: `Inserted Vault note into ${target.label}`, isAi: true })
     setActiveTab(target.section)
     setHighlightTarget({
       section: target.section,
@@ -1708,6 +1809,67 @@ export default function ResumeEditorPage() {
     })
   }
 
+  async function handleSuggestSkills(): Promise<SuggestSkillsResponse | null> {
+    if (!draft) return null
+    if (!user || guestMode) {
+      requireAuthForAction('upgrade-vault', () => {})
+      return null
+    }
+    return suggestSkillsInline({
+      resume: draft,
+      target_role: activeTargetRole,
+      job_description: activeJobDescription,
+    })
+  }
+
+  async function handleSaveBulletToVault(item: VaultAppendItem): Promise<boolean> {
+    if (!user || guestMode) {
+      requireAuthForAction('career-vault', () => {})
+      return false
+    }
+    try {
+      const response = await appendToCareerVault([item])
+      setVaultRawContent(response.raw_content)
+      setPendingVaultSyncBullets((current) =>
+        current.filter((pending) => pending.bullet.trim() !== item.bullet.trim()),
+      )
+      setVaultBannerNotice(
+        response.added_count > 0
+          ? 'Saved bullet to your Career Vault.'
+          : 'This bullet is already in your Career Vault.',
+      )
+      window.setTimeout(() => setVaultBannerNotice(null), 5000)
+      return true
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not save this bullet to Career Vault.')
+      return false
+    }
+  }
+
+  async function handleSyncPendingBulletsToVault() {
+    if (!pendingVaultSyncBullets.length || syncingNewBullets) return
+    if (!user || guestMode) {
+      requireAuthForAction('career-vault', () => {})
+      return
+    }
+    setSyncingNewBullets(true)
+    try {
+      const response = await appendToCareerVault(pendingVaultSyncBullets)
+      setVaultRawContent(response.raw_content)
+      setPendingVaultSyncBullets([])
+      setVaultBannerNotice(
+        response.added_count > 0
+          ? `Synced ${response.added_count} quantified bullet${response.added_count === 1 ? '' : 's'} to your Career Vault.`
+          : 'Your Career Vault is already up to date.',
+      )
+      window.setTimeout(() => setVaultBannerNotice(null), 5000)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not sync highlights to Career Vault.')
+    } finally {
+      setSyncingNewBullets(false)
+    }
+  }
+
   async function handleRunAiTrim() {
     if (!draft || trimLoading) return
     if (!user || guestMode) {
@@ -1740,7 +1902,6 @@ export default function ResumeEditorPage() {
       setTrimResult(null)
       return
     }
-    const previousDraft = structuredClone(draft)
     let current = draft
     let appliedCount = 0
     for (const suggestion of pendingTrims) {
@@ -1751,13 +1912,12 @@ export default function ResumeEditorPage() {
       }
     }
     if (appliedCount > 0) {
-      setLastAiUndo({
-        previousDraft,
-        label: `Trimmed ${appliedCount} long bullet${appliedCount === 1 ? '' : 's'} for 1-page fit`,
-      })
       setTrimResult(null)
       setTrimNotice(null)
-      changeDraft(current, true)
+      changeDraft(current, {
+        label: `Trimmed ${appliedCount} long bullet${appliedCount === 1 ? '' : 's'} for 1-page fit`,
+        isAi: true,
+      })
     }
   }
 
@@ -1807,8 +1967,8 @@ export default function ResumeEditorPage() {
     onApplyBulletSuggestion: handleCanvasApplyBulletSuggestion,
     onAddMissingSkill: handleCanvasAddMissingSkill,
     onDismissAiSuggestion: handleCanvasDismissAiSuggestion,
-    onUndoAiEdit: lastAiUndo ? handleCanvasUndoAiEdit : undefined,
-    aiUndoLabel: lastAiUndo?.label ?? null,
+    onUndoAiEdit: topUndoEntry?.isAi ? handleUndoDraft : undefined,
+    aiUndoLabel: topUndoEntry?.isAi ? topUndoEntry.label : null,
   } : undefined
 
   return (
@@ -1948,16 +2108,50 @@ export default function ResumeEditorPage() {
                 <span>Next AI fix ({canvasAiHighlights.totalActionableCount})</span>
               </button>
             )}
-            {lastAiUndo && (
-              <button
-                type="button"
-                onClick={handleCanvasUndoAiEdit}
-                title={lastAiUndo.label}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border-theme bg-surface-subtle px-2 py-1 text-xs font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+            {(draftHistory.past.length > 0 || draftHistory.future.length > 0) && (
+              <div
+                role="group"
+                aria-label="Edit history"
+                className="inline-flex items-center gap-0.5 rounded-lg border border-border-theme bg-surface-subtle p-0.5"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Undo AI</span>
-              </button>
+                <button
+                  type="button"
+                  disabled={draftHistory.past.length === 0}
+                  onClick={handleUndoDraft}
+                  title={
+                    topUndoEntry
+                      ? `Undo: ${topUndoEntry.label} (Cmd/Ctrl+Z)`
+                      : 'Nothing to undo'
+                  }
+                  className="inline-flex min-h-7 items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-content-secondary hover:bg-surface hover:text-content-primary transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{topUndoEntry?.isAi ? 'Undo AI' : 'Undo'}</span>
+                  {draftHistory.past.length > 1 && (
+                    <span
+                      aria-hidden="true"
+                      className="rounded bg-slate-200/80 dark:bg-slate-700 px-1 text-[10px] font-semibold tabular-nums text-content-muted"
+                    >
+                      {draftHistory.past.length}
+                    </span>
+                  )}
+                </button>
+                {draftHistory.future.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleRedoDraft}
+                    aria-label="Redo"
+                    title={
+                      topRedoEntry
+                        ? `Redo: ${topRedoEntry.label} (Cmd/Ctrl+Shift+Z)`
+                        : 'Redo (Cmd/Ctrl+Shift+Z)'
+                    }
+                    className="inline-flex min-h-7 items-center justify-center rounded-md px-1.5 py-0.5 text-xs font-medium text-content-secondary hover:bg-surface hover:text-content-primary transition-colors cursor-pointer"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -2129,6 +2323,46 @@ export default function ResumeEditorPage() {
         </div>
       )}
 
+      {pendingVaultSyncBullets.length > 0 && (
+        <div
+          role="region"
+          aria-label="Sync new quantified bullets to Career Vault"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 dark:border-sky-800/70 bg-brand-50/70 dark:bg-sky-950/35 px-3.5 py-2 text-xs text-content-primary"
+        >
+          <div className="flex items-center gap-2">
+            <Archive className="h-3.5 w-3.5 text-brand-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+            <span>
+              <strong className="font-semibold">
+                {pendingVaultSyncBullets.length} new quantified bullet{pendingVaultSyncBullets.length === 1 ? '' : 's'}
+              </strong>{' '}
+              not in your Career Vault yet. Save them so future AI rewrites can reuse your latest numbers.
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={syncingNewBullets}
+              onClick={() => void handleSyncPendingBulletsToVault()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-brand-700 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {syncingNewBullets ? (
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{syncingNewBullets ? 'Syncing...' : 'Sync to Career Vault'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPendingVaultSyncBullets([])}
+              className="text-xs font-medium text-content-muted hover:text-content-primary cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {guestMode && !user && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-border-theme bg-surface px-3.5 py-2 text-xs text-content-secondary shadow-xs" role="note">
           <div className="flex items-center gap-2">
@@ -2185,9 +2419,7 @@ export default function ResumeEditorPage() {
           activeDraft={draft}
           onApplyDraft={(updatedDraft, message) => {
             if (!draft) return
-            const previousDraft = structuredClone(draft)
-            setLastAiUndo({ previousDraft, label: message })
-            changeDraft(updatedDraft, true)
+            changeDraft(updatedDraft, { label: message, isAi: true })
             setVaultBannerNotice(message)
             window.setTimeout(() => setVaultBannerNotice(null), 6000)
           }}
@@ -2213,7 +2445,16 @@ export default function ResumeEditorPage() {
       {careerVaultOpen && (
         <CareerVaultModal
           open={careerVaultOpen}
-          onClose={() => setCareerVaultOpen(false)}
+          onClose={() => {
+            setCareerVaultOpen(false)
+            if (user && !guestMode) {
+              Promise.resolve(getCareerVault())
+                .then((res) => {
+                  if (res && typeof res.raw_content === 'string') setVaultRawContent(res.raw_content)
+                })
+                .catch(() => {})
+            }
+          }}
           onUpgradeWithVault={() => {
             setCareerVaultOpen(false)
             openReviewAndUpgrade(true)
@@ -2585,6 +2826,8 @@ export default function ResumeEditorPage() {
                 highlightTarget={highlightTarget}
                 onOpenVaultDrawer={() => requireAuthForAction('career-vault', () => setVaultDrawerOpen(true))}
                 onRewriteBullet={handleInlineRewriteBullet}
+                onSaveBulletToVault={handleSaveBulletToVault}
+                vaultRawContent={vaultRawContent}
                 hasActiveJd={Boolean(activeJobDescription || guidance)}
                 onClearHighlight={() => {
                   setHighlightTarget(null)
@@ -2610,6 +2853,10 @@ export default function ResumeEditorPage() {
                 onOpenVaultDrawer={() => requireAuthForAction('career-vault', () => setVaultDrawerOpen(true))}
                 onRewriteBullet={handleInlineRewriteBullet}
                 onDraftSummary={handleInlineDraftSummary}
+                onSuggestSkills={handleSuggestSkills}
+                onApplyAiDraft={(next, label) => changeDraft(next, { label, isAi: true })}
+                onSaveBulletToVault={handleSaveBulletToVault}
+                vaultRawContent={vaultRawContent}
                 hasActiveJd={Boolean(activeJobDescription || guidance)}
                 onClearHighlight={() => {
                   setHighlightTarget(null)

@@ -183,5 +183,63 @@ class TrimBulletsResponse(BaseModel):
     summary: str = ""
 
 
+class VaultAppendItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    bullet: str = Field(..., min_length=3, max_length=1200)
+    section: str = Field(default="experience", max_length=60)
+    entry_title: str | None = Field(default=None, max_length=200)
+
+
+class VaultAppendRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    items: list[VaultAppendItem] = Field(..., min_length=1, max_length=30)
+
+
+class VaultAppendResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    raw_content: str = ""
+    added_count: int = 0
+    skipped_duplicates: int = 0
+    updated_at: datetime | None = None
+
+
+class SkillGroupSuggestion(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    label: str = Field(..., min_length=1, max_length=80)
+    skills: list[str] = Field(default_factory=list)
+
+
+class SuggestedVaultSkill(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    skill: str = Field(..., min_length=1, max_length=60)
+    category: str = Field(default="Technologies", max_length=60)
+    source: Literal["vault", "resume"] = "vault"
+    jd_match: bool = False
+    evidence: str = ""
+
+
+class SuggestSkillsRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    resume: StructuredResume
+    target_role: str | None = Field(default=None, max_length=160)
+    job_description: str | None = Field(default=None, max_length=15_000)
+
+
+class SuggestSkillsResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    suggested_groups: list[SkillGroupSuggestion] = Field(default_factory=list)
+    vault_skills: list[SuggestedVaultSkill] = Field(default_factory=list)
+    used_vault: bool = False
+    summary: str = ""
+
+
+
 
 

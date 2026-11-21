@@ -1,4 +1,5 @@
-import type { StructuredResume, StructuredResumeLink } from '../../types'
+import type { StructuredResume, StructuredResumeLink, VaultAppendItem } from '../../types'
+import { hasQuantifiedMetric } from './bulletCoach'
 
 export interface VaultExtractedContact {
   fullName?: string
@@ -287,3 +288,72 @@ export function calculatePendingMissingFields(
   if (!hasLinkedin) missing.push('linkedin')
   return missing
 }
+
+function normalizeBulletForVaultMatch(text: string): string {
+  return text
+    .replace(/\*{1,3}|`/g, '')
+    .replace(/^[\s\-•*▪‣◦]+/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * Check whether a resume bullet (ignoring markdown/punctuation) already exists in the Career Vault.
+ */
+export function isBulletInVault(bulletText: string, vaultText: string): boolean {
+  const normBullet = normalizeBulletForVaultMatch(bulletText)
+  if (!normBullet || normBullet.length < 10) return false
+  if (!vaultText || !vaultText.trim()) return false
+  const normVault = normalizeBulletForVaultMatch(vaultText)
+  return normVault.includes(normBullet)
+}
+
+/**
+ * Scan the active resume draft for quantified bullets that are not yet saved in the Career Vault.
+ */
+export function findUnsyncedQuantifiedBullets(
+  draft: StructuredResume,
+  vaultText: string,
+): VaultAppendItem[] {
+  const items: VaultAppendItem[] = []
+  const seen = new Set<string>()
+
+  const consider = (text: string, section: string, entryTitle?: string | null) => {
+    const cleaned = text.trim()
+    if (!cleaned || cleaned.length < 20) return
+    if (!hasQuantifiedMetric(cleaned)) return
+    const norm = normalizeBulletForVaultMatch(cleaned)
+    if (!norm || seen.has(norm)) return
+    if (isBulletInVault(cleaned, vaultText)) return
+    seen.add(norm)
+    items.push({
+      bullet: cleaned,
+      section,
+      entry_title: entryTitle?.trim() || null,
+    })
+  }
+
+  for (const exp of draft.experience ?? []) {
+    for (const bullet of exp.bullets ?? []) {
+      consider(bullet.text, 'experience', exp.organization || exp.title)
+    }
+  }
+  for (const proj of draft.projects ?? []) {
+    for (const bullet of proj.bullets ?? []) {
+      consider(bullet.text, 'projects', proj.name)
+    }
+  }
+  for (const custom of draft.custom_sections ?? []) {
+    const layoutTitle = draft.section_layout?.find((item) => item.section_id === custom.id)?.title
+    for (const entry of custom.entries ?? []) {
+      for (const bullet of entry.bullets ?? []) {
+        consider(bullet.text, layoutTitle || 'custom', entry.heading || layoutTitle)
+      }
+    }
+  }
+
+  return items
+}
+

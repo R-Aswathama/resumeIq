@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { AnalysisResult, StructuredResume } from '../../types'
 import type { BuiltInEditorTab } from './types'
 import ResumeSectionEditor, {
@@ -699,6 +699,122 @@ describe('ResumeSectionEditor bullet polish', () => {
     expect(headerRow).toHaveClass('flex', 'min-w-0')
     const body = card?.children[1]
     expect(body).toHaveClass('grid', 'grid-cols-1', 'min-w-0')
+  })
+
+  it('shows instant bullet coach tips with 1-click AI fix and 1-click Save to Career Vault', async () => {
+    const onRewriteBullet = vi.fn().mockResolvedValue({
+      original: 'Worked on backend query caching for user traffic.',
+      improved: 'Architected Redis query caching, cutting p99 latency by 45% across 2M daily queries.',
+      reason: 'Replaced weak opener and added verified Vault metrics.',
+      vault_excerpt: 'Cut p99 latency by 45% across 2M daily queries.',
+      metrics_added: ['45%', '2M'],
+      used_vault: true,
+    })
+    const onSaveBulletToVault = vi.fn().mockResolvedValue(true)
+
+    function CoachAndVaultHarness() {
+      const [doc, setDoc] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        experience: [
+          {
+            id: 'exp-1',
+            organization: 'Acme Cloud',
+            title: 'Backend Engineer',
+            bullets: [
+              { id: 'b-weak', text: 'Worked on backend query caching for user traffic.' },
+              { id: 'b-metric', text: 'Reduced deployment duration by 50% across 14 microservices.' },
+            ],
+          },
+        ],
+      }))
+      return (
+        <ResumeSectionEditor
+          activeTab="experience"
+          document={doc}
+          onChange={setDoc}
+          onRewriteBullet={onRewriteBullet}
+          onSaveBulletToVault={onSaveBulletToVault}
+          vaultRawContent=""
+        />
+      )
+    }
+
+    render(<CoachAndVaultHarness />)
+
+    // Weak opener warns proactively with a 1-click Sharpen with AI trigger
+    const coachEl = screen.getByTestId('bullet-coach-b-weak')
+    expect(coachEl).toHaveTextContent(/Weak opener/i)
+    fireEvent.click(within(coachEl).getByRole('button', { name: 'Sharpen with AI' }))
+
+    expect(onRewriteBullet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bulletText: 'Worked on backend query caching for user traffic.',
+        action: 'sharpen',
+      }),
+    )
+    expect(await screen.findByText(/Architected Redis query caching/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Apply rewrite' }))
+    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue(
+      'Architected Redis query caching, cutting p99 latency by 45% across 2M daily queries.',
+    )
+
+    // 1-click Save to Career Vault button on bullet 2
+    fireEvent.click(screen.getByRole('button', { name: 'Save Experience bullets 2 to Career Vault' }))
+    expect(onSaveBulletToVault).toHaveBeenCalledWith({
+      bullet: 'Reduced deployment duration by 50% across 14 microservices.',
+      section: 'experience',
+      entry_title: 'Acme Cloud',
+    })
+  })
+
+  it('organizes skills inline with AI and adds verified Career Vault skills in 1 click', async () => {
+    const onSuggestSkills = vi.fn().mockResolvedValue({
+      suggested_groups: [
+        { label: 'Languages', skills: ['Python', 'TypeScript'] },
+        { label: 'Cloud & DevOps', skills: ['Docker'] },
+      ],
+      vault_skills: [
+        {
+          skill: 'Redis',
+          category: 'Databases & Data',
+          source: 'vault',
+          jd_match: true,
+          evidence: 'Built Redis caching layer cutting p99 latency by 45%.',
+        },
+      ],
+      used_vault: true,
+      summary: 'Organized skills into 2 clean categories. Found 1 verified skill in your Career Vault.',
+    })
+
+    function SkillsAiHarness() {
+      const [doc, setDoc] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        skills: [{ id: 's-1', label: 'Misc', skills: ['Python', 'TypeScript', 'Docker'] }],
+      }))
+      return (
+        <ResumeSectionEditor
+          activeTab="skills"
+          document={doc}
+          onChange={setDoc}
+          onSuggestSkills={onSuggestSkills}
+        />
+      )
+    }
+
+    render(<SkillsAiHarness />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Organize & suggest with AI' }))
+    const organizer = await screen.findByRole('region', { name: 'AI skills organizer' })
+    expect(within(organizer).getByText('Grounded in Vault')).toBeInTheDocument()
+
+    // Click verified Vault skill chip -> creates Databases & Data group with Redis
+    fireEvent.click(within(organizer).getByRole('button', { name: /Redis/i }))
+    expect(screen.getByDisplayValue('Databases & Data')).toBeInTheDocument()
+
+    // Apply organized groups -> groups cleanly organized while keeping newly added Redis
+    fireEvent.click(within(organizer).getByRole('button', { name: 'Apply organized groups' }))
+    expect(screen.getByDisplayValue('Languages')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Cloud & DevOps')).toBeInTheDocument()
   })
 })
 

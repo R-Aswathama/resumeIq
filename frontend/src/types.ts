@@ -591,6 +591,46 @@ export interface VaultGenerateResumeResponse {
   vault_bullets_used: number
 }
 
+export interface VaultAppendItem {
+  bullet: string
+  section: string
+  entry_title?: string | null
+}
+
+export interface VaultAppendResponse {
+  raw_content: string
+  added_count: number
+  skipped_duplicates: number
+  updated_at?: string | null
+}
+
+export interface SkillGroupSuggestion {
+  label: string
+  skills: string[]
+}
+
+export interface SuggestedVaultSkill {
+  skill: string
+  category: string
+  source: 'vault' | 'resume'
+  jd_match: boolean
+  evidence: string
+}
+
+export interface SuggestSkillsRequest {
+  resume: StructuredResume
+  target_role?: string | null
+  job_description?: string | null
+}
+
+export interface SuggestSkillsResponse {
+  suggested_groups: SkillGroupSuggestion[]
+  vault_skills: SuggestedVaultSkill[]
+  used_vault: boolean
+  summary: string
+}
+
+
 
 
 

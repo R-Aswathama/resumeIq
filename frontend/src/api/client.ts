@@ -28,6 +28,11 @@ import type {
   VaultPolishResponse,
   VaultImportResponse,
   ParsedJobDetails,
+  SkillGroupSuggestion,
+  SuggestSkillsRequest,
+  SuggestSkillsResponse,
+  VaultAppendItem,
+  VaultAppendResponse,
   VaultGenerateResumeRequest,
   VaultGenerateResumeResponse,
 } from '../types'
@@ -758,6 +763,28 @@ export async function generateResumeFromVault(
     throw new Error(extractError(err, 'Could not generate resume from Career Vault.'))
   }
 }
+
+export async function appendToCareerVault(items: VaultAppendItem[]): Promise<VaultAppendResponse> {
+  try {
+    const { data } = await api.post<VaultAppendResponse>('/vault/append', { items })
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not save highlights to Career Vault.'))
+  }
+}
+
+export async function suggestSkillsInline(
+  payload: SuggestSkillsRequest,
+): Promise<SuggestSkillsResponse> {
+  try {
+    const { data } = await api.post<SuggestSkillsResponse>('/vault/suggest-skills', payload)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not organize skills right now.'))
+  }
+}
+
+export type { SkillGroupSuggestion }
 
 
 

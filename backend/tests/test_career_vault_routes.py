@@ -16,6 +16,21 @@ from app.models.career_vault import CareerVault
 from app.models.user import User
 from app.schemas.resume import StructuredResume
 from app.services.auth_sessions import HostedIdentity, get_or_create_user, issue_session
+from app.services.ratelimit import SlidingWindowRateLimiter
+import app.services.ratelimit as ratelimit
+
+
+@pytest.fixture(autouse=True)
+def enable_resume_editor_and_reset_rate_limiter(monkeypatch):
+    monkeypatch.setattr(settings, "resume_editor_enabled", True)
+    monkeypatch.setattr(
+        ratelimit,
+        "_analyze_limiter",
+        SlidingWindowRateLimiter(
+            settings.rate_limit_max,
+            settings.rate_limit_window_seconds,
+        ),
+    )
 
 
 @pytest.fixture
@@ -746,6 +761,115 @@ def test_job_guidance_and_analyze_use_career_vault_for_verified_skills_and_metri
         "Career Vault" in a["add"] and ("Redis" in a["add"] or "Kubernetes" in a["add"])
         for a in analyze_result["resume_additions"]
     )
+
+
+def test_vault_append_adds_dated_bullets_and_deduplicates(client, session_factory):
+    unauth = client.post(
+        "/api/vault/append",
+        json={"items": [{"bullet": "Reduced latency by 40% across 1M requests.", "section": "experience", "entry_title": "Acme Cloud"}]},
+    )
+    assert unauth.status_code == 401
+
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "vault-append-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    no_csrf = client.post(
+        "/api/vault/append",
+        json={"items": [{"bullet": "Reduced latency by 40% across 1M requests.", "section": "experience", "entry_title": "Acme Cloud"}]},
+    )
+    assert no_csrf.status_code == 403
+
+    # Seed existing Vault with Acme Cloud section
+    client.put(
+        "/api/vault",
+        json={"raw_content": "## Acme Cloud (2023-2026)\n- Built core APIs.\n"},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    resp = client.post(
+        "/api/vault/append",
+        json={
+            "items": [
+                {"bullet": "Cut p99 latency by 45% across 2M daily queries.", "section": "experience", "entry_title": "Acme Cloud"},
+                {"bullet": "Built core APIs.", "section": "experience", "entry_title": "Acme Cloud"},
+                {"bullet": "Shipped distributed latency simulator used by 500+ engineers.", "section": "projects", "entry_title": "System Design Simulator"},
+            ]
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["added_count"] == 2
+    assert data["skipped_duplicates"] == 1
+    assert "Cut p99 latency by 45% across 2M daily queries." in data["raw_content"]
+    assert "## System Design Simulator [Added:" in data["raw_content"]
+    assert "Built core APIs." in data["raw_content"]
+
+    # Re-sending identical items skips all duplicates cleanly
+    dup_resp = client.post(
+        "/api/vault/append",
+        json={
+            "items": [
+                {"bullet": "Cut p99 latency by 45% across 2M daily queries.", "section": "experience", "entry_title": "Acme Cloud"},
+            ]
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert dup_resp.status_code == 200
+    assert dup_resp.json()["added_count"] == 0
+    assert dup_resp.json()["skipped_duplicates"] == 1
+
+
+def test_inline_skills_suggest_organizes_existing_and_surfaces_verified_vault_skills(client, session_factory):
+    unauth = client.post("/api/vault/suggest-skills", json={"resume": _sample_resume()})
+    assert unauth.status_code == 401
+
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "skills-suggest-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    client.put(
+        "/api/vault",
+        json={
+            "raw_content": (
+                "## Acme Cloud\n"
+                "- Built Redis caching layer and deployed microservices on Kubernetes and Terraform.\n"
+            )
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+
+    resume = _sample_resume()
+    resume["skills"] = [
+        {"id": "s-1", "label": "Misc", "skills": ["Python", "Docker", "PostgreSQL", "React"]},
+    ]
+
+    resp = client.post(
+        "/api/vault/suggest-skills",
+        json={
+            "resume": resume,
+            "target_role": "Backend Engineer",
+            "job_description": "Seeking Backend Engineer with Python, Redis, Kubernetes, and Rust.",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["used_vault"] is True
+    group_labels = [g["label"] for g in data["suggested_groups"]]
+    assert "Languages" in group_labels
+    assert "Cloud & DevOps" in group_labels
+
+    suggested_names = {item["skill"] for item in data["vault_skills"]}
+    assert "Redis" in suggested_names
+    assert "Kubernetes" in suggested_names
+    # Rust is only in the JD, not in Resume or Career Vault, so it MUST NOT be fabricated
+    assert "Rust" not in suggested_names
+    # Python is already listed in resume skills so it MUST NOT be suggested again
+    assert "Python" not in suggested_names
+    redis_item = next(item for item in data["vault_skills"] if item["skill"] == "Redis")
+    assert redis_item["source"] == "vault"
+    assert redis_item["jd_match"] is True
+
 
 
 

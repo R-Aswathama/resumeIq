@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   calculatePendingMissingFields,
   extractContactFromVaultText,
+  findUnsyncedQuantifiedBullets,
   integrateMissingIntoVault,
+  isBulletInVault,
   syncVaultIntoResumeDraft,
 } from './vaultSyncUtils'
 import type { StructuredResume } from '../../types'
@@ -201,6 +203,41 @@ LinkedIn: https://linkedin.com/in/rahulsharma
       expect(missing).toContain('phone')
       expect(missing).toContain('location')
       expect(missing).toContain('linkedin')
+    })
+  })
+
+  describe('2-way quantified bullet sync helpers', () => {
+    it('detects bullets already present in Vault ignoring markdown and punctuation', () => {
+      const vaultText = '## Acme Cloud\n- Reduced **p99 latency** by 45% across 2M daily queries.'
+      expect(isBulletInVault('Reduced p99 latency by 45% across 2M daily queries', vaultText)).toBe(true)
+      expect(isBulletInVault('Saved $120k annually in cloud spend.', vaultText)).toBe(false)
+    })
+
+    it('finds only unsynced quantified bullets across experience and projects', () => {
+      const draft: StructuredResume = {
+        ...createSampleDraft(),
+        experience: [
+          {
+            id: 'exp-1',
+            organization: 'Acme Cloud',
+            title: 'Engineer',
+            bullets: [
+              { id: 'b-1', text: 'Reduced p99 latency by 45% across 2M daily queries.' },
+              { id: 'b-2', text: 'Saved $120k annually by rightsizing Kubernetes nodes.' },
+              { id: 'b-3', text: 'Collaborated across teams on backend architecture.' },
+            ],
+          },
+        ],
+      }
+      const vaultText = '## Acme Cloud\n- Reduced p99 latency by 45% across 2M daily queries.'
+      const unsynced = findUnsyncedQuantifiedBullets(draft, vaultText)
+      expect(unsynced).toEqual([
+        {
+          bullet: 'Saved $120k annually by rightsizing Kubernetes nodes.',
+          section: 'experience',
+          entry_title: 'Acme Cloud',
+        },
+      ])
     })
   })
 })
