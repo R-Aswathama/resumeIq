@@ -512,9 +512,16 @@ async def get_standalone_resume_review(
     require_csrf(request, context)
     _any_resume_or_404(db, resume_id, context.user.id)
     try:
+        vault_record = get_user_vault(db, context.user.id)
+        resolved_vault = (
+            vault_record.raw_content.strip()
+            if vault_record and vault_record.raw_content and vault_record.raw_content.strip()
+            else None
+        )
         result, _provider = await run_review(
             resume_text=_resume_text_for_analysis(payload.document),
             candidate_name=payload.document.contact.full_name,
+            vault_text=resolved_vault,
         )
     except Exception as exc:
         logger.error("Standalone resume review failed category=%s", type(exc).__name__)

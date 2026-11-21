@@ -47,7 +47,7 @@ export default function ResumeReviewModal({
           <div>
             <h2 id="review-resume-title" className="text-xl font-bold text-slate-900 dark:text-white">Review my resume</h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              A quick, job-agnostic check of your resume&apos;s quality and structure. No job description needed.
+              A quick, job-agnostic check of your resume&apos;s quality and structure, enriched with your Career Vault notes when available.
             </p>
           </div>
           <button

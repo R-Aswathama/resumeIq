@@ -58,17 +58,26 @@ async def run_review(
     *,
     resume_text: str,
     candidate_name: str | None = None,
+    vault_text: str | None = None,
 ) -> tuple[ResumeReview, str]:
-    """Run a job-agnostic resume quality & structure review (no scores)."""
+    """Run a job-agnostic resume quality & structure review (no scores), enriched with Career Vault when present."""
     injection_flags = scan_for_injection(resume_text)
     if injection_flags:
         logger.warning("Ignoring possible prompt-injection content in review: %s", injection_flags[:5])
+
+    clean_vault: str | None = None
+    if vault_text and vault_text.strip():
+        vault_flags = scan_for_injection(vault_text)
+        if vault_flags:
+            logger.warning("Ignoring possible prompt-injection content in Career Vault during review: %s", vault_flags[:5])
+        clean_vault = sanitize_for_prompt(vault_text, max_chars=30_000)
 
     provider = get_provider()
     payload = AnalysisInput(
         resume_text=sanitize_for_prompt(resume_text),
         jd_text="",
         candidate_name=candidate_name,
+        vault_text=clean_vault,
     )
     try:
         raw = await provider.review_resume(payload)

@@ -814,7 +814,63 @@ def review(data: AnalysisInput) -> dict:
             "reason": "A clear skills list is easy to scan and highlights what you can do.",
         })
 
-    bullet_improvements = [_improve_bullet(bullet) for bullet in bullets[:3]]
+    vault_clean = (data.vault_text or "").strip()
+    vault_metric_sentences: list[str] = []
+    if vault_clean:
+        vault_metric_re = re.compile(
+            r"(\$?\d+(?:\.\d+)?(?:%|ms|s\b|k|M|B|x|\+)?\s*(?:MAU|DAU|QPS|users|reduction|increase|queries|revenue|cost|speedup|team)?|\b\d[\d,]+\+?\b)",
+            re.IGNORECASE,
+        )
+        for sentence in re.split(r"[.\n;]+", vault_clean):
+            s = sentence.strip().lstrip("-•*▪‣◦ ").strip()
+            if len(s) > 16 and vault_metric_re.search(s):
+                vault_metric_sentences.append(s)
+
+    bullet_improvements: list[dict] = []
+    used_vault_sentences: set[str] = set()
+    used_vault_for_review = False
+    for bullet in bullets[:3]:
+        clean_bullet = bullet.lstrip("-•*▪‣◦ ").strip()
+        matched_vault = None
+        if vault_metric_sentences:
+            bullet_words = {_simple_stem(w) for w in re.findall(r"\b[A-Za-z]{4,}\b", clean_bullet)}
+            best_score = 0
+            for candidate in vault_metric_sentences:
+                if candidate in used_vault_sentences:
+                    continue
+                cand_words = {_simple_stem(w) for w in re.findall(r"\b[A-Za-z]{4,}\b", candidate)}
+                overlap = len(bullet_words & cand_words)
+                if overlap > best_score:
+                    best_score = overlap
+                    matched_vault = candidate
+        if matched_vault:
+            used_vault_sentences.add(matched_vault)
+            used_vault_for_review = True
+            bullet_improvements.append({
+                "original": clean_bullet,
+                "improved": _synthesize_vault_bullet(clean_bullet, matched_vault),
+                "reason": "Enriched with verified metrics and outcomes from your Career Vault.",
+            })
+        else:
+            bullet_improvements.append(_improve_bullet(bullet))
+
+    if vault_metric_sentences:
+        unrepresented = next(
+            (
+                s for s in vault_metric_sentences
+                if s not in used_vault_sentences and s.lower()[:28] not in resume_low
+            ),
+            None,
+        )
+        if unrepresented:
+            used_vault_for_review = True
+            snippet = unrepresented[:140].rstrip("., ") + ("..." if len(unrepresented) > 140 else "")
+            fixes.insert(0, {
+                "section": "Experience",
+                "add": f"Bring in this quantified win from your Career Vault: \"{snippet}\"",
+                "reason": "Your Career Vault already records measurable impact that is currently missing from this resume.",
+            })
+
     placement_suggestions = _placement_suggestions(resume_text)
 
     focus: list[str] = []
@@ -828,6 +884,8 @@ def review(data: AnalysisInput) -> dict:
         summary = "Quick review of your resume's quality and structure: " + "; ".join(focus) + "."
     else:
         summary = "Quick review: the structure looks solid — keep bullets specific and tighten wording where you can."
+    if used_vault_for_review:
+        summary += " Cross-referenced your Career Vault to surface verified metrics and missing wins."
 
     return {
         "strengths": strengths[:4],
