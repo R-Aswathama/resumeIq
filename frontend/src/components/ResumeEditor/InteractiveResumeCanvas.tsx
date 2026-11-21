@@ -569,7 +569,7 @@ export default function InteractiveResumeCanvas({
   const stageRef = useRef<HTMLDivElement | null>(null)
   const paperRef = useRef<HTMLElement | null>(null)
   const sectionsListRef = useRef<HTMLDivElement | null>(null)
-  const [pageBreakTopPx, setPageBreakTopPx] = useState<number | null>(null)
+  const [pageBreakOffsetsPx, setPageBreakOffsetsPx] = useState<number[]>([])
   const pendingFlipRectsRef = useRef<Map<string, number> | null>(null)
   const pointerDragRef = useRef<ActivePointerDrag | null>(null)
   const ignoringBlurRef = useRef(false)
@@ -1908,35 +1908,37 @@ export default function InteractiveResumeCanvas({
 
   const hasAnyContent = hasHeader || renderedSections.length > 0
 
-  // Measure US Letter (8.5 x 11) Page 1 bottom edge so users see overflow live on canvas
+  const pageBreakCount = hasAnyContent && pageCount != null && pageCount > 1 ? pageCount - 1 : 0
+
+  // Measure US Letter (8.5 x 11) page break boundaries only when the compiled PDF spans > 1 page.
+  // Renders strictly (pageCount - 1) divider lines: 0 for 1 page, 1 for 2 pages, 2 for 3 pages, etc.
   useEffect(() => {
     const paper = paperRef.current
-    if (!paper || !hasAnyContent) {
-      setPageBreakTopPx(null)
+    if (!paper || pageBreakCount <= 0) {
+      setPageBreakOffsetsPx([])
       return
     }
     const measure = () => {
       const width = paper.clientWidth
       if (width <= 0) {
-        setPageBreakTopPx(null)
+        setPageBreakOffsetsPx([])
         return
       }
       const pageOneHeight = Math.round(width * (11 / 8.5))
-      const overflowsVisual = paper.scrollHeight > pageOneHeight + 6
-      if (overflowsVisual || (pageCount != null && pageCount > 1)) {
-        setPageBreakTopPx(pageOneHeight)
-      } else {
-        setPageBreakTopPx(null)
+      const maxTop = Math.max(40, paper.scrollHeight - 28)
+      const offsets: number[] = []
+      for (let pageIdx = 1; pageIdx <= pageBreakCount; pageIdx += 1) {
+        const idealTop = pageOneHeight * pageIdx
+        offsets.push(Math.min(idealTop, maxTop))
       }
+      setPageBreakOffsetsPx(offsets)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
     observer.observe(paper)
     return () => observer.disconnect()
-  }, [hasAnyContent, document, presentation, pageCount, style.fontSizePt, style.marginInches, style.density])
-
-  const showPageBreakGuide = hasAnyContent && (pageBreakTopPx !== null || (pageCount != null && pageCount > 1))
+  }, [pageBreakCount, document, presentation, style.fontSizePt, style.marginInches, style.density])
 
   return (
     <div ref={stageRef} className="resume-paper-stage mx-auto w-full max-w-[46rem]">
@@ -2182,61 +2184,71 @@ export default function InteractiveResumeCanvas({
             </div>
           </>
         )}
-        {showPageBreakGuide && (
-          <div
-            data-testid="canvas-page-break-guide"
-            role="note"
-            aria-label="End of page 1 guide"
-            onClick={(event) => event.stopPropagation()}
-            style={pageBreakTopPx !== null ? { top: `${pageBreakTopPx}px` } : { bottom: '12px' }}
-            className="pointer-events-none absolute inset-x-0 z-10 flex items-center font-sans"
-          >
-            <span aria-hidden="true" className="flex-1 border-t border-dashed border-amber-500/85" />
-            <div className="pointer-events-auto mx-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 shadow-xs">
-              <span>End of Page 1</span>
-              {!isCompactLayoutActive && onAutoFitOnePage ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onAutoFitOnePage()
-                    setAnnouncement('Applied compact 1-page fit')
-                  }}
-                  title="Switch to Condensed layout, 9.5pt text, tight spacing, and 0.40in margins"
-                  className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 cursor-pointer"
-                >
-                  <Minimize2 className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                  <span>Fit to 1 page</span>
-                </button>
-              ) : checkingFit ? (
-                <button
-                  type="button"
-                  disabled
-                  aria-busy="true"
-                  className="inline-flex items-center gap-1 rounded-full bg-amber-500/80 px-2 py-0.5 text-[10px] font-bold text-white opacity-90"
-                >
-                  <LoaderCircle className="h-2.5 w-2.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                  <span>Checking fit...</span>
-                </button>
-              ) : onAiTrimOnePage ? (
-                <button
-                  type="button"
-                  disabled={aiTrimLoading}
-                  onClick={() => onAiTrimOnePage()}
-                  title="Compact layout is already applied. Trim filler words from long bullets while keeping all metrics"
-                  className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 disabled:opacity-50 cursor-pointer"
-                >
-                  {aiTrimLoading ? (
+        {pageBreakCount > 0 && Array.from({ length: pageBreakCount }, (_, idx) => {
+          const pageNumber = idx + 1
+          const topPx = pageBreakOffsetsPx[idx] ?? null
+          const isFirstBreak = pageNumber === 1
+          return (
+            <div
+              key={`page-break-${pageNumber}`}
+              data-testid={isFirstBreak ? 'canvas-page-break-guide' : `canvas-page-break-guide-${pageNumber}`}
+              role="note"
+              aria-label={`End of page ${pageNumber} guide`}
+              onClick={(event) => event.stopPropagation()}
+              style={
+                topPx !== null
+                  ? { top: `${topPx}px` }
+                  : { bottom: `${12 + (pageBreakCount - pageNumber) * 32}px` }
+              }
+              className="pointer-events-none absolute inset-x-0 z-10 flex items-center font-sans"
+            >
+              <span aria-hidden="true" className="flex-1 border-t border-dashed border-amber-500/85" />
+              <div className="pointer-events-auto mx-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 shadow-xs">
+                <span>End of Page {pageNumber}</span>
+                {isFirstBreak && (!isCompactLayoutActive && onAutoFitOnePage ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onAutoFitOnePage()
+                      setAnnouncement('Applied compact 1-page fit')
+                    }}
+                    title="Switch to Condensed layout, 9.5pt text, tight spacing, and 0.40in margins"
+                    className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 cursor-pointer"
+                  >
+                    <Minimize2 className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                    <span>Fit to 1 page</span>
+                  </button>
+                ) : checkingFit ? (
+                  <button
+                    type="button"
+                    disabled
+                    aria-busy="true"
+                    className="inline-flex items-center gap-1 rounded-full bg-amber-500/80 px-2 py-0.5 text-[10px] font-bold text-white opacity-90"
+                  >
                     <LoaderCircle className="h-2.5 w-2.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                  ) : (
-                    <Scissors className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{aiTrimLoading ? 'Trimming...' : 'AI trim bullets'}</span>
-                </button>
-              ) : null}
+                    <span>Checking fit...</span>
+                  </button>
+                ) : onAiTrimOnePage ? (
+                  <button
+                    type="button"
+                    disabled={aiTrimLoading}
+                    onClick={() => onAiTrimOnePage()}
+                    title="Compact layout is already applied. Trim filler words from long bullets while keeping all metrics"
+                    className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 disabled:opacity-50 cursor-pointer"
+                  >
+                    {aiTrimLoading ? (
+                      <LoaderCircle className="h-2.5 w-2.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    ) : (
+                      <Scissors className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{aiTrimLoading ? 'Trimming...' : 'AI trim bullets'}</span>
+                  </button>
+                ) : null)}
+              </div>
+              <span aria-hidden="true" className="w-6 border-t border-dashed border-amber-500/85" />
             </div>
-            <span aria-hidden="true" className="w-6 border-t border-dashed border-amber-500/85" />
-          </div>
-        )}
+          )
+        })}
       </article>
 
       {interactive && actions?.aiUndoLabel && actions?.onUndoAiEdit && (
