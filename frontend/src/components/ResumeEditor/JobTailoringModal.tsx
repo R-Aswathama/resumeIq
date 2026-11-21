@@ -9,6 +9,8 @@ import { PlacementSuggestionCard } from './PlacementSuggestionCard'
 interface JobTailoringModalProps {
   loading: boolean
   guidance?: AnalysisResult | null
+  initialJdText?: string | null
+  initialJdUrl?: string | null
   sectionSuggestions: Array<{ id: BuiltInEditorTab; label: string; count: number }>
   onAnalyze: (source: { jdText?: string; jdUrl?: string }) => void
   onEditSection: (section: BuiltInEditorTab) => void
@@ -18,14 +20,17 @@ interface JobTailoringModalProps {
 export default function JobTailoringModal({
   loading,
   guidance,
+  initialJdText = null,
+  initialJdUrl = null,
   sectionSuggestions,
   onAnalyze,
   onEditSection,
   onClose,
 }: JobTailoringModalProps) {
-  const [mode, setMode] = useState<'url' | 'text'>('url')
-  const [jobUrl, setJobUrl] = useState('')
-  const [jobText, setJobText] = useState('')
+  const hasInitialText = Boolean(initialJdText && initialJdText.trim().length > 0)
+  const [mode, setMode] = useState<'url' | 'text'>(hasInitialText ? 'text' : 'url')
+  const [jobUrl, setJobUrl] = useState(initialJdUrl?.trim() ?? '')
+  const [jobText, setJobText] = useState(initialJdText?.trim() ?? '')
   const ready = mode === 'url' ? jobUrl.trim().length > 5 : jobText.trim().length >= 30
   const placementSuggestions = guidance?.placement_suggestions ?? []
 

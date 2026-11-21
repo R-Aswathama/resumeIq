@@ -14,21 +14,37 @@ interface CoverLetterModalProps {
   loading: boolean
   letter: CoverLetter | null
   error: string | null
+  initialJdText?: string | null
+  initialJdUrl?: string | null
+  targetLabel?: string | null
   onGenerate: (options: CoverLetterOptions) => void
   onSave?: (body: string) => Promise<void>
   onClose: () => void
 }
 
-export default function CoverLetterModal({ loading, letter, error, onGenerate, onSave, onClose }: CoverLetterModalProps) {
-  const [mode, setMode] = useState<'url' | 'text'>('url')
-  const [jobUrl, setJobUrl] = useState('')
-  const [jobText, setJobText] = useState('')
+export default function CoverLetterModal({
+  loading,
+  letter,
+  error,
+  initialJdText = null,
+  initialJdUrl = null,
+  targetLabel = null,
+  onGenerate,
+  onSave,
+  onClose,
+}: CoverLetterModalProps) {
+  const hasInitialText = Boolean(initialJdText && initialJdText.trim().length > 0)
+  const hasInitialUrl = Boolean(!hasInitialText && initialJdUrl && initialJdUrl.trim().length > 0)
+  const [mode, setMode] = useState<'url' | 'text'>(hasInitialText ? 'text' : 'url')
+  const [jobUrl, setJobUrl] = useState(initialJdUrl?.trim() ?? '')
+  const [jobText, setJobText] = useState(initialJdText?.trim() ?? '')
   const [tone, setTone] = useState<'formal' | 'conversational'>('formal')
   const [length, setLength] = useState<'short' | 'medium' | 'long'>('medium')
   const [useVault, setUseVault] = useState(true)
   const [copied, setCopied] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const prefilledFromActiveJob = hasInitialText || hasInitialUrl
   const ready = mode === 'url' ? jobUrl.trim().length > 5 : jobText.trim().length >= 30
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -129,6 +145,11 @@ export default function CoverLetterModal({ loading, letter, error, onGenerate, o
         </div>
 
         <form className="mt-5 grid gap-4" onSubmit={submit}>
+          {prefilledFromActiveJob && (
+            <p className="rounded-lg border border-brand-200 dark:border-sky-800/70 bg-brand-50/70 dark:bg-sky-950/35 px-3 py-2 text-xs font-medium text-brand-800 dark:text-sky-200">
+              Pre-filled from your active target job{targetLabel ? ` (${targetLabel})` : ''}. Ready to generate.
+            </p>
+          )}
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <label htmlFor={mode === 'url' ? 'cover-job-url' : 'cover-job-text'} className="text-sm font-medium text-slate-700 dark:text-slate-300">Job description</label>

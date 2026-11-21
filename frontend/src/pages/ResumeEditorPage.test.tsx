@@ -6,6 +6,7 @@ import type { ResumeEditorDocument, ResumePdfResult, ResumePresentation, Structu
 import ResumeEditorPage from './ResumeEditorPage'
 import { DEFAULT_RESUME_STYLE_OPTIONS } from '../components/ResumeEditor/resumeStyleState'
 import { prepareResumeForPreview } from '../components/ResumeEditor/resumeDraft'
+import { readLocalDraftBackup, saveLocalDraftBackup } from '../components/ResumeEditor/draftRecovery'
 
 const mocks = vi.hoisted(() => ({
   getResumeDocument: vi.fn(),
@@ -35,6 +36,8 @@ const mocks = vi.hoisted(() => ({
   draftSummaryInline: vi.fn(),
   suggestSkillsInline: vi.fn(),
   trimLongBullets: vi.fn(),
+  generateCoverLetter: vi.fn(),
+  saveCoverLetter: vi.fn(),
 }))
 
 const auth = vi.hoisted(() => ({
@@ -2723,5 +2726,227 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
       ]),
     )
     expect(await screen.findByText(/Synced 1 quantified bullet to your Career Vault/i)).toBeInTheDocument()
+  })
+
+  it('shares active JD across Cover letter, tracks JD keywords live, and saves as a tailored copy', async () => {
+    const resume = document()
+    const copiedResumeDoc = { ...resume }
+    mocks.getManualResume.mockImplementation(async (resumeId: string) =>
+      editor({
+        resume_id: resumeId,
+        report_id: null,
+        display_name: resumeId === 'resume-copy-2' ? "Jane Doe's resume - Backend Engineer, Stripe" : "Jane Doe's resume",
+        source_data: resume,
+        document: resume,
+      }),
+    )
+    mocks.getManualResumeJobGuidance.mockResolvedValue({
+      candidate_name: 'Jane Doe',
+      target_company: 'Stripe',
+      target_role: 'Backend Engineer',
+      resume_score: 76,
+      ats_score: 74,
+      experience_match: 75,
+      overall_match: 75,
+      interview_probability: 70,
+      interview_risk: 'Low',
+      referral_ready: true,
+      referral_recommendation: 'Ready',
+      referral_reason: 'Strong match.',
+      strengths: ['Python'],
+      missing_skills: ['Redis', 'Kubernetes'],
+      missing_projects: [],
+      bullet_improvements: [],
+      resume_additions: [],
+      roadmap: [],
+      interview_questions: [],
+      company_scoring: null,
+      interview_prep: null,
+      summary: 'Strong backend alignment.',
+    })
+    mocks.createManualResume.mockResolvedValue(
+      editor({
+        resume_id: 'resume-copy-2',
+        report_id: null,
+        version: 1,
+        source_data: copiedResumeDoc,
+        document: copiedResumeDoc,
+      }),
+    )
+    mocks.saveManualResume.mockImplementation(async (resumeId, savedDoc, savedDecisions) =>
+      editor({
+        resume_id: resumeId,
+        report_id: null,
+        version: 2,
+        source_data: savedDoc,
+        document: savedDoc,
+        decisions: savedDecisions,
+      }),
+    )
+
+    renderPage('/resume/resume-1')
+    await screen.findByLabelText('Full name')
+
+    // 1. Tailor to a job using pasted JD text
+    const tools = screen.getByRole('group', { name: 'Resume tools' })
+    fireEvent.click(within(tools).getByRole('button', { name: /AI Tools/i }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Tailor to a job/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Paste text' }))
+    const jdText = 'Stripe is hiring a Backend Engineer experienced with Python, Redis, and Kubernetes distributed systems.'
+    fireEvent.change(screen.getByLabelText('Job description'), { target: { value: jdText } })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    // Target job chip appears in header & live JD keyword bar renders
+    const targetChip = await screen.findByTestId('active-target-job-chip')
+    expect(targetChip).toHaveTextContent('Target: Backend Engineer · Stripe')
+    const tailorDialog = screen.getByRole('dialog', { name: 'Tailor resume to a job' })
+    fireEvent.click(within(tailorDialog).getAllByRole('button', { name: 'Close' })[0])
+
+    const keywordBar = screen.getByRole('region', { name: 'Live JD keyword coverage' })
+    expect(keywordBar).toHaveTextContent('1/3')
+    expect(keywordBar).toHaveTextContent('(33%)')
+
+    // 2. Click missing "+ Redis" chip -> keyword bar updates instantaneously to 2/3 (67%)
+    fireEvent.click(within(keywordBar).getByRole('button', { name: 'Redis' }))
+    expect(keywordBar).toHaveTextContent('2/3')
+    expect(keywordBar).toHaveTextContent('(67%)')
+
+    // 3. Open Cover letter modal -> active JD text is pre-filled automatically
+    fireEvent.click(within(tools).getByRole('button', { name: /AI Tools/i }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Cover letter/i }))
+    const clDialog = screen.getByRole('dialog', { name: 'Cover letter' })
+    expect(within(clDialog).getByText(/Pre-filled from your active target job/i)).toBeInTheDocument()
+    expect(within(clDialog).getByLabelText('Job description')).toHaveValue(jdText)
+    fireEvent.click(within(clDialog).getAllByRole('button', { name: 'Close' })[0])
+
+    // 4. Save as tailored copy leaves original resume untouched and clones into resume-copy-2
+    fireEvent.click(within(keywordBar).getByRole('button', { name: 'Save tailored copy' }))
+    const saveDialog = screen.getByRole('dialog', { name: 'Save tailored copy' })
+    expect(within(saveDialog).getByLabelText('Resume name')).toHaveValue(
+      "Jane Doe's resume - Backend Engineer, Stripe",
+    )
+    fireEvent.click(within(saveDialog).getByRole('button', { name: 'Save new copy' }))
+
+    await waitFor(() => expect(mocks.createManualResume).toHaveBeenCalledWith('Jane Doe'))
+    await waitFor(() => expect(mocks.saveManualResume).toHaveBeenCalledWith(
+      'resume-copy-2',
+      expect.objectContaining({
+        skills: expect.arrayContaining([
+          expect.objectContaining({ skills: expect.arrayContaining(['Python', 'Redis']) }),
+        ]),
+      }),
+      expect.any(Array),
+      1,
+      undefined,
+    ))
+    expect(mocks.renameManualResume).toHaveBeenCalledWith(
+      'resume-copy-2',
+      "Jane Doe's resume - Backend Engineer, Stripe",
+    )
+    // Original resume-1 was never overwritten
+    expect(mocks.saveManualResume).not.toHaveBeenCalledWith('resume-1', expect.anything(), expect.anything(), expect.anything(), expect.anything())
+  })
+
+  it('offers crash-safe local draft recovery on load and lets the user restore or undo it', async () => {
+    const savedDoc = document()
+    const unsavedDoc: StructuredResume = {
+      ...savedDoc,
+      contact: { ...savedDoc.contact, full_name: 'Jane Recovered Doe' },
+    }
+    saveLocalDraftBackup('report-1', {
+      savedAt: Date.now() - 120_000,
+      baseSignature: 'prev',
+      document: unsavedDoc,
+      presentation: null,
+    })
+    mocks.getResumeDocument.mockResolvedValue(editor({ document: savedDoc }))
+
+    renderPage()
+    const nameInput = await screen.findByLabelText('Full name')
+    expect(nameInput).toHaveValue('Jane Doe')
+
+    const recoveryBanner = await screen.findByRole('region', { name: 'Unsaved local draft recovery' })
+    expect(recoveryBanner).toHaveTextContent(/Unsaved local draft found/i)
+
+    fireEvent.click(within(recoveryBanner).getByRole('button', { name: 'Restore draft' }))
+    expect(nameInput).toHaveValue('Jane Recovered Doe')
+    expect(screen.queryByRole('region', { name: 'Unsaved local draft recovery' })).not.toBeInTheDocument()
+    expect(readLocalDraftBackup('report-1')).toBeNull()
+
+    // Undo reverts cleanly back to the saved version
+    const historyGroup = screen.getByRole('group', { name: 'Edit history' })
+    fireEvent.click(within(historyGroup).getByRole('button', { name: /Undo/i }))
+    expect(nameInput).toHaveValue('Jane Doe')
+  })
+
+  it('applies all pending inline AI bullet fixes in 1 click as a single Undo AI checkpoint', async () => {
+    const docWithTwoBullets: StructuredResume = {
+      ...document(),
+      experience: [
+        {
+          id: 'exp-1',
+          organization: 'Acme Cloud',
+          title: 'Backend Engineer',
+          bullets: [
+            { id: 'b-1', text: 'Worked on payment APIs.' },
+            { id: 'b-2', text: 'Helped migrate database tables.' },
+          ],
+        },
+      ],
+    }
+    mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithTwoBullets }))
+    window.sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+      candidate_name: 'Jane Doe',
+      target_role: 'Backend Engineer',
+      resume_score: 70,
+      ats_score: 68,
+      experience_match: 70,
+      overall_match: 69,
+      interview_probability: 65,
+      interview_risk: 'Medium',
+      referral_ready: false,
+      referral_recommendation: 'Not Yet',
+      referral_reason: 'Add scale.',
+      strengths: ['Python'],
+      missing_skills: [],
+      missing_projects: [],
+      bullet_improvements: [
+        {
+          original: 'Worked on payment APIs.',
+          improved: 'Architected payment APIs handling 50k TPS at 99.99% uptime.',
+          reason: 'Adds scale and ownership.',
+        },
+        {
+          original: 'Helped migrate database tables.',
+          improved: 'Migrated 12 PostgreSQL tables with zero downtime across 4M rows.',
+          reason: 'Quantifies migration scope.',
+        },
+      ],
+      resume_additions: [],
+      roadmap: [],
+      interview_questions: [],
+      company_scoring: null,
+      interview_prep: null,
+      summary: 'Good start.',
+    }))
+
+    renderPage()
+    await screen.findByLabelText('Full name')
+
+    const fixGroup = screen.getByRole('group', { name: 'Inline AI fixes' })
+    expect(within(fixGroup).getByRole('button', { name: 'Next AI fix (2)' })).toBeInTheDocument()
+    fireEvent.click(within(fixGroup).getByRole('button', { name: 'Apply all (2)' }))
+    expect(screen.queryByRole('group', { name: 'Inline AI fixes' })).not.toBeInTheDocument()
+
+    // Switch to Experience tab and verify both bullets updated
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: /^Experience/ }))
+    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue('Architected payment APIs handling 50k TPS at 99.99% uptime.')
+    expect(screen.getByLabelText('Experience bullets 2')).toHaveValue('Migrated 12 PostgreSQL tables with zero downtime across 4M rows.')
+
+    // Single click on Undo AI reverts both bullets atomically
+    fireEvent.click(screen.getByRole('button', { name: 'Undo AI' }))
+    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue('Worked on payment APIs.')
+    expect(screen.getByLabelText('Experience bullets 2')).toHaveValue('Helped migrate database tables.')
+    expect(screen.getByRole('button', { name: 'Apply all (2)' })).toBeInTheDocument()
   })
 })

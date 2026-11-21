@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, HelpCircle, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, FileText, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -81,6 +81,14 @@ import {
   stepDraftUndo,
   type DraftHistoryState,
 } from '../components/ResumeEditor/draftHistory'
+import { computeLiveKeywordCoverage } from '../components/ResumeEditor/liveKeywordTracker'
+import {
+  clearLocalDraftBackup,
+  formatBackupAge,
+  readLocalDraftBackup,
+  saveLocalDraftBackup,
+  type LocalDraftBackup,
+} from '../components/ResumeEditor/draftRecovery'
 import type {
   AnalysisResult,
   CoverLetter,
@@ -223,6 +231,7 @@ export default function ResumeEditorPage() {
   const [error, setError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [saveModalOpen, setSaveModalOpen] = useState(false)
+  const [saveAsCopy, setSaveAsCopy] = useState(false)
   const [resumeDisplayName, setResumeDisplayName] = useState('')
   const [saveModalNameDraft, setSaveModalNameDraft] = useState('')
   const [saveModalError, setSaveModalError] = useState<string | null>(null)
@@ -247,6 +256,15 @@ export default function ResumeEditorPage() {
   const [guidanceLoading, setGuidanceLoading] = useState(false)
   const [guidanceError, setGuidanceError] = useState<string | null>(null)
   const [guidanceSignature, setGuidanceSignature] = useState('')
+  const [activeJdSource, setActiveJdSource] = useState<{
+    jdText?: string
+    jdUrl?: string
+    targetRole?: string | null
+    targetCompany?: string | null
+  } | null>(null)
+  const [reportJdCleared, setReportJdCleared] = useState(false)
+  const [keywordBarDismissed, setKeywordBarDismissed] = useState(false)
+  const [pendingRecoveryBackup, setPendingRecoveryBackup] = useState<LocalDraftBackup | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [review, setReview] = useState<ResumeReview | null>(null)
   const [reviewLoading, setReviewLoading] = useState(false)
@@ -418,6 +436,22 @@ export default function ResumeEditorPage() {
     setDismissedAiKeys(new Set())
     setDraftHistory(createEmptyDraftHistory())
     setPendingVaultSyncBullets([])
+    setPendingRecoveryBackup(null)
+    setReportJdCleared(false)
+    setKeywordBarDismissed(false)
+    const navState = location.state as {
+      preservedJdSource?: {
+        jdText?: string
+        jdUrl?: string
+        targetRole?: string | null
+        targetCompany?: string | null
+      } | null
+      tailoredCopyNotice?: string | null
+    } | null
+    setActiveJdSource(navState?.preservedJdSource ?? null)
+    if (navState?.tailoredCopyNotice) {
+      setVaultBannerNotice(navState.tailoredCopyNotice)
+    }
     let active = true
     const deactivate = () => {
       active = false
@@ -457,12 +491,14 @@ export default function ResumeEditorPage() {
         setCoverLetter(loaded.cover_letter ? { body: loaded.cover_letter } : null)
         if (loaded.document) {
           const synchronized = synchronizeResumeSectionOrder(loaded.document)
+          let initialDoc = synchronized
           setDraft(synchronized)
           setDecisions(loaded.decisions)
           setSavedSignature(signature(synchronized, loaded.decisions, loaded.presentation))
           try {
             const pending = readPendingEditorDraft(location.pathname)
             if (pending) {
+              initialDoc = pending.document
               setDraft(pending.document)
               setDecisions(pending.decisions)
             }
@@ -476,10 +512,25 @@ export default function ResumeEditorPage() {
             if (appliedRaw) {
               const applied = JSON.parse(appliedRaw)
               if (applied.document && (!applied.reportId || applied.reportId === id)) {
-                setDraft(synchronizeResumeSectionOrder(applied.document))
+                initialDoc = synchronizeResumeSectionOrder(applied.document)
+                setDraft(initialDoc)
               }
             }
           } catch {}
+
+          const scopeId = loaded.resume_id || loaded.report_id || id
+          if (scopeId) {
+            const backup = readLocalDraftBackup(scopeId)
+            if (
+              backup
+              && documentSignature(synchronizeResumeSectionOrder(backup.document)) !== documentSignature(initialDoc)
+            ) {
+              setPendingRecoveryBackup(backup)
+            } else {
+              if (backup) clearLocalDraftBackup(scopeId)
+              setPendingRecoveryBackup(null)
+            }
+          }
         }
       })
       .catch((caught: Error) => { if (active) setLoadError(caught.message) })
@@ -641,6 +692,7 @@ export default function ResumeEditorPage() {
       if (stored) {
         const preloadedGuidance = JSON.parse(stored) as AnalysisResult
         setGuidance(preloadedGuidance)
+        setKeywordBarDismissed(false)
         setGuidanceSignature(documentSignature(draft))
         // Don't auto-open modal - suggestions will be shown inline in sections
         sessionStorage.removeItem('resumeEditor_preloadedGuidance')
@@ -761,6 +813,33 @@ export default function ResumeEditorPage() {
     : CUSTOM_SECTION_GUIDANCE
   const canvasAiHighlights = draft
     ? buildCanvasAiHighlights(draft, guidance, review, dismissedAiKeys, vaultUpgrade, trimResult)
+    : null
+  const pendingBulletFixes = canvasAiHighlights
+    ? Array.from(canvasAiHighlights.byBulletId.values())
+    : []
+  const storedReportJd = !reportJdCleared ? getAnalysisJdContext(editor?.report_id) : null
+  const activeTargetRole =
+    guidance?.target_role?.trim()
+    || activeJdSource?.targetRole?.trim()
+    || storedReportJd?.targetRole?.trim()
+    || null
+  const activeTargetCompany =
+    guidance?.target_company?.trim()
+    || activeJdSource?.targetCompany?.trim()
+    || null
+  const activeJobDescription =
+    activeJdSource?.jdText?.trim()
+    || storedReportJd?.jdText?.trim()
+    || null
+  const activeJobUrl = activeJdSource?.jdUrl?.trim() || null
+  const activeTargetLabel = [activeTargetRole, activeTargetCompany].filter(Boolean).join(' · ') || null
+  const hasActiveTargetJob = Boolean(activeTargetLabel || activeJobDescription || activeJobUrl)
+  const liveKeywords = useMemo(
+    () => computeLiveKeywordCoverage(draft, guidance),
+    [draft, guidance],
+  )
+  const recoveryScopeId = !guestMode
+    ? (editor?.resume_id || editor?.report_id || id || null)
     : null
   const sectionSuggestionCounts = draft && (guidance || review || vaultUpgrade || trimResult)
     ? Object.fromEntries(
@@ -893,6 +972,25 @@ export default function ResumeEditorPage() {
       active = false
     }
   }, [user?.id, guestMode])
+
+  // Crash-safe local draft backup scoped per resume/report while there are unsaved changes
+  useEffect(() => {
+    if (guestMode || !recoveryScopeId || !draft || !editor || editor.status !== 'ready') return
+    if (pendingRecoveryBackup) return
+    if (!dirty) {
+      clearLocalDraftBackup(recoveryScopeId)
+      return
+    }
+    const timeout = window.setTimeout(() => {
+      saveLocalDraftBackup(recoveryScopeId, {
+        savedAt: Date.now(),
+        baseSignature: savedSignature,
+        document: draft,
+        presentation: editor.presentation ?? null,
+      })
+    }, 1200)
+    return () => window.clearTimeout(timeout)
+  }, [dirty, draft, editor, guestMode, pendingRecoveryBackup, recoveryScopeId, savedSignature])
 
   useEffect(() => {
     function handleGlobalEditorKeys(e: KeyboardEvent) {
@@ -1118,29 +1216,102 @@ export default function ResumeEditorPage() {
     )
   }
 
-  function handleOpenSaveModal() {
-    if (!draft || !dirty || saveStatus === 'saving') return
+  function defaultResumeName(asCopy: boolean): string {
+    const baseName =
+      resumeDisplayName.trim()
+      || (draft?.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')
+    if (!asCopy) return baseName
+    const targetSuffix = [activeTargetRole, activeTargetCompany].filter(Boolean).join(', ')
+    if (targetSuffix) {
+      return `${baseName} - ${targetSuffix}`.slice(0, 120)
+    }
+    return `${baseName} (Copy)`.slice(0, 120)
+  }
+
+  function openSaveModal(defaultAsCopy = false) {
+    if (!draft || saveStatus === 'saving') return
+    if (!defaultAsCopy && !dirty) return
     const prepared = prepareResumeForSubmission(draft)
     if (!prepared.document) {
       showDraftIssue(prepared.issue)
       return
     }
     requireAuthForAction('save', () => {
-      const defaultName = resumeDisplayName || (draft.contact?.full_name?.trim() ? `${draft.contact.full_name.trim()}'s resume` : 'Your resume')
-      setSaveModalNameDraft(defaultName)
+      setSaveAsCopy(defaultAsCopy)
+      setSaveModalNameDraft(defaultResumeName(defaultAsCopy))
       setSaveModalError(null)
       setSaveModalOpen(true)
     })
   }
 
-  async function handleConfirmSave(name: string) {
+  function handleOpenSaveModal() {
+    openSaveModal(false)
+  }
+
+  async function saveAsNewCopy(copyName: string) {
+    if (!draft || !editor || saveRequest.current) return
+    const prepared = prepareResumeForSubmission(draft)
+    if (!prepared.document) {
+      showDraftIssue(prepared.issue)
+      return
+    }
+    const request = Symbol('save-copy')
+    saveRequest.current = request
+    setSaveStatus('saving')
+    setError(null)
+    const flowId = startFlow('save_resume_copy')
+    try {
+      const created = await createManualResume(prepared.document.contact.full_name || copyName)
+      if (saveRequest.current !== request) return
+      if (!created.resume_id) {
+        throw new Error('Could not create a tailored copy right now.')
+      }
+      const saved = await saveManualResume(
+        created.resume_id,
+        prepared.document,
+        decisions,
+        created.version,
+        editor.presentation ?? created.presentation,
+      )
+      if (saveRequest.current !== request) return
+      if (!saved.document) {
+        throw new Error('Could not save your tailored copy right now.')
+      }
+      await Promise.resolve(renameManualResume(created.resume_id, copyName)).catch(() => {})
+      if (recoveryScopeId) clearLocalDraftBackup(recoveryScopeId)
+      setPendingRecoveryBackup(null)
+      setSaveStatus('saved')
+      const notice = `Saved tailored copy "${copyName}". Your original resume is unchanged.`
+      setVaultBannerNotice(notice)
+      navigate(`/resume/${created.resume_id}`, {
+        replace: true,
+        state: {
+          preservedJdSource: activeJdSource,
+          tailoredCopyNotice: notice,
+        },
+      })
+    } catch (caught) {
+      if (saveRequest.current !== request) return
+      setError(caught instanceof Error ? caught.message : 'Could not save a tailored copy.')
+      setSaveStatus('error')
+    } finally {
+      if (saveRequest.current === request) saveRequest.current = null
+      clearFlow(flowId)
+    }
+  }
+
+  async function handleConfirmSave(name: string, asCopy = saveAsCopy) {
     const trimmed = name.trim()
     if (!trimmed) {
       setSaveModalError('Please enter a name for your resume.')
       return
     }
-    setResumeDisplayName(trimmed)
     setSaveModalOpen(false)
+    if (asCopy && !guestMode && user && id) {
+      await saveAsNewCopy(trimmed)
+      return
+    }
+    setResumeDisplayName(trimmed)
 
     const targetResumeId = editor?.resume_id || (standalone ? id : null)
     if (targetResumeId) {
@@ -1194,6 +1365,8 @@ export default function ResumeEditorPage() {
         setDecisions(saved.decisions)
       }
       setSavedSignature(signature(saved.document, saved.decisions, saved.presentation))
+      if (recoveryScopeId) clearLocalDraftBackup(recoveryScopeId)
+      setPendingRecoveryBackup(null)
       setSaveStatus('saved')
       setDownloaded(null)
       if (user && !guestMode && vaultRawContent !== null) {
@@ -1262,17 +1435,55 @@ export default function ResumeEditorPage() {
       setTailoringOpen(false)
       return
     }
+    setActiveJdSource((current) => ({
+      jdText: source.jdText?.trim() || undefined,
+      jdUrl: source.jdUrl?.trim() || undefined,
+      targetRole: current?.targetRole ?? null,
+      targetCompany: current?.targetCompany ?? null,
+    }))
     setGuidanceLoading(true)
     setGuidanceError(null)
     try {
       const result = await getManualResumeJobGuidance(editor.resume_id, prepared.document, source)
       setGuidance(result)
+      setKeywordBarDismissed(false)
       setGuidanceSignature(documentSignature(prepared.document))
+      setActiveJdSource({
+        jdText: source.jdText?.trim() || undefined,
+        jdUrl: source.jdUrl?.trim() || undefined,
+        targetRole: result.target_role ?? null,
+        targetCompany: result.target_company ?? null,
+      })
     } catch (caught) {
       setGuidanceError(caught instanceof Error ? caught.message : 'Could not analyze this job right now.')
     } finally {
       setGuidanceLoading(false)
     }
+  }
+
+  function handleClearActiveJob() {
+    setActiveJdSource(null)
+    setGuidance(null)
+    setReportJdCleared(true)
+    setKeywordBarDismissed(false)
+  }
+
+  function handleRestoreLocalBackup() {
+    if (!pendingRecoveryBackup || !draft) return
+    const restoredDoc = synchronizeResumeSectionOrder(pendingRecoveryBackup.document)
+    changeDraft(restoredDoc, { label: 'Restored unsaved local draft', isAi: false })
+    if (pendingRecoveryBackup.presentation && editor?.presentation) {
+      changePresentation(pendingRecoveryBackup.presentation)
+    }
+    if (recoveryScopeId) clearLocalDraftBackup(recoveryScopeId)
+    setPendingRecoveryBackup(null)
+    setVaultBannerNotice('Restored your unsaved local draft.')
+    window.setTimeout(() => setVaultBannerNotice(null), 5000)
+  }
+
+  function handleDiscardLocalBackup() {
+    if (recoveryScopeId) clearLocalDraftBackup(recoveryScopeId)
+    setPendingRecoveryBackup(null)
   }
 
   function editGuidanceSection(section: EditorTab) {
@@ -1351,6 +1562,14 @@ export default function ResumeEditorPage() {
       showDraftIssue(prepared.issue)
       setCoverLetterOpen(false)
       return
+    }
+    if (options.jdText?.trim() || options.jdUrl?.trim()) {
+      setActiveJdSource((current) => ({
+        jdText: options.jdText?.trim() || current?.jdText,
+        jdUrl: options.jdUrl?.trim() || current?.jdUrl,
+        targetRole: current?.targetRole ?? null,
+        targetCompany: current?.targetCompany ?? null,
+      }))
     }
     setCoverLetterLoading(true)
     setCoverLetterError(null)
@@ -1772,9 +1991,6 @@ export default function ResumeEditorPage() {
     window.setTimeout(() => setVaultBannerNotice(null), 5000)
   }
 
-  const activeTargetRole = guidance?.target_role || getAnalysisJdContext(editor?.report_id)?.targetRole || null
-  const activeJobDescription = getAnalysisJdContext(editor?.report_id)?.jdText || null
-
   async function handleInlineRewriteBullet(
     params: BulletAiRewriteParams,
   ): Promise<InlineBulletRewriteResponse | null> {
@@ -1918,6 +2134,35 @@ export default function ResumeEditorPage() {
         label: `Trimmed ${appliedCount} long bullet${appliedCount === 1 ? '' : 's'} for 1-page fit`,
         isAi: true,
       })
+    }
+  }
+
+  function handleApplyAllBulletFixes() {
+    if (!draft || pendingBulletFixes.length === 0) return
+    let current = draft
+    let appliedCount = 0
+    let appliedTrim = false
+    for (const suggestion of pendingBulletFixes) {
+      const result = applyCanvasBulletSuggestion(current, suggestion)
+      if (result.applied) {
+        current = result.updated
+        appliedCount += 1
+        if (suggestion.source === 'trim') appliedTrim = true
+      }
+    }
+    if (appliedCount > 0) {
+      if (appliedTrim) {
+        setTrimResult(null)
+        setTrimNotice(null)
+      }
+      changeDraft(current, {
+        label: `Applied ${appliedCount} AI bullet fix${appliedCount === 1 ? '' : 'es'}`,
+        isAi: true,
+      })
+      setVaultBannerNotice(
+        `Applied ${appliedCount} AI bullet rewrite${appliedCount === 1 ? '' : 's'}. Use Undo AI anytime to revert.`,
+      )
+      window.setTimeout(() => setVaultBannerNotice(null), 5000)
     }
   }
 
@@ -2075,6 +2320,30 @@ export default function ResumeEditorPage() {
               </span>
             )
           })()}
+          {hasActiveTargetJob && (
+            <span
+              data-testid="active-target-job-chip"
+              className="inline-flex items-center gap-1 rounded-full border border-sky-200 dark:border-sky-800/70 bg-sky-50/90 dark:bg-sky-950/40 pl-2.5 pr-1 py-0.5 text-xs font-medium text-sky-900 dark:text-sky-200 max-w-[16rem]"
+              title={
+                activeTargetLabel
+                  ? `Active target job: ${activeTargetLabel} (shared across AI tools)`
+                  : 'Active target job description shared across AI tools'
+              }
+            >
+              <span className="truncate">
+                {activeTargetLabel ? `Target: ${activeTargetLabel}` : 'Target JD active'}
+              </span>
+              <button
+                type="button"
+                onClick={handleClearActiveJob}
+                aria-label="Clear target job"
+                title="Clear target job"
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-sky-700/80 hover:bg-sky-200/70 hover:text-sky-950 dark:text-sky-300 dark:hover:bg-sky-800/70 cursor-pointer"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -2098,15 +2367,32 @@ export default function ResumeEditorPage() {
               isAuthenticated={Boolean(user)}
             />
             {canvasAiHighlights && canvasAiHighlights.totalActionableCount > 0 && (
-              <button
-                type="button"
-                onClick={handleJumpToNextAiSuggestion}
-                title="Jump to next inline AI suggestion"
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer"
+              <div
+                role="group"
+                aria-label="Inline AI fixes"
+                className="inline-flex items-center overflow-hidden rounded-lg border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40"
               >
-                <Sparkles className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                <span>Next AI fix ({canvasAiHighlights.totalActionableCount})</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={handleJumpToNextAiSuggestion}
+                  title="Jump to next inline AI suggestion"
+                  className="inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  <span>Next AI fix ({canvasAiHighlights.totalActionableCount})</span>
+                </button>
+                {pendingBulletFixes.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={handleApplyAllBulletFixes}
+                    title={`Apply all ${pendingBulletFixes.length} inline bullet rewrites in one click`}
+                    className="inline-flex min-h-8 items-center gap-1 border-l border-amber-300/90 dark:border-amber-700/70 bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer"
+                  >
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Apply all ({pendingBulletFixes.length})</span>
+                  </button>
+                )}
+              </div>
             )}
             {(draftHistory.past.length > 0 || draftHistory.future.length > 0) && (
               <div
@@ -2185,6 +2471,103 @@ export default function ResumeEditorPage() {
           </div>
         </div>
       </header>
+
+      {pendingRecoveryBackup && (
+        <div
+          role="region"
+          aria-label="Unsaved local draft recovery"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-100 shrink-0"
+        >
+          <div className="flex items-center gap-2">
+            <History className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" aria-hidden="true" />
+            <span>
+              <strong className="font-semibold">Unsaved local draft found</strong>{' '}
+              (saved {formatBackupAge(pendingRecoveryBackup.savedAt)}). Restore your recent changes or discard to keep the saved version.
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleRestoreLocalBackup}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Restore draft</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDiscardLocalBackup}
+              className="rounded-lg border border-amber-300 dark:border-amber-700 bg-surface px-2.5 py-1 text-xs font-medium text-content-primary hover:bg-surface-hover transition-colors cursor-pointer"
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
+
+      {liveKeywords && !keywordBarDismissed && (
+        <div
+          role="region"
+          aria-label="Live JD keyword coverage"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-theme bg-surface px-3 py-2 text-xs shadow-xs shrink-0"
+        >
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-content-primary shrink-0 mr-1">
+              <Target className="h-3.5 w-3.5 text-brand-600 dark:text-sky-400" aria-hidden="true" />
+              <span>
+                JD keywords: <span className="tabular-nums">{liveKeywords.matchedCount}/{liveKeywords.totalCount}</span> ({liveKeywords.percent}%)
+              </span>
+            </span>
+            {liveKeywords.items.map((item) =>
+              item.matched ? (
+                <span
+                  key={item.keyword}
+                  data-keyword-state="matched"
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-emerald-200"
+                >
+                  <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <span>{item.keyword}</span>
+                </span>
+              ) : (
+                <button
+                  key={item.keyword}
+                  type="button"
+                  data-keyword-state="missing"
+                  onClick={() => handleCanvasAddMissingSkill(item.keyword)}
+                  title={`Add "${item.keyword}" to Skills`}
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer"
+                >
+                  <Plus className="h-3 w-3 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                  <span>{item.keyword}</span>
+                </button>
+              ),
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {user && !guestMode && Boolean(id) && (
+              <button
+                type="button"
+                onClick={() => openSaveModal(true)}
+                disabled={saveStatus === 'saving'}
+                className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface-subtle px-2 py-1 text-[11px] font-semibold text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer disabled:opacity-50"
+                title="Save this tailored draft as a separate resume copy"
+              >
+                <Copy className="h-3 w-3" aria-hidden="true" />
+                <span>Save tailored copy</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setKeywordBarDismissed(true)}
+              aria-label="Hide JD keyword tracker"
+              title="Hide JD keyword tracker"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-content-muted hover:bg-surface-hover hover:text-content-primary cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {vaultGenInfo && (
         <div
@@ -2402,6 +2785,8 @@ export default function ResumeEditorPage() {
         <JobTailoringModal
           loading={guidanceLoading}
           guidance={guidance}
+          initialJdText={activeJobDescription}
+          initialJdUrl={activeJobUrl}
           sectionSuggestions={guidanceSections}
           onAnalyze={(source) => void analyzeJob(source)}
           onEditSection={editGuidanceSection}
@@ -2437,6 +2822,9 @@ export default function ResumeEditorPage() {
           loading={coverLetterLoading}
           letter={coverLetter}
           error={coverLetterError}
+          initialJdText={activeJobDescription}
+          initialJdUrl={activeJobUrl}
+          targetLabel={activeTargetLabel}
           onGenerate={(options) => void generateCoverLetterFor(options)}
           onSave={saveCoverLetterFor}
           onClose={() => setCoverLetterOpen(false)}
@@ -2486,10 +2874,12 @@ export default function ResumeEditorPage() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="save-resume-dialog-title" className="text-lg font-bold text-content-primary">
-                  Name your resume
+                  {saveAsCopy ? 'Save tailored copy' : 'Name your resume'}
                 </h2>
                 <p className="mt-1 text-xs text-content-muted">
-                  Give this resume a memorable name to easily identify it in your account.
+                  {saveAsCopy
+                    ? 'Creates a separate copy in your account and leaves your current resume untouched.'
+                    : 'Give this resume a memorable name to easily identify it in your account.'}
                 </p>
               </div>
               <button
@@ -2506,10 +2896,54 @@ export default function ResumeEditorPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                void handleConfirmSave(saveModalNameDraft)
+                void handleConfirmSave(saveModalNameDraft, saveAsCopy)
               }}
               className="mt-4 space-y-4"
             >
+              {!guestMode && Boolean(user) && Boolean(id) && (
+                <div
+                  role="group"
+                  aria-label="Save destination"
+                  className="grid grid-cols-2 gap-1 rounded-xl border border-border-theme bg-surface-subtle p-1 text-xs"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={!saveAsCopy}
+                    disabled={saveStatus === 'saving'}
+                    onClick={() => {
+                      setSaveAsCopy(false)
+                      setSaveModalNameDraft(defaultResumeName(false))
+                      setSaveModalError(null)
+                    }}
+                    className={`rounded-lg px-2.5 py-1.5 font-semibold transition-all cursor-pointer ${
+                      !saveAsCopy
+                        ? 'bg-surface text-content-primary shadow-xs'
+                        : 'text-content-muted hover:text-content-primary'
+                    }`}
+                  >
+                    Update current
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={saveAsCopy}
+                    disabled={saveStatus === 'saving'}
+                    onClick={() => {
+                      setSaveAsCopy(true)
+                      setSaveModalNameDraft(defaultResumeName(true))
+                      setSaveModalError(null)
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold transition-all cursor-pointer ${
+                      saveAsCopy
+                        ? 'bg-surface text-content-primary shadow-xs'
+                        : 'text-content-muted hover:text-content-primary'
+                    }`}
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Save as new copy</span>
+                  </button>
+                </div>
+              )}
+
               <div>
                 <label htmlFor="save-modal-resume-name-input" className="block text-xs font-semibold uppercase tracking-wider text-content-secondary mb-1.5">
                   Resume name
@@ -2548,7 +2982,7 @@ export default function ResumeEditorPage() {
                   disabled={saveStatus === 'saving'}
                   className="journey-btn-primary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm"
                 >
-                  {saveStatus === 'saving' ? 'Saving...' : 'Save'}
+                  {saveStatus === 'saving' ? 'Saving...' : saveAsCopy ? 'Save new copy' : 'Save'}
                 </button>
               </div>
             </form>
@@ -2828,7 +3262,7 @@ export default function ResumeEditorPage() {
                 onRewriteBullet={handleInlineRewriteBullet}
                 onSaveBulletToVault={handleSaveBulletToVault}
                 vaultRawContent={vaultRawContent}
-                hasActiveJd={Boolean(activeJobDescription || guidance)}
+                hasActiveJd={Boolean(activeJobDescription || activeJobUrl || guidance)}
                 onClearHighlight={() => {
                   setHighlightTarget(null)
                   try {
@@ -2857,7 +3291,7 @@ export default function ResumeEditorPage() {
                 onApplyAiDraft={(next, label) => changeDraft(next, { label, isAi: true })}
                 onSaveBulletToVault={handleSaveBulletToVault}
                 vaultRawContent={vaultRawContent}
-                hasActiveJd={Boolean(activeJobDescription || guidance)}
+                hasActiveJd={Boolean(activeJobDescription || activeJobUrl || guidance)}
                 onClearHighlight={() => {
                   setHighlightTarget(null)
                   try {
