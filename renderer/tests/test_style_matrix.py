@@ -6,6 +6,7 @@ from scripts.compile_style_matrix import (
     _compile_timeout_seconds,
     _expected_font_marker,
     _smoke_manifest,
+    _warm,
 )
 
 
@@ -88,3 +89,36 @@ def test_smoke_manifest_selects_every_template_and_font_pair():
         for template_id in ("professional", "compact", "student")
         for font in ("lato", "source-sans", "libertinus")
     }
+
+
+def test_warm_compiles_every_custom_font_size_against_real_resume_fixture(monkeypatch, tmp_path):
+    import scripts.compile_style_matrix as csm
+
+    compiled_sources = []
+    monkeypatch.setattr(csm, "OUTPUT_ROOT", tmp_path)
+    monkeypatch.setattr(csm, "_remove_outputs", lambda: None)
+
+    def fake_compile(source, *, only_cached):
+        assert only_cached is False
+        compiled_sources.append((source.name, source.read_text(encoding="utf-8") if source.is_file() else ""))
+
+    monkeypatch.setattr(csm, "_compile", fake_compile)
+
+    manifest = [
+        {
+            "template_id": template_id,
+            "combination_id": f"{font}-balanced-standard-ruled-black-icons",
+            "source": f"{template_id}/{font}/resume.tex",
+        }
+        for template_id in ("professional", "compact", "student")
+        for font in ("lato", "source-sans", "libertinus")
+    ]
+    _warm(manifest)
+
+    # 9 font/template pairs + 13 font_size warm builds (small, medium, large + 8.5..13.0 in 0.5pt steps)
+    assert len(compiled_sources) == 22
+    warm_tex = "\n".join(content for _, content in compiled_sources[9:])
+    assert r"\usepackage{fix-cm}" in warm_tex
+    assert r"\renewcommand\normalsize{\@setfontsize\normalsize{8.5pt}{10.2pt}}" in warm_tex
+    assert r"\renewcommand\normalsize{\@setfontsize\normalsize{13pt}{15.6pt}}" in warm_tex
+    assert "Synthetic Flexible Candidate" in warm_tex

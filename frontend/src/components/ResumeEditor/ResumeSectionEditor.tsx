@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Bold, Check, ChevronDown, Copy, Lightbulb, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bold, Check, ChevronDown, Copy, Lightbulb, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import type { BuiltInEditorTab } from './types'
 import type {
   StructuredResume,
@@ -841,6 +841,7 @@ export default function ResumeSectionEditor({
   }
 
   if (activeTab === 'achievements') {
+    const achievements = document.achievements ?? []
     return (
       <div className="grid gap-4" data-section="achievements">
         {suggestionPanel}
@@ -851,28 +852,25 @@ export default function ResumeSectionEditor({
             onChange={onChange}
           />
         )}
-        <Entries title={sectionTitle('achievements', 'Achievements')} addLabel="Add achievement" onAdd={() => {
-        const next = copy(document)
-        if (!next.achievements) next.achievements = []
-        next.achievements.push({ id: id('achievement'), text: '' })
-        onChange(next)
-      }}>
-        {(document.achievements ?? []).map((entry, index) => (
-          <div key={entry.id} data-entry-id={entry.id} data-bullet-id={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[minmax(0,1fr)_16rem_auto] transition-colors duration-150 ease-out rounded-lg p-1">
-            <textarea aria-label={`Achievement ${index + 1}`} className="journey-input min-h-20 resize-y" value={entry.text} placeholder="Won first place at the 2026 campus hackathon" onChange={(event) => {
-              const next = copy(document); next.achievements[index].text = event.target.value; onChange(next)
-            }} />
-            <input aria-label={`Achievement ${index + 1} URL`} type="url" className="journey-input" value={text(entry.url)} placeholder="Optional evidence URL" onChange={(event) => {
-              const next = copy(document); next.achievements[index].url = event.target.value || null; onChange(next)
-            }} />
-            <div className="flex flex-wrap gap-1">
-              {flexible && <><IconButton label={`Move Achievement ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.achievements = moveItem(next.achievements, index, -1); onChange(next) }}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move Achievement ${index + 1} later`} disabled={index === (document.achievements ?? []).length - 1} onClick={() => { const next = copy(document); next.achievements = moveItem(next.achievements, index, 1); onChange(next) }}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Achievement ${index + 1}`} onClick={() => { const next = copy(document); next.achievements.splice(index + 1, 0, { ...structuredClone(entry), id: id('achievement') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}
-              <RemoveButton compact={flexible} label={`Remove Achievement ${index + 1}`} onClick={() => {
-                const next = copy(document); next.achievements.splice(index, 1); onChange(next)
-              }} />
-            </div>
-          </div>
-        ))}
+        <Entries
+          title={sectionTitle('achievements', 'Achievements')}
+          addLabel="Add achievement"
+          onAdd={() => {
+            const next = copy(document)
+            if (!next.achievements) next.achievements = []
+            next.achievements.push({ id: id('achievement'), text: '' })
+            onChange(next)
+          }}
+        >
+          <AchievementsList
+            achievements={achievements}
+            flexible={flexible}
+            onChange={(nextAchievements) => {
+              const next = copy(document)
+              next.achievements = nextAchievements
+              onChange(next)
+            }}
+          />
         </Entries>
       </div>
     )
@@ -895,15 +893,15 @@ export default function ResumeSectionEditor({
         onChange(next)
       }}>
       {(document.skills ?? []).map((group, index) => (
-        <div key={group.id} data-entry-id={group.id} data-bullet-id={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] transition-colors duration-150 ease-out rounded-lg p-1">
+        <div key={group.id} data-entry-id={group.id} data-bullet-id={group.id} className="grid gap-3 border-b border-border-theme pb-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] items-start transition-colors duration-150 ease-out rounded-lg p-1">
           <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
             const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
           }} />
-          <CommaListField ariaLabel="Skills" placeholder="Python, Java, TypeScript" values={group.skills ?? []} onChange={(values) => {
+          <CommaListField ariaLabel="Skills" showChips placeholder="Python, Java, TypeScript" values={group.skills ?? []} onChange={(values) => {
             const next = copy(document); next.skills[index].skills = values; onChange(next)
           }} />
-          <div className="flex flex-wrap gap-1">
-            {flexible && <><IconButton label={`Move Skill group ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, -1); onChange(next) }}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move Skill group ${index + 1} later`} disabled={index === (document.skills ?? []).length - 1} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, 1); onChange(next) }}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Skill group ${index + 1}`} onClick={() => { const next = copy(document); next.skills.splice(index + 1, 0, { ...structuredClone(group), id: id('skill-group') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton></>}
+          <div className="flex flex-wrap gap-1 pt-0.5">
+            {flexible && <><IconButton label={`Move Skill group ${index + 1} earlier`} disabled={index === 0} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, -1); onChange(next) }}><ArrowUp className="h-3.5 w-3.5" aria-hidden="true" /></IconButton><IconButton label={`Move Skill group ${index + 1} later`} disabled={index === (document.skills ?? []).length - 1} onClick={() => { const next = copy(document); next.skills = moveItem(next.skills, index, 1); onChange(next) }}><ArrowDown className="h-3.5 w-3.5" aria-hidden="true" /></IconButton><IconButton label={`Duplicate Skill group ${index + 1}`} onClick={() => { const next = copy(document); next.skills.splice(index + 1, 0, { ...structuredClone(group), id: id('skill-group') }); onChange(next) }}><Copy className="h-3.5 w-3.5" aria-hidden="true" /></IconButton></>}
             <RemoveButton compact={flexible} label={`Remove Skill group ${index + 1}`} onClick={() => {
               const next = copy(document); next.skills.splice(index, 1); onChange(next)
             }} />
@@ -1160,7 +1158,21 @@ function Field({ label: fieldLabel, value, onChange, type = 'text', placeholder 
   return <label><span className="journey-label">{fieldLabel}</span><input type={type} className={fieldClass} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>
 }
 
-function CommaListField({ label: fieldLabel, ariaLabel, values, placeholder, onChange }: { label?: string; ariaLabel?: string; values: string[]; placeholder?: string; onChange: (values: string[]) => void }) {
+function CommaListField({
+  label: fieldLabel,
+  ariaLabel,
+  values,
+  placeholder,
+  showChips = false,
+  onChange,
+}: {
+  label?: string
+  ariaLabel?: string
+  values: string[]
+  placeholder?: string
+  showChips?: boolean
+  onChange: (values: string[]) => void
+}) {
   const canonical = values.join(', ')
   const [draft, setDraft] = useState(canonical)
 
@@ -1170,23 +1182,225 @@ function CommaListField({ label: fieldLabel, ariaLabel, values, placeholder, onC
     setDraft((current) => (commaList(current).join(', ') === canonical ? current : canonical))
   }, [canonical])
 
+  const removeChip = (indexToRemove: number) => {
+    const nextValues = values.filter((_, idx) => idx !== indexToRemove)
+    setDraft(nextValues.join(', '))
+    onChange(nextValues)
+  }
+
   const control = (
-    <input
-      type="text"
-      aria-label={fieldLabel ? undefined : ariaLabel}
-      className={fieldClass}
-      value={draft}
-      placeholder={placeholder}
-      onChange={(event) => {
-        setDraft(event.target.value)
-        onChange(commaList(event.target.value))
-      }}
-      onBlur={() => setDraft(commaList(draft).join(', '))}
-    />
+    <div className="grid min-w-0 gap-1.5">
+      <input
+        type="text"
+        aria-label={fieldLabel ? undefined : ariaLabel}
+        className={fieldClass}
+        value={draft}
+        placeholder={placeholder}
+        onChange={(event) => {
+          setDraft(event.target.value)
+          onChange(commaList(event.target.value))
+        }}
+        onBlur={() => setDraft(commaList(draft).join(', '))}
+      />
+      {showChips && values.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" data-testid="skill-chip-list">
+          {values.map((skill, chipIdx) => (
+            <span
+              key={`${skill}-${chipIdx}`}
+              className="inline-flex items-center gap-1 rounded-md border border-border-theme bg-surface-subtle px-2 py-0.5 text-xs font-medium text-content-secondary"
+            >
+              <span>{skill}</span>
+              <button
+                type="button"
+                aria-label={`Remove ${skill}`}
+                title={`Remove ${skill}`}
+                onClick={() => removeChip(chipIdx)}
+                className="inline-flex h-4 w-4 items-center justify-center rounded text-content-muted hover:bg-surface-hover hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   )
 
   if (!fieldLabel) return control
   return <label><span className="journey-label">{fieldLabel}</span>{control}</label>
+}
+
+function AchievementsList({
+  achievements,
+  flexible = false,
+  onChange,
+}: {
+  achievements: StructuredResume['achievements']
+  flexible?: boolean
+  onChange: (achievements: StructuredResume['achievements']) => void
+}) {
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
+  const list = achievements ?? []
+
+  const formatActiveAchievement = (marker: '**' | '*', targetId?: string) => {
+    const activeId = targetId ?? focusedId ?? list[list.length - 1]?.id
+    if (!activeId) return
+    const target = list.find((a) => a.id === activeId)
+    if (!target) return
+    const el = textareaRefs.current[activeId]
+    const start = el ? el.selectionStart ?? target.text.length : target.text.length
+    const end = el ? el.selectionEnd ?? target.text.length : target.text.length
+    const result = applyMarkdownWrap(target.text, start, end, marker)
+    onChange(list.map((item) => (item.id === activeId ? { ...item, text: result.text } : item)))
+    queueMicrotask(() => {
+      const node = textareaRefs.current[activeId]
+      if (!node) return
+      node.focus()
+      node.setSelectionRange(result.selectionStart, result.selectionEnd)
+    })
+  }
+
+  return (
+    <div className="grid min-w-0 gap-2.5">
+      {list.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-content-muted">
+            (Awards, scholarships, hackathons, or publications)
+          </span>
+          <div className="inline-flex items-center gap-0.5 rounded-md border border-border-theme bg-surface-subtle p-0.5 text-[11px] font-mono">
+            <button
+              type="button"
+              aria-label="Bold Achievements"
+              title="Wrap selection in **bold** (Cmd/Ctrl+B)"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => formatActiveAchievement('**')}
+              className="rounded px-1.5 py-0.5 font-semibold text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+            >
+              **bold**
+            </button>
+            <button
+              type="button"
+              aria-label="Italic Achievements"
+              title="Wrap selection in *italic* (Cmd/Ctrl+I)"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => formatActiveAchievement('*')}
+              className="rounded px-1.5 py-0.5 italic text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+            >
+              *italic*
+            </button>
+          </div>
+        </div>
+      )}
+      {list.map((entry, index) => {
+        const lengthHint = analyzeBulletLength(entry.text)
+        const showLengthHint = Boolean(lengthHint) && (focusedId === entry.id || lengthHint?.tone === 'warn')
+        return (
+          <div
+            key={entry.id}
+            data-entry-id={entry.id}
+            data-bullet-id={entry.id}
+            className="group grid gap-2 border-b border-border-theme pb-3 sm:grid-cols-[minmax(0,1fr)_14rem_auto] items-start transition-colors duration-150 ease-out rounded-lg p-1"
+          >
+            <div className="min-w-0">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <span
+                  data-testid="bullet-marker"
+                  className="mt-3.5 flex h-2 w-2 shrink-0 rounded-full bg-slate-500 dark:bg-slate-400 group-focus-within:bg-brand-500 dark:group-focus-within:bg-brand-400 group-focus-within:scale-125 transition-all"
+                  aria-hidden="true"
+                />
+                <textarea
+                  ref={(node) => {
+                    textareaRefs.current[entry.id] = node
+                  }}
+                  aria-label={`Achievement ${index + 1}`}
+                  className="journey-input min-h-20 resize-y flex-1"
+                  value={entry.text}
+                  placeholder="Won first place at the 2026 campus hackathon"
+                  onFocus={() => setFocusedId(entry.id)}
+                  onBlur={() => setFocusedId((current) => (current === entry.id ? null : current))}
+                  onKeyDown={(event) => {
+                    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
+                      const key = event.key.toLowerCase()
+                      if (key === 'b') {
+                        event.preventDefault()
+                        formatActiveAchievement('**', entry.id)
+                      } else if (key === 'i') {
+                        event.preventDefault()
+                        formatActiveAchievement('*', entry.id)
+                      }
+                    }
+                  }}
+                  onChange={(event) =>
+                    onChange(list.map((item, idx) => (idx === index ? { ...item, text: event.target.value } : item)))
+                  }
+                />
+              </div>
+              {showLengthHint && lengthHint && (
+                <p
+                  data-testid={`bullet-length-hint-${entry.id}`}
+                  className={`mt-1 pl-4.5 text-[11px] font-medium tabular-nums ${
+                    lengthHint.tone === 'warn'
+                      ? 'text-amber-700 dark:text-amber-300'
+                      : lengthHint.tone === 'good'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-content-muted'
+                  }`}
+                >
+                  {lengthHint.label}
+                </p>
+              )}
+            </div>
+            <input
+              aria-label={`Achievement ${index + 1} URL`}
+              type="url"
+              className="journey-input"
+              value={text(entry.url)}
+              placeholder="Optional evidence URL"
+              onChange={(event) =>
+                onChange(list.map((item, idx) => (idx === index ? { ...item, url: event.target.value || null } : item)))
+              }
+            />
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {flexible && (
+                <>
+                  <IconButton
+                    label={`Move Achievement ${index + 1} earlier`}
+                    disabled={index === 0}
+                    onClick={() => onChange(moveItem(list, index, -1))}
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
+                    label={`Move Achievement ${index + 1} later`}
+                    disabled={index === list.length - 1}
+                    onClick={() => onChange(moveItem(list, index, 1))}
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
+                    label={`Duplicate Achievement ${index + 1}`}
+                    onClick={() => {
+                      const next = [...list]
+                      next.splice(index + 1, 0, { ...structuredClone(entry), id: id('achievement') })
+                      onChange(next)
+                    }}
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  </IconButton>
+                </>
+              )}
+              <RemoveButton
+                compact={flexible}
+                label={`Remove Achievement ${index + 1}`}
+                onClick={() => onChange(list.filter((_, idx) => idx !== index))}
+              />
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 function RoleTitleField({ entryId, value, bold, onChange, onBoldChange }: { entryId: string; value: string; bold: boolean; onChange: (value: string) => void; onBoldChange: (value: boolean) => void }) {
@@ -1496,11 +1710,11 @@ function LinkEditor({ label: linkLabel, links, onChange }: { label: string; link
 }
 
 function IconButton({ label, disabled = false, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="journey-btn-quiet h-11 w-11 px-2 no-underline">{children}</button>
+  return <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="journey-btn-quiet !min-h-8 h-8 w-8 px-1.5 no-underline">{children}</button>
 }
 
 function RemoveButton({ onClick, compact = false, label: accessibleLabel = 'Remove' }: { onClick: () => void; compact?: boolean; label?: string }) {
-  return <button type="button" aria-label={compact ? accessibleLabel : undefined} title={accessibleLabel} onClick={onClick} className={`journey-btn-danger self-start ${compact ? 'h-11 w-11 px-2' : ''}`}><Trash2 className="h-4 w-4" aria-hidden="true" />{!compact && ' Remove'}</button>
+  return <button type="button" aria-label={compact ? accessibleLabel : undefined} title={accessibleLabel} onClick={onClick} className={`journey-btn-danger self-start ${compact ? '!min-h-8 h-8 w-8 px-1.5' : '!min-h-8 py-1 px-2.5 text-xs'}`}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />{!compact && ' Remove'}</button>
 }
 
 function label(value: string): string {

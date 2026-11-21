@@ -775,6 +775,53 @@ export default function ResumeEditorPage() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [saveModalOpen, saveStatus])
 
+  const globalShortcutRef = useRef<{
+    triggerSave: () => void
+    prevTab: () => void
+    nextTab: () => void
+  }>({
+    triggerSave: () => {},
+    prevTab: () => {},
+    nextTab: () => {},
+  })
+
+  globalShortcutRef.current = {
+    triggerSave: () => {
+      if (!draft || !dirty || saveStatus === 'saving' || saveModalOpen) return
+      handleOpenSaveModal()
+    },
+    prevTab: () => {
+      if (previousTab) selectSection(previousTab.id)
+    },
+    nextTab: () => {
+      if (nextTab) selectSection(nextTab.id)
+    },
+  }
+
+  useEffect(() => {
+    function handleGlobalEditorKeys(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
+        const key = e.key.toLowerCase()
+        if (key === 's') {
+          e.preventDefault()
+          globalShortcutRef.current.triggerSave()
+          return
+        }
+        if (key === '[') {
+          e.preventDefault()
+          globalShortcutRef.current.prevTab()
+          return
+        }
+        if (key === ']') {
+          e.preventDefault()
+          globalShortcutRef.current.nextTab()
+        }
+      }
+    }
+    window.addEventListener('keydown', handleGlobalEditorKeys)
+    return () => window.removeEventListener('keydown', handleGlobalEditorKeys)
+  }, [])
+
   const resumingGuestDraft = guestMode && Boolean(user) && !handoffError && hasPendingEditorHandoff(location.pathname)
   if (authLoading || loading || resumingGuestDraft) {
     return (
@@ -2080,9 +2127,25 @@ export default function ResumeEditorPage() {
                     </button>
                   )}
                 </nav>
-                <div className="hidden sm:inline-flex shrink-0 items-center gap-1.5 border-l border-border-theme pl-2.5 pr-2 text-[11px] tabular-nums text-content-muted">
-                  <span>Step {activeTabIndex + 1} of {tabs.length}</span>
-                  <span className="font-semibold text-brand-600 dark:text-sky-400">{progressPercent}%</span>
+                <div className="flex shrink-0 items-center gap-1.5 border-l border-border-theme pl-2 pr-1.5">
+                  <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] tabular-nums text-content-muted">
+                    <span>Step {activeTabIndex + 1} of {tabs.length}</span>
+                    <span className="font-semibold text-brand-600 dark:text-sky-400">{progressPercent}%</span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={sectionTipOpen}
+                    aria-controls={sectionTipId}
+                    onClick={() => setSectionTipOpen((current) => !current)}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 cursor-pointer ${
+                      sectionTipOpen
+                        ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-sky-500/40 dark:bg-sky-950/50 dark:text-sky-300'
+                        : 'border-border-theme bg-surface-subtle text-content-muted hover:text-content-primary'
+                    }`}
+                  >
+                    <HelpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Writing tip</span>
+                  </button>
                 </div>
               </div>
               <div
@@ -2101,37 +2164,19 @@ export default function ResumeEditorPage() {
             </div>
           </div>
           <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid min-w-0 scroll-mt-24 gap-4">
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-end">
-                <button
-                  type="button"
-                  aria-expanded={sectionTipOpen}
-                  aria-controls={sectionTipId}
-                  onClick={() => setSectionTipOpen((current) => !current)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
-                    sectionTipOpen
-                      ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-sky-500/40 dark:bg-sky-950/50 dark:text-sky-300'
-                      : 'border-border-theme bg-surface-subtle text-content-muted hover:text-content-primary'
-                  }`}
-                >
-                  <HelpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Writing tip</span>
-                </button>
+            {sectionTipOpen && (
+              <div
+                id={sectionTipId}
+                role="note"
+                aria-label="Section writing tip"
+                className="rounded-xl border border-border-theme bg-surface-subtle/80 p-3.5 text-xs leading-5 text-content-secondary space-y-1.5"
+              >
+                <p>{activeGuidance.description}</p>
+                <p className="text-content-muted">
+                  <strong className="font-semibold text-content-primary">Example:</strong> {activeGuidance.example}
+                </p>
               </div>
-              {sectionTipOpen && (
-                <div
-                  id={sectionTipId}
-                  role="note"
-                  aria-label="Section writing tip"
-                  className="rounded-xl border border-border-theme bg-surface-subtle/80 p-3.5 text-xs leading-5 text-content-secondary space-y-1.5"
-                >
-                  <p>{activeGuidance.description}</p>
-                  <p className="text-content-muted">
-                    <strong className="font-semibold text-content-primary">Example:</strong> {activeGuidance.example}
-                  </p>
-                </div>
-              )}
-            </div>
+            )}
             {activeTab === 'sections' ? (
               <FlexibleSectionsEditor
                 document={draft}

@@ -462,5 +462,39 @@ describe('ResumeSectionEditor bullet polish', () => {
     fireEvent.keyDown(textarea, { key: 'i', ctrlKey: true })
     expect(textarea).toHaveValue('*Reduced* latency by **42%**')
   })
+
+  it('renders interactive removable skill chips and formats achievement entries with bold/italic and length hints', () => {
+    function SkillsAndAchievementsHarness() {
+      const [tab, setTab] = useState<BuiltInEditorTab>('skills')
+      const [document, setDocument] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        skills: [{ id: 'skill-1', label: 'Languages', skills: ['Python', 'TypeScript', 'Rust'] }],
+        achievements: [{ id: 'ach-1', text: 'Won first place at the 2026 national cloud systems hackathon.' }],
+      }))
+      return (
+        <>
+          <button type="button" onClick={() => setTab('achievements')}>Switch to achievements</button>
+          <ResumeSectionEditor activeTab={tab} document={document} onChange={setDocument} flexible />
+        </>
+      )
+    }
+
+    render(<SkillsAndAchievementsHarness />)
+
+    // Removable skill chips appear below the Skills input
+    expect(screen.getByTestId('skill-chip-list')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove TypeScript' }))
+    expect(screen.getByLabelText('Skills')).toHaveValue('Python, Rust')
+
+    // Switch to achievements and verify bullet marker, bold toolbar, and length cue
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to achievements' }))
+    const achInput = screen.getByLabelText('Achievement 1') as HTMLTextAreaElement
+    fireEvent.focus(achInput)
+    expect(screen.getByTestId('bullet-length-hint-ach-1')).toHaveTextContent('~1 line')
+
+    achInput.setSelectionRange(4, 15)
+    fireEvent.click(screen.getByRole('button', { name: 'Bold Achievements' }))
+    expect(achInput).toHaveValue('Won **first place** at the 2026 national cloud systems hackathon.')
+  })
 })
 

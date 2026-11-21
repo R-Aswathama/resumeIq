@@ -607,7 +607,7 @@ function IconButton({ label, disabled = false, tone = 'default', onClick, childr
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className={`${tone === 'danger' ? 'journey-btn-danger' : 'journey-btn-quiet'} h-11 w-11 px-2 no-underline`}
+      className={`${tone === 'danger' ? 'journey-btn-danger' : 'journey-btn-quiet'} !min-h-8 h-8 w-8 px-1.5 no-underline`}
     >
       {children}
     </button>

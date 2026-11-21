@@ -56,6 +56,14 @@ def _manifest() -> list[dict[str, object]]:
 
 
 def _warm(manifest: list[dict[str, object]]) -> None:
+    import sys
+
+    renderer_root = Path(__file__).resolve().parents[1]
+    if str(renderer_root) not in sys.path:
+        sys.path.insert(0, str(renderer_root))
+    from app.latex import build_latex
+    from app.schemas import ResumePresentation, StructuredResume
+
     by_template_and_combination = {
         (item["template_id"], item["combination_id"]): OUTPUT_ROOT / str(item["source"])
         for item in manifest
@@ -66,31 +74,42 @@ def _warm(manifest: list[dict[str, object]]) -> None:
                 by_template_and_combination[(template_id, combination)],
                 only_cached=False,
             )
-    # Warm 12pt article size class (size12.clo), geometry package, and fix-cm arbitrary
-    # Computer Modern font scaling for style-v2 custom margin (0.4in-0.85in) and custom
-    # numeric text scale (8.5pt-13pt) offline support.
-    warm_12pt_dir = OUTPUT_ROOT / "_warm_12pt"
-    warm_12pt_dir.mkdir(parents=True, exist_ok=True)
-    warm_12pt_src = warm_12pt_dir / "resume.tex"
-    warm_12pt_src.write_text(
-        "\n".join(
-            (
-                r"\documentclass[letterpaper,12pt]{article}",
-                r"\usepackage[letterpaper,margin=0.6in]{geometry}",
-                r"\usepackage{fix-cm}",
-                r"\begin{document}",
-                r"{\fontsize{8.5}{10.2}\selectfont Warm \textbf{bold} \textit{italic} \textsc{Caps} $\circ$}",
-                r"{\fontsize{9.5}{11.4}\selectfont Warm \textbf{bold} \textit{italic} \textsc{Caps}}",
-                r"{\fontsize{10.5}{12.6}\selectfont Warm \textbf{bold} \textit{italic} \textsc{Caps}}",
-                r"{\fontsize{11.5}{13.8}\selectfont Warm \textbf{bold} \textit{italic} \textsc{Caps}}",
-                r"{\fontsize{12.5}{15}\selectfont Warm \textbf{bold} \textit{italic} \textsc{Caps}}",
-                r"{\fontsize{13}{15.6}\selectfont Warm 12pt \textbf{bold} \textit{italic} \textsc{Caps}}",
-                r"\end{document}",
-            )
-        ),
-        encoding="utf-8",
+    # Warm every custom font_size (8.5pt to 13pt in 0.5pt steps, plus presets) against the real
+    # flexible-resume fixture so all Computer Modern / fix-cm / FontAwesome5 / math metrics
+    # required by validate_style_inheritance.py and runtime rendering are guaranteed cached.
+    fixture_doc = StructuredResume.model_validate_json(
+        (Path(__file__).resolve().parents[1] / "fixtures" / "flexible-resume.json").read_text(encoding="utf-8")
     )
-    _compile(warm_12pt_src, only_cached=False)
+    all_font_sizes: tuple[str | float, ...] = (
+        "small",
+        "medium",
+        "large",
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+    )
+    for idx, font_size in enumerate(all_font_sizes):
+        warm_dir = OUTPUT_ROOT / f"_warm_size_{idx}"
+        warm_dir.mkdir(parents=True, exist_ok=True)
+        warm_src = warm_dir / "resume.tex"
+        presentation = ResumePresentation.model_validate(
+            {
+                "template_id": "professional",
+                "style_options": {"style_revision": "style-v2", "font_size": font_size},
+            }
+        )
+        warm_src.write_text(
+            build_latex(fixture_doc, "professional-style-v2", presentation),
+            encoding="utf-8",
+        )
+        _compile(warm_src, only_cached=False)
     _remove_outputs()
     print("Warmed dependencies for every template, font size class, and curated font family")
 
