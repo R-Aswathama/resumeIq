@@ -15,7 +15,7 @@ from app.database import get_db
 from app.models import Analysis, ResumeDocument
 from app.schemas import AnalysisResponse
 from app.services.analysis_service import run_analysis_artifacts
-from app.services.jd_parser import JobDescriptionError, get_jd_text
+from app.services.jd_parser import JobDescriptionError, get_jd_text, job_description_http_exception
 from app.services.ratelimit import rate_limit_analyze
 from app.services.report_ttl import purge_expired
 from app.services.resume_document_service import new_resume_document_defaults
@@ -62,7 +62,7 @@ async def analyze_resume(
     try:
         jd = get_jd_text(jd_text, jd_url)
     except JobDescriptionError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise job_description_http_exception(exc) from exc
 
     try:
         resolved_vault: str | None = None

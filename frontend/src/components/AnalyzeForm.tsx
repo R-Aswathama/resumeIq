@@ -9,6 +9,8 @@ import { clearFlow, startFlow } from '../api/tracing'
 import { clearTransientReview, saveTransientReview } from '../transientReview'
 import { saveAnalysisJdContext } from '../analysisJdStorage'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
+import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
+import JdUrlFallbackBanner from './JdUrlFallbackBanner'
 
 // Match the analysis API's minimum after trimming whitespace.
 const MIN_JD_CHARACTERS = 30
@@ -52,6 +54,7 @@ export default function AnalyzeForm() {
   const [loading, setLoading] = useState(false)
   const [longWait, setLongWait] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [urlFallback, setUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
 
   const jdError = getJobDescriptionError(jdMode, jdText, jdUrl)
   const canSubmit = !!file && !fileError && !jdError && !loading && !authLoading
@@ -112,6 +115,7 @@ export default function AnalyzeForm() {
     setJdMode(mode)
     setJdTouched(false)
     setError(null)
+    if (mode === 'url') setUrlFallback(null)
   }
 
   async function onSubmit(e: FormEvent) {
@@ -144,13 +148,15 @@ export default function AnalyzeForm() {
         resume: file,
         jdText: jdTextVal,
         jdUrl: jdUrlVal,
+        ...(jdMode === 'text' && urlFallback?.company ? { company: urlFallback.company } : {}),
+        ...(jdMode === 'text' && urlFallback?.role ? { role: urlFallback.role } : {}),
       })
       const activeJd = {
         reportId: res.id ?? null,
         jdText: jdTextVal,
-        jdUrl: jdUrlVal,
-        targetCompany: res.result.target_company,
-        targetRole: res.result.target_role,
+        jdUrl: jdUrlVal ?? urlFallback?.sourceUrl,
+        targetCompany: res.result.target_company ?? urlFallback?.company ?? undefined,
+        targetRole: res.result.target_role ?? urlFallback?.role ?? undefined,
       }
       saveAnalysisJdContext(activeJd)
       if (res.persisted) clearTransientReview()
@@ -162,6 +168,17 @@ export default function AnalyzeForm() {
         },
       })
     } catch (err) {
+      if (jdMode === 'url') {
+        const fallback = resolveJdUrlFallback(err, jdUrl)
+        if (fallback) {
+          setUrlFallback(fallback)
+          setJdMode('text')
+          setJdTouched(false)
+          setError(null)
+          window.setTimeout(() => jdTextRef.current?.focus(), 0)
+          return
+        }
+      }
       setError(err instanceof Error ? err.message : 'Analysis could not finish. Please try again.')
     } finally {
       submissionInFlight.current = false
@@ -250,6 +267,23 @@ export default function AnalyzeForm() {
               </button>
             </div>
           </div>
+          {jdMode === 'text' && urlFallback && (
+            <div className="mb-2.5">
+              <JdUrlFallbackBanner
+                fallback={urlFallback}
+                onPasteText={(pasted) => {
+                  setJdText(pasted)
+                  setJdTouched(false)
+                  setError(null)
+                  window.setTimeout(() => jdTextRef.current?.focus(), 0)
+                }}
+                onTryUrlAgain={() => {
+                  changeJdMode('url')
+                  window.setTimeout(() => jdUrlRef.current?.focus(), 0)
+                }}
+              />
+            </div>
+          )}
           {jdMode === 'text' ? (
             <textarea
               id="job-description-text"

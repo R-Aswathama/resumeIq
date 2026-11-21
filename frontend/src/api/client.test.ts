@@ -202,4 +202,39 @@ describe('correlation and session tracing', () => {
     vi.spyOn(api, 'post').mockRejectedValueOnce(axiosError)
     await expect(parseJobUrl('https://example.com/job')).rejects.toThrow('Bad request.')
   })
+
+  it('attaches X-JD-Fallback header metadata onto thrown API errors (#95)', async () => {
+    const axiosError = new axios.AxiosError(
+      'Request failed with status code 400',
+      'ERR_BAD_REQUEST',
+      undefined,
+      undefined,
+      {
+        status: 400,
+        statusText: 'Bad Request',
+        headers: new AxiosHeaders({
+          'x-jd-fallback': 'true',
+          'x-jd-company': 'Stripe',
+          'x-jd-role': 'Staff%20ML%20Engineer',
+          'x-jd-board': 'Workday',
+        }),
+        config: { headers: new AxiosHeaders() },
+        data: { detail: 'This job page requires a login or blocks automated access. Paste the job description text instead.' },
+      },
+    )
+    vi.spyOn(api, 'post').mockRejectedValueOnce(axiosError)
+    let caught: unknown
+    try {
+      await parseJobUrl('https://stripe.wd1.myworkdayjobs.com/job/Staff-ML-Engineer_JR1234')
+    } catch (err) {
+      caught = err
+    }
+    expect(caught).toBeInstanceOf(Error)
+    expect((caught as Error & { jdFallback?: unknown }).jdFallback).toEqual({
+      requiresManualText: true,
+      company: 'Stripe',
+      role: 'Staff ML Engineer',
+      board: 'Workday',
+    })
+  })
 })

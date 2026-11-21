@@ -48,6 +48,7 @@ import type { BulletAiRewriteParams } from '../components/ResumeEditor/BulletAiP
 import type { VaultSnippet } from '../components/ResumeEditor/vaultOutline'
 import { applyVaultAdditionToResume } from '../components/ResumeEditor/vaultUpgradeApply'
 import { getAnalysisJdContext } from '../analysisJdStorage'
+import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import {
   applyCanvasBulletSuggestion,
@@ -255,6 +256,7 @@ export default function ResumeEditorPage() {
   const [guidance, setGuidance] = useState<AnalysisResult | null>(null)
   const [guidanceLoading, setGuidanceLoading] = useState(false)
   const [guidanceError, setGuidanceError] = useState<string | null>(null)
+  const [guidanceUrlFallback, setGuidanceUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
   const [guidanceSignature, setGuidanceSignature] = useState('')
   const [activeJdSource, setActiveJdSource] = useState<{
     jdText?: string
@@ -278,6 +280,7 @@ export default function ResumeEditorPage() {
   const [coverLetter, setCoverLetter] = useState<CoverLetter | null>(null)
   const [coverLetterLoading, setCoverLetterLoading] = useState(false)
   const [coverLetterError, setCoverLetterError] = useState<string | null>(null)
+  const [coverLetterUrlFallback, setCoverLetterUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
   const [careerVaultOpen, setCareerVaultOpen] = useState(false)
   const [vaultDrawerOpen, setVaultDrawerOpen] = useState(false)
   const [vaultUpgrade, setVaultUpgrade] = useState<VaultUpgradeResponse | null>(null)
@@ -1443,6 +1446,7 @@ export default function ResumeEditorPage() {
     }))
     setGuidanceLoading(true)
     setGuidanceError(null)
+    setGuidanceUrlFallback(null)
     try {
       const result = await getManualResumeJobGuidance(editor.resume_id, prepared.document, source)
       setGuidance(result)
@@ -1455,6 +1459,14 @@ export default function ResumeEditorPage() {
         targetCompany: result.target_company ?? null,
       })
     } catch (caught) {
+      if (source.jdUrl) {
+        const fallback = resolveJdUrlFallback(caught, source.jdUrl)
+        if (fallback) {
+          setGuidanceUrlFallback(fallback)
+          setGuidanceError(null)
+          return
+        }
+      }
       setGuidanceError(caught instanceof Error ? caught.message : 'Could not analyze this job right now.')
     } finally {
       setGuidanceLoading(false)
@@ -1573,11 +1585,20 @@ export default function ResumeEditorPage() {
     }
     setCoverLetterLoading(true)
     setCoverLetterError(null)
+    setCoverLetterUrlFallback(null)
     const flowId = startFlow('cover_letter')
     try {
       const result = await generateCoverLetter(editor.resume_id, prepared.document, options)
       setCoverLetter(result)
     } catch (caught) {
+      if (options.jdUrl) {
+        const fallback = resolveJdUrlFallback(caught, options.jdUrl)
+        if (fallback) {
+          setCoverLetterUrlFallback(fallback)
+          setCoverLetterError(null)
+          return
+        }
+      }
       setCoverLetterError(caught instanceof Error ? caught.message : 'Could not generate a cover letter right now.')
     } finally {
       setCoverLetterLoading(false)
@@ -2785,6 +2806,9 @@ export default function ResumeEditorPage() {
         <JobTailoringModal
           loading={guidanceLoading}
           guidance={guidance}
+          error={guidanceError}
+          urlFallback={guidanceUrlFallback}
+          onClearUrlFallback={() => setGuidanceUrlFallback(null)}
           initialJdText={activeJobDescription}
           initialJdUrl={activeJobUrl}
           sectionSuggestions={guidanceSections}
@@ -2822,6 +2846,8 @@ export default function ResumeEditorPage() {
           loading={coverLetterLoading}
           letter={coverLetter}
           error={coverLetterError}
+          urlFallback={coverLetterUrlFallback}
+          onClearUrlFallback={() => setCoverLetterUrlFallback(null)}
           initialJdText={activeJobDescription}
           initialJdUrl={activeJobUrl}
           targetLabel={activeTargetLabel}

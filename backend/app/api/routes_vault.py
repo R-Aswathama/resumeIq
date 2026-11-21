@@ -29,6 +29,7 @@ from app.schemas.vault import (
     VaultUpgradeRequest,
     VaultUpgradeResponse,
 )
+from app.services.jd_parser import JobDescriptionError, job_description_http_exception
 from app.services.ratelimit import rate_limit_analyze
 from app.services.resume_parser import UnsupportedResumeError
 from app.services.vault_service import (
@@ -152,6 +153,8 @@ async def generate_resume_from_vault(
             job_url=str(payload.job_url) if payload.job_url else None,
             vault_text=payload.vault_text,
         )
+    except JobDescriptionError as exc:
+        raise job_description_http_exception(exc) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 

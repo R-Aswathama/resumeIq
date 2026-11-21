@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -32,6 +32,8 @@ import {
 } from '../api/client'
 import { clearFlow, startFlow } from '../api/tracing'
 import { getAnalysisJdContext } from '../analysisJdStorage'
+import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
+import JdUrlFallbackBanner from '../components/JdUrlFallbackBanner'
 import { coverLetterDocxBlob } from '../components/ResumeEditor/coverLetterDocx'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import type { CoverLetter, ManualResumeSummary, ResumeEditorDocument } from '../types'
@@ -83,9 +85,11 @@ export default function CoverLetterPage() {
   const [fileError, setFileError] = useState<string | null>(null)
 
   // Step 2: Job details
+  const jobTextRef = useRef<HTMLTextAreaElement>(null)
   const [jobMode, setJobMode] = useState<JobInputMode>('url')
   const [jobUrl, setJobUrl] = useState('')
   const [jobText, setJobText] = useState('')
+  const [urlFallback, setUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
   const [tone, setTone] = useState<ToneOption>('formal')
   const [length, setLength] = useState<LengthOption>('medium')
   const [useVault, setUseVault] = useState(true)
@@ -269,6 +273,16 @@ export default function CoverLetterPage() {
 
       setGeneratedLetter(result)
     } catch (caught) {
+      if (jobMode === 'url') {
+        const fallback = resolveJdUrlFallback(caught, jobUrl)
+        if (fallback) {
+          setUrlFallback(fallback)
+          setJobMode('text')
+          setGenerateError(null)
+          window.setTimeout(() => jobTextRef.current?.focus(), 0)
+          return
+        }
+      }
       setGenerateError(caught instanceof Error ? caught.message : 'Could not generate your cover letter. Please try again.')
     } finally {
       setGenerating(false)
@@ -634,7 +648,10 @@ export default function CoverLetterPage() {
                   <button
                     type="button"
                     aria-pressed={jobMode === 'url'}
-                    onClick={() => setJobMode('url')}
+                    onClick={() => {
+                      setJobMode('url')
+                      setUrlFallback(null)
+                    }}
                     className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
                       jobMode === 'url' ? 'bg-white dark:bg-zinc-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
@@ -654,6 +671,22 @@ export default function CoverLetterPage() {
                 </div>
               </div>
 
+              {jobMode === 'text' && urlFallback && (
+                <JdUrlFallbackBanner
+                  fallback={urlFallback}
+                  compact
+                  onPasteText={(pasted) => {
+                    setJobText(pasted)
+                    setGenerateError(null)
+                    window.setTimeout(() => jobTextRef.current?.focus(), 0)
+                  }}
+                  onTryUrlAgain={() => {
+                    setJobMode('url')
+                    setUrlFallback(null)
+                  }}
+                />
+              )}
+
               {jobMode === 'url' ? (
                 <div>
                   <label htmlFor="cover-job-url" className="sr-only">Job posting URL</label>
@@ -670,6 +703,7 @@ export default function CoverLetterPage() {
                 <div>
                   <label htmlFor="cover-job-text" className="sr-only">Job description text</label>
                   <textarea
+                    ref={jobTextRef}
                     id="cover-job-text"
                     rows={6}
                     placeholder="Paste the full job description or responsibilities..."

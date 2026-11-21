@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { CoverLetter } from '../../types'
+import type { JdUrlFallbackInfo } from '../../jobUrlFallback'
+import JdUrlFallbackBanner from '../JdUrlFallbackBanner'
 
 type CoverLetterOptions = {
   jdText?: string
@@ -14,6 +16,8 @@ interface CoverLetterModalProps {
   loading: boolean
   letter: CoverLetter | null
   error: string | null
+  urlFallback?: JdUrlFallbackInfo | null
+  onClearUrlFallback?: () => void
   initialJdText?: string | null
   initialJdUrl?: string | null
   targetLabel?: string | null
@@ -26,6 +30,8 @@ export default function CoverLetterModal({
   loading,
   letter,
   error,
+  urlFallback = null,
+  onClearUrlFallback,
   initialJdText = null,
   initialJdUrl = null,
   targetLabel = null,
@@ -38,6 +44,7 @@ export default function CoverLetterModal({
   const [mode, setMode] = useState<'url' | 'text'>(hasInitialText ? 'text' : 'url')
   const [jobUrl, setJobUrl] = useState(initialJdUrl?.trim() ?? '')
   const [jobText, setJobText] = useState(initialJdText?.trim() ?? '')
+  const textAreaRef = useRef<HTMLTextAreaElement>(null)
   const [tone, setTone] = useState<'formal' | 'conversational'>('formal')
   const [length, setLength] = useState<'short' | 'medium' | 'long'>('medium')
   const [useVault, setUseVault] = useState(true)
@@ -46,6 +53,13 @@ export default function CoverLetterModal({
   const [saved, setSaved] = useState(false)
   const prefilledFromActiveJob = hasInitialText || hasInitialUrl
   const ready = mode === 'url' ? jobUrl.trim().length > 5 : jobText.trim().length >= 30
+
+  useEffect(() => {
+    if (urlFallback) {
+      setMode('text')
+      window.setTimeout(() => textAreaRef.current?.focus(), 0)
+    }
+  }, [urlFallback])
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -154,14 +168,40 @@ export default function CoverLetterModal({
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <label htmlFor={mode === 'url' ? 'cover-job-url' : 'cover-job-text'} className="text-sm font-medium text-slate-700 dark:text-slate-300">Job description</label>
               <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-xs">
-                <button type="button" aria-pressed={mode === 'url'} onClick={() => setMode('url')} className={`min-h-11 rounded-md px-3 py-2 ${mode === 'url' ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Job link</button>
+                <button
+                  type="button"
+                  aria-pressed={mode === 'url'}
+                  onClick={() => {
+                    setMode('url')
+                    onClearUrlFallback?.()
+                  }}
+                  className={`min-h-11 rounded-md px-3 py-2 ${mode === 'url' ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
+                >
+                  Job link
+                </button>
                 <button type="button" aria-pressed={mode === 'text'} onClick={() => setMode('text')} className={`min-h-11 rounded-md px-3 py-2 ${mode === 'text' ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Paste text</button>
               </div>
             </div>
+            {mode === 'text' && urlFallback && (
+              <div className="mb-2.5">
+                <JdUrlFallbackBanner
+                  fallback={urlFallback}
+                  compact
+                  onPasteText={(pasted) => {
+                    setJobText(pasted)
+                    window.setTimeout(() => textAreaRef.current?.focus(), 0)
+                  }}
+                  onTryUrlAgain={() => {
+                    setMode('url')
+                    onClearUrlFallback?.()
+                  }}
+                />
+              </div>
+            )}
             {mode === 'url' ? (
               <input id="cover-job-url" type="url" className="input" placeholder="https://careers.company.com/job/12345" value={jobUrl} onChange={(event) => setJobUrl(event.target.value)} />
             ) : (
-              <textarea id="cover-job-text" className="input min-h-32 resize-y" placeholder="Paste the full job description" value={jobText} onChange={(event) => setJobText(event.target.value)} />
+              <textarea ref={textAreaRef} id="cover-job-text" className="input min-h-32 resize-y" placeholder="Paste the full job description" value={jobText} onChange={(event) => setJobText(event.target.value)} />
             )}
           </div>
 
@@ -211,7 +251,7 @@ export default function CoverLetterModal({
           </div>
         </form>
 
-        {error && <p className="mt-4 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-800 dark:text-rose-300" role="alert">{error}</p>}
+        {error && !urlFallback && <p className="mt-4 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-800 dark:text-rose-300" role="alert">{error}</p>}
 
         {letter && (
           <div className="mt-6 border-t border-slate-200 dark:border-slate-800 pt-4">

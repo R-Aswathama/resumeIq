@@ -40,7 +40,7 @@ from app.schemas.resume import (
 )
 from app.ai import AnalysisInput, get_provider
 from app.services.analysis_service import run_analysis, run_cover_letter, run_outreach_kit, run_review
-from app.services.jd_parser import JobDescriptionError, get_jd_text
+from app.services.jd_parser import JobDescriptionError, get_jd_text, job_description_http_exception
 from app.services.renderer_client import (
     RendererClientError,
     compute_cache_key,
@@ -486,7 +486,7 @@ async def get_standalone_resume_job_guidance(
             vault_text=resolved_vault,
         )
     except JobDescriptionError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise job_description_http_exception(exc) from exc
     except Exception as exc:
         logger.error("Standalone resume job guidance failed category=%s", type(exc).__name__)
         raise HTTPException(
@@ -580,7 +580,7 @@ async def generate_standalone_resume_cover_letter(
             vault_text=resolved_vault,
         )
     except JobDescriptionError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise job_description_http_exception(exc) from exc
     except Exception as exc:
         logger.error("Cover letter generation failed category=%s", type(exc).__name__)
         raise HTTPException(
@@ -630,7 +630,7 @@ async def generate_standalone_resume_outreach_kit(
             vault_text=resolved_vault,
         )
     except JobDescriptionError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise job_description_http_exception(exc) from exc
     except Exception as exc:
         logger.error("Outreach kit generation failed category=%s", type(exc).__name__)
         raise HTTPException(

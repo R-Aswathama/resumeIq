@@ -38,7 +38,7 @@ from app.services.analysis_service import (
     run_cover_letter,
     run_outreach_kit,
 )
-from app.services.jd_parser import JobDescriptionError, get_jd_text
+from app.services.jd_parser import JobDescriptionError, get_jd_text, job_description_http_exception
 from app.services.report_ttl import expiry_cutoff
 from app.services.report_share_links import create_share_link, resolve_active_share_link, revoke_share_link
 from app.services.resume_document_service import new_resume_document_defaults
@@ -336,7 +336,7 @@ async def generate_report_cover_letter(
             vault_text=resolved_vault,
         )
     except JobDescriptionError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise job_description_http_exception(exc) from exc
     except Exception as exc:
         logger.error("Report cover letter generation failed category=%s", type(exc).__name__)
         raise HTTPException(
@@ -413,7 +413,7 @@ async def generate_report_outreach_kit(
             vault_text=resolved_vault,
         )
     except JobDescriptionError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise job_description_http_exception(exc) from exc
     except Exception as exc:
         logger.error("Report outreach kit generation failed category=%s", type(exc).__name__)
         raise HTTPException(
