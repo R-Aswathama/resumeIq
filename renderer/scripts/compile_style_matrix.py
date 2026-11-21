@@ -66,12 +66,28 @@ def _warm(manifest: list[dict[str, object]]) -> None:
                 by_template_and_combination[(template_id, combination)],
                 only_cached=False,
             )
-    # Warm 12pt article size class (size12.clo) for style-v2 large text scale offline support.
+    # Warm 12pt article size class (size12.clo), geometry package, and fix-cm arbitrary
+    # Computer Modern font scaling for style-v2 custom margin (0.4in-0.85in) and custom
+    # numeric text scale (8.5pt-13pt) offline support.
     warm_12pt_dir = OUTPUT_ROOT / "_warm_12pt"
     warm_12pt_dir.mkdir(parents=True, exist_ok=True)
     warm_12pt_src = warm_12pt_dir / "resume.tex"
     warm_12pt_src.write_text(
-        r"\documentclass[letterpaper,12pt]{article}\begin{document}Warm 12pt.\end{document}",
+        "\n".join(
+            (
+                r"\documentclass[letterpaper,12pt]{article}",
+                r"\usepackage[letterpaper,margin=0.6in]{geometry}",
+                r"\usepackage{fix-cm}",
+                r"\begin{document}",
+                r"{\fontsize{8.5}{10.2}\selectfont Warm \textbf{bold} \textit{italic} \textsc{Caps} $\circ$}",
+                r"{\fontsize{9.5}{11.4}\selectfont Warm \textbf{bold} \textit{italic} \textsc{Caps}}",
+                r"{\fontsize{10.5}{12.6}\selectfont Warm \textbf{bold} \textit{italic} \textsc{Caps}}",
+                r"{\fontsize{11.5}{13.8}\selectfont Warm \textbf{bold} \textit{italic} \textsc{Caps}}",
+                r"{\fontsize{12.5}{15}\selectfont Warm \textbf{bold} \textit{italic} \textsc{Caps}}",
+                r"{\fontsize{13}{15.6}\selectfont Warm 12pt \textbf{bold} \textit{italic} \textsc{Caps}}",
+                r"\end{document}",
+            )
+        ),
         encoding="utf-8",
     )
     _compile(warm_12pt_src, only_cached=False)

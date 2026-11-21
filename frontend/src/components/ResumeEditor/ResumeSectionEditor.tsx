@@ -176,71 +176,125 @@ function SectionHeadingControl({
   return (
     <div
       data-testid={`section-heading-control-${sectionId}`}
-      className="rounded-xl border border-border-theme bg-surface p-3.5 shadow-sm"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-theme/80 bg-surface-subtle px-3 py-1.5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <label
           htmlFor={`section-heading-input-${sectionId}`}
-          className="text-xs font-semibold uppercase tracking-wider text-content-secondary"
+          className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-content-muted"
         >
-          Section heading in PDF
+          PDF heading
         </label>
-        <div className="flex items-center gap-2">
-          {isHidden ? (
-            <button
-              type="button"
-              onClick={() => handleTitleChange(defaultTitle)}
-              className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
-            >
-              Restore heading ("{defaultTitle}")
-            </button>
-          ) : isSummary ? (
-            <button
-              type="button"
-              onClick={() => handleTitleChange('')}
-              className="text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
-            >
-              Hide heading & line
-            </button>
-          ) : isCustomized ? (
-            <button
-              type="button"
-              onClick={() => handleTitleChange(defaultTitle)}
-              className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
-            >
-              Reset to default ("{defaultTitle}")
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleTitleChange('')}
-              className="text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
-            >
-              Hide heading
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="mt-1.5 flex items-center gap-2">
         <input
           id={`section-heading-input-${sectionId}`}
           aria-label={`Section heading in PDF for ${defaultTitle}`}
           type="text"
-          className="journey-input !py-1.5 text-sm"
+          className="journey-input !min-h-8 !py-1 !px-2.5 text-sm font-medium max-w-xs"
           value={layoutItem.title}
-          placeholder={`${defaultTitle} (leave blank to hide header and line)`}
+          placeholder={`${defaultTitle} (blank hides header)`}
           onChange={(event) => handleTitleChange(event.target.value)}
         />
       </div>
-      <p className="mt-1 text-xs text-content-secondary">
-        {isHidden
-          ? 'Heading and divider line are omitted in the finished PDF.'
-          : isSummary
-            ? 'Shown as a section header with divider line. Click "Hide heading & line" or leave blank to blend into the top of the resume without a header line.'
-            : 'Appears as the section title and dividing line in the PDF. You can rename it or leave it blank to omit the header.'}
-      </p>
+      <div className="flex shrink-0 items-center gap-2">
+        {isHidden && (
+          <span className="text-[11px] text-content-muted">
+            Heading and divider line are omitted in the finished PDF.
+          </span>
+        )}
+        {isHidden ? (
+          <button
+            type="button"
+            onClick={() => handleTitleChange(defaultTitle)}
+            className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+          >
+            Restore heading ("{defaultTitle}")
+          </button>
+        ) : isSummary ? (
+          <button
+            type="button"
+            onClick={() => handleTitleChange('')}
+            className="text-xs font-medium text-content-secondary hover:text-content-primary cursor-pointer"
+          >
+            Hide heading & line
+          </button>
+        ) : isCustomized ? (
+          <button
+            type="button"
+            onClick={() => handleTitleChange(defaultTitle)}
+            className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 cursor-pointer"
+          >
+            Reset to default ("{defaultTitle}")
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => handleTitleChange('')}
+            className="text-xs font-medium text-content-secondary hover:text-content-primary cursor-pointer"
+          >
+            Hide heading
+          </button>
+        )}
+      </div>
     </div>
   )
+}
+
+export function applyMarkdownWrap(
+  currentText: string,
+  selectionStart: number,
+  selectionEnd: number,
+  marker: '**' | '*',
+  placeholderWord = marker === '**' ? 'bold' : 'italic',
+): { text: string; selectionStart: number; selectionEnd: number } {
+  const start = Math.max(0, Math.min(selectionStart, currentText.length))
+  const end = Math.max(start, Math.min(selectionEnd, currentText.length))
+  const before = currentText.slice(0, start)
+  const selected = currentText.slice(start, end)
+  const after = currentText.slice(end)
+  const len = marker.length
+
+  if (selected.length > 0) {
+    // Toggle off if selection itself is wrapped
+    if (
+      selected.length >= len * 2 &&
+      selected.startsWith(marker) &&
+      selected.endsWith(marker) &&
+      (len === 2 || !selected.startsWith('**'))
+    ) {
+      const inner = selected.slice(len, selected.length - len)
+      return {
+        text: `${before}${inner}${after}`,
+        selectionStart: start,
+        selectionEnd: start + inner.length,
+      }
+    }
+    // Toggle off if markers immediately surround the selection
+    if (
+      before.endsWith(marker) &&
+      after.startsWith(marker) &&
+      (len === 2 || (!before.endsWith('**') && !after.startsWith('**')))
+    ) {
+      const nextBefore = before.slice(0, before.length - len)
+      const nextAfter = after.slice(len)
+      return {
+        text: `${nextBefore}${selected}${nextAfter}`,
+        selectionStart: start - len,
+        selectionEnd: end - len,
+      }
+    }
+    return {
+      text: `${before}${marker}${selected}${marker}${after}`,
+      selectionStart: start + len,
+      selectionEnd: end + len,
+    }
+  }
+
+  const inserted = `${marker}${placeholderWord}${marker}`
+  return {
+    text: `${before}${inserted}${after}`,
+    selectionStart: start + len,
+    selectionEnd: start + len + placeholderWord.length,
+  }
 }
 
 export interface BulletLengthHint {
@@ -291,14 +345,14 @@ function resolveHighlightedEntryId(
   return null
 }
 
-function formatEntryDateRange(start?: string | null, end?: string | null): string | null {
+export function formatEntryDateRange(start?: string | null, end?: string | null): string | null {
   const s = start?.trim() ?? ''
   const e = end?.trim() ?? ''
   if (s && e) return `${s} - ${e}`
   return s || e || null
 }
 
-function summarizeMeta(parts: Array<string | null | undefined | false>): string | undefined {
+export function summarizeMeta(parts: Array<string | null | undefined | false>): string | undefined {
   const clean = parts.map((p) => (typeof p === 'string' ? p.trim() : '')).filter(Boolean)
   return clean.length > 0 ? clean.join(' · ') : undefined
 }
@@ -1302,6 +1356,7 @@ function BulletEditor({
   onChange: (bullets: StructuredResumeBullet[]) => void
 }) {
   const [focusedBulletId, setFocusedBulletId] = useState<string | null>(null)
+  const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
   const isEducation = bulletLabel.toLowerCase().includes('education')
   const placeholder = isEducation
     ? 'Relevant coursework, academic honor, or key thesis milestone...'
@@ -1310,18 +1365,54 @@ function BulletEditor({
     ? 'Academic achievements, coursework, honors, or thesis milestones'
     : 'XYZ formula: Accomplished [X], measured by [Y], by doing [Z]'
 
+  const formatActiveBullet = (marker: '**' | '*', targetBulletId?: string) => {
+    const activeId = targetBulletId ?? focusedBulletId ?? bullets[bullets.length - 1]?.id
+    if (!activeId) return
+    const targetBullet = bullets.find((b) => b.id === activeId)
+    if (!targetBullet) return
+    const el = textareaRefs.current[activeId]
+    const start = el ? el.selectionStart ?? targetBullet.text.length : targetBullet.text.length
+    const end = el ? el.selectionEnd ?? targetBullet.text.length : targetBullet.text.length
+    const result = applyMarkdownWrap(targetBullet.text, start, end, marker)
+    onChange(bullets.map((item) => (item.id === activeId ? { ...item, text: result.text } : item)))
+    queueMicrotask(() => {
+      const node = textareaRefs.current[activeId]
+      if (!node) return
+      node.focus()
+      node.setSelectionRange(result.selectionStart, result.selectionEnd)
+    })
+  }
+
   return (
     <div className="grid min-w-0 gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium text-content-secondary">{bulletLabel}</span>
           <span className="text-xs text-content-muted">
             ({helperText})
           </span>
-          <span className="inline-flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-            <span>**bold**</span>
-            <span>*italic*</span>
-          </span>
+          <div className="inline-flex items-center gap-0.5 rounded-md border border-border-theme bg-surface-subtle p-0.5 text-[11px] font-mono">
+            <button
+              type="button"
+              aria-label={`Bold ${bulletLabel}`}
+              title="Wrap selection in **bold** (Cmd/Ctrl+B)"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => formatActiveBullet('**')}
+              className="rounded px-1.5 py-0.5 font-semibold text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+            >
+              **bold**
+            </button>
+            <button
+              type="button"
+              aria-label={`Italic ${bulletLabel}`}
+              title="Wrap selection in *italic* (Cmd/Ctrl+I)"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => formatActiveBullet('*')}
+              className="rounded px-1.5 py-0.5 italic text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+            >
+              *italic*
+            </button>
+          </div>
         </div>
         <button type="button" className="journey-btn-quiet no-underline" onClick={() => onChange([...bullets, { id: id('bullet'), text: '' }])}>
           <Plus className="h-4 w-4" aria-hidden="true" /> Add bullet
@@ -1344,12 +1435,27 @@ function BulletEditor({
                   aria-hidden="true"
                 />
                 <textarea
+                  ref={(node) => {
+                    textareaRefs.current[bullet.id] = node
+                  }}
                   aria-label={`${bulletLabel} ${index + 1}`}
                   className="journey-input min-h-20 resize-y flex-1"
                   placeholder={placeholder}
                   value={bullet.text}
                   onFocus={() => setFocusedBulletId(bullet.id)}
                   onBlur={() => setFocusedBulletId((current) => (current === bullet.id ? null : current))}
+                  onKeyDown={(event) => {
+                    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
+                      const key = event.key.toLowerCase()
+                      if (key === 'b') {
+                        event.preventDefault()
+                        formatActiveBullet('**', bullet.id)
+                      } else if (key === 'i') {
+                        event.preventDefault()
+                        formatActiveBullet('*', bullet.id)
+                      }
+                    }
+                  }}
                   onChange={(event) => onChange(bullets.map((item) => item.id === bullet.id ? { ...item, text: event.target.value } : item))}
                 />
               </div>

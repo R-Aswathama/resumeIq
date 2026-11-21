@@ -95,6 +95,7 @@ def _custom_font_size_preamble(pt: float) -> str:
     huge_s, huge_b = _fmt_pt(pt * 1.55), _fmt_pt(pt * 1.85)
     max_s, max_b = _fmt_pt(pt * 2.15), _fmt_pt(pt * 2.55)
     return "\n".join((
+        r"\usepackage{fix-cm}",
         r"\makeatletter",
         rf"\renewcommand\normalsize{{\@setfontsize\normalsize{{{ns}pt}}{{{nb}pt}}}}",
         rf"\renewcommand\small{{\@setfontsize\small{{{ss}pt}}{{{sb}pt}}}}",

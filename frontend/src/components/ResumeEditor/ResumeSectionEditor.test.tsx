@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { AnalysisResult, StructuredResume } from '../../types'
 import type { BuiltInEditorTab } from './types'
-import ResumeSectionEditor, { analyzeBulletLength, type HighlightTarget } from './ResumeSectionEditor'
+import ResumeSectionEditor, { analyzeBulletLength, applyMarkdownWrap, type HighlightTarget } from './ResumeSectionEditor'
 
 function baseDocument(): StructuredResume {
   return {
@@ -418,6 +418,49 @@ describe('ResumeSectionEditor bullet polish', () => {
 
     fireEvent.focus(screen.getByLabelText('Experience bullets 1'))
     expect(screen.getByTestId('bullet-length-hint-b-short')).toHaveTextContent('~1 line')
+  })
+
+  it('wraps and toggles bold and italic formatting via toolbar buttons and Cmd/Ctrl+B / Cmd/Ctrl+I shortcuts', () => {
+    expect(applyMarkdownWrap('Reduced latency by 42%', 19, 22, '**')).toEqual({
+      text: 'Reduced latency by **42%**',
+      selectionStart: 21,
+      selectionEnd: 24,
+    })
+    // Toggles off when selection is already wrapped
+    expect(applyMarkdownWrap('Reduced latency by **42%**', 21, 24, '**')).toEqual({
+      text: 'Reduced latency by 42%',
+      selectionStart: 19,
+      selectionEnd: 22,
+    })
+
+    function FormatHarness() {
+      const [document, setDocument] = useState<StructuredResume>(() => ({
+        ...baseDocument(),
+        experience: [
+          {
+            id: 'exp-1',
+            organization: 'Acme Cloud',
+            title: 'Engineer',
+            bullets: [{ id: 'b-1', text: 'Reduced latency by 42%' }],
+          },
+        ],
+      }))
+      return <ResumeSectionEditor activeTab="experience" document={document} onChange={setDocument} />
+    }
+
+    render(<FormatHarness />)
+
+    const textarea = screen.getByLabelText('Experience bullets 1') as HTMLTextAreaElement
+    fireEvent.focus(textarea)
+    textarea.setSelectionRange(19, 22)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bold Experience bullets' }))
+    expect(textarea).toHaveValue('Reduced latency by **42%**')
+
+    // Ctrl+I wraps current selection in italic
+    textarea.setSelectionRange(0, 7)
+    fireEvent.keyDown(textarea, { key: 'i', ctrlKey: true })
+    expect(textarea).toHaveValue('*Reduced* latency by **42%**')
   })
 })
 

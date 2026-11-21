@@ -195,7 +195,7 @@ def test_custom_numeric_font_size_emits_bounded_fontsize_preamble(template, font
     assert after.startswith(rf"\documentclass[letterpaper,{expected_class_pt}]{{article}}")
     assert rf"\renewcommand\normalsize{{\@setfontsize\normalsize{expected_norm}}}" in after
     assert r"\AtBeginDocument{\normalsize}" in after
-    assert r"\usepackage{fix-cm}" not in after
+    assert r"\usepackage{fix-cm}" in after
 
 
 @pytest.mark.parametrize("invalid_size", [8, 8.2, 10.25, 13.5, 14, True, False, "10pt", "14pt"])

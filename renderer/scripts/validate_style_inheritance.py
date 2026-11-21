@@ -11,7 +11,7 @@ from pypdf import PdfReader
 RENDERER_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RENDERER_ROOT))
 
-from app.compiler import render_pdf  # noqa: E402
+from app.compiler import RendererError, render_pdf  # noqa: E402
 from app.schemas import ResumePresentation, StructuredResume  # noqa: E402
 from scripts.compile_style_matrix import (  # noqa: E402
     EXPECTED_FONT_MARKERS,
@@ -85,7 +85,12 @@ def main() -> None:
                 "template_id": template_id,
                 "style_options": {"style_revision": "style-v2", **overrides},
             })
-            result = render_pdf(document, f"{template_id}-style-v2", presentation)
+            try:
+                result = render_pdf(document, f"{template_id}-style-v2", presentation)
+            except RendererError as exc:
+                raise RuntimeError(
+                    f"Failed rendering {template_id}-style-v2 with overrides={overrides}: {exc.code} ({exc})"
+                ) from exc
             reader = PdfReader(BytesIO(result.content))
             validate_content(reader)
             if not overrides or set(overrides) == {"accent_color"}:
