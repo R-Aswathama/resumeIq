@@ -212,7 +212,7 @@ describe('InteractiveResumeCanvas', () => {
         document={sampleDocument()}
         presentation={{
           template_id: 'professional',
-          style_options: { style_revision: 'style-v2', font_size: 9.5 },
+          style_options: { style_revision: 'style-v2', font_size: 9.5, margin: 0.55 },
         }}
       />,
     )
@@ -220,6 +220,33 @@ describe('InteractiveResumeCanvas', () => {
     expect(canvas).toHaveAttribute('data-font-size', '9.5')
     expect(canvas).toHaveAttribute('data-font-size-pt', '9.5')
     expect(canvas.style.getPropertyValue('--paper-font-scale')).toBe('0.8636')
+    expect(canvas).toHaveAttribute('data-margin', '0.55')
+    expect(canvas).toHaveAttribute('data-margin-in', '0.55')
+    expect(canvas.style.getPropertyValue('--paper-margin-scale')).toBe('0.8462')
+  })
+
+  it('shows the End of Page 1 dashed cutoff guide with 1-click Fit to 1 page when multi-page', () => {
+    const onAutoFit = vi.fn()
+    const { rerender } = render(
+      <InteractiveResumeCanvas
+        document={sampleDocument()}
+        pageCount={1}
+        onAutoFitOnePage={onAutoFit}
+      />,
+    )
+    expect(screen.queryByTestId('canvas-page-break-guide')).not.toBeInTheDocument()
+
+    rerender(
+      <InteractiveResumeCanvas
+        document={sampleDocument()}
+        pageCount={2}
+        onAutoFitOnePage={onAutoFit}
+      />,
+    )
+    const guide = screen.getByTestId('canvas-page-break-guide')
+    expect(guide).toHaveTextContent('End of Page 1')
+    fireEvent.click(within(guide).getByRole('button', { name: 'Fit to 1 page' }))
+    expect(onAutoFit).toHaveBeenCalledOnce()
   })
 
   it('blocks unsafe javascript URLs and derives section order when section_layout is omitted', () => {

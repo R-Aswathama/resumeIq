@@ -29,6 +29,10 @@ TemplateVersion: TypeAlias = Literal[
 TemplateId: TypeAlias = Literal["professional", "compact", "student"]
 AccentColor: TypeAlias = Literal["black", "navy", "teal", "slate", "forest"]
 HeaderAlignment: TypeAlias = Literal["center", "left"]
+MarginPreset: TypeAlias = Literal["narrow", "standard"]
+Margin: TypeAlias = MarginPreset | float | int
+MIN_MARGIN_IN = 0.40
+MAX_MARGIN_IN = 0.85
 FontSizePreset: TypeAlias = Literal["small", "medium", "large"]
 FontSize: TypeAlias = FontSizePreset | float | int
 MIN_FONT_SIZE_PT = 8.5
@@ -56,12 +60,32 @@ class ResumeStyleOverrides(StrictRendererModel):
     style_revision: Literal["style-v2"] | None = None
     font_family: Literal["lato", "source-sans", "libertinus"] | None = None
     density: Literal["compact", "balanced", "spacious"] | None = None
-    margin: Literal["narrow", "standard"] | None = None
+    margin: Margin | None = None
     heading_style: Literal["ruled", "clean"] | None = None
     accent_color: AccentColor | None = None
     contact_icons: bool | None = None
     header_alignment: HeaderAlignment | None = None
     font_size: FontSize | None = None
+
+    @field_validator("margin", mode="before")
+    @classmethod
+    def validate_margin(cls, value: object) -> Margin | None:
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            raise ValueError("unsupported resume presentation")
+        if isinstance(value, str):
+            if value in ("narrow", "standard"):
+                return value
+            raise ValueError("unsupported resume presentation")
+        if isinstance(value, (int, float)):
+            num = float(value)
+            if not math.isfinite(num) or num < MIN_MARGIN_IN - 1e-9 or num > MAX_MARGIN_IN + 1e-9:
+                raise ValueError("unsupported resume presentation")
+            if abs(num * 20 - round(num * 20)) > 1e-9:
+                raise ValueError("unsupported resume presentation")
+            return round(round(num * 20) / 20, 2)
+        raise ValueError("unsupported resume presentation")
 
     @field_validator("font_size", mode="before")
     @classmethod

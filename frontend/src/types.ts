@@ -335,10 +335,12 @@ export interface StructuredResumeSectionLayout {
   visible: boolean
 }
 
+export type ResumeMargin = 'narrow' | 'standard' | number
+
 export interface ResumeStyleValues {
   font_family: 'lato' | 'source-sans' | 'libertinus'
   density: 'compact' | 'balanced' | 'spacious'
-  margin: 'narrow' | 'standard'
+  margin: ResumeMargin
   heading_style: 'ruled' | 'clean'
   accent_color: 'black' | 'navy' | 'teal' | 'slate' | 'forest'
   contact_icons: boolean

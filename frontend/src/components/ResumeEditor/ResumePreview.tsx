@@ -3,6 +3,7 @@ import { FileText, LayoutTemplate, Sparkles } from 'lucide-react'
 import type { ResumePresentation, StructuredResume } from '../../types'
 import type { CanvasAiHighlights } from './canvasAiHighlights'
 import type { InteractiveCanvasActions } from './CanvasFloatingToolbar'
+import { applyCompactFitPreset } from './resumeStyleState'
 import InteractiveResumeCanvas from './InteractiveResumeCanvas'
 import ResumeDesignRail, { type ResumeDesignRailProps } from './ResumeDesignRail'
 
@@ -147,6 +148,18 @@ export default function ResumePreview({
               actions={canvasActions}
               aiHighlights={aiHighlights}
               showAiHighlights={showAiHighlights}
+              pageCount={pageCount}
+              onAutoFitOnePage={
+                designRail
+                  ? () => {
+                      if (designRail.stylePanelEnabled) {
+                        designRail.onChange(applyCompactFitPreset(designRail.presentation))
+                      } else if (designRail.presentation.template_id !== 'compact') {
+                        designRail.onSelectLayout('compact')
+                      }
+                    }
+                  : undefined
+              }
             />
           </div>
         ) : url ? (

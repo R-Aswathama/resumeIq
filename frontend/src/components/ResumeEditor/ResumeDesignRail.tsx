@@ -33,15 +33,21 @@ import {
   ACCENT_COLOR_HEX,
   DEFAULT_RESUME_STYLE_OPTIONS,
   FONT_SIZE_STEP_PT,
+  MARGIN_STEP_IN,
   MAX_FONT_SIZE_PT,
+  MAX_MARGIN_IN,
   MIN_FONT_SIZE_PT,
+  MIN_MARGIN_IN,
   applyCompactFitPreset,
   countActiveStyleOverrides,
   fontSizeToPt,
+  marginToInches,
   normalizeFontSizeOverride,
+  normalizeMarginOverride,
   presentationsMatch,
   resolveEffectiveResumeStyle,
   selectedResumeStyle,
+  stepMarginInches,
   updateResumeStyle,
 } from './resumeStyleState'
 
@@ -135,6 +141,7 @@ export default function ResumeDesignRail({
   const fontSelectId = useId()
   const sizeInputId = useId()
   const densitySliderId = useId()
+  const marginInputId = useId()
 
   const activeTab = pinnedTab ?? hoveredTab
   const effective = resolveEffectiveResumeStyle(presentation)
@@ -152,10 +159,16 @@ export default function ResumeDesignRail({
 
   const effectiveSizePt = fontSizeToPt(activeFontSize, presentation.template_id)
   const [sizeDraft, setSizeDraft] = useState(() => String(effectiveSizePt))
+  const effectiveMarginIn = marginToInches(activeMargin, presentation.template_id)
+  const [marginDraft, setMarginDraft] = useState(() => effectiveMarginIn.toFixed(2))
 
   useEffect(() => {
     setSizeDraft(String(effectiveSizePt))
   }, [effectiveSizePt])
+
+  useEffect(() => {
+    setMarginDraft(effectiveMarginIn.toFixed(2))
+  }, [effectiveMarginIn])
 
   const clearTimers = useCallback(() => {
     if (openTimerRef.current !== null) {
@@ -358,6 +371,52 @@ export default function ResumeDesignRail({
     applyNumericSize(base + delta)
   }
 
+  function applyNumericMargin(inches: number) {
+    pinActiveIfHovered()
+    const normalized = normalizeMarginOverride(inches)
+    const snapped = marginToInches(normalized, presentation.template_id)
+    setMarginDraft(snapped.toFixed(2))
+    onChange(updateResumeStyle(presentation, 'margin', normalized))
+  }
+
+  function handleMarginInputChange(raw: string) {
+    pinActiveIfHovered()
+    setMarginDraft(raw)
+    const trimmed = raw.trim()
+    if (!trimmed || trimmed.endsWith('.')) return
+    const parsed = Number(trimmed)
+    if (
+      Number.isFinite(parsed)
+      && parsed >= MIN_MARGIN_IN - 1e-9
+      && parsed <= MAX_MARGIN_IN + 1e-9
+      && Math.abs(parsed * 20 - Math.round(parsed * 20)) < 1e-9
+    ) {
+      onChange(updateResumeStyle(presentation, 'margin', normalizeMarginOverride(parsed)))
+    }
+  }
+
+  function commitMarginDraft() {
+    const trimmed = marginDraft.trim()
+    if (!trimmed) {
+      onChange(updateResumeStyle(presentation, 'margin', null))
+      setMarginDraft(marginToInches(null, presentation.template_id).toFixed(2))
+      return
+    }
+    const parsed = Number(trimmed)
+    if (!Number.isFinite(parsed)) {
+      setMarginDraft(effectiveMarginIn.toFixed(2))
+      return
+    }
+    applyNumericMargin(parsed)
+  }
+
+  function stepMargin(delta: number) {
+    const base = Number.isFinite(Number(marginDraft.trim())) && marginDraft.trim() !== ''
+      ? Number(marginDraft.trim())
+      : effectiveMarginIn
+    applyNumericMargin(stepMarginInches(base, delta))
+  }
+
   function handleRestoreDefaults() {
     if (!customized) return
     onChange({
@@ -396,7 +455,7 @@ export default function ResumeDesignRail({
   const densityIndex = DENSITY_STEPS.indexOf(effective.density)
   const activeAccentMeta = ACCENTS.find((item) => item.id === effective.accentColor) ?? ACCENTS[0]
   const densityScore = effective.density === 'compact' ? 0 : effective.density === 'balanced' ? 14 : 28
-  const marginScore = effective.margin === 'narrow' ? 0 : 12
+  const marginScore = Math.round((effective.marginInches - MIN_MARGIN_IN) * 35)
   const sizeScore = Math.round((effective.fontSizePt - 8.5) * 9)
   const estimatedSpacePct = Math.min(100, Math.max(24, 30 + sizeScore + densityScore + marginScore))
 
@@ -439,7 +498,7 @@ export default function ResumeDesignRail({
             ariaLabel: 'Spacing and margins',
             title: showPageOverflow
               ? `Spans ${pageCount} pages. Open Space to tighten layout.`
-              : `Spacing: ${DENSITY_LABELS[effective.density]} · ${effective.margin === 'narrow' ? '0.48"' : '0.65"'}`,
+              : `Spacing: ${DENSITY_LABELS[effective.density]} · ${effective.marginInches.toFixed(2)}"`,
             modified: spaceCustomized,
             warning: showPageOverflow,
           },
@@ -946,34 +1005,59 @@ export default function ResumeDesignRail({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-content-muted">Page margins</span>
-                <div
-                  role="group"
-                  aria-label="Rail margins"
-                  className="inline-flex h-7 items-center rounded-lg border border-border-theme bg-surface-subtle p-0.5 text-[11px] font-semibold"
-                >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label htmlFor={marginInputId} className="text-[11px] font-medium text-content-muted">
+                    Page margins (0.40 to 0.85 in)
+                  </label>
+                  {activeMargin !== null && (
+                    <button
+                      type="button"
+                      onClick={() => updateStyle('margin', null)}
+                      className="text-[11px] font-medium text-brand-600 hover:underline dark:text-sky-400"
+                    >
+                      Default
+                    </button>
+                  )}
+                </div>
+                <div className="inline-flex h-9 w-full items-center rounded-lg border border-border-theme bg-surface-subtle overflow-hidden focus-within:ring-2 focus-within:ring-brand-600">
                   <button
                     type="button"
-                    aria-label="Rail narrow margins"
-                    aria-pressed={activeMargin === 'narrow'}
-                    onClick={() => updateStyle('margin', 'narrow')}
-                    className={`h-full rounded-md px-2.5 transition-colors ${
-                      effective.margin === 'narrow' ? SEG_ACTIVE : SEG_INACTIVE
-                    }`}
+                    aria-label="Decrease rail margin"
+                    disabled={effectiveMarginIn <= MIN_MARGIN_IN}
+                    onClick={() => stepMargin(-MARGIN_STEP_IN)}
+                    className="grid h-full w-9 place-items-center text-content-muted hover:bg-surface-hover hover:text-content-primary disabled:opacity-35 disabled:pointer-events-none transition-colors"
                   >
-                    0.48&quot;
+                    <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
+                  <input
+                    id={marginInputId}
+                    type="number"
+                    inputMode="decimal"
+                    min={MIN_MARGIN_IN}
+                    max={MAX_MARGIN_IN}
+                    step={MARGIN_STEP_IN}
+                    aria-label="Rail margin in inches"
+                    value={marginDraft}
+                    onChange={(event) => handleMarginInputChange(event.target.value)}
+                    onBlur={commitMarginDraft}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        commitMarginDraft()
+                      }
+                    }}
+                    className="studio-pt-input h-full flex-1 bg-transparent text-center text-sm font-semibold tabular-nums text-content-primary focus:outline-none"
+                  />
+                  <span className="pr-2 text-xs font-medium text-content-muted select-none">in</span>
                   <button
                     type="button"
-                    aria-label="Rail standard margins"
-                    aria-pressed={activeMargin === 'standard'}
-                    onClick={() => updateStyle('margin', 'standard')}
-                    className={`h-full rounded-md px-2.5 transition-colors ${
-                      effective.margin === 'standard' ? SEG_ACTIVE : SEG_INACTIVE
-                    }`}
+                    aria-label="Increase rail margin"
+                    disabled={effectiveMarginIn >= MAX_MARGIN_IN}
+                    onClick={() => stepMargin(MARGIN_STEP_IN)}
+                    className="grid h-full w-9 place-items-center text-content-muted hover:bg-surface-hover hover:text-content-primary disabled:opacity-35 disabled:pointer-events-none transition-colors"
                   >
-                    0.65&quot;
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>

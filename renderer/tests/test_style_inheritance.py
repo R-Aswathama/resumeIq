@@ -100,12 +100,27 @@ def test_font_only_replaces_the_font_family(template, font, fragment):
 
 
 @pytest.mark.parametrize("template", VERSIONS)
-@pytest.mark.parametrize("margin,inches", [("narrow", "0.48"), ("standard", "0.65")])
+@pytest.mark.parametrize("margin,inches", [
+    ("narrow", "0.48"),
+    ("standard", "0.65"),
+    (0.4, "0.4"),
+    (0.55, "0.55"),
+    (0.85, "0.85"),
+])
 def test_margins_do_not_change_other_settings(template, margin, inches):
     fragment = rf"\usepackage[letterpaper,margin={inches}in]{{geometry}}"
     assert render(template, margin=margin) == baseline(template).replace(
         r"\begin{document}", fragment + "\n\n" + r"\begin{document}", 1,
     )
+
+
+@pytest.mark.parametrize("invalid_margin", [0.35, 0.9, 0.52, True, False, "0.5in", "wide"])
+def test_custom_margin_rejects_out_of_range_or_invalid_values(invalid_margin):
+    with pytest.raises(ValidationError):
+        ResumePresentation.model_validate({
+            "template_id": "professional",
+            "style_options": {"style_revision": "style-v2", "margin": invalid_margin},
+        })
 
 
 @pytest.mark.parametrize("template", VERSIONS)
@@ -262,7 +277,7 @@ def test_pdf_validation_gate_covers_inheritance_and_every_single_override(monkey
     monkeypatch.setattr(validation, "_embedded_font_names", lambda _: set(validation.EXPECTED_FONT_MARKERS.values()))
     validation.main()
 
-    assert len(seen) == 90
+    assert len(seen) == 99
     for template in VERSIONS:
         for field, values in validation.OVERRIDE_OPTIONS.items():
             for value in values:

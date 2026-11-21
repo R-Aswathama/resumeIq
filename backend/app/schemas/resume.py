@@ -33,7 +33,10 @@ ResumeTemplateVersion: TypeAlias = Literal[
 ResumeTemplateId: TypeAlias = Literal["professional", "compact", "student"]
 ResumeFontFamily: TypeAlias = Literal["lato", "source-sans", "libertinus"]
 ResumeDensity: TypeAlias = Literal["compact", "balanced", "spacious"]
-ResumeMargin: TypeAlias = Literal["narrow", "standard"]
+ResumeMarginPreset: TypeAlias = Literal["narrow", "standard"]
+ResumeMargin: TypeAlias = ResumeMarginPreset | float | int
+MIN_RESUME_MARGIN_IN = 0.40
+MAX_RESUME_MARGIN_IN = 0.85
 ResumeHeadingStyle: TypeAlias = Literal["ruled", "clean"]
 ResumeAccentColor: TypeAlias = Literal["black", "navy", "teal", "slate", "forest"]
 ResumeHeaderAlignment: TypeAlias = Literal["center", "left"]
@@ -70,6 +73,26 @@ class ResumeStyleOverrides(StrictResumeModel):
     contact_icons: bool | None = None
     header_alignment: ResumeHeaderAlignment | None = None
     font_size: ResumeFontSize | None = None
+
+    @field_validator("margin", mode="before")
+    @classmethod
+    def validate_margin(cls, value: object) -> ResumeMargin | None:
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            raise ValueError("margin must be a supported preset or numeric inch value")
+        if isinstance(value, str):
+            if value in ("narrow", "standard"):
+                return value
+            raise ValueError("margin must be a supported preset or numeric inch value")
+        if isinstance(value, (int, float)):
+            num = float(value)
+            if not math.isfinite(num) or num < MIN_RESUME_MARGIN_IN - 1e-9 or num > MAX_RESUME_MARGIN_IN + 1e-9:
+                raise ValueError("margin must be between 0.40 and 0.85 in")
+            if abs(num * 20 - round(num * 20)) > 1e-9:
+                raise ValueError("margin must use 0.05in increments")
+            return round(round(num * 20) / 20, 2)
+        raise ValueError("margin must be a supported preset or numeric inch value")
 
     @field_validator("font_size", mode="before")
     @classmethod

@@ -55,7 +55,7 @@ export default function ResumeDesignStudio({
 
   // Relative space gauge (0-100) showing how airy vs compact current typography & spacing are.
   const densityScore = effective.density === 'compact' ? 0 : effective.density === 'balanced' ? 14 : 28
-  const marginScore = effective.margin === 'narrow' ? 0 : 12
+  const marginScore = Math.round((effective.marginInches - 0.4) * 35)
   const sizeScore = Math.round((effective.fontSizePt - 8.5) * 9)
   const estimatedSpacePct = Math.min(100, Math.max(24, 30 + sizeScore + densityScore + marginScore))
 
@@ -244,7 +244,7 @@ export default function ResumeDesignStudio({
               </span>
             )}
             <span className="ml-2 text-[11px] tabular-nums text-content-muted">
-              {effective.fontSizePt}pt · {DENSITY_LABELS[effective.density]} · {effective.margin === 'narrow' ? '0.48"' : '0.65"'}
+              {effective.fontSizePt}pt · {DENSITY_LABELS[effective.density]} · {effective.marginInches.toFixed(2)}&quot;
             </span>
           </div>
 

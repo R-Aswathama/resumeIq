@@ -12,6 +12,10 @@ export const MIN_FONT_SIZE_PT = 8.5
 export const MAX_FONT_SIZE_PT = 13
 export const FONT_SIZE_STEP_PT = 0.5
 
+export const MIN_MARGIN_IN = 0.4
+export const MAX_MARGIN_IN = 0.85
+export const MARGIN_STEP_IN = 0.05
+
 export function fontSizeToPt(
   value: ResumeExtendedStyleValues['font_size'] | null | undefined,
   templateId: ResumeTemplateId = 'professional',
@@ -35,6 +39,36 @@ export function normalizeFontSizeOverride(pt: number): ResumeExtendedStyleValues
   return snapped
 }
 
+export function marginToInches(
+  value: ResumeExtendedStyleValues['margin'] | null | undefined,
+  templateId: ResumeTemplateId = 'professional',
+): number {
+  if (value === 'narrow') return 0.48
+  if (value === 'standard') return 0.65
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const clamped = Math.min(MAX_MARGIN_IN, Math.max(MIN_MARGIN_IN, value))
+    return Number((Math.round(clamped * 20) / 20).toFixed(2))
+  }
+  return templateId === 'compact' ? 0.48 : 0.65
+}
+
+export function normalizeMarginOverride(inches: number): ResumeExtendedStyleValues['margin'] {
+  const clamped = Math.min(MAX_MARGIN_IN, Math.max(MIN_MARGIN_IN, inches))
+  const snapped = Number((Math.round(clamped * 20) / 20).toFixed(2))
+  if (snapped === 0.65) return 'standard'
+  return snapped
+}
+
+export function stepMarginInches(currentInches: number, delta: number): number {
+  // Handle the legacy 0.48" narrow preset gracefully without skipping 0.50" or 0.45".
+  if (Math.abs(currentInches - 0.48) < 1e-6) {
+    return delta > 0 ? 0.5 : 0.45
+  }
+  const next = currentInches + delta
+  const clamped = Math.min(MAX_MARGIN_IN, Math.max(MIN_MARGIN_IN, next))
+  return Number((Math.round(clamped * 20) / 20).toFixed(2))
+}
+
 export const ACCENT_COLOR_HEX: Record<ResumeExtendedStyleValues['accent_color'], string> = {
   black: '#000000',
   navy: '#1f3a5f',
@@ -50,6 +84,7 @@ export interface ResolvedResumeStyle {
   fontSizePt: number
   density: ResumeExtendedStyleValues['density']
   margin: ResumeExtendedStyleValues['margin']
+  marginInches: number
   headingStyle: ResumeExtendedStyleValues['heading_style']
   headingFace: 'small-caps' | 'bold'
   headingSize: 'compact' | 'standard'
@@ -72,6 +107,7 @@ export function resolveEffectiveResumeStyle(
     ?? (templateId === 'compact' ? 'compact' : templateId === 'student' ? 'spacious' : 'balanced')
   const margin = (presentation ? selectedResumeStyle(presentation, 'margin') : null)
     ?? (templateId === 'compact' ? 'narrow' : 'standard')
+  const marginInches = marginToInches(margin, templateId)
   const headingStyle = (presentation ? selectedResumeStyle(presentation, 'heading_style') : null) ?? 'ruled'
   const accentColor = (presentation ? selectedResumeStyle(presentation, 'accent_color') : null) ?? 'black'
   const contactIcons = (presentation ? selectedResumeStyle(presentation, 'contact_icons') : null) ?? true
@@ -85,6 +121,7 @@ export function resolveEffectiveResumeStyle(
     fontSizePt,
     density,
     margin,
+    marginInches,
     headingStyle,
     headingFace,
     headingSize: templateId === 'compact' ? 'compact' : 'standard',
@@ -148,6 +185,11 @@ export function presentationsMatch(left: ResumePresentation, right: ResumePresen
       if (leftVal === null || rightVal === null) return leftVal === rightVal
       return fontSizeToPt(leftVal as ResumeExtendedStyleValues['font_size'], left.template_id)
         === fontSizeToPt(rightVal as ResumeExtendedStyleValues['font_size'], right.template_id)
+    }
+    if (field === 'margin') {
+      if (leftVal === null || rightVal === null) return leftVal === rightVal
+      return marginToInches(leftVal as ResumeExtendedStyleValues['margin'], left.template_id)
+        === marginToInches(rightVal as ResumeExtendedStyleValues['margin'], right.template_id)
     }
     return leftVal === rightVal
   })

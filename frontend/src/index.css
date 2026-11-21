@@ -442,10 +442,13 @@ body {
 
 .resume-paper-sheet {
   --paper-font-scale: 1;
+  --paper-margin-scale: 1;
   --paper-base-font-size: 0.78rem;
   --paper-font-size: calc(var(--paper-base-font-size) * var(--paper-font-scale));
-  --paper-pad-x: 1.5rem;
-  --paper-pad-y: 1.45rem;
+  --paper-base-pad-x: 1.5rem;
+  --paper-base-pad-y: 1.45rem;
+  --paper-pad-x: calc(var(--paper-base-pad-x) * var(--paper-margin-scale));
+  --paper-pad-y: calc(var(--paper-base-pad-y) * var(--paper-margin-scale));
   font-size: var(--paper-font-size);
   padding: var(--paper-pad-y) var(--paper-pad-x);
   aspect-ratio: 8.5 / 11;
@@ -454,22 +457,14 @@ body {
   overflow-wrap: break-word;
 }
 
-.resume-paper-sheet[data-margin='narrow'] {
-  --paper-pad-x: 1.1rem;
-  --paper-pad-y: 1.05rem;
-}
-
 @supports (font-size: 1cqi) {
   .resume-paper-sheet {
     --paper-base-font-size: clamp(0.6875rem, 1.8cqi, 1.03125rem);
     --paper-font-size: calc(var(--paper-base-font-size) * var(--paper-font-scale));
-    --paper-pad-x: clamp(1.15rem, 7.6cqi, 2.75rem);
-    --paper-pad-y: clamp(1.05rem, 6.8cqi, 2.45rem);
-  }
-
-  .resume-paper-sheet[data-margin='narrow'] {
-    --paper-pad-x: clamp(0.85rem, 5.6cqi, 2.05rem);
-    --paper-pad-y: clamp(0.8rem, 5.1cqi, 1.85rem);
+    --paper-base-pad-x: clamp(1.15rem, 7.6cqi, 2.75rem);
+    --paper-base-pad-y: clamp(1.05rem, 6.8cqi, 2.45rem);
+    --paper-pad-x: calc(var(--paper-base-pad-x) * var(--paper-margin-scale));
+    --paper-pad-y: calc(var(--paper-base-pad-y) * var(--paper-margin-scale));
   }
 }
 

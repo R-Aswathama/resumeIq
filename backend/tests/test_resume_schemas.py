@@ -249,9 +249,25 @@ def test_extended_style_v2_overrides_validate_and_serialize(accent, alignment, f
     }
 
 
+@pytest.mark.parametrize("margin", ["narrow", "standard", 0.4, 0.55, 0.85])
+def test_custom_numeric_margins_validate_and_serialize(margin):
+    presentation = ResumePresentation.model_validate({
+        "template_id": "professional",
+        "style_options": {"style_revision": "style-v2", "margin": margin},
+    })
+    assert presentation.model_dump(mode="json") == {
+        "template_id": "professional",
+        "style_options": {"style_revision": "style-v2", "margin": margin},
+    }
+
+
 @pytest.mark.parametrize("styles", [
     {"style_revision": "style-v2", "font_family": "Comic Sans"},
     {"style_revision": "style-v2", "margin": "0.1in"},
+    {"style_revision": "style-v2", "margin": 0.35},
+    {"style_revision": "style-v2", "margin": 0.52},
+    {"style_revision": "style-v2", "margin": 0.9},
+    {"style_revision": "style-v2", "margin": True},
     {"style_revision": "style-v2", "accent_color": "#ffffff"},
     {"style_revision": "style-v2", "header_alignment": "right"},
     {"style_revision": "style-v2", "font_size": "14pt"},

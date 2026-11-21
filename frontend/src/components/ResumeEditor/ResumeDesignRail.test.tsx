@@ -82,12 +82,15 @@ describe('ResumeDesignRail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rail Navy accent' }))
     expect(readPresentation().style_options.accent_color).toBe('navy')
 
-    // Space flyout
+    // Space flyout (spacing slider + numeric margin stepper)
     fireEvent.click(screen.getByRole('button', { name: 'Spacing and margins' }))
     fireEvent.change(screen.getByRole('slider', { name: 'Rail spacing density' }), { target: { value: '2' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Rail narrow margins' }))
+    const marginInput = screen.getByLabelText('Rail margin in inches')
+    fireEvent.change(marginInput, { target: { value: '0.55' } })
     expect(readPresentation().style_options.density).toBe('spacious')
-    expect(readPresentation().style_options.margin).toBe('narrow')
+    expect(readPresentation().style_options.margin).toBe(0.55)
+    fireEvent.click(screen.getByRole('button', { name: 'Decrease rail margin' }))
+    expect(readPresentation().style_options.margin).toBe(0.5)
 
     // Details flyout
     fireEvent.click(screen.getByRole('button', { name: 'Header and line details' }))

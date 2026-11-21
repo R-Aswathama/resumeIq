@@ -4,13 +4,19 @@ import type { ResumeExtendedStyleValues, ResumePresentation } from '../../types'
 import {
   DEFAULT_RESUME_STYLE_OPTIONS,
   FONT_SIZE_STEP_PT,
+  MARGIN_STEP_IN,
   MAX_FONT_SIZE_PT,
+  MAX_MARGIN_IN,
   MIN_FONT_SIZE_PT,
+  MIN_MARGIN_IN,
   countActiveStyleOverrides,
   fontSizeToPt,
+  marginToInches,
   normalizeFontSizeOverride,
+  normalizeMarginOverride,
   resolveEffectiveResumeStyle,
   selectedResumeStyle,
+  stepMarginInches,
   updateResumeStyle,
 } from './resumeStyleState'
 
@@ -78,6 +84,7 @@ export default function ResumeStylePanel({
   const fontSelectId = useId()
   const sizeInputId = useId()
   const densitySliderId = useId()
+  const marginInputId = useId()
   const accentGroupId = useId()
   const detailsGroupId = useId()
 
@@ -92,10 +99,16 @@ export default function ResumeStylePanel({
 
   const effectiveSizePt = fontSizeToPt(activeFontSize, presentation.template_id)
   const [sizeDraft, setSizeDraft] = useState(() => String(effectiveSizePt))
+  const effectiveMarginIn = marginToInches(activeMargin, presentation.template_id)
+  const [marginDraft, setMarginDraft] = useState(() => effectiveMarginIn.toFixed(2))
 
   useEffect(() => {
     setSizeDraft(String(effectiveSizePt))
   }, [effectiveSizePt])
+
+  useEffect(() => {
+    setMarginDraft(effectiveMarginIn.toFixed(2))
+  }, [effectiveMarginIn])
 
   function restoreDefaults() {
     onChange({
@@ -153,6 +166,50 @@ export default function ResumeStylePanel({
       ? Number(sizeDraft.trim())
       : effectiveSizePt
     applyNumericSize(base + delta)
+  }
+
+  function applyNumericMargin(inches: number) {
+    const normalized = normalizeMarginOverride(inches)
+    const snapped = marginToInches(normalized, presentation.template_id)
+    setMarginDraft(snapped.toFixed(2))
+    updateStyle('margin', normalized)
+  }
+
+  function handleMarginInputChange(raw: string) {
+    setMarginDraft(raw)
+    const trimmed = raw.trim()
+    if (!trimmed || trimmed.endsWith('.')) return
+    const parsed = Number(trimmed)
+    if (
+      Number.isFinite(parsed)
+      && parsed >= MIN_MARGIN_IN - 1e-9
+      && parsed <= MAX_MARGIN_IN + 1e-9
+      && Math.abs(parsed * 20 - Math.round(parsed * 20)) < 1e-9
+    ) {
+      updateStyle('margin', normalizeMarginOverride(parsed))
+    }
+  }
+
+  function commitMarginDraft() {
+    const trimmed = marginDraft.trim()
+    if (!trimmed) {
+      updateStyle('margin', null)
+      setMarginDraft(marginToInches(null, presentation.template_id).toFixed(2))
+      return
+    }
+    const parsed = Number(trimmed)
+    if (!Number.isFinite(parsed)) {
+      setMarginDraft(effectiveMarginIn.toFixed(2))
+      return
+    }
+    applyNumericMargin(parsed)
+  }
+
+  function stepMargin(delta: number) {
+    const base = Number.isFinite(Number(marginDraft.trim())) && marginDraft.trim() !== ''
+      ? Number(marginDraft.trim())
+      : effectiveMarginIn
+    applyNumericMargin(stepMarginInches(base, delta))
   }
 
   const densityIndex = DENSITY_STEPS.indexOf(effective.density)
@@ -360,33 +417,48 @@ export default function ResumeStylePanel({
             </div>
 
             <div
-              role="group"
-              aria-label="Margins"
-              className="inline-flex h-7 shrink-0 items-center rounded-lg border border-border-theme bg-surface-subtle p-0.5 text-[11px] font-semibold"
+              className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border-theme bg-surface-subtle overflow-hidden focus-within:ring-2 focus-within:ring-brand-600"
+              title="Enter any page margin from 0.40 to 0.85 in (0.05 in steps). Clear to use layout default."
             >
               <button
                 type="button"
-                aria-label="Narrow margins"
-                aria-pressed={activeMargin === 'narrow'}
-                title="Narrow margins (0.48 in)"
-                onClick={() => updateStyle('margin', 'narrow')}
-                className={`h-full rounded-md px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
-                  effective.margin === 'narrow' ? SEG_ACTIVE : SEG_INACTIVE
-                }`}
+                aria-label="Decrease margins"
+                disabled={effectiveMarginIn <= MIN_MARGIN_IN}
+                onClick={() => stepMargin(-MARGIN_STEP_IN)}
+                className="grid h-full w-7 place-items-center text-content-muted hover:bg-surface-hover hover:text-content-primary disabled:opacity-35 disabled:pointer-events-none transition-colors"
               >
-                0.48&quot;
+                <Minus className="h-3 w-3" aria-hidden="true" />
               </button>
+              <input
+                id={marginInputId}
+                type="number"
+                inputMode="decimal"
+                min={MIN_MARGIN_IN}
+                max={MAX_MARGIN_IN}
+                step={MARGIN_STEP_IN}
+                aria-label="Margins in inches"
+                value={marginDraft}
+                onChange={(event) => handleMarginInputChange(event.target.value)}
+                onBlur={commitMarginDraft}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    commitMarginDraft()
+                  }
+                }}
+                className={`studio-pt-input h-full w-11 bg-transparent text-center text-xs font-semibold tabular-nums focus:outline-none ${
+                  activeMargin !== null ? 'text-content-primary' : 'text-content-secondary'
+                }`}
+              />
+              <span className="pr-1.5 text-[11px] font-medium text-content-muted select-none">in</span>
               <button
                 type="button"
-                aria-label="Standard margins"
-                aria-pressed={activeMargin === 'standard'}
-                title="Standard margins (0.65 in)"
-                onClick={() => updateStyle('margin', 'standard')}
-                className={`h-full rounded-md px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
-                  effective.margin === 'standard' ? SEG_ACTIVE : SEG_INACTIVE
-                }`}
+                aria-label="Increase margins"
+                disabled={effectiveMarginIn >= MAX_MARGIN_IN}
+                onClick={() => stepMargin(MARGIN_STEP_IN)}
+                className="grid h-full w-7 place-items-center text-content-muted hover:bg-surface-hover hover:text-content-primary disabled:opacity-35 disabled:pointer-events-none transition-colors"
               >
-                0.65&quot;
+                <Plus className="h-3 w-3" aria-hidden="true" />
               </button>
             </div>
           </div>

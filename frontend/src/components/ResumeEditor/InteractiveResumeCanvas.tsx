@@ -11,7 +11,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
-import { Check, Eye, GripVertical, Link2, Mail, MapPin, Pencil, Phone, Plus, RotateCcw, Sparkles, X } from 'lucide-react'
+import { Check, Eye, GripVertical, Link2, Mail, MapPin, Minimize2, Pencil, Phone, Plus, RotateCcw, Sparkles, X } from 'lucide-react'
 import type {
   ResumePresentation,
   StructuredResume,
@@ -34,6 +34,8 @@ interface InteractiveResumeCanvasProps {
   actions?: InteractiveCanvasActions
   aiHighlights?: CanvasAiHighlights | null
   showAiHighlights?: boolean
+  pageCount?: number | null
+  onAutoFitOnePage?: () => void
 }
 
 const FONT_STACKS: Record<ResolvedResumeStyle['fontFamily'], string> = {
@@ -529,13 +531,17 @@ export default function InteractiveResumeCanvas({
   actions,
   aiHighlights,
   showAiHighlights = true,
+  pageCount = null,
+  onAutoFitOnePage,
 }: InteractiveResumeCanvasProps) {
   const style = resolveEffectiveResumeStyle(presentation)
   const spacing = DENSITY_TOKENS[style.density]
   const sections = resolveSections(document)
   const customSectionMap = new Map((document.custom_sections ?? []).map((sec) => [sec.id, sec]))
   const stageRef = useRef<HTMLDivElement | null>(null)
+  const paperRef = useRef<HTMLElement | null>(null)
   const sectionsListRef = useRef<HTMLDivElement | null>(null)
+  const [pageBreakTopPx, setPageBreakTopPx] = useState<number | null>(null)
   const pendingFlipRectsRef = useRef<Map<string, number> | null>(null)
   const pointerDragRef = useRef<ActivePointerDrag | null>(null)
   const ignoringBlurRef = useRef(false)
@@ -1850,6 +1856,36 @@ export default function InteractiveResumeCanvas({
 
   const hasAnyContent = hasHeader || renderedSections.length > 0
 
+  // Measure US Letter (8.5 x 11) Page 1 bottom edge so users see overflow live on canvas
+  useEffect(() => {
+    const paper = paperRef.current
+    if (!paper || !hasAnyContent) {
+      setPageBreakTopPx(null)
+      return
+    }
+    const measure = () => {
+      const width = paper.clientWidth
+      if (width <= 0) {
+        setPageBreakTopPx(null)
+        return
+      }
+      const pageOneHeight = Math.round(width * (11 / 8.5))
+      const overflowsVisual = paper.scrollHeight > pageOneHeight + 6
+      if (overflowsVisual || (pageCount != null && pageCount > 1)) {
+        setPageBreakTopPx(pageOneHeight)
+      } else {
+        setPageBreakTopPx(null)
+      }
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(paper)
+    return () => observer.disconnect()
+  }, [hasAnyContent, document, presentation, pageCount, style.fontSizePt, style.marginInches, style.density])
+
+  const showPageBreakGuide = hasAnyContent && (pageBreakTopPx !== null || (pageCount != null && pageCount > 1))
+
   return (
     <div ref={stageRef} className="resume-paper-stage mx-auto w-full max-w-[46rem]">
       {interactive && (
@@ -1864,6 +1900,7 @@ export default function InteractiveResumeCanvas({
         </p>
       )}
       <article
+        ref={paperRef}
         aria-label="Interactive resume preview"
         data-testid="interactive-resume-canvas"
         data-template-id={style.templateId}
@@ -1871,7 +1908,8 @@ export default function InteractiveResumeCanvas({
         data-font-size={String(style.fontSize)}
         data-font-size-pt={String(style.fontSizePt)}
         data-density={style.density}
-        data-margin={style.margin}
+        data-margin={String(style.margin)}
+        data-margin-in={style.marginInches.toFixed(2)}
         data-heading-style={style.headingStyle}
         data-accent-color={style.accentColor}
         data-header-alignment={style.headerAlignment}
@@ -1880,10 +1918,11 @@ export default function InteractiveResumeCanvas({
           if (openAiBulletId) setOpenAiBulletId(null)
           if (pinnedBlock) setPinnedBlock(null)
         }}
-        className="resume-paper-sheet w-full rounded-[2px] border border-slate-300/90 dark:border-slate-700 bg-white text-slate-950 shadow-sm transition-[padding,font-size] duration-150 motion-reduce:transition-none"
+        className="resume-paper-sheet relative w-full rounded-[2px] border border-slate-300/90 dark:border-slate-700 bg-white text-slate-950 shadow-sm transition-[padding,font-size] duration-150 motion-reduce:transition-none"
         style={{
           fontFamily: FONT_STACKS[style.fontFamily],
           ['--paper-font-scale' as string]: String(Number((style.fontSizePt / 11).toFixed(4))),
+          ['--paper-margin-scale' as string]: String(Number((style.marginInches / 0.65).toFixed(4))),
         }}
       >
         {!hasAnyContent ? (
@@ -2088,6 +2127,35 @@ export default function InteractiveResumeCanvas({
               })}
             </div>
           </>
+        )}
+        {showPageBreakGuide && (
+          <div
+            data-testid="canvas-page-break-guide"
+            role="note"
+            aria-label="End of page 1 guide"
+            onClick={(event) => event.stopPropagation()}
+            style={pageBreakTopPx !== null ? { top: `${pageBreakTopPx}px` } : { bottom: '12px' }}
+            className="pointer-events-none absolute inset-x-0 z-10 flex items-center font-sans"
+          >
+            <span aria-hidden="true" className="flex-1 border-t border-dashed border-amber-500/85" />
+            <div className="pointer-events-auto mx-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 shadow-xs">
+              <span>End of Page 1</span>
+              {onAutoFitOnePage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onAutoFitOnePage()
+                    setAnnouncement('Applied compact 1-page fit')
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                >
+                  <Minimize2 className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  <span>Fit to 1 page</span>
+                </button>
+              )}
+            </div>
+            <span aria-hidden="true" className="w-6 border-t border-dashed border-amber-500/85" />
+          </div>
         )}
       </article>
 

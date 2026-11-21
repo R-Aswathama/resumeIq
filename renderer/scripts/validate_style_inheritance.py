@@ -29,7 +29,7 @@ LAYOUT_VERSIONS = {
 OVERRIDE_OPTIONS = {
     "font_family": ("lato", "source-sans", "libertinus"),
     "density": ("compact", "balanced", "spacious"),
-    "margin": ("narrow", "standard"),
+    "margin": ("narrow", "standard", 0.4, 0.55, 0.8),
     "heading_style": ("ruled", "clean"),
     "accent_color": ("black", "navy", "teal", "slate", "forest"),
     "contact_icons": (True, False),

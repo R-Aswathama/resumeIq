@@ -59,7 +59,7 @@ describe('Resume design workflow clarity', () => {
     expect(screen.getByLabelText('Text size in pt')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Navy accent' })).toBeVisible()
     expect(screen.getByRole('slider', { name: 'Spacing density' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Narrow margins' })).toBeVisible()
+    expect(screen.getByLabelText('Margins in inches')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Centered header' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Left-aligned header' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Section dividers' })).toBeVisible()
@@ -112,7 +112,7 @@ describe('Resume design workflow clarity', () => {
   it('shows active custom styling states cleanly and allows resetting individual rows via modified dot', () => {
     render(<Harness initial={{ ...defaultPresentation, style_options: { style_revision: 'style-v2', margin: 'narrow', contact_icons: false } }} />)
     expandDesign()
-    expect(screen.getByRole('button', { name: 'Narrow margins' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Margins in inches')).toHaveValue(0.48)
     expect(screen.getByRole('button', { name: 'Contact icons' })).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(screen.getByRole('button', { name: 'Reset spacing and margins to layout default' }))
     expect(screen.queryByRole('button', { name: 'Reset spacing and margins to layout default' })).not.toBeInTheDocument()

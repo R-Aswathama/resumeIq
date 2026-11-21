@@ -7,8 +7,11 @@ import ResumeStylePanel from './ResumeStylePanel'
 import {
   DEFAULT_RESUME_STYLE_OPTIONS,
   fontSizeToPt,
+  marginToInches,
   normalizeFontSizeOverride,
+  normalizeMarginOverride,
   selectedResumeStyle,
+  stepMarginInches,
   updateResumeStyle,
 } from './resumeStyleState'
 
@@ -116,8 +119,9 @@ describe('Flat Option A resume style controls', () => {
 
   it('removes only the selected row override when clicking its modified dot', () => {
     render(<Harness />)
-    fireEvent.click(screen.getByRole('button', { name: 'Narrow margins' }))
+    fireEvent.change(screen.getByLabelText('Margins in inches'), { target: { value: '0.55' } })
     fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
+    expect(current().style_options).toEqual({ style_revision: 'style-v2', margin: 0.55, accent_color: 'teal' })
     fireEvent.click(screen.getByRole('button', { name: 'Reset spacing and margins to layout default' }))
     expect(current().style_options).toEqual({ style_revision: 'style-v2', accent_color: 'teal' })
     fireEvent.click(screen.getByRole('button', { name: 'Reset accent color to layout default' }))
@@ -189,7 +193,7 @@ describe('Resume override state', () => {
     })
   })
 
-  it('normalizes and converts numeric and preset font sizes cleanly', () => {
+  it('normalizes and converts numeric and preset font sizes and margins cleanly', () => {
     expect(fontSizeToPt('small')).toBe(10)
     expect(fontSizeToPt('medium')).toBe(11)
     expect(fontSizeToPt('large')).toBe(12)
@@ -202,5 +206,17 @@ describe('Resume override state', () => {
     expect(normalizeFontSizeOverride(10.4)).toBe(10.5)
     expect(normalizeFontSizeOverride(7)).toBe(8.5)
     expect(normalizeFontSizeOverride(15)).toBe(13)
+
+    expect(marginToInches('narrow')).toBe(0.48)
+    expect(marginToInches('standard')).toBe(0.65)
+    expect(marginToInches(0.55)).toBe(0.55)
+    expect(marginToInches(null, 'compact')).toBe(0.48)
+    expect(marginToInches(null, 'professional')).toBe(0.65)
+    expect(normalizeMarginOverride(0.65)).toBe('standard')
+    expect(normalizeMarginOverride(0.54)).toBe(0.55)
+    expect(normalizeMarginOverride(0.2)).toBe(0.4)
+    expect(normalizeMarginOverride(1.2)).toBe(0.85)
+    expect(stepMarginInches(0.48, 0.05)).toBe(0.5)
+    expect(stepMarginInches(0.48, -0.05)).toBe(0.45)
   })
 })

@@ -37,7 +37,6 @@ import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import VaultUpgradeModal from '../components/ResumeEditor/VaultUpgradeModal'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import CustomSectionEditor from '../components/ResumeEditor/CustomSectionEditor'
-import ResumeDesignPanel from '../components/ResumeEditor/ResumeDesignPanel'
 import AiToolsMenu from '../components/ResumeEditor/AiToolsMenu'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
@@ -139,7 +138,6 @@ export default function ResumeEditorPage() {
   const [decisions, setDecisions] = useState<ResumeProposalDecision[]>([])
   const [savedSignature, setSavedSignature] = useState('')
   const [previousPresentation, setPreviousPresentation] = useState<ResumePresentation | null>(null)
-  const [designOpen, setDesignOpen] = useState(false)
   const [highlightTarget, setHighlightTarget] = useState<HighlightTarget | null>(() => {
     try {
       const stored = sessionStorage.getItem('resumeEditor_highlightTarget')
@@ -352,7 +350,6 @@ export default function ResumeEditorPage() {
 
   useEffect(() => {
     setPreviousPresentation(null)
-    setDesignOpen(false)
     setDismissedAiKeys(new Set())
     setLastAiUndo(null)
     let active = true
@@ -1202,11 +1199,6 @@ export default function ResumeEditorPage() {
     setFocusTarget('preview')
   }
 
-  function handleDesignOpenChange(next: boolean) {
-    setDesignOpen(next)
-    if (next) setMobileView('edit')
-  }
-
   function changeTemplate(templateId: ResumePresentation['template_id']) {
     if (!editor?.presentation || editor.presentation.template_id === templateId) return
     changePresentation({ ...editor.presentation, template_id: templateId })
@@ -1230,7 +1222,6 @@ export default function ResumeEditorPage() {
   }
 
   function handleCanvasEditBlock(target: string, details?: Omit<CanvasEditTarget, 'section'>) {
-    setDesignOpen(false)
     if (details?.entryId || details?.bulletId || details?.field) {
       setActiveTab(target as EditorTab)
       setMobileView('edit')
@@ -1477,19 +1468,6 @@ export default function ResumeEditorPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <div role="group" aria-label="Resume tools" className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mr-0.5 hidden xl:inline">Resume tools</span>
-            {templateGalleryEnabled && editor.presentation && (
-              <ResumeDesignPanel
-                presentation={editor.presentation}
-                stylePanelEnabled={stylePanelEnabled}
-                onSelectLayout={changeTemplate}
-                onChange={changePresentation}
-                pageCount={pageCount}
-                canUndo={previousPresentation !== null}
-                onUndo={undoDesignChange}
-                open={designOpen}
-                onOpenChange={handleDesignOpenChange}
-              />
-            )}
             <button
               type="button"
               onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))}
@@ -1904,15 +1882,62 @@ export default function ResumeEditorPage() {
           />
         </div>
         <fieldset id="resume-edit-pane" data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
-          <div className="sticky top-0 z-10 grid gap-2.5 bg-page pb-2 pt-0.5 transition-colors">
-            <div className="flex flex-col gap-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                <span className="font-semibold text-slate-900 dark:text-white">Guided resume setup</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-600 dark:text-slate-400">Step {activeTabIndex + 1} of {tabs.length}</span>
-                  <span className="text-xs font-semibold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60 px-2 py-0.5 rounded-full border border-brand-200/50 dark:border-brand-800/50">
-                    {progressPercent}%
-                  </span>
+          <div className="sticky top-0 z-10 bg-page pb-2 pt-0.5 transition-colors">
+            <div className="overflow-hidden rounded-xl border border-border-theme bg-surface shadow-sm">
+              <div className="flex items-center gap-1 p-1">
+                <nav className="flex flex-1 min-w-0 gap-1 overflow-x-auto" aria-label="Resume sections">
+                  {tabs.map((tab) => {
+                    const suggestionCount = (tab.id in sectionSuggestionCounts)
+                      ? sectionSuggestionCounts[tab.id as BuiltInEditorTab] ?? 0
+                      : 0
+                    const isComplete = isSectionComplete(draft, tab.id)
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
+                        title={
+                          suggestionCount > 0
+                            ? `${tab.label} · ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}${isComplete ? ' · Completed' : ''}`
+                            : isComplete
+                              ? `${tab.label} · Completed`
+                              : undefined
+                        }
+                        aria-current={activeTab === tab.id ? 'step' : undefined}
+                        onClick={() => selectSection(tab.id)}
+                        className="journey-tab inline-flex items-center gap-1.5"
+                      >
+                        <span>{tab.label}</span>
+                        {isComplete && (
+                          <span
+                            data-testid={`section-complete-${tab.id}`}
+                            aria-hidden="true"
+                            className="inline-flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0"
+                          >
+                            <Check className="h-3 w-3 stroke-[2.5]" />
+                          </span>
+                        )}
+                        {suggestionCount > 0 && (
+                          <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">{suggestionCount}</span>
+                        )}
+                      </button>
+                    )
+                  })}
+                  {flexibleControlsEnabled && (
+                    <button
+                      type="button"
+                      onClick={addCustomSection}
+                      className="journey-tab inline-flex items-center gap-1 text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium whitespace-nowrap cursor-pointer shrink-0"
+                      title="Add a new custom section"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Add section</span>
+                    </button>
+                  )}
+                </nav>
+                <div className="hidden sm:inline-flex shrink-0 items-center gap-1.5 border-l border-border-theme pl-2.5 pr-2 text-[11px] tabular-nums text-content-muted">
+                  <span>Step {activeTabIndex + 1} of {tabs.length}</span>
+                  <span className="font-semibold text-brand-600 dark:text-sky-400">{progressPercent}%</span>
                 </div>
               </div>
               <div
@@ -1921,64 +1946,14 @@ export default function ResumeEditorPage() {
                 aria-valuemin={1}
                 aria-valuemax={tabs.length}
                 aria-label="Resume completion progress"
-                className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700/80"
+                className="h-0.5 w-full overflow-hidden bg-slate-200/70 dark:bg-slate-800"
               >
                 <div
-                  className="h-full rounded-full bg-brand-600 dark:bg-brand-500 transition-all duration-300 ease-out"
+                  className="h-full bg-brand-600 dark:bg-sky-400 transition-all duration-300 ease-out motion-reduce:transition-none"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
             </div>
-            <nav className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-border-theme bg-surface p-1 shadow-sm" aria-label="Resume sections">
-              {tabs.map((tab) => {
-                const suggestionCount = (tab.id in sectionSuggestionCounts)
-                  ? sectionSuggestionCounts[tab.id as BuiltInEditorTab] ?? 0
-                  : 0
-                const isComplete = isSectionComplete(draft, tab.id)
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    aria-label={suggestionCount > 0 ? `${tab.label}, ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}` : tab.label}
-                    title={
-                      suggestionCount > 0
-                        ? `${tab.label} · ${suggestionCount} suggestion${suggestionCount === 1 ? '' : 's'}${isComplete ? ' · Completed' : ''}`
-                        : isComplete
-                          ? `${tab.label} · Completed`
-                          : undefined
-                    }
-                    aria-current={activeTab === tab.id ? 'step' : undefined}
-                    onClick={() => selectSection(tab.id)}
-                    className="journey-tab inline-flex items-center gap-1.5"
-                  >
-                    <span>{tab.label}</span>
-                    {isComplete && (
-                      <span
-                        data-testid={`section-complete-${tab.id}`}
-                        aria-hidden="true"
-                        className="inline-flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0"
-                      >
-                        <Check className="h-3 w-3 stroke-[2.5]" />
-                      </span>
-                    )}
-                    {suggestionCount > 0 && (
-                      <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">{suggestionCount}</span>
-                    )}
-                  </button>
-                )
-              })}
-              {flexibleControlsEnabled && (
-                <button
-                  type="button"
-                  onClick={addCustomSection}
-                  className="journey-tab inline-flex items-center gap-1 text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium whitespace-nowrap cursor-pointer shrink-0"
-                  title="Add a new custom section"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Add section</span>
-                </button>
-              )}
-            </nav>
           </div>
           <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid min-w-0 scroll-mt-24 gap-6">
             <div className="border-b border-border-theme pb-5">

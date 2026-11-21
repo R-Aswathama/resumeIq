@@ -44,6 +44,13 @@ _MARGIN_PREAMBLES = {
     "narrow": r"\usepackage[letterpaper,margin=0.48in]{geometry}",
     "standard": r"\usepackage[letterpaper,margin=0.65in]{geometry}",
 }
+
+
+def _margin_preamble(margin: str | int | float) -> str:
+    if isinstance(margin, str):
+        return _MARGIN_PREAMBLES[margin]
+    formatted = f"{float(margin):.2f}".rstrip("0").rstrip(".")
+    return rf"\usepackage[letterpaper,margin={formatted}in]{{geometry}}"
 _ACCENT_COLORS = {
     "black": "0,0,0",
     "navy": "0.122,0.227,0.373",
@@ -236,7 +243,7 @@ def _style_overrides_preamble(styles: ResumeStyleOverrides, template_id: str) ->
     if styles.font_family is not None:
         fragments.append(_FONT_PREAMBLES[styles.font_family])
     if styles.margin is not None:
-        fragments.append(_MARGIN_PREAMBLES[styles.margin])
+        fragments.append(_margin_preamble(styles.margin))
     if styles.accent_color is not None:
         accent = _ACCENT_COLORS[styles.accent_color]
         fragments.extend((

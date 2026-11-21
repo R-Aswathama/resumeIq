@@ -1057,12 +1057,12 @@ describe('ResumeEditorPage', () => {
     )
     renderPage('/resume/resume-1')
 
-    expect(await screen.findByText('Classic')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Classic layout preset' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    const classic = await screen.findByRole('button', { name: 'Classic layout preset' })
-    const condensed = screen.getByRole('button', { name: 'Condensed layout preset' })
-    const openPreset = screen.getByRole('button', { name: 'Open layout preset' })
+    expect(await screen.findByTestId('design-icon-rail')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change design settings' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Layout and recipes' }))
+    const classic = await screen.findByRole('button', { name: 'Classic template' })
+    const condensed = screen.getByRole('button', { name: 'Condensed template' })
+    const openPreset = screen.getByRole('button', { name: 'Open template' })
     expect(classic).toHaveAttribute('aria-pressed', 'true')
     expect(condensed).toHaveAttribute('aria-pressed', 'false')
     expect(openPreset).toHaveAttribute('aria-pressed', 'false')
@@ -1121,23 +1121,29 @@ describe('ResumeEditorPage', () => {
     )
     renderPage('/resume/resume-1')
 
-    expect(await screen.findByText('Classic · Default styling')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    expect(await screen.findByText('Layout defaults')).toBeInTheDocument()
-    expect(screen.getByLabelText('Font family')).toHaveValue('')
-    expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
+    expect(await screen.findByTestId('design-icon-rail')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reset all style overrides' })).toHaveAttribute('aria-disabled', 'true')
 
-    fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'source-sans' } })
-    expect(screen.getByText('1 custom')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Restore layout defaults' })).toBeInTheDocument()
-    fireEvent.change(screen.getByRole('slider', { name: 'Spacing density' }), { target: { value: '2' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Narrow margins' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Left-aligned header' }))
-    fireEvent.change(screen.getByLabelText('Text size in pt'), { target: { value: '10.5' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Section dividers' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Contact icons' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Typography and text size' }))
+    expect(screen.getByLabelText('Rail font family')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('Rail font family'), { target: { value: 'source-sans' } })
+    expect(screen.getByRole('button', { name: 'Reset all style overrides' })).toHaveAttribute('aria-disabled', 'false')
+    fireEvent.change(screen.getByLabelText('Rail text size in pt'), { target: { value: '10.5' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Spacing and margins' }))
+    fireEvent.change(screen.getByRole('slider', { name: 'Rail spacing density' }), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText('Rail margin in inches'), { target: { value: '0.55' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Accent color' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rail Teal accent' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Header and line details' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rail left header' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rail section dividers' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rail contact icons' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Layout and recipes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Condensed template' }))
 
     const expectedPresentation = {
       template_id: 'compact',
@@ -1145,7 +1151,7 @@ describe('ResumeEditorPage', () => {
         style_revision: 'style-v2',
         font_family: 'source-sans',
         density: 'spacious',
-        margin: 'narrow',
+        margin: 0.55,
         header_alignment: 'left',
         font_size: 10.5,
         heading_style: 'clean',
@@ -1170,7 +1176,7 @@ describe('ResumeEditorPage', () => {
     expect(mocks.saveManualResume.mock.calls[0][4]).toEqual(expectedPresentation)
     expect(await screen.findByText('Saved')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
-    expect(screen.getByText('Condensed · 8 custom settings')).toBeInTheDocument()
+    expect(screen.getByTestId('interactive-resume-canvas')).toHaveAttribute('data-margin-in', '0.55')
   })
 
   it('previews, saves, and reloads a single accent override without changing content or other styles', async () => {
@@ -1195,9 +1201,10 @@ describe('ResumeEditorPage', () => {
     mocks.getManualResume.mockResolvedValue(initial)
     mocks.saveManualResume.mockResolvedValueOnce(saved)
     const first = renderPage('/resume/resume-1')
-    fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Accent color' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rail Navy accent' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Layout and recipes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Condensed template' }))
 
     await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
       'resume-1', prepared, [], presentation, expect.any(AbortSignal),
@@ -1212,12 +1219,10 @@ describe('ResumeEditorPage', () => {
 
     mocks.getManualResume.mockResolvedValue(saved)
     renderPage('/resume/resume-1')
-    fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
-    expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByLabelText('Font family')).toHaveValue('')
-    expect(screen.queryByRole('button', { name: 'Reset typography to layout default' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Reset spacing and margins to layout default' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Reset layout details to layout default' })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Accent color' }))
+    expect(screen.getByRole('button', { name: 'Rail Navy accent' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Typography and text size' }))
+    expect(screen.getByLabelText('Rail font family')).toHaveValue('')
     expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
   })
 
@@ -1236,49 +1241,49 @@ describe('ResumeEditorPage', () => {
       mocks.getManualResume.mockResolvedValue(loaded)
     })
 
-    async function openDesign() {
+    async function openRail() {
       renderPage('/resume/resume-1')
-      fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+      await screen.findByTestId('design-icon-rail')
     }
 
-    it('undoes the last distinct design change once, including after closing the panel', async () => {
-      await openDesign()
-      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
-      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+    it('undoes the last distinct design change once, including after closing the flyout', async () => {
+      await openRail()
+      expect(screen.getByRole('button', { name: 'Undo design change from rail' })).toHaveAttribute('aria-disabled', 'true')
+      fireEvent.click(screen.getByRole('button', { name: 'Accent color' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Rail Navy accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Rail Teal accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Close design options' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change from rail' }))
 
-      expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
-      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
+      fireEvent.click(screen.getByRole('button', { name: 'Accent color' }))
+      expect(screen.getByRole('button', { name: 'Rail Navy accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Undo design change from rail' })).toHaveAttribute('aria-disabled', 'true')
       expect(mocks.saveManualResume).not.toHaveBeenCalled()
     })
 
     it('does not replace undo history when selecting an already active setting', async () => {
-      await openDesign()
-      fireEvent.click(screen.getByRole('button', { name: 'Classic layout preset' }))
-      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
-      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+      await openRail()
+      fireEvent.click(screen.getByRole('button', { name: 'Layout and recipes' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Classic template' }))
+      expect(screen.getByRole('button', { name: 'Undo design change from rail' })).toHaveAttribute('aria-disabled', 'true')
+      fireEvent.click(screen.getByRole('button', { name: 'Accent color' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Rail Navy accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Rail Navy accent' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change from rail' }))
 
-      expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'false')
-      expect(screen.queryByRole('button', { name: 'Reset accent color to layout default' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Rail Navy accent' })).toHaveAttribute('aria-pressed', 'false')
       expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
     })
 
     it('restores layout and preview without reverting newer resume text', async () => {
-      await openDesign()
+      await openRail()
       expect(screen.getByTestId('resume-preview-pane')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Condensed layout preset' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Layout and recipes' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Condensed template' }))
       fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Keep my new name' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change from rail' }))
 
-      expect(screen.getByRole('button', { name: 'Classic layout preset' })).toHaveAttribute('aria-pressed', 'true')
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      expect(screen.getByRole('button', { name: 'Classic template' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByLabelText('Full name')).toHaveValue('Keep my new name')
       await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
         'resume-1', expect.objectContaining({ contact: expect.objectContaining({ full_name: 'Keep my new name' }) }),
@@ -1292,13 +1297,15 @@ describe('ResumeEditorPage', () => {
         style_options: { style_revision: 'style-v2', font_family: 'source-sans', accent_color: 'navy' },
       }
       mocks.getManualResume.mockResolvedValue({ ...loaded, presentation: styled, template_version: 'compact-style-v2' })
-      await openDesign()
-      fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
-      expect(screen.getByLabelText('Font family')).toHaveValue('')
-      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+      await openRail()
+      fireEvent.click(screen.getByRole('button', { name: 'Reset all style overrides' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Typography and text size' }))
+      expect(screen.getByLabelText('Rail font family')).toHaveValue('')
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change from rail' }))
 
-      expect(screen.getByLabelText('Font family')).toHaveValue('source-sans')
-      expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByLabelText('Rail font family')).toHaveValue('source-sans')
+      fireEvent.click(screen.getByRole('button', { name: 'Accent color' }))
+      expect(screen.getByRole('button', { name: 'Rail Navy accent' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
     })
 
@@ -1306,15 +1313,15 @@ describe('ResumeEditorPage', () => {
       const pending = deferred<ResumeEditorDocument>()
       const navy: ResumePresentation = { template_id: 'professional', style_options: { style_revision: 'style-v2', accent_color: 'navy' } }
       mocks.saveManualResume.mockReturnValueOnce(pending.promise)
-      await openDesign()
-      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
+      await openRail()
+      fireEvent.click(screen.getByRole('button', { name: 'Accent color' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Rail Navy accent' }))
       fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Undo design change from rail' }))
       await act(async () => pending.resolve({ ...loaded, presentation: navy, version: 2 }))
 
-      expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'false')
-      expect(screen.queryByRole('button', { name: 'Reset accent color to layout default' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Rail Navy accent' })).toHaveAttribute('aria-pressed', 'false')
       expect(screen.getByRole('status', { name: 'Resume save status' })).toHaveTextContent('Unsaved changes')
       mocks.saveManualResume.mockResolvedValueOnce({ ...loaded, version: 3 })
       fireEvent.click(screen.getByRole('button', { name: 'Save to account' }))
@@ -1331,26 +1338,25 @@ describe('ResumeEditorPage', () => {
         { initialEntries: ['/resume/resume-1'] },
       )
       render(<RouterProvider router={router} />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
-      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeEnabled()
+      fireEvent.click(await screen.findByRole('button', { name: 'Accent color' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Rail Navy accent' }))
+      expect(screen.getByRole('button', { name: 'Undo design change from rail' })).toHaveAttribute('aria-disabled', 'false')
       await act(async () => { await router.navigate('/resume/resume-2') })
-      fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
+      await screen.findByTestId('design-icon-rail')
 
-      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
-      expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'false')
-      expect(screen.queryByRole('button', { name: 'Reset accent color to layout default' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Undo design change from rail' })).toHaveAttribute('aria-disabled', 'true')
+      fireEvent.click(screen.getByRole('button', { name: 'Accent color' }))
+      expect(screen.getByRole('button', { name: 'Rail Navy accent' })).toHaveAttribute('aria-pressed', 'false')
     })
 
     it('clears undo history when the active account changes', async () => {
-      await openDesign()
-      fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      await openRail()
+      fireEvent.click(screen.getByRole('button', { name: 'Accent color' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Rail Navy accent' }))
       auth.user = { id: 'user-2', email: 'other@example.com', display_name: 'Other user' }
       fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Trigger account refresh' } })
       await waitFor(() => expect(mocks.getManualResume).toHaveBeenCalledTimes(2))
-      fireEvent.click(await screen.findByRole('button', { name: 'Change design settings' }))
-      expect(screen.getByRole('button', { name: 'Undo design change' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Undo design change from rail' })).toHaveAttribute('aria-disabled', 'true')
     })
   })
 
@@ -1376,14 +1382,12 @@ describe('ResumeEditorPage', () => {
     }))
     renderPage('/resume/resume-1')
 
-    expect(await screen.findByText('Classic · 3 custom settings · Other settings use layout defaults')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    expect(screen.getByText('3 custom')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
+    expect(await screen.findByTestId('design-icon-rail')).toBeInTheDocument()
+    const resetBtn = screen.getByRole('button', { name: 'Reset all style overrides' })
+    expect(resetBtn).toHaveAttribute('aria-disabled', 'false')
+    fireEvent.click(resetBtn)
 
-    expect(screen.getByText('Layout defaults')).toBeInTheDocument()
-    expect(screen.getByLabelText('Font family')).toHaveValue('')
-    expect(screen.queryByRole('button', { name: 'Restore layout defaults' })).not.toBeInTheDocument()
+    expect(resetBtn).toHaveAttribute('aria-disabled', 'true')
     await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
       'resume-1',
       expect.objectContaining({ schema_version: '2' }),
@@ -1408,13 +1412,13 @@ describe('ResumeEditorPage', () => {
     }))
     renderPage('/resume/resume-1')
 
-    expect(await screen.findByText('Classic')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    expect(await screen.findByRole('button', { name: 'Classic layout preset' })).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Font family' })).not.toBeInTheDocument()
+    expect(await screen.findByTestId('design-icon-rail')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Layout and recipes' }))
+    expect(await screen.findByRole('button', { name: 'Classic template' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Typography and text size' })).not.toBeInTheDocument()
   })
 
-  it('keeps the PDF preview visible beside Customize design and applies Fit to 1 page when multi-page', async () => {
+  it('shows the live End of Page 1 cutoff guide and applies Fit to 1 page when multi-page', async () => {
     auth.status.flexible_resume_builder_available = true
     auth.status.resume_template_gallery_available = true
     auth.status.resume_style_panel_available = true
@@ -1438,11 +1442,11 @@ describe('ResumeEditorPage', () => {
     renderPage('/resume/resume-1')
     await waitFor(() => expect(screen.getAllByText('2 pages').length).toBeGreaterThanOrEqual(1))
     expect(screen.queryByRole('group', { name: 'Editor workspace mode' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
+    expect(screen.queryByRole('button', { name: 'Change design settings' })).not.toBeInTheDocument()
 
-    expect(screen.getByTestId('resume-preview-pane')).toBeInTheDocument()
-    expect(screen.getByText('Your resume spans 2 pages.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Fit to 1 page' }))
+    const pageBreakGuide = screen.getByTestId('canvas-page-break-guide')
+    expect(pageBreakGuide).toHaveTextContent('End of Page 1')
+    fireEvent.click(within(pageBreakGuide).getByRole('button', { name: 'Fit to 1 page' }))
 
     await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenLastCalledWith(
       'resume-1',
@@ -1488,12 +1492,12 @@ describe('ResumeEditorPage', () => {
     fireEvent.change(nameInput, { target: { value: 'Instant Live Name' } })
     expect(canvas.querySelector('[data-canvas-name="true"]')).toHaveTextContent('Instant Live Name')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Left-aligned header' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Accent color' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rail Teal accent' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Header and line details' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rail left header' }))
     expect(canvas).toHaveAttribute('data-accent-color', 'teal')
     expect(canvas).toHaveAttribute('data-header-alignment', 'left')
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     await waitFor(() => expect(screen.getByText('Preview current')).toBeInTheDocument(), { timeout: 2000 })
     fireEvent.click(screen.getByRole('button', { name: 'Exact PDF' }))
@@ -1554,11 +1558,12 @@ describe('ResumeEditorPage', () => {
     expect(canvas).toHaveAttribute('data-header-alignment', 'left')
     expect(canvas).toHaveAttribute('data-accent-color', 'forest')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    expect(screen.getByRole('button', { name: 'Forest accent' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Left-aligned header' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Accent color' }))
+    expect(screen.getByRole('button', { name: 'Rail Forest accent' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Header and line details' }))
+    expect(screen.getByRole('button', { name: 'Rail left header' })).toHaveAttribute('aria-pressed', 'true')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo design change from rail' }))
     expect(canvas).toHaveAttribute('data-accent-color', 'black')
     expect(canvas).toHaveAttribute('data-header-alignment', 'left')
 
@@ -1637,15 +1642,10 @@ describe('ResumeEditorPage', () => {
     )
     expect(renderedIds()).toEqual(['summary', 'experience', 'education', 'skills'])
 
-    // Open Design panel, then double-click a specific Experience bullet on canvas
-    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    expect(screen.getByRole('group', { name: 'Layout preset' })).toBeInTheDocument()
-
+    // Double-click a specific Experience bullet on canvas -> opens Experience tab and focuses exact bullet textarea
     const targetBullet = canvas.querySelector('[data-canvas-bullet="exp-b2"]') as HTMLElement
     fireEvent.doubleClick(targetBullet)
 
-    // Exits Design panel, opens Experience tab, and focuses the exact bullet textarea
-    expect(screen.queryByRole('group', { name: 'Layout preset' })).not.toBeInTheDocument()
     const bulletTextarea = screen.getByLabelText('Experience bullets 2')
     expect(bulletTextarea).toHaveValue('Cut p99 latency by 40%.')
     expect(bulletTextarea).toHaveFocus()
@@ -1662,16 +1662,12 @@ describe('ResumeEditorPage', () => {
     fireEvent.change(credentialInput, { target: { value: 'B.S. Computer Science (Honors)' } })
     expect(credentialInput).toHaveFocus()
 
-    // Opening Design panel + pinning a canvas section: first Escape unpins canvas WITHOUT closing Design panel
-    fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
-    expect(screen.getByRole('group', { name: 'Layout preset' })).toBeInTheDocument()
+    // Pinning a canvas section and pressing Escape unpins it cleanly
     const summaryCanvasBlock = canvas.querySelector('[data-canvas-section="summary"]') as HTMLElement
     fireEvent.click(summaryCanvasBlock)
     expect(summaryCanvasBlock).toHaveAttribute('data-pinned', 'true')
-    fireEvent.keyDown(window.document, { key: 'Escape' })
+    fireEvent.keyDown(window, { key: 'Escape' })
     expect(summaryCanvasBlock).toHaveAttribute('data-pinned', 'false')
-    expect(screen.getByRole('group', { name: 'Layout preset' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     // Inline rename Experience heading directly on the canvas -> syncs both canvas and editor tab nav
     const expSection = canvas.querySelector('[data-canvas-section="experience"]') as HTMLElement
