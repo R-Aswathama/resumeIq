@@ -22,19 +22,14 @@ CustomSectionId = Annotated[
 ShortText = Annotated[str, Field(min_length=1, max_length=200)]
 BodyText = Annotated[str, Field(min_length=1, max_length=2000)]
 ResumeTemplateVersion: TypeAlias = Literal[
-    "standard-v1",
     "standard-v2",
     "compact-v1",
     "student-v1",
-    "professional-style-v1",
-    "compact-style-v1",
-    "student-style-v1",
     "professional-style-v2",
     "compact-style-v2",
     "student-style-v2",
 ]
 ResumeTemplateId: TypeAlias = Literal["professional", "compact", "student"]
-ResumeStyleRevision: TypeAlias = Literal["style-v1"]
 ResumeFontFamily: TypeAlias = Literal["lato", "source-sans", "libertinus"]
 ResumeDensity: TypeAlias = Literal["compact", "balanced", "spacious"]
 ResumeMargin: TypeAlias = Literal["narrow", "standard"]
@@ -43,32 +38,26 @@ ResumeAccentColor: TypeAlias = Literal["black", "navy", "teal", "slate", "forest
 ResumeHeaderAlignment: TypeAlias = Literal["center", "left"]
 ResumeFontSize: TypeAlias = Literal["small", "medium", "large"]
 
+_STYLE_OVERRIDE_FIELDS = (
+    "font_family",
+    "density",
+    "margin",
+    "heading_style",
+    "accent_color",
+    "contact_icons",
+    "header_alignment",
+    "font_size",
+)
+
 
 class StrictResumeModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class ResumeStyleOptions(StrictResumeModel):
-    style_revision: ResumeStyleRevision | None = None
-    font_family: ResumeFontFamily = "lato"
-    density: ResumeDensity = "balanced"
-    margin: ResumeMargin = "standard"
-    heading_style: ResumeHeadingStyle = "ruled"
-    accent_color: ResumeAccentColor = "black"
-    contact_icons: bool = True
-
-    @model_serializer(mode="wrap")
-    def serialize_active_revision(self, handler):
-        data = handler(self)
-        if self.style_revision is None:
-            data.pop("style_revision", None)
-        return data
-
-
 class ResumeStyleOverrides(StrictResumeModel):
     """Only explicitly selected values override the immutable layout."""
 
-    style_revision: Literal["style-v2"]
+    style_revision: Literal["style-v2"] | None = None
     font_family: ResumeFontFamily | None = None
     density: ResumeDensity | None = None
     margin: ResumeMargin | None = None
@@ -78,14 +67,24 @@ class ResumeStyleOverrides(StrictResumeModel):
     header_alignment: ResumeHeaderAlignment | None = None
     font_size: ResumeFontSize | None = None
 
+    @model_validator(mode="after")
+    def validate_revision_for_overrides(self) -> "ResumeStyleOverrides":
+        has_overrides = any(getattr(self, field) is not None for field in _STYLE_OVERRIDE_FIELDS)
+        if has_overrides and self.style_revision is None:
+            raise ValueError("style overrides require style_revision='style-v2'")
+        return self
+
     @model_serializer(mode="wrap")
     def serialize_overrides(self, handler):
         return {key: value for key, value in handler(self).items() if value is not None}
 
 
+ResumeStyleOptions = ResumeStyleOverrides
+
+
 class ResumePresentation(StrictResumeModel):
     template_id: ResumeTemplateId
-    style_options: ResumeStyleOptions | ResumeStyleOverrides = Field(default_factory=ResumeStyleOptions)
+    style_options: ResumeStyleOverrides = Field(default_factory=ResumeStyleOverrides)
 
 
 class ResumeSection(str, Enum):
@@ -251,8 +250,33 @@ class ResumeSectionLayout(StrictResumeModel):
         return self
 
 
+_DEFAULT_SECTION_TITLES = {
+    ResumeSection.SUMMARY: "Summary",
+    ResumeSection.EDUCATION: "Education",
+    ResumeSection.EXPERIENCE: "Experience",
+    ResumeSection.PROJECTS: "Projects",
+    ResumeSection.ACHIEVEMENTS: "Achievements",
+    ResumeSection.SKILLS: "Skills",
+}
+
+
+def default_section_layout(order: list[ResumeSection] | None = None) -> list[ResumeSectionLayout]:
+    ordered = list(order or [])
+    for section in ResumeSection:
+        if section not in ordered:
+            ordered.append(section)
+    return [
+        ResumeSectionLayout(
+            section_id=section.value,
+            section_type=ResumeSectionType(section.value),
+            title=_DEFAULT_SECTION_TITLES[section],
+        )
+        for section in ordered
+    ]
+
+
 class StructuredResume(StrictResumeModel):
-    schema_version: Literal["1", "2"] = "1"
+    schema_version: Literal["2"] = "2"
     contact: ResumeContact
     summary: Annotated[str, Field(min_length=1, max_length=2000)] | None = None
     education: list[ResumeEducation] = Field(default_factory=list, max_length=10)
@@ -283,14 +307,11 @@ class StructuredResume(StrictResumeModel):
         return value
 
     @model_validator(mode="after")
-    def validate_versioned_layout(self) -> "StructuredResume":
-        if self.schema_version == "1":
-            if self.custom_sections or self.section_layout:
-                raise ValueError("schema version 1 does not support flexible sections")
-            return self
-
+    def validate_layout(self) -> "StructuredResume":
         if not self.section_layout:
-            raise ValueError("schema version 2 requires section_layout")
+            if self.custom_sections:
+                raise ValueError("schema version 2 requires section_layout")
+            self.section_layout = default_section_layout(self.section_order)
 
         layout_ids = [item.section_id for item in self.section_layout]
         if len(layout_ids) != len(set(layout_ids)):
@@ -419,11 +440,7 @@ class GuestResumeDocument(StrictResumeModel):
 
     template_version: ResumeTemplateVersion = "standard-v2"
     document: StructuredResume
-    presentation: ResumePresentation | None = None
-
-
-class ResumeFlexibleUpgradeRequest(StrictResumeModel):
-    base_version: int = Field(ge=1)
+    presentation: ResumePresentation
 
 
 class ManualResumeSummary(StrictResumeModel):
@@ -558,23 +575,11 @@ class ResumeDocumentSaveRequest(StrictResumeModel):
     # confirmation on every save. PDF downloads still require confirmation.
     truthfulness_confirmed: Literal[True] | None = None
 
-    @model_validator(mode="after")
-    def require_flexible_document_for_presentation(self) -> "ResumeDocumentSaveRequest":
-        if self.document.schema_version == "1" and self.presentation is not None:
-            raise ValueError("resume presentation requires schema version 2")
-        return self
-
 
 class ResumePreviewRequest(StrictResumeModel):
     document: StructuredResume
     presentation: ResumePresentation | None = None
     decisions: list[ResumeProposalDecision] = Field(default_factory=list, max_length=200)
-
-    @model_validator(mode="after")
-    def require_flexible_document_for_presentation(self) -> "ResumePreviewRequest":
-        if self.document.schema_version == "1" and self.presentation is not None:
-            raise ValueError("resume presentation requires schema version 2")
-        return self
 
 
 class ResumeRenderRequest(ResumePreviewRequest):
@@ -650,7 +655,7 @@ class ExtractedResumeSkillGroup(StrictResumeModel):
 
 
 class ExtractedStructuredResume(StrictResumeModel):
-    schema_version: Literal["1"] = "1"
+    schema_version: Literal["2"] = "2"
     contact: ExtractedResumeContact
     summary: Annotated[str, Field(min_length=1, max_length=2000)] | None = None
     education: list[ExtractedResumeEducation] = Field(default_factory=list, max_length=10)

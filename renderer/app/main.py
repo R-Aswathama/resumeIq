@@ -69,7 +69,7 @@ async def validation_error_handler(_request: Request, exc: RequestValidationErro
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "resumeiq-renderer", "template": "standard-v1"}
+    return {"status": "ok", "service": "resumeiq-renderer", "template": "standard-v2"}
 
 
 def _build_render_response(

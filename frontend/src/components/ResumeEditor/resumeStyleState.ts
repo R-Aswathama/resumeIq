@@ -1,18 +1,69 @@
 import type {
-  LegacyResumeStyleOptions,
   ResumeExtendedStyleValues,
   ResumePresentation,
+  ResumeStyleOptions,
   ResumeStyleOverrideValues,
+  ResumeTemplateId,
 } from '../../types'
 
-// These inert fields retain the original, unactivated API contract.
-export const DEFAULT_RESUME_STYLE_OPTIONS: LegacyResumeStyleOptions = {
-  font_family: 'lato',
-  density: 'balanced',
-  margin: 'standard',
-  heading_style: 'ruled',
-  accent_color: 'black',
-  contact_icons: true,
+export const DEFAULT_RESUME_STYLE_OPTIONS: ResumeStyleOptions = {}
+
+export const ACCENT_COLOR_HEX: Record<ResumeExtendedStyleValues['accent_color'], string> = {
+  black: '#000000',
+  navy: '#1f3a5f',
+  teal: '#0f6266',
+  slate: '#475569',
+  forest: '#1b593a',
+}
+
+export interface ResolvedResumeStyle {
+  templateId: ResumeTemplateId
+  fontFamily: 'default' | ResumeExtendedStyleValues['font_family']
+  fontSize: ResumeExtendedStyleValues['font_size']
+  density: ResumeExtendedStyleValues['density']
+  margin: ResumeExtendedStyleValues['margin']
+  headingStyle: ResumeExtendedStyleValues['heading_style']
+  headingFace: 'small-caps' | 'bold'
+  headingSize: 'compact' | 'standard'
+  nameStyle: 'small-caps'
+  accentColor: ResumeExtendedStyleValues['accent_color']
+  accentHex: string
+  contactIcons: boolean
+  headerAlignment: ResumeExtendedStyleValues['header_alignment']
+}
+
+export function resolveEffectiveResumeStyle(
+  presentation?: ResumePresentation | null,
+): ResolvedResumeStyle {
+  const templateId: ResumeTemplateId = presentation?.template_id ?? 'professional'
+  const fontFamily = presentation ? selectedResumeStyle(presentation, 'font_family') : null
+  const fontSize = (presentation ? selectedResumeStyle(presentation, 'font_size') : null)
+    ?? (templateId === 'compact' ? 'small' : 'medium')
+  const density = (presentation ? selectedResumeStyle(presentation, 'density') : null)
+    ?? (templateId === 'compact' ? 'compact' : templateId === 'student' ? 'spacious' : 'balanced')
+  const margin = (presentation ? selectedResumeStyle(presentation, 'margin') : null)
+    ?? (templateId === 'compact' ? 'narrow' : 'standard')
+  const headingStyle = (presentation ? selectedResumeStyle(presentation, 'heading_style') : null) ?? 'ruled'
+  const accentColor = (presentation ? selectedResumeStyle(presentation, 'accent_color') : null) ?? 'black'
+  const contactIcons = (presentation ? selectedResumeStyle(presentation, 'contact_icons') : null) ?? true
+  const headerAlignment = (presentation ? selectedResumeStyle(presentation, 'header_alignment') : null) ?? 'center'
+  const headingFace = templateId === 'student' ? 'bold' : 'small-caps'
+
+  return {
+    templateId,
+    fontFamily: fontFamily ?? 'default',
+    fontSize,
+    density,
+    margin,
+    headingStyle,
+    headingFace,
+    headingSize: templateId === 'compact' ? 'compact' : 'standard',
+    nameStyle: 'small-caps',
+    accentColor,
+    accentHex: ACCENT_COLOR_HEX[accentColor],
+    contactIcons,
+    headerAlignment,
+  }
 }
 
 export const STYLE_FIELDS = [
@@ -31,31 +82,27 @@ export function selectedResumeStyle<Key extends keyof ResumeExtendedStyleValues>
   key: Key,
 ): ResumeExtendedStyleValues[Key] | null {
   const styles = presentation.style_options
-  const values: ResumeStyleOverrideValues = styles
-  return styles.style_revision ? values[key] ?? null : null
+  if (styles.style_revision !== 'style-v2') return null
+  const value = styles[key]
+  return (value ?? null) as ResumeExtendedStyleValues[Key] | null
 }
 
 export function countActiveStyleOverrides(presentation: ResumePresentation): number {
   const styles = presentation.style_options
-  if (styles.style_revision === 'style-v2') {
-    return STYLE_FIELDS.filter((field) => styles[field] != null).length
-  }
-  return styles.style_revision ? 6 : 0
+  if (styles.style_revision !== 'style-v2') return 0
+  return STYLE_FIELDS.filter((field) => styles[field] != null).length
 }
 
 export function applyCompactFitPreset(presentation: ResumePresentation): ResumePresentation {
   const styles = presentation.style_options
-  const nextStyleOptions = styles.style_revision === 'style-v1'
-    ? { ...styles, density: 'compact' as const, margin: 'narrow' as const }
-    : {
-        ...(styles.style_revision === 'style-v2' ? styles : {}),
-        style_revision: 'style-v2' as const,
-        density: 'compact' as const,
-        margin: 'narrow' as const,
-      }
   return {
     template_id: 'compact',
-    style_options: nextStyleOptions,
+    style_options: {
+      ...(styles.style_revision === 'style-v2' ? styles : {}),
+      style_revision: 'style-v2',
+      density: 'compact',
+      margin: 'narrow',
+    },
   }
 }
 
@@ -74,14 +121,6 @@ export function updateResumeStyle<Key extends keyof ResumeExtendedStyleValues>(
   key: Key,
   value: ResumeExtendedStyleValues[Key] | null,
 ): ResumePresentation {
-  if (presentation.style_options.style_revision === 'style-v1') {
-    if (value === null) throw new Error('Restore layout defaults before using inherited settings on this design.')
-    if (key === 'header_alignment' || key === 'font_size') {
-      throw new Error('Restore layout defaults before using extended style settings on this design.')
-    }
-    return { ...presentation, style_options: { ...presentation.style_options, [key]: value } }
-  }
-
   const overrides: ResumeStyleOverrideValues = presentation.style_options.style_revision === 'style-v2'
     ? { ...presentation.style_options }
     : {}
@@ -93,6 +132,6 @@ export function updateResumeStyle<Key extends keyof ResumeExtendedStyleValues>(
     ...presentation,
     style_options: STYLE_FIELDS.some((field) => overrides[field] != null)
       ? { ...overrides, style_revision: 'style-v2' }
-      : { ...DEFAULT_RESUME_STYLE_OPTIONS },
+      : {},
   }
 }

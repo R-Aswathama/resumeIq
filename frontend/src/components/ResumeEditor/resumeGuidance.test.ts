@@ -4,7 +4,7 @@ import { getResumeSectionGuidance } from './resumeGuidance'
 
 function document(): StructuredResume {
   return {
-    schema_version: '1',
+    schema_version: '2',
     contact: { full_name: 'Jane Doe', links: [] },
     summary: 'Backend engineer building reliable systems.',
     education: [{

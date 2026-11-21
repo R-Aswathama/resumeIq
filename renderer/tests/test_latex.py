@@ -140,11 +140,10 @@ def test_fixed_template_renders_every_supported_section():
     assert "%%RESUME_SECTIONS%%" not in latex
 
 
-@pytest.mark.parametrize("template_version", ["standard-v1", "standard-v2"])
-def test_flexible_resume_renders_custom_order_titles_and_optional_fields(template_version):
+def test_flexible_resume_renders_custom_order_titles_and_optional_fields():
     latex = build_latex(
         StructuredResume.model_validate(_flexible_document()),
-        template_version,
+        "standard-v2",
     )
 
     positions = [
@@ -194,25 +193,23 @@ def test_flexible_custom_section_renders_entry_without_heading():
     assert "\\resumeSubHeadingListEnd\n\\resumeItemListStart" in latex
 
 
-@pytest.mark.parametrize("template_version", ["standard-v1", "standard-v2"])
-def test_experience_without_organization_uses_role_as_heading(template_version):
+def test_experience_without_organization_uses_role_as_heading():
     payload = _document()
     payload["experience"][0].pop("organization")
     payload["experience"][0]["location"] = "Seattle, WA"
 
-    latex = build_latex(StructuredResume.model_validate(payload), template_version)
+    latex = build_latex(StructuredResume.model_validate(payload), "standard-v2")
 
     assert r"{\textnormal{\textit{\small Software Engineer}}}{2024 -- Present}" in latex
     assert r"{}{Seattle, WA}" not in latex
     assert r"{Seattle, WA}{}" in latex
 
 
-@pytest.mark.parametrize("template_version", ["standard-v1", "standard-v2"])
-def test_experience_without_organization_or_location_uses_one_row(template_version):
+def test_experience_without_organization_or_location_uses_one_row():
     payload = _document()
     payload["experience"][0].pop("organization")
 
-    latex = build_latex(StructuredResume.model_validate(payload), template_version)
+    latex = build_latex(StructuredResume.model_validate(payload), "standard-v2")
     experience = latex.split(r"\section{Experience}", 1)[1].split(r"\section{Projects}", 1)[0]
 
     assert r"\resumeSingleSubheading" in experience
@@ -220,36 +217,30 @@ def test_experience_without_organization_or_location_uses_one_row(template_versi
     assert r"{\textnormal{\textit{\small Software Engineer}}}{2024 -- Present}" in experience
 
 
-@pytest.mark.parametrize("template_version", ["standard-v1", "standard-v2"])
-def test_experience_title_can_be_bold_with_or_without_organization(template_version):
+def test_experience_title_can_be_bold_with_or_without_organization():
     grouped_payload = _document()
     grouped_payload["experience"][0].pop("organization")
     grouped_payload["experience"][0]["title_bold"] = True
-    grouped = build_latex(StructuredResume.model_validate(grouped_payload), template_version)
+    grouped = build_latex(StructuredResume.model_validate(grouped_payload), "standard-v2")
 
     standard_payload = _document()
     standard_payload["experience"][0]["title_bold"] = True
-    standard = build_latex(StructuredResume.model_validate(standard_payload), template_version)
+    standard = build_latex(StructuredResume.model_validate(standard_payload), "standard-v2")
 
     assert r"{\textup{\small Software Engineer}}{2024 -- Present}" in grouped
     assert r"{\textup{\textbf{Software Engineer}}}{2024 -- Present}" in standard
 
 
-def test_template_versions_own_their_spacing_rules():
+def test_standard_v2_owns_its_spacing_rules():
     document = StructuredResume.model_validate(_document())
 
-    legacy = build_latex(document, "standard-v1")
     readable = build_latex(document, "standard-v2")
 
-    assert r"\addtolength{\topmargin}{-0.75in}" in legacy
-    assert r"\vspace{-3pt}\item" in legacy
-    assert r"\item\small{#1\vspace{-3pt}}" in legacy
     assert r"\addtolength{\topmargin}{-0.65in}" in readable
     assert r"\addtolength{\textheight}{1.15in}" in readable
     assert r"\titlespacing*{\section}{0pt}{8pt}{4pt}" in readable
     assert r"\item\small{#1}" in readable
     assert r"\item\small{#1\vspace{-3pt}}" not in readable
-    assert r"\resumeHeaderEndSpacing" in legacy
     assert r"\resumeHeaderEndSpacing" in readable
 
 
@@ -294,9 +285,9 @@ def test_template_families_select_application_owned_latex(
 @pytest.mark.parametrize(
     ("template_id", "template_version"),
     [
-        ("professional", "professional-style-v1"),
-        ("compact", "compact-style-v1"),
-        ("student", "student-style-v1"),
+        ("professional", "professional-style-v2"),
+        ("compact", "compact-style-v2"),
+        ("student", "student-style-v2"),
     ],
 )
 def test_every_bounded_style_combination_generates_owned_latex(template_id, template_version):
@@ -316,7 +307,7 @@ def test_every_bounded_style_combination_generates_owned_latex(template_id, temp
             {
                 "template_id": template_id,
                 "style_options": {
-                    "style_revision": "style-v1",
+                    "style_revision": "style-v2",
                     "font_family": font_family,
                     "density": density,
                     "margin": margin,
@@ -335,7 +326,6 @@ def test_every_bounded_style_combination_generates_owned_latex(template_id, temp
         )
         latex = build_latex(request.document, request.template_version, request.presentation)
 
-        assert "% ResumeIQ style-v1" in latex
         assert "%%RESUME_HEADER%%" not in latex
         assert "%%RESUME_SECTIONS%%" not in latex
         rendered += 1
@@ -355,18 +345,18 @@ def test_every_bounded_style_combination_generates_owned_latex(template_id, temp
         ({"density": "spacious"}, r"\titlespacing*{\section}{0pt}{11pt}{6pt}"),
         ({"accent_color": "navy"}, r"\definecolor{ResumeAccent}{rgb}{0.122,0.227,0.373}"),
         ({"accent_color": "teal"}, r"\definecolor{ResumeAccent}{rgb}{0.059,0.384,0.400}"),
-        ({"heading_style": "clean"}, r"\color{ResumeAccent}\bfseries"),
-        ({"heading_style": "ruled"}, r"[\titleline{\color{ResumeAccent}\titlerule}]"),
+        ({"heading_style": "clean"}, r"\scshape\raggedright\large"),
+        ({"heading_style": "ruled"}, r"[\titleline{\color{black}\titlerule}]"),
     ],
 )
 def test_styled_latex_uses_only_selected_owned_fragments(style_overrides, expected):
     document = StructuredResume.model_validate(_flexible_document())
-    style_options = {"style_revision": "style-v1", **style_overrides}
+    style_options = {"style_revision": "style-v2", **style_overrides}
     presentation = ResumePresentation.model_validate(
         {"template_id": "professional", "style_options": style_options}
     )
 
-    latex = build_latex(document, "professional-style-v1", presentation)
+    latex = build_latex(document, "professional-style-v2", presentation)
 
     assert expected in latex
 
@@ -376,36 +366,17 @@ def test_contact_icons_can_be_disabled_without_removing_contact_links():
     presentation = ResumePresentation.model_validate(
         {
             "template_id": "professional",
-            "style_options": {"style_revision": "style-v1", "contact_icons": False},
+            "style_options": {"style_revision": "style-v2", "contact_icons": False},
         }
     )
 
-    latex = build_latex(document, "professional-style-v1", presentation)
+    latex = build_latex(document, "professional-style-v2", presentation)
     header_start = latex.index(r"\begin{center}")
     header = latex[header_start:latex.index(r"\section", header_start)]
 
     assert r"\faIcon" not in header
     assert r"\href{mailto:" in header
     assert r"\href{https://" in header
-
-
-def test_styled_header_and_headings_use_the_selected_font_family():
-    document = StructuredResume.model_validate(_flexible_document())
-    presentation = ResumePresentation.model_validate(
-        {
-            "template_id": "professional",
-            "style_options": {"style_revision": "style-v1", "font_family": "lato"},
-        }
-    )
-
-    latex = build_latex(document, "professional-style-v1", presentation)
-    header_start = latex.index(r"\begin{center}")
-    header = latex[header_start:latex.index(r"\section", header_start)]
-    style_preamble = latex[latex.index("% ResumeIQ style-v1"):latex.index(r"\begin{document}")]
-
-    assert r"\Huge\bfseries" in header
-    assert r"\scshape" not in style_preamble
-    assert r"\color{ResumeAccent}\bfseries" in style_preamble
 
 
 def test_student_fixture_renders_v2_in_configured_section_order():
@@ -460,12 +431,18 @@ def test_renderer_rejects_unknown_template_or_raw_latex():
         )
 
 
-def test_renderer_accepts_both_application_owned_templates():
-    for template_version in ("standard-v1", "standard-v2"):
-        request = RenderRequest.model_validate(
-            {"template_version": template_version, "document": _document()}
+def test_renderer_rejects_legacy_standard_v1_template():
+    with pytest.raises(ValidationError):
+        RenderRequest.model_validate(
+            {"template_version": "standard-v1", "document": _document()}
         )
-        assert request.template_version == template_version
+
+
+def test_renderer_rejects_legacy_schema_v1():
+    payload = _document()
+    payload["schema_version"] = "1"
+    with pytest.raises(ValidationError):
+        StructuredResume.model_validate(payload)
 
 
 @pytest.mark.parametrize(
@@ -487,14 +464,6 @@ def test_renderer_accepts_available_template_families(template_id, template_vers
     assert accepted.presentation.template_id == template_id
     assert "style_revision" not in accepted.presentation.model_dump(mode="json")["style_options"]
 
-    with pytest.raises(ValidationError, match="require a presentation"):
-        RenderRequest.model_validate(
-            {
-                "template_version": template_version,
-                "document": _flexible_document(),
-            }
-        )
-
     with pytest.raises(ValidationError, match="unsupported resume presentation"):
         RenderRequest.model_validate(
             {
@@ -511,9 +480,9 @@ def test_renderer_accepts_available_template_families(template_id, template_vers
 @pytest.mark.parametrize(
     ("template_id", "template_version"),
     [
-        ("professional", "professional-style-v1"),
-        ("compact", "compact-style-v1"),
-        ("student", "student-style-v1"),
+        ("professional", "professional-style-v2"),
+        ("compact", "compact-style-v2"),
+        ("student", "student-style-v2"),
     ],
 )
 def test_renderer_accepts_explicit_bounded_styles(template_id, template_version):
@@ -523,7 +492,7 @@ def test_renderer_accepts_explicit_bounded_styles(template_id, template_version)
             "presentation": {
                 "template_id": template_id,
                 "style_options": {
-                    "style_revision": "style-v1",
+                    "style_revision": "style-v2",
                     "font_family": "source-sans",
                     "density": "spacious",
                     "margin": "narrow",
@@ -537,8 +506,8 @@ def test_renderer_accepts_explicit_bounded_styles(template_id, template_version)
     )
 
     assert request.template_version == template_version
-    assert request.presentation.style_options.style_revision == "style-v1"
-    assert request.presentation.model_dump(mode="json")["style_options"]["style_revision"] == "style-v1"
+    assert request.presentation.style_options.style_revision == "style-v2"
+    assert request.presentation.model_dump(mode="json")["style_options"]["style_revision"] == "style-v2"
 
 
 @pytest.mark.parametrize(
@@ -559,17 +528,6 @@ def test_renderer_rejects_mismatched_template_family_revision(
                 "template_version": template_version,
                 "presentation": {"template_id": template_id},
                 "document": _flexible_document(),
-            }
-        )
-
-
-def test_renderer_rejects_presentation_for_legacy_document():
-    with pytest.raises(ValidationError, match="schema version 2"):
-        RenderRequest.model_validate(
-            {
-                "template_version": "compact-v1",
-                "presentation": {"template_id": "compact"},
-                "document": _document(),
             }
         )
 

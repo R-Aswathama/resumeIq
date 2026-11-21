@@ -47,7 +47,6 @@ class Settings(BaseSettings):
     # Resume editor remains additive and unavailable until its renderer and UI
     # have passed the test-environment rollout.
     resume_editor_enabled: bool = False
-    flexible_resume_builder_enabled: bool = False
     resume_template_gallery_enabled: bool = False
     resume_style_panel_enabled: bool = False
     cover_letter_enabled: bool = False

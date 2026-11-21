@@ -194,10 +194,7 @@ def claim_transient_report(
     db.flush()
 
     if claim.structured_resume is not None and settings.resume_editor_enabled:
-        defaults = new_resume_document_defaults(
-            claim.structured_resume,
-            flexible_enabled=settings.flexible_resume_builder_enabled,
-        )
+        defaults = new_resume_document_defaults(claim.structured_resume)
         db.add(
             ResumeDocument(
                 id=uuid.uuid4().hex,
@@ -206,12 +203,8 @@ def claim_transient_report(
                 source_data=defaults.document.model_dump(mode="json"),
                 proposals=[proposal.model_dump(mode="json") for proposal in (claim.proposals or [])],
                 template_version=defaults.template_version,
-                template_id=(defaults.presentation.template_id if defaults.presentation else None),
-                style_options=(
-                    defaults.presentation.style_options.model_dump(mode="json")
-                    if defaults.presentation
-                    else None
-                ),
+                template_id=defaults.presentation.template_id,
+                style_options=defaults.presentation.style_options.model_dump(mode="json"),
             )
         )
     db.commit()

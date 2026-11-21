@@ -111,7 +111,7 @@ def _validate_and_build_pdf(content: bytes, started: float, latex: str) -> Rende
 
 def render_pdf(
     document: StructuredResume,
-    template_version: TemplateVersion = "standard-v1",
+    template_version: TemplateVersion = "standard-v2",
     presentation: ResumePresentation | None = None,
 ) -> RenderedPdf:
     started = time.monotonic()
@@ -181,7 +181,7 @@ def render_pdf(
 
 async def render_pdf_async(
     document: StructuredResume,
-    template_version: TemplateVersion = "standard-v1",
+    template_version: TemplateVersion = "standard-v2",
     presentation: ResumePresentation | None = None,
 ) -> RenderedPdf:
     started = time.monotonic()

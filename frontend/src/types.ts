@@ -349,19 +349,15 @@ export interface ResumeExtendedStyleValues extends ResumeStyleValues {
   font_size: 'small' | 'medium' | 'large'
 }
 
-export interface LegacyResumeStyleOptions extends ResumeStyleValues {
-  style_revision?: 'style-v1' | null
-}
-
 export type ResumeStyleOverrideValues = {
   [Key in keyof ResumeExtendedStyleValues]?: ResumeExtendedStyleValues[Key] | null
 }
 
 export type ResumeStyleOverrides = ResumeStyleOverrideValues & {
-  style_revision: 'style-v2'
+  style_revision?: 'style-v2' | null
 }
 
-export type ResumeStyleOptions = LegacyResumeStyleOptions | ResumeStyleOverrides
+export type ResumeStyleOptions = ResumeStyleOverrides
 
 export type ResumeTemplateId = 'professional' | 'compact' | 'student'
 
@@ -371,7 +367,7 @@ export interface ResumePresentation {
 }
 
 export interface StructuredResume {
-  schema_version: '1' | '2'
+  schema_version: '2'
   contact: StructuredResumeContact
   summary?: string | null
   education: StructuredResumeEducation[]

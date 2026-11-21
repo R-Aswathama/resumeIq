@@ -6,12 +6,15 @@ import type {
   StructuredResumeLink,
 } from '../../types'
 import { defaultSectionTitle } from './resumeDraft'
+import { useEditorHighlightTarget, type HighlightTarget } from './ResumeSectionEditor'
 
 interface CustomSectionEditorProps {
   sectionId: string
   document: StructuredResume
   onChange: (document: StructuredResume) => void
   onDelete: (sectionId: string) => void
+  highlightTarget?: HighlightTarget | null
+  onClearHighlight?: () => void
 }
 
 const fieldClass = 'journey-input'
@@ -30,7 +33,10 @@ export default function CustomSectionEditor({
   document,
   onChange,
   onDelete,
+  highlightTarget,
+  onClearHighlight,
 }: CustomSectionEditorProps) {
+  useEditorHighlightTarget(highlightTarget, sectionId, onClearHighlight)
   const layoutItem = document.section_layout?.find((item) => item.section_id === sectionId)
   const customSection = document.custom_sections?.find((item) => item.id === sectionId)
 
@@ -198,7 +204,7 @@ export function CustomEntries({
       </div>
 
       {(entries ?? []).map((entry, index) => (
-        <section key={entry.id} className="border-t border-border-theme pt-4 first:border-t-0 first:pt-0">
+        <section key={entry.id} data-entry-id={entry.id} className="rounded-lg border-t border-border-theme pt-4 first:border-t-0 first:pt-0 transition-shadow duration-200">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-content-primary">Entry {index + 1}</h3>
             <div className="flex gap-1">
@@ -280,7 +286,7 @@ function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResume
         </button>
       </div>
       {(bullets ?? []).map((bullet, index) => (
-        <div key={bullet.id} className="group grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] items-start transition-all duration-300 rounded-lg p-1">
+        <div key={bullet.id} data-bullet-id={bullet.id} className="group grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] items-start transition-all duration-300 rounded-lg p-1">
           <div className="flex items-start gap-2.5 min-w-0">
             <span
               data-testid="bullet-marker"

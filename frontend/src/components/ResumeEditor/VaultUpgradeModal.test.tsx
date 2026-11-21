@@ -5,7 +5,7 @@ import type { StructuredResume, VaultUpgradeResponse } from '../../types'
 import VaultUpgradeModal from './VaultUpgradeModal'
 
 const mockDraft: StructuredResume = {
-  schema_version: '1',
+  schema_version: '2',
   contact: {
     full_name: 'Jordan Engineer',
     email: 'jordan@example.test',

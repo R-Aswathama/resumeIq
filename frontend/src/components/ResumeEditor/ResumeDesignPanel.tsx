@@ -5,26 +5,6 @@ import ResumeDesignStudio from './ResumeDesignStudio'
 import { RESUME_DESIGN_PRESETS } from './resumeDesignPresets'
 import { STYLE_FIELDS } from './resumeStyleState'
 
-const FONT_LABELS = {
-  lato: 'Lato',
-  'source-sans': 'Source Sans',
-  libertinus: 'Libertinus',
-} as const
-
-const SPACING_LABELS = {
-  compact: 'Tight',
-  balanced: 'Balanced',
-  spacious: 'Relaxed',
-} as const
-
-const ACCENT_LABELS = {
-  black: 'Black',
-  navy: 'Navy',
-  teal: 'Teal',
-  slate: 'Slate',
-  forest: 'Forest',
-} as const
-
 export default function ResumeDesignPanel({
   presentation,
   stylePanelEnabled,
@@ -144,17 +124,9 @@ export function designSummary(presentation: ResumePresentation, stylePanelEnable
   const layout = RESUME_DESIGN_PRESETS[presentation.template_id].name
   if (!stylePanelEnabled) return layout
   const styles = presentation.style_options
-  if (styles.style_revision === 'style-v2') {
-    const count = STYLE_FIELDS.filter((field) => styles[field] != null).length
-    return count === 0
-      ? `${layout} · Default styling`
-      : `${layout} · ${count} custom setting${count === 1 ? '' : 's'}${count < STYLE_FIELDS.length ? ' · Other settings use layout defaults' : ''}`
-  }
-  if (!styles.style_revision) return `${layout} · Default styling`
-  return [
-    layout,
-    FONT_LABELS[styles.font_family],
-    SPACING_LABELS[styles.density],
-    ACCENT_LABELS[styles.accent_color],
-  ].join(' · ')
+  if (styles.style_revision !== 'style-v2') return `${layout} · Default styling`
+  const count = STYLE_FIELDS.filter((field) => styles[field] != null).length
+  return count === 0
+    ? `${layout} · Default styling`
+    : `${layout} · ${count} custom setting${count === 1 ? '' : 's'}${count < STYLE_FIELDS.length ? ' · Other settings use layout defaults' : ''}`
 }

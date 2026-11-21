@@ -40,8 +40,7 @@ export default function ResumeStylePanel({
   onChange: (presentation: ResumePresentation) => void
   embedded?: boolean
 }) {
-  const customized = Boolean(presentation.style_options.style_revision)
-  const canInherit = presentation.style_options.style_revision !== 'style-v1'
+  const customized = presentation.style_options.style_revision === 'style-v2'
   const dividerHelpId = useId()
   const fontHeadingId = useId()
   const accentHeadingId = useId()
@@ -76,11 +75,7 @@ export default function ResumeStylePanel({
           <legend className="text-sm font-semibold text-content-primary">Styling</legend>
           <p className="mt-0.5 text-xs leading-4 text-content-muted">
             {customized ? 'Custom styling is active.' : 'Using layout defaults. Change any setting to customize.'}{' '}
-            <span className="journey-copy">
-              {canInherit
-                ? 'Only selected overrides change the layout.'
-                : 'This saved design keeps its original custom-style version. Restore layout defaults to start a new design with inherited settings.'}
-            </span>
+            <span className="journey-copy">Only selected overrides change the layout.</span>
           </p>
         </div>
         {customized && (
@@ -100,19 +95,17 @@ export default function ResumeStylePanel({
         <div role="group" aria-labelledby={fontHeadingId} className="min-w-0 rounded-xl border border-border-theme bg-surface-subtle/50 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span id={fontHeadingId} className="journey-label !mb-0">Font family</span>
-            {canInherit && (
-              <button
-                type="button"
-                aria-label="Layout default font"
-                aria-pressed={activeFont === null}
-                onClick={() => updateStyle('font_family', null)}
-                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
-                  activeFont === null ? ACTIVE_PILL : INACTIVE_PILL
-                }`}
-              >
-                Layout default
-              </button>
-            )}
+            <button
+              type="button"
+              aria-label="Layout default font"
+              aria-pressed={activeFont === null}
+              onClick={() => updateStyle('font_family', null)}
+              className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                activeFont === null ? ACTIVE_PILL : INACTIVE_PILL
+              }`}
+            >
+              Layout default
+            </button>
           </div>
           <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
             {FONT_OPTIONS.map((font) => {
@@ -152,19 +145,17 @@ export default function ResumeStylePanel({
         <div role="group" aria-labelledby={accentHeadingId} className="min-w-0 rounded-xl border border-border-theme bg-surface-subtle/50 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span id={accentHeadingId} className="journey-label !mb-0">Accent color</span>
-            {canInherit && (
-              <button
-                type="button"
-                aria-label="Layout default accent"
-                aria-pressed={activeAccent === null}
-                onClick={() => updateStyle('accent_color', null)}
-                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
-                  activeAccent === null ? ACTIVE_PILL : INACTIVE_PILL
-                }`}
-              >
-                Layout default
-              </button>
-            )}
+            <button
+              type="button"
+              aria-label="Layout default accent"
+              aria-pressed={activeAccent === null}
+              onClick={() => updateStyle('accent_color', null)}
+              className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                activeAccent === null ? ACTIVE_PILL : INACTIVE_PILL
+              }`}
+            >
+              Layout default
+            </button>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
             {ACCENTS.map((accent) => {
@@ -193,7 +184,6 @@ export default function ResumeStylePanel({
           <SegmentedField
             label="Spacing"
             value={activeDensity}
-            canInherit={canInherit}
             defaultAriaLabel="Layout default spacing"
             options={[
               { value: 'compact', label: 'Tight', ariaLabel: 'Tight spacing' },
@@ -205,7 +195,6 @@ export default function ResumeStylePanel({
           <SegmentedField
             label="Margins"
             value={activeMargin}
-            canInherit={canInherit}
             defaultAriaLabel="Layout default margins"
             options={[
               { value: 'narrow', label: 'Narrow', ariaLabel: 'Narrow margins' },
@@ -215,34 +204,30 @@ export default function ResumeStylePanel({
           />
         </div>
 
-        {/* Header alignment & Base text size (style-v2 extended controls) */}
-        {canInherit && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <SegmentedField
-              label="Header alignment"
-              value={activeHeaderAlignment}
-              canInherit={canInherit}
-              defaultAriaLabel="Layout default header alignment"
-              options={[
-                { value: 'center', label: 'Centered', ariaLabel: 'Centered header' },
-                { value: 'left', label: 'Left', ariaLabel: 'Left-aligned header' },
-              ]}
-              onChange={(value) => updateStyle('header_alignment', value)}
-            />
-            <SegmentedField
-              label="Text size"
-              value={activeFontSize}
-              canInherit={canInherit}
-              defaultAriaLabel="Layout default text size"
-              options={[
-                { value: 'small', label: '10pt', ariaLabel: 'Compact 10pt text size' },
-                { value: 'medium', label: '11pt', ariaLabel: 'Standard 11pt text size' },
-                { value: 'large', label: '12pt', ariaLabel: 'Large 12pt text size' },
-              ]}
-              onChange={(value) => updateStyle('font_size', value)}
-            />
-          </div>
-        )}
+        {/* Header alignment & Base text size */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SegmentedField
+            label="Header alignment"
+            value={activeHeaderAlignment}
+            defaultAriaLabel="Layout default header alignment"
+            options={[
+              { value: 'center', label: 'Centered', ariaLabel: 'Centered header' },
+              { value: 'left', label: 'Left', ariaLabel: 'Left-aligned header' },
+            ]}
+            onChange={(value) => updateStyle('header_alignment', value)}
+          />
+          <SegmentedField
+            label="Text size"
+            value={activeFontSize}
+            defaultAriaLabel="Layout default text size"
+            options={[
+              { value: 'small', label: '10pt', ariaLabel: 'Compact 10pt text size' },
+              { value: 'medium', label: '11pt', ariaLabel: 'Standard 11pt text size' },
+              { value: 'large', label: '12pt', ariaLabel: 'Large 12pt text size' },
+            ]}
+            onChange={(value) => updateStyle('font_size', value)}
+          />
+        </div>
 
         {/* Dividers & Contact Icons */}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -251,7 +236,6 @@ export default function ResumeStylePanel({
             hint="Lines below headings."
             hintId={dividerHelpId}
             value={activeHeadingStyle}
-            canInherit={canInherit}
             defaultAriaLabel="Layout default dividers"
             options={[
               { value: 'ruled', label: 'With line', ariaLabel: 'With divider' },
@@ -262,7 +246,6 @@ export default function ResumeStylePanel({
           <SegmentedField
             label="Contact icons"
             value={activeContactIcons === null ? null : activeContactIcons ? 'show' : 'hide'}
-            canInherit={canInherit}
             defaultAriaLabel="Layout default contact icons"
             options={[
               { value: 'show', label: 'Show', ariaLabel: 'Show contact icons' },
@@ -281,7 +264,6 @@ function SegmentedField<Value extends string>({
   value,
   options,
   onChange,
-  canInherit,
   defaultAriaLabel,
   hint,
   hintId,
@@ -290,7 +272,6 @@ function SegmentedField<Value extends string>({
   value: Value | null
   options: Array<{ value: Value; label: string; ariaLabel: string }>
   onChange: (value: Value | null) => void
-  canInherit: boolean
   defaultAriaLabel: string
   hint?: string
   hintId?: string
@@ -305,19 +286,17 @@ function SegmentedField<Value extends string>({
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <span id={headingId} className="journey-label !mb-0">{label}</span>
-        {canInherit && (
-          <button
-            type="button"
-            aria-label={defaultAriaLabel}
-            aria-pressed={value === null}
-            onClick={() => onChange(null)}
-            className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
-              value === null ? ACTIVE_PILL : INACTIVE_PILL
-            }`}
-          >
-            Default
-          </button>
-        )}
+        <button
+          type="button"
+          aria-label={defaultAriaLabel}
+          aria-pressed={value === null}
+          onClick={() => onChange(null)}
+          className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+            value === null ? ACTIVE_PILL : INACTIVE_PILL
+          }`}
+        >
+          Default
+        </button>
       </div>
       <div className={`mt-2 grid gap-1.5 ${options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {options.map((option) => {

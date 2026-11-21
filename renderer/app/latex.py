@@ -7,9 +7,7 @@ from urllib.parse import quote, urlsplit
 
 from app.schemas import (
     ResumePresentation,
-    ResumeSection,
     ResumeSectionType,
-    ResumeStyleOptions,
     ResumeStyleOverrides,
     StructuredResume,
     TemplateVersion,
@@ -18,7 +16,6 @@ from app.schemas import (
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
 TEMPLATE_PATHS: dict[TemplateVersion, Path] = {
-    "standard-v1": TEMPLATE_DIR / "standard-v1.tex",
     "standard-v2": TEMPLATE_DIR / "standard-v2.tex",
     "compact-v1": TEMPLATE_DIR / "compact-v1.tex",
     "student-v1": TEMPLATE_DIR / "student-v1.tex",
@@ -27,9 +24,6 @@ PRESENTATION_TEMPLATE_PATHS: dict[tuple[TemplateVersion, str], Path] = {
     ("standard-v2", "professional"): TEMPLATE_DIR / "standard-v2.tex",
     ("compact-v1", "compact"): TEMPLATE_DIR / "compact-v1.tex",
     ("student-v1", "student"): TEMPLATE_DIR / "student-v1.tex",
-    ("professional-style-v1", "professional"): TEMPLATE_DIR / "standard-v2.tex",
-    ("compact-style-v1", "compact"): TEMPLATE_DIR / "compact-v1.tex",
-    ("student-style-v1", "student"): TEMPLATE_DIR / "student-v1.tex",
     ("professional-style-v2", "professional"): TEMPLATE_DIR / "standard-v2.tex",
     ("compact-style-v2", "compact"): TEMPLATE_DIR / "compact-v1.tex",
     ("student-style-v2", "student"): TEMPLATE_DIR / "student-v1.tex",
@@ -153,7 +147,7 @@ def escape_latex_url(value: str) -> str:
 
 def build_latex(
     document: StructuredResume,
-    template_version: TemplateVersion = "standard-v1",
+    template_version: TemplateVersion = "standard-v2",
     presentation: ResumePresentation | None = None,
 ) -> str:
     if presentation is None:
@@ -166,27 +160,8 @@ def build_latex(
         except KeyError as exc:
             raise ValueError("unsupported resume presentation") from exc
     template = template_path.read_text(encoding="utf-8")
-    styled_options = (
-        presentation.style_options
-        if presentation is not None and presentation.style_options.style_revision == "style-v1"
-        else None
-    )
-    if styled_options is not None:
-        template = template.replace(
-            r"\begin{document}",
-            _style_preamble(styled_options, presentation.template_id) + "\n\n" + r"\begin{document}",
-            1,
-        )
-    header = (
-        _header(document)
-        if styled_options is None
-        else _header(
-            document,
-            contact_icons=styled_options.contact_icons,
-            styled=True,
-        )
-    )
-    if presentation is not None and isinstance(presentation.style_options, ResumeStyleOverrides):
+    header = _header(document)
+    if presentation is not None and presentation.style_options.style_revision == "style-v2":
         overrides = presentation.style_options
         if overrides.font_size is not None:
             target_pt = _FONT_SIZE_PT[overrides.font_size]
@@ -206,49 +181,8 @@ def build_latex(
                 contact_icons=True if overrides.contact_icons is None else overrides.contact_icons,
                 alignment=overrides.header_alignment or "center",
             )
-    if document.schema_version == "2":
-        body = _flexible_sections(document)
-        return template.replace("%%RESUME_HEADER%%", header).replace("%%RESUME_SECTIONS%%", body)
-
-    sections = {
-        ResumeSection.SUMMARY: _summary_section(document),
-        ResumeSection.EDUCATION: _education_section(document),
-        ResumeSection.EXPERIENCE: _experience_section(document),
-        ResumeSection.PROJECTS: _projects_section(document),
-        ResumeSection.ACHIEVEMENTS: _achievements_section(document),
-        ResumeSection.SKILLS: _skills_section(document),
-    }
-    body = "\n\n".join(sections[section] for section in document.section_order if sections[section])
+    body = _flexible_sections(document)
     return template.replace("%%RESUME_HEADER%%", header).replace("%%RESUME_SECTIONS%%", body)
-
-
-def _style_preamble(styles: ResumeStyleOptions, template_id: str) -> str:
-    heading_size = r"\normalsize" if template_id == "compact" else r"\large"
-    if styles.heading_style == "ruled":
-        heading_face = r"\bfseries"
-        heading_rule = r"[\titleline{\color{ResumeAccent}\titlerule}]"
-    else:
-        heading_face = r"\bfseries"
-        heading_rule = ""
-    heading = "\n".join(
-        (
-            r"\titleformat{\section}{",
-            rf"  \color{{ResumeAccent}}{heading_face}\raggedright{heading_size}",
-            rf"}}{{}}{{0em}}{{}}{heading_rule}",
-        )
-    )
-    accent = _ACCENT_COLORS[styles.accent_color]
-    return "\n".join(
-        (
-            "% ResumeIQ style-v1",
-            _FONT_PREAMBLES[styles.font_family],
-            _MARGIN_PREAMBLES[styles.margin],
-            rf"\definecolor{{ResumeAccent}}{{rgb}}{{{accent}}}",
-            r"\hypersetup{colorlinks=true,urlcolor=ResumeAccent,linkcolor=ResumeAccent}",
-            heading,
-            _DENSITY_PREAMBLES[styles.density],
-        )
-    )
 
 
 def _style_overrides_preamble(styles: ResumeStyleOverrides, template_id: str) -> str:
@@ -308,7 +242,6 @@ def _header(
     document: StructuredResume,
     *,
     contact_icons: bool = True,
-    styled: bool = False,
     alignment: str = "center",
 ) -> str:
     contact = document.contact
@@ -330,11 +263,10 @@ def _header(
     detail_line = " ~\n    ".join(details)
     if detail_line:
         detail_line = rf"\small {detail_line}"
-    name_style = r"\Huge\bfseries" if styled else r"\Huge \scshape"
     env = "flushleft" if alignment == "left" else "center"
     return (
         f"\\begin{{{env}}}\n"
-        rf"    {{{name_style} {escape_latex(contact.full_name)}}} \\ \vspace{{4pt}}"
+        rf"    {{\Huge \scshape {escape_latex(contact.full_name)}}} \\ \vspace{{4pt}}"
         "\n"
         rf"    {detail_line}"
         f"\n\\end{{{env}}}\\resumeHeaderEndSpacing"

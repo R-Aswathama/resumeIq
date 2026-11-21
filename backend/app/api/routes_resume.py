@@ -30,7 +30,6 @@ from app.schemas.resume import (
     ResumeDisplayNameUpdateRequest,
     ResumeDocumentSaveRequest,
     ResumeEditorDocument,
-    ResumeFlexibleUpgradeRequest,
     ResumeJobGuidanceRequest,
     ResumePreviewRequest,
     ResumeRenderRequest,
@@ -58,7 +57,6 @@ from app.services.resume_document_service import (
     new_resume_document_defaults,
     resume_pdf_filename,
     save_resume_document,
-    upgrade_resume_document,
     validate_guest_render_request,
     validate_render_request,
 )
@@ -84,23 +82,8 @@ def require_resume_editor_enabled() -> None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
 
 
-def require_flexible_resume_builder_enabled() -> None:
-    if not settings.flexible_resume_builder_enabled:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
-
-
 def require_cover_letter_enabled() -> None:
     if not settings.cover_letter_enabled:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
-
-
-def _require_flexible_resume_builder(
-    payload: ResumeDocumentSaveRequest | ResumePreviewRequest | ResumeRenderRequest,
-    stored: ResumeDocument | None,
-) -> None:
-    if (
-        payload.document.schema_version == "2" or payload.presentation is not None
-    ) and not settings.flexible_resume_builder_enabled and not (stored and stored.template_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
 
 
@@ -125,8 +108,7 @@ def _require_resume_style_panel(
 ) -> None:
     presentation = payload.presentation
     style_panel_available = (
-        settings.flexible_resume_builder_enabled
-        and settings.resume_template_gallery_enabled
+        settings.resume_template_gallery_enabled
         and settings.resume_style_panel_enabled
     )
     if (
@@ -268,10 +250,7 @@ def create_standalone_resume(
         structured_resume = StructuredResume(
             contact=ResumeContact(full_name=payload.full_name or "Candidate Name")
         )
-    defaults = new_resume_document_defaults(
-        structured_resume,
-        flexible_enabled=settings.flexible_resume_builder_enabled,
-    )
+    defaults = new_resume_document_defaults(structured_resume)
     document = ResumeDocument(
         id=uuid.uuid4().hex,
         analysis_id=None,
@@ -279,12 +258,8 @@ def create_standalone_resume(
         source_data=defaults.document.model_dump(mode="json"),
         proposals=[],
         template_version=defaults.template_version,
-        template_id=(defaults.presentation.template_id if defaults.presentation else None),
-        style_options=(
-            defaults.presentation.style_options.model_dump(mode="json")
-            if defaults.presentation
-            else None
-        ),
+        template_id=defaults.presentation.template_id,
+        style_options=defaults.presentation.style_options.model_dump(mode="json"),
     )
     db.add(document)
     db.commit()
@@ -307,10 +282,7 @@ async def import_standalone_resume(
 ) -> ResumeEditorDocument:
     require_csrf(request, context)
     structured_resume = await _extract_uploaded_resume(resume)
-    defaults = new_resume_document_defaults(
-        structured_resume,
-        flexible_enabled=settings.flexible_resume_builder_enabled,
-    )
+    defaults = new_resume_document_defaults(structured_resume)
     document = ResumeDocument(
         id=uuid.uuid4().hex,
         analysis_id=None,
@@ -318,12 +290,8 @@ async def import_standalone_resume(
         source_data=defaults.document.model_dump(mode="json"),
         proposals=[],
         template_version=defaults.template_version,
-        template_id=(defaults.presentation.template_id if defaults.presentation else None),
-        style_options=(
-            defaults.presentation.style_options.model_dump(mode="json")
-            if defaults.presentation
-            else None
-        ),
+        template_id=defaults.presentation.template_id,
+        style_options=defaults.presentation.style_options.model_dump(mode="json"),
     )
     db.add(document)
     db.commit()
@@ -343,9 +311,7 @@ def create_guest_resume(
 ) -> GuestResumeDocument:
     """Create a resume without an account. Nothing is persisted server-side."""
     structured_resume = StructuredResume(contact=ResumeContact(full_name=payload.full_name))
-    defaults = new_resume_document_defaults(
-        structured_resume, flexible_enabled=settings.flexible_resume_builder_enabled
-    )
+    defaults = new_resume_document_defaults(structured_resume)
     try:
         track_guest_resume_created("scratch")
     except Exception:  # pragma: no cover - non-fatal telemetry
@@ -369,9 +335,7 @@ async def import_guest_resume(
 ) -> GuestResumeDocument:
     """Import a resume file without an account. Nothing is persisted server-side."""
     structured_resume = await _extract_uploaded_resume(resume)
-    defaults = new_resume_document_defaults(
-        structured_resume, flexible_enabled=settings.flexible_resume_builder_enabled
-    )
+    defaults = new_resume_document_defaults(structured_resume)
     try:
         track_guest_resume_created("import")
     except Exception:  # pragma: no cover - non-fatal telemetry
@@ -483,37 +447,6 @@ def put_standalone_resume(
         pass
     _track_presentation_saved(context.user.id, updated.id, payload)
     return editor_document_response(stored.analysis_id, updated)
-
-
-@router.post("/resumes/{resume_id}/flexible", response_model=ResumeEditorDocument)
-def enable_flexible_resume(
-    resume_id: str,
-    payload: ResumeFlexibleUpgradeRequest,
-    request: Request,
-    _editor_enabled: None = Depends(require_resume_editor_enabled),
-    _flexible_enabled: None = Depends(require_flexible_resume_builder_enabled),
-    context: CurrentAuthContext = Depends(require_current_auth_context),
-    db: Session = Depends(get_db),
-) -> ResumeEditorDocument:
-    require_csrf(request, context)
-    stored = _any_resume_or_404(db, resume_id, context.user.id)
-    try:
-        upgraded = upgrade_resume_document(db, stored, payload)
-        db.commit()
-        db.refresh(upgraded)
-    except ResumeDocumentConflictError as exc:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={"code": exc.code, "message": str(exc)},
-        ) from exc
-    except ResumeDocumentError as exc:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"code": exc.code, "message": str(exc)},
-        ) from exc
-    return editor_document_response(upgraded.analysis_id, upgraded)
 
 
 @router.post(
@@ -723,22 +656,21 @@ def _resume_text_for_analysis(document: StructuredResume) -> str:
         return value
 
     payload = document.model_dump(mode="json")
-    if document.schema_version == "2":
-        visible_layout = [item for item in document.section_layout if item.visible]
-        visible_built_ins = {
-            item.section_id for item in visible_layout if item.section_type.value != "custom"
-        }
-        for section in ("summary", "education", "experience", "projects", "achievements", "skills"):
-            if section not in visible_built_ins:
-                payload[section] = None if section == "summary" else []
-        visible_custom_ids = {
-            item.section_id for item in visible_layout if item.section_type.value == "custom"
-        }
-        payload["custom_sections"] = [
-            section
-            for section in payload["custom_sections"]
-            if section["id"] in visible_custom_ids
-        ]
+    visible_layout = [item for item in document.section_layout if item.visible]
+    visible_built_ins = {
+        item.section_id for item in visible_layout if item.section_type.value != "custom"
+    }
+    for section in ("summary", "education", "experience", "projects", "achievements", "skills"):
+        if section not in visible_built_ins:
+            payload[section] = None if section == "summary" else []
+    visible_custom_ids = {
+        item.section_id for item in visible_layout if item.section_type.value == "custom"
+    }
+    payload["custom_sections"] = [
+        section
+        for section in payload["custom_sections"]
+        if section["id"] in visible_custom_ids
+    ]
 
     return json.dumps(compact(payload), ensure_ascii=False)
 
@@ -815,10 +747,7 @@ async def get_resume_document(
                 role=report.target_role,
                 candidate_name=report.candidate_name,
             )
-            defaults = new_resume_document_defaults(
-                structured_resume,
-                flexible_enabled=settings.flexible_resume_builder_enabled,
-            )
+            defaults = new_resume_document_defaults(structured_resume)
             document = ResumeDocument(
                 id=uuid.uuid4().hex,
                 analysis_id=report.id,
@@ -826,12 +755,8 @@ async def get_resume_document(
                 source_data=defaults.document.model_dump(mode="json"),
                 proposals=[],
                 template_version=defaults.template_version,
-                template_id=(defaults.presentation.template_id if defaults.presentation else None),
-                style_options=(
-                    defaults.presentation.style_options.model_dump(mode="json")
-                    if defaults.presentation
-                    else None
-                ),
+                template_id=defaults.presentation.template_id,
+                style_options=defaults.presentation.style_options.model_dump(mode="json"),
             )
             db.add(document)
             db.commit()
@@ -871,10 +796,7 @@ async def upload_resume_source(
         candidate_name=report.candidate_name,
     )
 
-    defaults = new_resume_document_defaults(
-        structured_resume,
-        flexible_enabled=settings.flexible_resume_builder_enabled,
-    )
+    defaults = new_resume_document_defaults(structured_resume)
     document = ResumeDocument(
         id=uuid.uuid4().hex,
         analysis_id=report.id,
@@ -884,12 +806,8 @@ async def upload_resume_source(
         # proposal paths cannot be reconstructed safely for legacy reports.
         proposals=[],
         template_version=defaults.template_version,
-        template_id=(defaults.presentation.template_id if defaults.presentation else None),
-        style_options=(
-            defaults.presentation.style_options.model_dump(mode="json")
-            if defaults.presentation
-            else None
-        ),
+        template_id=defaults.presentation.template_id,
+        style_options=defaults.presentation.style_options.model_dump(mode="json"),
     )
     db.add(document)
     db.commit()
@@ -1055,7 +973,6 @@ def _save_or_http_error(
     stored: ResumeDocument | None,
     payload: ResumeDocumentSaveRequest,
 ) -> ResumeDocument:
-    _require_flexible_resume_builder(payload, stored)
     _require_resume_template_gallery(payload, stored)
     _require_resume_style_panel(payload, stored)
     try:
@@ -1143,7 +1060,6 @@ def _validated_render_document(
     require_csrf(request, context)
     _owned_report_or_404(db, report_id, context.user.id)
     stored = _resume_document(db, report_id, context.user.id)
-    _require_flexible_resume_builder(payload, stored)
     _require_resume_template_gallery(payload, stored)
     _require_resume_style_panel(payload, stored)
     try:
@@ -1168,7 +1084,6 @@ def _validated_render_document(
 def _validated_guest_render_document(
     payload: ResumePreviewRequest | ResumeRenderRequest,
 ) -> ValidatedResumeRender:
-    _require_flexible_resume_builder(payload, None)
     _require_resume_template_gallery(payload, None)
     _require_resume_style_panel(payload, None)
     try:
@@ -1194,7 +1109,6 @@ def _validated_standalone_render_document(
 ) -> ValidatedResumeRender:
     require_csrf(request, context)
     stored = _standalone_resume_or_404(db, resume_id, context.user.id)
-    _require_flexible_resume_builder(payload, stored)
     _require_resume_template_gallery(payload, stored)
     _require_resume_style_panel(payload, stored)
     try:

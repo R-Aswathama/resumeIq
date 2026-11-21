@@ -18,9 +18,9 @@ from app.schemas import RenderRequest, ResumePresentation, StructuredResume  # n
 FIXTURE_PATH = RENDERER_ROOT / "fixtures" / "flexible-resume.json"
 OUTPUT_ROOT = Path(os.getenv("STYLE_MATRIX_OUTPUT", "/tmp/tectonic-style-matrix"))
 TEMPLATE_VERSIONS = {
-    "professional": "professional-style-v1",
-    "compact": "compact-style-v1",
-    "student": "student-style-v1",
+    "professional": "professional-style-v2",
+    "compact": "compact-style-v2",
+    "student": "student-style-v2",
 }
 FONT_FAMILIES = ("lato", "source-sans", "libertinus")
 DENSITIES = ("compact", "balanced", "spacious")
@@ -51,7 +51,7 @@ def main() -> None:
                 {
                     "template_id": template_id,
                     "style_options": {
-                        "style_revision": "style-v1",
+                        "style_revision": "style-v2",
                         "font_family": font_family,
                         "density": density,
                         "margin": margin,

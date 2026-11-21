@@ -1248,7 +1248,7 @@ def generate_resume_from_vault_mock(
         matched_competencies = ["Distributed Systems & Reliability", "Cloud Architecture"]
 
     resume_dict = {
-        "schema_version": "1",
+        "schema_version": "2",
         "contact": {
             "full_name": name,
             "email": email,

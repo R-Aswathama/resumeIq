@@ -9,7 +9,7 @@ import type { StructuredResume } from '../../types'
 
 function createSampleDraft(overrides?: Partial<StructuredResume['contact']>): StructuredResume {
   return {
-    schema_version: '1',
+    schema_version: '2',
     contact: {
       full_name: 'Rahul Sharma',
       email: 'rahul@example.com',

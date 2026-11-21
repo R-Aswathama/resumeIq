@@ -182,22 +182,21 @@ def resume_text_for_analysis(document: StructuredResume) -> str:
         return value
 
     payload = document.model_dump(mode="json")
-    if document.schema_version == "2":
-        visible_layout = [item for item in document.section_layout if item.visible]
-        visible_built_ins = {
-            item.section_id for item in visible_layout if item.section_type.value != "custom"
-        }
-        for section in ("summary", "education", "experience", "projects", "achievements", "skills"):
-            if section not in visible_built_ins:
-                payload[section] = None if section == "summary" else []
-        visible_custom_ids = {
-            item.section_id for item in visible_layout if item.section_type.value == "custom"
-        }
-        payload["custom_sections"] = [
-            section
-            for section in payload["custom_sections"]
-            if section["id"] in visible_custom_ids
-        ]
+    visible_layout = [item for item in document.section_layout if item.visible]
+    visible_built_ins = {
+        item.section_id for item in visible_layout if item.section_type.value != "custom"
+    }
+    for section in ("summary", "education", "experience", "projects", "achievements", "skills"):
+        if section not in visible_built_ins:
+            payload[section] = None if section == "summary" else []
+    visible_custom_ids = {
+        item.section_id for item in visible_layout if item.section_type.value == "custom"
+    }
+    payload["custom_sections"] = [
+        section
+        for section in payload["custom_sections"]
+        if section["id"] in visible_custom_ids
+    ]
 
     return json.dumps(compact(payload), ensure_ascii=False)
 

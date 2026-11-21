@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ResumePresentation } from '../../types'
@@ -96,16 +96,17 @@ describe('Independent resume style controls', () => {
     expect(screen.getByRole('button', { name: 'Layout default contact icons' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('does not migrate an existing style-v1 design when editing one of its settings', () => {
-    const legacy: ResumePresentation = {
+  it('preserves existing style-v2 overrides when editing another setting', () => {
+    const initial: ResumePresentation = {
       ...defaults,
-      style_options: { ...DEFAULT_RESUME_STYLE_OPTIONS, style_revision: 'style-v1', font_family: 'source-sans', density: 'spacious' },
+      style_options: { style_revision: 'style-v2', font_family: 'source-sans', density: 'spacious' },
     }
-    render(<Harness initial={legacy} />)
+    render(<Harness initial={initial} />)
     fireEvent.click(screen.getByRole('button', { name: 'Navy accent' }))
-    expect(current()).toEqual({ ...legacy, style_options: { ...legacy.style_options, accent_color: 'navy' } })
-    const fontGroup = screen.getByRole('group', { name: 'Font family' })
-    expect(within(fontGroup).queryByRole('button', { name: 'Layout default font' })).not.toBeInTheDocument()
+    expect(current()).toEqual({
+      ...initial,
+      style_options: { ...initial.style_options, accent_color: 'navy' },
+    })
     expect(screen.getByRole('button', { name: 'Source Sans font' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Relaxed spacing' })).toHaveAttribute('aria-pressed', 'true')
   })
@@ -134,10 +135,14 @@ describe('Resume override state', () => {
     expect(selectedResumeStyle(original, 'contact_icons')).toBe(false)
   })
 
-  it('rejects implicit conversion of legacy complete styles to inherited settings', () => {
-    const legacy: ResumePresentation = { ...defaults, style_options: { ...DEFAULT_RESUME_STYLE_OPTIONS, style_revision: 'style-v1' } }
-    expect(() => updateResumeStyle(legacy, 'density', null)).toThrow('Restore layout defaults')
-    expect(() => updateResumeStyle(legacy, 'header_alignment', 'left')).toThrow('Restore layout defaults')
-    expect(() => updateResumeStyle(legacy, 'font_size', 'small')).toThrow('Restore layout defaults')
+  it('clears style_options back to an empty object when the last override is removed', () => {
+    const singleOverride: ResumePresentation = {
+      ...defaults,
+      style_options: { style_revision: 'style-v2', accent_color: 'navy' },
+    }
+    expect(updateResumeStyle(singleOverride, 'accent_color', null)).toEqual({
+      template_id: 'compact',
+      style_options: {},
+    })
   })
 })

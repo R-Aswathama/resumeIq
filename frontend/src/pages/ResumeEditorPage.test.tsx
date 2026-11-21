@@ -16,7 +16,6 @@ const mocks = vi.hoisted(() => ({
   getManualResume: vi.fn(),
   getManualResumeJobGuidance: vi.fn(),
   uploadResumeSource: vi.fn(),
-  upgradeResumeToFlexible: vi.fn(),
   previewManualResumePdf: vi.fn(),
   saveManualResume: vi.fn(),
   createManualResume: vi.fn(),
@@ -55,7 +54,7 @@ vi.mock('../api/client', () => mocks)
 
 function document(): StructuredResume {
   return {
-    schema_version: '1',
+    schema_version: '2',
     contact: { full_name: 'Jane Doe', email: 'jane@example.com', links: [] },
     summary: 'Software engineer building secure systems.',
     education: [],
@@ -63,6 +62,15 @@ function document(): StructuredResume {
     projects: [],
     achievements: [],
     skills: [{ id: 'skills-1', label: 'Languages', skills: ['Python'] }],
+    custom_sections: [],
+    section_layout: [
+      { section_id: 'summary', section_type: 'summary', title: 'Summary', visible: true },
+      { section_id: 'experience', section_type: 'experience', title: 'Experience', visible: true },
+      { section_id: 'projects', section_type: 'projects', title: 'Projects', visible: true },
+      { section_id: 'education', section_type: 'education', title: 'Education', visible: true },
+      { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: true },
+      { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
+    ],
     section_order: ['summary', 'experience', 'projects', 'education', 'achievements', 'skills'],
   }
 }
@@ -72,7 +80,7 @@ function editor(overrides: Partial<ResumeEditorDocument> = {}): ResumeEditorDocu
   return {
     status: 'ready',
     report_id: 'report-1',
-    template_version: 'standard-v1',
+    template_version: 'standard-v2',
     version: 1,
     source_data: resume,
     document: resume,
@@ -85,14 +93,7 @@ function editor(overrides: Partial<ResumeEditorDocument> = {}): ResumeEditorDocu
 function professionalPresentation(): ResumePresentation {
   return {
     template_id: 'professional',
-    style_options: {
-      font_family: 'lato',
-      density: 'balanced',
-      margin: 'standard',
-      heading_style: 'ruled',
-      accent_color: 'black',
-      contact_icons: true,
-    },
+    style_options: { ...DEFAULT_RESUME_STYLE_OPTIONS },
   }
 }
 
@@ -108,6 +109,7 @@ function flexibleDocument(): StructuredResume {
     { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: true },
     { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
   ]
+  resume.section_order = ['summary', 'education', 'experience', 'projects', 'achievements', 'skills']
   return resume
 }
 
@@ -299,6 +301,7 @@ describe('ResumeEditorPage', () => {
       await act(async () => second.resolve({ blob: newBlob, pageCount: 1, warning: null }))
       await act(async () => first.resolve({ blob: oldBlob, pageCount: 2, warning: 'two_pages' }))
 
+      fireEvent.click(screen.getByRole('button', { name: 'Exact PDF' }))
       expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:latest#toolbar=0&navpanes=0')
       expect(URL.createObjectURL).toHaveBeenCalledOnce()
       expect(vi.mocked(URL.createObjectURL).mock.calls[0][0]).toBe(newBlob)
@@ -329,6 +332,7 @@ describe('ResumeEditorPage', () => {
       await act(async () => {})
       await act(async () => { vi.advanceTimersByTime(900) })
 
+      fireEvent.click(screen.getByRole('button', { name: 'Exact PDF' }))
       expect(screen.getByText('Preview current')).toBeInTheDocument()
       expect(screen.getByTitle('Resume PDF preview')).toHaveAttribute('src', 'blob:initial-preview#toolbar=0&navpanes=0')
       expect(URL.createObjectURL).toHaveBeenCalledOnce()
@@ -500,7 +504,7 @@ describe('ResumeEditorPage', () => {
       auth.user = null
       const guest = document()
       const saved = { ...guest, contact: { ...guest.contact, full_name: 'Guest after login' } }
-      mocks.createGuestResume.mockResolvedValue({ document: guest, template_version: 'standard-v1' })
+      mocks.createGuestResume.mockResolvedValue({ document: guest, template_version: 'standard-v2' })
       mocks.createManualResume.mockResolvedValue(editor({ resume_id: 'login-resume' }))
       mocks.saveManualResume.mockResolvedValue(editor({ resume_id: 'login-resume', version: 2, document: saved }))
       mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'login-resume', version: 2, document: saved }))
@@ -781,6 +785,7 @@ describe('ResumeEditorPage', () => {
 
   it('restores imported populated sections missing from the PDF order', async () => {
     const imported = document()
+    imported.section_layout = undefined
     imported.section_order = ['summary', 'skills', 'projects', 'education']
     imported.achievements = [
       { id: 'achievement-1', text: 'Won a regional hackathon.' },
@@ -806,6 +811,7 @@ describe('ResumeEditorPage', () => {
       'skills',
       'projects',
       'education',
+      'experience',
       'achievements',
     ])
   })
@@ -814,11 +820,11 @@ describe('ResumeEditorPage', () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
 
-    expect(await screen.findByText('Step 1 of 7')).toBeInTheDocument()
+    expect(await screen.findByText('Step 1 of 8')).toBeInTheDocument()
     expect(screen.getByText(/details a recruiter can use to identify and contact you/i)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next: Education' }))
 
-    expect(screen.getByText('Step 2 of 7')).toBeInTheDocument()
+    expect(screen.getByText('Step 2 of 8')).toBeInTheDocument()
     expect(screen.getByText(/education is often the strongest starting section/i)).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Contact' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next: Experience' })).toBeInTheDocument()
@@ -832,9 +838,9 @@ describe('ResumeEditorPage', () => {
 
     const progressbar = await screen.findByRole('progressbar', { name: 'Resume completion progress' })
     expect(progressbar).toHaveAttribute('aria-valuenow', '1')
-    expect(progressbar).toHaveAttribute('aria-valuemax', '7')
-    expect(screen.getByText('14%')).toBeInTheDocument()
-    expect(screen.getByText('Step 1 of 7 · Contact')).toBeInTheDocument()
+    expect(progressbar).toHaveAttribute('aria-valuemax', '8')
+    expect(screen.getByText('13%')).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 8 · Contact')).toBeInTheDocument()
 
     const prevFirst = screen.getByRole('button', { name: 'Previous' })
     expect(prevFirst).toBeDisabled()
@@ -842,8 +848,8 @@ describe('ResumeEditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next: Education' }))
 
     expect(progressbar).toHaveAttribute('aria-valuenow', '2')
-    expect(screen.getByText('29%')).toBeInTheDocument()
-    expect(screen.getByText('Step 2 of 7 · Education')).toBeInTheDocument()
+    expect(screen.getByText('25%')).toBeInTheDocument()
+    expect(screen.getByText('Step 2 of 8 · Education')).toBeInTheDocument()
 
     const prevContact = screen.getByRole('button', { name: 'Previous: Contact' })
     expect(prevContact).toBeEnabled()
@@ -851,7 +857,7 @@ describe('ResumeEditorPage', () => {
     fireEvent.click(prevContact)
     expect(progressbar).toHaveAttribute('aria-valuenow', '1')
     expect(screen.getByRole('region', { name: 'Contact details' })).toHaveFocus()
-    expect(screen.getByText('Step 1 of 7 · Contact')).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 8 · Contact')).toBeInTheDocument()
   })
 
   it('displays section completion checkmarks dynamically when minimum valid data is entered', async () => {
@@ -921,72 +927,10 @@ describe('ResumeEditorPage', () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
     await screen.findByLabelText('Full name')
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Summary' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Sections' }))
     fireEvent.click(screen.getByRole('button', { name: 'Review PDF' }))
     expect(screen.getByTestId('resume-preview-pane')).toHaveFocus()
     expect(screen.getByTestId('resume-preview-pane')).toHaveAttribute('data-active', 'true')
-  })
-
-  it('requires unsaved edits to be saved before enabling flexible editing', async () => {
-    auth.status.flexible_resume_builder_available = true
-    mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'manual-1' }))
-    renderPage('/resume/manual-1')
-    const name = await screen.findByLabelText('Full name')
-    const upgrade = screen.getByRole('button', { name: 'Enable flexible editing' })
-    expect(upgrade).toBeEnabled()
-    fireEvent.change(name, { target: { value: 'Unsaved content' } })
-    expect(upgrade).toBeDisabled()
-    expect(upgrade).toHaveAccessibleDescription('Save your changes before enabling flexible editing.')
-    fireEvent.click(upgrade)
-    expect(mocks.upgradeResumeToFlexible).not.toHaveBeenCalled()
-    expect(name).toHaveValue('Unsaved content')
-  })
-
-  it('explicitly upgrades a legacy resume before exposing flexible editing', async () => {
-    auth.status.flexible_resume_builder_available = true
-    const flexible = document()
-    flexible.schema_version = '2'
-    flexible.custom_sections = []
-    flexible.section_layout = [
-      { section_id: 'summary', section_type: 'summary', title: 'Summary', visible: true },
-      { section_id: 'experience', section_type: 'experience', title: 'Experience', visible: true },
-      { section_id: 'projects', section_type: 'projects', title: 'Projects', visible: true },
-      { section_id: 'education', section_type: 'education', title: 'Education', visible: true },
-      { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: true },
-      { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
-    ]
-    const upgraded = editor({
-      version: 2,
-      document: flexible,
-      presentation: {
-        template_id: 'professional',
-        style_options: {
-          font_family: 'lato',
-          density: 'balanced',
-          margin: 'standard',
-          heading_style: 'ruled',
-          accent_color: 'black',
-          contact_icons: true,
-        },
-      },
-      template_version: 'standard-v2',
-    })
-    mocks.getResumeDocument.mockResolvedValue(editor({ resume_id: 'resume-1' }))
-    mocks.upgradeResumeToFlexible.mockResolvedValue(upgraded)
-    renderPage()
-
-    expect(await screen.findByRole('heading', { name: 'Flexible resume editing' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Enable flexible editing' }))
-
-    await waitFor(() => expect(mocks.upgradeResumeToFlexible).toHaveBeenCalledWith('resume-1', 1))
-    expect(screen.queryByRole('heading', { name: 'Flexible resume editing' })).not.toBeInTheDocument()
-    await waitFor(() => expect(mocks.previewResumePdf).toHaveBeenCalledWith(
-      'report-1',
-      expect.objectContaining({ schema_version: '2' }),
-      [],
-      upgraded.presentation,
-      expect.any(AbortSignal),
-    ))
   })
 
   it('edits and saves flexible project, custom section, and layout content together', async () => {
@@ -1346,12 +1290,12 @@ describe('ResumeEditorPage', () => {
       ), { timeout: 2000 })
     })
 
-    it('can undo a reset without converting an existing style-v1 design', async () => {
-      const legacy: ResumePresentation = {
+    it('can undo a reset of a customized style-v2 design', async () => {
+      const styled: ResumePresentation = {
         template_id: 'compact',
-        style_options: { ...DEFAULT_RESUME_STYLE_OPTIONS, style_revision: 'style-v1', font_family: 'source-sans', accent_color: 'navy' },
+        style_options: { style_revision: 'style-v2', font_family: 'source-sans', accent_color: 'navy' },
       }
-      mocks.getManualResume.mockResolvedValue({ ...loaded, presentation: legacy, template_version: 'compact-style-v1' })
+      mocks.getManualResume.mockResolvedValue({ ...loaded, presentation: styled, template_version: 'compact-style-v2' })
       await openDesign()
       fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
       expect(screen.getByRole('button', { name: 'Layout default font' })).toHaveAttribute('aria-pressed', 'true')
@@ -1360,7 +1304,6 @@ describe('ResumeEditorPage', () => {
       expect(screen.getByRole('button', { name: 'Source Sans font' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('button', { name: 'Navy accent' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('button', { name: 'Save to account' })).toBeDisabled()
-      expect(screen.getByText(/keeps its original custom-style version/)).toBeInTheDocument()
     })
 
     it('keeps undo safe while saving and uses the latest server version on the next save', async () => {
@@ -1420,8 +1363,7 @@ describe('ResumeEditorPage', () => {
     const resume = flexibleDocument()
     const presentation = professionalPresentation()
     presentation.style_options = {
-      ...DEFAULT_RESUME_STYLE_OPTIONS,
-      style_revision: 'style-v1',
+      style_revision: 'style-v2',
       font_family: 'libertinus',
       accent_color: 'navy',
       contact_icons: false,
@@ -1429,14 +1371,14 @@ describe('ResumeEditorPage', () => {
     mocks.getManualResume.mockResolvedValue(editor({
       resume_id: 'resume-1',
       report_id: null,
-      template_version: 'professional-style-v1',
+      template_version: 'professional-style-v2',
       presentation,
       source_data: resume,
       document: resume,
     }))
     renderPage('/resume/resume-1')
 
-    expect(await screen.findByText('Classic · Libertinus · Balanced · Navy')).toBeInTheDocument()
+    expect(await screen.findByText('Classic · 3 custom settings · Other settings use layout defaults')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change design settings' }))
     expect(screen.getByText('Custom styling is active.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Restore layout defaults' }))
@@ -1519,16 +1461,11 @@ describe('ResumeEditorPage', () => {
     ), { timeout: 2000 })
   })
 
-  it('keeps Phase 2 controls hidden for an existing v2 resume when rollout is off', async () => {
-    auth.status.flexible_resume_builder_available = false
+  it('updates the Interactive preview canvas immediately on content and design changes and switches to Exact PDF', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = true
     const resume = flexibleDocument()
-    resume.projects = [{
-      id: 'project-1',
-      name: 'ResumeIQ',
-      links: [],
-      technologies: [],
-      bullets: [],
-    }]
     mocks.getManualResume.mockResolvedValue(editor({
       resume_id: 'resume-1',
       report_id: null,
@@ -1537,19 +1474,219 @@ describe('ResumeEditorPage', () => {
       source_data: resume,
       document: resume,
     }))
-    renderPage('/resume/resume-1')
+    mocks.previewManualResumePdf.mockResolvedValue({
+      blob: new Blob(['%PDF-1'], { type: 'application/pdf' }),
+      filename: 'resume.pdf',
+      pageCount: 1,
+      templateVersion: 'standard-v2',
+      warning: null,
+    })
 
-    expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Sections' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
-    expect(screen.queryByLabelText('Subtitle (optional)')).not.toBeInTheDocument()
-    await waitFor(() => expect(mocks.previewManualResumePdf).toHaveBeenCalledWith(
-      'resume-1',
-      expect.objectContaining({ schema_version: '2' }),
-      [],
-      expect.objectContaining({ template_id: 'professional' }),
-      expect.any(AbortSignal),
-    ))
+    renderPage('/resume/resume-1')
+    const nameInput = await screen.findByLabelText('Full name')
+
+    const canvas = screen.getByTestId('interactive-resume-canvas')
+    fireEvent.change(nameInput, { target: { value: 'Instant Live Name' } })
+    expect(canvas.querySelector('[data-canvas-name="true"]')).toHaveTextContent('Instant Live Name')
+
+    fireEvent.click(screen.getByRole('button', { name: /Customize design/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Teal accent' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Left-aligned header' }))
+    expect(canvas).toHaveAttribute('data-accent-color', 'teal')
+    expect(canvas).toHaveAttribute('data-header-alignment', 'left')
+
+    await waitFor(() => expect(screen.getByText('Preview current')).toBeInTheDocument(), { timeout: 2000 })
+    fireEvent.click(screen.getByRole('button', { name: 'Exact PDF' }))
+    expect(screen.getByTitle('Resume PDF preview')).toBeInTheDocument()
+  })
+
+  it('supports direct on-canvas header and section toolbars synced with Design Studio, Undo, and hidden section recovery', async () => {
+    auth.status.flexible_resume_builder_available = true
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = true
+    const resume = flexibleDocument()
+    resume.education = [
+      {
+        id: 'edu-1',
+        institution: 'State University',
+        credential: 'B.S. Computer Science',
+        location: 'Austin, TX',
+        start_date: '2019',
+        end_date: '2023',
+        details: [],
+      },
+    ]
+    resume.section_layout = [
+      { section_id: 'summary', section_type: 'summary', title: 'Summary', visible: true },
+      { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: false },
+      { section_id: 'education', section_type: 'education', title: 'Education', visible: true },
+      { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
+    ]
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    }))
+    mocks.previewManualResumePdf.mockResolvedValue({
+      blob: new Blob(['%PDF-1'], { type: 'application/pdf' }),
+      filename: 'resume.pdf',
+      pageCount: 1,
+      templateVersion: 'standard-v2',
+      warning: null,
+    })
+
+    renderPage('/resume/resume-1')
+    await screen.findByLabelText('Full name')
+
+    const canvas = screen.getByTestId('interactive-resume-canvas')
+    const renderedIds = () => Array.from(canvas.querySelectorAll('[data-canvas-section]')).map((el) =>
+      el.getAttribute('data-canvas-section'),
+    )
+    expect(renderedIds()).toEqual(['summary', 'education', 'skills'])
+
+    // Direct header toolbar actions sync with Design Studio & Undo design change
+    const headerToolbar = screen.getByRole('toolbar', { name: 'Header quick actions' })
+    fireEvent.click(within(headerToolbar).getByRole('button', { name: 'Align header left' }))
+    fireEvent.click(within(headerToolbar).getByRole('button', { name: 'Set accent color to Forest' }))
+    expect(canvas).toHaveAttribute('data-header-alignment', 'left')
+    expect(canvas).toHaveAttribute('data-accent-color', 'forest')
+
+    fireEvent.click(screen.getByRole('button', { name: /Customize design/i }))
+    expect(screen.getByRole('button', { name: 'Forest accent' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Left-aligned header' })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo design change' }))
+    expect(canvas).toHaveAttribute('data-accent-color', 'black')
+    expect(canvas).toHaveAttribute('data-header-alignment', 'left')
+
+    // Move Education up directly past the hidden Achievements section so it swaps visibly with Summary
+    const educationToolbar = screen.getByRole('toolbar', { name: 'Education section actions' })
+    fireEvent.click(within(educationToolbar).getByRole('button', { name: 'Move Education up' }))
+    expect(renderedIds()).toEqual(['education', 'summary', 'skills'])
+
+    // Hide Skills directly from canvas, then restore it from the hidden sections recovery tray
+    const skillsToolbar = screen.getByRole('toolbar', { name: 'Skills section actions' })
+    fireEvent.click(within(skillsToolbar).getByRole('button', { name: 'Hide Skills section' }))
+    expect(renderedIds()).toEqual(['education', 'summary'])
+
+    const hiddenTray = screen.getByRole('region', { name: 'Hidden resume sections' })
+    fireEvent.click(within(hiddenTray).getByRole('button', { name: 'Show Skills section' }))
+    expect(renderedIds()).toEqual(['education', 'summary', 'skills'])
+
+    // Clicking Edit on Education while Customize design is open jumps back to Edit content -> Education
+    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Education section actions' })).getByRole('button', { name: 'Edit Education' }))
+    expect(screen.getByRole('heading', { name: 'Education' })).toBeInTheDocument()
+  })
+
+  it('supports Phase 3 click-to-edit entries/bullets, inline heading rename, and keyboard/drag section reorder', async () => {
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = true
+    const resume = flexibleDocument()
+    resume.experience = [
+      {
+        id: 'exp-1',
+        organization: 'Acme Cloud',
+        title: 'Backend Engineer',
+        bullets: [
+          { id: 'exp-b1', text: 'Built resilient APIs.' },
+          { id: 'exp-b2', text: 'Cut p99 latency by 40%.' },
+        ],
+      },
+    ]
+    resume.education = [
+      {
+        id: 'edu-1',
+        institution: 'State University',
+        credential: 'B.S. Computer Science',
+        details: [],
+      },
+    ]
+    resume.section_layout = [
+      { section_id: 'summary', section_type: 'summary', title: 'Summary', visible: true },
+      { section_id: 'achievements', section_type: 'achievements', title: 'Achievements', visible: false },
+      { section_id: 'experience', section_type: 'experience', title: 'Experience', visible: true },
+      { section_id: 'education', section_type: 'education', title: 'Education', visible: true },
+      { section_id: 'skills', section_type: 'skills', title: 'Skills', visible: true },
+    ]
+    resume.section_order = ['summary', 'achievements', 'experience', 'education', 'skills']
+    mocks.getManualResume.mockResolvedValue(editor({
+      resume_id: 'resume-1',
+      report_id: null,
+      template_version: 'standard-v2',
+      presentation: professionalPresentation(),
+      source_data: resume,
+      document: resume,
+    }))
+    mocks.previewManualResumePdf.mockResolvedValue({
+      blob: new Blob(['%PDF-1'], { type: 'application/pdf' }),
+      filename: 'resume.pdf',
+      pageCount: 1,
+      templateVersion: 'standard-v2',
+      warning: null,
+    })
+
+    renderPage('/resume/resume-1')
+    await screen.findByLabelText('Full name')
+
+    const canvas = screen.getByTestId('interactive-resume-canvas')
+    const renderedIds = () => Array.from(canvas.querySelectorAll('[data-canvas-section]')).map((el) =>
+      el.getAttribute('data-canvas-section'),
+    )
+    expect(renderedIds()).toEqual(['summary', 'experience', 'education', 'skills'])
+
+    // Open Design Studio, then double-click a specific Experience bullet on canvas
+    fireEvent.click(screen.getByRole('button', { name: /Customize design/i }))
+    expect(screen.getByRole('group', { name: 'Layout preset' })).toBeInTheDocument()
+
+    const targetBullet = canvas.querySelector('[data-canvas-bullet="exp-b2"]') as HTMLElement
+    fireEvent.doubleClick(targetBullet)
+
+    // Exits Design Studio, opens Experience tab, and focuses the exact bullet textarea
+    expect(screen.queryByRole('group', { name: 'Layout preset' })).not.toBeInTheDocument()
+    const bulletTextarea = screen.getByLabelText('Experience bullets 2')
+    expect(bulletTextarea).toHaveValue('Cut p99 latency by 40%.')
+    expect(bulletTextarea).toHaveFocus()
+
+    // Click inline Edit pill on Education entry -> switches to Education and focuses Institution input
+    fireEvent.click(within(canvas).getByRole('button', { name: 'Edit State University entry' }))
+    const institutionInput = screen.getByLabelText('Institution')
+    expect(institutionInput).toHaveValue('State University')
+    expect(institutionInput).toHaveFocus()
+
+    // Inline rename Experience heading directly on the canvas -> syncs both canvas and editor tab nav
+    const expSection = canvas.querySelector('[data-canvas-section="experience"]') as HTMLElement
+    fireEvent.doubleClick(expSection.querySelector('[data-canvas-heading="true"]') as HTMLElement)
+    const renameInput = screen.getByLabelText('Rename Experience heading')
+    fireEvent.change(renameInput, { target: { value: 'Work History' } })
+    fireEvent.keyDown(renameInput, { key: 'Enter' })
+
+    expect(within(expSection).getByText('Work History')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Work History' }),
+    ).toBeInTheDocument()
+
+    // Keyboard grab-move-drop on Work History moves it below Education while preserving hidden Achievements
+    const dragHandle = within(canvas).getByRole('button', { name: 'Drag to reorder Work History' })
+    dragHandle.focus()
+    fireEvent.keyDown(dragHandle, { key: ' ' })
+    fireEvent.keyDown(dragHandle, { key: 'ArrowDown' })
+    fireEvent.keyDown(dragHandle, { key: ' ' })
+
+    expect(renderedIds()).toEqual(['summary', 'education', 'experience', 'skills'])
+    expect(
+      within(screen.getByRole('region', { name: 'Hidden resume sections' })).getByRole('button', { name: 'Show Achievements section' }),
+    ).toBeInTheDocument()
+
+    // Live PDF preview receives the updated section order and custom heading
+    await waitFor(() => {
+      const calls = mocks.previewManualResumePdf.mock.calls
+      const lastDoc = calls[calls.length - 1]?.[1]
+      expect(lastDoc?.section_layout?.find((item: { section_id: string }) => item.section_id === 'experience')?.title).toBe('Work History')
+      expect(lastDoc?.section_order).toEqual(['summary', 'achievements', 'education', 'experience', 'skills'])
+    }, { timeout: 2000 })
   })
 
   it('lets a legacy report owner upload the source once and enter the editor', async () => {
@@ -1753,7 +1890,7 @@ describe('ResumeEditorPage', () => {
     mocks.getManualResume.mockResolvedValue({
       status: 'ready',
       version: 1,
-      template_version: 'standard-v1',
+      template_version: 'standard-v2',
       document: document(),
       proposals: [],
       decisions: [{ proposal_id: 'prop-1', state: 'applied' }],

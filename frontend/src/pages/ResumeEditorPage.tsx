@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, FileText, LoaderCircle, Lock, Palette, Pencil, Plus, RefreshCw, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, LoaderCircle, Lock, Palette, Pencil, Plus, RefreshCw, Sparkles, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -27,7 +27,6 @@ import {
   saveManualResume,
   saveResumeDocument,
   updateCareerVault,
-  upgradeResumeToFlexible,
   uploadResumeSource,
 } from '../api/client'
 import { clearFlow, startFlow } from '../api/tracing'
@@ -43,6 +42,8 @@ import ResumeDesignStudio from '../components/ResumeEditor/ResumeDesignStudio'
 import AiToolsMenu from '../components/ResumeEditor/AiToolsMenu'
 import { getAnalysisJdContext } from '../analysisJdStorage'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
+import type { CanvasEditTarget, InteractiveCanvasActions } from '../components/ResumeEditor/CanvasFloatingToolbar'
+import { updateResumeStyle } from '../components/ResumeEditor/resumeStyleState'
 import ResumeSectionEditor, { type HighlightTarget } from '../components/ResumeEditor/ResumeSectionEditor'
 import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuidance'
 import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/types'
@@ -68,7 +69,6 @@ import type {
   ResumePresentation,
   ResumeProposalDecision,
   ResumeReview,
-  ResumeSection,
   StructuredResume,
 } from '../types'
 
@@ -170,7 +170,6 @@ export default function ResumeEditorPage() {
   const [saveModalError, setSaveModalError] = useState<string | null>(null)
   const [inlineRenaming, setInlineRenaming] = useState(false)
   const [inlineNameDraft, setInlineNameDraft] = useState('')
-  const [upgradeStatus, setUpgradeStatus] = useState<'idle' | 'upgrading'>('idle')
   const [downloaded, setDownloaded] = useState<'current' | 'earlier' | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -651,12 +650,9 @@ export default function ResumeEditorPage() {
 
   const currentSignature = draft ? signature(draft, decisions, editor?.presentation) : ''
   const dirty = guestMode ? Boolean(draft) : Boolean(draft && currentSignature !== savedSignature)
-  const flexibleControlsEnabled = Boolean(
-    status?.flexible_resume_builder_available && draft?.schema_version === '2',
-  )
+  const flexibleControlsEnabled = true
   const templateGalleryEnabled = Boolean(
     status?.resume_template_gallery_available
-    && draft?.schema_version === '2'
     && editor?.presentation,
   )
   const stylePanelEnabled = Boolean(
@@ -923,7 +919,7 @@ export default function ResumeEditorPage() {
   }
 
   function handleOpenSaveModal() {
-    if (!draft || !dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading') return
+    if (!draft || !dirty || saveStatus === 'saving') return
     const prepared = prepareResumeForSubmission(draft)
     if (!prepared.document) {
       showDraftIssue(prepared.issue)
@@ -1224,30 +1220,123 @@ export default function ResumeEditorPage() {
     setPreviousPresentation(null)
   }
 
-  async function enableFlexibleEditing() {
-    if (!editor?.resume_id || upgradeStatus === 'upgrading') return
-    if (dirty || saveRequest.current) {
-      setError('Save your changes before enabling flexible editing.')
+  function handleCanvasEditBlock(target: string, details?: Omit<CanvasEditTarget, 'section'>) {
+    setDesignOpen(false)
+    if (details?.entryId || details?.bulletId || details?.field) {
+      setActiveTab(target as EditorTab)
+      setMobileView('edit')
+      setFocusTarget(null)
+      setHighlightTarget({
+        section: target,
+        entryId: details.entryId,
+        bulletId: details.bulletId,
+        focusField: true,
+        tone: 'edit',
+        nonce: Date.now(),
+      })
       return
     }
-    setUpgradeStatus('upgrading')
-    setError(null)
-    try {
-      const upgraded = await upgradeResumeToFlexible(editor.resume_id, editor.version)
-      setPreviousPresentation(null)
-      setEditor(upgraded)
-      if (upgraded.document) {
-        setDraft(upgraded.document)
-        setSavedSignature(signature(upgraded.document, upgraded.decisions, upgraded.presentation))
-      }
-      setDecisions(upgraded.decisions)
-      setSaveStatus('saved')
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not enable flexible editing.')
-    } finally {
-      setUpgradeStatus('idle')
-    }
+    selectSection(target as EditorTab)
   }
+
+  function handleCanvasMoveSection(sectionId: string, direction: -1 | 1, neighborSectionId?: string) {
+    if (!draft) return
+    const next = synchronizeResumeSectionOrder(structuredClone(draft))
+    const layout = next.section_layout ?? []
+    const fromIndex = layout.findIndex((item) => item.section_id === sectionId)
+    if (fromIndex < 0) return
+    const [moved] = layout.splice(fromIndex, 1)
+    let insertIndex: number
+    if (neighborSectionId) {
+      const neighborIndex = layout.findIndex((item) => item.section_id === neighborSectionId)
+      insertIndex = neighborIndex >= 0
+        ? direction === -1 ? neighborIndex : neighborIndex + 1
+        : Math.max(0, Math.min(layout.length, fromIndex + direction))
+    } else {
+      insertIndex = Math.max(0, Math.min(layout.length, fromIndex + direction))
+    }
+    layout.splice(insertIndex, 0, moved)
+    next.section_layout = layout
+    changeDraft(next)
+  }
+
+  function handleCanvasReorderSection(sectionId: string, _targetIndex: number, orderedVisibleIds: string[]) {
+    if (!draft) return
+    const next = synchronizeResumeSectionOrder(structuredClone(draft))
+    const layout = next.section_layout ?? []
+    const fromIndex = layout.findIndex((item) => item.section_id === sectionId)
+    const newVisiblePos = orderedVisibleIds.indexOf(sectionId)
+    if (fromIndex < 0 || newVisiblePos < 0) return
+
+    const [moved] = layout.splice(fromIndex, 1)
+    if (newVisiblePos < orderedVisibleIds.length - 1) {
+      const nextVisibleId = orderedVisibleIds[newVisiblePos + 1]
+      const nextIdx = layout.findIndex((item) => item.section_id === nextVisibleId)
+      if (nextIdx >= 0) {
+        layout.splice(nextIdx, 0, moved)
+      } else {
+        layout.push(moved)
+      }
+    } else if (newVisiblePos > 0) {
+      const prevVisibleId = orderedVisibleIds[newVisiblePos - 1]
+      const prevIdx = layout.findIndex((item) => item.section_id === prevVisibleId)
+      if (prevIdx >= 0) {
+        layout.splice(prevIdx + 1, 0, moved)
+      } else {
+        layout.push(moved)
+      }
+    } else {
+      layout.unshift(moved)
+    }
+
+    next.section_layout = layout
+    changeDraft(next)
+  }
+
+  function handleCanvasRenameSection(sectionId: string, title: string) {
+    if (!draft) return
+    const next = synchronizeResumeSectionOrder(structuredClone(draft))
+    const item = next.section_layout?.find((entry) => entry.section_id === sectionId)
+    if (!item) return
+    const trimmed = title.trim()
+    if (item.title === trimmed) return
+    item.title = trimmed
+    changeDraft(next)
+  }
+
+  function handleCanvasToggleSectionVisible(sectionId: string, visible: boolean) {
+    if (!draft) return
+    const next = synchronizeResumeSectionOrder(structuredClone(draft))
+    const item = next.section_layout?.find((entry) => entry.section_id === sectionId)
+    if (!item || item.visible === visible) return
+    item.visible = visible
+    changeDraft(next)
+  }
+
+  function handleCanvasToggleSectionTitle(sectionId: string) {
+    if (!draft) return
+    const next = synchronizeResumeSectionOrder(structuredClone(draft))
+    const item = next.section_layout?.find((entry) => entry.section_id === sectionId)
+    if (!item) return
+    item.title = item.title.trim() ? '' : defaultSectionTitle(item.section_type)
+    changeDraft(next)
+  }
+
+  const canvasActions: InteractiveCanvasActions | undefined = draft ? {
+    onEditBlock: handleCanvasEditBlock,
+    onMoveSection: handleCanvasMoveSection,
+    onReorderSection: handleCanvasReorderSection,
+    onRenameSection: handleCanvasRenameSection,
+    onToggleSectionVisible: handleCanvasToggleSectionVisible,
+    onToggleSectionTitle: handleCanvasToggleSectionTitle,
+    onUpdateStyle: stylePanelEnabled && editor?.presentation
+      ? (key, value) => {
+          if (!editor.presentation) return
+          changePresentation(updateResumeStyle(editor.presentation, key, value))
+        }
+      : undefined,
+    canEditExtendedStyle: Boolean(stylePanelEnabled && editor?.presentation),
+  } : undefined
 
   return (
     <div className="editor-workspace flex-1 min-h-0 flex flex-col h-full gap-3 sm:gap-4">
@@ -1342,7 +1431,6 @@ export default function ResumeEditorPage() {
                 pageCount={pageCount}
                 canUndo={previousPresentation !== null}
                 onUndo={undoDesignChange}
-                disabled={upgradeStatus === 'upgrading'}
                 open={designOpen}
                 onOpenChange={handleDesignOpenChange}
                 docked
@@ -1351,7 +1439,6 @@ export default function ResumeEditorPage() {
             )}
             <button
               type="button"
-              disabled={upgradeStatus === 'upgrading'}
               onClick={() => requireAuthForAction('analyze', () => setTailoringOpen(true))}
               className="journey-btn-quiet no-underline inline-flex items-center gap-1.5 font-medium"
             >
@@ -1367,12 +1454,10 @@ export default function ResumeEditorPage() {
               guidanceActive={Boolean(guidance)}
               hasSavedCoverLetter={Boolean(editor.cover_letter)}
               isAuthenticated={Boolean(user)}
-              disabled={upgradeStatus === 'upgrading'}
             />
             {status?.cover_letter_available && editor.cover_letter && (
               <button
                 type="button"
-                disabled={upgradeStatus === 'upgrading'}
                 onClick={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))}
                 title="View your saved cover letter"
                 className="journey-btn-quiet no-underline inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium"
@@ -1390,7 +1475,7 @@ export default function ResumeEditorPage() {
             <button
               type="button"
               onClick={handleOpenSaveModal}
-              disabled={!dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'}
+              disabled={!dirty || saveStatus === 'saving'}
               className="journey-btn-secondary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm font-medium"
             >
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
@@ -1398,7 +1483,7 @@ export default function ResumeEditorPage() {
             <button
               type="button"
               onClick={() => void download()}
-              disabled={downloading || upgradeStatus === 'upgrading'}
+              disabled={downloading}
               aria-busy={downloading}
               className="journey-btn-primary !min-h-9 !py-1.5 !px-3 text-xs sm:text-sm font-semibold shadow-sm shadow-brand-500/20"
             >
@@ -1566,27 +1651,6 @@ export default function ResumeEditorPage() {
             Sign in
           </button>
         </div>
-      )}
-
-      {status?.flexible_resume_builder_available && draft.schema_version === '1' && editor.resume_id && (
-        <section className="rounded-xl border border-border-theme bg-surface p-3 sm:p-3.5 shadow-xs sm:flex sm:items-center sm:justify-between sm:gap-4">
-          <div className="min-w-0">
-            <h2 className="text-xs sm:text-sm font-semibold text-content-primary">Flexible resume editing</h2>
-            <p className="mt-0.5 text-xs text-content-secondary">
-              Enable custom sections, section visibility, and richer project and education fields. Your content is preserved and the resume moves to the Classic layout.
-            </p>
-            {dirty && <p id="editor-upgrade-help" className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">Save your changes before enabling flexible editing.</p>}
-          </div>
-          <button
-            type="button"
-            className="journey-btn-secondary !min-h-8 !py-1 !px-3 text-xs shrink-0 mt-2 sm:mt-0"
-            disabled={dirty || saveStatus === 'saving' || upgradeStatus === 'upgrading'}
-            aria-describedby={dirty ? 'editor-upgrade-help' : undefined}
-            onClick={() => void enableFlexibleEditing()}
-          >
-            {upgradeStatus === 'upgrading' ? 'Enabling...' : 'Enable flexible editing'}
-          </button>
-        </section>
       )}
 
       {error && <p className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs text-rose-800 dark:text-rose-200" role="alert">{error}</p>}
@@ -1760,9 +1824,19 @@ export default function ResumeEditorPage() {
 
       <div data-testid="resume-editor-columns" className="editor-layout flex-1 min-h-0">
         <div id="resume-preview-pane" ref={previewPaneRef} role="group" aria-label="PDF preview pane" tabIndex={-1} data-testid="resume-preview-pane" data-active={mobileView === 'preview'} className="editor-preview-pane journey-focus-target scroll-mt-24 rounded-2xl">
-          <ResumePreview url={previewUrl} status={previewStatus} pageCount={pageCount} warning={previewWarning} error={previewError} onRetry={() => setPreviewNonce((value) => value + 1)} />
+          <ResumePreview
+            url={previewUrl}
+            status={previewStatus}
+            pageCount={pageCount}
+            warning={previewWarning}
+            error={previewError}
+            onRetry={() => setPreviewNonce((value) => value + 1)}
+            document={draft}
+            presentation={editor.presentation}
+            canvasActions={canvasActions}
+          />
         </div>
-        <fieldset id="resume-edit-pane" disabled={upgradeStatus === 'upgrading'} aria-busy={upgradeStatus === 'upgrading'} data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
+        <fieldset id="resume-edit-pane" data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
           {templateGalleryEnabled && editor.presentation && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-theme bg-surface p-1.5 shadow-xs">
               <div className="flex items-center gap-1" role="group" aria-label="Editor workspace mode">
@@ -1910,6 +1984,13 @@ export default function ResumeEditorPage() {
                 document={draft}
                 onChange={changeDraft}
                 onDelete={deleteCustomSection}
+                highlightTarget={highlightTarget}
+                onClearHighlight={() => {
+                  setHighlightTarget(null)
+                  try {
+                    sessionStorage.removeItem('resumeEditor_highlightTarget')
+                  } catch {}
+                }}
               />
             ) : (
               <ResumeSectionEditor
@@ -1927,26 +2008,6 @@ export default function ResumeEditorPage() {
                   } catch {}
                 }}
               />
-            )}
-            {activeTab === 'summary' && draft.schema_version === '1' && (
-              <details className="border-t border-slate-200 dark:border-slate-800 pt-5">
-                <summary className="journey-btn-quiet -ml-2 cursor-pointer">Arrange PDF sections</summary>
-                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">Optional. Keep the most relevant evidence near the top of the finished resume.</p>
-                <ol className="mt-3 divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
-                  {(draft.section_order ?? []).map((section, index) => (
-                    <li key={section} className="flex min-h-12 items-center gap-3 py-2">
-                      <span className="w-6 text-sm text-slate-400 dark:text-slate-500">{index + 1}</span>
-                      <span className="min-w-0 flex-1 text-sm font-medium text-slate-800 dark:text-slate-200">{sectionLabel(section)}</span>
-                      <button type="button" aria-label={`Move ${sectionLabel(section)} earlier`} title="Move earlier" className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline" disabled={index === 0} onClick={() => changeDraft(moveSection(draft, section, -1))}>
-                        <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      <button type="button" aria-label={`Move ${sectionLabel(section)} later`} title="Move later" className="journey-btn-quiet h-11 w-11 shrink-0 px-2 no-underline" disabled={index === (draft.section_order ?? []).length - 1} onClick={() => changeDraft(moveSection(draft, section, 1))}>
-                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              </details>
             )}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-theme pt-5">
               {previousTab ? (
@@ -2055,20 +2116,6 @@ function canonicalize(value: unknown): unknown {
     )
   }
   return value
-}
-
-function moveSection(document: StructuredResume, section: ResumeSection, offset: -1 | 1): StructuredResume {
-  const next = structuredClone(document)
-  const index = next.section_order.indexOf(section)
-  const destination = index + offset
-  if (index < 0 || destination < 0 || destination >= next.section_order.length) return document
-  const [moved] = next.section_order.splice(index, 1)
-  next.section_order.splice(destination, 0, moved)
-  return next
-}
-
-function sectionLabel(section: ResumeSection): string {
-  return BASE_TABS.find((tab) => tab.id === section)?.label ?? section
 }
 
 function StatePanel({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {

@@ -16,16 +16,10 @@ VERSIONS = {
     "student": "student-v1",
 }
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "flexible-resume.json"
-LEGACY_HASHES = {
-    "professional/default": "30a1e052010b50e43a449a8625700d8e6ea6f6c7e4cb726a574e370d9321bb6c",
-    "professional/style-v1": "78d325b74855a269e3f5e5f8f9ab01d15c4e3354ccb053d41f1c078081e63753",
-    "professional/custom-v1": "97f37646d95efbb0279a5921a0dbcd547b35fb7bde8b80bd53a71e403f670190",
-    "compact/default": "5c9196dea9734228369335fe01763ee00832e4a81314d18586276d551ee29c8e",
-    "compact/style-v1": "f7e12c93b1d177f875fe66e971859fc5af068f4869a7e18faf9fe6c82ac4a4a5",
-    "compact/custom-v1": "3cb09d87e78cc05a881ba7cfb0e325090ae9aebe38d69f064490e9c9be40cd77",
-    "student/default": "63f0b2fb7ddc66c9b69a8befff06c5b96cafa7a9e63621d097df961b38e1954e",
-    "student/style-v1": "1ee4e5fd6778c40ac2c39b5668837b9b81f0e018c4bd64da8ad790c0b5bd6b3d",
-    "student/custom-v1": "cae57cba291b75b555816b9408cca65bc89e61ca0b4ffec42d807be59c5b292d",
+BASELINE_HASHES = {
+    "professional": "30a1e052010b50e43a449a8625700d8e6ea6f6c7e4cb726a574e370d9321bb6c",
+    "compact": "5c9196dea9734228369335fe01763ee00832e4a81314d18586276d551ee29c8e",
+    "student": "63f0b2fb7ddc66c9b69a8befff06c5b96cafa7a9e63621d097df961b38e1954e",
 }
 FIELDS = ("font_family", "density", "margin", "heading_style", "accent_color", "contact_icons")
 OPTIONS = (
@@ -58,20 +52,9 @@ def baseline(template_id):
     )
 
 
-@pytest.mark.parametrize("key,expected", LEGACY_HASHES.items())
-def test_previous_versions_remain_byte_for_byte_unchanged(key, expected):
-    template, revision = key.split("/")
-    styles = {} if revision == "default" else {"style_revision": "style-v1"}
-    if revision == "custom-v1":
-        styles.update(
-            font_family="source-sans", density="spacious", margin="narrow",
-            heading_style="clean", accent_color="navy", contact_icons=False,
-        )
-    output = build_latex(
-        StructuredResume.model_validate_json(FIXTURE.read_text()),
-        VERSIONS[template] if revision == "default" else f"{template}-style-v1",
-        ResumePresentation(template_id=template, style_options=styles),
-    )
+@pytest.mark.parametrize("template,expected", BASELINE_HASHES.items())
+def test_default_layouts_remain_byte_for_byte_unchanged(template, expected):
+    output = baseline(template)
     assert sha256(output.encode()).hexdigest() == expected
 
 
@@ -205,8 +188,6 @@ def test_all_bounded_inheritance_combinations_validate_and_generate():
 
 
 @pytest.mark.parametrize("version,revision,template", [
-    ("compact-style-v1", "style-v2", "compact"),
-    ("compact-style-v2", "style-v1", "compact"),
     ("standard-v2", "style-v2", "professional"),
     ("student-style-v2", "style-v2", "professional"),
 ])
@@ -216,6 +197,15 @@ def test_style_revision_must_match_template_version(version, revision, template)
             "document": StructuredResume.model_validate_json(FIXTURE.read_text()),
             "template_version": version,
             "presentation": {"template_id": template, "style_options": {"style_revision": revision}},
+        })
+
+
+def test_legacy_style_v1_is_rejected():
+    with pytest.raises(ValidationError):
+        RenderRequest.model_validate({
+            "document": StructuredResume.model_validate_json(FIXTURE.read_text()),
+            "template_version": "compact-style-v2",
+            "presentation": {"template_id": "compact", "style_options": {"style_revision": "style-v1"}},
         })
 
 

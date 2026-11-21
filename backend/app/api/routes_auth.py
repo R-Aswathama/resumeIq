@@ -45,17 +45,12 @@ def auth_status() -> AuthStatusResponse:
         sign_in_available=settings.auth_provider_configured,
         enforcement_mode=settings.auth_enforcement_mode,
         resume_editor_available=resume_editor_available,
-        flexible_resume_builder_available=(
-            resume_editor_available and settings.flexible_resume_builder_enabled
-        ),
+        flexible_resume_builder_available=resume_editor_available,
         resume_template_gallery_available=(
-            resume_editor_available
-            and settings.flexible_resume_builder_enabled
-            and settings.resume_template_gallery_enabled
+            resume_editor_available and settings.resume_template_gallery_enabled
         ),
         resume_style_panel_available=(
             resume_editor_available
-            and settings.flexible_resume_builder_enabled
             and settings.resume_template_gallery_enabled
             and settings.resume_style_panel_enabled
         ),

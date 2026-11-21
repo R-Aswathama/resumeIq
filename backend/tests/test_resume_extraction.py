@@ -141,7 +141,8 @@ def test_source_payload_cleanup_accepts_harmless_model_deviations():
     assert resume.summary is None
     assert [bullet.text for bullet in resume.experience[0].bullets] == ["Built secure services."]
     assert resume.skills[0].skills == ["Python"]
-    assert resume.section_order == [ResumeSection.EXPERIENCE, ResumeSection.SKILLS]
+    assert resume.section_order[:2] == [ResumeSection.EXPERIENCE, ResumeSection.SKILLS]
+    assert len(resume.section_layout) == 6
 
 
 def test_source_payload_cleanup_rejects_non_http_links():

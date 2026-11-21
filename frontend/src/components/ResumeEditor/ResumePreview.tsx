@@ -1,3 +1,11 @@
+import { useState } from 'react'
+import { FileText, LayoutTemplate } from 'lucide-react'
+import type { ResumePresentation, StructuredResume } from '../../types'
+import type { InteractiveCanvasActions } from './CanvasFloatingToolbar'
+import InteractiveResumeCanvas from './InteractiveResumeCanvas'
+
+export type ResumePreviewMode = 'interactive' | 'pdf'
+
 interface ResumePreviewProps {
   url: string | null
   status: 'idle' | 'updating' | 'current' | 'error'
@@ -5,9 +13,28 @@ interface ResumePreviewProps {
   warning: string | null
   error: string | null
   onRetry: () => void
+  document?: StructuredResume | null
+  presentation?: ResumePresentation | null
+  initialMode?: ResumePreviewMode
+  canvasActions?: InteractiveCanvasActions
 }
 
-export default function ResumePreview({ url, status, pageCount, warning, error, onRetry }: ResumePreviewProps) {
+export default function ResumePreview({
+  url,
+  status,
+  pageCount,
+  warning,
+  error,
+  onRetry,
+  document,
+  presentation,
+  initialMode = 'interactive',
+  canvasActions,
+}: ResumePreviewProps) {
+  const hasInteractiveCanvas = Boolean(document)
+  const [selectedMode, setSelectedMode] = useState<ResumePreviewMode>(initialMode)
+  const activeMode: ResumePreviewMode = hasInteractiveCanvas ? selectedMode : 'pdf'
+
   const statusText = status === 'updating'
     ? 'Updating preview...'
     : status === 'current'
@@ -15,22 +42,60 @@ export default function ResumePreview({ url, status, pageCount, warning, error, 
       : status === 'error'
         ? url ? 'Preview out of date' : 'Preview unavailable'
         : url ? 'Preview out of date' : 'Waiting for preview'
-  const showingEarlierPreview = Boolean(url) && status !== 'current'
+  const showingEarlierPreview = activeMode === 'pdf' && Boolean(url) && status !== 'current'
 
   return (
     <section aria-label="Resume preview" className="card flex min-w-0 flex-col overflow-hidden h-full">
-      <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 shrink-0">
-        <div>
-          <h2 className="journey-subheading">Exact PDF preview</h2>
+      <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 sm:px-5 py-3 shrink-0">
+        <div className="min-w-0">
+          <h2 className="journey-subheading">
+            {activeMode === 'interactive' ? 'Live preview' : 'Exact PDF preview'}
+          </h2>
           <p className={`journey-copy ${status === 'error' ? 'text-rose-700 dark:text-rose-400' : ''}`} role="status" aria-label="PDF preview status" aria-live="polite" aria-atomic="true">
             {statusText}
           </p>
         </div>
-        {pageCount && (
-          <span className={`rounded-full border px-3 py-1 text-sm font-semibold ${pageCount === 2 ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}`}>
-            {pageCount} {pageCount === 1 ? 'page' : 'pages'}
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {hasInteractiveCanvas && (
+            <div
+              role="group"
+              aria-label="Preview mode"
+              className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/90 p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={activeMode === 'interactive'}
+                onClick={() => setSelectedMode('interactive')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                  activeMode === 'interactive'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                <LayoutTemplate className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Interactive</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={activeMode === 'pdf'}
+                onClick={() => setSelectedMode('pdf')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                  activeMode === 'pdf'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Exact PDF</span>
+              </button>
+            </div>
+          )}
+          {pageCount && (
+            <span className={`rounded-full border px-3 py-1 text-sm font-semibold ${pageCount === 2 ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}`}>
+              {pageCount} {pageCount === 1 ? 'page' : 'pages'}
+            </span>
+          )}
+        </div>
       </div>
       {showingEarlierPreview && (
         <p className="journey-copy border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-5 py-3 shrink-0" role="note">
@@ -48,7 +113,11 @@ export default function ResumePreview({ url, status, pageCount, warning, error, 
           <button type="button" onClick={onRetry} className="journey-btn-secondary mt-2">Retry preview</button>
         </div>
       )}
-      {url ? (
+      {activeMode === 'interactive' && document ? (
+        <div className="bg-slate-100 dark:bg-slate-950 px-3 pb-5 pt-8 sm:px-5 sm:pt-9 transition-colors flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <InteractiveResumeCanvas document={document} presentation={presentation} actions={canvasActions} />
+        </div>
+      ) : url ? (
         <div className="bg-slate-100 dark:bg-slate-950 p-3 sm:p-4 transition-colors flex-1 min-h-0 flex flex-col">
           <iframe
             title="Resume PDF preview"
@@ -65,13 +134,26 @@ export default function ResumePreview({ url, status, pageCount, warning, error, 
               : 'Preparing your exact PDF preview...'}
         </div>
       )}
-      {url && (
+      {activeMode === 'interactive' ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-xs text-slate-500 dark:text-slate-400 shrink-0">
+          <span>
+            {canvasActions
+              ? 'Click a section to adjust · Drag handle to reorder · Double-click any item to edit'
+              : 'Instant layout preview · Download uses exact LaTeX PDF'}
+          </span>
+          {url && (
+            <a href={url} target="_blank" rel="noreferrer" className="journey-btn-quiet !min-h-0 !py-1 !px-2 text-xs">
+              {status === 'current' ? 'Open preview in a new tab' : 'Open last preview in a new tab'}
+            </a>
+          )}
+        </div>
+      ) : url ? (
         <div className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-center shrink-0">
           <a href={url} target="_blank" rel="noreferrer" className="journey-btn-quiet">
             {status === 'current' ? 'Open preview in a new tab' : 'Open last preview in a new tab'}
           </a>
         </div>
-      )}
+      ) : null}
     </section>
   )
 }

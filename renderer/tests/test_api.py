@@ -4,12 +4,19 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 import pytest
 
-from app.compiler import RenderedPdf, RendererError
+from app.compiler import RenderedPdf, RendererError, clear_pdf_cache
 from app.main import app
 import app.main as renderer_main
 
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _reset_pdf_cache():
+    clear_pdf_cache()
+    yield
+    clear_pdf_cache()
 
 
 def _payload() -> dict:
@@ -47,7 +54,7 @@ def test_health_contains_no_runtime_or_candidate_data():
     assert response.json() == {
         "status": "ok",
         "service": "resumeiq-renderer",
-        "template": "standard-v1",
+        "template": "standard-v2",
     }
 
 
@@ -57,7 +64,7 @@ def test_render_returns_pdf_and_safe_metadata(monkeypatch):
     def fake_render(document, template_version, presentation):
         seen["name"] = document.contact.full_name
         seen["template_version"] = template_version
-        seen["presentation"] = presentation
+        seen["presentation"] = presentation.template_id
         return RenderedPdf(content=b"%PDF-test", page_count=2, duration_ms=12)
 
     monkeypatch.setattr(
@@ -74,7 +81,7 @@ def test_render_returns_pdf_and_safe_metadata(monkeypatch):
     assert seen == {
         "name": "Jane Doe",
         "template_version": "standard-v2",
-        "presentation": None,
+        "presentation": "professional",
     }
     assert response.content == b"%PDF-test"
     assert response.headers["content-type"] == "application/pdf"
@@ -91,9 +98,6 @@ def test_render_returns_pdf_and_safe_metadata(monkeypatch):
         ("professional", "standard-v2", {}),
         ("compact", "compact-v1", {}),
         ("student", "student-v1", {}),
-        ("professional", "professional-style-v1", {"style_revision": "style-v1"}),
-        ("compact", "compact-style-v1", {"style_revision": "style-v1"}),
-        ("student", "student-style-v1", {"style_revision": "style-v1"}),
         ("professional", "professional-style-v2", {"style_revision": "style-v2", "accent_color": "navy"}),
         ("compact", "compact-style-v2", {"style_revision": "style-v2", "contact_icons": False}),
         ("student", "student-style-v2", {"style_revision": "style-v2", "font_family": None}),

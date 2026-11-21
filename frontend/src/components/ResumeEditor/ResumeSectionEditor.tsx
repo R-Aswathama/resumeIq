@@ -20,8 +20,101 @@ import SuggestionQualityNotice from '../SuggestionQualityNotice'
 
 export interface HighlightTarget {
   section: string
+  entryId?: string
   bulletId?: string
   snippet?: string
+  focusField?: boolean
+  tone?: 'applied' | 'edit'
+  nonce?: number
+}
+
+function escapeAttrValue(value: string): string {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+    return CSS.escape(value)
+  }
+  return value.replace(/["\\]/g, '\\$&')
+}
+
+export function useEditorHighlightTarget(
+  highlightTarget: HighlightTarget | null | undefined,
+  activeSection: string,
+  onClearHighlight?: () => void,
+) {
+  useEffect(() => {
+    if (!highlightTarget) return
+    if (highlightTarget.section && highlightTarget.section !== activeSection) return
+    const win = typeof globalThis !== 'undefined' ? globalThis.window : undefined
+    if (!win) return
+
+    const isEditTone = highlightTarget.tone === 'edit'
+    const classes = isEditTone
+      ? [
+          'ring-2',
+          'ring-brand-500',
+          'shadow-md',
+          'shadow-brand-500/15',
+          'bg-brand-50/50',
+          'dark:bg-sky-950/35',
+        ]
+      : [
+          'ring-2',
+          'ring-emerald-500',
+          'shadow-md',
+          'shadow-emerald-500/20',
+          'bg-emerald-50/60',
+          'dark:bg-emerald-950/40',
+        ]
+
+    let fadeTimer: number | undefined
+    let highlightedEl: HTMLElement | null = null
+
+    const run = () => {
+      const doc = win.document
+      if (!doc?.querySelector) return
+      let targetEl: HTMLElement | null = null
+      if (highlightTarget.bulletId) {
+        targetEl = doc.querySelector(`[data-bullet-id="${escapeAttrValue(highlightTarget.bulletId)}"]`)
+      }
+      if (!targetEl && highlightTarget.entryId) {
+        targetEl = doc.querySelector(`[data-entry-id="${escapeAttrValue(highlightTarget.entryId)}"]`)
+      }
+      if (!targetEl && highlightTarget.section) {
+        targetEl = doc.querySelector(`[data-section="${escapeAttrValue(highlightTarget.section)}"]`)
+      }
+
+      if (targetEl) {
+        highlightedEl = targetEl
+        const reducedMotion = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+        targetEl.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
+        targetEl.classList.add(...classes)
+
+        if (highlightTarget.focusField) {
+          const focusable = targetEl.matches('input, textarea')
+            ? targetEl
+            : targetEl.querySelector<HTMLElement>('textarea, input:not([type="hidden"])')
+          focusable?.focus?.({ preventScroll: true })
+        }
+
+        fadeTimer = win.setTimeout(() => {
+          targetEl?.classList.remove(...classes)
+          onClearHighlight?.()
+        }, isEditTone ? 2200 : 3000)
+      }
+    }
+
+    let timer: number | undefined
+    if (isEditTone) {
+      run()
+    } else {
+      timer = win.setTimeout(run, 150)
+    }
+
+    return () => {
+      if (timer !== undefined) win.clearTimeout(timer)
+      if (fadeTimer !== undefined) win.clearTimeout(fadeTimer)
+      highlightedEl?.classList.remove(...classes)
+    }
+  }, [highlightTarget, activeSection, onClearHighlight])
 }
 
 interface ResumeSectionEditorProps {
@@ -159,53 +252,7 @@ export default function ResumeSectionEditor({
 }: ResumeSectionEditorProps) {
   const [appliedKeys, setAppliedKeys] = useState<Set<string>>(() => new Set())
 
-  useEffect(() => {
-    if (!highlightTarget) return
-    const win = typeof globalThis !== 'undefined' ? globalThis.window : undefined
-    if (!win) return
-
-    let fadeTimer: number | undefined
-    const timer = win.setTimeout(() => {
-      const doc = win.document
-      if (!doc?.querySelector) return
-      let targetEl: HTMLElement | null = null
-      if (highlightTarget.bulletId) {
-        targetEl = doc.querySelector(`[data-bullet-id="${highlightTarget.bulletId}"]`)
-      }
-      if (!targetEl && highlightTarget.section) {
-        targetEl = doc.querySelector(`[data-section="${highlightTarget.section}"]`)
-      }
-
-      if (targetEl) {
-        targetEl.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
-        targetEl.classList.add(
-          'ring-2',
-          'ring-emerald-500',
-          'shadow-md',
-          'shadow-emerald-500/20',
-          'bg-emerald-50/60',
-          'dark:bg-emerald-950/40',
-        )
-
-        fadeTimer = win.setTimeout(() => {
-          targetEl?.classList.remove(
-            'ring-2',
-            'ring-emerald-500',
-            'shadow-md',
-            'shadow-emerald-500/20',
-            'bg-emerald-50/60',
-            'dark:bg-emerald-950/40',
-          )
-          onClearHighlight?.()
-        }, 3000)
-      }
-    }, 150)
-
-    return () => {
-      win.clearTimeout(timer)
-      if (fadeTimer) win.clearTimeout(fadeTimer)
-    }
-  }, [highlightTarget, activeTab, onClearHighlight])
+  useEditorHighlightTarget(highlightTarget, activeTab, onClearHighlight)
 
   const sectionGuidance = getResumeSectionGuidance(guidance, document, activeTab, review)
   const suggestionPanel = sectionGuidance.count > 0 ? (
@@ -235,7 +282,7 @@ export default function ResumeSectionEditor({
       onChange(next)
     }
     return (
-      <div className="grid gap-5">
+      <div className="grid gap-5" data-section="contact">
         <h2 className="journey-heading">Contact</h2>
         {suggestionPanel}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -292,6 +339,7 @@ export default function ResumeSectionEditor({
           <span className="journey-label">Professional summary</span>
           <textarea
             data-section="summary"
+            data-entry-id="summary-body"
             className="journey-input min-h-44 resize-y transition-colors duration-150 ease-out rounded-lg"
             value={text(document.summary)}
             onChange={(event) => {
@@ -321,7 +369,7 @@ export default function ResumeSectionEditor({
           onChange(next)
         }}>
           {(document.experience ?? []).map((entry, index) => (
-          <Entry key={entry.id} title={entry.organization || entry.title || `Experience ${index + 1}`} onRemove={() => {
+          <Entry key={entry.id} entryId={entry.id} title={entry.organization || entry.title || `Experience ${index + 1}`} onRemove={() => {
             const next = copy(document); next.experience.splice(index, 1); onChange(next)
           }} flexible={flexible} index={index} count={(document.experience ?? []).length} onMove={(offset) => {
             const next = copy(document); next.experience = moveItem(next.experience, index, offset); onChange(next)
@@ -386,7 +434,7 @@ export default function ResumeSectionEditor({
         onChange(next)
       }}>
         {(document.education ?? []).map((entry, index) => (
-          <Entry key={entry.id} title={entry.institution || `Education ${index + 1}`} onRemove={() => {
+          <Entry key={entry.id} entryId={entry.id} title={entry.institution || `Education ${index + 1}`} onRemove={() => {
             const next = copy(document); next.education.splice(index, 1); onChange(next)
           }} flexible={flexible} index={index} count={(document.education ?? []).length} onMove={(offset) => {
             const next = copy(document); next.education = moveItem(next.education, index, offset); onChange(next)
@@ -455,7 +503,7 @@ export default function ResumeSectionEditor({
         onChange(next)
       }}>
         {(document.projects ?? []).map((entry, index) => (
-          <Entry key={entry.id} title={entry.name || `Project ${index + 1}`} onRemove={() => {
+          <Entry key={entry.id} entryId={entry.id} title={entry.name || `Project ${index + 1}`} onRemove={() => {
             const next = copy(document); next.projects.splice(index, 1); onChange(next)
           }} flexible={flexible} index={index} count={(document.projects ?? []).length} onMove={(offset) => {
             const next = copy(document); next.projects = moveItem(next.projects, index, offset); onChange(next)
@@ -541,7 +589,7 @@ export default function ResumeSectionEditor({
         onChange(next)
       }}>
         {(document.achievements ?? []).map((entry, index) => (
-          <div key={entry.id} data-bullet-id={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[minmax(0,1fr)_16rem_auto] transition-colors duration-150 ease-out rounded-lg p-1">
+          <div key={entry.id} data-entry-id={entry.id} data-bullet-id={entry.id} className="grid gap-2 border-b border-slate-200 pb-4 sm:grid-cols-[minmax(0,1fr)_16rem_auto] transition-colors duration-150 ease-out rounded-lg p-1">
             <textarea aria-label={`Achievement ${index + 1}`} className="journey-input min-h-20 resize-y" value={entry.text} placeholder="Won first place at the 2026 campus hackathon" onChange={(event) => {
               const next = copy(document); next.achievements[index].text = event.target.value; onChange(next)
             }} />
@@ -578,7 +626,7 @@ export default function ResumeSectionEditor({
         onChange(next)
       }}>
       {(document.skills ?? []).map((group, index) => (
-        <div key={group.id} data-bullet-id={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] transition-colors duration-150 ease-out rounded-lg p-1">
+        <div key={group.id} data-entry-id={group.id} data-bullet-id={group.id} className="grid gap-3 border-b border-slate-200 pb-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] transition-colors duration-150 ease-out rounded-lg p-1">
           <input aria-label="Skill category" className={fieldClass} value={group.label} placeholder="Languages" onChange={(event) => {
             const next = copy(document); next.skills[index].label = event.target.value; onChange(next)
           }} />
@@ -881,8 +929,8 @@ function Entries({ title, addLabel, onAdd, children }: { title: string; addLabel
   return <div className="grid min-w-0 gap-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="journey-heading">{title}</h2><button type="button" onClick={onAdd} className="journey-btn-quiet no-underline"><Plus className="h-4 w-4" aria-hidden="true" /> {addLabel}</button></div>{children}</div>
 }
 
-function Entry({ title, onRemove, flexible = false, index = 0, count = 1, onMove, onDuplicate, children }: { title: string; onRemove: () => void; flexible?: boolean; index?: number; count?: number; onMove?: (offset: -1 | 1) => void; onDuplicate?: () => void; children: React.ReactNode }) {
-  return <section className="grid min-w-0 gap-4 rounded-xl border border-border-theme bg-surface-subtle p-4"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="journey-subheading min-w-0">{title}</h3><div className="flex flex-wrap gap-1">{flexible && onMove && <><IconButton label={`Move ${title} earlier`} disabled={index === 0} onClick={() => onMove(-1)}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move ${title} later`} disabled={index === count - 1} onClick={() => onMove(1)}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton></>}{flexible && onDuplicate && <IconButton label={`Duplicate ${title}`} onClick={onDuplicate}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton>}<RemoveButton onClick={onRemove} compact={flexible} label={`Remove ${title}`} /></div></div>{children}</section>
+function Entry({ entryId, title, onRemove, flexible = false, index = 0, count = 1, onMove, onDuplicate, children }: { entryId?: string; title: string; onRemove: () => void; flexible?: boolean; index?: number; count?: number; onMove?: (offset: -1 | 1) => void; onDuplicate?: () => void; children: React.ReactNode }) {
+  return <section data-entry-id={entryId} className="grid min-w-0 gap-4 rounded-xl border border-border-theme bg-surface-subtle p-4 transition-shadow duration-200"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="journey-subheading min-w-0">{title}</h3><div className="flex flex-wrap gap-1">{flexible && onMove && <><IconButton label={`Move ${title} earlier`} disabled={index === 0} onClick={() => onMove(-1)}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton><IconButton label={`Move ${title} later`} disabled={index === count - 1} onClick={() => onMove(1)}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton></>}{flexible && onDuplicate && <IconButton label={`Duplicate ${title}`} onClick={onDuplicate}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton>}<RemoveButton onClick={onRemove} compact={flexible} label={`Remove ${title}`} /></div></div>{children}</section>
 }
 
 function BulletEditor({ label: bulletLabel, bullets, flexible = false, onChange }: { label: string; bullets: StructuredResumeBullet[]; flexible?: boolean; onChange: (bullets: StructuredResumeBullet[]) => void }) {

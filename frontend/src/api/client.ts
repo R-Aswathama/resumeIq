@@ -396,20 +396,6 @@ export async function getManualResume(resumeId: string): Promise<ResumeEditorDoc
   }
 }
 
-export async function upgradeResumeToFlexible(
-  resumeId: string,
-  baseVersion: number,
-): Promise<ResumeEditorDocument> {
-  try {
-    const { data } = await api.post<ResumeEditorDocument>(`/resumes/${resumeId}/flexible`, {
-      base_version: baseVersion,
-    })
-    return data
-  } catch (err) {
-    throw new Error(extractError(err, 'Could not enable flexible editing.'))
-  }
-}
-
 export async function getManualResumeJobGuidance(
   resumeId: string,
   document: StructuredResume,

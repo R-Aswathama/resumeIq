@@ -112,7 +112,9 @@ def _create_owner_data(
                     analysis_id=report.id,
                     user_id=user.id,
                     source_data=_source_resume(),
-                    template_version="standard-v1",
+                    template_version="standard-v2",
+                    template_id="professional",
+                    style_options={},
                     proposals=[
                         {
                             "id": "proposal-1",
@@ -273,7 +275,7 @@ def test_on_demand_resume_extraction_from_saved_resume_text(monkeypatch, client,
             call_count += 1
             assert payload.resume_text == raw_text
             return {
-                "schema_version": "1",
+                "schema_version": "2",
                 "contact": {
                     "full_name": "Lazy Candidate",
                     "email": "lazy@example.test",
@@ -377,7 +379,7 @@ def test_owner_can_create_standalone_resume_with_prefilled_document(client, sess
     client.cookies.set(settings.auth_session_cookie_name, owner_token)
     headers = _csrf_headers(csrf_token)
     prefilled_doc = {
-        "schema_version": "1",
+        "schema_version": "2",
         "contact": {
             "full_name": "Synthesized Candidate",
             "email": "synth@example.test",
@@ -469,11 +471,12 @@ def test_owner_can_create_save_and_render_standalone_resume_without_report(
     async def fake_render(document, request_id, *, template_version, presentation=None):
         assert document.contact.full_name == "Manual Candidate"
         assert template_version == "standard-v2"
-        assert presentation is None
+        assert presentation is not None and presentation.template_id == "professional"
         return RenderedResumePdf(
             content=b"%PDF-manual",
             page_count=1,
             template_version="standard-v2",
+            presentation=presentation,
             warning=None,
         )
 
@@ -511,7 +514,7 @@ def test_owner_can_import_existing_resume(monkeypatch, client, session_factory):
             assert payload.role is None
             assert payload.include_resume_editor is False
             return {
-                "schema_version": "1",
+                "schema_version": "2",
                 "contact": {
                     "full_name": "Imported Candidate",
                     "email": "imported@example.test",
@@ -861,7 +864,7 @@ def test_legacy_owner_can_upload_source_once(monkeypatch, client, session_factor
             assert "Alex Candidate" in payload.resume_text
             assert payload.include_resume_editor is False
             return {
-                "schema_version": "1",
+                "schema_version": "2",
                 "contact": {
                     "full_name": "Alex Candidate",
                     "email": None,
@@ -949,22 +952,15 @@ def test_explicit_save_requires_csrf_and_increments_version(client, session_fact
     ]
 
 
-def test_flexible_resume_requires_and_persists_supported_presentation(
-    monkeypatch,
+def test_flexible_resume_persists_supported_presentation(
     client,
     session_factory,
 ):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     report_id, owner_token, csrf_token = _create_owner_data(session_factory, "flexible-save-owner")
     client.cookies.set(settings.auth_session_cookie_name, owner_token)
     headers = _csrf_headers(csrf_token)
     document = _flexible_document()
 
-    rejected = client.put(
-        f"/api/reports/{report_id}/resume",
-        json={"document": document, "decisions": [], "base_version": 1},
-        headers=headers,
-    )
     saved = client.put(
         f"/api/reports/{report_id}/resume",
         json={
@@ -976,12 +972,10 @@ def test_flexible_resume_requires_and_persists_supported_presentation(
         headers=headers,
     )
 
-    assert rejected.status_code == 422
-    assert rejected.json()["detail"]["code"] == "unsupported_resume_presentation"
     assert saved.status_code == 200, saved.text
     assert saved.json()["template_version"] == "standard-v2"
     assert saved.json()["presentation"]["template_id"] == "professional"
-    assert saved.json()["presentation"]["style_options"]["density"] == "balanced"
+    assert saved.json()["presentation"]["style_options"] == {}
     assert "style_revision" not in saved.json()["presentation"]["style_options"]
     assert saved.json()["document"]["schema_version"] == "2"
 
@@ -996,40 +990,10 @@ def test_flexible_resume_requires_and_persists_supported_presentation(
     with session_factory() as db:
         stored = db.query(ResumeDocument).filter(ResumeDocument.analysis_id == report_id).one()
         assert stored.template_id == "professional"
-        assert stored.style_options["font_family"] == "lato"
+        assert stored.style_options == {}
         assert "style_revision" not in stored.style_options
         assert stored.template_version == "standard-v2"
         assert stored.version == 3
-
-
-def test_flexible_resume_contract_is_hidden_while_rollout_flag_is_off(client, session_factory):
-    report_id, owner_token, csrf_token = _create_owner_data(session_factory, "flexible-disabled-owner")
-    client.cookies.set(settings.auth_session_cookie_name, owner_token)
-    headers = _csrf_headers(csrf_token)
-    payload = {
-        "document": _flexible_document(),
-        "presentation": {"template_id": "professional"},
-        "decisions": [],
-    }
-
-    save = client.put(
-        f"/api/reports/{report_id}/resume",
-        json={**payload, "base_version": 1},
-        headers=headers,
-    )
-    preview = client.post(
-        f"/api/reports/{report_id}/resume/preview",
-        json=payload,
-        headers=headers,
-    )
-
-    assert save.status_code == 404
-    assert preview.status_code == 404
-    with session_factory() as db:
-        stored = db.query(ResumeDocument).filter(ResumeDocument.analysis_id == report_id).one()
-        assert stored.saved_data is None
-        assert stored.template_id is None
-        assert stored.version == 1
 
 
 @pytest.mark.parametrize(
@@ -1051,13 +1015,11 @@ def test_flexible_resume_contract_is_hidden_while_rollout_flag_is_off(client, se
     ],
 )
 def test_flexible_save_rejects_incomplete_section_management_payloads(
-    monkeypatch,
     client,
     session_factory,
     mutation,
     message,
 ):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     report_id, owner_token, csrf_token = _create_owner_data(session_factory, "flexible-invalid-save")
     client.cookies.set(settings.auth_session_cookie_name, owner_token)
     document = _flexible_document()
@@ -1079,11 +1041,9 @@ def test_flexible_save_rejects_incomplete_section_management_payloads(
 
 
 def test_flexible_save_allows_empty_section_title(
-    monkeypatch,
     client,
     session_factory,
 ):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     report_id, owner_token, csrf_token = _create_owner_data(session_factory, "flexible-empty-title")
     client.cookies.set(settings.auth_session_cookie_name, owner_token)
     doc = _flexible_document()
@@ -1103,73 +1063,11 @@ def test_flexible_save_allows_empty_section_title(
     assert saved["title"] == ""
 
 
-
-def test_existing_flexible_resume_remains_saveable_when_rollout_flag_is_off(
-    monkeypatch,
-    client,
-    session_factory,
-):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
-    report_id, owner_token, csrf_token = _create_owner_data(session_factory, "flexible-rollback-owner")
-    client.cookies.set(settings.auth_session_cookie_name, owner_token)
-    headers = _csrf_headers(csrf_token)
-    upgraded = client.put(
-        f"/api/reports/{report_id}/resume",
-        json={
-            "document": _flexible_document(),
-            "presentation": {"template_id": "professional"},
-            "decisions": [],
-            "base_version": 1,
-        },
-        headers=headers,
-    )
-    assert upgraded.status_code == 200, upgraded.text
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", False)
-
-    saved = client.put(
-        f"/api/reports/{report_id}/resume",
-        json={
-            "document": upgraded.json()["document"],
-            "presentation": upgraded.json()["presentation"],
-            "decisions": [],
-            "base_version": 2,
-        },
-        headers=headers,
-    )
-
-    assert saved.status_code == 200, saved.text
-    assert saved.json()["version"] == 3
-
-    async def fake_render(document, request_id, *, template_version, presentation=None):
-        assert document.schema_version == "2"
-        assert template_version == "standard-v2"
-        assert presentation.template_id == "professional"
-        return RenderedResumePdf(
-            content=b"%PDF-flexible-rollback",
-            page_count=1,
-            template_version="standard-v2",
-            presentation=presentation,
-        )
-
-    monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
-    preview = client.post(
-        f"/api/reports/{report_id}/resume/preview",
-        json={
-            "document": saved.json()["document"],
-            "presentation": saved.json()["presentation"],
-            "decisions": [],
-        },
-        headers=headers,
-    )
-    assert preview.status_code == 200, preview.text
-
-
 def test_existing_template_family_remains_usable_when_gallery_flag_is_off(
     monkeypatch,
     client,
     session_factory,
 ):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
     report_id, owner_token, csrf_token = _create_owner_data(
         session_factory,
@@ -1247,145 +1145,23 @@ def test_existing_template_family_remains_usable_when_gallery_flag_is_off(
     assert preview.headers["x-resume-template-id"] == "compact"
 
 
-def test_owner_can_upgrade_legacy_resume_to_flexible_without_changing_source(
-    monkeypatch,
-    client,
-    session_factory,
-):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
-    report_id, owner_token, csrf_token = _create_owner_data(session_factory, "upgrade-owner")
-    client.cookies.set(settings.auth_session_cookie_name, owner_token)
-    with session_factory() as db:
-        stored = db.query(ResumeDocument).filter(ResumeDocument.analysis_id == report_id).one()
-        source_before = stored.source_data
-        resume_id = stored.id
-
-    response = client.post(
-        f"/api/resumes/{resume_id}/flexible",
-        json={"base_version": 1},
-        headers=_csrf_headers(csrf_token),
-    )
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["report_id"] == report_id
-    assert body["version"] == 2
-    assert body["document"]["schema_version"] == "2"
-    assert [item["section_id"] for item in body["document"]["section_layout"]] == [
-        "summary",
-        "education",
-        "experience",
-        "projects",
-        "achievements",
-        "skills",
-    ]
-    assert body["document"]["experience"][0]["id"] == source_before["experience"][0]["id"]
-    assert body["document"]["experience"][0]["organization"] == "Example Corp"
-    assert body["document"]["experience"][0]["title"] == "Software Engineer"
-    assert body["document"]["experience"][0]["bullets"] == source_before["experience"][0]["bullets"]
-    assert body["presentation"]["template_id"] == "professional"
-    assert body["template_version"] == "standard-v2"
-    reloaded = client.get(f"/api/reports/{report_id}/resume")
-    assert reloaded.status_code == 200
-    assert reloaded.json()["report_id"] == report_id
-    assert reloaded.json()["document"] == body["document"]
-    assert reloaded.json()["presentation"] == body["presentation"]
-    with session_factory() as db:
-        stored = db.query(ResumeDocument).filter(ResumeDocument.id == resume_id).one()
-        assert stored.source_data == source_before
-        assert stored.saved_data["schema_version"] == "2"
-        assert stored.template_id == "professional"
-
-
-def test_new_manual_resume_starts_flexible_only_when_feature_is_enabled(
-    monkeypatch,
+def test_new_manual_resume_always_starts_as_v2_with_default_presentation(
     client,
     session_factory,
 ):
     _, owner_token, csrf_token = _create_owner_data(session_factory, "flexible-create-owner")
     client.cookies.set(settings.auth_session_cookie_name, owner_token)
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
 
-    flexible = client.post(
+    created = client.post(
         "/api/resumes",
         json={"full_name": "Flexible Candidate"},
         headers=_csrf_headers(csrf_token),
     )
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", False)
-    legacy = client.post(
-        "/api/resumes",
-        json={"full_name": "Legacy Candidate"},
-        headers=_csrf_headers(csrf_token),
-    )
 
-    assert flexible.status_code == 201, flexible.text
-    assert flexible.json()["document"]["schema_version"] == "2"
-    assert flexible.json()["presentation"]["template_id"] == "professional"
-    assert legacy.status_code == 201, legacy.text
-    assert legacy.json()["document"]["schema_version"] == "1"
-    assert legacy.json()["presentation"] is None
-
-
-def test_flexible_upgrade_preserves_existing_order_and_rejects_stale_or_foreign_requests(
-    monkeypatch,
-    client,
-    session_factory,
-):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
-    report_id, owner_token, owner_csrf = _create_owner_data(session_factory, "upgrade-order-owner")
-    _, foreign_token, foreign_csrf = _create_owner_data(session_factory, "upgrade-order-foreign")
-    with session_factory() as db:
-        stored = db.query(ResumeDocument).filter(ResumeDocument.analysis_id == report_id).one()
-        source = dict(stored.source_data)
-        source["section_order"] = ["experience", "summary"]
-        stored.source_data = source
-        resume_id = stored.id
-        db.commit()
-
-    client.cookies.set(settings.auth_session_cookie_name, foreign_token)
-    foreign = client.post(
-        f"/api/resumes/{resume_id}/flexible",
-        json={"base_version": 1},
-        headers=_csrf_headers(foreign_csrf),
-    )
-    client.cookies.set(settings.auth_session_cookie_name, owner_token)
-    stale = client.post(
-        f"/api/resumes/{resume_id}/flexible",
-        json={"base_version": 2},
-        headers=_csrf_headers(owner_csrf),
-    )
-    upgraded = client.post(
-        f"/api/resumes/{resume_id}/flexible",
-        json={"base_version": 1},
-        headers=_csrf_headers(owner_csrf),
-    )
-
-    assert foreign.status_code == 404
-    assert stale.status_code == 409
-    assert upgraded.status_code == 200, upgraded.text
-    assert [item["section_id"] for item in upgraded.json()["document"]["section_layout"]] == [
-        "experience",
-        "summary",
-        "education",
-        "projects",
-        "achievements",
-        "skills",
-    ]
-
-
-def test_flexible_upgrade_is_hidden_when_feature_flag_is_off(client, session_factory):
-    report_id, owner_token, csrf_token = _create_owner_data(session_factory, "upgrade-disabled")
-    client.cookies.set(settings.auth_session_cookie_name, owner_token)
-    with session_factory() as db:
-        resume_id = db.query(ResumeDocument).filter(ResumeDocument.analysis_id == report_id).one().id
-
-    response = client.post(
-        f"/api/resumes/{resume_id}/flexible",
-        json={"base_version": 1},
-        headers=_csrf_headers(csrf_token),
-    )
-
-    assert response.status_code == 404
+    assert created.status_code == 201, created.text
+    assert created.json()["document"]["schema_version"] == "2"
+    assert created.json()["presentation"]["template_id"] == "professional"
+    assert created.json()["template_version"] == "standard-v2"
 
 
 def test_flexible_resume_analysis_text_excludes_layout_metadata():
@@ -1412,7 +1188,6 @@ def test_flexible_preview_resolves_template_families_and_rejects_unavailable_sty
     client,
     session_factory,
 ):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
     report_id, owner_token, csrf_token = _create_owner_data(session_factory, "flexible-render-owner")
     client.cookies.set(settings.auth_session_cookie_name, owner_token)
@@ -1471,17 +1246,14 @@ def test_flexible_preview_resolves_template_families_and_rejects_unavailable_sty
         ("2", "student-v1", "student"),
     ]
     assert rejected.status_code == 422
-    assert rejected.json()["detail"]["code"] == "unsupported_resume_presentation"
 
 
-@pytest.mark.parametrize("revision", ["style-v1", "style-v2"])
 def test_flexible_preview_resolves_explicit_bounded_styles(
     monkeypatch,
     client,
     session_factory,
-    revision,
 ):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+    revision = "style-v2"
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
     monkeypatch.setattr(settings, "resume_style_panel_enabled", True)
     report_id, owner_token, csrf_token = _create_owner_data(
@@ -1538,14 +1310,11 @@ def test_flexible_preview_resolves_explicit_bounded_styles(
     assert all(item[2].style_revision == revision for item in seen)
 
 
-@pytest.mark.parametrize("revision", ["style-v1", "style-v2"])
 def test_style_panel_api_requires_template_gallery_dependency(
     monkeypatch,
     client,
     session_factory,
-    revision,
 ):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", False)
     monkeypatch.setattr(settings, "resume_style_panel_enabled", True)
     report_id, owner_token, csrf_token = _create_owner_data(
@@ -1560,7 +1329,7 @@ def test_style_panel_api_requires_template_gallery_dependency(
             "document": _flexible_document(),
             "presentation": {
                 "template_id": "professional",
-                "style_options": {"style_revision": revision},
+                "style_options": {"style_revision": "style-v2"},
             },
             "decisions": [],
         },
@@ -1570,14 +1339,12 @@ def test_style_panel_api_requires_template_gallery_dependency(
     assert response.status_code == 404
 
 
-@pytest.mark.parametrize("revision", ["style-v1", "style-v2"])
 def test_existing_styled_resume_remains_usable_when_style_flag_is_off(
     monkeypatch,
     client,
     session_factory,
-    revision,
 ):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+    revision = "style-v2"
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
     monkeypatch.setattr(settings, "resume_style_panel_enabled", True)
     report_id, owner_token, csrf_token = _create_owner_data(
@@ -1679,7 +1446,6 @@ def test_existing_styled_resume_remains_usable_when_style_flag_is_off(
 def test_sparse_overrides_persist_and_render_without_implicit_styles(
     monkeypatch, client, session_factory, template,
 ):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
     monkeypatch.setattr(settings, "resume_style_panel_enabled", True)
     report_id, owner_token, csrf_token = _create_owner_data(session_factory, "sparse-style-owner")
@@ -1736,15 +1502,13 @@ def test_sparse_overrides_persist_and_render_without_implicit_styles(
     assert changed.status_code == 404
 
 
-@pytest.mark.parametrize("revision", ["style-v1", "style-v2"])
 def test_saving_custom_style_emits_bounded_presentation_event(
     monkeypatch,
     client,
     session_factory,
     caplog,
-    revision,
 ):
-    monkeypatch.setattr(settings, "flexible_resume_builder_enabled", True)
+    revision = "style-v2"
     monkeypatch.setattr(settings, "resume_template_gallery_enabled", True)
     monkeypatch.setattr(settings, "resume_style_panel_enabled", True)
     analytics_logger = logging.getLogger("resumeiq.analytics")
@@ -1846,13 +1610,14 @@ def test_preview_and_download_render_unsaved_document_without_saving(monkeypatch
 
     async def fake_render(document, request_id, *, template_version, presentation=None):
         assert document.summary == "Software engineer focused on secure cloud services."
-        assert template_version == "standard-v1"
-        assert presentation is None
+        assert template_version == "standard-v2"
+        assert presentation is not None and presentation.template_id == "professional"
         assert request_id
         return RenderedResumePdf(
             content=b"%PDF-test",
             page_count=2,
-            template_version="standard-v1",
+            template_version="standard-v2",
+            presentation=presentation,
             warning="two_pages",
         )
 
@@ -1879,7 +1644,7 @@ def test_preview_and_download_render_unsaved_document_without_saving(monkeypatch
     assert preview.headers["content-disposition"] == "inline"
     assert preview.headers["x-resume-page-count"] == "2"
     assert preview.headers["x-resume-warning"] == "two_pages"
-    assert preview.headers["x-resume-template-version"] == "standard-v1"
+    assert preview.headers["x-resume-template-version"] == "standard-v2"
     assert download.status_code == 200
     assert "Resume%20Owner.pdf" in download.headers["content-disposition"]
     with session_factory() as db:
@@ -1895,7 +1660,7 @@ def test_render_rejects_unsupported_stored_template(client, session_factory):
     )
     with session_factory() as db:
         stored = db.query(ResumeDocument).filter(ResumeDocument.analysis_id == report_id).one()
-        stored.template_version = "unknown-template"
+        stored.template_id = "unknown-template"
         db.commit()
     client.cookies.set(settings.auth_session_cookie_name, owner_token)
 
@@ -1907,8 +1672,8 @@ def test_render_rejects_unsupported_stored_template(client, session_factory):
 
     assert response.status_code == 422
     assert response.json()["detail"] == {
-        "code": "invalid_resume_document",
-        "message": "This resume uses an unsupported template version.",
+        "code": "unsupported_resume_presentation",
+        "message": "This resume has invalid presentation metadata.",
     }
 
 
@@ -1941,12 +1706,13 @@ def test_resume_render_is_rate_limited_per_authenticated_user(monkeypatch, clien
     monkeypatch.setattr(ratelimit, "_resume_render_limiter", SlidingWindowRateLimiter(1, 60))
 
     async def fake_render(_document, _request_id, *, template_version, presentation=None):
-        assert template_version == "standard-v1"
-        assert presentation is None
+        assert template_version == "standard-v2"
+        assert presentation is not None and presentation.template_id == "professional"
         return RenderedResumePdf(
             content=b"%PDF-test",
             page_count=1,
-            template_version="standard-v1",
+            template_version="standard-v2",
+            presentation=presentation,
         )
 
     monkeypatch.setattr(routes_resume, "render_resume_pdf", fake_render)
@@ -1969,7 +1735,8 @@ def test_preview_supports_etag_and_304_not_modified(monkeypatch, client, session
         return RenderedResumePdf(
             content=b"%PDF-etag-test",
             page_count=1,
-            template_version="standard-v1",
+            template_version="standard-v2",
+            presentation=presentation,
             etag="etag1234567890abcdef",
         )
 
