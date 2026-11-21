@@ -29,6 +29,10 @@ const mocks = vi.hoisted(() => ({
   reviewManualResume: vi.fn().mockResolvedValue({ overall_score: 85, summary: 'Solid resume', strengths: [], areas_for_improvement: [] }),
   getCareerVault: vi.fn().mockResolvedValue({ raw_content: '# Career Notes\n\nSome accomplishments', updated_at: '2026-01-01' }),
   updateCareerVault: vi.fn().mockResolvedValue({ raw_content: '# Career Notes\n\nSome accomplishments', updated_at: '2026-01-01' }),
+  upgradeResumeWithVault: vi.fn(),
+  rewriteBulletInline: vi.fn(),
+  draftSummaryInline: vi.fn(),
+  trimLongBullets: vi.fn(),
 }))
 
 const auth = vi.hoisted(() => ({
@@ -537,17 +541,21 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByRole('heading', { name: 'Your cover letter' })).toBeInTheDocument()
   })
 
-  it('opens modals through the streamlined AI Tools menu', async () => {
+  it('opens modals through the direct AI toolbar and compact AI Tools menu', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
 
     const tools = await screen.findByRole('group', { name: 'Resume tools' })
+    expect(within(tools).getByRole('button', { name: 'Tailor to job' })).toBeInTheDocument()
+    expect(within(tools).getByRole('button', { name: 'Review & upgrade' })).toBeInTheDocument()
+    expect(within(tools).getByRole('button', { name: 'Cover letter' })).toBeInTheDocument()
+
     const aiToolsBtn = within(tools).getByRole('button', { name: /AI Tools/i })
     fireEvent.click(aiToolsBtn)
 
-    const reviewItem = screen.getByRole('menuitem', { name: /Review my resume/i })
+    const reviewItem = screen.getByRole('menuitem', { name: /Review & upgrade/i })
     fireEvent.click(reviewItem)
-    expect(await screen.findByRole('heading', { name: 'Review my resume' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Review & upgrade' })).toBeInTheDocument()
   })
 
   it('saves drafts and allows PDF download without confirmation', async () => {
@@ -562,7 +570,8 @@ describe('ResumeEditorPage', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Tailor to a job' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Career Vault' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /AI Tools/i })).toBeInTheDocument()
     const save = screen.getByRole('button', { name: 'Save to account' })
     const download = screen.getByRole('button', { name: 'Download PDF' })
     expect(save).toBeDisabled()
@@ -919,10 +928,12 @@ describe('ResumeEditorPage', () => {
     const tools = screen.getByRole('group', { name: 'Resume tools' })
     expect(within(primary).getByRole('button', { name: 'Save to account' })).toBeInTheDocument()
     expect(within(primary).getByRole('button', { name: 'Download PDF' })).toBeInTheDocument()
+    expect(within(tools).getByRole('button', { name: 'Career Vault' })).toBeInTheDocument()
+    expect(within(tools).getByRole('button', { name: 'Review & upgrade' })).toBeInTheDocument()
     expect(within(tools).getByRole('button', { name: /AI Tools/i })).toBeInTheDocument()
     fireEvent.click(within(tools).getByRole('button', { name: /AI Tools/i }))
-    expect(screen.getByRole('menuitem', { name: /Review my resume/i })).toBeInTheDocument()
-    expect(within(tools).getByRole('button', { name: 'Tailor to a job' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /Review & upgrade/i })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /Tailor to a job/i })).toBeInTheDocument()
   })
 
   it('moves keyboard focus to the PDF pane when reviewing the finished sections', async () => {
@@ -2046,8 +2057,9 @@ describe('ResumeEditorPage', () => {
     })
     renderPage('/resume/resume-1')
 
-    expect(await screen.findByRole('button', { name: 'Tailor to a job' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Tailor to a job' }))
+    const tools = await screen.findByRole('group', { name: 'Resume tools' })
+    fireEvent.click(within(tools).getByRole('button', { name: /AI Tools/i }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Tailor to a job/i }))
     fireEvent.change(screen.getByLabelText('Job description'), {
       target: { value: 'https://careers.example.com/backend-engineer' },
     })
@@ -2439,5 +2451,185 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     await waitFor(() => {
       expect(screen.getByText(/Tailored with 4 accomplishments/)).toBeInTheDocument()
     })
+  })
+
+  it('supports inline Career Vault drawer insert with Undo, per-bullet AI rewrite, and Summary drafter', async () => {
+    const docWithExp: StructuredResume = {
+      ...document(),
+      experience: [
+        {
+          id: 'exp-1',
+          organization: 'Acme Cloud',
+          title: 'Backend Engineer',
+          bullets: [{ id: 'exp-b-1', text: 'Worked on database query performance.' }],
+        },
+      ],
+    }
+    mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithExp }))
+    mocks.getCareerVault.mockResolvedValue({
+      raw_content: '## Acme Cloud (2023-2025)\n- Scaled PostgreSQL indexing to 2M daily queries, cutting p99 latency by 45%.',
+      updated_at: '2026-01-01T00:00:00Z',
+    })
+    mocks.rewriteBulletInline.mockResolvedValue({
+      original: 'Worked on database query performance.',
+      improved: 'Optimized PostgreSQL indexing across 2M daily queries, cutting p99 latency by 45%.',
+      reason: 'Wove verified Career Vault metrics into this bullet.',
+      vault_excerpt: 'Scaled PostgreSQL indexing to 2M daily queries, cutting p99 latency by 45%.',
+      metrics_added: ['2M daily queries', '45% latency cut'],
+      used_vault: true,
+    })
+    mocks.draftSummaryInline.mockResolvedValue({
+      summary: 'Backend Engineer specializing in Python and PostgreSQL who scaled indexing to 2M daily queries and cut p99 latency by 45%.',
+      reason: 'Grounded in your resume and Career Vault.',
+      highlights_used: ['2M daily queries'],
+      used_vault: true,
+    })
+
+    renderPage()
+    await screen.findByLabelText('Full name')
+
+    // 1. Switch to Experience and run inline per-bullet AI rewrite
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Experience' }))
+    fireEvent.click(screen.getByRole('button', { name: 'AI rewrite Experience bullets 1' }))
+    fireEvent.click(screen.getByRole('button', { name: /Add Vault metric/i }))
+
+    expect(await screen.findByText(/Optimized PostgreSQL indexing across 2M daily queries/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Apply rewrite' }))
+    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue(
+      'Optimized PostgreSQL indexing across 2M daily queries, cutting p99 latency by 45%.',
+    )
+
+    // 2. Open Career Vault drawer from header and 1-click Insert a Vault highlight, then Undo
+    fireEvent.click(screen.getByRole('button', { name: 'Career Vault' }))
+    expect(await screen.findByText(/Scaled PostgreSQL indexing to 2M daily queries/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Insert' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close Career Vault drawer' }))
+    expect(screen.getByLabelText('Experience bullets 2')).toHaveValue(
+      'Scaled PostgreSQL indexing to 2M daily queries, cutting p99 latency by 45%.',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Undo AI' }))
+    expect(screen.queryByLabelText('Experience bullets 2')).not.toBeInTheDocument()
+
+    // 3. Switch to Summary and 1-click Draft from Vault & Resume
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Summary' }))
+    fireEvent.click(screen.getByRole('button', { name: /Draft from Vault & Resume/i }))
+    expect(await screen.findByRole('region', { name: 'AI summary draft preview' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Apply summary' }))
+    expect(screen.getByLabelText('Professional summary')).toHaveValue(
+      'Backend Engineer specializing in Python and PostgreSQL who scaled indexing to 2M daily queries and cut p99 latency by 45%.',
+    )
+  })
+
+  it('persists unified Review & upgrade Vault results inline in the editor and header after closing the modal', async () => {
+    const docWithExp: StructuredResume = {
+      ...document(),
+      experience: [
+        {
+          id: 'exp-1',
+          organization: 'Acme Cloud',
+          title: 'Backend Engineer',
+          bullets: [{ id: 'exp-b-1', text: 'Worked on backend services.' }],
+        },
+      ],
+    }
+    mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithExp }))
+    mocks.upgradeResumeWithVault.mockResolvedValue({
+      vault_word_count: 140,
+      upgrades: [
+        {
+          bullet_id: 'exp-b-1',
+          section: 'experience',
+          entry_title: 'Acme Cloud',
+          original: 'Worked on backend services.',
+          improved: 'Architected Go backend services handling 2M daily requests at 99.98% uptime.',
+          metrics_added: ['2M daily requests'],
+          jd_alignment_reason: 'Proves production scale.',
+          vault_source_excerpt: 'Handled 2M daily requests at 99.98% uptime.',
+        },
+      ],
+      recommended_additions: [],
+      metric_prompts: [],
+    })
+
+    renderPage()
+    await screen.findByLabelText('Full name')
+
+    const tools = screen.getByRole('group', { name: 'Resume tools' })
+    fireEvent.click(within(tools).getByRole('button', { name: 'Review & upgrade' }))
+
+    await waitFor(() => expect(mocks.upgradeResumeWithVault).toHaveBeenCalled())
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    // Header pill shows active AI suggestion and jumps directly to the inline card in Experience
+    const jumpPill = await screen.findByRole('button', { name: /Next AI fix \(1\)/i })
+    fireEvent.click(jumpPill)
+
+    const inlineCard = await screen.findByTestId('inline-bullet-suggestion-exp-b-1')
+    expect(within(inlineCard).getByText('Vault metric upgrade')).toBeInTheDocument()
+    fireEvent.click(within(inlineCard).getByRole('button', { name: 'Apply rewrite' }))
+    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue(
+      'Architected Go backend services handling 2M daily requests at 99.98% uptime.',
+    )
+  })
+
+  it('runs Smart AI Trim from the 2 pages badge, previews inline, applies all trims, and supports Undo AI', async () => {
+    const longBullet =
+      'Worked closely with multiple different backend teams in order to successfully design and implement a distributed caching layer utilizing Redis and PostgreSQL, cutting p99 latency by 45% across 2M daily queries.'
+    const trimmedBullet =
+      'Partnered with backend teams to build a Redis and PostgreSQL caching layer, cutting p99 latency by 45% across 2M daily queries.'
+
+    const docWithLongBullet: StructuredResume = {
+      ...document(),
+      experience: [
+        {
+          id: 'exp-1',
+          organization: 'Acme Cloud',
+          title: 'Backend Engineer',
+          bullets: [{ id: 'exp-long-1', text: longBullet }],
+        },
+      ],
+    }
+    mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithLongBullet }))
+    mocks.previewResumePdf.mockResolvedValue({
+      url: 'blob:two-pages',
+      pageCount: 2,
+      warning: 'two_pages',
+      etag: '"two-pages"',
+    })
+    mocks.trimLongBullets.mockResolvedValue({
+      proposals: [
+        {
+          bullet_id: 'exp-long-1',
+          section: 'experience',
+          entry_title: 'Acme Cloud',
+          original: longBullet,
+          trimmed: trimmedBullet,
+          chars_saved: 82,
+          estimated_lines_saved: 1.0,
+          preserved_metrics: ['45%', '2M'],
+          reason: 'Removed filler phrasing while keeping all metrics.',
+        },
+      ],
+      total_chars_saved: 82,
+      estimated_lines_saved: 1.0,
+      summary: 'Trimmed 1 long bullet, saving roughly 1.0 lines while keeping all metrics.',
+    })
+
+    renderPage()
+    expect(await screen.findByText('2 pages')).toBeInTheDocument()
+
+    const trimButtons = screen.getAllByRole('button', { name: 'AI trim' })
+    fireEvent.click(trimButtons[0])
+
+    const trimBar = await screen.findByRole('region', { name: 'AI trim summary' })
+    expect(within(trimBar).getByText(/AI Trim ready for 1 long bullet/i)).toBeInTheDocument()
+
+    // Apply all trims in 1 click and verify Experience bullet updated + Undo restores original
+    fireEvent.click(within(trimBar).getByRole('button', { name: 'Apply all (1)' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Experience' }))
+    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue(trimmedBullet)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo AI' }))
+    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue(longBullet)
   })
 })

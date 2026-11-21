@@ -97,6 +97,40 @@ def _guess_name(text: str) -> str | None:
 
 
 def _extract_bullets(text: str) -> list[str]:
+    stripped = text.strip()
+    if stripped.startswith("{"):
+        try:
+            import json
+            parsed = json.loads(stripped)
+            if isinstance(parsed, dict):
+                extracted: list[str] = []
+                for exp in parsed.get("experience") or []:
+                    if isinstance(exp, dict):
+                        for b in exp.get("bullets") or []:
+                            txt = (b.get("text") if isinstance(b, dict) else str(b)).strip()
+                            if len(txt) >= 15:
+                                extracted.append(txt)
+                for proj in parsed.get("projects") or []:
+                    if isinstance(proj, dict):
+                        for b in proj.get("bullets") or []:
+                            txt = (b.get("text") if isinstance(b, dict) else str(b)).strip()
+                            if len(txt) >= 15:
+                                extracted.append(txt)
+                for edu in parsed.get("education") or []:
+                    if isinstance(edu, dict):
+                        for d in edu.get("details") or []:
+                            txt = (d.get("text") if isinstance(d, dict) else str(d)).strip()
+                            if len(txt) >= 15:
+                                extracted.append(txt)
+                for ach in parsed.get("achievements") or []:
+                    txt = (ach.get("text") if isinstance(ach, dict) else str(ach)).strip()
+                    if len(txt) >= 15:
+                        extracted.append(txt)
+                if extracted:
+                    return extracted
+        except Exception:
+            pass
+
     bullets: list[str] = []
     for raw in text.splitlines():
         line = raw.strip()
@@ -600,8 +634,46 @@ def analyze(data: AnalysisInput) -> dict:
             if len(missing_projects) >= 2:
                 break
 
-    # Bullet improvements.
-    bullet_improvements = [_improve_bullet(b) for b in bullets[:3]]
+    # Bullet improvements (enriched with Career Vault metrics when available).
+    vault_clean = (data.vault_text or "").strip()
+    vault_metric_sentences: list[str] = []
+    if vault_clean:
+        vault_metric_re = re.compile(
+            r"(\$?\d+(?:\.\d+)?(?:%|ms|s\b|k|M|B|x|\+)?\s*(?:MAU|DAU|QPS|users|reduction|increase|queries|revenue|cost|speedup|team)?|\b\d[\d,]+\+?\b)",
+            re.IGNORECASE,
+        )
+        for sentence in re.split(r"[.\n;]+", vault_clean):
+            s = sentence.strip().lstrip("-•*▪‣◦ ").strip()
+            if len(s) > 16 and vault_metric_re.search(s):
+                vault_metric_sentences.append(s)
+
+    bullet_improvements = []
+    used_vault_sentences: set[str] = set()
+    used_vault_for_analysis = False
+    for b in bullets[:3]:
+        clean_b = b.lstrip("-•*▪‣◦ ").strip()
+        matched_vault = None
+        if vault_metric_sentences:
+            b_words = {_simple_stem(w) for w in re.findall(r"\b[A-Za-z]{4,}\b", clean_b)}
+            best_score = 0
+            for candidate in vault_metric_sentences:
+                if candidate in used_vault_sentences:
+                    continue
+                cand_words = {_simple_stem(w) for w in re.findall(r"\b[A-Za-z]{4,}\b", candidate)}
+                overlap = len(b_words & cand_words)
+                if overlap > best_score:
+                    best_score = overlap
+                    matched_vault = candidate
+        if matched_vault:
+            used_vault_sentences.add(matched_vault)
+            used_vault_for_analysis = True
+            bullet_improvements.append({
+                "original": clean_b,
+                "improved": _synthesize_vault_bullet(clean_b, matched_vault),
+                "reason": "Enriched with verified metrics from your Career Vault aligned to this role.",
+            })
+        else:
+            bullet_improvements.append(_improve_bullet(b))
     if not bullet_improvements:
         bullet_improvements = [{
             "original": "Worked on backend services.",
@@ -663,6 +735,40 @@ def analyze(data: AnalysisInput) -> dict:
         data.role, data.company, strengths, missing_skills, jd_skills, quantified, resume_low
     )
 
+    vault_verified_missing: list[str] = []
+    if vault_clean:
+        vault_skills = knowledge.extract_skills(vault_clean)
+        vault_verified_missing = [s for s in missing_skills if s in vault_skills]
+        if vault_verified_missing:
+            used_vault_for_analysis = True
+            skill_list = ", ".join(vault_verified_missing[:4])
+            resume_additions = [
+                {
+                    "section": "Skills",
+                    "add": f"Surface verified skills from your Career Vault that this job requires: {skill_list}.",
+                    "reason": "Your Career Vault already shows hands-on experience with these target job skills, but they are missing from this resume.",
+                },
+                *resume_additions,
+            ][:5]
+        unrepresented_win = next(
+            (
+                s for s in vault_metric_sentences
+                if s not in used_vault_sentences and s.lower()[:28] not in resume_low
+            ),
+            None,
+        )
+        if unrepresented_win:
+            used_vault_for_analysis = True
+            snippet = unrepresented_win[:140].rstrip("., ") + ("..." if len(unrepresented_win) > 140 else "")
+            resume_additions = [
+                *resume_additions[:4],
+                {
+                    "section": "Experience",
+                    "add": f"Pull this quantified win from your Career Vault: \"{snippet}\"",
+                    "reason": "Adds verified scale and measurable impact from your Career Vault directly relevant to this role.",
+                },
+            ][:5]
+
     role_label = (
         f"{data.role} at {data.company}" if data.role and data.company
         else data.role or (f"the role at {data.company}" if data.company else "this role")
@@ -704,6 +810,15 @@ def analyze(data: AnalysisInput) -> dict:
         f"Your resume is about a {overall_match}% match for {role_label}. "
         f"{ats_line} Interview readiness sits around {interview_probability}% "
         f"with {interview_risk.lower()} risk. {next_step}"
+        + (
+            f" Good news: your Career Vault already has verified evidence for {', '.join(vault_verified_missing[:3])} that you can add right away."
+            if vault_verified_missing
+            else (
+                " Cross-referenced your Career Vault to enrich suggestions with verified metrics."
+                if used_vault_for_analysis
+                else ""
+            )
+        )
     )
 
     if overqualified:
@@ -814,7 +929,63 @@ def review(data: AnalysisInput) -> dict:
             "reason": "A clear skills list is easy to scan and highlights what you can do.",
         })
 
-    bullet_improvements = [_improve_bullet(bullet) for bullet in bullets[:3]]
+    vault_clean = (data.vault_text or "").strip()
+    vault_metric_sentences: list[str] = []
+    if vault_clean:
+        vault_metric_re = re.compile(
+            r"(\$?\d+(?:\.\d+)?(?:%|ms|s\b|k|M|B|x|\+)?\s*(?:MAU|DAU|QPS|users|reduction|increase|queries|revenue|cost|speedup|team)?|\b\d[\d,]+\+?\b)",
+            re.IGNORECASE,
+        )
+        for sentence in re.split(r"[.\n;]+", vault_clean):
+            s = sentence.strip().lstrip("-•*▪‣◦ ").strip()
+            if len(s) > 16 and vault_metric_re.search(s):
+                vault_metric_sentences.append(s)
+
+    bullet_improvements: list[dict] = []
+    used_vault_sentences: set[str] = set()
+    used_vault_for_review = False
+    for bullet in bullets[:3]:
+        clean_bullet = bullet.lstrip("-•*▪‣◦ ").strip()
+        matched_vault = None
+        if vault_metric_sentences:
+            bullet_words = {_simple_stem(w) for w in re.findall(r"\b[A-Za-z]{4,}\b", clean_bullet)}
+            best_score = 0
+            for candidate in vault_metric_sentences:
+                if candidate in used_vault_sentences:
+                    continue
+                cand_words = {_simple_stem(w) for w in re.findall(r"\b[A-Za-z]{4,}\b", candidate)}
+                overlap = len(bullet_words & cand_words)
+                if overlap > best_score:
+                    best_score = overlap
+                    matched_vault = candidate
+        if matched_vault:
+            used_vault_sentences.add(matched_vault)
+            used_vault_for_review = True
+            bullet_improvements.append({
+                "original": clean_bullet,
+                "improved": _synthesize_vault_bullet(clean_bullet, matched_vault),
+                "reason": "Enriched with verified metrics and outcomes from your Career Vault.",
+            })
+        else:
+            bullet_improvements.append(_improve_bullet(bullet))
+
+    if vault_metric_sentences:
+        unrepresented = next(
+            (
+                s for s in vault_metric_sentences
+                if s not in used_vault_sentences and s.lower()[:28] not in resume_low
+            ),
+            None,
+        )
+        if unrepresented:
+            used_vault_for_review = True
+            snippet = unrepresented[:140].rstrip("., ") + ("..." if len(unrepresented) > 140 else "")
+            fixes.insert(0, {
+                "section": "Experience",
+                "add": f"Bring in this quantified win from your Career Vault: \"{snippet}\"",
+                "reason": "Your Career Vault already records measurable impact that is currently missing from this resume.",
+            })
+
     placement_suggestions = _placement_suggestions(resume_text)
 
     focus: list[str] = []
@@ -828,6 +999,8 @@ def review(data: AnalysisInput) -> dict:
         summary = "Quick review of your resume's quality and structure: " + "; ".join(focus) + "."
     else:
         summary = "Quick review: the structure looks solid — keep bullets specific and tighten wording where you can."
+    if used_vault_for_review:
+        summary += " Cross-referenced your Career Vault to surface verified metrics and missing wins."
 
     return {
         "strengths": strengths[:4],
@@ -1145,6 +1318,57 @@ class MockProvider(LLMProvider):
             jd_text=jd_text,
         )
 
+    async def rewrite_bullet_inline(
+        self,
+        *,
+        bullet_text: str,
+        action: str,
+        section: str = "experience",
+        entry_title: str | None = None,
+        entry_subtitle: str | None = None,
+        vault_text: str = "",
+        target_role: str | None = None,
+        jd_text: str | None = None,
+    ) -> dict:
+        """Deterministic single-bullet inline rewrite for local development and tests."""
+        return rewrite_bullet_inline_mock(
+            bullet_text=bullet_text,
+            action=action,
+            section=section,
+            entry_title=entry_title,
+            entry_subtitle=entry_subtitle,
+            vault_text=vault_text,
+            target_role=target_role,
+            jd_text=jd_text,
+        )
+
+    async def draft_summary_inline(
+        self,
+        *,
+        resume_data: dict,
+        vault_text: str = "",
+        target_role: str | None = None,
+        jd_text: str | None = None,
+        tone: str = "concise",
+    ) -> dict:
+        """Deterministic 2 to 3 line summary drafter for local development and tests."""
+        return draft_summary_inline_mock(
+            resume_data=resume_data,
+            vault_text=vault_text,
+            target_role=target_role,
+            jd_text=jd_text,
+            tone=tone,
+        )
+
+    async def trim_long_bullets(
+        self,
+        *,
+        bullets: list[dict],
+        vault_text: str = "",
+    ) -> dict:
+        """Deterministic 1-page bullet condenser that removes filler while keeping every metric."""
+        return trim_long_bullets_mock(bullets=bullets, vault_text=vault_text)
+
 
 def generate_resume_from_vault_mock(
     *,
@@ -1304,7 +1528,9 @@ def _synthesize_vault_bullet(original: str, vault_match: str) -> str:
 
 def _simple_stem(w: str) -> str:
     w = w.lower()
-    for s in ("ing", "ies", "ed", "es", "s"):
+    if w.endswith("ies") and len(w) > 5:
+        return w[:-3] + "y"
+    for s in ("ing", "ed", "es", "s"):
         if w.endswith(s) and len(w) > len(s) + 2:
             return w[:-len(s)]
     return w
@@ -1542,5 +1768,394 @@ def polish_career_vault_mock(vault_text: str) -> dict:
         "removed_code_blocks_count": removed_count,
         "summary": summary,
     }
+
+
+def _strengthen_verb(text: str) -> str:
+    clean = text.lstrip("-•*▪‣◦ ").strip()
+    lower = clean.lower()
+    weak_prefixes = [
+        ("worked on", "Engineered"),
+        ("responsible for", "Spearheaded"),
+        ("helped with", "Collaborated to architect"),
+        ("assisted with", "Implemented"),
+        ("helped", "Co-engineered"),
+        ("assisted", "Co-developed"),
+        ("handled", "Owned and scaled"),
+        ("participated in", "Contributed to"),
+        ("maintained", "Hardened and maintained"),
+        ("used", "Leveraged"),
+    ]
+    for weak, strong in weak_prefixes:
+        if lower.startswith(weak):
+            return strong + clean[len(weak):]
+    if clean and not clean[0].isupper():
+        return clean[0].upper() + clean[1:]
+    return clean
+
+
+def rewrite_bullet_inline_mock(
+    *,
+    bullet_text: str,
+    action: str,
+    section: str = "experience",
+    entry_title: str | None = None,
+    entry_subtitle: str | None = None,
+    vault_text: str = "",
+    target_role: str | None = None,
+    jd_text: str | None = None,
+) -> dict:
+    original = bullet_text.strip()
+    metric_pattern = re.compile(
+        r"(\$?\d+(?:\.\d+)?(?:%|ms|s|k|M|B|x|\+)?\s*(?:MAU|DAU|QPS|users|reduction|increase|queries|revenue|cost|speedup|team)?|\d+\+?)",
+        re.IGNORECASE,
+    )
+
+    vault_clean = (vault_text or "").strip()
+    vault_sentences = [s.strip() for s in re.split(r"[.\n;]+", vault_clean) if len(s.strip()) > 8]
+    metric_sentences = [s for s in vault_sentences if metric_pattern.search(s)]
+
+    context_words = {
+        _simple_stem(w)
+        for w in re.findall(r"\b[A-Za-z]{4,}\b", f"{original} {entry_title or ''} {entry_subtitle or ''}")
+    }
+    best_vault_match = None
+    best_score = -1
+    for sentence in metric_sentences:
+        s_words = {_simple_stem(w) for w in re.findall(r"\b[A-Za-z]{4,}\b", sentence)}
+        score = len(context_words & s_words)
+        if score > best_score:
+            best_score = score
+            best_vault_match = sentence
+
+    if action == "vault_metric":
+        if best_vault_match:
+            metrics_found = [m.group(0).strip() for m in metric_pattern.finditer(best_vault_match) if m.group(0).strip()]
+            improved = _synthesize_vault_bullet(original, best_vault_match)
+            return {
+                "improved": improved,
+                "reason": "Wove verified metrics from your Career Vault directly into this bullet.",
+                "vault_excerpt": best_vault_match,
+                "metrics_added": metrics_found[:4],
+                "used_vault": True,
+            }
+        improved = _strengthen_verb(original)
+        if not improved.endswith("."):
+            improved += "."
+        return {
+            "improved": improved,
+            "reason": (
+                "No matching numeric metric was found in your Career Vault for this item. "
+                "Strengthened the opening verb without inventing numbers."
+            ),
+            "vault_excerpt": "",
+            "metrics_added": [],
+            "used_vault": False,
+        }
+
+    if action == "shorten":
+        tight = _strengthen_verb(original)
+        for filler in (
+            r"\bin order to\b",
+            r"\beffectively\b",
+            r"\bsuccessfully\b",
+            r"\bvarious\b",
+            r"\bmultiple different\b",
+            r"\bthat was responsible for\b",
+        ):
+            tight = re.sub(filler, "", tight, flags=re.IGNORECASE)
+        tight = re.sub(r"\s{2,}", " ", tight).strip().rstrip(".,;")
+        words = tight.split()
+        if len(words) > 18:
+            tight = " ".join(words[:17]).rstrip(",;:-")
+        if not tight.endswith("."):
+            tight += "."
+        return {
+            "improved": tight,
+            "reason": "Trimmed filler wording so the bullet fits cleanly on one line while preserving core facts.",
+            "vault_excerpt": "",
+            "metrics_added": [],
+            "used_vault": False,
+        }
+
+    if action == "tailor":
+        jd_skills = sorted(knowledge.extract_skills(f"{target_role or ''} {jd_text or ''}"))
+        bullet_lower = original.lower()
+        vault_lower = vault_clean.lower()
+        # Only weave a JD skill if it already appears in the candidate's Vault (never fabricate).
+        grounded_skill = next(
+            (skill for skill in jd_skills if skill.lower() not in bullet_lower and skill.lower() in vault_lower),
+            None,
+        )
+        strengthened = _strengthen_verb(original).rstrip(".")
+        if grounded_skill and best_vault_match:
+            improved = f"{strengthened} using {grounded_skill}, aligned with {target_role or 'the target role'}."
+            return {
+                "improved": improved,
+                "reason": f"Highlighted verified {grounded_skill} experience from your Career Vault to match the job description.",
+                "vault_excerpt": best_vault_match,
+                "metrics_added": [],
+                "used_vault": True,
+            }
+        if best_vault_match and best_score > 0:
+            improved = _synthesize_vault_bullet(original, best_vault_match)
+            metrics_found = [m.group(0).strip() for m in metric_pattern.finditer(best_vault_match) if m.group(0).strip()]
+            return {
+                "improved": improved,
+                "reason": f"Aligned wording and verified Career Vault outcomes with {target_role or 'the target role'}.",
+                "vault_excerpt": best_vault_match,
+                "metrics_added": metrics_found[:4],
+                "used_vault": True,
+            }
+        improved = f"{strengthened}."
+        return {
+            "improved": improved,
+            "reason": f"Refined ownership phrasing for {target_role or 'the target role'} without adding unverified claims.",
+            "vault_excerpt": "",
+            "metrics_added": [],
+            "used_vault": False,
+        }
+
+    # Default: "sharpen"
+    improved = _strengthen_verb(original).rstrip(".")
+    if improved.lower() == original.lower().rstrip("."):
+        improved = f"Delivered {improved[0].lower() + improved[1:]}" if len(improved) > 1 else improved
+    improved = improved.rstrip(".") + "."
+    return {
+        "improved": improved,
+        "reason": "Upgraded opening verb and phrasing for stronger ownership and recruiter clarity.",
+        "vault_excerpt": "",
+        "metrics_added": [],
+        "used_vault": False,
+    }
+
+
+def draft_summary_inline_mock(
+    *,
+    resume_data: dict,
+    vault_text: str = "",
+    target_role: str | None = None,
+    jd_text: str | None = None,
+    tone: str = "concise",
+) -> dict:
+    experiences = resume_data.get("experience") or []
+    skills_groups = resume_data.get("skills") or []
+    projects = resume_data.get("projects") or []
+
+    first_title = next(
+        (str(exp.get("title") or "").strip() for exp in experiences if isinstance(exp, dict) and str(exp.get("title") or "").strip()),
+        "",
+    )
+    role_label = (target_role or "").strip() or first_title or "Software Engineer"
+
+    skills: list[str] = []
+    for group in skills_groups:
+        if isinstance(group, dict):
+            for skill in group.get("skills") or []:
+                s = str(skill).strip()
+                if s and s not in skills:
+                    skills.append(s)
+    if not skills:
+        for proj in projects:
+            if isinstance(proj, dict):
+                for tech in proj.get("technologies") or []:
+                    t = str(tech).strip()
+                    if t and t not in skills:
+                        skills.append(t)
+
+    top_skills = ", ".join(skills[:4]) if skills else "production software systems"
+    metric_pattern = re.compile(r"(\$?\d+(?:\.\d+)?(?:%|ms|s|k|M|B|x|\+))", re.IGNORECASE)
+
+    vault_clean = (vault_text or "").strip()
+    vault_highlight = ""
+    if vault_clean:
+        for sentence in re.split(r"[.\n;]+", vault_clean):
+            s = sentence.strip().lstrip("-•*▪‣◦ ").strip()
+            if len(s) > 16 and metric_pattern.search(s):
+                vault_highlight = s
+                break
+
+    resume_metric_bullet = ""
+    for exp in experiences:
+        if not isinstance(exp, dict):
+            continue
+        for b in exp.get("bullets") or []:
+            txt = (b.get("text") if isinstance(b, dict) else str(b)).strip()
+            if txt and metric_pattern.search(txt):
+                resume_metric_bullet = txt
+                break
+        if resume_metric_bullet:
+            break
+
+    highlights_used: list[str] = []
+    used_vault = False
+    if vault_highlight:
+        highlights_used.append(vault_highlight)
+        used_vault = True
+    if resume_metric_bullet:
+        highlights_used.append(resume_metric_bullet)
+    if skills:
+        highlights_used.append(f"Core stack: {top_skills}")
+
+    if tone == "technical":
+        summary = (
+            f"{role_label} focused on building reliable systems with {top_skills}. "
+            + (
+                f"Proven track record delivering measurable performance gains, including {vault_highlight[0].lower() + vault_highlight[1:].rstrip('.')}."
+                if vault_highlight
+                else "Experienced in taking production architectures from design through observable, high-availability delivery."
+            )
+        )
+        reason = "Emphasized technical depth, core stack, and verified system outcomes."
+    elif tone == "leadership":
+        summary = (
+            f"{role_label} known for end-to-end technical ownership across {top_skills}. "
+            + (
+                f"Partnered across engineering teams to ship high-impact work, including {vault_highlight[0].lower() + vault_highlight[1:].rstrip('.')}."
+                if vault_highlight
+                else "Combines architectural judgment with hands-on delivery to improve system reliability and team velocity."
+            )
+        )
+        reason = "Highlighted ownership, cross-team impact, and delivery outcomes."
+    else:
+        summary = (
+            f"{role_label} specializing in {top_skills} with a focus on measurable product and systems impact. "
+            + (
+                f"Track record includes {vault_highlight[0].lower() + vault_highlight[1:].rstrip('.')}."
+                if vault_highlight
+                else "Experienced shipping reliable, well-tested software end to end."
+            )
+        )
+        reason = (
+            "Drafted a crisp 2 to 3 line summary grounded in your active resume and Career Vault."
+            if used_vault
+            else "Drafted a crisp 2 to 3 line summary grounded in your active resume."
+        )
+
+    return {
+        "summary": summary.strip(),
+        "reason": reason,
+        "highlights_used": highlights_used[:3],
+        "used_vault": used_vault,
+    }
+
+
+_TRIM_METRIC_RE = re.compile(
+    r"(?:\$\d[\d,.]*(?:[kKmMbB])?|\d+(?:\.\d+)?\s*(?:%|ms|s\b|x\b|[kKmMbB]\+?\b|\+)|\b\d[\d,]+\+?\b)",
+    re.IGNORECASE,
+)
+
+_TRIM_FILLER_REPLACEMENTS: list[tuple[str, str]] = [
+    (r"\bin order to\b", "to"),
+    (r"\bwith the goal of\b", "to"),
+    (r"\bthat was responsible for\b", "for"),
+    (r"\bwas responsible for\b", "owned"),
+    (r"\bresponsible for\b", "owned"),
+    (r"\bworked closely with\b", "partnered with"),
+    (r"\bcollaborated closely with\b", "partnered with"),
+    (r"\bmultiple different\b", "multiple"),
+    (r"\bvarious different\b", "various"),
+    (r"\ba wide variety of\b", "diverse"),
+    (r"\ba variety of\b", "various"),
+    (r"\beffectively\s+", ""),
+    (r"\bsuccessfully\s+", ""),
+    (r"\bsignificantly\s+", ""),
+    (r"\bcontinuously\s+", ""),
+    (r"\bseamlessly\s+", ""),
+    (r"\bcomprehensively\s+", ""),
+    (r"\bproactively\s+", ""),
+    (r"\bextensively\s+", ""),
+    (r"\bleveraged\b", "used"),
+    (r"\butilizing\b", "using"),
+    (r"\butilized\b", "used"),
+    (r"\bimplemented and deployed\b", "shipped"),
+    (r"\bdesigned and implemented\b", "built"),
+    (r"\bdeveloped and maintained\b", "built"),
+    (r"\bend-to-end\s+", ""),
+    (r"\bacross the entire\b", "across"),
+    (r"\bthroughout the\b", "across"),
+    (r"\bresulting in\b", "driving"),
+    (r"\bleading to\b", "driving"),
+]
+
+
+def _deterministic_condense_bullet(text: str) -> tuple[str, list[str]]:
+    """Trim filler wording from a long bullet while guaranteeing every numeric metric stays intact."""
+    metrics = [
+        m.group(0).strip()
+        for m in _TRIM_METRIC_RE.finditer(text)
+        if not re.fullmatch(r"(19|20)\d{2}", m.group(0).strip())
+    ]
+    dedup_metrics = list(dict.fromkeys(metrics))
+
+    condensed = _strengthen_verb(text)
+    for pattern, repl in _TRIM_FILLER_REPLACEMENTS:
+        condensed = re.sub(pattern, repl, condensed, flags=re.IGNORECASE)
+
+    condensed = re.sub(r"\s{2,}", " ", condensed).strip()
+    condensed = re.sub(r"\s+([,.;:])", r"\1", condensed)
+
+    # If still very long (> 165 chars), drop trailing non-metric parenthetical or secondary clause
+    if len(condensed) > 165:
+        # Try stripping parentheticals that do not contain any metric
+        def _strip_non_metric_parens(match: re.Match[str]) -> str:
+            inner = match.group(0)
+            if any(m.lower() in inner.lower() for m in dedup_metrics):
+                return inner
+            return ""
+
+        condensed = re.sub(r"\s*\([^)]{6,80}\)", _strip_non_metric_parens, condensed)
+        condensed = re.sub(r"\s{2,}", " ", condensed).strip()
+
+    if len(condensed) > 175:
+        # Split on comma/semicolon clauses and keep all clauses containing metrics plus the opening clause
+        clauses = [c.strip() for c in re.split(r"(?<=[,;])\s+", condensed) if c.strip()]
+        if len(clauses) > 2:
+            kept = [clauses[0]]
+            for clause in clauses[1:]:
+                if any(m.lower() in clause.lower() for m in dedup_metrics):
+                    kept.append(clause)
+            candidate = " ".join(kept).strip().rstrip(",;:")
+            if len(candidate) >= 60 and len(candidate) < len(condensed):
+                condensed = candidate
+
+    if len(condensed) > 185:
+        # Preserve every metric token while trimming trailing filler words from the end
+        words = condensed.split()
+        while len(" ".join(words)) > 175 and len(words) > 14:
+            candidate_str = " ".join(words[:-1]).rstrip(",;:-")
+            if all(m.lower() in candidate_str.lower() for m in dedup_metrics):
+                words.pop()
+            else:
+                break
+        condensed = " ".join(words).rstrip(",;:-")
+
+    if condensed and not condensed.endswith((".", "!", "?")):
+        condensed += "."
+
+    return condensed, dedup_metrics
+
+
+def trim_long_bullets_mock(*, bullets: list[dict], vault_text: str = "") -> dict:
+    proposals = []
+    for item in bullets:
+        bullet_id = str(item.get("bullet_id") or "")
+        original = str(item.get("original") or "").strip()
+        if not bullet_id or not original:
+            continue
+        trimmed, preserved_metrics = _deterministic_condense_bullet(original)
+        if len(trimmed) < len(original) - 8:
+            proposals.append({
+                "bullet_id": bullet_id,
+                "trimmed": trimmed,
+                "preserved_metrics": preserved_metrics,
+                "reason": (
+                    "Removed filler phrasing to recover a line while keeping every verified metric."
+                    if preserved_metrics
+                    else "Condensed wordy phrasing to fit cleanly on 1 to 2 lines."
+                ),
+            })
+    return {"proposals": proposals}
+
+
 
 

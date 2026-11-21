@@ -1,12 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, Copy, Plus, Trash2 } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, ChevronDown, Copy, Plus, Trash2 } from 'lucide-react'
 import type {
+  InlineBulletRewriteAction,
+  InlineBulletRewriteResponse,
   StructuredResume,
   StructuredResumeBullet,
   StructuredResumeCustomEntry,
   StructuredResumeLink,
 } from '../../types'
 import { defaultSectionTitle } from './resumeDraft'
+import {
+  BulletAiTrigger,
+  InlineBulletRewriteCard,
+  type BulletAiRewriteParams,
+} from './BulletAiPopover'
 import {
   analyzeBulletLength,
   applyMarkdownWrap,
@@ -24,6 +31,9 @@ interface CustomSectionEditorProps {
   onDelete: (sectionId: string) => void
   highlightTarget?: HighlightTarget | null
   onClearHighlight?: () => void
+  onOpenVaultDrawer?: () => void
+  onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
+  hasActiveJd?: boolean
 }
 
 const fieldClass = 'journey-input !min-h-9.5 !py-1.5 !px-3 !text-sm'
@@ -55,6 +65,9 @@ export default function CustomSectionEditor({
   onDelete,
   highlightTarget,
   onClearHighlight,
+  onOpenVaultDrawer,
+  onRewriteBullet,
+  hasActiveJd = false,
 }: CustomSectionEditorProps) {
   useEditorHighlightTarget(highlightTarget, sectionId, onClearHighlight)
   const layoutItem = document.section_layout?.find((item) => item.section_id === sectionId)
@@ -169,6 +182,9 @@ export default function CustomSectionEditor({
         onChange={handleEntriesChange}
         highlightedEntryId={highlightedEntryId}
         highlightNonce={highlightTarget?.nonce}
+        onOpenVaultDrawer={onOpenVaultDrawer}
+        onRewriteBullet={onRewriteBullet}
+        hasActiveJd={hasActiveJd}
       />
     </div>
   )
@@ -181,6 +197,9 @@ export function CustomEntries({
   onChange,
   highlightedEntryId,
   highlightNonce,
+  onOpenVaultDrawer,
+  onRewriteBullet,
+  hasActiveJd = false,
 }: {
   entries: StructuredResumeCustomEntry[]
   sectionTitle: string
@@ -188,6 +207,9 @@ export function CustomEntries({
   onChange: (entries: StructuredResumeCustomEntry[]) => void
   highlightedEntryId?: string | null
   highlightNonce?: number
+  onOpenVaultDrawer?: () => void
+  onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
+  hasActiveJd?: boolean
 }) {
   const entryLabel = (sectionTitle ?? '').trim() || 'Custom'
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set())
@@ -307,18 +329,30 @@ export function CustomEntries({
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-theme bg-surface-subtle/70 px-4 py-3.5 text-xs text-content-secondary"
         >
           <span>No {entryLabel.toLowerCase()} entries added yet.</span>
-          <button
-            type="button"
-            onClick={() => {
-              const newId = id('custom-entry')
-              expandEntry(newId)
-              onChange([{ id: newId, heading: '', links: [], bullets: [] }])
-            }}
-            className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-semibold text-brand-600 hover:border-brand-400 hover:text-brand-700 dark:text-sky-400 cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Add first entry</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenVaultDrawer && (
+              <button
+                type="button"
+                onClick={onOpenVaultDrawer}
+                className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-medium text-content-secondary hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300 cursor-pointer"
+              >
+                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Browse Career Vault</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                const newId = id('custom-entry')
+                expandEntry(newId)
+                onChange([{ id: newId, heading: '', links: [], bullets: [] }])
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-semibold text-brand-600 hover:border-brand-400 hover:text-brand-700 dark:text-sky-400 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Add first entry</span>
+            </button>
+          </div>
         </div>
       ) : (
         safeEntries.map((entry, index) => {
@@ -347,6 +381,8 @@ export function CustomEntries({
               onDuplicate={() => duplicate(index)}
               onRemove={() => onChange(safeEntries.filter((_, entryIndex) => entryIndex !== index))}
               onUpdate={(updates) => update(index, updates)}
+              onRewriteBullet={onRewriteBullet}
+              hasActiveJd={hasActiveJd}
             />
           )
         })
@@ -369,6 +405,8 @@ function CustomEntryCard({
   onDuplicate,
   onRemove,
   onUpdate,
+  onRewriteBullet,
+  hasActiveJd = false,
 }: {
   entry: StructuredResumeCustomEntry
   index: number
@@ -383,6 +421,8 @@ function CustomEntryCard({
   onDuplicate: () => void
   onRemove: () => void
   onUpdate: (updates: Partial<StructuredResumeCustomEntry>) => void
+  onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
+  hasActiveJd?: boolean
 }) {
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const bodyId = useId()
@@ -469,7 +509,16 @@ function CustomEntryCard({
           />
         </label>
         <CustomLinks links={entry.links} onChange={(links) => onUpdate({ links })} label={`${entryLabel} entry ${index + 1}`} />
-        <CustomBullets bullets={entry.bullets} onChange={(bullets) => onUpdate({ bullets })} label={`${entryLabel} entry ${index + 1}`} />
+        <CustomBullets
+          bullets={entry.bullets}
+          onChange={(bullets) => onUpdate({ bullets })}
+          label={`${entryLabel} entry ${index + 1}`}
+          section={entryLabel}
+          entryTitle={entry.heading}
+          entrySubtitle={entry.subheading}
+          onRewriteBullet={onRewriteBullet}
+          hasActiveJd={hasActiveJd}
+        />
       </div>
     </section>
   )
@@ -497,10 +546,63 @@ function CustomLinks({ links, onChange, label }: { links: StructuredResumeLink[]
   )
 }
 
-function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResumeBullet[]; onChange: (bullets: StructuredResumeBullet[]) => void; label: string }) {
+function CustomBullets({
+  bullets,
+  onChange,
+  label,
+  section = 'custom',
+  entryTitle,
+  entrySubtitle,
+  onRewriteBullet,
+  hasActiveJd = false,
+}: {
+  bullets: StructuredResumeBullet[]
+  onChange: (bullets: StructuredResumeBullet[]) => void
+  label: string
+  section?: string
+  entryTitle?: string | null
+  entrySubtitle?: string | null
+  onRewriteBullet?: (params: BulletAiRewriteParams) => Promise<InlineBulletRewriteResponse | null>
+  hasActiveJd?: boolean
+}) {
   const [focusedBulletId, setFocusedBulletId] = useState<string | null>(null)
+  const [rewritingId, setRewritingId] = useState<string | null>(null)
+  const [rewriteResults, setRewriteResults] = useState<
+    Record<string, { action: InlineBulletRewriteAction; result: InlineBulletRewriteResponse }>
+  >({})
+  const [rewriteErrors, setRewriteErrors] = useState<Record<string, string>>({})
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
   const safeBullets = bullets ?? []
+
+  async function runBulletRewrite(bulletId: string, bulletText: string, action: InlineBulletRewriteAction) {
+    if (!onRewriteBullet || !bulletText.trim()) return
+    setRewritingId(bulletId)
+    setRewriteErrors((prev) => {
+      if (!(bulletId in prev)) return prev
+      const next = { ...prev }
+      delete next[bulletId]
+      return next
+    })
+    try {
+      const response = await onRewriteBullet({
+        bulletText,
+        action,
+        section,
+        entryTitle,
+        entrySubtitle,
+      })
+      if (response) {
+        setRewriteResults((prev) => ({ ...prev, [bulletId]: { action, result: response } }))
+      }
+    } catch (caught) {
+      setRewriteErrors((prev) => ({
+        ...prev,
+        [bulletId]: caught instanceof Error ? caught.message : 'Could not rewrite this bullet right now.',
+      }))
+    } finally {
+      setRewritingId((current) => (current === bulletId ? null : current))
+    }
+  }
 
   const formatActiveBullet = (marker: '**' | '*', targetBulletId?: string) => {
     const activeId = targetBulletId ?? focusedBulletId ?? safeBullets[safeBullets.length - 1]?.id
@@ -620,8 +722,46 @@ function CustomBullets({ bullets, onChange, label }: { bullets: StructuredResume
                   {lengthHint.label}
                 </p>
               )}
+              {rewriteErrors[bullet.id] && (
+                <p role="alert" className="mt-1.5 ml-4.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 text-xs text-rose-800 dark:text-rose-200">
+                  {rewriteErrors[bullet.id]}
+                </p>
+              )}
+              {rewriteResults[bullet.id] && (
+                <InlineBulletRewriteCard
+                  result={rewriteResults[bullet.id].result}
+                  action={rewriteResults[bullet.id].action}
+                  loading={rewritingId === bullet.id}
+                  onApply={() => {
+                    const improvedText = rewriteResults[bullet.id].result.improved
+                    onChange(safeBullets.map((item) => (item.id === bullet.id ? { ...item, text: improvedText } : item)))
+                    setRewriteResults((prev) => {
+                      const next = { ...prev }
+                      delete next[bullet.id]
+                      return next
+                    })
+                  }}
+                  onRetry={() => void runBulletRewrite(bullet.id, bullet.text, rewriteResults[bullet.id].action)}
+                  onDismiss={() =>
+                    setRewriteResults((prev) => {
+                      const next = { ...prev }
+                      delete next[bullet.id]
+                      return next
+                    })
+                  }
+                />
+              )}
             </div>
             <div className="flex flex-wrap gap-1 shrink-0 pt-0.5">
+              {onRewriteBullet && (
+                <BulletAiTrigger
+                  bulletLabel={`${label} bullet ${index + 1}`}
+                  bulletText={bullet.text}
+                  loading={rewritingId === bullet.id}
+                  hasActiveJd={hasActiveJd}
+                  onSelectAction={(action) => void runBulletRewrite(bullet.id, bullet.text, action)}
+                />
+              )}
               <IconButton label={`Move ${label} bullet ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(safeBullets, index, -1))}>
                 <ArrowUp className="h-4 w-4" aria-hidden="true" />
               </IconButton>

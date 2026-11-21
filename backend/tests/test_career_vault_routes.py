@@ -509,4 +509,247 @@ def test_vault_generate_resume_preserves_contact_info_and_clears_missing_fields(
     assert "linkedin" not in data["missing_fields"]
 
 
+def test_inline_bullet_rewrite_requires_auth_and_csrf(client, session_factory):
+    unauth = client.post(
+        "/api/vault/rewrite-bullet",
+        json={"bullet_text": "Worked on backend APIs.", "action": "sharpen"},
+    )
+    assert unauth.status_code == 401
+
+    _, session_token, _ = _create_user_with_session(session_factory, "inline-csrf-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+    no_csrf = client.post(
+        "/api/vault/rewrite-bullet",
+        json={"bullet_text": "Worked on backend APIs.", "action": "sharpen"},
+    )
+    assert no_csrf.status_code == 403
+
+
+def test_inline_bullet_rewrite_uses_vault_metrics_and_handles_all_actions(client, session_factory):
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "inline-bullet-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    vault_notes = (
+        "Acme Cloud:\n"
+        "- Optimized PostgreSQL database indexing and Redis caching, cutting p99 latency by 45% across 2M daily queries.\n"
+    )
+    client.put(
+        "/api/vault",
+        json={"raw_content": vault_notes},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    vault_resp = client.post(
+        "/api/vault/rewrite-bullet",
+        json={
+            "bullet_text": "Worked on database performance and query execution.",
+            "action": "vault_metric",
+            "section": "experience",
+            "entry_title": "Acme Cloud",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert vault_resp.status_code == 200
+    vault_data = vault_resp.json()
+    assert vault_data["used_vault"] is True
+    assert "45%" in vault_data["improved"] or "2M" in vault_data["improved"]
+    assert vault_data["vault_excerpt"] != ""
+    assert len(vault_data["metrics_added"]) >= 1
+
+    shorten_resp = client.post(
+        "/api/vault/rewrite-bullet",
+        json={
+            "bullet_text": (
+                "Worked on effectively building multiple different microservices in order to "
+                "successfully handle checkout traffic across regions and monitor every deployment."
+            ),
+            "action": "shorten",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert shorten_resp.status_code == 200
+    short_data = shorten_resp.json()
+    assert len(short_data["improved"].split()) <= 18
+    assert not short_data["improved"].lower().startswith("worked on")
+
+    tailor_resp = client.post(
+        "/api/vault/rewrite-bullet",
+        json={
+            "bullet_text": "Worked on database query execution.",
+            "action": "tailor",
+            "target_role": "Backend Engineer",
+            "job_description": "Need strong Redis and PostgreSQL caching experience.",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert tailor_resp.status_code == 200
+    assert "Redis" in tailor_resp.json()["improved"] or tailor_resp.json()["used_vault"] is True
+
+
+def test_inline_summary_draft_uses_resume_and_vault(client, session_factory):
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "inline-summary-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    client.put(
+        "/api/vault",
+        json={"raw_content": "Scaled event streaming pipeline to 3M events/sec, cutting p99 latency by 52%."},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    resp = client.post(
+        "/api/vault/draft-summary",
+        json={
+            "resume": _sample_resume(),
+            "target_role": "Senior Backend Engineer",
+            "tone": "technical",
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["used_vault"] is True
+    assert "Senior Backend Engineer" in data["summary"]
+    assert "3M" in data["summary"] or "52%" in data["summary"]
+    assert len(data["highlights_used"]) >= 1
+
+
+def test_trim_bullets_targets_only_long_bullets_and_preserves_every_metric(client, session_factory):
+    unauth = client.post("/api/vault/trim-bullets", json={"resume": _sample_resume()})
+    assert unauth.status_code == 401
+
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "trim-bullets-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    long_bullet = (
+        "Worked closely with multiple different backend teams in order to successfully design and implement "
+        "a comprehensive distributed caching architecture utilizing Redis and PostgreSQL, effectively cutting "
+        "p99 query latency by 45% across 2M daily requests and saving $120k annually."
+    )
+    short_bullet = "Built CI/CD deployment checks in GitHub Actions."
+    resume = _sample_resume()
+    resume["experience"][0]["bullets"] = [
+        {"id": "long-b-1", "text": long_bullet},
+        {"id": "short-b-2", "text": short_bullet},
+    ]
+
+    resp = client.post(
+        "/api/vault/trim-bullets",
+        json={"resume": resume},
+        headers=_csrf_headers(csrf_token),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert len(data["proposals"]) == 1
+    proposal = data["proposals"][0]
+    assert proposal["bullet_id"] == "long-b-1"
+    assert len(proposal["trimmed"]) < len(long_bullet)
+    assert "45%" in proposal["trimmed"]
+    assert "2M" in proposal["trimmed"]
+    assert "$120k" in proposal["trimmed"]
+    assert data["total_chars_saved"] > 0
+    assert data["estimated_lines_saved"] > 0
+
+    # Short-only resume returns empty proposals cleanly without error
+    short_only = _sample_resume()
+    short_only["experience"][0]["bullets"] = [{"id": "short-only-1", "text": short_bullet}]
+    empty_resp = client.post(
+        "/api/vault/trim-bullets",
+        json={"resume": short_only},
+        headers=_csrf_headers(csrf_token),
+    )
+    assert empty_resp.status_code == 200
+    assert empty_resp.json()["proposals"] == []
+    assert "No long" in empty_resp.json()["summary"]
+
+
+def test_job_guidance_and_analyze_use_career_vault_for_verified_skills_and_metrics(client, session_factory):
+    from app.ai.prompts import build_user_prompt
+    from app.ai.provider import AnalysisInput
+
+    _, session_token, csrf_token = _create_user_with_session(session_factory, "tailor-vault-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    vault_notes = (
+        "Acme Cloud:\n"
+        "- Built Redis caching layer and PostgreSQL indexing that cut p99 latency by 45% across 2M daily queries.\n"
+        "- Deployed multi-region microservices on Kubernetes, saving $110k annually."
+    )
+    client.put(
+        "/api/vault",
+        json={"raw_content": vault_notes},
+        headers=_csrf_headers(csrf_token),
+    )
+
+    # Verify prompt includes Career Vault section
+    prompt = build_user_prompt(
+        AnalysisInput(
+            resume_text="Jane Developer\nExperience\n- Optimized database performance and query execution.",
+            jd_text="Seeking Backend Engineer with Redis and Kubernetes experience.",
+            vault_text=vault_notes,
+        )
+    )
+    assert "<<<CAREER_VAULT_START>>>" in prompt
+    assert "45%" in prompt
+
+    # Create a standalone resume and invoke Tailor to a job (/resumes/{id}/job-guidance)
+    create_resp = client.post(
+        "/api/resumes",
+        json={"full_name": "Jane Developer"},
+        headers=_csrf_headers(csrf_token),
+    )
+    assert create_resp.status_code == 201
+    resume_id = create_resp.json()["resume_id"]
+
+    guidance_resp = client.post(
+        f"/api/resumes/{resume_id}/job-guidance",
+        json={
+            "document": _sample_resume(),
+            "jd_text": (
+                "Backend Software Engineer required to build distributed services using Python, "
+                "Redis caching, and Kubernetes deployments at high scale."
+            ),
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert guidance_resp.status_code == 200
+    data = guidance_resp.json()
+    assert any("45%" in b["improved"] or "2M" in b["improved"] for b in data["bullet_improvements"])
+    assert any("Career Vault" in a["add"] and ("Redis" in a["add"] or "Kubernetes" in a["add"]) for a in data["resume_additions"])
+    assert "Career Vault" in data["summary"]
+
+    # Also verify POST /api/analyze passes the signed-in user's Career Vault end-to-end
+    analyze_resp = client.post(
+        "/api/analyze",
+        files={
+            "resume": (
+                "jane.txt",
+                (
+                    "Jane Developer\nExperience\nAcme Cloud | Software Engineer\n"
+                    "- Optimized database performance and query execution.\n"
+                    "- Built backend microservices in Python.\n"
+                ).encode("utf-8"),
+                "text/plain",
+            )
+        },
+        data={
+            "jd_text": (
+                "Backend Software Engineer required to build distributed services using Python, "
+                "Redis caching, and Kubernetes deployments at high scale."
+            )
+        },
+        headers=_csrf_headers(csrf_token),
+    )
+    assert analyze_resp.status_code == 200
+    analyze_result = analyze_resp.json()["result"]
+    assert any("45%" in b["improved"] or "2M" in b["improved"] for b in analyze_result["bullet_improvements"])
+    assert any(
+        "Career Vault" in a["add"] and ("Redis" in a["add"] or "Kubernetes" in a["add"])
+        for a in analyze_result["resume_additions"]
+    )
+
+
+
+
+
+
 

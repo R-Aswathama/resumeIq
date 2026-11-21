@@ -79,3 +79,30 @@ def test_run_review_service_returns_review():
     assert isinstance(result, ResumeReview)
     assert provider
     assert result.summary
+
+
+def test_review_uses_career_vault_metrics_and_surfaces_missing_wins():
+    from app.ai.prompts import build_review_user_prompt
+
+    resume_text = """Jordan Lee
+jordan@example.com
+Experience
+- Worked on database query performance for our analytics service.
+"""
+    vault_text = """Acme Cloud:
+- Rewrote PostgreSQL database query indexing, cutting p99 latency by 45% across 2M daily queries.
+- Migrated 12 legacy batch jobs to Kubernetes, saving $90k annually."""
+
+    prompt = build_review_user_prompt(
+        AnalysisInput(resume_text=resume_text, jd_text="", candidate_name="Jordan Lee", vault_text=vault_text)
+    )
+    assert "<<<CAREER_VAULT_START>>>" in prompt
+    assert "45%" in prompt
+
+    result, _provider = asyncio.run(
+        run_review(resume_text=resume_text, candidate_name="Jordan Lee", vault_text=vault_text)
+    )
+    assert any("45%" in b.improved or "2M" in b.improved for b in result.bullet_improvements)
+    assert any("Career Vault" in fix.add or "$90k" in fix.add for fix in result.fixes)
+    assert "Career Vault" in result.summary
+

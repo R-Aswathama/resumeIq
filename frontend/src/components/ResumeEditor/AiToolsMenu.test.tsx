@@ -1,16 +1,33 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AiToolsMenu from './AiToolsMenu'
 
 describe('AiToolsMenu', () => {
   const defaultProps = {
     onOpenTailoring: vi.fn(),
     onOpenReview: vi.fn(),
-    onOpenVaultUpgrade: vi.fn(),
     onOpenCoverLetter: vi.fn(),
   }
 
-  it('renders trigger button and toggles dropdown on click', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('renders direct desktop AI toolbar buttons for the 3 unified tools', () => {
+    render(<AiToolsMenu {...defaultProps} />)
+    const bar = screen.getByRole('group', { name: 'AI resume tools' })
+
+    fireEvent.click(within(bar).getByRole('button', { name: 'Tailor to job' }))
+    expect(defaultProps.onOpenTailoring).toHaveBeenCalledOnce()
+
+    fireEvent.click(within(bar).getByRole('button', { name: 'Review & upgrade' }))
+    expect(defaultProps.onOpenReview).toHaveBeenCalledOnce()
+
+    fireEvent.click(within(bar).getByRole('button', { name: 'Cover letter' }))
+    expect(defaultProps.onOpenCoverLetter).toHaveBeenCalledOnce()
+  })
+
+  it('renders compact AI Tools dropdown with the 3 unified tools and toggles on click', () => {
     render(<AiToolsMenu {...defaultProps} />)
     const trigger = screen.getByRole('button', { name: /AI Tools/i })
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
@@ -20,18 +37,19 @@ describe('AiToolsMenu', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('menu', { name: 'AI resume tools' })).toBeInTheDocument()
 
+    expect(screen.getAllByRole('menuitem')).toHaveLength(3)
     expect(screen.getByRole('menuitem', { name: /Tailor to a job/i })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /Review my resume/i })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /Upgrade with Vault/i })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /Review & upgrade/i })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /Cover letter generator/i })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: /Career Vault/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /Upgrade with Vault/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /^Career Vault/i })).not.toBeInTheDocument()
   })
 
-  it('triggers item callbacks and closes menu on selection', () => {
+  it('triggers dropdown item callback and closes menu on selection', () => {
     render(<AiToolsMenu {...defaultProps} />)
     fireEvent.click(screen.getByRole('button', { name: /AI Tools/i }))
 
-    fireEvent.click(screen.getByRole('menuitem', { name: /Review my resume/i }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Review & upgrade/i }))
     expect(defaultProps.onOpenReview).toHaveBeenCalledOnce()
     expect(screen.queryByRole('menu', { name: 'AI resume tools' })).not.toBeInTheDocument()
   })
@@ -59,10 +77,13 @@ describe('AiToolsMenu', () => {
     expect(screen.queryByRole('menu', { name: 'AI resume tools' })).not.toBeInTheDocument()
   })
 
-  it('displays active badges when guidance or saved cover letter are present', () => {
+  it('displays active labels and badges when guidance or saved cover letter are present', () => {
     render(<AiToolsMenu {...defaultProps} guidanceActive hasSavedCoverLetter />)
-    fireEvent.click(screen.getByRole('button', { name: /AI Tools/i }))
+    const bar = screen.getByRole('group', { name: 'AI resume tools' })
+    expect(within(bar).getByRole('button', { name: 'ATS guidance' })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Saved cover letter' })).toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('button', { name: /AI Tools/i }))
     expect(screen.getByRole('menuitem', { name: /View ATS guidance/i })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /Saved cover letter/i })).toBeInTheDocument()
   })

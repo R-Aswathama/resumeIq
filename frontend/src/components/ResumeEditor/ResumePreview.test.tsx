@@ -155,4 +155,27 @@ describe('ResumePreview states', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exact PDF' }))
     expect(screen.queryByRole('button', { name: 'Toggle AI highlights' })).not.toBeInTheDocument()
   })
+
+  it('renders the AI trim action beside the 2 pages badge and triggers trim on click', () => {
+    const onAiTrimOnePage = vi.fn()
+    render(
+      <ResumePreview
+        url="blob:compiled"
+        status="current"
+        pageCount={2}
+        warning="two_pages"
+        error={null}
+        onRetry={() => {}}
+        document={previewDocument()}
+        presentation={previewPresentation}
+        onAiTrimOnePage={onAiTrimOnePage}
+      />,
+    )
+
+    expect(screen.getByText('2 pages')).toBeInTheDocument()
+    const trimButtons = screen.getAllByRole('button', { name: 'AI trim' })
+    expect(trimButtons.length).toBeGreaterThanOrEqual(1)
+    fireEvent.click(trimButtons[0])
+    expect(onAiTrimOnePage).toHaveBeenCalledOnce()
+  })
 })

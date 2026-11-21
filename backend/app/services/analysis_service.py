@@ -41,6 +41,7 @@ async def run_analysis(
     company: str | None = None,
     role: str | None = None,
     candidate_name: str | None = None,
+    vault_text: str | None = None,
 ) -> tuple[AnalysisResult, str]:
     """Run the configured provider and return (validated result, provider name)."""
     artifacts = await run_analysis_artifacts(
@@ -50,6 +51,7 @@ async def run_analysis(
         role=role,
         candidate_name=candidate_name,
         include_resume_editor=False,
+        vault_text=vault_text,
     )
     return artifacts.result, artifacts.provider
 
@@ -58,17 +60,26 @@ async def run_review(
     *,
     resume_text: str,
     candidate_name: str | None = None,
+    vault_text: str | None = None,
 ) -> tuple[ResumeReview, str]:
-    """Run a job-agnostic resume quality & structure review (no scores)."""
+    """Run a job-agnostic resume quality & structure review (no scores), enriched with Career Vault when present."""
     injection_flags = scan_for_injection(resume_text)
     if injection_flags:
         logger.warning("Ignoring possible prompt-injection content in review: %s", injection_flags[:5])
+
+    clean_vault: str | None = None
+    if vault_text and vault_text.strip():
+        vault_flags = scan_for_injection(vault_text)
+        if vault_flags:
+            logger.warning("Ignoring possible prompt-injection content in Career Vault during review: %s", vault_flags[:5])
+        clean_vault = sanitize_for_prompt(vault_text, max_chars=30_000)
 
     provider = get_provider()
     payload = AnalysisInput(
         resume_text=sanitize_for_prompt(resume_text),
         jd_text="",
         candidate_name=candidate_name,
+        vault_text=clean_vault,
     )
     try:
         raw = await provider.review_resume(payload)
@@ -209,6 +220,7 @@ async def run_analysis_artifacts(
     role: str | None = None,
     candidate_name: str | None = None,
     include_resume_editor: bool = False,
+    vault_text: str | None = None,
 ) -> AnalysisArtifacts:
     """Run one analysis and independently validate optional owner-only resume data."""
     provider = get_provider()
@@ -232,6 +244,13 @@ async def run_analysis_artifacts(
     if injection_flags:
         logger.warning("Ignoring possible prompt-injection content: %s", injection_flags[:5])
 
+    clean_vault: str | None = None
+    if vault_text and vault_text.strip():
+        vault_flags = scan_for_injection(vault_text)
+        if vault_flags:
+            logger.warning("Ignoring possible prompt-injection content in Career Vault during analysis: %s", vault_flags[:5])
+        clean_vault = sanitize_for_prompt(vault_text, max_chars=30_000)
+
     evidence_context = (
         build_evidence_context(resume_text, jd_text)
         if settings.requirement_evidence_enabled else None
@@ -245,6 +264,7 @@ async def run_analysis_artifacts(
         company_profile=company_profile,
         include_resume_editor=include_resume_editor,
         evidence_context=evidence_context,
+        vault_text=clean_vault,
     )
 
     try:

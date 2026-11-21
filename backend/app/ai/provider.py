@@ -101,5 +101,41 @@ class LLMProvider(ABC):
         """Synthesize a complete tailored StructuredResume draft from Career Vault notes."""
         raise NotImplementedError
 
+    async def rewrite_bullet_inline(
+        self,
+        *,
+        bullet_text: str,
+        action: str,
+        section: str = "experience",
+        entry_title: str | None = None,
+        entry_subtitle: str | None = None,
+        vault_text: str = "",
+        target_role: str | None = None,
+        jd_text: str | None = None,
+    ) -> dict:
+        """Rewrite a single resume bullet inline, grounded in optional Career Vault notes and JD."""
+        raise NotImplementedError
+
+    async def draft_summary_inline(
+        self,
+        *,
+        resume_data: dict,
+        vault_text: str = "",
+        target_role: str | None = None,
+        jd_text: str | None = None,
+        tone: str = "concise",
+    ) -> dict:
+        """Draft a crisp 2-3 line professional summary from the active resume and Career Vault."""
+        raise NotImplementedError
+
+    async def trim_long_bullets(
+        self,
+        *,
+        bullets: list[dict],
+        vault_text: str = "",
+    ) -> dict:
+        """Trim filler words only from long (3+ line) resume bullets while preserving every real metric."""
+        raise NotImplementedError
+
 
 

@@ -17,6 +17,12 @@ import type {
   ResumeReview,
   StructuredResume,
   CareerVaultResponse,
+  InlineBulletRewriteRequest,
+  InlineBulletRewriteResponse,
+  InlineSummaryDraftRequest,
+  InlineSummaryDraftResponse,
+  TrimBulletsRequest,
+  TrimBulletsResponse,
   VaultUpgradeRequest,
   VaultUpgradeResponse,
   VaultPolishResponse,
@@ -671,6 +677,39 @@ export async function upgradeResumeWithVault(payload: VaultUpgradeRequest): Prom
     return data
   } catch (err) {
     throw new Error(extractError(err, 'Could not analyze resume with Career Vault.'))
+  }
+}
+
+export async function rewriteBulletInline(
+  payload: InlineBulletRewriteRequest,
+): Promise<InlineBulletRewriteResponse> {
+  try {
+    const { data } = await api.post<InlineBulletRewriteResponse>('/vault/rewrite-bullet', payload)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not rewrite this bullet right now.'))
+  }
+}
+
+export async function draftSummaryInline(
+  payload: InlineSummaryDraftRequest,
+): Promise<InlineSummaryDraftResponse> {
+  try {
+    const { data } = await api.post<InlineSummaryDraftResponse>('/vault/draft-summary', payload)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not draft a summary right now.'))
+  }
+}
+
+export async function trimLongBullets(
+  payload: TrimBulletsRequest,
+): Promise<TrimBulletsResponse> {
+  try {
+    const { data } = await api.post<TrimBulletsResponse>('/vault/trim-bullets', payload)
+    return data
+  } catch (err) {
+    throw new Error(extractError(err, 'Could not trim long bullets right now.'))
   }
 }
 

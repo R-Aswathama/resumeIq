@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
@@ -102,5 +103,85 @@ class VaultGenerateResumeResponse(BaseModel):
     missing_fields: list[str] = Field(default_factory=list)
     matched_competencies: list[str] = Field(default_factory=list)
     vault_bullets_used: int = 0
+
+
+InlineBulletRewriteAction = Literal["vault_metric", "sharpen", "shorten", "tailor"]
+
+
+class InlineBulletRewriteRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    bullet_text: str = Field(..., min_length=1, max_length=1200)
+    action: InlineBulletRewriteAction = "sharpen"
+    section: str = Field(default="experience", max_length=60)
+    entry_title: str | None = Field(default=None, max_length=200)
+    entry_subtitle: str | None = Field(default=None, max_length=200)
+    target_role: str | None = Field(default=None, max_length=160)
+    job_description: str | None = Field(default=None, max_length=15_000)
+
+
+class InlineBulletRewriteResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    original: str
+    improved: str
+    reason: str = ""
+    vault_excerpt: str = ""
+    metrics_added: list[str] = Field(default_factory=list)
+    used_vault: bool = False
+
+
+InlineSummaryTone = Literal["concise", "technical", "leadership"]
+
+
+class InlineSummaryDraftRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    resume: StructuredResume
+    target_role: str | None = Field(default=None, max_length=160)
+    job_description: str | None = Field(default=None, max_length=15_000)
+    tone: InlineSummaryTone = "concise"
+
+
+class InlineSummaryDraftResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    summary: str
+    reason: str = ""
+    highlights_used: list[str] = Field(default_factory=list)
+    used_vault: bool = False
+
+
+class TrimBulletsRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    resume: StructuredResume
+    max_bullets: int = Field(default=6, ge=1, le=12)
+    min_chars: int = Field(default=175, ge=100, le=500)
+
+
+class TrimmedBulletProposal(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    bullet_id: str
+    section: str = "experience"
+    entry_title: str | None = None
+    original: str
+    trimmed: str
+    chars_saved: int = 0
+    estimated_lines_saved: float = 0.0
+    preserved_metrics: list[str] = Field(default_factory=list)
+    reason: str = ""
+
+
+class TrimBulletsResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    proposals: list[TrimmedBulletProposal] = Field(default_factory=list)
+    total_chars_saved: int = 0
+    estimated_lines_saved: float = 0.0
+    summary: str = ""
+
+
 
 

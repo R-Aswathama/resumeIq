@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categorizeSectionTitle, parseVaultOutline } from './vaultOutline'
+import { categorizeSectionTitle, extractVaultSnippets, parseVaultOutline } from './vaultOutline'
 
 describe('vaultOutline parser', () => {
   it('returns an empty array for empty or whitespace-only text', () => {
@@ -82,5 +82,30 @@ More details here`
     expect(categorizeSectionTitle('Amazon Web Services (Senior SDE)')).toBe('company')
     expect(categorizeSectionTitle('Key Metric Highlights: QPS & Latency')).toBe('metric')
     expect(categorizeSectionTitle('Miscellaneous Thoughts')).toBe('general')
+  })
+
+  it('extracts searchable Career Vault snippets while skipping contact info, code fences, and years as metrics', () => {
+    const text = `Candidate: Jane Doe
+Email: jane@example.com
+
+## Microsoft (2022-2025)
+- Scaled query pipeline to 2M daily queries, cutting p99 latency by 45%.
+\`\`\`sql
+SELECT * FROM metrics;
+\`\`\`
+
+### System Design Simulator
+- Built interactive distributed systems simulator used by 350+ engineers in 2024.`
+
+    const snippets = extractVaultSnippets(text)
+    expect(snippets).toHaveLength(2)
+    expect(snippets[0].sectionTitle).toBe('Microsoft (2022-2025)')
+    expect(snippets[0].category).toBe('company')
+    expect(snippets[0].hasMetric).toBe(true)
+    expect(snippets[0].metrics).toEqual(expect.arrayContaining(['2M', '45%']))
+
+    expect(snippets[1].sectionTitle).toBe('System Design Simulator')
+    expect(snippets[1].category).toBe('project')
+    expect(snippets[1].metrics).not.toContain('2024')
   })
 })

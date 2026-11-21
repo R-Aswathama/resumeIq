@@ -20,6 +20,7 @@ from app.services.ratelimit import rate_limit_analyze
 from app.services.report_ttl import purge_expired
 from app.services.resume_document_service import new_resume_document_defaults
 from app.services.resume_parser import UnsupportedResumeError, extract_text
+from app.services.vault_service import get_user_vault
 from app.services.user_analytics import (
     track_report_created,
     track_report_analyzed,
@@ -64,6 +65,11 @@ async def analyze_resume(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     try:
+        resolved_vault: str | None = None
+        if auth_context is not None:
+            vault_record = get_user_vault(db, auth_context.user.id)
+            if vault_record and vault_record.raw_content and vault_record.raw_content.strip():
+                resolved_vault = vault_record.raw_content.strip()
         artifacts = await run_analysis_artifacts(
             resume_text=resume_text,
             jd_text=jd,
@@ -71,6 +77,7 @@ async def analyze_resume(
             role=role,
             candidate_name=candidate_name,
             include_resume_editor=False,
+            vault_text=resolved_vault,
         )
     except ProviderRateLimitError as exc:
         headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None

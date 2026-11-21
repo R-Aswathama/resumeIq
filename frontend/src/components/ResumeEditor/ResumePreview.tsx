@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { FileText, LayoutTemplate, Sparkles } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { FileText, LayoutTemplate, LoaderCircle, Scissors, Sparkles } from 'lucide-react'
 import type { ResumePresentation, StructuredResume } from '../../types'
 import type { CanvasAiHighlights } from './canvasAiHighlights'
 import type { InteractiveCanvasActions } from './CanvasFloatingToolbar'
@@ -23,6 +23,9 @@ interface ResumePreviewProps {
   aiHighlights?: CanvasAiHighlights | null
   designRail?: ResumeDesignRailProps
   activeSectionId?: string | null
+  onAiTrimOnePage?: () => void
+  aiTrimLoading?: boolean
+  trimBanner?: ReactNode
 }
 
 export default function ResumePreview({
@@ -39,6 +42,9 @@ export default function ResumePreview({
   aiHighlights,
   designRail,
   activeSectionId = null,
+  onAiTrimOnePage,
+  aiTrimLoading = false,
+  trimBanner = null,
 }: ResumePreviewProps) {
   const hasInteractiveCanvas = Boolean(document)
   const [selectedMode, setSelectedMode] = useState<ResumePreviewMode>(initialMode)
@@ -142,19 +148,38 @@ export default function ResumePreview({
             </button>
           )}
           {pageCount && (
-            <span
-              title={
-                pageCount === 2 || warning === 'two_pages'
-                  ? 'One page is preferred, but two pages are allowed.'
-                  : undefined
-              }
-              className={`inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-semibold ${pageCount === 2 ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}`}
-            >
-              {pageCount} {pageCount === 1 ? 'page' : 'pages'}
-            </span>
+            <div className="inline-flex items-center gap-1">
+              <span
+                title={
+                  pageCount === 2 || warning === 'two_pages'
+                    ? 'One page is preferred, but two pages are allowed.'
+                    : undefined
+                }
+                className={`inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-semibold ${pageCount === 2 ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}`}
+              >
+                {pageCount} {pageCount === 1 ? 'page' : 'pages'}
+              </span>
+              {(pageCount === 2 || warning === 'two_pages') && onAiTrimOnePage && (
+                <button
+                  type="button"
+                  disabled={aiTrimLoading}
+                  onClick={onAiTrimOnePage}
+                  title="Trim filler words only from 3+ line bullets to fit 1 page while keeping all metrics"
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-300 dark:border-amber-700 bg-amber-100/80 dark:bg-amber-950/70 px-2.5 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-200/80 dark:hover:bg-amber-900/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer disabled:opacity-50"
+                >
+                  {aiTrimLoading ? (
+                    <LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : (
+                    <Scissors className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  <span>{aiTrimLoading ? 'Trimming...' : 'AI trim'}</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>
+      {trimBanner}
       {showingEarlierPreview && (
         <p className="journey-copy border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-5 py-3 shrink-0" role="note">
           Showing the last successful preview. It may not include your latest edits.
@@ -177,6 +202,8 @@ export default function ResumePreview({
               showAiHighlights={showAiHighlights}
               pageCount={pageCount}
               activeSectionId={activeSectionId}
+              onAiTrimOnePage={onAiTrimOnePage}
+              aiTrimLoading={aiTrimLoading}
               onAutoFitOnePage={
                 designRail
                   ? () => {

@@ -57,7 +57,7 @@ export default function JobTailoringModal({
           <div>
             <h2 id="tailor-resume-title" className="text-xl font-bold text-content-primary">Tailor resume to a job</h2>
             <p className="mt-1 text-sm text-content-muted">
-              Enter a job description to get AI suggestions tailored to this role.
+              Enter a job description to get AI suggestions tailored to this role, enriched with your Career Vault notes when available.
             </p>
           </div>
           <button
