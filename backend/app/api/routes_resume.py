@@ -55,6 +55,7 @@ from app.services.resume_document_service import (
     ValidatedResumeRender,
     editor_document_response,
     new_resume_document_defaults,
+    normalize_stored_style_options,
     resume_pdf_filename,
     save_resume_document,
     validate_guest_render_request,
@@ -120,7 +121,10 @@ def _require_resume_style_panel(
     try:
         stored_styles = (
             ResumePresentation.model_validate(
-                {"template_id": stored.template_id, "style_options": stored.style_options or {}}
+                {
+                    "template_id": stored.template_id,
+                    "style_options": normalize_stored_style_options(stored.style_options),
+                }
             ).style_options
             if stored else None
         )

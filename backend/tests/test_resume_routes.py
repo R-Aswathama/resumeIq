@@ -1766,3 +1766,36 @@ def test_preview_supports_etag_and_304_not_modified(monkeypatch, client, session
     assert res3.status_code == 200
     assert res3.content == b"%PDF-etag-test"
 
+
+def test_loads_pre_cleanup_v2_row_with_legacy_unstyled_default_style_options(
+    client,
+    session_factory,
+):
+    report_id, owner_token, _ = _create_owner_data(session_factory, "legacy-style-opts-owner")
+    with session_factory() as db:
+        row = db.query(ResumeDocument).filter(ResumeDocument.analysis_id == report_id).one()
+        # Pre-cleanup v2 rows serialized these 6 default keys without style_revision.
+        row.template_id = "professional"
+        row.style_options = {
+            "font_family": "lato",
+            "density": "balanced",
+            "margin": "standard",
+            "heading_style": "ruled",
+            "accent_color": "black",
+            "contact_icons": True,
+        }
+        row.source_data = {**row.source_data, "schema_version": "1"}
+        db.commit()
+
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+    response = client.get(f"/api/reports/{report_id}/resume")
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["document"]["schema_version"] == "2"
+    assert body["document"]["contact"]["full_name"] == "Resume Owner"
+    assert len(body["document"]["experience"]) > 0
+    assert body["presentation"] == {"template_id": "professional", "style_options": {}}
+    assert body["template_version"] == "standard-v2"
+
+

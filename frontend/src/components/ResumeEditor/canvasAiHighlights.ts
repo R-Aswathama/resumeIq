@@ -210,7 +210,10 @@ export function buildCanvasAiHighlights(
       let bestScore = 0
       for (const candidate of candidates) {
         if (byBulletId.has(candidate.bulletId)) continue
-        const score = (
+        const shorterLen = Math.min(candidate.normalized.length, origNorm.length)
+        const longerLen = Math.max(candidate.normalized.length, origNorm.length)
+        const safeSubstring = shorterLen >= 12 || (longerLen > 0 && shorterLen / longerLen >= 0.4)
+        const score = safeSubstring && (
           candidate.normalized.includes(origNorm) || origNorm.includes(candidate.normalized)
         )
           ? 0.92

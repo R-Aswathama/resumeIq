@@ -189,4 +189,21 @@ describe('canvasAiHighlights', () => {
     expect(achApplied.applied).toBe(true)
     expect(achApplied.updated.achievements[0].text).toBe('Placed 1st of 60 teams at campus hackathon.')
   })
+
+  it('does not false-match very short bullets via substring against long improvements', () => {
+    const doc = sampleResume()
+    doc.experience[0].bullets = [{ id: 'short-b', text: 'Go' }]
+    doc.projects = []
+    const guidance = sampleGuidance({
+      bullet_improvements: [
+        {
+          original: 'Implemented LRU cache in Go.',
+          improved: 'Engineered concurrent LRU cache in Go reducing read latency by 55%.',
+        },
+      ],
+    })
+
+    const highlights = buildCanvasAiHighlights(doc, guidance, null)
+    expect(highlights.byBulletId.has('short-b')).toBe(false)
+  })
 })

@@ -633,4 +633,22 @@ describe('InteractiveResumeCanvas', () => {
     expect(within(canvas).queryByRole('button', { name: 'Review AI suggestion for bullet' })).not.toBeInTheDocument()
     expect(within(canvas).queryByRole('button', { name: /AI suggestion/ })).not.toBeInTheDocument()
   })
+
+  it('exposes Show heading toggle on the toolbar when a non-Summary section has a blank heading', () => {
+    const doc = sampleDocument()
+    const expLayout = doc.section_layout!.find((item) => item.section_id === 'experience')!
+    expLayout.title = ''
+    const actions: InteractiveCanvasActions = {
+      onEditBlock: vi.fn(),
+      onMoveSection: vi.fn(),
+      onToggleSectionTitle: vi.fn(),
+    }
+
+    render(<InteractiveResumeCanvas document={doc} actions={actions} />)
+
+    const expToolbar = screen.getByRole('toolbar', { name: 'Experience section actions' })
+    const showHeadingBtn = within(expToolbar).getByRole('button', { name: 'Show Experience heading' })
+    fireEvent.click(showHeadingBtn)
+    expect(actions.onToggleSectionTitle).toHaveBeenCalledWith('experience')
+  })
 })

@@ -1656,6 +1656,23 @@ describe('ResumeEditorPage', () => {
     expect(institutionInput).toHaveValue('State University')
     expect(institutionInput).toHaveFocus()
 
+    // Moving focus to another input inside the entry and typing must NOT steal focus back to Institution
+    const credentialInput = screen.getByLabelText('Credential')
+    credentialInput.focus()
+    fireEvent.change(credentialInput, { target: { value: 'B.S. Computer Science (Honors)' } })
+    expect(credentialInput).toHaveFocus()
+
+    // Opening Design Studio + pinning a canvas section: first Escape unpins canvas WITHOUT closing Design Studio
+    fireEvent.click(screen.getByRole('button', { name: /Customize design/i }))
+    expect(screen.getByRole('group', { name: 'Layout preset' })).toBeInTheDocument()
+    const summaryCanvasBlock = canvas.querySelector('[data-canvas-section="summary"]') as HTMLElement
+    fireEvent.click(summaryCanvasBlock)
+    expect(summaryCanvasBlock).toHaveAttribute('data-pinned', 'true')
+    fireEvent.keyDown(window.document, { key: 'Escape' })
+    expect(summaryCanvasBlock).toHaveAttribute('data-pinned', 'false')
+    expect(screen.getByRole('group', { name: 'Layout preset' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Edit content/i }))
+
     // Inline rename Experience heading directly on the canvas -> syncs both canvas and editor tab nav
     const expSection = canvas.querySelector('[data-canvas-section="experience"]') as HTMLElement
     fireEvent.doubleClick(expSection.querySelector('[data-canvas-heading="true"]') as HTMLElement)

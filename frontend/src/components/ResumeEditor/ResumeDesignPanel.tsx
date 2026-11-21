@@ -62,7 +62,7 @@ export default function ResumeDesignPanel({
   useEffect(() => {
     if (!open) return
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') closeSettings()
+      if (e.key === 'Escape' && !e.defaultPrevented) closeSettings()
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)

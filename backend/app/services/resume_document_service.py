@@ -71,11 +71,33 @@ def new_resume_document_defaults(
     )
 
 
+_LEGACY_UNSTYLED_DEFAULT_STYLE_OPTIONS = {
+    "font_family": "lato",
+    "density": "balanced",
+    "margin": "standard",
+    "heading_style": "ruled",
+    "accent_color": "black",
+    "contact_icons": True,
+}
+
+
+def normalize_stored_style_options(raw: dict | None) -> dict:
+    """Normalize persisted unstyled default dicts from pre-v2-cleanup rows to {}."""
+    if not isinstance(raw, dict):
+        return {}
+    if raw.get("style_revision") is None and raw == _LEGACY_UNSTYLED_DEFAULT_STYLE_OPTIONS:
+        return {}
+    return raw
+
+
 def _clean_resume_dict(raw: dict | None) -> dict:
     if not isinstance(raw, dict):
         return {}
     allowed_fields = set(StructuredResume.model_fields.keys())
-    return {k: v for k, v in raw.items() if k in allowed_fields}
+    cleaned = {k: v for k, v in raw.items() if k in allowed_fields}
+    if cleaned.get("schema_version") in (1, "1", 2):
+        cleaned["schema_version"] = "2"
+    return cleaned
 
 
 def _safe_validate_resume(raw: dict | None, fallback_name: str | None = None) -> StructuredResume:
@@ -255,7 +277,7 @@ def _stored_presentation(document: ResumeDocument) -> ResumePresentation | None:
         return ResumePresentation.model_validate(
             {
                 "template_id": document.template_id,
-                "style_options": document.style_options or {},
+                "style_options": normalize_stored_style_options(document.style_options),
             }
         )
     except (TypeError, ValueError) as exc:

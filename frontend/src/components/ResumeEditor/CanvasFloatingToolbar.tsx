@@ -309,7 +309,7 @@ export function CanvasSectionToolbar({
   const { toolbarRef, handleKeyDown } = useToolbarRovingFocus(onDismiss)
   const canStyle = Boolean(actions.onUpdateStyle)
   const canHide = Boolean(actions.onToggleSectionVisible)
-  const canToggleTitle = Boolean(isSummary && actions.onToggleSectionTitle)
+  const canToggleTitle = Boolean((isSummary || !hasVisibleTitle) && actions.onToggleSectionTitle)
   const canMoveUp = Boolean(prevSectionId)
   const canMoveDown = Boolean(nextSectionId)
 
@@ -385,12 +385,12 @@ export function CanvasSectionToolbar({
               {canToggleTitle && (
                 <button
                   type="button"
-                  aria-label="Toggle Summary heading"
+                  aria-label={isSummary ? 'Toggle Summary heading' : `Show ${sectionLabel} heading`}
                   aria-pressed={hasVisibleTitle}
-                  title={hasVisibleTitle ? 'Hide Summary heading' : 'Show Summary heading'}
+                  title={hasVisibleTitle ? `Hide ${sectionLabel} heading` : `Show ${sectionLabel} heading`}
                   onClick={() => {
                     actions.onToggleSectionTitle?.(sectionId)
-                    onAnnounce(hasVisibleTitle ? 'Summary heading hidden' : 'Summary heading shown')
+                    onAnnounce(hasVisibleTitle ? `${sectionLabel} heading hidden` : `${sectionLabel} heading shown`)
                   }}
                   className="canvas-toolbar-btn gap-1 px-1.5 text-[11px] font-medium"
                 >

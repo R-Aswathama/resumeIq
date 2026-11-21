@@ -40,6 +40,9 @@ export function useEditorHighlightTarget(
   activeSection: string,
   onClearHighlight?: () => void,
 ) {
+  const onClearRef = useRef(onClearHighlight)
+  onClearRef.current = onClearHighlight
+
   useEffect(() => {
     if (!highlightTarget) return
     if (highlightTarget.section && highlightTarget.section !== activeSection) return
@@ -97,7 +100,7 @@ export function useEditorHighlightTarget(
 
         fadeTimer = win.setTimeout(() => {
           targetEl?.classList.remove(...classes)
-          onClearHighlight?.()
+          onClearRef.current?.()
         }, isEditTone ? 2200 : 3000)
       }
     }
@@ -114,7 +117,7 @@ export function useEditorHighlightTarget(
       if (fadeTimer !== undefined) win.clearTimeout(fadeTimer)
       highlightedEl?.classList.remove(...classes)
     }
-  }, [highlightTarget, activeSection, onClearHighlight])
+  }, [highlightTarget, activeSection])
 }
 
 interface ResumeSectionEditorProps {

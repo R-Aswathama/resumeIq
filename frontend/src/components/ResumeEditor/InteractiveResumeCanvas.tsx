@@ -540,6 +540,7 @@ export default function InteractiveResumeCanvas({
   const pointerDragRef = useRef<ActivePointerDrag | null>(null)
   const ignoringBlurRef = useRef(false)
   const pendingFocusHandleIdRef = useRef<string | null>(null)
+  const renameSettledRef = useRef(false)
   const [pinnedBlock, setPinnedBlock] = useState<string | null>(null)
   const [openAiBulletId, setOpenAiBulletId] = useState<string | null>(null)
   const [skillsTrayOpen, setSkillsTrayOpen] = useState(false)
@@ -636,6 +637,8 @@ export default function InteractiveResumeCanvas({
     if (!pinnedBlock && !openAiBulletId) return
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape' && !pointerDragRef.current && !grabbedSection && !renamingSection) {
+        event.preventDefault()
+        event.stopPropagation()
         if (openAiBulletId) {
           setOpenAiBulletId(null)
           return
@@ -649,10 +652,10 @@ export default function InteractiveResumeCanvas({
         setPinnedBlock(null)
       }
     }
-    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keydown', handleKeyDown, true)
     window.addEventListener('pointerdown', handlePointerDown)
     return () => {
-      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keydown', handleKeyDown, true)
       window.removeEventListener('pointerdown', handlePointerDown)
     }
   }, [grabbedSection, openAiBulletId, pinnedBlock, renamingSection])
@@ -702,11 +705,13 @@ export default function InteractiveResumeCanvas({
       return
     }
     event.stopPropagation()
+    if (openAiBulletId) setOpenAiBulletId(null)
     setPinnedBlock((current) => (current === blockId ? null : blockId))
   }
 
   const startRename = (item: StructuredResumeSectionLayout, sectionLabel: string) => {
     if (!interactive || !actions?.onRenameSection) return
+    renameSettledRef.current = false
     setPinnedBlock(item.section_id)
     setRenamingSection({
       sectionId: item.section_id,
@@ -716,10 +721,19 @@ export default function InteractiveResumeCanvas({
   }
 
   const commitRename = (sectionId: string, nextDraft: string, fallbackLabel: string) => {
+    if (renameSettledRef.current) return
+    renameSettledRef.current = true
     const trimmed = nextDraft.trim()
     actions?.onRenameSection?.(sectionId, trimmed)
     setRenamingSection(null)
     setAnnouncement(trimmed ? `Renamed section to ${trimmed}` : `Hid heading for ${fallbackLabel}`)
+  }
+
+  const cancelRename = (fallbackLabel: string) => {
+    if (renameSettledRef.current) return
+    renameSettledRef.current = true
+    setRenamingSection(null)
+    setAnnouncement(`Cancelled renaming ${fallbackLabel}`)
   }
 
   const fullName = document.contact?.full_name?.trim() ?? ''
@@ -786,8 +800,7 @@ export default function InteractiveResumeCanvas({
               } else if (event.key === 'Escape') {
                 event.preventDefault()
                 event.stopPropagation()
-                setRenamingSection(null)
-                setAnnouncement(`Cancelled renaming ${renamingSection.fallbackLabel}`)
+                cancelRename(renamingSection.fallbackLabel)
               }
             }}
             onBlur={() => {
@@ -809,8 +822,7 @@ export default function InteractiveResumeCanvas({
             onMouseDown={(event) => event.preventDefault()}
             onClick={(event) => {
               event.stopPropagation()
-              setRenamingSection(null)
-              setAnnouncement(`Cancelled renaming ${renamingSection.fallbackLabel}`)
+              cancelRename(renamingSection.fallbackLabel)
             }}
             className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
           >
@@ -1468,7 +1480,10 @@ export default function InteractiveResumeCanvas({
     const focusHandleId = pendingFocusHandleIdRef.current
     if (focusHandleId && list) {
       pendingFocusHandleIdRef.current = null
-      const sectionEl = list.querySelector<HTMLElement>(`:scope > [data-canvas-section="${focusHandleId}"]`)
+      const escapedId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(focusHandleId)
+        : focusHandleId.replace(/["\\]/g, '\\$&')
+      const sectionEl = list.querySelector<HTMLElement>(`:scope > [data-canvas-section="${escapedId}"]`)
       const handleEl = sectionEl?.querySelector<HTMLButtonElement>('[data-canvas-drag-handle]')
       sectionEl?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
       handleEl?.focus?.({ preventScroll: true })
@@ -1801,6 +1816,9 @@ export default function InteractiveResumeCanvas({
       ignoringBlurRef.current = true
       pendingFocusHandleIdRef.current = sectionId
       applySectionOrder(sectionId, targetIndex, nextIds, renderedIds)
+      queueMicrotask(() => {
+        ignoringBlurRef.current = false
+      })
       setAnnouncement(`Moved ${sectionLabel} to position ${targetIndex + 1} of ${renderedIds.length}`)
       return
     }
@@ -1815,6 +1833,11 @@ export default function InteractiveResumeCanvas({
         ignoringBlurRef.current = true
         pendingFocusHandleIdRef.current = sectionId
         applySectionOrder(sectionId, origIndex, origOrder, renderedIds)
+        queueMicrotask(() => {
+          ignoringBlurRef.current = false
+        })
+      } else {
+        ignoringBlurRef.current = false
       }
       setGrabbedSection(null)
       setAnnouncement(`Cancelled reordering ${sectionLabel}`)
@@ -1853,6 +1876,7 @@ export default function InteractiveResumeCanvas({
         data-header-alignment={style.headerAlignment}
         data-contact-icons={String(style.contactIcons)}
         onClick={() => {
+          if (openAiBulletId) setOpenAiBulletId(null)
           if (pinnedBlock) setPinnedBlock(null)
         }}
         className="resume-paper-sheet w-full rounded-[2px] border border-slate-300/90 dark:border-slate-700 bg-white text-slate-950 shadow-sm transition-[padding,font-size] duration-150 motion-reduce:transition-none"
