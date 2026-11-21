@@ -181,6 +181,7 @@ export default function ResumeEditorPage() {
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit')
   const [focusTarget, setFocusTarget] = useState<'edit' | 'preview' | null>(null)
   const editPanelRef = useRef<HTMLDivElement>(null)
+  const tabNavRef = useRef<HTMLElement>(null)
   const previewPaneRef = useRef<HTMLDivElement>(null)
   const splitContainerRef = useRef<HTMLDivElement>(null)
   const splitDragRef = useRef<{ pointerId: number } | null>(null)
@@ -745,6 +746,17 @@ export default function ResumeEditorPage() {
         : dirty
           ? 'Unsaved changes'
           : saveStatus === 'saved' ? 'Saved' : 'No unsaved changes'
+
+  useEffect(() => {
+    const nav = tabNavRef.current
+    if (!nav || typeof nav.scrollTo !== 'function') return
+    const activeButton = nav.querySelector<HTMLElement>('[aria-current="step"]')
+    if (!activeButton) return
+    const reduced = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const left = activeButton.offsetLeft - (nav.clientWidth - activeButton.offsetWidth) / 2
+    nav.scrollTo({ left: Math.max(0, left), behavior: reduced ? 'auto' : 'smooth' })
+  }, [activeTab, tabs.length])
 
   useEffect(() => {
     if (!focusTarget) return
@@ -2080,8 +2092,12 @@ export default function ResumeEditorPage() {
         <fieldset id="resume-edit-pane" data-testid="resume-edit-pane" data-active={mobileView === 'edit'} className="editor-edit-pane">
           <div className="sticky top-0 z-10 min-w-0 bg-page pb-2 pt-0.5 transition-colors">
             <div className="overflow-hidden rounded-xl border border-border-theme bg-surface shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-1.5 p-1.5">
-                <nav className="flex flex-1 min-w-0 flex-wrap gap-1" aria-label="Resume sections">
+              <div className="flex min-h-11 items-center gap-1.5 p-1.5">
+                <nav
+                  ref={tabNavRef}
+                  className="no-scrollbar flex flex-1 min-w-0 flex-nowrap items-center gap-1 overflow-x-auto"
+                  aria-label="Resume sections"
+                >
                   {tabs.map((tab) => {
                     const suggestionCount = (tab.id in sectionSuggestionCounts)
                       ? sectionSuggestionCounts[tab.id as BuiltInEditorTab] ?? 0
@@ -2101,7 +2117,7 @@ export default function ResumeEditorPage() {
                         }
                         aria-current={activeTab === tab.id ? 'step' : undefined}
                         onClick={() => selectSection(tab.id)}
-                        className="journey-tab !min-h-8 !px-2.5 !py-1 !text-xs inline-flex items-center gap-1"
+                        className="journey-tab !min-h-8 !px-2.5 !py-1 !text-xs inline-flex shrink-0 items-center gap-1"
                       >
                         <span>{tab.label}</span>
                         {isComplete && (
@@ -2131,24 +2147,21 @@ export default function ResumeEditorPage() {
                     </button>
                   )}
                 </nav>
-                <div className="flex shrink-0 items-center gap-1.5 pl-1">
-                  <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] tabular-nums text-content-muted">
-                    <span>Step {activeTabIndex + 1} of {tabs.length}</span>
-                    <span className="font-semibold text-brand-600 dark:text-sky-400">{progressPercent}%</span>
-                  </span>
+                <div className="flex shrink-0 items-center border-l border-border-theme pl-1.5">
                   <button
                     type="button"
+                    aria-label="Writing tip"
+                    title="Writing tip"
                     aria-expanded={sectionTipOpen}
                     aria-controls={sectionTipId}
                     onClick={() => setSectionTipOpen((current) => !current)}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 cursor-pointer ${
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 cursor-pointer ${
                       sectionTipOpen
                         ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-sky-500/40 dark:bg-sky-950/50 dark:text-sky-300'
                         : 'border-border-theme bg-surface-subtle text-content-muted hover:text-content-primary'
                     }`}
                   >
                     <HelpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Writing tip</span>
                   </button>
                 </div>
               </div>
@@ -2244,6 +2257,7 @@ export default function ResumeEditorPage() {
               <div className="text-[11px] font-medium text-content-muted hidden sm:flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
                 <span>Step {activeTabIndex + 1} of {tabs.length} · {tabs[activeTabIndex]?.label}</span>
+                <span className="font-semibold tabular-nums text-brand-600 dark:text-sky-400">{progressPercent}%</span>
                 <span aria-hidden="true">·</span>
                 <kbd className="rounded border border-border-theme bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-content-secondary">
                   Cmd/Ctrl + [ or ]

@@ -456,6 +456,15 @@ body {
 }
 
 /* Interactive resume paper canvas: container-driven scaling with WCAG 1.4.4-safe clamp bounds (max <= 2.5x min). */
+/* Hide the scrollbar on single-row horizontally scrollable strips (section tabs) while keeping scroll. */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .resume-paper-stage {
   container-type: inline-size;
   container-name: resume-paper;

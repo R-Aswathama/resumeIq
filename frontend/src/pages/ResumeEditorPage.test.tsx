@@ -820,12 +820,12 @@ describe('ResumeEditorPage', () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
 
-    expect(await screen.findByText('Step 1 of 8')).toBeInTheDocument()
+    expect(await screen.findByText('Step 1 of 8 · Contact')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Writing tip' }))
     expect(screen.getByText(/details a recruiter can use to identify and contact you/i)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next: Education' }))
 
-    expect(screen.getByText('Step 2 of 8')).toBeInTheDocument()
+    expect(screen.getByText('Step 2 of 8 · Education')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Writing tip' }))
     expect(screen.getByText(/education is often the strongest starting section/i)).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Contact' })).toBeInTheDocument()
