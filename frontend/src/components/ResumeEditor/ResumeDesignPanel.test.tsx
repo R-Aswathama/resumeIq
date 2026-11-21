@@ -164,7 +164,8 @@ describe('Resume design workflow clarity', () => {
       style_options: {
         style_revision: 'style-v2',
         density: 'compact',
-        margin: 'narrow',
+        font_size: 9.5,
+        margin: 0.4,
       },
     })
   })

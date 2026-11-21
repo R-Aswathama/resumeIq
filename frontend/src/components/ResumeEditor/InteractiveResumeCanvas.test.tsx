@@ -247,6 +247,22 @@ describe('InteractiveResumeCanvas', () => {
     expect(guide).toHaveTextContent('End of Page 1')
     fireEvent.click(within(guide).getByRole('button', { name: 'Fit to 1 page' }))
     expect(onAutoFit).toHaveBeenCalledOnce()
+
+    // Once compact fit is active and still 2 pages, the same button becomes AI trim bullets
+    const onAiTrim = vi.fn()
+    rerender(
+      <InteractiveResumeCanvas
+        document={sampleDocument()}
+        pageCount={2}
+        compactFitApplied
+        onAutoFitOnePage={onAutoFit}
+        onAiTrimOnePage={onAiTrim}
+      />,
+    )
+    const updatedGuide = screen.getByTestId('canvas-page-break-guide')
+    expect(within(updatedGuide).queryByRole('button', { name: 'Fit to 1 page' })).not.toBeInTheDocument()
+    fireEvent.click(within(updatedGuide).getByRole('button', { name: 'AI trim bullets' }))
+    expect(onAiTrim).toHaveBeenCalledOnce()
   })
 
   it('blocks unsafe javascript URLs and derives section order when section_layout is omitted', () => {

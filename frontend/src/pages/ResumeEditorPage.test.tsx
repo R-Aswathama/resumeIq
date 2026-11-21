@@ -1472,7 +1472,8 @@ describe('ResumeEditorPage', () => {
         style_options: {
           style_revision: 'style-v2',
           density: 'compact',
-          margin: 'narrow',
+          font_size: 9.5,
+          margin: 0.4,
         },
       },
       expect.any(AbortSignal),
@@ -2574,7 +2575,9 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     )
   })
 
-  it('runs Smart AI Trim from the 2 pages badge, previews inline, applies all trims, and supports Undo AI', async () => {
+  it('uses adaptive 2-click flow beside the 2 pages badge: Fit to 1 page first, then AI trim bullets if still 2 pages', async () => {
+    auth.status.resume_template_gallery_available = true
+    auth.status.resume_style_panel_available = true
     const longBullet =
       'Worked closely with multiple different backend teams in order to successfully design and implement a distributed caching layer utilizing Redis and PostgreSQL, cutting p99 latency by 45% across 2M daily queries.'
     const trimmedBullet =
@@ -2591,7 +2594,12 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
         },
       ],
     }
-    mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithLongBullet }))
+    mocks.getResumeDocument.mockResolvedValue(
+      editor({
+        document: docWithLongBullet,
+        presentation: professionalPresentation(),
+      }),
+    )
     mocks.previewResumePdf.mockResolvedValue({
       url: 'blob:two-pages',
       pageCount: 2,
@@ -2620,7 +2628,19 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     renderPage()
     expect(await screen.findByText('2 pages')).toBeInTheDocument()
 
-    const trimButtons = screen.getAllByRole('button', { name: 'AI trim' })
+    // Click 1: before minimum layout is applied, shows Fit to 1 page (no AI trim call yet)
+    expect(screen.queryByRole('button', { name: 'AI trim bullets' })).not.toBeInTheDocument()
+    const fitButtons = screen.getAllByRole('button', { name: 'Fit to 1 page' })
+    fireEvent.click(fitButtons[0])
+    expect(mocks.trimLongBullets).not.toHaveBeenCalled()
+
+    // Immediately shows Checking fit... while the new PDF page count is compiling
+    expect(await screen.findAllByRole('button', { name: 'Checking fit...' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'AI trim bullets' })).not.toBeInTheDocument()
+
+    // Click 2: once PDF confirms it is still 2 pages -> same button becomes AI trim bullets
+    const trimButtons = await screen.findAllByRole('button', { name: 'AI trim bullets' }, { timeout: 2500 })
+    expect(screen.queryByRole('button', { name: 'Fit to 1 page' })).not.toBeInTheDocument()
     fireEvent.click(trimButtons[0])
 
     const trimBar = await screen.findByRole('region', { name: 'AI trim summary' })

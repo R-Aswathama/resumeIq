@@ -43,6 +43,7 @@ import {
   applyCompactFitPreset,
   countActiveStyleOverrides,
   fontSizeToPt,
+  isCompactFitApplied as checkCompactFitApplied,
   marginToInches,
   normalizeFontSizeOverride,
   normalizeMarginOverride,
@@ -65,6 +66,7 @@ export interface ResumeDesignRailProps {
   onUndo?: () => void
   onAiTrimOnePage?: () => void
   aiTrimLoading?: boolean
+  checkingFit?: boolean
 }
 
 const FONT_OPTIONS: Array<{
@@ -126,6 +128,7 @@ export default function ResumeDesignRail({
   onUndo,
   onAiTrimOnePage,
   aiTrimLoading = false,
+  checkingFit = false,
 }: ResumeDesignRailProps) {
   const [pinnedTab, setPinnedTab] = useState<DesignRailTab | null>(null)
   const [hoveredTab, setHoveredTab] = useState<DesignRailTab | null>(null)
@@ -453,10 +456,7 @@ export default function ResumeDesignRail({
   const detailsCustomized =
     activeHeaderAlignment !== null || activeHeadingStyle !== null || activeContactIcons !== null
   const showPageOverflow = pageCount != null && pageCount > 1
-  const isCompactFitApplied =
-    presentation.template_id === 'compact'
-    && selectedResumeStyle(presentation, 'density') === 'compact'
-    && selectedResumeStyle(presentation, 'margin') === 'narrow'
+  const isCompactFitApplied = checkCompactFitApplied(presentation, stylePanelEnabled)
 
   const densityIndex = DENSITY_STEPS.indexOf(effective.density)
   const activeAccentMeta = ACCENTS.find((item) => item.id === effective.accentColor) ?? ACCENTS[0]
@@ -1081,36 +1081,52 @@ export default function ResumeDesignRail({
                   ) : (
                     <span className="text-content-muted">Space budget</span>
                   )}
-                  {showPageOverflow && (
+                  {showPageOverflow && (!isCompactFitApplied ? (
                     <button
                       type="button"
-                      disabled={isCompactFitApplied}
                       onClick={handleAutoFit}
+                      title="Apply Condensed layout, 9.5pt text, tight spacing, and 0.40in margins"
                       className="journey-btn-secondary !min-h-6 !py-0.5 !px-2 text-[11px] inline-flex items-center gap-1"
                     >
                       <Minimize2 className="h-3 w-3" aria-hidden="true" />
-                      {isCompactFitApplied ? 'Compact fit' : 'Fit to 1 page'}
+                      <span>Fit to 1 page</span>
                     </button>
-                  )}
-                </div>
-                {showPageOverflow && onAiTrimOnePage && (
-                  <button
-                    type="button"
-                    disabled={aiTrimLoading}
-                    onClick={() => {
-                      pinActiveIfHovered()
-                      onAiTrimOnePage()
-                    }}
-                    title="Trim filler words only from 3+ line bullets while keeping all metrics"
-                    className="w-full inline-flex min-h-7 items-center justify-center gap-1.5 rounded-lg border border-amber-300/90 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/40 px-2.5 py-1 text-[11px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    {aiTrimLoading ? (
+                  ) : checkingFit ? (
+                    <button
+                      type="button"
+                      disabled
+                      aria-busy="true"
+                      className="inline-flex min-h-6 items-center gap-1 rounded-lg border border-amber-300/90 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200 opacity-80"
+                    >
                       <LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                    ) : (
-                      <Scissors className="h-3 w-3" aria-hidden="true" />
-                    )}
-                    <span>{aiTrimLoading ? 'Trimming long bullets...' : 'AI trim long bullets'}</span>
-                  </button>
+                      <span>Checking fit...</span>
+                    </button>
+                  ) : onAiTrimOnePage ? (
+                    <button
+                      type="button"
+                      disabled={aiTrimLoading}
+                      onClick={() => {
+                        pinActiveIfHovered()
+                        onAiTrimOnePage()
+                      }}
+                      title="Compact layout is already applied. Trim filler words from long bullets while keeping all metrics"
+                      className="inline-flex min-h-6 items-center gap-1 rounded-lg border border-amber-300/90 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {aiTrimLoading ? (
+                        <LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                      ) : (
+                        <Scissors className="h-3 w-3" aria-hidden="true" />
+                      )}
+                      <span>{aiTrimLoading ? 'Trimming...' : 'AI trim bullets'}</span>
+                    </button>
+                  ) : (
+                    <span className="text-[11px] font-medium text-content-muted">Compact fit</span>
+                  ))}
+                </div>
+                {showPageOverflow && isCompactFitApplied && !checkingFit && (
+                  <p className="text-[10px] leading-snug text-content-muted">
+                    Minimum layout applied (9.5pt, 0.40in). Still {pageCount} pages.
+                  </p>
                 )}
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle">
                   <div

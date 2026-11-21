@@ -6,6 +6,7 @@ import ResumeTemplateGallery from './ResumeTemplateGallery'
 import { RESUME_DESIGN_PRESETS, RESUME_STYLE_RECIPES } from './resumeDesignPresets'
 import {
   applyCompactFitPreset,
+  isCompactFitApplied as checkCompactFitApplied,
   presentationsMatch,
   resolveEffectiveResumeStyle,
   selectedResumeStyle,
@@ -47,10 +48,7 @@ export default function ResumeDesignStudio({
   const [showSamples, setShowSamples] = useState(false)
   const effective = resolveEffectiveResumeStyle(presentation)
   const layoutName = RESUME_DESIGN_PRESETS[presentation.template_id].name
-  const isCompactFitApplied =
-    presentation.template_id === 'compact'
-    && selectedResumeStyle(presentation, 'density') === 'compact'
-    && selectedResumeStyle(presentation, 'margin') === 'narrow'
+  const isCompactFitApplied = checkCompactFitApplied(presentation, stylePanelEnabled)
   const showPageOverflow = pageCount != null && pageCount > 1
 
   // Relative space gauge (0-100) showing how airy vs compact current typography & spacing are.

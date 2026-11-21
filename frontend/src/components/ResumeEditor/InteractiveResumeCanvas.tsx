@@ -26,7 +26,11 @@ import {
   type InteractiveCanvasActions,
 } from './CanvasFloatingToolbar'
 import { defaultSectionTitle, synchronizeResumeSectionOrder } from './resumeDraft'
-import { resolveEffectiveResumeStyle, type ResolvedResumeStyle } from './resumeStyleState'
+import {
+  isCompactFitApplied as checkCompactFitApplied,
+  resolveEffectiveResumeStyle,
+  type ResolvedResumeStyle,
+} from './resumeStyleState'
 
 interface InteractiveResumeCanvasProps {
   document: StructuredResume
@@ -35,6 +39,8 @@ interface InteractiveResumeCanvasProps {
   aiHighlights?: CanvasAiHighlights | null
   showAiHighlights?: boolean
   pageCount?: number | null
+  compactFitApplied?: boolean
+  checkingFit?: boolean
   onAutoFitOnePage?: () => void
   onAiTrimOnePage?: () => void
   aiTrimLoading?: boolean
@@ -548,11 +554,14 @@ export default function InteractiveResumeCanvas({
   aiHighlights,
   showAiHighlights = true,
   pageCount = null,
+  compactFitApplied,
+  checkingFit = false,
   onAutoFitOnePage,
   onAiTrimOnePage,
   aiTrimLoading = false,
   activeSectionId = null,
 }: InteractiveResumeCanvasProps) {
+  const isCompactLayoutActive = compactFitApplied ?? checkCompactFitApplied(presentation)
   const style = resolveEffectiveResumeStyle(presentation)
   const spacing = DENSITY_TOKENS[style.density]
   const sections = resolveSections(document)
@@ -2185,34 +2194,45 @@ export default function InteractiveResumeCanvas({
             <span aria-hidden="true" className="flex-1 border-t border-dashed border-amber-500/85" />
             <div className="pointer-events-auto mx-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 shadow-xs">
               <span>End of Page 1</span>
-              {onAutoFitOnePage && (
+              {!isCompactLayoutActive && onAutoFitOnePage ? (
                 <button
                   type="button"
                   onClick={() => {
                     onAutoFitOnePage()
                     setAnnouncement('Applied compact 1-page fit')
                   }}
-                  className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                  title="Switch to Condensed layout, 9.5pt text, tight spacing, and 0.40in margins"
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 cursor-pointer"
                 >
                   <Minimize2 className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                   <span>Fit to 1 page</span>
                 </button>
-              )}
-              {onAiTrimOnePage && (
+              ) : checkingFit ? (
+                <button
+                  type="button"
+                  disabled
+                  aria-busy="true"
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-500/80 px-2 py-0.5 text-[10px] font-bold text-white opacity-90"
+                >
+                  <LoaderCircle className="h-2.5 w-2.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  <span>Checking fit...</span>
+                </button>
+              ) : onAiTrimOnePage ? (
                 <button
                   type="button"
                   disabled={aiTrimLoading}
                   onClick={() => onAiTrimOnePage()}
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-400/90 bg-white px-2 py-0.5 text-[10px] font-bold text-amber-900 hover:bg-amber-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 disabled:opacity-50"
+                  title="Compact layout is already applied. Trim filler words from long bullets while keeping all metrics"
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 disabled:opacity-50 cursor-pointer"
                 >
                   {aiTrimLoading ? (
                     <LoaderCircle className="h-2.5 w-2.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   ) : (
                     <Scissors className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                   )}
-                  <span>{aiTrimLoading ? 'Trimming...' : 'AI trim'}</span>
+                  <span>{aiTrimLoading ? 'Trimming...' : 'AI trim bullets'}</span>
                 </button>
-              )}
+              ) : null}
             </div>
             <span aria-hidden="true" className="w-6 border-t border-dashed border-amber-500/85" />
           </div>

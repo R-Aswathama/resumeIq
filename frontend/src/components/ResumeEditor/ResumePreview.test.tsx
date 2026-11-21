@@ -156,9 +156,21 @@ describe('ResumePreview states', () => {
     expect(screen.queryByRole('button', { name: 'Toggle AI highlights' })).not.toBeInTheDocument()
   })
 
-  it('renders the AI trim action beside the 2 pages badge and triggers trim on click', () => {
+  it('adapts the 2-page action from Fit to 1 page to AI trim bullets once minimum layout is applied', () => {
     const onAiTrimOnePage = vi.fn()
-    render(
+    const onChange = vi.fn()
+    const compactPresentation = {
+      template_id: 'compact' as const,
+      style_options: {
+        style_revision: 'style-v2' as const,
+        accent_color: 'navy' as const,
+        density: 'compact' as const,
+        font_size: 9.5,
+        margin: 0.4,
+      },
+    }
+
+    const { rerender } = render(
       <ResumePreview
         url="blob:compiled"
         status="current"
@@ -168,12 +180,76 @@ describe('ResumePreview states', () => {
         onRetry={() => {}}
         document={previewDocument()}
         presentation={previewPresentation}
+        designRail={{
+          presentation: previewPresentation,
+          stylePanelEnabled: true,
+          onSelectLayout: vi.fn(),
+          onChange,
+          pageCount: 2,
+          onAiTrimOnePage,
+        }}
         onAiTrimOnePage={onAiTrimOnePage}
       />,
     )
 
     expect(screen.getByText('2 pages')).toBeInTheDocument()
-    const trimButtons = screen.getAllByRole('button', { name: 'AI trim' })
+    // Before minimum layout is applied: shows Fit to 1 page (not AI trim yet)
+    const fitButtons = screen.getAllByRole('button', { name: 'Fit to 1 page' })
+    expect(screen.queryByRole('button', { name: 'AI trim bullets' })).not.toBeInTheDocument()
+    fireEvent.click(fitButtons[0])
+    expect(onChange).toHaveBeenCalledWith(compactPresentation)
+    expect(onAiTrimOnePage).not.toHaveBeenCalled()
+
+    // While PDF is re-checking right after compact layout is applied: shows Checking fit...
+    rerender(
+      <ResumePreview
+        url="blob:compiled"
+        status="updating"
+        pageCount={2}
+        warning="two_pages"
+        error={null}
+        onRetry={() => {}}
+        document={previewDocument()}
+        presentation={compactPresentation}
+        designRail={{
+          presentation: compactPresentation,
+          stylePanelEnabled: true,
+          onSelectLayout: vi.fn(),
+          onChange,
+          pageCount: 2,
+          onAiTrimOnePage,
+        }}
+        onAiTrimOnePage={onAiTrimOnePage}
+      />,
+    )
+    expect(screen.getAllByRole('button', { name: 'Checking fit...' }).length).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByRole('button', { name: 'AI trim bullets' })).not.toBeInTheDocument()
+
+    // Once PDF confirms it is still 2 pages: same button becomes AI trim bullets
+    rerender(
+      <ResumePreview
+        url="blob:compiled"
+        status="current"
+        pageCount={2}
+        warning="two_pages"
+        error={null}
+        onRetry={() => {}}
+        document={previewDocument()}
+        presentation={compactPresentation}
+        designRail={{
+          presentation: compactPresentation,
+          stylePanelEnabled: true,
+          onSelectLayout: vi.fn(),
+          onChange,
+          pageCount: 2,
+          onAiTrimOnePage,
+        }}
+        onAiTrimOnePage={onAiTrimOnePage}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Fit to 1 page' })).not.toBeInTheDocument()
+    const trimButtons = screen.getAllByRole('button', { name: 'AI trim bullets' })
     expect(trimButtons.length).toBeGreaterThanOrEqual(1)
     fireEvent.click(trimButtons[0])
     expect(onAiTrimOnePage).toHaveBeenCalledOnce()
