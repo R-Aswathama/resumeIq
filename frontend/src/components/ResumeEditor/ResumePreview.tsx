@@ -117,7 +117,14 @@ export default function ResumePreview({
             </button>
           )}
           {pageCount && (
-            <span className={`rounded-full border px-3 py-1 text-sm font-semibold ${pageCount === 2 ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}`}>
+            <span
+              title={
+                pageCount === 2 || warning === 'two_pages'
+                  ? 'One page is preferred, but two pages are allowed.'
+                  : undefined
+              }
+              className={`rounded-full border px-3 py-1 text-sm font-semibold ${pageCount === 2 ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}`}
+            >
               {pageCount} {pageCount === 1 ? 'page' : 'pages'}
             </span>
           )}
@@ -126,11 +133,6 @@ export default function ResumePreview({
       {showingEarlierPreview && (
         <p className="journey-copy border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-5 py-3 shrink-0" role="note">
           Showing the last successful preview. It may not include your latest edits.
-        </p>
-      )}
-      {warning === 'two_pages' && (
-        <p className="border-b border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 px-4 py-2 text-sm text-amber-800 dark:text-amber-200 shrink-0">
-          This resume is two pages. One page is preferred, but two pages are allowed.
         </p>
       )}
       {error && (

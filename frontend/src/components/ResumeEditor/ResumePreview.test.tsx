@@ -57,8 +57,9 @@ describe('ResumePreview states', () => {
   it('keeps current preview and page-count information available', () => {
     render(<ResumePreview url="blob:current" status="current" pageCount={2} warning="two_pages" error={null} onRetry={() => {}} />)
     expect(screen.getByRole('status')).toHaveTextContent('Preview current')
-    expect(screen.getByText('2 pages')).toBeInTheDocument()
-    expect(screen.getByText(/One page is preferred/)).toBeInTheDocument()
+    const badge = screen.getByText('2 pages')
+    expect(badge).toBeInTheDocument()
+    expect(badge).toHaveAttribute('title', 'One page is preferred, but two pages are allowed.')
   })
 
   it('defaults to the Interactive canvas when document is provided and toggles cleanly to Exact PDF', () => {
