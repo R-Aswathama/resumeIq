@@ -788,7 +788,7 @@ export default function HomePage() {
           {!loading && !workspaceError && (
             <div className="vault-stage-backdrop mx-auto w-full max-w-6xl">
               {/* STAGE 1: ONE CAREER VAULT BRAIN ON PEDESTAL + 3D ORBITING TOOLS */}
-              <section className="pt-2 pb-12 sm:pt-4 sm:pb-12">
+              <section className="pt-2 pb-12 sm:pt-4 lg:flex lg:min-h-[calc(100svh-5.75rem)] lg:flex-col lg:justify-center lg:py-6">
                 <div className="mx-auto max-w-2xl text-center">
                   <div className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
                     <span
@@ -810,7 +810,7 @@ export default function HomePage() {
                 {/* Spatial Pedestal + 3D Orbital Rings + Sculpted Center Brain */}
                 <div
                   ref={stageRef}
-                  className="relative mt-6 flex flex-col items-center lg:mt-4 lg:block lg:h-[460px]"
+                  className="relative mt-6 flex flex-col items-center lg:mt-8 lg:block lg:h-[500px] xl:h-[520px]"
                 >
                   {/* Full-width SVG Stage Layer */}
                   <div className="pointer-events-none relative flex w-full items-center justify-center lg:absolute lg:inset-0">
@@ -1224,12 +1224,12 @@ export default function HomePage() {
                         ? isSingleSide
                           ? 'lg:top-1/2 lg:-translate-y-1/2 lg:left-2'
                           : sideIndex === 0
-                            ? 'lg:top-8 lg:left-2'
+                            ? 'lg:top-10 lg:left-2'
                             : 'lg:bottom-24 lg:left-2'
                         : isSingleSide
                           ? 'lg:top-1/2 lg:-translate-y-1/2 lg:right-2'
                           : sideIndex === 0
-                            ? 'lg:top-8 lg:right-2'
+                            ? 'lg:top-10 lg:right-2'
                             : 'lg:bottom-24 lg:right-2'
 
                       return (
