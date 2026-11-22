@@ -129,7 +129,7 @@ function WorkspaceLoading() {
 }
 
 const STREAM_PAGE_SIZE = 20
-const MAX_VISIBLE_FILTER_PILLS = 6
+const MAX_VISIBLE_FILTER_PILLS = 8
 
 export default function ResumeEditorStartPage() {
   const { user, status, loading, signIn } = useAuth()
@@ -1186,7 +1186,7 @@ export default function ResumeEditorStartPage() {
   const filteredReportCount = filteredItems.filter((i) => i.kind === 'report').length
 
   return (
-    <div className="mx-auto flex w-full max-w-[1220px] flex-1 flex-col space-y-4 pb-6">
+    <div className="flex w-full flex-1 flex-col space-y-4 pb-4">
       {/* Toast */}
       <AnimatePresence>
         {toastMessage && (
@@ -1214,7 +1214,7 @@ export default function ResumeEditorStartPage() {
           </span>
         </div>
 
-        <div className="flex h-10 flex-1 items-center gap-2.5 rounded-xl border border-slate-300/90 bg-white px-3 shadow-xs transition-[border-color,box-shadow] focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/10 dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:border-brand-400 lg:max-w-lg">
+        <div className="flex h-10 flex-1 items-center gap-2.5 rounded-xl border border-slate-300/90 bg-white px-3 shadow-xs transition-[border-color,box-shadow] focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/10 dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:border-brand-400 lg:max-w-2xl xl:max-w-3xl">
           <Search className="h-4 w-4 shrink-0 text-slate-400 dark:text-zinc-500" aria-hidden="true" />
           <label htmlFor="workspace-unified-search" className="sr-only">
             Search resumes, reports, companies, or tags
@@ -1412,7 +1412,7 @@ export default function ResumeEditorStartPage() {
       ) : (
         <section
           aria-label="Workspace list and preview"
-          className="grid flex-1 grid-cols-1 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900 lg:min-h-[600px] lg:grid-cols-12"
+          className="grid flex-1 grid-cols-1 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900 lg:min-h-[calc(100dvh-13.5rem)] lg:grid-cols-12"
         >
           {/* Left Pane: Quiet Unified Stream */}
           <div className="flex min-h-0 flex-col border-slate-200/80 dark:border-zinc-800 lg:col-span-7 lg:border-r">
@@ -1469,10 +1469,10 @@ export default function ResumeEditorStartPage() {
                 )}
               </div>
             ) : (
-              <div className="flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-zinc-800 lg:max-h-[620px]">
+              <div className="flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-zinc-800 lg:max-h-[calc(100dvh-18rem)]">
                 {paginatedItems.map((item) => {
                   const isSelected = item.key === selectedKey
-                  const visibleTags = item.tags.slice(0, 2)
+                  const visibleTags = item.tags.slice(0, 3)
                   const extraTags = item.tags.length - visibleTags.length
                   const scoreStyles = item.kind === 'report' ? getScoreStyles(item.match) : null
 
@@ -1521,7 +1521,7 @@ export default function ResumeEditorStartPage() {
                             <HighlightText text={item.title} query={searchQuery} />
                           </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500 dark:text-zinc-400">
-                            <span className="truncate max-w-[140px]">
+                            <span className="truncate max-w-[240px]">
                               <HighlightText text={item.subtitle} query={searchQuery} />
                             </span>
                             {visibleTags.map((tag) => (
