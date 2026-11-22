@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { FileText, LayoutTemplate, LoaderCircle, Scissors, Sparkles } from 'lucide-react'
+import { FileText, LayoutTemplate, LoaderCircle, Minimize2, Scissors, Sparkles } from 'lucide-react'
 import type { ResumePresentation, StructuredResume } from '../../types'
 import type { CanvasAiHighlights } from './canvasAiHighlights'
 import type { InteractiveCanvasActions } from './CanvasFloatingToolbar'
-import { applyCompactFitPreset } from './resumeStyleState'
+import { applyCompactFitPreset, isCompactFitApplied } from './resumeStyleState'
 import InteractiveResumeCanvas from './InteractiveResumeCanvas'
 import ResumeDesignRail, { type ResumeDesignRailProps } from './ResumeDesignRail'
 
@@ -51,6 +51,20 @@ export default function ResumePreview({
   const [showAiHighlights, setShowAiHighlights] = useState(true)
   const activeMode: ResumePreviewMode = hasInteractiveCanvas ? selectedMode : 'pdf'
   const actionableAiCount = aiHighlights?.totalActionableCount ?? 0
+  const effectivePresentation = designRail?.presentation ?? presentation ?? null
+  const stylePanelEnabled = designRail?.stylePanelEnabled ?? true
+  const compactFitApplied = isCompactFitApplied(effectivePresentation, stylePanelEnabled)
+  const canApplyCompactLayout = Boolean(designRail) && !compactFitApplied
+  const checkingFit = compactFitApplied && status === 'updating'
+
+  function handleApplyCompactLayout() {
+    if (!designRail) return
+    if (designRail.stylePanelEnabled) {
+      designRail.onChange(applyCompactFitPreset(designRail.presentation))
+    } else if (designRail.presentation.template_id !== 'compact') {
+      designRail.onSelectLayout('compact')
+    }
+  }
 
   const statusText = status === 'updating'
     ? 'Updating preview...'
@@ -159,12 +173,33 @@ export default function ResumePreview({
               >
                 {pageCount} {pageCount === 1 ? 'page' : 'pages'}
               </span>
-              {(pageCount === 2 || warning === 'two_pages') && onAiTrimOnePage && (
+              {(pageCount === 2 || warning === 'two_pages') && (canApplyCompactLayout ? (
+                <button
+                  type="button"
+                  onClick={handleApplyCompactLayout}
+                  title="Switch to Condensed layout, 9.5pt text, tight spacing, and 0.40in margins to fit on 1 page"
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-300 dark:border-amber-700 bg-amber-100/80 dark:bg-amber-950/70 px-2.5 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-200/80 dark:hover:bg-amber-900/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
+                >
+                  <Minimize2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Fit to 1 page</span>
+                </button>
+              ) : checkingFit ? (
+                <button
+                  type="button"
+                  disabled
+                  aria-busy="true"
+                  title="Re-checking page count with compact layout"
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 px-2.5 text-xs font-semibold text-amber-900 dark:text-amber-200 opacity-80"
+                >
+                  <LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  <span>Checking fit...</span>
+                </button>
+              ) : onAiTrimOnePage ? (
                 <button
                   type="button"
                   disabled={aiTrimLoading}
                   onClick={onAiTrimOnePage}
-                  title="Trim filler words only from 3+ line bullets to fit 1 page while keeping all metrics"
+                  title="Compact layout is already applied. Trim filler words from long bullets while keeping all metrics"
                   className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-300 dark:border-amber-700 bg-amber-100/80 dark:bg-amber-950/70 px-2.5 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-200/80 dark:hover:bg-amber-900/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer disabled:opacity-50"
                 >
                   {aiTrimLoading ? (
@@ -172,9 +207,9 @@ export default function ResumePreview({
                   ) : (
                     <Scissors className="h-3 w-3" aria-hidden="true" />
                   )}
-                  <span>{aiTrimLoading ? 'Trimming...' : 'AI trim'}</span>
+                  <span>{aiTrimLoading ? 'Trimming...' : 'AI trim bullets'}</span>
                 </button>
-              )}
+              ) : null)}
             </div>
           )}
         </div>
@@ -204,17 +239,9 @@ export default function ResumePreview({
               activeSectionId={activeSectionId}
               onAiTrimOnePage={onAiTrimOnePage}
               aiTrimLoading={aiTrimLoading}
-              onAutoFitOnePage={
-                designRail
-                  ? () => {
-                      if (designRail.stylePanelEnabled) {
-                        designRail.onChange(applyCompactFitPreset(designRail.presentation))
-                      } else if (designRail.presentation.template_id !== 'compact') {
-                        designRail.onSelectLayout('compact')
-                      }
-                    }
-                  : undefined
-              }
+              compactFitApplied={compactFitApplied}
+              checkingFit={checkingFit}
+              onAutoFitOnePage={designRail ? handleApplyCompactLayout : undefined}
             />
           </div>
         ) : url ? (
@@ -234,7 +261,7 @@ export default function ResumePreview({
                 : 'Preparing your exact PDF preview...'}
           </div>
         )}
-        {designRail && <ResumeDesignRail {...designRail} />}
+        {designRail && <ResumeDesignRail {...designRail} checkingFit={designRail.checkingFit ?? checkingFit} />}
       </div>
       {activeMode === 'interactive' ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-xs text-slate-500 dark:text-slate-400 shrink-0">

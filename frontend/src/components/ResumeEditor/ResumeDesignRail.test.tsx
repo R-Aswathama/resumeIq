@@ -207,7 +207,8 @@ describe('ResumeDesignRail', () => {
       style_options: {
         style_revision: 'style-v2',
         density: 'compact',
-        margin: 'narrow',
+        font_size: 9.5,
+        margin: 0.4,
       },
     })
 
@@ -217,21 +218,36 @@ describe('ResumeDesignRail', () => {
     expect(readPresentation().style_options).toEqual({})
   })
 
-  it('shows AI trim long bullets inside Space when pageCount is 2 and invokes callback', () => {
+  it('transitions from Fit to 1 page to AI trim bullets inside Space when minimum layout still spans 2 pages', () => {
     const onAiTrimOnePage = vi.fn()
-    render(
-      <ResumeDesignRail
-        presentation={{ template_id: 'professional', style_options: {} }}
-        stylePanelEnabled
-        onSelectLayout={vi.fn()}
-        onChange={vi.fn()}
-        pageCount={2}
-        onAiTrimOnePage={onAiTrimOnePage}
-      />,
-    )
+    function AdaptiveRailHarness() {
+      const [presentation, setPresentation] = useState<ResumePresentation>({
+        template_id: 'professional',
+        style_options: {},
+      })
+      return (
+        <ResumeDesignRail
+          presentation={presentation}
+          stylePanelEnabled
+          onSelectLayout={(template_id) => setPresentation((curr) => ({ ...curr, template_id }))}
+          onChange={setPresentation}
+          pageCount={2}
+          onAiTrimOnePage={onAiTrimOnePage}
+        />
+      )
+    }
+
+    render(<AdaptiveRailHarness />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Spacing and margins' }))
-    const trimBtn = screen.getByRole('button', { name: 'AI trim long bullets' })
+    expect(screen.queryByRole('button', { name: 'AI trim bullets' })).not.toBeInTheDocument()
+
+    // Click 1: apply minimum layout
+    fireEvent.click(screen.getByRole('button', { name: 'Fit to 1 page' }))
+    expect(onAiTrimOnePage).not.toHaveBeenCalled()
+
+    // Click 2: still 2 pages -> button transforms into AI trim bullets
+    const trimBtn = screen.getByRole('button', { name: 'AI trim bullets' })
     expect(trimBtn).toBeEnabled()
     fireEvent.click(trimBtn)
     expect(onAiTrimOnePage).toHaveBeenCalledOnce()

@@ -16,6 +16,9 @@ export const MIN_MARGIN_IN = 0.4
 export const MAX_MARGIN_IN = 0.85
 export const MARGIN_STEP_IN = 0.05
 
+export const COMPACT_FIT_FONT_SIZE_PT = 9.5
+export const COMPACT_FIT_MARGIN_IN = MIN_MARGIN_IN
+
 export function fontSizeToPt(
   value: ResumeExtendedStyleValues['font_size'] | null | undefined,
   templateId: ResumeTemplateId = 'professional',
@@ -162,15 +165,38 @@ export function countActiveStyleOverrides(presentation: ResumePresentation): num
 
 export function applyCompactFitPreset(presentation: ResumePresentation): ResumePresentation {
   const styles = presentation.style_options
+  const currentSizePt = fontSizeToPt(
+    selectedResumeStyle(presentation, 'font_size'),
+    presentation.template_id,
+  )
+  const targetFontSize = currentSizePt < COMPACT_FIT_FONT_SIZE_PT ? currentSizePt : COMPACT_FIT_FONT_SIZE_PT
   return {
     template_id: 'compact',
     style_options: {
       ...(styles.style_revision === 'style-v2' ? styles : {}),
       style_revision: 'style-v2',
       density: 'compact',
-      margin: 'narrow',
+      font_size: targetFontSize,
+      margin: COMPACT_FIT_MARGIN_IN,
     },
   }
+}
+
+export function isCompactFitApplied(
+  presentation: ResumePresentation | null | undefined,
+  stylePanelEnabled = true,
+): boolean {
+  if (!presentation) return false
+  if (!stylePanelEnabled) {
+    return presentation.template_id === 'compact'
+  }
+  const effective = resolveEffectiveResumeStyle(presentation)
+  return (
+    presentation.template_id === 'compact'
+    && effective.density === 'compact'
+    && effective.fontSizePt <= COMPACT_FIT_FONT_SIZE_PT
+    && effective.marginInches <= COMPACT_FIT_MARGIN_IN + 1e-6
+  )
 }
 
 export function presentationsMatch(left: ResumePresentation, right: ResumePresentation): boolean {
