@@ -33,7 +33,10 @@ from app.schemas import (
     SuggestionFeedbackCreateRequest,
     SuggestionFeedbackResponse,
     SuggestionQualitySummary,
+    WorkspaceTagsResponse,
+    WorkspaceTagsUpdateRequest,
 )
+from app.schemas.resume import normalize_workspace_tags
 from app.services.analysis_service import (
     resume_text_for_analysis,
     run_cover_letter,
@@ -166,9 +169,31 @@ def list_owned_reports(
             target_company=row.target_company,
             target_role=row.target_role,
             overall_match=row.overall_match,
+            tags=normalize_workspace_tags(row.tags if isinstance(row.tags, list) else []),
         )
         for row in rows
     ]
+
+
+@router.patch("/reports/{report_id}/tags", response_model=WorkspaceTagsResponse)
+def update_report_tags(
+    report_id: str,
+    payload: WorkspaceTagsUpdateRequest,
+    request: Request,
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> WorkspaceTagsResponse:
+    """Persist user-defined workspace tags on an owned readiness report."""
+    require_csrf(request, context)
+    row = _owned_report_or_404(db, report_id, context.user.id)
+    row.tags = payload.tags
+    db.commit()
+    db.refresh(row)
+    return WorkspaceTagsResponse(
+        id=row.id,
+        tags=list(row.tags or []),
+        updated_at=row.created_at,
+    )
 
 
 @router.post("/reports/claim", response_model=AnalysisResponse, status_code=status.HTTP_201_CREATED)

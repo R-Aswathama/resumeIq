@@ -37,6 +37,8 @@ class ResumeDocument(Base):
     cover_letter: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Workspace-only label. It never changes the candidate name inside the resume.
     display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # User-defined workspace tags for searching and organizing drafts.
+    tags: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
 
     template_version: Mapped[str] = mapped_column(
         String(40),

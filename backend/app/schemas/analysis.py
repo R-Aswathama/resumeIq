@@ -352,6 +352,7 @@ class ReportSummary(BaseModel):
     target_company: str | None = None
     target_role: str | None = None
     overall_match: int | None = None
+    tags: list[str] = Field(default_factory=list)
 
 
 class ReportClaimRequest(BaseModel):

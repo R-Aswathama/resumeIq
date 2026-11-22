@@ -659,6 +659,57 @@ def test_owner_can_rename_a_standalone_resume(client, session_factory):
     assert foreign.status_code == 404
 
 
+def test_owner_can_update_workspace_tags_on_resume_and_report(client, session_factory):
+    report_id, owner_token, owner_csrf = _create_owner_data(session_factory, "workspace-tags-owner")
+    _, foreign_token, foreign_csrf = _create_owner_data(session_factory, "workspace-tags-foreign")
+    client.cookies.set(settings.auth_session_cookie_name, owner_token)
+
+    created = client.post(
+        "/api/resumes",
+        json={"full_name": "Tagged Candidate"},
+        headers=_csrf_headers(owner_csrf),
+    )
+    resume_id = created.json()["resume_id"]
+
+    # Missing CSRF rejected
+    assert client.patch(f"/api/resumes/{resume_id}/tags", json={"tags": ["backend"]}).status_code == 403
+    assert client.patch(f"/api/reports/{report_id}/tags", json={"tags": ["priority"]}).status_code == 403
+
+    # Normalization, deduplication, and persistence
+    res_tags = client.patch(
+        f"/api/resumes/{resume_id}/tags",
+        json={"tags": ["#Backend", "  Dream  Job ", "backend", "   "]},
+        headers=_csrf_headers(owner_csrf),
+    )
+    assert res_tags.status_code == 200, res_tags.text
+    assert res_tags.json()["tags"] == ["backend", "dream-job"]
+    listed_resumes = client.get("/api/resumes").json()
+    assert next(r for r in listed_resumes if r["id"] == resume_id)["tags"] == ["backend", "dream-job"]
+
+    rep_tags = client.patch(
+        f"/api/reports/{report_id}/tags",
+        json={"tags": ["#Applied", "  Priority  ", "applied"]},
+        headers=_csrf_headers(owner_csrf),
+    )
+    assert rep_tags.status_code == 200, rep_tags.text
+    assert rep_tags.json()["tags"] == ["applied", "priority"]
+    listed_reports = client.get("/api/reports").json()
+    assert next(r for r in listed_reports if r["id"] == report_id)["tags"] == ["applied", "priority"]
+
+    # Foreign user isolation
+    client.cookies.set(settings.auth_session_cookie_name, foreign_token)
+    assert client.patch(
+        f"/api/resumes/{resume_id}/tags",
+        json={"tags": ["hacked"]},
+        headers=_csrf_headers(foreign_csrf),
+    ).status_code == 404
+    assert client.patch(
+        f"/api/reports/{report_id}/tags",
+        json={"tags": ["hacked"]},
+        headers=_csrf_headers(foreign_csrf),
+    ).status_code == 404
+
+
 def test_standalone_resume_mutations_require_csrf_and_enforce_versions(
     client,
     session_factory,
