@@ -239,12 +239,11 @@ describe('ResumeEditorStartPage', () => {
     expect(screen.queryByText('General Software Engineer')).not.toBeInTheDocument()
   })
 
-  it('links directly to /analyze from top action and quick action panels', async () => {
+  it('links directly to /analyze from the dashboard header', async () => {
     auth.user = { id: 'user-1' }
     renderPage()
 
-    expect(screen.getByRole('link', { name: /Analyze for a job/ })).toHaveAttribute('href', '/analyze')
-    expect(screen.getByRole('link', { name: /Analyze Job Link/ })).toHaveAttribute('href', '/analyze')
+    expect(await screen.findByRole('link', { name: 'Analyze for a job' })).toHaveAttribute('href', '/analyze')
   })
 
   it('opens quick preview slide-over drawer when eye button is clicked', async () => {
@@ -360,8 +359,11 @@ describe('ResumeEditorStartPage', () => {
     expect(screen.queryByText('Active')).not.toBeInTheDocument()
   })
 
-  it('displays real report match scores and real Career Vault word count when data exists', async () => {
+  it('displays real report match scores and real Career Vault word count without fake ATS Ready badges', async () => {
     auth.user = { id: 'user-1' }
+    mocks.getManualResumes.mockResolvedValue([
+      { id: 'res-1', full_name: 'Rahul Sharma', display_name: 'Backend Draft', updated_at: '2026-07-19T00:00:00Z' },
+    ])
     mocks.getOwnedReports.mockResolvedValue([
       {
         id: 'rep-real',
@@ -379,8 +381,9 @@ describe('ResumeEditorStartPage', () => {
     })
     renderPage()
 
-    await waitFor(() => expect(screen.getAllByText('84%')).toHaveLength(2))
-    await waitFor(() => expect(screen.getAllByText('7 words').length).toBeGreaterThanOrEqual(1))
-    expect(screen.getByText('Highest Job Match')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('84%')).toBeInTheDocument())
+    expect(screen.getByText('84% match')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('7 words')).toBeInTheDocument())
+    expect(screen.queryByText('ATS Ready')).not.toBeInTheDocument()
   })
 })
