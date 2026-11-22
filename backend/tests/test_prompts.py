@@ -36,3 +36,23 @@ def test_api_schema_documents_legacy_score_semantics():
     fields = AnalysisResult.model_json_schema()["properties"]
     assert "not an employer ATS score" in fields["ats_score"]["description"]
     assert "not a hiring probability" in fields["interview_probability"]["description"]
+
+
+def test_user_prompt_does_not_inject_static_company_profile_assumptions():
+    from app.ai.prompts import build_user_prompt
+    from app.ai.provider import AnalysisInput
+    from app.services.knowledge import COMPANY_PROFILES
+
+    prompt = build_user_prompt(
+        AnalysisInput(
+            resume_text="Frontend engineer experienced in React and TypeScript.",
+            jd_text="Hiring Frontend Engineer at Microsoft for React and TypeScript web apps.",
+            company="Microsoft",
+            role="Frontend Engineer",
+            company_profile=COMPANY_PROFILES["Microsoft"],
+        )
+    )
+    assert "Company profile" not in prompt
+    assert "One Microsoft" not in prompt
+    assert "C#" not in prompt
+    assert "vault_remediations" in SYSTEM_PROMPT

@@ -38,7 +38,7 @@ from app.schemas.resume import (
     ResumeTemplateVersion,
     StructuredResume,
 )
-from app.ai import AnalysisInput, get_provider
+from app.ai import AnalysisInput, ProviderContentFilterError, ProviderRateLimitError, ProviderUnavailableError, get_provider
 from app.services.analysis_service import run_analysis, run_cover_letter, run_outreach_kit, run_review
 from app.services.jd_parser import JobDescriptionError, get_jd_text, job_description_http_exception
 from app.services.renderer_client import (
@@ -487,6 +487,13 @@ async def get_standalone_resume_job_guidance(
         )
     except JobDescriptionError as exc:
         raise job_description_http_exception(exc) from exc
+    except ProviderRateLimitError as exc:
+        headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc), headers=headers) from exc
+    except ProviderContentFilterError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except ProviderUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     except Exception as exc:
         logger.error("Standalone resume job guidance failed category=%s", type(exc).__name__)
         raise HTTPException(
@@ -530,6 +537,13 @@ async def get_standalone_resume_review(
             candidate_name=payload.document.contact.full_name,
             vault_text=resolved_vault,
         )
+    except ProviderRateLimitError as exc:
+        headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc), headers=headers) from exc
+    except ProviderContentFilterError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except ProviderUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     except Exception as exc:
         logger.error("Standalone resume review failed category=%s", type(exc).__name__)
         raise HTTPException(
@@ -581,6 +595,13 @@ async def generate_standalone_resume_cover_letter(
         )
     except JobDescriptionError as exc:
         raise job_description_http_exception(exc) from exc
+    except ProviderRateLimitError as exc:
+        headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc), headers=headers) from exc
+    except ProviderContentFilterError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except ProviderUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     except Exception as exc:
         logger.error("Cover letter generation failed category=%s", type(exc).__name__)
         raise HTTPException(
@@ -631,6 +652,13 @@ async def generate_standalone_resume_outreach_kit(
         )
     except JobDescriptionError as exc:
         raise job_description_http_exception(exc) from exc
+    except ProviderRateLimitError as exc:
+        headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc), headers=headers) from exc
+    except ProviderContentFilterError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except ProviderUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     except Exception as exc:
         logger.error("Outreach kit generation failed category=%s", type(exc).__name__)
         raise HTTPException(
@@ -856,6 +884,13 @@ async def _extract_resume_text_source(
             if source_payload is not None
             else None
         )
+    except ProviderUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    except ProviderRateLimitError as exc:
+        headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc), headers=headers) from exc
+    except ProviderContentFilterError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except Exception as exc:
         logger.warning("Resume source extraction failed: %s", exc)
         raise HTTPException(

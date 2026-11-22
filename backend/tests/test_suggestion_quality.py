@@ -509,4 +509,108 @@ def test_provider_hard_failure_still_rejects_instead_of_requesting_review(scores
     assert quality.summary.status == "partially_verified"
     assert quality.summary.evaluated_count == quality.summary.rejected_count == 5
     assert quality.summary.verified_count == quality.summary.needs_review_count == quality.summary.unverified_count == 0
-    assert result.resume_additions == result.bullet_improvements == result.missing_projects == result.roadmap == []
+    assert result.missing_skills == result.resume_additions == result.bullet_improvements == result.missing_projects == result.roadmap == []
+
+
+def test_sanitize_and_quality_gate_block_placeholders_duplicates_and_already_present_skills():
+    from app.schemas.analysis import ResumeReview
+    from app.services.suggestion_quality import sanitize_analysis_lists, sanitize_review_result
+
+    resume = (
+        "Jane Doe\n"
+        "Experience\n"
+        "- Worked on Python APIs deployed on k8s clusters.\n"
+        "- Built PostgreSQL billing pipelines serving 2M requests.\n"
+    )
+    jd = "Required: Python, Kubernetes, Redis, Terraform."
+
+    result = _result(
+        strengths=["Python", "python", "PostgreSQL", "Postgres"],
+        missing_skills=["Kubernetes", "k8s", "Redis", "redis", "Terraform"],
+        bullet_improvements=[
+            {
+                "original": "Worked on Python APIs deployed on k8s clusters.",
+                "improved": "Engineered Python APIs deployed on k8s clusters cutting latency by <X>%.",
+                "reason": "Placeholder rewrite must be dropped.",
+            },
+            {
+                "original": "Built PostgreSQL billing pipelines serving 2M requests.",
+                "improved": "Built PostgreSQL billing pipelines serving 2M requests.",
+                "reason": "No-op rewrite must be dropped.",
+            },
+            {
+                "original": "Worked on Python APIs deployed on k8s clusters.",
+                "improved": "Engineered Python APIs deployed across k8s clusters for production traffic.",
+                "reason": "Clean factual rewrite.",
+            },
+            {
+                "original": "Worked on Python APIs deployed on k8s clusters.",
+                "improved": "Architected Python APIs deployed on k8s clusters for backend services.",
+                "reason": "Duplicate target bullet must be dropped.",
+            },
+        ],
+        resume_additions=[
+            {"section": "Skills", "add": "Add Redis caching if you have hands-on experience.", "reason": "JD match."},
+            {"section": "Skills", "add": "Add Redis caching if you have hands-on experience.", "reason": "Duplicate."},
+            {"section": "Experience", "add": "Add <X>% speedup to your API bullet.", "reason": "Placeholder."},
+        ],
+    )
+
+    sanitize_analysis_lists(result, resume, jd)
+
+    # Deduplicated strengths; Kubernetes/k8s dropped from missing_skills because k8s is already in resume!
+    assert result.strengths == ["Python", "PostgreSQL"]
+    assert result.missing_skills == ["Redis", "Terraform"]
+    # Placeholder, no-op, and duplicate rewrites removed -> only 1 clean rewrite survives
+    assert len(result.bullet_improvements) == 1
+    assert "<X>" not in result.bullet_improvements[0].improved
+    assert len(result.resume_additions) == 1
+
+    # Also verify deterministic gate hard-rejects placeholders directly
+    placeholder_result = _result(
+        summary="",
+        bullet_improvements=[
+            {
+                "original": "Worked on Python APIs deployed on k8s clusters.",
+                "improved": "Engineered Python APIs improving latency by <X>%.",
+                "reason": "Has placeholder.",
+            }
+        ],
+    )
+    quality = _run(placeholder_result, _Evaluator(), resume=resume, jd=jd)
+    assert quality.suggestions[0].verification_status == "rejected"
+    assert "contains_placeholder" in quality.suggestions[0].evaluation.flags
+    assert placeholder_result.bullet_improvements == []
+
+    # Verify sanitize_review_result also blocks placeholders, duplicates, and ungrounded bullets
+    review = ResumeReview(
+        strengths=["Strong backend skills", "Strong backend skills"],
+        fixes=[
+            {"section": "Summary", "add": "Add a concise 2-line backend summary.", "reason": "Clarity."},
+            {"section": "Summary", "add": "Add a concise 2-line backend summary.", "reason": "Dup."},
+            {"section": "Experience", "add": "Add [metric] to every bullet.", "reason": "Placeholder."},
+        ],
+        bullet_improvements=[
+            {
+                "original": "Worked on nonexistent fake bullet.",
+                "improved": "Engineered nonexistent fake bullet.",
+                "reason": "Not in resume.",
+            },
+            {
+                "original": "Worked on Python APIs deployed on k8s clusters.",
+                "improved": "Engineered Python APIs deployed on k8s clusters with <N> users.",
+                "reason": "Placeholder.",
+            },
+            {
+                "original": "Worked on Python APIs deployed on k8s clusters.",
+                "improved": "Engineered production Python APIs deployed on k8s clusters.",
+                "reason": "Valid factual rewrite.",
+            },
+        ],
+        summary="Clean review.",
+    )
+    sanitize_review_result(review, resume)
+    assert review.strengths == ["Strong backend skills"]
+    assert len(review.fixes) == 1
+    assert len(review.bullet_improvements) == 1
+    assert review.bullet_improvements[0].improved == "Engineered production Python APIs deployed on k8s clusters."

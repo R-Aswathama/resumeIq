@@ -27,6 +27,7 @@ from app.schemas.analysis import (
     EvaluatedSuggestion,
     EvidenceSource,
     QualitySuggestion,
+    ResumeReview,
     SuggestionEvaluation,
     SuggestionEvaluationBatch,
     SuggestionEvidence,
@@ -43,6 +44,41 @@ _METRIC_RE = re.compile(
     r"requests?|req/s|rps|x)(?!\w)|\b\d+(?:\.\d+)?[kmb]\b",
     re.IGNORECASE,
 )
+_PLACEHOLDER_RE = re.compile(
+    r"(?:<\s*[A-Za-z0-9_ ]{1,16}\s*>|\[\s*(?:x|y|z|n|metric|number|percentage|percent|scale|company|role|insert[^\]]*)\s*\]|\b(?:x|y|n)\s*%|\b(?:tbd|todo)\b)",
+    re.IGNORECASE,
+)
+# Tight tool-level synonyms (NOT broad multi-tool buckets) so dedupe never merges distinct products.
+_DIRECT_SKILL_SYNONYMS: dict[str, str] = {
+    "k8s": "kubernetes",
+    "postgres": "postgresql",
+    "nodejs": "node.js",
+    "node": "node.js",
+    "reactjs": "react",
+    "react.js": "react",
+    "nextjs": "next.js",
+    "vuejs": "vue",
+    "vue.js": "vue",
+    "golang": "go",
+    "cpp": "c++",
+    "dotnet": "c#",
+    ".net": "c#",
+    "cicd": "ci/cd",
+    "iac": "terraform",
+    "infrastructure as code": "terraform",
+    "amazon web services": "aws",
+    "google cloud": "gcp",
+    "microsoft azure": "azure",
+    "oauth2": "oauth",
+    "rest": "rest apis",
+    "restful": "rest apis",
+    "rest api": "rest apis",
+    "retrieval-augmented generation": "rag",
+    "llms": "llm",
+    "apache kafka": "kafka",
+    "apache spark": "spark",
+    "tailwindcss": "tailwind",
+}
 _CONDITIONAL_PHRASES = (
     "if you have",
     "if applicable",
@@ -57,6 +93,7 @@ _HARD_FAILURE_FLAGS = {
     "unsupported_claim",
     "unsupported_skill_claim",
     "invented_metric",
+    "contains_placeholder",
     "rewritten_bullet_not_in_resume",
     "rewritten_bullet_changes_facts",
     "missing_job_description",
@@ -282,6 +319,181 @@ def _is_conditional(text: str) -> bool:
     return any(phrase in text for phrase in _CONDITIONAL_PHRASES)
 
 
+def _canonical_skill_key(skill: str) -> str:
+    clean = re.sub(r"\s+", " ", (skill or "").strip()).lower()
+    return _DIRECT_SKILL_SYNONYMS.get(clean, clean)
+
+
+def _skill_directly_in_text(text: str, skill: str) -> bool:
+    """Return True if ``skill`` or one of its tight synonyms appears literally in ``text``."""
+    clean = (skill or "").strip()
+    if not clean or not text:
+        return False
+    target_key = _canonical_skill_key(clean)
+    variants = {clean.lower(), target_key}
+    for alias, canon in _DIRECT_SKILL_SYNONYMS.items():
+        if canon == target_key:
+            variants.add(alias)
+    for variant in variants:
+        if not variant:
+            continue
+        if variant == "go":
+            if "Go" in knowledge.extract_skills(text):
+                return True
+            continue
+        if variant in {"rest", "react"}:
+            extracted = knowledge.extract_skills(text)
+            if (variant == "rest" and "REST APIs" in extracted) or (variant == "react" and "React" in extracted):
+                return True
+            continue
+        if re.search(rf"(?<![A-Za-z0-9+#.]){re.escape(variant)}(?![A-Za-z0-9+#])", text, re.IGNORECASE):
+            return True
+    return False
+
+
+def _has_placeholder(text: str) -> bool:
+    return bool(_PLACEHOLDER_RE.search(text or ""))
+
+
+def _normalize_line(text: str) -> str:
+    cleaned = re.sub(r"\*{1,3}|`", "", text or "")
+    cleaned = re.sub(r"\s+", " ", cleaned).strip().lower()
+    return cleaned
+
+
+def sanitize_analysis_lists(result: AnalysisResult, resume_text: str, jd_text: str) -> None:
+    """Enforce zero duplicates, zero placeholders, and zero already-on-resume missing skills before verification."""
+    del jd_text
+    # 1. Deduplicate strengths by tight synonym key
+    clean_strengths: list[str] = []
+    seen_strength_keys: set[str] = set()
+    for raw in result.strengths:
+        item = (raw or "").strip()
+        if not item:
+            continue
+        key = _canonical_skill_key(item)
+        if key in seen_strength_keys:
+            continue
+        seen_strength_keys.add(key)
+        clean_strengths.append(item)
+    result.strengths = clean_strengths
+
+    # 2. Deduplicate missing_skills and drop any skill already directly present in resume_text or strengths
+    clean_missing: list[str] = []
+    seen_missing_keys: set[str] = set()
+    for raw in result.missing_skills:
+        item = (raw or "").strip()
+        if not item:
+            continue
+        key = _canonical_skill_key(item)
+        if key in seen_missing_keys or key in seen_strength_keys:
+            continue
+        is_short_skill = len(item.split()) <= 5 and not any(ch in item for ch in ".;,")
+        if is_short_skill and _skill_directly_in_text(resume_text, item):
+            continue
+        seen_missing_keys.add(key)
+        clean_missing.append(item)
+    result.missing_skills = clean_missing
+
+    # 3. Deduplicate bullet_improvements: at most 1 per original bullet, no placeholders, no no-ops
+    clean_bullets = []
+    seen_orig: set[str] = set()
+    for bullet in result.bullet_improvements:
+        orig_norm = _normalize_line(bullet.original)
+        imp_norm = _normalize_line(bullet.improved)
+        if not orig_norm or not imp_norm or orig_norm in seen_orig:
+            continue
+        if _has_placeholder(bullet.improved):
+            continue
+        if orig_norm == imp_norm or SequenceMatcher(None, orig_norm, imp_norm).ratio() >= 0.97:
+            continue
+        seen_orig.add(orig_norm)
+        clean_bullets.append(bullet)
+    result.bullet_improvements = clean_bullets
+
+    # 4. Deduplicate resume_additions & strip placeholders
+    clean_additions = []
+    seen_additions: list[str] = []
+    for addition in result.resume_additions:
+        add_norm = _normalize_line(addition.add)
+        if not add_norm or _has_placeholder(addition.add):
+            continue
+        if any(SequenceMatcher(None, add_norm, prev).ratio() >= 0.85 for prev in seen_additions):
+            continue
+        seen_additions.append(add_norm)
+        clean_additions.append(addition)
+    result.resume_additions = clean_additions
+
+    # 5. Deduplicate missing_projects
+    clean_projects: list[str] = []
+    seen_projects: list[str] = []
+    for proj in result.missing_projects:
+        p_norm = _normalize_line(proj)
+        if not p_norm or _has_placeholder(proj):
+            continue
+        if any(SequenceMatcher(None, p_norm, prev).ratio() >= 0.85 for prev in seen_projects):
+            continue
+        seen_projects.append(p_norm)
+        clean_projects.append(proj.strip())
+    result.missing_projects = clean_projects
+
+    # 6. Deduplicate roadmap items by canonical skill key
+    clean_roadmap = []
+    seen_roadmap_keys: set[str] = set()
+    for item in result.roadmap:
+        key = _canonical_skill_key(item.skill)
+        if not key or key in seen_roadmap_keys:
+            continue
+        if key in seen_strength_keys:
+            continue
+        seen_roadmap_keys.add(key)
+        clean_roadmap.append(item)
+    result.roadmap = clean_roadmap
+
+
+def sanitize_review_result(result: ResumeReview, resume_text: str) -> None:
+    """Apply zero-placeholder, zero-duplicate, and source-grounding hygiene to job-agnostic ResumeReview."""
+    clean_strengths: list[str] = []
+    seen_strengths: list[str] = []
+    for raw in result.strengths:
+        item = (raw or "").strip()
+        norm = _normalize_line(item)
+        if not norm or any(SequenceMatcher(None, norm, prev).ratio() >= 0.85 for prev in seen_strengths):
+            continue
+        seen_strengths.append(norm)
+        clean_strengths.append(item)
+    result.strengths = clean_strengths
+
+    clean_fixes = []
+    seen_fixes: list[str] = []
+    for fix in result.fixes:
+        norm = _normalize_line(fix.add)
+        if not norm or _has_placeholder(fix.add):
+            continue
+        if any(SequenceMatcher(None, norm, prev).ratio() >= 0.85 for prev in seen_fixes):
+            continue
+        seen_fixes.append(norm)
+        clean_fixes.append(fix)
+    result.fixes = clean_fixes
+
+    clean_bullets = []
+    seen_orig: set[str] = set()
+    for bullet in result.bullet_improvements:
+        orig_norm = _normalize_line(bullet.original)
+        imp_norm = _normalize_line(bullet.improved)
+        if not orig_norm or not imp_norm or orig_norm in seen_orig:
+            continue
+        if _has_placeholder(bullet.improved):
+            continue
+        if orig_norm == imp_norm or SequenceMatcher(None, orig_norm, imp_norm).ratio() >= 0.97:
+            continue
+        if _original_source_span(resume_text, bullet.original) is None:
+            continue
+        seen_orig.add(orig_norm)
+        clean_bullets.append(bullet)
+    result.bullet_improvements = clean_bullets
+
+
 def _deterministic_evaluation(
     candidate: _Candidate,
     resume_text: str,
@@ -302,6 +514,8 @@ def _deterministic_evaluation(
         flags.append("missing_job_description")
     if not suggestion.evidence or evidence_sources == {"inference"}:
         flags.append("unsupported_claim")
+    if suggestion.category in {"resume_bullet", "keyword", "summary"} and _has_placeholder(suggestion.text):
+        flags.append("contains_placeholder")
 
     if suggestion.category == "resume_bullet":
         original = candidate.grounded_source
@@ -390,7 +604,7 @@ def _replace_with_provider_scores(
 
 def _apply_rejections(result: AnalysisResult, rejected: set[tuple[str, int]]) -> None:
     """Do not leave hard-failed or duplicate recommendations in legacy UI lists."""
-    for group in ("resume_additions", "bullet_improvements", "missing_projects", "roadmap"):
+    for group in ("missing_skills", "resume_additions", "bullet_improvements", "missing_projects", "roadmap"):
         values = getattr(result, group)
         setattr(result, group, [value for index, value in enumerate(values) if (group, index) not in rejected])
 
@@ -486,7 +700,8 @@ async def evaluate_analysis_suggestions(
         elif evaluator_failed:
             status = "unverified"
         elif (
-            candidate.suggestion.confidence < 0.65
+            evaluator != "azure_openai"
+            or candidate.suggestion.confidence < 0.65
             or evaluation.groundedness < _MIN_VERIFICATION_SCORE
             or evaluation.role_relevance < _MIN_VERIFICATION_SCORE
             or evaluation.hallucination_risk >= 45
@@ -508,7 +723,13 @@ async def evaluate_analysis_suggestions(
         "rejected": sum(item.verification_status == "rejected" for item in evaluated),
         "unverified": sum(item.verification_status == "unverified" for item in evaluated),
     }
-    status = "unverified" if evaluator_failed else "verified" if not counts["needs_review"] and not counts["rejected"] else "partially_verified"
+    status = (
+        "unverified"
+        if evaluator_failed
+        else "verified"
+        if evaluator == "azure_openai" and not counts["needs_review"] and not counts["rejected"]
+        else "partially_verified"
+    )
     summary = SuggestionQualitySummary(
         status=status,
         evaluator=evaluator,

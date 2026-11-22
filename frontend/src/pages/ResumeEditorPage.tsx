@@ -87,9 +87,7 @@ import {
   type DraftHistoryState,
 } from '../components/ResumeEditor/draftHistory'
 import {
-  buildResumeSearchCorpus,
-  computeBm25TermCoverage,
-  computeLiveAtsProjection,
+  computeLiveJdProgress,
   computeLiveKeywordCoverage,
   findBulletLocationBySnippet,
 } from '../components/ResumeEditor/liveKeywordTracker'
@@ -313,14 +311,13 @@ export default function ResumeEditorPage() {
   const [vaultBannerNotice, setVaultBannerNotice] = useState<string | null>(null)
   const [savedScoreSyncNotice, setSavedScoreSyncNotice] = useState<{
     reportId: string
-    baseScore: number
-    liveScore: number
-    delta: number
+    analyzedAtsScore: number
+    newlyMatchedKeywords: string[]
+    acceptedCount: number
   } | null>(null)
   const [guidanceBaseline, setGuidanceBaseline] = useState<{
     signature: string
     matchedKeywords: ReadonlySet<string>
-    bm25Percent: number | null
   } | null>(null)
   const [vaultGenInfo, setVaultGenInfo] = useState<{
     missing_fields: string[]
@@ -911,29 +908,23 @@ export default function ResumeEditorPage() {
       const matched = new Set(
         (cov?.items ?? []).filter((item) => item.matched).map((item) => item.keyword.toLowerCase()),
       )
-      const bm25 = computeBm25TermCoverage(buildResumeSearchCorpus(draft), activeJobDescription)
       return {
         signature: guidanceBaselineKey,
         matchedKeywords: matched,
-        bm25Percent: bm25,
       }
     })
-  }, [draft, guidance, guidanceBaselineKey, activeJobDescription])
+  }, [draft, guidance, guidanceBaselineKey])
 
   const acceptedDecisionsCount = decisions.filter(
     (d) => d.state === 'applied' || d.state === 'edited',
   ).length
 
-  const liveAts = useMemo(
+  const liveJdProgress = useMemo(
     () =>
-      computeLiveAtsProjection(draft, guidance, {
+      computeLiveJdProgress(draft, guidance, {
         initialMatchedKeywords:
           guidanceBaseline && guidanceBaseline.signature === guidanceBaselineKey
             ? guidanceBaseline.matchedKeywords
-            : null,
-        initialBm25Percent:
-          guidanceBaseline && guidanceBaseline.signature === guidanceBaselineKey
-            ? guidanceBaseline.bm25Percent
             : null,
         jdText: activeJobDescription,
         acceptedDecisionsCount,
@@ -1503,12 +1494,12 @@ export default function ResumeEditorPage() {
         const unsynced = findUnsyncedQuantifiedBullets(saved.document, vaultRawContent)
         setPendingVaultSyncBullets(unsynced)
       }
-      if (!standalone && id && liveAts && liveAts.delta > 0) {
+      if (!standalone && id && liveJdProgress && liveJdProgress.hasDraftChangesSinceAnalysis) {
         setSavedScoreSyncNotice({
           reportId: id,
-          baseScore: liveAts.baseScore,
-          liveScore: liveAts.liveScore,
-          delta: liveAts.delta,
+          analyzedAtsScore: liveJdProgress.analyzedAtsScore,
+          newlyMatchedKeywords: liveJdProgress.newlyMatchedKeywords,
+          acceptedCount: acceptedDecisionsCount,
         })
       }
       try {
@@ -2621,35 +2612,49 @@ export default function ResumeEditorPage() {
               {saveMessage}
             </span>
           </p>
-          {liveAts && (() => {
-            const scoreClimbed = liveAts.delta > 0
-            const addedSummary = liveAts.newlyMatchedKeywords.length > 0
-              ? `Added: ${liveAts.newlyMatchedKeywords.slice(0, 4).join(', ')}`
-              : acceptedDecisionsCount > 0
-                ? `${acceptedDecisionsCount} improvements applied`
-                : 'JD term coverage improved'
-            const bm25Note = liveAts.bm25Percent != null ? ` · JD lexical match: ${liveAts.bm25Percent}%` : ''
+          {liveJdProgress && (() => {
+            const addedCount = liveJdProgress.newlyMatchedKeywords.length
+            const hasChanges = liveJdProgress.hasDraftChangesSinceAnalysis
+            const coverageLabel = liveJdProgress.totalCount > 0
+              ? `JD skills: ${liveJdProgress.matchedCount}/${liveJdProgress.totalCount}${addedCount > 0 ? ` (+${addedCount})` : ''}`
+              : null
             return (
-              <span
-                data-testid="live-ats-score-badge"
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold tabular-nums transition-all ${
-                  scoreClimbed
-                    ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shadow-xs'
-                    : 'border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300'
-                }`}
-                title={
-                  scoreClimbed
-                    ? `Live ATS estimate climbed from ${liveAts.baseScore}% to ${liveAts.liveScore}% (${addedSummary}${bm25Note})`
-                    : `Job-fit ATS match score${bm25Note}`
-                }
-              >
-                <Target className={`h-3 w-3 ${scoreClimbed ? 'text-emerald-600 dark:text-emerald-400' : 'text-brand-600 dark:text-brand-400'}`} aria-hidden="true" />
-                <span>
-                  {scoreClimbed
-                    ? `ATS fit: ${liveAts.baseScore}% → ${liveAts.liveScore}% (+${liveAts.delta}%)`
-                    : `ATS fit: ${liveAts.liveScore}%`}
+              <div className="inline-flex flex-wrap items-center gap-1.5">
+                <span
+                  data-testid="live-ats-score-badge"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 px-2.5 py-0.5 text-xs font-bold tabular-nums text-brand-700 dark:text-brand-300"
+                  title="Last AI-analyzed ATS alignment score. Re-analyze after edits for an updated AI score."
+                >
+                  <Target className="h-3 w-3 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                  <span>ATS fit: {liveJdProgress.analyzedAtsScore}%</span>
                 </span>
-              </span>
+                {coverageLabel && (
+                  <span
+                    data-testid="live-keyword-count-badge"
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
+                      addedCount > 0
+                        ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                        : 'border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/80 text-slate-700 dark:text-zinc-300'
+                    }`}
+                    title={
+                      addedCount > 0
+                        ? `Matched JD skills in current draft (added: ${liveJdProgress.newlyMatchedKeywords.slice(0, 4).join(', ')})`
+                        : 'Matched JD skills in current draft'
+                    }
+                  >
+                    {coverageLabel}
+                  </span>
+                )}
+                {hasChanges && (
+                  <button
+                    type="button"
+                    onClick={() => setTailoringOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors cursor-pointer"
+                  >
+                    Re-analyze
+                  </button>
+                )}
+              </div>
             )
           })()}
           {hasActiveTargetJob && (
@@ -3173,12 +3178,22 @@ export default function ResumeEditorPage() {
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
             <span>
               <strong className="font-semibold">Resume saved.</strong>{' '}
-              Estimated ATS fit improved from <span className="tabular-nums font-semibold">{savedScoreSyncNotice.baseScore}%</span> to{' '}
-              <span className="tabular-nums font-semibold">{savedScoreSyncNotice.liveScore}%</span>{' '}
-              (<span className="tabular-nums font-semibold">+{savedScoreSyncNotice.delta}%</span>).
+              {savedScoreSyncNotice.newlyMatchedKeywords.length > 0
+                ? `Added ${savedScoreSyncNotice.newlyMatchedKeywords.length} JD skill${savedScoreSyncNotice.newlyMatchedKeywords.length === 1 ? '' : 's'} (${savedScoreSyncNotice.newlyMatchedKeywords.slice(0, 4).join(', ')}) since your last analysis (${savedScoreSyncNotice.analyzedAtsScore}% ATS fit). Re-analyze to get an updated AI score.`
+                : `Draft updated since your last analysis (${savedScoreSyncNotice.analyzedAtsScore}% ATS fit). Re-analyze to get an updated AI score.`}
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSavedScoreSyncNotice(null)
+                setTailoringOpen(true)
+              }}
+              className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer"
+            >
+              <span>Re-analyze</span>
+            </button>
             <Link
               to={`/report/${savedScoreSyncNotice.reportId}`}
               className="inline-flex items-center gap-1 rounded-md border border-emerald-300 dark:border-emerald-700 bg-surface px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-surface-hover transition-colors"

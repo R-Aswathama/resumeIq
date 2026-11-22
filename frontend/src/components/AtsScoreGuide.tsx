@@ -96,16 +96,11 @@ export function AtsScoreBadge({ score }: { score: number }) {
 export default function AtsScoreGuide({
   score,
   embedded = false,
-  potentialScore = null,
 }: {
   score: number
   embedded?: boolean
-  potentialScore?: number | null
 }) {
   const normalized = clampedScore(score)
-  const clampedPotential = potentialScore != null ? clampedScore(potentialScore) : null
-  const showPotential = clampedPotential !== null && clampedPotential > normalized
-  const potentialGain = showPotential ? clampedPotential - normalized : 0
   const current = atsScoreBand(normalized)
   const [open, setOpen] = useState(false)
   const rangeListRef = useRef<HTMLDivElement>(null)
@@ -188,22 +183,8 @@ export default function AtsScoreGuide({
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className="text-2xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">{normalized}%</span>
           <AtsScoreBadge score={normalized} />
-          {showPotential && (
-            <span
-              data-testid="potential-ats-badge"
-              className="inline-flex items-center gap-1 rounded-full border border-emerald-300/90 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300"
-            >
-              Potential with Vault: {clampedPotential}% (+{potentialGain} pts)
-            </span>
-          )}
         </div>
         <div className="relative mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-zinc-800" aria-hidden="true">
-          {showPotential && (
-            <div
-              className="absolute inset-y-0 left-0 rounded-full bg-emerald-400/35 dark:bg-emerald-500/30 transition-[width] duration-500 ease-out motion-reduce:transition-none"
-              style={{ width: `${clampedPotential}%` }}
-            />
-          )}
           <div
             className={`relative h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none ${normalized >= 75 ? 'bg-emerald-500' : normalized >= 60 ? 'bg-amber-500' : 'bg-rose-500'}`}
             style={{ width: `${normalized}%` }}

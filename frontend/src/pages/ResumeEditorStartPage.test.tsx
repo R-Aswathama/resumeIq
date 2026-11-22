@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getManualResume: vi.fn(),
   createManualResume: vi.fn(),
   downloadManualResumePdf: vi.fn(),
+  getCareerVault: vi.fn(),
   signIn: vi.fn(),
 }))
 const auth = vi.hoisted(() => ({
@@ -31,12 +32,7 @@ vi.mock('../api/client', () => ({
   getManualResume: mocks.getManualResume,
   createManualResume: mocks.createManualResume,
   downloadManualResumePdf: mocks.downloadManualResumePdf,
-  getCareerVault: vi.fn().mockResolvedValue({
-    id: 'vault-1',
-    user_id: 'user-1',
-    raw_content: 'Saved vault metrics',
-    updated_at: null,
-  }),
+  getCareerVault: mocks.getCareerVault,
 }))
 
 function renderPage() {
@@ -54,6 +50,12 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.getManualResumes.mockResolvedValue([])
   mocks.getOwnedReports.mockResolvedValue([])
+  mocks.getCareerVault.mockResolvedValue({
+    id: 'vault-1',
+    user_id: 'user-1',
+    raw_content: 'Saved vault metrics',
+    updated_at: null,
+  })
 })
 
 describe('ResumeEditorStartPage', () => {
@@ -190,7 +192,7 @@ describe('ResumeEditorStartPage', () => {
     auth.user = { id: 'user-1' }
     renderPage()
 
-    const vaultBtn = screen.getByRole('button', { name: /Career Vault/ })
+    const vaultBtn = screen.getByRole('button', { name: 'Career Vault' })
     expect(vaultBtn).toBeInTheDocument()
 
     fireEvent.click(vaultBtn)
@@ -335,5 +337,50 @@ describe('ResumeEditorStartPage', () => {
     // Switch back to list view
     fireEvent.click(screen.getByLabelText('List view'))
     expect(screen.getByText('DevOps Resume')).toBeInTheDocument()
+  })
+
+  it('shows honest empty states with no fake 93% score, hardcoded checkmarks, or active vault badge', async () => {
+    auth.user = { id: 'user-1' }
+    mocks.getCareerVault.mockResolvedValue({
+      id: 'vault-1',
+      user_id: 'user-1',
+      raw_content: '   ',
+      updated_at: null,
+    })
+    renderPage()
+
+    expect(await screen.findByText('No reports yet')).toBeInTheDocument()
+    expect(screen.getAllByText('Empty').length).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByText('93%')).not.toBeInTheDocument()
+    expect(screen.queryByText('High Compatibility')).not.toBeInTheDocument()
+    expect(screen.queryByText('Single-column format validated')).not.toBeInTheDocument()
+    expect(screen.queryByText('Action verbs & metrics active')).not.toBeInTheDocument()
+    expect(screen.queryByText('Career Vault alignment verified')).not.toBeInTheDocument()
+    expect(screen.queryByText('Single-column validated')).not.toBeInTheDocument()
+    expect(screen.queryByText('Active')).not.toBeInTheDocument()
+  })
+
+  it('displays real report match scores and real Career Vault word count when data exists', async () => {
+    auth.user = { id: 'user-1' }
+    mocks.getOwnedReports.mockResolvedValue([
+      {
+        id: 'rep-real',
+        created_at: '2026-07-19T00:00:00Z',
+        target_role: 'Platform Engineer',
+        target_company: 'Acme',
+        overall_match: 84,
+      },
+    ])
+    mocks.getCareerVault.mockResolvedValue({
+      id: 'vault-1',
+      user_id: 'user-1',
+      raw_content: 'Reduced p99 API latency by 45 percent.',
+      updated_at: null,
+    })
+    renderPage()
+
+    await waitFor(() => expect(screen.getAllByText('84%')).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByText('7 words').length).toBeGreaterThanOrEqual(1))
+    expect(screen.getByText('Highest Job Match')).toBeInTheDocument()
   })
 })

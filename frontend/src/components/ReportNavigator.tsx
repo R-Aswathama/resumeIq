@@ -16,32 +16,31 @@ interface SectionGuideMeta {
 const SECTION_GUIDE: Record<string, SectionGuideMeta> = {
   overview: {
     summary:
-      'A quick snapshot of how well your resume matches this job, your 4 core readiness scores, and the top 3 improvements to tackle first.',
+      'A snapshot of your overall role match, ATS alignment, level fit, and top 3 source-backed improvements.',
     whatItShows: [
-      'Your next improvements: Your top 3 highest-impact fixes, ranked 1, 2, and 3 by priority.',
-      'Overall match & referral status: Your 0-100 fit score, whether your resume is ready for a referral, and your interview risk level.',
-      '4 core metrics: Resume score (writing clarity & structure), ATS alignment (keyword & section readability), Experience match (seniority fit), and Interview readiness.',
-      'Visual charts: A 5-signal radar chart and a matched vs. missing skills breakdown.',
+      'Critical blockers (when detected): Alerts you if a required skill, clearance, or experience threshold is missing.',
+      'Your next improvements: Up to 3 top-priority, source-backed fixes ranked 1, 2, and 3.',
+      'Overall match & ATS alignment: Your 0-100 role match score, ATS alignment range, level-fit note, and summary.',
+      'Career Vault matches & skills coverage: Missing skills found in your Career Vault (when available) and a matched vs. missing skills breakdown.',
     ],
     howToRead: [
-      'Start on the left with priorities 1, 2, and 3. Read "Why it matters" and "Where to look" to see which resume section needs work, then click the button on the right to jump straight to that fix.',
-      'On the right, check your Overall match ring and the 4 score cards (75+ is strong, 60-74 is average, below 60 needs work before applying).',
-      'Click "What this measures" inside the ATS alignment card to see how resume readability and keywords are scored.',
+      'Start on the left with priorities 1, 2, and 3. Read "Why it matters" and "Where to look", then click the action button to jump straight to that section.',
+      'On the right, check your Overall match ring, level-fit note, and ATS alignment card (75+ is strong, 60-74 is average, below 60 needs work).',
+      'Click "How score works" inside the ATS alignment card to see what extracted-text signals are measured and what cannot be inspected.',
     ],
   },
   'fit-and-gaps': {
     summary:
-      'A clear breakdown of the job requirements you already match, the gaps holding your score back, and how you fit this company.',
+      'A clear breakdown of the job requirements matched in your resume and the gaps to review.',
     whatItShows: [
-      'Job requirements and your evidence: Key skills from the job post paired with matching lines from your resume (hidden when no specific skill passages are needed).',
-      'Strengths (✓): Skills and qualifications from the job description that your resume already proves.',
-      'Skills to review / Missing skills (✕): Important job requirements that are missing or unclear in your resume.',
-      'Company fit (when available): How your profile scores across this employer’s core hiring areas.',
+      'Job requirements and your evidence: Key skills from the job post paired with matching lines from your resume (when requirement passages are found).',
+      'Strengths (✓): Skills and qualifications from the job description that appear in your resume.',
+      'Skills to review / Missing skills (✕): Job requirements not clearly evidenced in your resume, tagged if already present in your Career Vault.',
     ],
     howToRead: [
-      'Use the filter buttons (All, No match found, Supported, Needs clarification) to sort job requirements by status.',
+      'Use the filter buttons (All, No match found, Supported, Needs clarification) to sort job requirements by evidence status.',
       'Click "Details" on any requirement row to compare the exact quote from the job post with the matching line from your resume.',
-      'For items under Skills to review (✕), add a concrete example to your resume if you already have that experience.',
+      'For items under Skills to review (✕), add a concrete example to your resume only if you already have that experience.',
     ],
   },
   quality: {

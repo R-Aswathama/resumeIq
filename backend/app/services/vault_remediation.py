@@ -18,11 +18,23 @@ _CONTACT_LINE_RE = re.compile(
 _HEADING_RE = re.compile(r"^(?:#{1,4}\s+.+|[•\-*]\s+[A-Z0-9\[].{2,65}[:\]]|[A-Z0-9\s\-_&/]{3,45}:)$")
 
 
+_PLACEHOLDER_RE = re.compile(
+    r"(?:<\s*[A-Za-z0-9_ ]{1,16}\s*>|\[\s*(?:x|y|z|n|metric|number|percentage|percent|scale|company|role|insert[^\]]*)\s*\]|\b(?:x|y|n)\s*%|\b(?:tbd|todo)\b)",
+    re.IGNORECASE,
+)
+
+
+def _extract_metrics_norm(text: str) -> set[str]:
+    metrics: set[str] = set()
+    for match in _METRIC_RE.finditer(text or ""):
+        token = match.group(0).strip()
+        if not _YEAR_RE.match(token):
+            metrics.add("".join(token.lower().split()))
+    return metrics
+
+
 def _line_has_metric(text: str) -> bool:
-    for match in _METRIC_RE.finditer(text):
-        if not _YEAR_RE.match(match.group(0).strip()):
-            return True
-    return False
+    return bool(_extract_metrics_norm(text))
 
 
 def _matches_skill(text: str, skill: str) -> bool:
@@ -86,15 +98,20 @@ def build_vault_remediations(
     *,
     missing_skills: Iterable[str],
     vault_text: str | None,
-    base_ats_score: int,
+    base_ats_score: int = 0,
     provider_remediations: list[dict] | None = None,
+    allow_local_regex_fallback: bool = False,
     max_items: int = 6,
 ) -> tuple[int | None, list[VaultRemediation]]:
-    """Cross-reference missing JD skills against the candidate's Career Vault.
+    """Ground and validate Career Vault remediations against the candidate's actual Vault text.
 
-    Returns (potential_ats_score, remediations). Base ATS score is never mutated.
-    Every returned remediation is strictly substantiated by text present in vault_text.
+    Returns (None, remediations). Never invents synthetic ATS point gains or
+    a formulaic potential ATS score.
+    By default (``allow_local_regex_fallback=False``), ONLY LLM-supplied
+    ``provider_remediations`` are accepted, and every item is strictly checked
+    against ``vault_text`` (skill presence, metric grounding, no placeholders).
     """
+    del base_ats_score
     if not vault_text or not vault_text.strip():
         return None, []
 
@@ -106,24 +123,39 @@ def build_vault_remediations(
     if not vault_entries:
         return None, []
 
-    # Index valid provider-supplied remediations by lowercased missing skill (only if grounded in vault_text)
+    vault_metrics = _extract_metrics_norm(vault_text)
+
+    # Index valid provider-supplied remediations by lowercased missing skill,
+    # strictly verifying skill presence, metric grounding, and zero placeholders.
     provider_by_skill: dict[str, dict] = {}
     for item in provider_remediations or []:
         if not isinstance(item, dict):
             continue
         skill = str(item.get("missing_skill") or "").strip()
         bullet = str(item.get("bullet") or "").strip()
-        if skill and bullet and _matches_skill(vault_text, skill):
-            provider_by_skill[skill.casefold()] = item
+        if not skill or not bullet or _PLACEHOLDER_RE.search(bullet):
+            continue
+        if not _matches_skill(vault_text, skill):
+            continue
+        bullet_metrics = _extract_metrics_norm(bullet)
+        if bullet_metrics and not bullet_metrics.issubset(vault_metrics):
+            continue
+        provider_by_skill.setdefault(skill.casefold(), item)
+
+    if not allow_local_regex_fallback and not provider_by_skill:
+        return None, []
 
     remediations: list[VaultRemediation] = []
     seen_skills: set[str] = set()
     used_bullets: set[str] = set()
-    total_missing = max(1, len(clean_missing))
 
     for skill in clean_missing:
         key = skill.casefold()
         if key in seen_skills:
+            continue
+
+        prov = provider_by_skill.get(key)
+        if not allow_local_regex_fallback and prov is None:
             continue
 
         # Find all Vault bullets substantiating this missing skill
@@ -140,18 +172,15 @@ def build_vault_remediations(
             )
         )
         entry_title, target_section, best_bullet = matching_lines[0]
-        prov = provider_by_skill.get(key) or {}
-        drop_in_bullet = str(prov.get("bullet")).strip() if prov.get("bullet") else best_bullet
-        chosen_section = str(prov.get("section") or target_section).strip().lower()
+        prov_dict = prov or {}
+        drop_in_bullet = str(prov_dict.get("bullet")).strip() if prov_dict.get("bullet") else best_bullet
+        chosen_section = str(prov_dict.get("section") or target_section).strip().lower()
         if chosen_section not in {"experience", "projects", "skills"}:
             chosen_section = target_section
-        chosen_entry_title = str(prov.get("entry_title") or entry_title).strip() or entry_title
-
-        has_metric = _line_has_metric(drop_in_bullet) or _line_has_metric(best_bullet)
-        # Estimate conservative gain per covered gap relative to remaining ATS headroom
-        headroom = max(0, 96 - base_ats_score)
-        per_gap_base = max(3, min(8, round((headroom * 0.7) / total_missing) + (1 if has_metric else 0)))
-        gain = max(2, min(10, per_gap_base))
+        chosen_entry_title = str(prov_dict.get("entry_title") or entry_title).strip() or entry_title
+        reason_text = str(prov_dict.get("reason") or "").strip()
+        if not reason_text:
+            reason_text = f"Matched {skill} note under {chosen_entry_title} in your Career Vault."
 
         remediations.append(
             VaultRemediation(
@@ -160,10 +189,8 @@ def build_vault_remediations(
                 entry_title=chosen_entry_title[:120],
                 bullet=drop_in_bullet[:600],
                 vault_excerpt=best_bullet[:320],
-                estimated_ats_gain=gain,
-                reason=str(prov.get("reason")).strip()
-                if prov and prov.get("reason")
-                else f"Found verified {skill} evidence under {chosen_entry_title} in your Career Vault.",
+                estimated_ats_gain=None,
+                reason=reason_text,
             )
         )
         seen_skills.add(key)
@@ -171,12 +198,4 @@ def build_vault_remediations(
         if len(remediations) >= max_items:
             break
 
-    if not remediations:
-        return None, []
-
-    total_gain = sum(item.estimated_ats_gain for item in remediations)
-    # Keep potential score honest and bounded (never > 96, never equal to base if gaps were covered and base < 96)
-    capped_gain = min(total_gain, max(0, 96 - base_ats_score), 28)
-    potential_score = min(96, base_ats_score + capped_gain) if capped_gain > 0 else None
-
-    return potential_score, remediations
+    return None, remediations

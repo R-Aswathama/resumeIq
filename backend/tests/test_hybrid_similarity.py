@@ -98,3 +98,70 @@ def test_evidence_mapping_uses_bm25_and_expanded_aliases_for_passage_ranking():
     assert tf_req is not None
     assert tf_req.match_status == "potential_support"
     assert any("infrastructure as code" in ev.text.lower() for ev in tf_req.resume_evidence)
+
+
+def test_analysis_service_preserves_llm_ats_score_without_local_override(monkeypatch):
+    import asyncio
+    from app.ai.provider import AnalysisInput, LLMProvider
+    from app.services import analysis_service
+
+    class _StubLlmProvider(LLMProvider):
+        name = "azure_openai"
+
+        async def analyze(self, data: AnalysisInput) -> dict:
+            return {
+                "candidate_name": "Jane Doe",
+                "target_company": "Acme",
+                "target_role": "Backend Engineer",
+                "resume_score": 80,
+                "ats_score": 88,
+                "experience_match": 82,
+                "overall_match": 84,
+                "interview_probability": 78,
+                "interview_risk": "Low",
+                "referral_ready": True,
+                "referral_recommendation": "Recommended",
+                "referral_reason": "Strong fit.",
+                "strengths": ["Python"],
+                "missing_skills": ["Kubernetes"],
+                "missing_projects": [],
+                "bullet_improvements": [],
+                "resume_additions": [],
+                "roadmap": [],
+                "interview_questions": [],
+                "summary": "Strong backend fit.",
+            }
+
+        async def evaluate_suggestions(self, data: AnalysisInput, suggestions: list[dict]) -> dict | None:
+            return {
+                "evaluations": [
+                    {
+                        "id": item["id"],
+                        "groundedness": 90,
+                        "role_relevance": 90,
+                        "actionability": 85,
+                        "clarity": 88,
+                        "hallucination_risk": 10,
+                        "passed": True,
+                        "flags": [],
+                        "explanation": "Grounded.",
+                    }
+                    for item in suggestions
+                ]
+            }
+
+    monkeypatch.setattr(analysis_service, "get_provider", lambda: _StubLlmProvider())
+
+    artifacts = asyncio.run(
+        analysis_service.run_analysis_artifacts(
+            resume_text="Frontend Designer\n- Created brand layouts and posters.",
+            jd_text=(
+                "Required Qualifications:\n"
+                "- Python, FastAPI, Kubernetes, Docker, PostgreSQL, Redis, OAuth2.\n"
+                "- Experience building distributed microservices at scale.\n"
+            ),
+        )
+    )
+    # LLM returned 88; local regex/BM25 must never silently overwrite it.
+    assert artifacts.result.ats_score == 88
+    assert artifacts.result.potential_score is None

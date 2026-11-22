@@ -39,6 +39,10 @@ class ProviderContentFilterError(RuntimeError):
     """Raised when the model's safety/content filter blocks the request (e.g. jailbreak)."""
 
 
+class ProviderUnavailableError(RuntimeError):
+    """Raised when the configured AI provider is unconfigured or fails to initialize (HTTP 503)."""
+
+
 class LLMProvider(ABC):
     #: short identifier stored alongside each analysis
     name: str = "base"

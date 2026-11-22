@@ -4,6 +4,7 @@ from app.ai.provider import (
     LLMProvider,
     ProviderContentFilterError,
     ProviderRateLimitError,
+    ProviderUnavailableError,
 )
 
 __all__ = [
@@ -11,5 +12,6 @@ __all__ = [
     "LLMProvider",
     "ProviderContentFilterError",
     "ProviderRateLimitError",
+    "ProviderUnavailableError",
     "get_provider",
 ]

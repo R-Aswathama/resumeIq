@@ -414,14 +414,13 @@ def test_citation_mapping_is_optional_on_old_saved_reports():
     assert result.requirement_evidence is None
 
 
-def test_fallback_and_validation_failures_keep_source_mapping_without_exposing_raw_input(monkeypatch, caplog):
+def test_strict_llm_rate_limit_propagates_without_exposing_raw_input_in_logs(monkeypatch, caplog):
     monkeypatch.setattr(settings, "requirement_evidence_enabled", True)
     provider = MockProvider()
     monkeypatch.setattr(provider, "analyze", AsyncMock(side_effect=ProviderRateLimitError("busy")))
     monkeypatch.setattr(analysis_service, "get_provider", lambda: provider)
-    artifacts = asyncio.run(analysis_service.run_analysis_artifacts(resume_text=RESUME, jd_text=JD))
-    assert "fallback" in artifacts.provider
-    assert artifacts.result.requirement_evidence is not None
+    with pytest.raises(ProviderRateLimitError, match="busy"):
+        asyncio.run(analysis_service.run_analysis_artifacts(resume_text=RESUME, jd_text=JD))
     assert "Taylor Candidate" not in caplog.text
 
 

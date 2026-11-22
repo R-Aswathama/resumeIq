@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import models  # noqa: F401 - ensure models are registered for migrations
+from app.ai import ProviderContentFilterError, ProviderRateLimitError, ProviderUnavailableError
 from app.api import api_router
 from app.config import settings
 from app.migrations import run_migrations
@@ -45,7 +46,7 @@ async def lifespan(app: FastAPI):
 
     provider = settings.llm_provider.lower()
     if provider == "auto":
-        provider = "azure_openai" if settings.azure_openai_configured else "mock"
+        provider = "azure_openai" if settings.azure_openai_configured else "unconfigured"
     detail = f" ({settings.azure_openai_auth_mode})" if provider == "azure_openai" else ""
     logging.getLogger("resumeiq").info("AI provider active: %s%s", provider, detail)
     yield
@@ -97,6 +98,22 @@ async def invalid_request(_request: Request, exc: RequestValidationError):
             for error in exc.errors()[:20]
         ]},
     )
+
+
+@app.exception_handler(ProviderUnavailableError)
+async def provider_unavailable(_request: Request, exc: ProviderUnavailableError):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
+@app.exception_handler(ProviderRateLimitError)
+async def provider_rate_limited(_request: Request, exc: ProviderRateLimitError):
+    headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+    return JSONResponse(status_code=429, content={"detail": str(exc)}, headers=headers)
+
+
+@app.exception_handler(ProviderContentFilterError)
+async def provider_content_filtered(_request: Request, exc: ProviderContentFilterError):
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
 
 
 @app.middleware("http")

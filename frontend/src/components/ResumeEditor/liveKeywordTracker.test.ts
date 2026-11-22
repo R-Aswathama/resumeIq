@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AnalysisResult, StructuredResume } from '../../types'
 import {
-  computeBm25TermCoverage,
-  computeLiveAtsProjection,
+  computeLiveJdProgress,
   computeLiveKeywordCoverage,
   findBulletLocationBySnippet,
   resumeMatchesKeyword,
@@ -104,37 +103,35 @@ describe('liveKeywordTracker', () => {
     expect(resumeMatchesKeyword('Built cloud infrastructure on AWS EC2 and DynamoDB.', 'PostgreSQL')).toBe(false)
   })
 
-  it('projects live climbing ATS score as missing skills and JD terms are added and drops back when removed', () => {
+  it('tracks real JD keyword additions without inflating the last analyzed ATS score', () => {
     const jd = 'Seeking backend engineer with Python, PostgreSQL, Redis, Kubernetes, and distributed caching.'
     const baseDraft = sampleDraft()
-    const guidance = sampleGuidance({ ats_score: 70, potential_score: 84 })
+    const guidance = sampleGuidance({ ats_score: 70 })
     const initialCov = computeLiveKeywordCoverage(baseDraft, guidance)!
     const initialMatched = new Set(initialCov.items.filter((i) => i.matched).map((i) => i.keyword.toLowerCase()))
-    const initialBm25 = computeBm25TermCoverage(
-      'Backend engineer building distributed APIs in Python and C++. Scaled PostgreSQL and Docker services across clusters.',
-      jd,
-    )
 
-    const atStart = computeLiveAtsProjection(baseDraft, guidance, {
+    const atStart = computeLiveJdProgress(baseDraft, guidance, {
       initialMatchedKeywords: initialMatched,
-      initialBm25Percent: initialBm25,
       jdText: jd,
     })
-    expect(atStart?.baseScore).toBe(70)
-    expect(atStart?.liveScore).toBe(70)
-    expect(atStart?.delta).toBe(0)
+    expect(atStart?.analyzedAtsScore).toBe(70)
+    expect(atStart?.matchedCount).toBe(5)
+    expect(atStart?.totalCount).toBe(7)
+    expect(atStart?.newlyMatchedKeywords).toEqual([])
+    expect(atStart?.hasDraftChangesSinceAnalysis).toBe(false)
 
     const improvedDraft = sampleDraft({
       skills: [{ id: 's-1', label: 'Backend', skills: ['Python', 'C#', 'CI/CD', 'Redis', 'k8s'] }],
     })
-    const climbed = computeLiveAtsProjection(improvedDraft, guidance, {
+    const updated = computeLiveJdProgress(improvedDraft, guidance, {
       initialMatchedKeywords: initialMatched,
-      initialBm25Percent: initialBm25,
       jdText: jd,
     })
-    expect(climbed!.liveScore).toBeGreaterThan(70)
-    expect(climbed!.delta).toBeGreaterThan(0)
-    expect(climbed!.newlyMatchedKeywords).toEqual(expect.arrayContaining(['Redis', 'Kubernetes']))
+    // ATS score stays strictly at the last analyzed value until re-analyzed by AI
+    expect(updated!.analyzedAtsScore).toBe(70)
+    expect(updated!.matchedCount).toBe(7)
+    expect(updated!.newlyMatchedKeywords).toEqual(expect.arrayContaining(['Redis', 'Kubernetes']))
+    expect(updated!.hasDraftChangesSinceAnalysis).toBe(true)
   })
 
   it('locates bullets across experience and projects from ReportView text snippets', () => {

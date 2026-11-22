@@ -135,7 +135,7 @@ const priorityReport: AnalysisResponse = {
     ...report.result,
     evaluated_suggestions: [skillSuggestion, rewriteSuggestion],
     suggestion_quality: {
-      status: 'partially_verified', evaluator: 'deterministic', evaluated_count: 2,
+      status: 'partially_verified', evaluator: 'azure_openai', evaluated_count: 2,
       verified_count: 1, needs_review_count: 1, rejected_count: 0, unverified_count: 0,
     },
   },
@@ -597,12 +597,13 @@ describe('ReportView tabs', () => {
     const outreachLink = screen.getByRole('link', { name: /Recruiter outreach kit/ })
     expect(outreachLink).toHaveAttribute('href', '/outreach?reportId=rep-test-123')
 
-    // Bottom callout section
+    // Bottom callout section uses accurate neutral copy (never claims "Ready to apply")
     expect(
       screen.getByRole('heading', {
-        name: 'Ready to apply for Backend Engineer at Example Corp?',
+        name: 'Draft a cover letter for Backend Engineer at Example Corp',
       }),
     ).toBeInTheDocument()
+    expect(screen.queryByText(/Ready to apply for/i)).not.toBeInTheDocument()
     const calloutLink = screen.getByRole('link', { name: /Generate Cover Letter/ })
     expect(calloutLink).toHaveAttribute('href', '/cover-letter?reportId=rep-test-123')
   })
@@ -947,7 +948,60 @@ describe('ReportView tabs', () => {
     expect(screen.getByRole('region', { name: 'About Fit & gaps' })).toBeInTheDocument()
   })
 
-  it('shows Potential ATS Score and Found in Your Career Vault cards with 1-click Apply to Resume (#162)', async () => {
+  it('never displays Evidence checked when quality is missing or only deterministic', () => {
+    const deterministicReport: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        evaluated_suggestions: [rewriteSuggestion],
+        suggestion_quality: {
+          status: 'verified',
+          evaluator: 'deterministic',
+          evaluated_count: 1,
+          verified_count: 1,
+          needs_review_count: 0,
+          rejected_count: 0,
+          unverified_count: 0,
+        },
+      },
+    }
+
+    const { rerender } = render(<MemoryRouter><ReportView report={deterministicReport} readOnly /></MemoryRouter>)
+    expect(screen.queryByText('Evidence checked')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Quality checks' }))
+    expect(screen.getByText('Partially verified')).toBeInTheDocument()
+    expect(screen.queryByText('Evidence checked')).not.toBeInTheDocument()
+
+    // Missing suggestion_quality falls back to Unverified, never Evidence checked
+    const missingQualityReport: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        evaluated_suggestions: [rewriteSuggestion],
+        suggestion_quality: undefined,
+      },
+    }
+    rerender(<MemoryRouter><ReportView report={missingQualityReport} readOnly /></MemoryRouter>)
+    expect(screen.getAllByText('Unverified').length).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByText('Evidence checked')).not.toBeInTheDocument()
+  })
+
+  it('shows a clear offline demo warning banner when report.provider is mock and hides it for AI reports', () => {
+    const mockReport: AnalysisResponse = {
+      ...report,
+      provider: 'mock',
+    }
+    const { rerender } = render(<MemoryRouter><ReportView report={mockReport} /></MemoryRouter>)
+
+    const banner = screen.getByTestId('mock-provider-warning')
+    expect(banner).toHaveTextContent(/Generated in offline demo mode without AI/i)
+    expect(within(banner).getByRole('link', { name: /Re-run with AI/i })).toHaveAttribute('href', '/#analyze')
+
+    rerender(<MemoryRouter><ReportView report={{ ...report, provider: 'azure_openai' }} /></MemoryRouter>)
+    expect(screen.queryByTestId('mock-provider-warning')).not.toBeInTheDocument()
+  })
+
+  it('shows Found in Your Career Vault cards with 1-click Apply without fake potential score or +pts math (#162)', async () => {
     mocks.signedIn = true
     const vaultReport: AnalysisResponse = {
       ...report,
@@ -966,7 +1020,7 @@ describe('ReportView tabs', () => {
             bullet: 'Deployed multi-region microservices on Kubernetes, saving $110k annually.',
             vault_excerpt: 'Deployed multi-region microservices on Kubernetes, saving $110k annually.',
             estimated_ats_gain: 8,
-            reason: 'Found verified Kubernetes evidence under Acme Cloud in your Career Vault.',
+            reason: 'Matched Kubernetes note under Acme Cloud in your Career Vault.',
           },
           {
             missing_skill: 'Redis',
@@ -975,7 +1029,7 @@ describe('ReportView tabs', () => {
             bullet: 'Built Redis caching layer cutting p99 latency by 45% across 2M daily queries.',
             vault_excerpt: 'Built Redis caching layer cutting p99 latency by 45% across 2M daily queries.',
             estimated_ats_gain: 8,
-            reason: 'Found verified Redis evidence under Acme Cloud in your Career Vault.',
+            reason: 'Matched Redis note under Acme Cloud in your Career Vault.',
           },
         ],
       },
@@ -987,19 +1041,23 @@ describe('ReportView tabs', () => {
       </MemoryRouter>,
     )
 
-    // Dual-score meter shows current ATS + Potential with Vault delta
-    expect(screen.getByTestId('potential-ats-badge')).toHaveTextContent('Potential with Vault: 84% (+16 pts)')
+    // Never renders invented Potential with Vault score or +X pts badges even on older saved reports
+    expect(screen.queryByTestId('potential-ats-badge')).not.toBeInTheDocument()
+    expect(screen.queryByText(/\+8 pts|\+16 pts|ATS pts/i)).not.toBeInTheDocument()
+    expect(screen.getByText('68%')).toBeInTheDocument()
+
     const vaultSection = screen.getByRole('region', { name: 'Found in Your Career Vault (2)' })
     expect(within(vaultSection).getByText(/Deployed multi-region microservices on Kubernetes/)).toBeInTheDocument()
 
-    // Click 1-click Apply to Resume on Kubernetes remediation -> updates session draft and climbs live ATS score
+    // Click 1-click Apply to Resume -> updates session draft, keeps real ATS score unchanged at 68%
     const applyButtons = within(vaultSection).getAllByRole('button', { name: /Apply to Resume/i })
     fireEvent.click(applyButtons[0])
 
     await waitFor(() => {
       expect(within(vaultSection).getByText('Applied to Resume')).toBeInTheDocument()
     })
-    expect(screen.getByTestId('potential-ats-badge')).toHaveTextContent('Potential with Vault: 84% (+8 pts)')
+    expect(screen.getByText('68%')).toBeInTheDocument()
+    expect(screen.queryByText('76%')).not.toBeInTheDocument()
 
     const savedDraftRaw = sessionStorage.getItem('resumeEditor_appliedDraft')
     expect(savedDraftRaw).toBeTruthy()
@@ -1038,7 +1096,7 @@ describe('ReportView tabs', () => {
     expect(screen.queryByText('Secret private Vault note.')).not.toBeInTheDocument()
   })
 
-  it('renders Application Readiness Triage verdicts (Ready to Apply and Critical Blocker Detected) on Overview (#88)', () => {
+  it('renders Blocker-only Application Readiness warnings and suppresses green Ready to Apply banners (Option A, #88)', () => {
     const readyReport: AnalysisResponse = {
       ...report,
       result: {
@@ -1051,7 +1109,7 @@ describe('ReportView tabs', () => {
           preferred_matched: 2,
           blockers: [],
           preferred_gaps: ['Terraform'],
-          guidance: 'All must-have requirements are evidenced on your resume along with 2/3 preferred qualifications.',
+          guidance: 'All must-have requirements are evidenced on your resume.',
         },
       },
     }
@@ -1062,10 +1120,9 @@ describe('ReportView tabs', () => {
       </MemoryRouter>,
     )
 
-    const readyRegion = screen.getByRole('region', { name: /High readiness/i })
-    expect(readyRegion).toHaveTextContent('Ready to Apply')
-    expect(readyRegion).toHaveTextContent('Must-haves: 4/4')
-    expect(readyRegion).toHaveTextContent('Preferred: 2/3')
+    // Option A: never show the green 'Ready to Apply' banner even for older saved reports
+    expect(screen.queryByText('Ready to Apply')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /High readiness/i })).not.toBeInTheDocument()
     unmount()
 
     const blockedReport: AnalysisResponse = {
@@ -1139,8 +1196,12 @@ describe('ReportView shared candidate showcase', () => {
       </MemoryRouter>,
     )
 
-    // Header badge and title
+    // Header badge and title (no fabricated "Verified" claim)
     expect(screen.getByText('Candidate Fit Showcase')).toBeInTheDocument()
+    expect(screen.getByText('Shared Fit Summary')).toBeInTheDocument()
+    expect(screen.queryByText('Verified Candidate Profile')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Verified matches against/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/verified qualifications/i)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: "Morgan Showcase's Candidate Fit Profile" })).toBeInTheDocument()
 
     // Navigation tabs limited to Overview and Strengths & Role Fit
@@ -1207,13 +1268,22 @@ describe('ReportView shared candidate showcase', () => {
     )
     await waitFor(() => expect(mocks.getReportShareLinks).toHaveBeenCalledWith('report-deep-1'))
 
-    // 1. Blocker Fix in Editor link sets skills highlightTarget
+    // 1. Blocker Fix in Editor link sets skills highlightTarget and bottom CTA softens when blocked
+    expect(
+      screen.getByRole('heading', { name: 'Draft a cover letter once gaps are addressed' }),
+    ).toBeInTheDocument()
     const fixBlockerLink = screen.getByRole('link', { name: /Fix in Editor/i })
     expect(fixBlockerLink).toHaveAttribute('href', '/report/report-deep-1/resume')
     fireEvent.click(fixBlockerLink)
     expect(JSON.parse(sessionStorage.getItem('resumeEditor_highlightTarget') ?? 'null')).toMatchObject({
       section: 'skills',
     })
+
+    // How to read guide reflects actual rendered sections (no stale ghost sections)
+    fireEvent.click(screen.getByRole('button', { name: 'How to read this section' }))
+    expect(screen.queryByText(/referral status/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/5-signal radar/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/Overall match & ATS alignment/i)).toBeInTheDocument()
 
     // 2. Fit & gaps -> Fix skills in Editor link
     fireEvent.click(screen.getByRole('tab', { name: 'Fit & gaps' }))
