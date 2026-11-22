@@ -3049,4 +3049,113 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
       HTMLElement.prototype.scrollIntoView = origScrollIntoView
     }
   })
+
+  it('surfaces duplicate bullets first in AI trim, removes them in 1 click with Undo AI, and allows opting into LLM trim anyway', async () => {
+    const repeated =
+      'Owned end-to-end engineering of Pay-As-You-Go and Free Trial experiences across subscription eligibility, RBAC, backend APIs, and telemetry.'
+    const docWithDuplicates: StructuredResume = {
+      ...document(),
+      projects: [
+        {
+          id: 'proj-dup-1',
+          name: 'Billing Platform',
+          summary: null,
+          links: [],
+          technologies: ['Python'],
+          bullets: [
+            { id: 'proj-b-keep', text: repeated },
+            { id: 'proj-b-dup-1', text: repeated },
+            { id: 'proj-b-dup-2', text: repeated },
+          ],
+        },
+      ],
+    }
+    mocks.getResumeDocument.mockResolvedValue(
+      editor({
+        document: docWithDuplicates,
+        presentation: {
+          template_id: 'professional',
+          style_options: {
+            font_family: 'lato',
+            density: 'compact',
+            margin: 0.4,
+            heading_style: 'ruled',
+            accent_color: 'navy',
+            contact_icons: true,
+            header_alignment: 'center',
+            font_size: 9.5,
+            style_revision: 'style-v2',
+          },
+        },
+      }),
+    )
+    mocks.previewResumePdf.mockResolvedValue({
+      url: 'blob:two-pages-dup',
+      pageCount: 2,
+      warning: 'two_pages',
+      etag: '"two-pages-dup"',
+    })
+    mocks.trimLongBullets.mockResolvedValue({
+      proposals: [],
+      duplicates: [
+        {
+          bullet_id: 'proj-b-dup-1',
+          section: 'projects',
+          entry_id: 'proj-dup-1',
+          entry_title: 'Billing Platform',
+          text: repeated,
+          duplicate_of_bullet_id: 'proj-b-keep',
+          duplicate_of_section: 'projects',
+          duplicate_of_entry_title: 'Billing Platform',
+          match_type: 'exact',
+          similarity: 1.0,
+          estimated_lines_saved: 2.0,
+          reason: 'Exact duplicate of another bullet in Billing Platform.',
+        },
+        {
+          bullet_id: 'proj-b-dup-2',
+          section: 'projects',
+          entry_id: 'proj-dup-1',
+          entry_title: 'Billing Platform',
+          text: repeated,
+          duplicate_of_bullet_id: 'proj-b-keep',
+          duplicate_of_section: 'projects',
+          duplicate_of_entry_title: 'Billing Platform',
+          match_type: 'exact',
+          similarity: 1.0,
+          estimated_lines_saved: 2.0,
+          reason: 'Exact duplicate of another bullet in Billing Platform.',
+        },
+      ],
+      duplicate_lines_saved: 4.0,
+      skipped_llm_for_duplicates: true,
+      total_chars_saved: 270,
+      estimated_lines_saved: 4.0,
+      summary: 'Found 2 duplicate bullets (~4.0 lines saved). Remove repeats first.',
+    })
+
+    renderPage()
+    const trimButtons = await screen.findAllByRole('button', { name: 'AI trim bullets' })
+    fireEvent.click(trimButtons[0])
+
+    const dupRegion = await screen.findByRole('region', { name: 'Duplicate bullets found' })
+    expect(within(dupRegion).getByText(/Found 2 duplicate bullets \(~4 lines saved\)/i)).toBeInTheDocument()
+
+    // Opting into LLM trim anyway passes include_llm_when_duplicates: true
+    fireEvent.click(within(dupRegion).getByRole('button', { name: 'Trim long bullets anyway' }))
+    await waitFor(() =>
+      expect(mocks.trimLongBullets).toHaveBeenCalledWith(
+        expect.objectContaining({ include_llm_when_duplicates: true }),
+      ),
+    )
+
+    // Remove both duplicates in 1 click -> only 1 bullet stays in Billing Platform, and Undo AI restores all 3
+    fireEvent.click(within(dupRegion).getByRole('button', { name: 'Remove 2 duplicates' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: /^Projects/ }))
+    expect(screen.getByLabelText('Project bullets 1')).toHaveValue(repeated)
+    expect(screen.queryByLabelText('Project bullets 2')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo AI' }))
+    expect(screen.getByLabelText('Project bullets 3')).toHaveValue(repeated)
+  })
 })

@@ -559,6 +559,22 @@ export interface TrimBulletsRequest {
   resume: StructuredResume
   max_bullets?: number
   min_chars?: number
+  include_llm_when_duplicates?: boolean
+}
+
+export interface DuplicateBulletProposal {
+  bullet_id: string
+  section: string
+  entry_id?: string | null
+  entry_title?: string | null
+  text: string
+  duplicate_of_bullet_id: string
+  duplicate_of_section: string
+  duplicate_of_entry_title?: string | null
+  match_type: 'exact' | 'near'
+  similarity: number
+  estimated_lines_saved: number
+  reason: string
 }
 
 export interface TrimmedBulletProposal {
@@ -575,6 +591,9 @@ export interface TrimmedBulletProposal {
 
 export interface TrimBulletsResponse {
   proposals: TrimmedBulletProposal[]
+  duplicates?: DuplicateBulletProposal[]
+  duplicate_lines_saved?: number
+  skipped_llm_for_duplicates?: boolean
   total_chars_saved: number
   estimated_lines_saved: number
   summary: string

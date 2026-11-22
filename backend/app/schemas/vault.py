@@ -158,6 +158,24 @@ class TrimBulletsRequest(BaseModel):
     resume: StructuredResume
     max_bullets: int = Field(default=6, ge=1, le=12)
     min_chars: int = Field(default=175, ge=100, le=500)
+    include_llm_when_duplicates: bool = False
+
+
+class DuplicateBulletProposal(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    bullet_id: str
+    section: str = "experience"
+    entry_id: str | None = None
+    entry_title: str | None = None
+    text: str
+    duplicate_of_bullet_id: str
+    duplicate_of_section: str = "experience"
+    duplicate_of_entry_title: str | None = None
+    match_type: Literal["exact", "near"] = "exact"
+    similarity: float = 1.0
+    estimated_lines_saved: float = 0.0
+    reason: str = ""
 
 
 class TrimmedBulletProposal(BaseModel):
@@ -178,6 +196,9 @@ class TrimBulletsResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     proposals: list[TrimmedBulletProposal] = Field(default_factory=list)
+    duplicates: list[DuplicateBulletProposal] = Field(default_factory=list)
+    duplicate_lines_saved: float = 0.0
+    skipped_llm_for_duplicates: bool = False
     total_chars_saved: int = 0
     estimated_lines_saved: float = 0.0
     summary: str = ""

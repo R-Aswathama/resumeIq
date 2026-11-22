@@ -424,3 +424,48 @@ export function applyCanvasBulletSuggestion(
 
   return { updated: document, applied: false }
 }
+
+export function removeDuplicateBulletsFromResume(
+  document: StructuredResume,
+  bulletIds: ReadonlySet<string>,
+): { updated: StructuredResume; removedCount: number } {
+  if (bulletIds.size === 0) return { updated: document, removedCount: 0 }
+  const next = structuredClone(document)
+  let removedCount = 0
+
+  for (const exp of next.experience ?? []) {
+    const before = exp.bullets.length
+    exp.bullets = exp.bullets.filter((bullet) => !bulletIds.has(bullet.id))
+    removedCount += before - exp.bullets.length
+  }
+
+  for (const proj of next.projects ?? []) {
+    const before = proj.bullets.length
+    proj.bullets = proj.bullets.filter((bullet) => !bulletIds.has(bullet.id))
+    removedCount += before - proj.bullets.length
+  }
+
+  for (const edu of next.education ?? []) {
+    const before = edu.details.length
+    edu.details = edu.details.filter((detail) => !bulletIds.has(detail.id))
+    removedCount += before - edu.details.length
+  }
+
+  if (next.achievements?.length) {
+    const before = next.achievements.length
+    next.achievements = next.achievements.filter((ach) => !bulletIds.has(ach.id))
+    removedCount += before - next.achievements.length
+  }
+
+  for (const custom of next.custom_sections ?? []) {
+    for (const entry of custom.entries ?? []) {
+      const before = entry.bullets.length
+      entry.bullets = entry.bullets.filter((bullet) => !bulletIds.has(bullet.id))
+      removedCount += before - entry.bullets.length
+    }
+  }
+
+  return removedCount > 0
+    ? { updated: next, removedCount }
+    : { updated: document, removedCount: 0 }
+}

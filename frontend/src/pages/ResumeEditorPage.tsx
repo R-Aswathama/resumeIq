@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, FileText, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, FileText, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Trash2, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -53,6 +53,7 @@ import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import {
   applyCanvasBulletSuggestion,
   buildCanvasAiHighlights,
+  removeDuplicateBulletsFromResume,
   type CanvasBulletSuggestion,
 } from '../components/ResumeEditor/canvasAiHighlights'
 import type { CanvasEditTarget, InteractiveCanvasActions } from '../components/ResumeEditor/CanvasFloatingToolbar'
@@ -96,6 +97,7 @@ import {
 import type {
   AnalysisResult,
   CoverLetter,
+  DuplicateBulletProposal,
   GuestResumeDocument,
   InlineBulletRewriteResponse,
   InlineSummaryDraftResponse,
@@ -2249,7 +2251,7 @@ export default function ResumeEditorPage() {
     }
   }
 
-  async function handleRunAiTrim() {
+  async function handleRunAiTrim(options?: { includeLlmWhenDuplicates?: boolean }) {
     if (!draft || trimLoading) return
     if (!user || guestMode) {
       requireAuthForAction('upgrade-vault', () => {})
@@ -2258,8 +2260,12 @@ export default function ResumeEditorPage() {
     setTrimLoading(true)
     setTrimNotice(null)
     try {
-      const response = await trimLongBullets({ resume: draft })
-      if (response.proposals.length === 0) {
+      const response = await trimLongBullets({
+        resume: draft,
+        ...(options?.includeLlmWhenDuplicates ? { include_llm_when_duplicates: true } : {}),
+      })
+      const duplicateCount = response.duplicates?.length ?? 0
+      if (response.proposals.length === 0 && duplicateCount === 0) {
         setTrimResult(null)
         setTrimNotice(response.summary || 'No long 3+ line bullets found to trim.')
       } else {
@@ -2270,6 +2276,73 @@ export default function ResumeEditorPage() {
     } finally {
       setTrimLoading(false)
     }
+  }
+
+  function handleInspectDuplicateBullet(dup: DuplicateBulletProposal) {
+    setActiveTab(dup.section as EditorTab)
+    setMobileView('edit')
+    setHighlightTarget({
+      section: dup.section,
+      entryId: dup.entry_id ?? undefined,
+      bulletId: dup.bullet_id,
+      focusField: false,
+      tone: 'edit',
+      nonce: Date.now(),
+    })
+  }
+
+  function handleDismissDuplicateProposal(bulletId: string) {
+    setTrimResult((current) => {
+      if (!current) return null
+      const remainingDuplicates = (current.duplicates ?? []).filter((d) => d.bullet_id !== bulletId)
+      if (remainingDuplicates.length === 0 && current.proposals.length === 0) {
+        return null
+      }
+      return {
+        ...current,
+        duplicates: remainingDuplicates,
+        duplicate_lines_saved: Number(
+          remainingDuplicates.reduce((acc, item) => acc + item.estimated_lines_saved, 0).toFixed(1),
+        ),
+      }
+    })
+  }
+
+  function handleRemoveDuplicateBullets(targetBulletIds?: string[]) {
+    if (!draft || !trimResult?.duplicates?.length) return
+    const candidates = targetBulletIds
+      ? trimResult.duplicates.filter((d) => targetBulletIds.includes(d.bullet_id))
+      : trimResult.duplicates
+    if (candidates.length === 0) return
+
+    const idSet = new Set(candidates.map((d) => d.bullet_id))
+    const { updated, removedCount } = removeDuplicateBulletsFromResume(draft, idSet)
+    if (removedCount === 0) return
+
+    const savedLines = Number(
+      candidates.reduce((acc, item) => acc + item.estimated_lines_saved, 0).toFixed(1),
+    )
+    const remainingDuplicates = trimResult.duplicates.filter((d) => !idSet.has(d.bullet_id))
+
+    if (remainingDuplicates.length === 0 && trimResult.proposals.length === 0) {
+      setTrimResult(null)
+      setTrimNotice(
+        `Removed ${removedCount} duplicate bullet${removedCount === 1 ? '' : 's'}${savedLines > 0 ? ` (~${savedLines} lines saved)` : ''}. Checking 1-page fit.`,
+      )
+    } else {
+      setTrimResult({
+        ...trimResult,
+        duplicates: remainingDuplicates,
+        duplicate_lines_saved: Number(
+          remainingDuplicates.reduce((acc, item) => acc + item.estimated_lines_saved, 0).toFixed(1),
+        ),
+      })
+    }
+
+    changeDraft(updated, {
+      label: `Removed ${removedCount} duplicate bullet${removedCount === 1 ? '' : 's'}`,
+      isAi: true,
+    })
   }
 
   function handleApplyAllTrims() {
@@ -3368,50 +3441,171 @@ export default function ResumeEditorPage() {
               const activeTrimSuggestions = canvasAiHighlights
                 ? Array.from(canvasAiHighlights.byBulletId.values()).filter((item) => item.source === 'trim')
                 : []
-              if (activeTrimSuggestions.length > 0 && trimResult) {
+              const activeDuplicates = trimResult?.duplicates ?? []
+              if ((activeDuplicates.length > 0 || activeTrimSuggestions.length > 0) && trimResult) {
+                const dupLinesSaved = Number(
+                  activeDuplicates.reduce((acc, item) => acc + item.estimated_lines_saved, 0).toFixed(1),
+                )
                 const linesSaved = Number(
                   activeTrimSuggestions
                     .reduce((acc, item) => acc + (item.linesSaved ?? 0), 0)
                     .toFixed(1),
                 )
                 return (
-                  <div
-                    role="region"
-                    aria-label="AI trim summary"
-                    className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/50 px-3.5 py-2 text-xs text-amber-950 dark:text-amber-100 shrink-0"
-                  >
-                    <span className="inline-flex items-center gap-1.5 font-medium">
-                      <Scissors className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
-                      <span>
-                        AI Trim ready for {activeTrimSuggestions.length} long bullet{activeTrimSuggestions.length === 1 ? '' : 's'}
-                        {linesSaved > 0 ? ` (~${linesSaved} lines saved, metrics kept)` : ' (metrics kept)'}
-                      </span>
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={handleApplyAllTrims}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                  <div className="flex flex-col shrink-0">
+                    {activeDuplicates.length > 0 && (
+                      <div
+                        role="region"
+                        aria-label="Duplicate bullets found"
+                        className="flex flex-col gap-2 border-b border-rose-200 dark:border-rose-800/70 bg-rose-50/90 dark:bg-rose-950/45 px-3.5 py-2.5 text-xs text-rose-950 dark:text-rose-100"
                       >
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Apply all ({activeTrimSuggestions.length})</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleJumpToNextAiSuggestion}
-                        className="rounded-lg border border-amber-300 dark:border-amber-700 bg-surface px-2 py-1 text-xs font-medium text-content-primary hover:bg-surface-hover cursor-pointer"
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="inline-flex items-center gap-1.5 font-semibold">
+                              <Copy className="h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                              <span>
+                                Found {activeDuplicates.length} duplicate bullet{activeDuplicates.length === 1 ? '' : 's'}
+                                {dupLinesSaved > 0 ? ` (~${dupLinesSaved} lines saved)` : ''}
+                              </span>
+                            </span>
+                            <p className="mt-0.5 text-[11px] text-rose-800/90 dark:text-rose-200/85">
+                              Remove repeats first. Your resume may fit on 1 page without shortening any wording.
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveDuplicateBullets()}
+                              className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>
+                                Remove {activeDuplicates.length} duplicate{activeDuplicates.length === 1 ? '' : 's'}
+                              </span>
+                            </button>
+                            {trimResult.skipped_llm_for_duplicates && activeTrimSuggestions.length === 0 && (
+                              <button
+                                type="button"
+                                disabled={trimLoading}
+                                onClick={() => void handleRunAiTrim({ includeLlmWhenDuplicates: true })}
+                                className="rounded-lg border border-rose-300 dark:border-rose-700 bg-surface px-2 py-1 text-xs font-medium text-content-primary hover:bg-surface-hover disabled:opacity-50 cursor-pointer"
+                              >
+                                Trim long bullets anyway
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              aria-label="Dismiss duplicate bullets"
+                              onClick={() =>
+                                setTrimResult((current) =>
+                                  current && current.proposals.length > 0
+                                    ? { ...current, duplicates: [], duplicate_lines_saved: 0 }
+                                    : null,
+                                )
+                              }
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-rose-800/80 hover:bg-rose-100 dark:text-rose-200 dark:hover:bg-rose-900/50 cursor-pointer"
+                            >
+                              <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                        <ul className="grid gap-1 max-h-36 overflow-y-auto pr-0.5">
+                          {activeDuplicates.map((dup) => {
+                            const pct = Math.round(dup.similarity * 100)
+                            return (
+                              <li
+                                key={dup.bullet_id}
+                                className="flex items-center justify-between gap-2 rounded-lg border border-rose-200/80 dark:border-rose-800/60 bg-surface/90 px-2.5 py-1.5"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => handleInspectDuplicateBullet(dup)}
+                                  title="Jump to this duplicate bullet in the editor"
+                                  className="min-w-0 flex-1 text-left cursor-pointer group"
+                                >
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="rounded bg-rose-100 dark:bg-rose-900/60 px-1.5 py-0.2 text-[10px] font-semibold text-rose-700 dark:text-rose-200">
+                                      {dup.match_type === 'exact' ? 'Exact duplicate' : `${pct}% match`}
+                                    </span>
+                                    <span className="text-[11px] font-medium text-content-secondary">
+                                      {dup.entry_title || formatHistorySectionLabel(dup.section, draft)}
+                                    </span>
+                                    <span className="text-[10px] text-content-muted">
+                                      (~{dup.estimated_lines_saved}L)
+                                    </span>
+                                  </div>
+                                  <p className="mt-0.5 truncate text-[11px] text-content-primary group-hover:underline">
+                                    {dup.text}
+                                  </p>
+                                </button>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveDuplicateBullets([dup.bullet_id])}
+                                    className="rounded-md border border-rose-300 dark:border-rose-700 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer"
+                                  >
+                                    Remove
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDismissDuplicateProposal(dup.bullet_id)}
+                                    className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-content-muted hover:bg-surface-hover hover:text-content-primary cursor-pointer"
+                                  >
+                                    Keep
+                                  </button>
+                                </div>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+                    )}
+                    {activeTrimSuggestions.length > 0 && (
+                      <div
+                        role="region"
+                        aria-label="AI trim summary"
+                        className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/50 px-3.5 py-2 text-xs text-amber-950 dark:text-amber-100"
                       >
-                        Review inline
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Dismiss AI trim proposals"
-                        onClick={() => setTrimResult(null)}
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-md text-amber-800/80 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/50 cursor-pointer"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <Scissors className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                          <span>
+                            AI Trim ready for {activeTrimSuggestions.length} long bullet{activeTrimSuggestions.length === 1 ? '' : 's'}
+                            {linesSaved > 0 ? ` (~${linesSaved} lines saved, metrics kept)` : ' (metrics kept)'}
+                          </span>
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={handleApplyAllTrims}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                          >
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Apply all ({activeTrimSuggestions.length})</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleJumpToNextAiSuggestion}
+                            className="rounded-lg border border-amber-300 dark:border-amber-700 bg-surface px-2 py-1 text-xs font-medium text-content-primary hover:bg-surface-hover cursor-pointer"
+                          >
+                            Review inline
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Dismiss AI trim proposals"
+                            onClick={() =>
+                              setTrimResult((current) =>
+                                current && (current.duplicates?.length ?? 0) > 0
+                                  ? { ...current, proposals: [] }
+                                  : null,
+                              )
+                            }
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-amber-800/80 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/50 cursor-pointer"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )
               }

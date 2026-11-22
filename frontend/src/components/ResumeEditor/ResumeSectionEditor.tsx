@@ -2893,9 +2893,11 @@ function BulletEditor({
       {bullets.map((bullet, index) => {
         const lengthHint = analyzeBulletLength(bullet.text)
         const siblingTexts = bullets.filter((item) => item.id !== bullet.id).map((item) => item.text)
+        const earlierSiblings = bullets.slice(0, index).map((item) => item.text)
         const coach = analyzeBulletCoach(bullet.text, siblingTexts, {
           skipMetricsCheck: isEducation,
           isLong: lengthHint?.tone === 'warn',
+          earlierSiblings,
         })
         const hasOpenAiCard = Boolean(rewriteResults[bullet.id] || aiHighlights?.byBulletId.get(bullet.id))
         const showLengthHint = Boolean(lengthHint) && (focusedBulletId === bullet.id || lengthHint?.tone === 'warn')
@@ -2993,12 +2995,23 @@ function BulletEditor({
                           {coach.tip.message}
                         </span>
                       )}
-                      {onRewriteBullet && (
+                      {coach.tip.kind === 'duplicate_bullet' && (
+                        <button
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => onChange(bullets.filter((item) => item.id !== bullet.id))}
+                          className="inline-flex items-center gap-1 rounded-md border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/40 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100/80 dark:text-rose-300 dark:hover:bg-rose-900/50 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                          <span>Remove duplicate</span>
+                        </button>
+                      )}
+                      {onRewriteBullet && coach.tip.aiAction && coach.tip.aiLabel && (
                         <button
                           type="button"
                           disabled={rewritingId === bullet.id}
                           onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => void runBulletRewrite(bullet.id, bullet.text, coach.tip!.aiAction)}
+                          onClick={() => void runBulletRewrite(bullet.id, bullet.text, coach.tip!.aiAction!)}
                           className="inline-flex items-center gap-1 rounded-md border border-brand-200 dark:border-sky-800/70 bg-brand-50/70 dark:bg-sky-950/40 px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 hover:bg-brand-100/80 dark:text-sky-300 dark:hover:bg-sky-900/50 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {rewritingId === bullet.id ? (

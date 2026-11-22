@@ -227,6 +227,7 @@ async def trim_bullets_for_one_page(
         resume=payload.resume,
         max_bullets=payload.max_bullets,
         min_chars=payload.min_chars,
+        include_llm_when_duplicates=payload.include_llm_when_duplicates,
     )
 
 

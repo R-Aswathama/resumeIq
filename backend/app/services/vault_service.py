@@ -1,6 +1,7 @@
 """Business logic for the Career Vault and AI Resume Upgrade Engine."""
 from __future__ import annotations
 
+from difflib import SequenceMatcher
 import logging
 import re
 import uuid
@@ -16,6 +17,7 @@ from app.schemas.resume import ResumeLink, StructuredResume
 from app.schemas.vault import (
     BulletUpgrade,
     CareerVaultResponse,
+    DuplicateBulletProposal,
     InlineBulletRewriteResponse,
     InlineSummaryDraftResponse,
     MetricAnswerItem,
@@ -690,64 +692,254 @@ def _extract_guard_metrics(text: str) -> list[str]:
     return list(dict.fromkeys(metrics))
 
 
+_DUPLICATE_STOPWORDS = frozenset({
+    "a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "of",
+    "on", "or", "over", "that", "the", "to", "using", "via", "with",
+})
+
+
+def _collect_all_resume_bullets(resume: StructuredResume) -> list[dict]:
+    """Collect all non-empty bullets across built-in and custom sections in priority order."""
+    layout_titles = {
+        item.section_id: (item.title or "").strip()
+        for item in (resume.section_layout or [])
+        if item.section_id
+    }
+    collected: list[dict] = []
+    order_index = 0
+
+    def _add(
+        *,
+        bullet_id: str,
+        section: str,
+        section_priority: int,
+        entry_id: str | None,
+        entry_title: str,
+        raw_text: str,
+    ) -> None:
+        nonlocal order_index
+        text = (raw_text or "").strip()
+        if not text:
+            return
+        normalized = _normalize_vault_bullet(text)
+        words = normalized.split()
+        tokens = {w for w in words if w not in _DUPLICATE_STOPWORDS and len(w) > 1}
+        metrics = _extract_guard_metrics(text)
+        collected.append({
+            "bullet_id": bullet_id,
+            "section": section,
+            "section_priority": section_priority,
+            "entry_id": entry_id,
+            "entry_title": entry_title,
+            "text": text,
+            "normalized": normalized,
+            "words": words,
+            "tokens": tokens,
+            "metrics": metrics,
+            "metrics_norm": {m.lower().replace(" ", "") for m in metrics},
+            "plain_len": _plain_bullet_len(text),
+            "order_index": order_index,
+        })
+        order_index += 1
+
+    for exp in resume.experience or []:
+        title = exp.organization or exp.title or "Experience"
+        for bullet in exp.bullets or []:
+            _add(
+                bullet_id=bullet.id,
+                section="experience",
+                section_priority=0,
+                entry_id=exp.id,
+                entry_title=title,
+                raw_text=bullet.text,
+            )
+
+    for proj in resume.projects or []:
+        title = proj.name or "Project"
+        for bullet in proj.bullets or []:
+            _add(
+                bullet_id=bullet.id,
+                section="projects",
+                section_priority=1,
+                entry_id=proj.id,
+                entry_title=title,
+                raw_text=bullet.text,
+            )
+
+    for custom in resume.custom_sections or []:
+        sec_title = layout_titles.get(custom.id) or "Custom section"
+        for entry in custom.entries or []:
+            title = entry.heading or sec_title
+            for bullet in entry.bullets or []:
+                _add(
+                    bullet_id=bullet.id,
+                    section=custom.id,
+                    section_priority=2,
+                    entry_id=entry.id,
+                    entry_title=title,
+                    raw_text=bullet.text,
+                )
+
+    for edu in resume.education or []:
+        title = edu.institution or "Education"
+        for detail in edu.details or []:
+            _add(
+                bullet_id=detail.id,
+                section="education",
+                section_priority=3,
+                entry_id=edu.id,
+                entry_title=title,
+                raw_text=detail.text,
+            )
+
+    for ach in resume.achievements or []:
+        _add(
+            bullet_id=ach.id,
+            section="achievements",
+            section_priority=4,
+            entry_id=ach.id,
+            entry_title="Achievements",
+            raw_text=ach.text,
+        )
+
+    return collected
+
+
+def _estimate_bullet_lines(plain_len: int) -> float:
+    return round(max(1.0, float((plain_len + 91) // 92)), 1)
+
+
+def _keeper_rank(item: dict) -> tuple[int, int, int]:
+    """Lower tuple wins: prefer more metrics, higher-priority section, then earlier bullet."""
+    return (-len(item["metrics"]), item["section_priority"], item["order_index"])
+
+
+def find_duplicate_bullets(resume: StructuredResume) -> list[DuplicateBulletProposal]:
+    """Deterministically detect exact and near-duplicate bullets across the entire resume."""
+    items = _collect_all_resume_bullets(resume)
+    if len(items) < 2:
+        return []
+
+    flagged_ids: set[str] = set()
+    proposals: list[DuplicateBulletProposal] = []
+
+    # 1. Exact duplicate pass (O(n) normalized hash lookup for bullets >= 15 chars)
+    by_norm: dict[str, list[dict]] = {}
+    for item in items:
+        if len(item["normalized"]) >= 15:
+            by_norm.setdefault(item["normalized"], []).append(item)
+
+    for group in by_norm.values():
+        if len(group) < 2:
+            continue
+        ordered = sorted(group, key=_keeper_rank)
+        keeper = ordered[0]
+        for dup in ordered[1:]:
+            flagged_ids.add(dup["bullet_id"])
+            same_entry = (
+                dup["section"] == keeper["section"]
+                and dup["entry_id"] == keeper["entry_id"]
+            )
+            reason = (
+                f"Exact duplicate of another bullet in {keeper['entry_title']}."
+                if same_entry
+                else f"Exact duplicate of a bullet in {keeper['entry_title']}."
+            )
+            proposals.append(
+                DuplicateBulletProposal(
+                    bullet_id=dup["bullet_id"],
+                    section=dup["section"],
+                    entry_id=dup["entry_id"],
+                    entry_title=dup["entry_title"],
+                    text=dup["text"],
+                    duplicate_of_bullet_id=keeper["bullet_id"],
+                    duplicate_of_section=keeper["section"],
+                    duplicate_of_entry_title=keeper["entry_title"],
+                    match_type="exact",
+                    similarity=1.0,
+                    estimated_lines_saved=_estimate_bullet_lines(dup["plain_len"]),
+                    reason=reason,
+                )
+            )
+
+    # 2. Near-duplicate pass on remaining unflagged bullets (>= 6 words)
+    remaining = [
+        item for item in items
+        if item["bullet_id"] not in flagged_ids and len(item["words"]) >= 6 and len(item["tokens"]) >= 4
+    ]
+    for i in range(len(remaining)):
+        a = remaining[i]
+        if a["bullet_id"] in flagged_ids:
+            continue
+        for j in range(i + 1, len(remaining)):
+            b = remaining[j]
+            if b["bullet_id"] in flagged_ids:
+                continue
+
+            # False-positive guard: if both bullets have metrics and their numbers differ, keep both.
+            if a["metrics_norm"] and b["metrics_norm"] and a["metrics_norm"] != b["metrics_norm"]:
+                continue
+
+            union = a["tokens"] | b["tokens"]
+            if not union:
+                continue
+            jaccard = len(a["tokens"] & b["tokens"]) / len(union)
+            if jaccard < 0.72:
+                continue
+
+            seq_ratio = SequenceMatcher(None, a["normalized"], b["normalized"]).ratio()
+            is_near = (jaccard >= 0.80 and seq_ratio >= 0.85) or (jaccard >= 0.88 and seq_ratio >= 0.80)
+            if not is_near:
+                continue
+
+            keeper, dup = (a, b) if _keeper_rank(a) <= _keeper_rank(b) else (b, a)
+            flagged_ids.add(dup["bullet_id"])
+            similarity = round(max(jaccard, seq_ratio), 2)
+            pct = int(round(similarity * 100))
+            proposals.append(
+                DuplicateBulletProposal(
+                    bullet_id=dup["bullet_id"],
+                    section=dup["section"],
+                    entry_id=dup["entry_id"],
+                    entry_title=dup["entry_title"],
+                    text=dup["text"],
+                    duplicate_of_bullet_id=keeper["bullet_id"],
+                    duplicate_of_section=keeper["section"],
+                    duplicate_of_entry_title=keeper["entry_title"],
+                    match_type="near",
+                    similarity=similarity,
+                    estimated_lines_saved=_estimate_bullet_lines(dup["plain_len"]),
+                    reason=f"{pct}% similar to a bullet in {keeper['entry_title']}.",
+                )
+            )
+            if dup["bullet_id"] == a["bullet_id"]:
+                break
+
+    return proposals
+
+
 def _collect_long_bullet_candidates(
     resume: StructuredResume,
     *,
     min_chars: int = 175,
     max_bullets: int = 6,
+    exclude_bullet_ids: set[str] | None = None,
 ) -> list[dict]:
-    """Select the longest resume bullets (3+ lines first, then >= min_chars) for 1-page trimming."""
+    """Select the longest non-duplicate resume bullets (3+ lines first, then >= min_chars) for 1-page trimming."""
+    excluded = exclude_bullet_ids or set()
     candidates: list[dict] = []
 
-    for exp in resume.experience or []:
-        for bullet in exp.bullets or []:
-            plain_len = _plain_bullet_len(bullet.text)
-            if plain_len >= min_chars:
-                candidates.append({
-                    "bullet_id": bullet.id,
-                    "section": "experience",
-                    "entry_title": exp.organization or exp.title or "Experience",
-                    "original": bullet.text.strip(),
-                    "plain_len": plain_len,
-                    "required_metrics": _extract_guard_metrics(bullet.text),
-                })
-
-    for proj in resume.projects or []:
-        for bullet in proj.bullets or []:
-            plain_len = _plain_bullet_len(bullet.text)
-            if plain_len >= min_chars:
-                candidates.append({
-                    "bullet_id": bullet.id,
-                    "section": "projects",
-                    "entry_title": proj.name or "Project",
-                    "original": bullet.text.strip(),
-                    "plain_len": plain_len,
-                    "required_metrics": _extract_guard_metrics(bullet.text),
-                })
-
-    for edu in resume.education or []:
-        for detail in edu.details or []:
-            plain_len = _plain_bullet_len(detail.text)
-            if plain_len >= min_chars:
-                candidates.append({
-                    "bullet_id": detail.id,
-                    "section": "education",
-                    "entry_title": edu.institution or "Education",
-                    "original": detail.text.strip(),
-                    "plain_len": plain_len,
-                    "required_metrics": _extract_guard_metrics(detail.text),
-                })
-
-    for ach in resume.achievements or []:
-        plain_len = _plain_bullet_len(ach.text)
-        if plain_len >= min_chars:
+    for item in _collect_all_resume_bullets(resume):
+        if item["bullet_id"] in excluded:
+            continue
+        if item["plain_len"] >= min_chars:
             candidates.append({
-                "bullet_id": ach.id,
-                "section": "achievements",
-                "entry_title": "Achievements",
-                "original": ach.text.strip(),
-                "plain_len": plain_len,
-                "required_metrics": _extract_guard_metrics(ach.text),
+                "bullet_id": item["bullet_id"],
+                "section": item["section"],
+                "entry_title": item["entry_title"],
+                "original": item["text"],
+                "plain_len": item["plain_len"],
+                "required_metrics": item["metrics"],
             })
 
     # Prioritize true 3+ line bullets (>= 210 chars), sorted longest first
@@ -762,17 +954,54 @@ async def run_trim_long_bullets(
     resume: StructuredResume,
     max_bullets: int = 6,
     min_chars: int = 175,
+    include_llm_when_duplicates: bool = False,
     provider: LLMProvider | None = None,
 ) -> TrimBulletsResponse:
-    """Condense only the longest bullets on a 2-page resume while guaranteeing all metrics survive."""
+    """Detect duplicate bullets first (instant, 0 LLM cost), then condense long unique bullets while keeping metrics."""
+    duplicates = find_duplicate_bullets(resume)
+    duplicate_lines_saved = round(sum(d.estimated_lines_saved for d in duplicates), 1)
+    duplicate_chars_saved = sum(_plain_bullet_len(d.text) for d in duplicates)
+
+    if duplicates and not include_llm_when_duplicates:
+        return TrimBulletsResponse(
+            proposals=[],
+            duplicates=duplicates,
+            duplicate_lines_saved=duplicate_lines_saved,
+            skipped_llm_for_duplicates=True,
+            total_chars_saved=duplicate_chars_saved,
+            estimated_lines_saved=duplicate_lines_saved,
+            summary=(
+                f"Found {len(duplicates)} duplicate bullet{'s' if len(duplicates) != 1 else ''} "
+                f"(~{duplicate_lines_saved} lines saved). Remove repeats first. Your resume may fit on 1 page without trimming wording."
+            ),
+        )
+
+    duplicate_ids = {d.bullet_id for d in duplicates}
     candidates = _collect_long_bullet_candidates(
         resume,
         min_chars=min_chars,
         max_bullets=max_bullets,
+        exclude_bullet_ids=duplicate_ids,
     )
     if not candidates:
+        if duplicates:
+            return TrimBulletsResponse(
+                proposals=[],
+                duplicates=duplicates,
+                duplicate_lines_saved=duplicate_lines_saved,
+                skipped_llm_for_duplicates=False,
+                total_chars_saved=duplicate_chars_saved,
+                estimated_lines_saved=duplicate_lines_saved,
+                summary=(
+                    f"Found {len(duplicates)} duplicate bullet{'s' if len(duplicates) != 1 else ''} "
+                    f"(~{duplicate_lines_saved} lines saved) and no remaining 3+ line bullets to trim."
+                ),
+            )
         return TrimBulletsResponse(
             proposals=[],
+            duplicates=[],
+            duplicate_lines_saved=0.0,
+            skipped_llm_for_duplicates=False,
             total_chars_saved=0,
             estimated_lines_saved=0.0,
             summary="No long 3+ line bullets found to trim. Try tightening spacing or trimming a lower-priority section.",
@@ -860,16 +1089,32 @@ async def run_trim_long_bullets(
         total_lines_saved += est_lines_saved
 
     total_lines_saved = round(total_lines_saved, 1)
-    summary = (
-        f"Trimmed {len(proposals)} long bullet{'s' if len(proposals) != 1 else ''}, saving roughly {total_lines_saved} lines while keeping all metrics."
-        if proposals
-        else "Could not trim any long bullets without dropping meaningful details."
-    )
+    combined_lines = round(total_lines_saved + duplicate_lines_saved, 1)
+    if proposals and duplicates:
+        summary = (
+            f"Found {len(duplicates)} duplicate bullet{'s' if len(duplicates) != 1 else ''} and trimmed "
+            f"{len(proposals)} long bullet{'s' if len(proposals) != 1 else ''}, saving roughly {combined_lines} lines."
+        )
+    elif proposals:
+        summary = (
+            f"Trimmed {len(proposals)} long bullet{'s' if len(proposals) != 1 else ''}, "
+            f"saving roughly {total_lines_saved} lines while keeping all metrics."
+        )
+    elif duplicates:
+        summary = (
+            f"Found {len(duplicates)} duplicate bullet{'s' if len(duplicates) != 1 else ''} "
+            f"(~{duplicate_lines_saved} lines saved). Could not trim remaining bullets without dropping details."
+        )
+    else:
+        summary = "Could not trim any long bullets without dropping meaningful details."
 
     return TrimBulletsResponse(
         proposals=proposals,
-        total_chars_saved=total_chars_saved,
-        estimated_lines_saved=total_lines_saved,
+        duplicates=duplicates,
+        duplicate_lines_saved=duplicate_lines_saved,
+        skipped_llm_for_duplicates=False,
+        total_chars_saved=total_chars_saved + duplicate_chars_saved,
+        estimated_lines_saved=combined_lines,
         summary=summary,
     )
 
