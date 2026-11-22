@@ -94,22 +94,24 @@ describe('HomePage', () => {
     expect(buildLink).toHaveClass('pointer-events-none')
   })
 
-  it('shows the empty Career Vault drop-to-import core for new signed-in users without duplicate toolkit', async () => {
+  it('shows the idle Career Vault Brain dock and waiting floating pods when Vault is empty', async () => {
     auth.user = { id: 'user-1', display_name: 'Jane Doe' }
     renderPage()
 
     expect(await screen.findByRole('heading', { name: 'Welcome back, Jane' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Career Vault' })).toBeInTheDocument()
-    expect(screen.getByText('Start Here · Empty')).toBeInTheDocument()
+    expect(screen.getByText('Brain Idle · 0 Memories Loaded')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Drop PDF or DOCX here/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Populate Career Vault/ })).toBeInTheDocument()
+    expect(screen.getByText('Waiting for Vault metrics')).toBeInTheDocument()
+    expect(screen.getByText('Waiting for skill history')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Analyze a job' })).toHaveAttribute('href', '/analyze')
     expect(screen.getByRole('link', { name: 'New resume' })).toHaveAttribute('href', '/resume-editor/new')
     expect(screen.queryByRole('heading', { name: 'Your resume toolkit' })).not.toBeInTheDocument()
     await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalledOnce())
   })
 
-  it('imports a dropped PDF file straight into Career Vault and activates the hub', async () => {
+  it('imports a dropped PDF file straight into Career Vault Brain and activates floating pods', async () => {
     auth.user = { id: 'user-1', display_name: 'Jane Doe' }
     renderPage()
 
@@ -119,11 +121,13 @@ describe('HomePage', () => {
 
     await waitFor(() => expect(api.importVaultDocument).toHaveBeenCalledWith(pdfFile))
     await waitFor(() => expect(api.updateCareerVault).toHaveBeenCalledOnce())
-    expect(await screen.findByText('AI Memory Active')).toBeInTheDocument()
+    expect(await screen.findByText(/AI Brain Active · 13 words · 1 section/)).toBeInTheDocument()
+    expect(screen.getByText('Receives real bullet metrics')).toBeInTheDocument()
+    expect(screen.getByText('Receives hidden skill proof')).toBeInTheDocument()
     expect(screen.getByText(/Imported "old-resume\.pdf"/)).toBeInTheDocument()
   })
 
-  it('renders real Career Vault stats, live spoke hover ribbon, and modal actions when populated', async () => {
+  it('activates synaptic transmission bar on hovering floating pods and opens Career Vault modal', async () => {
     auth.user = { id: 'user-1', display_name: 'Rahul Sharma' }
     auth.status.cover_letter_available = true
     api.getCareerVault.mockResolvedValue({
@@ -140,23 +144,26 @@ describe('HomePage', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { name: 'Welcome back, Rahul' })).toBeInTheDocument()
-    expect(screen.getByText('AI Memory Active')).toBeInTheDocument()
-    expect(screen.getByText('38')).toBeInTheDocument()
-    expect(screen.getByText('2')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Add 1 missing metric/ })).toBeInTheDocument()
+    expect(screen.getByText(/AI Brain Active · 38 words · 2 sections/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '+1 Metric' })).toBeInTheDocument()
+    expect(screen.getByText('Vault Brain → Build Resume')).toBeInTheDocument()
+    expect(screen.getByText(/Streams metrics from Acme Cloud, Backend Engineer, Infrastructure Migrations/)).toBeInTheDocument()
 
-    // Live spoke hover updates the contextual Vault ribbon with real Vault section names
-    expect(screen.getByText(/Pulls directly from Acme Cloud, Backend Engineer, Infrastructure Migrations/)).toBeInTheDocument()
+    const reportPod = screen.getByRole('link', { name: /Job Fit Report/ })
+    fireEvent.mouseEnter(reportPod)
+    expect(screen.getByText('Vault Brain → Job Fit Report')).toBeInTheDocument()
+    expect(screen.getByText(/Scans all 2 Vault memories against job requirements/)).toBeInTheDocument()
 
-    const analyzerSpoke = screen.getByRole('link', { name: /Analyze Job Fit/ })
-    fireEvent.mouseEnter(analyzerSpoke)
-    expect(screen.getByText('Job Fit + Vault')).toBeInTheDocument()
-    expect(screen.getByText(/Cross-checks missing job requirements against all 2 Vault sections/)).toBeInTheDocument()
+    const coverPod = screen.getByRole('link', { name: /Cover Letter/ })
+    fireEvent.focus(coverPod)
+    expect(screen.getByText('Vault Brain → Cover Letter')).toBeInTheDocument()
+    expect(coverPod).toHaveAttribute('href', '/cover-letter')
+    expect(screen.getByText('Receives quantified stories')).toBeInTheDocument()
 
-    const coverSpoke = screen.getByRole('link', { name: /Tailored Cover Letter/ })
-    fireEvent.focus(coverSpoke)
-    expect(screen.getByText('Cover Letter + Vault')).toBeInTheDocument()
-    expect(coverSpoke).toHaveAttribute('href', '/cover-letter')
+    const outreachPod = screen.getByRole('link', { name: /Recruiter Outreach/ })
+    fireEvent.mouseEnter(outreachPod)
+    expect(screen.getByText('Vault Brain → Recruiter Outreach')).toBeInTheDocument()
+    expect(screen.getByText('Receives strongest hook')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Career Vault' }))
     expect(await screen.findByText(/Career Vault: Master History & Brag Sheet/)).toBeInTheDocument()
