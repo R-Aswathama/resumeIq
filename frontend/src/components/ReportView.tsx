@@ -1006,6 +1006,31 @@ export default function ReportView({
         </div>
       </div>
 
+      {report.provider === 'mock' && (
+        <div
+          role="alert"
+          data-testid="mock-provider-warning"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/90 bg-amber-50/90 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            <p className="leading-snug">
+              <strong className="font-semibold">Offline demo report:</strong>{' '}
+              Generated in offline demo mode without AI. Re-run with AI for accurate results.
+            </p>
+          </div>
+          {!isSharedView && !readOnly && (
+            <Link
+              to="/#analyze"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-400/80 bg-white/90 px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-zinc-900 dark:text-amber-200 dark:hover:bg-amber-950/70 transition-colors"
+            >
+              <span>Re-run with AI</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+      )}
+
       {canManageSharing && (
         <details
           open={shareLinks.length > 0 || Boolean(latestShareUrl) || Boolean(shareError)}

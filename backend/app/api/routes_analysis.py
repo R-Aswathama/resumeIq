@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from sqlalchemy.orm import Session
 
 from app.auth import CurrentAuthContext, get_current_auth_context, require_csrf
-from app.ai import ProviderContentFilterError, ProviderRateLimitError
+from app.ai import ProviderContentFilterError, ProviderRateLimitError, ProviderUnavailableError
 from app.config import settings
 from app.database import get_db
 from app.models import Analysis, ResumeDocument
@@ -84,6 +84,8 @@ async def analyze_resume(
         raise HTTPException(status_code=429, detail=str(exc), headers=headers) from exc
     except ProviderContentFilterError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ProviderUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         logger.error("Analysis failed category=%s", type(exc).__name__)
         raise HTTPException(

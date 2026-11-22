@@ -13,7 +13,7 @@ router = APIRouter(tags=["meta"])
 def health() -> dict:
     provider = settings.llm_provider.lower()
     if provider == "auto":
-        provider = "azure_openai" if settings.azure_openai_configured else "mock"
+        provider = "azure_openai" if settings.azure_openai_configured else "unconfigured"
     info = {
         "status": "ok",
         "app": settings.app_name,

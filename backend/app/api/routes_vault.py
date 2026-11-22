@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import logging
+from typing import Awaitable, TypeVar
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
+from app.ai import ProviderContentFilterError, ProviderRateLimitError, ProviderUnavailableError
 from app.auth import CurrentAuthContext, require_csrf, require_current_auth_context
 from app.config import settings
 from app.database import get_db
@@ -54,6 +56,24 @@ from app.services.vault_service import (
 
 router = APIRouter(prefix="/vault", tags=["vault"])
 logger = logging.getLogger("resumeiq.api.vault")
+_T = TypeVar("_T")
+
+
+async def _run_vault_ai(operation: Awaitable[_T]) -> _T:
+    """Propagate AI provider rate limits, safety filters, and unavailability as clean HTTP codes."""
+    try:
+        return await operation
+    except ProviderRateLimitError as exc:
+        headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(exc),
+            headers=headers,
+        ) from exc
+    except ProviderContentFilterError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except ProviderUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
 
 
 @router.get("", response_model=CareerVaultResponse)
@@ -91,12 +111,14 @@ async def upgrade_resume(
 ) -> VaultUpgradeResponse:
     """Cross-reference the active resume draft with the Career Vault to inject quantifiable metrics."""
     require_csrf(request, auth_context)
-    return await run_vault_upgrade(
-        db=db,
-        user_id=auth_context.user.id,
-        resume=payload.resume,
-        target_role=payload.target_role,
-        job_description=payload.job_description,
+    return await _run_vault_ai(
+        run_vault_upgrade(
+            db=db,
+            user_id=auth_context.user.id,
+            resume=payload.resume,
+            target_role=payload.target_role,
+            job_description=payload.job_description,
+        )
     )
 
 
@@ -114,7 +136,7 @@ async def polish_vault(
     if not raw_content.strip():
         vault = get_user_vault(db, auth_context.user.id)
         raw_content = vault.raw_content if vault else ""
-    return await run_vault_polish(raw_content=raw_content)
+    return await _run_vault_ai(run_vault_polish(raw_content=raw_content))
 
 
 @router.post("/import-document", response_model=VaultImportResponse)
@@ -151,13 +173,15 @@ async def generate_resume_from_vault(
     """Generate a complete tailored StructuredResume draft from Career Vault notes and target job info."""
     require_csrf(request, auth_context)
     try:
-        return await run_vault_generate_resume(
-            db=db,
-            user_id=auth_context.user.id,
-            target_role=payload.target_role,
-            job_description=payload.job_description,
-            job_url=str(payload.job_url) if payload.job_url else None,
-            vault_text=payload.vault_text,
+        return await _run_vault_ai(
+            run_vault_generate_resume(
+                db=db,
+                user_id=auth_context.user.id,
+                target_role=payload.target_role,
+                job_description=payload.job_description,
+                job_url=str(payload.job_url) if payload.job_url else None,
+                vault_text=payload.vault_text,
+            )
         )
     except JobDescriptionError as exc:
         raise job_description_http_exception(exc) from exc
@@ -176,16 +200,18 @@ async def rewrite_bullet_inline(
     """Rewrite a single resume bullet inline, grounded in the user's Career Vault."""
     require_csrf(request, auth_context)
     try:
-        return await run_inline_bullet_rewrite(
-            db=db,
-            user_id=auth_context.user.id,
-            bullet_text=payload.bullet_text,
-            action=payload.action,
-            section=payload.section,
-            entry_title=payload.entry_title,
-            entry_subtitle=payload.entry_subtitle,
-            target_role=payload.target_role,
-            job_description=payload.job_description,
+        return await _run_vault_ai(
+            run_inline_bullet_rewrite(
+                db=db,
+                user_id=auth_context.user.id,
+                bullet_text=payload.bullet_text,
+                action=payload.action,
+                section=payload.section,
+                entry_title=payload.entry_title,
+                entry_subtitle=payload.entry_subtitle,
+                target_role=payload.target_role,
+                job_description=payload.job_description,
+            )
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -201,13 +227,15 @@ async def draft_summary_inline(
 ) -> InlineSummaryDraftResponse:
     """Draft a crisp 2 to 3 line professional summary from the active resume and Career Vault."""
     require_csrf(request, auth_context)
-    return await run_inline_summary_draft(
-        db=db,
-        user_id=auth_context.user.id,
-        resume=payload.resume,
-        target_role=payload.target_role,
-        job_description=payload.job_description,
-        tone=payload.tone,
+    return await _run_vault_ai(
+        run_inline_summary_draft(
+            db=db,
+            user_id=auth_context.user.id,
+            resume=payload.resume,
+            target_role=payload.target_role,
+            job_description=payload.job_description,
+            tone=payload.tone,
+        )
     )
 
 
@@ -221,13 +249,15 @@ async def trim_bullets_for_one_page(
 ) -> TrimBulletsResponse:
     """Trim filler wording only from long 3+ line bullets to fit 1 page while keeping every metric."""
     require_csrf(request, auth_context)
-    return await run_trim_long_bullets(
-        db=db,
-        user_id=auth_context.user.id,
-        resume=payload.resume,
-        max_bullets=payload.max_bullets,
-        min_chars=payload.min_chars,
-        include_llm_when_duplicates=payload.include_llm_when_duplicates,
+    return await _run_vault_ai(
+        run_trim_long_bullets(
+            db=db,
+            user_id=auth_context.user.id,
+            resume=payload.resume,
+            max_bullets=payload.max_bullets,
+            min_chars=payload.min_chars,
+            include_llm_when_duplicates=payload.include_llm_when_duplicates,
+        )
     )
 
 
@@ -258,12 +288,14 @@ async def suggest_skills_inline(
 ) -> SuggestSkillsResponse:
     """Organize existing skills cleanly and surface verified missing skills from Career Vault and resume bullets."""
     require_csrf(request, auth_context)
-    return await run_inline_skills_suggest(
-        db=db,
-        user_id=auth_context.user.id,
-        resume=payload.resume,
-        target_role=payload.target_role,
-        job_description=payload.job_description,
+    return await _run_vault_ai(
+        run_inline_skills_suggest(
+            db=db,
+            user_id=auth_context.user.id,
+            resume=payload.resume,
+            target_role=payload.target_role,
+            job_description=payload.job_description,
+        )
     )
 
 
@@ -294,11 +326,13 @@ async def enrich_vault_metric(
     """Combine a weak Career Vault bullet with candidate-supplied metric answers into a Google XYZ accomplishment."""
     require_csrf(request, auth_context)
     try:
-        return await run_vault_metric_enrich(
-            user_id=auth_context.user.id,
-            original_bullet=payload.original_bullet,
-            answers=payload.answers,
-            section_title=payload.section_title,
+        return await _run_vault_ai(
+            run_vault_metric_enrich(
+                user_id=auth_context.user.id,
+                original_bullet=payload.original_bullet,
+                answers=payload.answers,
+                section_title=payload.section_title,
+            )
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

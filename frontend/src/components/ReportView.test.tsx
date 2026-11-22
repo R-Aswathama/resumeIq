@@ -986,6 +986,21 @@ describe('ReportView tabs', () => {
     expect(screen.queryByText('Evidence checked')).not.toBeInTheDocument()
   })
 
+  it('shows a clear offline demo warning banner when report.provider is mock and hides it for AI reports', () => {
+    const mockReport: AnalysisResponse = {
+      ...report,
+      provider: 'mock',
+    }
+    const { rerender } = render(<MemoryRouter><ReportView report={mockReport} /></MemoryRouter>)
+
+    const banner = screen.getByTestId('mock-provider-warning')
+    expect(banner).toHaveTextContent(/Generated in offline demo mode without AI/i)
+    expect(within(banner).getByRole('link', { name: /Re-run with AI/i })).toHaveAttribute('href', '/#analyze')
+
+    rerender(<MemoryRouter><ReportView report={{ ...report, provider: 'azure_openai' }} /></MemoryRouter>)
+    expect(screen.queryByTestId('mock-provider-warning')).not.toBeInTheDocument()
+  })
+
   it('shows Found in Your Career Vault cards with 1-click Apply without fake potential score or +pts math (#162)', async () => {
     mocks.signedIn = true
     const vaultReport: AnalysisResponse = {
