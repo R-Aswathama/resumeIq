@@ -124,4 +124,24 @@ describe('Nav', () => {
       expect(screen.queryByText(/Career Vault: Master History & Brag Sheet/)).not.toBeInTheDocument()
     })
   })
+
+  it('renders a live status indicator dot on Career Vault button reflecting populated vs empty Vault', async () => {
+    auth.user = { id: 'user-1' }
+    renderNav('/reports')
+
+    const vaultBtn = screen.getAllByRole('button', { name: 'Career Vault' })[0]
+    await waitFor(() => {
+      expect(vaultBtn.querySelector('.bg-emerald-500')).toBeInTheDocument()
+    })
+
+    window.dispatchEvent(
+      new CustomEvent('tryresumeiq:vault-updated', {
+        detail: { raw_content: '', hasContent: false, updated_at: null },
+      }),
+    )
+
+    await waitFor(() => {
+      expect(vaultBtn.querySelector('.bg-amber-500')).toBeInTheDocument()
+    })
+  })
 })

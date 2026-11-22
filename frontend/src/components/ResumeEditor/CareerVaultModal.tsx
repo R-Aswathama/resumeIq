@@ -47,6 +47,20 @@ interface CareerVaultModalProps {
   onUpgradeWithVault?: () => void
   onVaultUpdated?: (hasContent: boolean) => void
   onBulletEnriched?: (original: string, enriched: string) => void
+  initialAction?: 'metrics' | null
+}
+
+function dispatchVaultUpdatedEvent(rawContent: string, updatedAt: string | null) {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(
+    new CustomEvent('tryresumeiq:vault-updated', {
+      detail: {
+        raw_content: rawContent,
+        updated_at: updatedAt,
+        hasContent: Boolean(rawContent && rawContent.trim().length > 0),
+      },
+    }),
+  )
 }
 
 const TEMPLATES = [
@@ -126,6 +140,7 @@ export default function CareerVaultModal({
   onUpgradeWithVault,
   onVaultUpdated,
   onBulletEnriched,
+  initialAction = null,
 }: CareerVaultModalProps) {
   const [content, setContent] = useState('')
   const [initialContent, setInitialContent] = useState('')
@@ -155,6 +170,7 @@ export default function CareerVaultModal({
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const autoActionRanRef = useRef(false)
 
   const sections = useMemo(() => parseVaultOutline(content), [content])
 
@@ -172,7 +188,10 @@ export default function CareerVaultModal({
 
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      autoActionRanRef.current = false
+      return
+    }
     let cancelled = false
     setLoading(true)
     setErrorMessage(null)
@@ -190,6 +209,26 @@ export default function CareerVaultModal({
         // If vault is completely empty, expand guidance by default; otherwise keep it collapsed to maximize editor room
         setShowTips(raw.trim().length === 0)
         onVaultUpdated?.(Boolean(raw && raw.trim().length > 0))
+        dispatchVaultUpdatedEvent(raw, vault.updated_at ?? null)
+
+        if (initialAction === 'metrics' && raw.trim().length > 0 && !autoActionRanRef.current) {
+          autoActionRanRef.current = true
+          setMetricPrompterOpen(true)
+          setMetricScanning(true)
+          scanVaultWeakMetrics(raw)
+            .then((scan) => {
+              if (!cancelled) setMetricScanResult(scan)
+            })
+            .catch((err) => {
+              if (!cancelled) {
+                setMetricPrompterOpen(false)
+                setErrorMessage(err instanceof Error ? err.message : 'Failed to scan Career Vault for missing metrics.')
+              }
+            })
+            .finally(() => {
+              if (!cancelled) setMetricScanning(false)
+            })
+        }
       })
       .catch((err) => {
         if (cancelled) return
@@ -202,7 +241,7 @@ export default function CareerVaultModal({
     return () => {
       cancelled = true
     }
-  }, [open, onVaultUpdated])
+  }, [open, initialAction, onVaultUpdated])
 
   // Keyboard shortcuts (Cmd+S / Ctrl+S to save, Escape to exit)
   useEffect(() => {
@@ -247,6 +286,7 @@ export default function CareerVaultModal({
       setLastUpdated(updated.updated_at)
       setSavedSuccess(true)
       onVaultUpdated?.(Boolean(updated.raw_content && updated.raw_content.trim().length > 0))
+      dispatchVaultUpdatedEvent(updated.raw_content ?? content, updated.updated_at ?? null)
       setTimeout(() => setSavedSuccess(false), 3000)
       return true
     } catch (err) {
@@ -328,6 +368,7 @@ export default function CareerVaultModal({
       setLastUpdated(updated.updated_at)
       setSavedSuccess(true)
       onVaultUpdated?.(Boolean(updated.raw_content && updated.raw_content.trim().length > 0))
+      dispatchVaultUpdatedEvent(updated.raw_content ?? polished, updated.updated_at ?? null)
       setTimeout(() => setSavedSuccess(false), 3000)
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to save polished vault.')
@@ -389,6 +430,7 @@ export default function CareerVaultModal({
       setLastUpdated(updated.updated_at)
       setSavedSuccess(true)
       onVaultUpdated?.(Boolean(updated.raw_content && updated.raw_content.trim().length > 0))
+      dispatchVaultUpdatedEvent(updated.raw_content ?? nextContent, updated.updated_at ?? null)
       onBulletEnriched?.(bullet.original, enrichedText.trim())
       setTimeout(() => setSavedSuccess(false), 3000)
       return true

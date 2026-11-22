@@ -1175,3 +1175,36 @@ a:hover .brand-mark-animated .brand-r-path {
     animation: none !important;
   }
 }
+
+/* Signed-in Home Career Vault Tool Explorer Tabs */
+.vault-hub-tablist {
+  scroll-snap-type: inline proximity;
+  scroll-padding-inline: 0.75rem;
+}
+
+.vault-hub-tab {
+  position: relative;
+  scroll-snap-align: start;
+}
+
+.vault-hub-tab::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.75rem 0;
+  border-block-end: 3px solid transparent;
+  border-radius: 999px;
+}
+
+.vault-hub-tab[aria-selected='true']::after {
+  border-block-end-color: #0284c7;
+}
+
+.dark .vault-hub-tab[aria-selected='true']::after {
+  border-block-end-color: #38bdf8;
+}
+
+@media (forced-colors: active) {
+  .vault-hub-tab[aria-selected='true']::after {
+    border-block-end-color: Highlight;
+  }
+}
