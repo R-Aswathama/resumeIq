@@ -9,6 +9,7 @@ from typing import Literal
 
 from app.schemas.evidence import DocumentSource, RequirementEvidence, RequirementEvidenceReport, SourcePassage
 from app.services import knowledge
+from app.services.hybrid_similarity import BM25Index, bm25_passage_boost, build_bm25_for_passages
 from app.services.sanitize import MAX_PROMPT_CHARS, sanitize_for_prompt
 
 
@@ -69,7 +70,7 @@ def tokens(text: str) -> set[str]:
     return {word.lower() for word in _WORDS.findall(text) if word.lower() not in _STOP and len(word) > 1}
 
 
-def relevance(query: str, passage: SourcePassage) -> float:
+def relevance(query: str, passage: SourcePassage, bm25_index: BM25Index | None = None) -> float:
     query_tokens = tokens(query)
     if not query_tokens:
         return 0
@@ -82,9 +83,10 @@ def relevance(query: str, passage: SourcePassage) -> float:
     if query_skills and len(query_tokens) <= 2 and not common_skills:
         return 0
     coverage = len(overlap) / len(query_tokens)
-    if not phrase and not common_skills and (coverage < 0.4 or not overlap):
+    bm25_bonus = bm25_passage_boost(query, passage.text, bm25_index)
+    if not phrase and not common_skills and (coverage < 0.4 or not overlap) and bm25_bonus < 1.6:
         return 0
-    return (8 if phrase else 0) + 4 * len(common_skills) + 3 * coverage + min(len(overlap), 8)
+    return (8 if phrase else 0) + 4 * len(common_skills) + 3 * coverage + bm25_bonus + min(len(overlap), 8)
 
 
 def _span(text: str, start: int, end: int, source: DocumentSource, version: str, locator: str) -> SourcePassage:
@@ -186,9 +188,14 @@ class EvidenceContext:
     job_description_text: str
     passages: tuple[SourcePassage, ...]
     report: RequirementEvidenceReport
+    bm25_index: BM25Index | None = None
 
     def rank(self, query: str, source: DocumentSource, limit: int = 2) -> list[SourcePassage]:
-        scored = [(relevance(query, passage), passage) for passage in self.passages if passage.source == source]
+        scored = [
+            (relevance(query, passage, self.bm25_index), passage)
+            for passage in self.passages
+            if passage.source == source
+        ]
         scored.sort(key=lambda item: (-item[0], uncertain(item[1]), item[1].start))
         return [passage for score, passage in scored if score > 0][:limit]
 
@@ -249,7 +256,8 @@ def build_evidence_context(resume_text: str, jd_text: str) -> EvidenceContext:
         job_description_version=sha256(jd_text.encode()).hexdigest(),
         resume_truncated=resume_truncated, job_description_truncated=job_truncated,
     )
-    context = EvidenceContext(resume_text, jd_text, resume + job, report)
+    bm25_index = build_bm25_for_passages(passage.text for passage in resume + job)
+    context = EvidenceContext(resume_text, jd_text, resume + job, report, bm25_index=bm25_index)
     for passage in job:
         if passage.locator in _NON_REQUIREMENT_SECTIONS or _NOT_REQUIRED.search(passage.text):
             continue

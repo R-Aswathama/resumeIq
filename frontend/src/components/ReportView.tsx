@@ -720,6 +720,40 @@ export default function ReportView({
     }
   }
 
+  const editorPath = report.id ? `/report/${report.id}/resume` : '/resume-editor/new'
+
+  function prepareEditorHandoff(target?: { section: string; snippet?: string; bulletId?: string }) {
+    const guidanceData = {
+      ats_score: liveAtsScore,
+      potential_score: potentialAtsScore,
+      vault_remediations: result.vault_remediations ?? [],
+      resume_additions: result.resume_additions || [],
+      bullet_improvements: result.bullet_improvements || [],
+      missing_skills: result.missing_skills || [],
+      missing_projects: result.missing_projects || [],
+      strengths: result.strengths || [],
+      target_role: result.target_role,
+      target_company: result.target_company,
+      suggestion_quality: result.suggestion_quality,
+      evaluated_suggestions: result.evaluated_suggestions ?? [],
+      requirement_evidence: result.requirement_evidence ?? null,
+      application_readiness: result.application_readiness ?? null,
+    }
+    sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+    if (target) {
+      sessionStorage.setItem(
+        'resumeEditor_highlightTarget',
+        JSON.stringify({
+          section: target.section,
+          bulletId: target.bulletId,
+          snippet: target.snippet,
+          tone: 'edit',
+          nonce: Date.now(),
+        }),
+      )
+    }
+  }
+
   return (
     <div className="mx-auto grid w-full max-w-[92rem] min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <div className={`${REPORT_CARD_CLASS} flex flex-col gap-4 p-5 sm:p-6 xl:flex-row xl:items-center xl:justify-between`}>
@@ -1057,12 +1091,29 @@ export default function ReportView({
 
                 {readiness.blockers.length > 0 && (
                   <ul className="mt-3 grid gap-1.5 border-t border-rose-200/80 dark:border-rose-800/60 pt-3 text-xs sm:text-sm text-rose-900 dark:text-rose-200" aria-label="Detected blockers">
-                    {readiness.blockers.map((blocker, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-600 dark:bg-rose-400" />
-                        <span>{blocker}</span>
-                      </li>
-                    ))}
+                    {readiness.blockers.map((blocker, idx) => {
+                      const isSkillBlocker = blocker.toLowerCase().startsWith('missing required skill:')
+                      const isTimelineBlocker = blocker.toLowerCase().includes('years of experience')
+                      const targetSection = isTimelineBlocker ? 'experience' : 'skills'
+                      return (
+                        <li key={idx} className="flex flex-wrap items-start justify-between gap-2">
+                          <span className="flex items-start gap-2 min-w-0 flex-1">
+                            <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-600 dark:bg-rose-400" />
+                            <span>{blocker}</span>
+                          </span>
+                          {!readOnly && user && canEditResume && (isSkillBlocker || isTimelineBlocker) && (
+                            <Link
+                              to={editorPath}
+                              onClick={() => prepareEditorHandoff({ section: targetSection })}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-300/90 dark:border-rose-700/80 bg-white/85 dark:bg-zinc-900/80 px-2 py-0.5 text-[11px] font-semibold text-rose-800 dark:text-rose-200 hover:bg-rose-100/70 dark:hover:bg-rose-950/60 transition-colors"
+                            >
+                              <span>Fix in Editor</span>
+                              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                            </Link>
+                          )}
+                        </li>
+                      )
+                    })}
                   </ul>
                 )}
 
@@ -1267,6 +1318,18 @@ export default function ReportView({
                       <p className="text-sm text-slate-500">No critical gaps — nice work.</p>
                     )}
                   </div>
+                  {!readOnly && user && canEditResume && result.missing_skills.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 flex justify-end">
+                      <Link
+                        to={editorPath}
+                        onClick={() => prepareEditorHandoff({ section: 'skills' })}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 dark:text-sky-400 hover:underline"
+                      >
+                        <span>Fix skills in Editor</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  )}
                 </Section>
               </div>
             )}
@@ -1368,7 +1431,22 @@ export default function ReportView({
                             <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/60">
                               {bullet.reason ? <div className="text-xs text-slate-600 dark:text-slate-300">{bullet.reason}</div> : <div />}
                               {!readOnly && user && (
-                                <div className="shrink-0 self-end sm:self-auto">
+                                <div className="flex flex-wrap items-center gap-2 shrink-0 self-end sm:self-auto">
+                                  {canEditResume && (
+                                    <Link
+                                      to={editorPath}
+                                      onClick={() =>
+                                        prepareEditorHandoff({
+                                          section: 'experience',
+                                          snippet: bullet.original,
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/80 transition-colors"
+                                    >
+                                      <span>Edit in Editor</span>
+                                      <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                                    </Link>
+                                  )}
                                   {isApplied ? (
                                     <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                                       <Check className="h-3.5 w-3.5" aria-hidden="true" />

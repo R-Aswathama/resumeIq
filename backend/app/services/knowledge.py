@@ -12,43 +12,50 @@ SKILL_VOCAB: dict[str, list[str]] = {
     "Python": ["python"],
     "C#": ["c#", ".net", "dotnet", "asp.net"],
     "Java": ["java"],
-    "JavaScript": ["javascript", "node.js", "nodejs", "node"],
-    "TypeScript": ["typescript"],
+    "JavaScript": ["javascript", "node.js", "nodejs", "node", "es6", "ecmascript", "express.js", "nestjs"],
+    "TypeScript": ["typescript", "tsx"],
     "Go": ["golang", "go"],
     "C++": ["c++", "cpp"],
     "Rust": ["rust"],
-    "React": ["react"],
+    "React": ["react", "react.js", "reactjs", "next.js", "nextjs", "redux"],
     "Angular": ["angular"],
-    "Vue": ["vue"],
-    "Azure": ["azure"],
-    "AWS": ["aws", "amazon web services"],
-    "GCP": ["gcp", "google cloud"],
-    "Docker": ["docker", "containerize", "containerization"],
-    "Kubernetes": ["kubernetes", "k8s", "aks", "eks", "gke"],
-    "CI/CD": ["ci/cd", "cicd", "continuous integration", "github actions", "jenkins", "azure devops", "build pipeline"],
-    "REST APIs": ["rest", "restful", "web api", "web apis"],
-    "GraphQL": ["graphql"],
-    "gRPC": ["grpc"],
-    "SQL": ["sql", "t-sql", "postgres", "postgresql", "mysql", "sql server"],
-    "NoSQL": ["nosql", "cosmos db", "cosmosdb", "mongodb", "dynamodb", "cassandra"],
-    "Redis": ["redis"],
-    "Kafka": ["kafka"],
+    "Vue": ["vue", "vue.js", "vuejs", "nuxt"],
+    "HTML/CSS": ["html5", "css3", "tailwind", "tailwindcss", "sass", "scss"],
+    "FastAPI": ["fastapi"],
+    "Django": ["django"],
+    "Spring Boot": ["spring boot", "spring framework", "spring mvc"],
+    "Azure": ["azure", "microsoft azure", "azure functions", "azure container apps"],
+    "AWS": ["aws", "amazon web services", "ec2", "s3", "lambda", "ecs", "cloudformation"],
+    "GCP": ["gcp", "google cloud", "cloud run", "gce"],
+    "Docker": ["docker", "containerize", "containerization", "dockerfile"],
+    "Kubernetes": ["kubernetes", "k8s", "aks", "eks", "gke", "helm", "argocd", "argo cd", "istio"],
+    "CI/CD": ["ci/cd", "cicd", "continuous integration", "continuous delivery", "github actions", "gitlab ci", "circleci", "jenkins", "azure devops", "build pipeline", "deployment pipeline"],
+    "REST APIs": ["rest", "restful", "web api", "web apis", "openapi", "swagger"],
+    "GraphQL": ["graphql", "apollo"],
+    "gRPC": ["grpc", "protobuf", "protocol buffers"],
+    "SQL": ["sql", "t-sql", "postgres", "postgresql", "mysql", "sql server", "sqlite", "mariadb", "relational database", "rdbms"],
+    "NoSQL": ["nosql", "cosmos db", "cosmosdb", "mongodb", "dynamodb", "cassandra", "firestore"],
+    "Redis": ["redis", "memcached", "elasticache", "distributed caching"],
+    "Kafka": ["kafka", "apache kafka", "confluent", "event streaming"],
     "RabbitMQ": ["rabbitmq"],
     "Azure Service Bus": ["service bus", "servicebus"],
     "Event Hubs": ["event hub", "event hubs", "eventhub"],
-    "Distributed Systems": ["distributed systems", "distributed system", "high availability", "fault tolerance"],
-    "System Design": ["system design", "software architecture"],
-    "Microservices": ["microservice", "microservices"],
-    "Scalability": ["scalability", "scalable", "high scale"],
-    "Machine Learning": ["machine learning", "tensorflow", "pytorch", "scikit-learn"],
-    "LLM/GenAI": ["llm", "genai", "openai", "generative ai", "rag", "prompt engineering"],
-    "Terraform": ["terraform"],
+    "Distributed Systems": ["distributed systems", "distributed system", "high availability", "fault tolerance", "consensus"],
+    "System Design": ["system design", "software architecture", "architecture design"],
+    "Microservices": ["microservice", "microservices", "service-oriented architecture"],
+    "Scalability": ["scalability", "scalable", "high scale", "horizontal scaling"],
+    "Machine Learning": ["machine learning", "deep learning", "tensorflow", "pytorch", "scikit-learn", "xgboost", "lightgbm", "mlops", "mlflow", "keras", "nlp", "computer vision"],
+    "LLM/GenAI": ["llm", "llms", "genai", "openai", "generative ai", "rag", "retrieval-augmented generation", "prompt engineering", "langchain", "langgraph", "vector database", "vector db", "pgvector", "pinecone", "agentic", "ai agents", "mcp", "fine-tuning", "hugging face"],
+    "Data Engineering": ["apache spark", "pyspark", "spark", "airflow", "dbt", "snowflake", "databricks", "bigquery", "etl", "data pipeline", "data pipelines"],
+    "Security & Auth": ["oauth", "oauth2", "oidc", "jwt", "rbac", "sso", "saml", "owasp", "zero trust"],
+    "Terraform": ["terraform", "infrastructure as code", "iac", "opentofu", "pulumi"],
     "Bicep": ["bicep", "arm template"],
-    "Observability": ["observability", "monitoring", "prometheus", "grafana", "application insights", "opentelemetry"],
-    "Testing": ["unit test", "integration test", "test automation", "pytest", "xunit", "jest"],
+    "Observability": ["observability", "monitoring", "prometheus", "grafana", "application insights", "opentelemetry", "datadog", "new relic", "splunk", "distributed tracing"],
+    "Testing": ["unit test", "integration test", "test automation", "pytest", "xunit", "jest", "vitest", "playwright", "cypress", "e2e testing", "tdd"],
     "Algorithms": ["algorithms", "data structures", "dynamic programming", "leetcode"],
+    "Mobile": ["swift", "swiftui", "kotlin", "react native", "flutter", "ios development", "android development"],
     "Git": ["git", "github", "gitlab"],
-    "Linux": ["linux", "unix"],
+    "Linux": ["linux", "unix", "bash", "shell scripting"],
 }
 
 # Roadmap course recommendations come from the curated credible catalog in
@@ -174,6 +181,21 @@ def extract_skills(text: str) -> set[str]:
     if "React" not in found and _REACT_PATTERN.search(low):
         found.add("React")
     return found
+
+
+def canonicalize_skill(label: str) -> str | None:
+    """Resolve a single skill label or alias (e.g. 'k8s', 'Postgres', 'IaC') to its canonical skill."""
+    clean = (label or "").strip()
+    if not clean:
+        return None
+    low = clean.lower()
+    for canonical, aliases in SKILL_VOCAB.items():
+        if canonical.lower() == low or low in aliases:
+            return canonical
+    extracted = extract_skills(clean)
+    if len(extracted) == 1:
+        return next(iter(extracted))
+    return None
 
 
 def resource_for(skill: str) -> dict:
