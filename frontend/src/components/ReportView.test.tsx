@@ -1169,5 +1169,65 @@ describe('ReportView shared candidate showcase', () => {
       }),
     ).toBeInTheDocument()
   })
+
+  it('deep-links blockers, missing skills, and bullet rewrites straight into the Resume Editor with highlight targets', async () => {
+    mocks.signedIn = true
+    const actionableReport: AnalysisResponse = {
+      ...report,
+      id: 'report-deep-1',
+      persisted: true,
+      is_owner: true,
+      result: {
+        ...report.result,
+        missing_skills: ['Kubernetes'],
+        bullet_improvements: [
+          {
+            original: 'Built backend APIs.',
+            improved: 'Built resilient Python REST APIs serving 20k RPS.',
+            reason: 'Add scale.',
+          },
+        ],
+        application_readiness: {
+          status: 'blocked',
+          must_haves_total: 2,
+          must_haves_matched: 1,
+          preferred_total: 0,
+          preferred_matched: 0,
+          blockers: ['Missing required skill: Kubernetes.'],
+          preferred_gaps: [],
+          guidance: 'Address blocker first.',
+        },
+      },
+    }
+
+    render(
+      <MemoryRouter>
+        <ReportView report={actionableReport} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(mocks.getReportShareLinks).toHaveBeenCalledWith('report-deep-1'))
+
+    // 1. Blocker Fix in Editor link sets skills highlightTarget
+    const fixBlockerLink = screen.getByRole('link', { name: /Fix in Editor/i })
+    expect(fixBlockerLink).toHaveAttribute('href', '/report/report-deep-1/resume')
+    fireEvent.click(fixBlockerLink)
+    expect(JSON.parse(sessionStorage.getItem('resumeEditor_highlightTarget') ?? 'null')).toMatchObject({
+      section: 'skills',
+    })
+
+    // 2. Fit & gaps -> Fix skills in Editor link
+    fireEvent.click(screen.getByRole('tab', { name: 'Fit & gaps' }))
+    const fixSkillsLink = screen.getByRole('link', { name: /Fix skills in Editor/i })
+    expect(fixSkillsLink).toHaveAttribute('href', '/report/report-deep-1/resume')
+
+    // 3. Improve resume -> Bullet rewrite Edit in Editor link sets original snippet
+    fireEvent.click(screen.getByRole('tab', { name: 'Improve resume' }))
+    const editBulletLink = screen.getByRole('link', { name: /Edit in Editor/i })
+    fireEvent.click(editBulletLink)
+    expect(JSON.parse(sessionStorage.getItem('resumeEditor_highlightTarget') ?? 'null')).toMatchObject({
+      section: 'experience',
+      snippet: 'Built backend APIs.',
+    })
+  })
 })
 

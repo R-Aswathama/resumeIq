@@ -21,6 +21,7 @@ from app.services.resume_extraction import normalize_private_extraction
 from app.services.sanitize import sanitize_for_prompt, scan_for_injection
 from app.services.suggestion_quality import evaluate_analysis_suggestions
 from app.services.evidence_mapping import build_evidence_context
+from app.services.hybrid_similarity import anchor_ats_score, compute_hybrid_match
 from app.services.vault_remediation import build_vault_remediations
 from app.services.application_readiness import evaluate_application_readiness
 
@@ -325,6 +326,17 @@ async def run_analysis_artifacts(
         level_fit=result.level_fit,
         vault_remediations=result.vault_remediations,
     )
+    hybrid = compute_hybrid_match(
+        resume_text=resume_text,
+        jd_text=jd_text,
+        must_haves_matched=result.application_readiness.must_haves_matched if result.application_readiness else 0,
+        must_haves_total=result.application_readiness.must_haves_total if result.application_readiness else 0,
+    )
+    anchored_ats = anchor_ats_score(result.ats_score, hybrid)
+    if anchored_ats != result.ats_score:
+        result.ats_score = anchored_ats
+        if result.potential_score is not None and result.potential_score < result.ats_score:
+            result.potential_score = min(98, result.ats_score + len(result.vault_remediations) * 4)
     if injection_flags:
         result.summary = (
             "\u26a0\ufe0f Heads-up: the uploaded text contained content resembling instructions "

@@ -3158,4 +3158,63 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo AI' }))
     expect(screen.getByLabelText('Project bullets 3')).toHaveValue(repeated)
   })
+
+  it('resolves ReportView snippet deep links to the exact bullet and climbs the live ATS score badge as missing skills are added', async () => {
+    const docWithProject: StructuredResume = {
+      ...document(),
+      projects: [
+        {
+          id: 'proj-deep-1',
+          name: 'Search Engine',
+          summary: null,
+          links: [],
+          technologies: ['Python'],
+          bullets: [{ id: 'proj-deep-b-1', text: 'Built internal search indexing pipeline.' }],
+        },
+      ],
+    }
+    mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithProject }))
+    sessionStorage.setItem(
+      'resumeEditor_preloadedGuidance',
+      JSON.stringify({
+        ats_score: 70,
+        potential_score: 84,
+        strengths: ['Python'],
+        missing_skills: ['Kubernetes', 'Redis'],
+        resume_additions: [],
+        bullet_improvements: [],
+        missing_projects: [],
+        target_role: 'Backend Engineer',
+      }),
+    )
+    sessionStorage.setItem(
+      'resumeEditor_highlightTarget',
+      JSON.stringify({
+        section: 'experience',
+        snippet: 'Built internal search indexing pipeline.',
+        tone: 'edit',
+        nonce: 1,
+      }),
+    )
+
+    renderPage()
+
+    // Snippet deep link automatically switches to Projects (where the bullet actually lives)
+    expect(await screen.findByLabelText('Project bullets 1')).toHaveValue(
+      'Built internal search indexing pipeline.',
+    )
+
+    // Header badge starts at base 70%
+    const atsBadge = screen.getByTestId('live-ats-score-badge')
+    expect(atsBadge).toHaveTextContent('ATS fit: 70%')
+
+    // Clicking + Kubernetes in the live JD keyword bar immediately climbs the ATS badge
+    const kwBar = screen.getByRole('region', { name: 'Live JD keyword coverage' })
+    fireEvent.click(within(kwBar).getByRole('button', { name: 'Kubernetes' }))
+    expect(atsBadge).toHaveTextContent(/ATS fit: 70% → 7\d% \(\+\d%\)/)
+
+    // Undo drops the live ATS score right back to 70%
+    fireEvent.click(screen.getByRole('button', { name: 'Undo AI' }))
+    expect(atsBadge).toHaveTextContent('ATS fit: 70%')
+  })
 })

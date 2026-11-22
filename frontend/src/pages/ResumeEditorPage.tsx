@@ -86,7 +86,13 @@ import {
   type DraftHistoryEntry,
   type DraftHistoryState,
 } from '../components/ResumeEditor/draftHistory'
-import { computeLiveKeywordCoverage } from '../components/ResumeEditor/liveKeywordTracker'
+import {
+  buildResumeSearchCorpus,
+  computeBm25TermCoverage,
+  computeLiveAtsProjection,
+  computeLiveKeywordCoverage,
+  findBulletLocationBySnippet,
+} from '../components/ResumeEditor/liveKeywordTracker'
 import {
   clearLocalDraftBackup,
   formatBackupAge,
@@ -305,6 +311,17 @@ export default function ResumeEditorPage() {
   const [trimLoading, setTrimLoading] = useState(false)
   const [trimNotice, setTrimNotice] = useState<string | null>(null)
   const [vaultBannerNotice, setVaultBannerNotice] = useState<string | null>(null)
+  const [savedScoreSyncNotice, setSavedScoreSyncNotice] = useState<{
+    reportId: string
+    baseScore: number
+    liveScore: number
+    delta: number
+  } | null>(null)
+  const [guidanceBaseline, setGuidanceBaseline] = useState<{
+    signature: string
+    matchedKeywords: ReadonlySet<string>
+    bm25Percent: number | null
+  } | null>(null)
   const [vaultGenInfo, setVaultGenInfo] = useState<{
     missing_fields: string[]
     matched_competencies: string[]
@@ -721,6 +738,28 @@ export default function ResumeEditorPage() {
     }
   }, [draft])
 
+  // Resolve snippet-based ReportView deep links to the exact tab, entry, and bullet once draft loads.
+  useEffect(() => {
+    if (!draft || !highlightTarget) return
+    try {
+      sessionStorage.removeItem('resumeEditor_highlightTarget')
+    } catch {}
+    if (highlightTarget.snippet && !highlightTarget.bulletId) {
+      const resolved = findBulletLocationBySnippet(draft, highlightTarget.snippet)
+      if (resolved) {
+        setActiveTab(resolved.section as EditorTab)
+        setMobileView('edit')
+        setHighlightTarget({
+          section: resolved.section,
+          entryId: resolved.entryId,
+          bulletId: resolved.bulletId,
+          tone: highlightTarget.tone ?? 'edit',
+          nonce: Date.now(),
+        })
+      }
+    }
+  }, [draft, highlightTarget?.snippet, highlightTarget?.bulletId])
+
   useEffect(() => {
     if (!draft || !editor || editor.status !== 'ready') return
     if (!guestMode && !id) return
@@ -855,6 +894,51 @@ export default function ResumeEditorPage() {
   const liveKeywords = useMemo(
     () => computeLiveKeywordCoverage(draft, guidance),
     [draft, guidance],
+  )
+  const guidanceBaselineKey = useMemo(() => {
+    if (!guidance) return null
+    return `${guidance.ats_score ?? ''}|${guidance.target_role ?? ''}|${(guidance.missing_skills ?? []).join(',')}`
+  }, [guidance])
+
+  useEffect(() => {
+    if (!draft || !guidance || !guidanceBaselineKey) {
+      setGuidanceBaseline(null)
+      return
+    }
+    setGuidanceBaseline((current) => {
+      if (current && current.signature === guidanceBaselineKey) return current
+      const cov = computeLiveKeywordCoverage(draft, guidance)
+      const matched = new Set(
+        (cov?.items ?? []).filter((item) => item.matched).map((item) => item.keyword.toLowerCase()),
+      )
+      const bm25 = computeBm25TermCoverage(buildResumeSearchCorpus(draft), activeJobDescription)
+      return {
+        signature: guidanceBaselineKey,
+        matchedKeywords: matched,
+        bm25Percent: bm25,
+      }
+    })
+  }, [draft, guidance, guidanceBaselineKey, activeJobDescription])
+
+  const acceptedDecisionsCount = decisions.filter(
+    (d) => d.state === 'applied' || d.state === 'edited',
+  ).length
+
+  const liveAts = useMemo(
+    () =>
+      computeLiveAtsProjection(draft, guidance, {
+        initialMatchedKeywords:
+          guidanceBaseline && guidanceBaseline.signature === guidanceBaselineKey
+            ? guidanceBaseline.matchedKeywords
+            : null,
+        initialBm25Percent:
+          guidanceBaseline && guidanceBaseline.signature === guidanceBaselineKey
+            ? guidanceBaseline.bm25Percent
+            : null,
+        jdText: activeJobDescription,
+        acceptedDecisionsCount,
+      }),
+    [draft, guidance, guidanceBaseline, guidanceBaselineKey, activeJobDescription, acceptedDecisionsCount],
   )
   const recoveryScopeId = !guestMode
     ? (editor?.resume_id || editor?.report_id || id || null)
@@ -1418,6 +1502,14 @@ export default function ResumeEditorPage() {
       if (user && !guestMode && vaultRawContent !== null) {
         const unsynced = findUnsyncedQuantifiedBullets(saved.document, vaultRawContent)
         setPendingVaultSyncBullets(unsynced)
+      }
+      if (!standalone && id && liveAts && liveAts.delta > 0) {
+        setSavedScoreSyncNotice({
+          reportId: id,
+          baseScore: liveAts.baseScore,
+          liveScore: liveAts.liveScore,
+          delta: liveAts.delta,
+        })
       }
       try {
         sessionStorage.removeItem('resumeEditor_appliedDraft')
@@ -2529,29 +2621,33 @@ export default function ResumeEditorPage() {
               {saveMessage}
             </span>
           </p>
-          {guidance && (() => {
-            const baseAtsScore = guidance.ats_score ?? guidance.overall_match
-            const acceptedCount = decisions.filter((d) => d.state === 'applied' || d.state === 'edited').length
-            const currentAtsScore = baseAtsScore != null ? Math.min(98, baseAtsScore + acceptedCount * 5) : null
-            const scoreClimbed = Boolean(currentAtsScore && baseAtsScore && currentAtsScore > baseAtsScore)
+          {liveAts && (() => {
+            const scoreClimbed = liveAts.delta > 0
+            const addedSummary = liveAts.newlyMatchedKeywords.length > 0
+              ? `Added: ${liveAts.newlyMatchedKeywords.slice(0, 4).join(', ')}`
+              : acceptedDecisionsCount > 0
+                ? `${acceptedDecisionsCount} improvements applied`
+                : 'JD term coverage improved'
+            const bm25Note = liveAts.bm25Percent != null ? ` · JD lexical match: ${liveAts.bm25Percent}%` : ''
             return (
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold transition-all ${
+                data-testid="live-ats-score-badge"
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold tabular-nums transition-all ${
                   scoreClimbed
                     ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shadow-xs'
                     : 'border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300'
                 }`}
                 title={
                   scoreClimbed
-                    ? `Base ATS score ${baseAtsScore}% climbed to ${currentAtsScore}% (${acceptedCount} improvements applied)`
-                    : 'Job-fit ATS match score'
+                    ? `Live ATS estimate climbed from ${liveAts.baseScore}% to ${liveAts.liveScore}% (${addedSummary}${bm25Note})`
+                    : `Job-fit ATS match score${bm25Note}`
                 }
               >
                 <Target className={`h-3 w-3 ${scoreClimbed ? 'text-emerald-600 dark:text-emerald-400' : 'text-brand-600 dark:text-brand-400'}`} aria-hidden="true" />
                 <span>
                   {scoreClimbed
-                    ? `ATS fit: ${baseAtsScore}% → ${currentAtsScore}% (+${currentAtsScore! - baseAtsScore!}%)`
-                    : `ATS fit: ${baseAtsScore}%`}
+                    ? `ATS fit: ${liveAts.baseScore}% → ${liveAts.liveScore}% (+${liveAts.delta}%)`
+                    : `ATS fit: ${liveAts.liveScore}%`}
                 </span>
               </span>
             )
@@ -3059,6 +3155,42 @@ export default function ResumeEditorPage() {
               aria-label="Dismiss edit history notice"
               onClick={() => setHistoryNotice(null)}
               className="rounded p-0.5 text-content-muted hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {savedScoreSyncNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="saved-score-sync-notice"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300/80 dark:border-emerald-800/70 bg-emerald-50/90 dark:bg-emerald-950/40 px-3.5 py-2 text-xs text-emerald-950 dark:text-emerald-100 shrink-0"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+            <span>
+              <strong className="font-semibold">Resume saved.</strong>{' '}
+              Estimated ATS fit improved from <span className="tabular-nums font-semibold">{savedScoreSyncNotice.baseScore}%</span> to{' '}
+              <span className="tabular-nums font-semibold">{savedScoreSyncNotice.liveScore}%</span>{' '}
+              (<span className="tabular-nums font-semibold">+{savedScoreSyncNotice.delta}%</span>).
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to={`/report/${savedScoreSyncNotice.reportId}`}
+              className="inline-flex items-center gap-1 rounded-md border border-emerald-300 dark:border-emerald-700 bg-surface px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-surface-hover transition-colors"
+            >
+              <span>View report</span>
+              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              aria-label="Dismiss saved score notice"
+              onClick={() => setSavedScoreSyncNotice(null)}
+              className="rounded p-0.5 text-emerald-700/80 dark:text-emerald-300/80 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
