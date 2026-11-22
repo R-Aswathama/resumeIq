@@ -95,7 +95,7 @@ describe('ResumeEditorStartPage', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { name: 'Your resumes' })).toBeInTheDocument()
-    expect(screen.getByText('Backend portfolio resume')).toBeInTheDocument()
+    expect(screen.getAllByText('Backend portfolio resume').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByRole('link', { name: 'Continue editing' })).toHaveAttribute('href', '/resume/resume-1')
   })
 
@@ -112,7 +112,7 @@ describe('ResumeEditorStartPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
 
     await waitFor(() => expect(mocks.renameManualResume).toHaveBeenCalledWith('resume-1', 'Java backend projects'))
-    expect(await screen.findByText('Java backend projects')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Java backend projects').length).toBeGreaterThanOrEqual(1))
     expect(screen.getByRole('link', { name: 'Continue editing' })).toHaveAttribute('href', '/resume/resume-1')
   })
 
@@ -149,7 +149,7 @@ describe('ResumeEditorStartPage', () => {
     await act(async () => { finishRename() })
 
     if (outcome === 'success') {
-      expect(await screen.findByText('Java backend projects')).toBeInTheDocument()
+      await waitFor(() => expect(screen.getAllByText('Java backend projects').length).toBeGreaterThanOrEqual(1))
       expect(screen.queryByLabelText('Resume name')).not.toBeInTheDocument()
     } else {
       expect(await screen.findByRole('alert')).toHaveTextContent('Rename unavailable.')
@@ -192,7 +192,7 @@ describe('ResumeEditorStartPage', () => {
     auth.user = { id: 'user-1' }
     renderPage()
 
-    const vaultBtn = screen.getByRole('button', { name: 'Career Vault' })
+    const vaultBtn = await screen.findByRole('button', { name: 'Career Vault' })
     expect(vaultBtn).toBeInTheDocument()
 
     fireEvent.click(vaultBtn)
@@ -239,12 +239,12 @@ describe('ResumeEditorStartPage', () => {
     expect(screen.queryByText('General Software Engineer')).not.toBeInTheDocument()
   })
 
-  it('links directly to /analyze from top action and quick action panels', async () => {
+  it('links directly to /analyze from top action and empty reports state', async () => {
     auth.user = { id: 'user-1' }
     renderPage()
 
     expect(screen.getByRole('link', { name: /Analyze for a job/ })).toHaveAttribute('href', '/analyze')
-    expect(screen.getByRole('link', { name: /Analyze Job Link/ })).toHaveAttribute('href', '/analyze')
+    expect(await screen.findByRole('link', { name: /Analyze a job description/ })).toHaveAttribute('href', '/analyze')
   })
 
   it('opens quick preview slide-over drawer when eye button is clicked', async () => {
@@ -316,8 +316,10 @@ describe('ResumeEditorStartPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Microsoft' }))
 
     // Microsoft should remain visible, Amazon should be filtered out
-    expect(screen.getByText('Microsoft Tailored Resume')).toBeInTheDocument()
+    expect(screen.getAllByText('Microsoft Tailored Resume').length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText('Amazon Cloud Resume')).not.toBeInTheDocument()
+    expect(screen.getByText('Azure Architect')).toBeInTheDocument()
+    expect(screen.queryByText('AWS Specialist')).not.toBeInTheDocument()
   })
 
   it('switches between list and grid views', async () => {
@@ -328,15 +330,15 @@ describe('ResumeEditorStartPage', () => {
 
     renderPage()
 
-    expect(await screen.findByText('DevOps Resume')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('DevOps Resume').length).toBeGreaterThanOrEqual(1))
 
-    // Switch to grid view
-    fireEvent.click(screen.getByLabelText('Grid view'))
-    expect(screen.getByText('DevOps Resume')).toBeInTheDocument()
-
-    // Switch back to list view
+    // Switch to list view
     fireEvent.click(screen.getByLabelText('List view'))
-    expect(screen.getByText('DevOps Resume')).toBeInTheDocument()
+    expect(screen.getAllByText('DevOps Resume').length).toBeGreaterThanOrEqual(1)
+
+    // Switch back to grid view
+    fireEvent.click(screen.getByLabelText('Grid view'))
+    expect(screen.getAllByText('DevOps Resume').length).toBeGreaterThanOrEqual(1)
   })
 
   it('shows honest empty states with no fake 93% score, hardcoded checkmarks, or active vault badge', async () => {
@@ -381,6 +383,59 @@ describe('ResumeEditorStartPage', () => {
 
     await waitFor(() => expect(screen.getAllByText('84%')).toHaveLength(2))
     await waitFor(() => expect(screen.getAllByText('7 words').length).toBeGreaterThanOrEqual(1))
-    expect(screen.getByText('Highest Job Match')).toBeInTheDocument()
+    expect(screen.getByText('Job match trend')).toBeInTheDocument()
+  })
+
+  it('searches across both resumes and reports simultaneously and allows resetting filters', async () => {
+    auth.user = { id: 'user-1' }
+    mocks.getManualResumes.mockResolvedValue([
+      { id: 'res-1', full_name: 'Rahul Sharma', display_name: 'Stripe Billing Resume', updated_at: '2026-07-19T00:00:00Z' },
+      { id: 'res-2', full_name: 'Rahul Sharma', display_name: 'Amazon Infra Resume', updated_at: '2026-07-18T00:00:00Z' },
+    ])
+    mocks.getOwnedReports.mockResolvedValue([
+      { id: 'rep-1', created_at: '2026-07-19T00:00:00Z', target_role: 'Payments API Engineer', target_company: 'Stripe', overall_match: 86 },
+      { id: 'rep-2', created_at: '2026-07-18T00:00:00Z', target_role: 'Cloud Support', target_company: 'Amazon', overall_match: 61 },
+    ])
+
+    renderPage()
+
+    const searchInput = await screen.findByLabelText('Search resumes, target roles, or companies')
+    fireEvent.change(searchInput, { target: { value: 'Stripe' } })
+
+    expect(screen.getByText(/Showing 1 resume and 1 report/)).toBeInTheDocument()
+    expect(screen.getByText('Payments API Engineer')).toBeInTheDocument()
+    expect(screen.queryByText('Cloud Support')).not.toBeInTheDocument()
+    expect(screen.queryByText('Amazon Infra Resume')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }))
+    expect(screen.getByText('Cloud Support')).toBeInTheDocument()
+    expect(screen.getByText('Amazon Infra Resume')).toBeInTheDocument()
+  })
+
+  it('groups resumes and reports side by side in By company mode and filters strong matches', async () => {
+    auth.user = { id: 'user-1' }
+    mocks.getManualResumes.mockResolvedValue([
+      { id: 'res-1', full_name: 'Rahul Sharma', display_name: 'Microsoft Purview Resume', updated_at: '2026-07-19T00:00:00Z' },
+      { id: 'res-2', full_name: 'Rahul Sharma', display_name: 'General SWE Resume', updated_at: '2026-07-18T00:00:00Z' },
+    ])
+    mocks.getOwnedReports.mockResolvedValue([
+      { id: 'rep-1', created_at: '2026-07-19T00:00:00Z', target_role: 'Platform Engineer', target_company: 'Microsoft', overall_match: 88 },
+      { id: 'rep-2', created_at: '2026-07-18T00:00:00Z', target_role: 'Hardware Tech', target_company: 'Microsoft', overall_match: 42 },
+    ])
+
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'By company' }))
+
+    expect(screen.getByRole('heading', { name: 'Microsoft' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'General resumes' })).toBeInTheDocument()
+    expect(screen.getByText('Best match 88%')).toBeInTheDocument()
+    expect(screen.getByText('Platform Engineer')).toBeInTheDocument()
+    expect(screen.getByText('Hardware Tech')).toBeInTheDocument()
+
+    // Filter to strong matches only (>=75%)
+    fireEvent.click(screen.getByRole('button', { name: /Strong match/ }))
+    expect(screen.getByText('Platform Engineer')).toBeInTheDocument()
+    expect(screen.queryByText('Hardware Tech')).not.toBeInTheDocument()
   })
 })
