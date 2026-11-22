@@ -545,6 +545,9 @@ def _sanitize_for_shared_showcase(raw_result: dict | AnalysisResult) -> Analysis
 
     data["bullet_improvements"] = []
     data["resume_additions"] = []
+    data["vault_remediations"] = []
+    data["potential_score"] = None
+    data["application_readiness"] = None
     data["placement_suggestions"] = []
     data["missing_skills"] = []
     data["missing_projects"] = []

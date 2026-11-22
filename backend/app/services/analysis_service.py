@@ -21,6 +21,8 @@ from app.services.resume_extraction import normalize_private_extraction
 from app.services.sanitize import sanitize_for_prompt, scan_for_injection
 from app.services.suggestion_quality import evaluate_analysis_suggestions
 from app.services.evidence_mapping import build_evidence_context
+from app.services.vault_remediation import build_vault_remediations
+from app.services.application_readiness import evaluate_application_readiness
 
 logger = logging.getLogger("resumeiq.analysis")
 
@@ -301,6 +303,28 @@ async def run_analysis_artifacts(
         "evaluated_suggestions": [],
         "suggestion_quality": {},
     })
+    if clean_vault:
+        potential_score, remediations = build_vault_remediations(
+            missing_skills=result.missing_skills,
+            vault_text=clean_vault,
+            base_ats_score=result.ats_score,
+            provider_remediations=raw.get("vault_remediations") if isinstance(raw.get("vault_remediations"), list) else None,
+        )
+        result.potential_score = potential_score
+        result.vault_remediations = remediations
+    else:
+        result.potential_score = None
+        result.vault_remediations = []
+
+    result.application_readiness = evaluate_application_readiness(
+        resume_text=resume_text,
+        jd_text=jd_text,
+        evidence_report=result.requirement_evidence,
+        strengths=result.strengths,
+        missing_skills=result.missing_skills,
+        level_fit=result.level_fit,
+        vault_remediations=result.vault_remediations,
+    )
     if injection_flags:
         result.summary = (
             "\u26a0\ufe0f Heads-up: the uploaded text contained content resembling instructions "

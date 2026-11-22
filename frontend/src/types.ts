@@ -10,6 +10,29 @@ export interface ResumeAddition {
   reason: string
 }
 
+export interface VaultRemediation {
+  missing_skill: string
+  section: string
+  entry_title: string
+  bullet: string
+  vault_excerpt: string
+  estimated_ats_gain: number
+  reason: string
+}
+
+export type ApplicationReadinessStatus = 'ready' | 'strategic_apply' | 'blocked'
+
+export interface ApplicationReadiness {
+  status: ApplicationReadinessStatus
+  must_haves_total: number
+  must_haves_matched: number
+  preferred_total: number
+  preferred_matched: number
+  blockers: string[]
+  preferred_gaps?: string[]
+  guidance: string
+}
+
 export interface PlacementSuggestion {
   source_section: string
   target_section: string
@@ -152,6 +175,7 @@ export interface AnalysisResult {
   level_fit_note?: string | null
   resume_score: number
   ats_score: number
+  potential_score?: number | null
   experience_match: number
   overall_match: number
   interview_probability: number
@@ -164,6 +188,7 @@ export interface AnalysisResult {
   missing_projects: string[]
   bullet_improvements: BulletImprovement[]
   resume_additions: ResumeAddition[]
+  vault_remediations?: VaultRemediation[]
   placement_suggestions?: PlacementSuggestion[]
   roadmap: RoadmapItem[]
   interview_questions: InterviewQuestion[]
@@ -172,6 +197,7 @@ export interface AnalysisResult {
   evaluated_suggestions?: EvaluatedSuggestion[]
   suggestion_quality?: SuggestionQualitySummary
   requirement_evidence?: RequirementEvidenceReport | null
+  application_readiness?: ApplicationReadiness | null
   summary: string
 }
 

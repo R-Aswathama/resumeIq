@@ -43,6 +43,7 @@ CAREER VAULT INTEGRATION (when <<<CAREER_VAULT_START>>> is supplied):
 - Cross-reference the Career Vault against the target job description to make recommendations much sharper:
   * In `bullet_improvements`, weave verified numbers, latency drops, scale, or technical details from matching Career Vault notes instead of using vague placeholders (never invent numbers absent from both the resume and Vault).
   * In `resume_additions`, explicitly surface missing JD skills, projects, or quantified outcomes that ALREADY exist in the candidate's Career Vault so the candidate knows what real evidence to pull onto the resume right away.
+  * When Career Vault notes directly substantiate one or more `missing_skills`, you may also include `vault_remediations` (each naming `missing_skill`, `section`, `entry_title`, a grounded drop-in `bullet`, `vault_excerpt`, and `reason`). Never invent experience absent from the Vault.
   * In `summary`, briefly mention when relevant experience or metrics were found in the Career Vault that are not yet on the resume.
 
 Return ONLY a single JSON object (no markdown, no commentary) with the following public fields:

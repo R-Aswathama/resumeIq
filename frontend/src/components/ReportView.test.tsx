@@ -946,6 +946,160 @@ describe('ReportView tabs', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Fit & gaps' }))
     expect(screen.getByRole('region', { name: 'About Fit & gaps' })).toBeInTheDocument()
   })
+
+  it('shows Potential ATS Score and Found in Your Career Vault cards with 1-click Apply to Resume (#162)', async () => {
+    mocks.signedIn = true
+    const vaultReport: AnalysisResponse = {
+      ...report,
+      id: 'rep-vault-162',
+      is_owner: true,
+      result: {
+        ...report.result,
+        ats_score: 68,
+        potential_score: 84,
+        missing_skills: ['Kubernetes', 'Redis'],
+        vault_remediations: [
+          {
+            missing_skill: 'Kubernetes',
+            section: 'experience',
+            entry_title: 'Acme Cloud',
+            bullet: 'Deployed multi-region microservices on Kubernetes, saving $110k annually.',
+            vault_excerpt: 'Deployed multi-region microservices on Kubernetes, saving $110k annually.',
+            estimated_ats_gain: 8,
+            reason: 'Found verified Kubernetes evidence under Acme Cloud in your Career Vault.',
+          },
+          {
+            missing_skill: 'Redis',
+            section: 'experience',
+            entry_title: 'Acme Cloud',
+            bullet: 'Built Redis caching layer cutting p99 latency by 45% across 2M daily queries.',
+            vault_excerpt: 'Built Redis caching layer cutting p99 latency by 45% across 2M daily queries.',
+            estimated_ats_gain: 8,
+            reason: 'Found verified Redis evidence under Acme Cloud in your Career Vault.',
+          },
+        ],
+      },
+    }
+
+    render(
+      <MemoryRouter>
+        <ReportView report={vaultReport} />
+      </MemoryRouter>,
+    )
+
+    // Dual-score meter shows current ATS + Potential with Vault delta
+    expect(screen.getByTestId('potential-ats-badge')).toHaveTextContent('Potential with Vault: 84% (+16 pts)')
+    const vaultSection = screen.getByRole('region', { name: 'Found in Your Career Vault (2)' })
+    expect(within(vaultSection).getByText(/Deployed multi-region microservices on Kubernetes/)).toBeInTheDocument()
+
+    // Click 1-click Apply to Resume on Kubernetes remediation -> updates session draft and climbs live ATS score
+    const applyButtons = within(vaultSection).getAllByRole('button', { name: /Apply to Resume/i })
+    fireEvent.click(applyButtons[0])
+
+    await waitFor(() => {
+      expect(within(vaultSection).getByText('Applied to Resume')).toBeInTheDocument()
+    })
+    expect(screen.getByTestId('potential-ats-badge')).toHaveTextContent('Potential with Vault: 84% (+8 pts)')
+
+    const savedDraftRaw = sessionStorage.getItem('resumeEditor_appliedDraft')
+    expect(savedDraftRaw).toBeTruthy()
+    expect(savedDraftRaw).toContain('Deployed multi-region microservices on Kubernetes')
+    expect(savedDraftRaw).toContain('Kubernetes')
+  })
+
+  it('hides private Career Vault remediations and Potential ATS score on shared showcase views', () => {
+    const sharedVaultReport: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        ats_score: 68,
+        potential_score: 84,
+        vault_remediations: [
+          {
+            missing_skill: 'Kubernetes',
+            section: 'experience',
+            entry_title: 'Acme Cloud',
+            bullet: 'Secret private Vault note.',
+            vault_excerpt: 'Secret private Vault note.',
+            estimated_ats_gain: 8,
+            reason: 'Private.',
+          },
+        ],
+      },
+    }
+
+    render(
+      <MemoryRouter>
+        <ReportView report={sharedVaultReport} readOnly isSharedView />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByTestId('potential-ats-badge')).not.toBeInTheDocument()
+    expect(screen.queryByText('Secret private Vault note.')).not.toBeInTheDocument()
+  })
+
+  it('renders Application Readiness Triage verdicts (Ready to Apply and Critical Blocker Detected) on Overview (#88)', () => {
+    const readyReport: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        application_readiness: {
+          status: 'ready',
+          must_haves_total: 4,
+          must_haves_matched: 4,
+          preferred_total: 3,
+          preferred_matched: 2,
+          blockers: [],
+          preferred_gaps: ['Terraform'],
+          guidance: 'All must-have requirements are evidenced on your resume along with 2/3 preferred qualifications.',
+        },
+      },
+    }
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <ReportView report={readyReport} />
+      </MemoryRouter>,
+    )
+
+    const readyRegion = screen.getByRole('region', { name: /High readiness/i })
+    expect(readyRegion).toHaveTextContent('Ready to Apply')
+    expect(readyRegion).toHaveTextContent('Must-haves: 4/4')
+    expect(readyRegion).toHaveTextContent('Preferred: 2/3')
+    unmount()
+
+    const blockedReport: AnalysisResponse = {
+      ...report,
+      result: {
+        ...report.result,
+        application_readiness: {
+          status: 'blocked',
+          must_haves_total: 3,
+          must_haves_matched: 1,
+          preferred_total: 2,
+          preferred_matched: 1,
+          blockers: [
+            'Mandatory security clearance or citizenship requirement is not evidenced on your resume.',
+            'Missing required skill: Kubernetes.',
+          ],
+          preferred_gaps: ['GraphQL'],
+          guidance: '2 must-have blockers detected. Address fixable gaps before tailoring.',
+        },
+      },
+    }
+
+    render(
+      <MemoryRouter>
+        <ReportView report={blockedReport} />
+      </MemoryRouter>,
+    )
+
+    const blockedRegion = screen.getByRole('region', { name: /Blocker detected/i })
+    expect(blockedRegion).toHaveTextContent('Critical Blocker Detected')
+    expect(blockedRegion).toHaveTextContent('Must-haves: 1/3')
+    expect(within(blockedRegion).getByText(/Mandatory security clearance/i)).toBeInTheDocument()
+    expect(within(blockedRegion).getByText('Missing required skill: Kubernetes.')).toBeInTheDocument()
+  })
 })
 
 describe('ReportView shared candidate showcase', () => {

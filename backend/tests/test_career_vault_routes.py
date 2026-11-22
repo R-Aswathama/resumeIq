@@ -761,6 +761,10 @@ def test_job_guidance_and_analyze_use_career_vault_for_verified_skills_and_metri
         "Career Vault" in a["add"] and ("Redis" in a["add"] or "Kubernetes" in a["add"])
         for a in analyze_result["resume_additions"]
     )
+    assert analyze_result["potential_score"] is not None
+    assert analyze_result["potential_score"] > analyze_result["ats_score"]
+    remediated_skills = {r["missing_skill"] for r in analyze_result["vault_remediations"]}
+    assert remediated_skills & {"Redis", "Kubernetes"}
 
 
 def test_vault_append_adds_dated_bullets_and_deduplicates(client, session_factory):

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, Check, CheckCircle2, Loader2, LoaderCircle, Lock, Mail, Send, Sparkles, Target, TrendingUp, X } from 'lucide-react'
+import { AlertTriangle, Archive, ArrowRight, Check, CheckCircle2, Loader2, LoaderCircle, Lock, Mail, Send, Sparkles, Target, TrendingUp, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink } from '../api/client'
 import { clearTransientReview } from '../transientReview'
 import { getAnalysisJdContext } from '../analysisJdStorage'
-import type { AnalysisResponse, AnalysisResult, BulletImprovement, EvaluatedSuggestion, ReportShareLink, ResumeAddition, StructuredResume } from '../types'
-import { applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
+import type { AnalysisResponse, AnalysisResult, ApplicationReadinessStatus, BulletImprovement, EvaluatedSuggestion, ReportShareLink, ResumeAddition, StructuredResume, VaultRemediation } from '../types'
+import { applyAdditionToResume, applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
+import { applyVaultAdditionToResume } from './ResumeEditor/vaultUpgradeApply'
 import { Pill, ScoreRing, Section, scoreTone } from './ui'
 import { SkillsCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
@@ -33,6 +34,39 @@ const LEVEL_FIT_META: Record<string, { wrap: string; label: string; icon: ReactN
     label: 'text-emerald-700 dark:text-emerald-300',
     icon: <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />,
     title: 'Well-matched to this level',
+  },
+}
+
+const READINESS_META: Record<
+  ApplicationReadinessStatus,
+  {
+    label: string
+    tone: 'emerald' | 'amber' | 'rose'
+    wrap: string
+    icon: ReactNode
+    title: string
+  }
+> = {
+  ready: {
+    label: 'Ready to Apply',
+    tone: 'emerald',
+    wrap: 'border-emerald-200/90 bg-emerald-50/75 dark:border-emerald-800/70 dark:bg-emerald-950/35',
+    icon: <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />,
+    title: 'High readiness: you meet the core requirements',
+  },
+  strategic_apply: {
+    label: 'Strategic Apply',
+    tone: 'amber',
+    wrap: 'border-amber-200/90 bg-amber-50/75 dark:border-amber-800/70 dark:bg-amber-950/35',
+    icon: <Sparkles className="h-5 w-5 text-amber-600 dark:text-amber-400" aria-hidden="true" />,
+    title: 'Strategic apply: must-haves met, optional bonus skills missing',
+  },
+  blocked: {
+    label: 'Critical Blocker Detected',
+    tone: 'rose',
+    wrap: 'border-rose-200/90 bg-rose-50/75 dark:border-rose-800/70 dark:bg-rose-950/35',
+    icon: <AlertTriangle className="h-5 w-5 text-rose-600 dark:text-rose-400" aria-hidden="true" />,
+    title: 'Blocker detected: one or more must-have requirements are missing',
   },
 }
 
@@ -352,6 +386,7 @@ export default function ReportView({
   })
   const [appliedKeys, setAppliedKeys] = useState<Set<string>>(() => new Set())
   const [applyingIndex, setApplyingIndex] = useState<number | null>(null)
+  const [applyingVaultKey, setApplyingVaultKey] = useState<string | null>(null)
   const [toast, setToast] = useState<{
     message: string
     snippet: string
@@ -467,6 +502,72 @@ export default function ReportView({
     })
   }
 
+  async function handleApplyVaultRemediation(remediation: VaultRemediation, index: number) {
+    const key = `vault-rem-${index}`
+    if (appliedKeys.has(key) || applyingVaultKey !== null) return
+
+    let currentDraft = activeDraft
+    if (!currentDraft && report.id && status?.resume_editor_available !== false && (!report.id || report.is_owner)) {
+      setApplyingVaultKey(key)
+      try {
+        const loaded = await getResumeDocument(report.id)
+        if (loaded.document) {
+          currentDraft = loaded.document
+          setActiveDraft(loaded.document)
+        }
+      } catch {
+        // Fallback to base draft if extraction fails
+      } finally {
+        setApplyingVaultKey(null)
+      }
+    }
+
+    const baseDraft = currentDraft ?? getBaseDraft()
+    let updatedDraft = applyVaultAdditionToResume(baseDraft, {
+      section: remediation.section === 'projects' ? 'projects' : 'experience',
+      entry_title: remediation.entry_title,
+      bullet: remediation.bullet,
+      reason: remediation.reason,
+      matched_jd_requirement: remediation.missing_skill,
+    })
+    const skillAdd = applyAdditionToResume(updatedDraft, {
+      section: 'skills',
+      add: remediation.missing_skill,
+      reason: remediation.reason,
+    })
+    if (skillAdd.applied) {
+      updatedDraft = skillAdd.updated
+    }
+
+    setActiveDraft(updatedDraft)
+    setAppliedKeys((prev) => new Set(prev).add(key))
+
+    const targetSection = remediation.section === 'projects' ? 'projects' : 'experience'
+    try {
+      sessionStorage.setItem(
+        'resumeEditor_appliedDraft',
+        JSON.stringify({
+          reportId: report.id ?? null,
+          document: updatedDraft,
+          updatedAt: Date.now(),
+        }),
+      )
+      sessionStorage.setItem(
+        'resumeEditor_highlightTarget',
+        JSON.stringify({
+          section: targetSection,
+          snippet: remediation.bullet,
+        }),
+      )
+    } catch {}
+
+    showApplyToast({
+      message: `Added ${remediation.missing_skill} win from Career Vault to ${remediation.entry_title}`,
+      snippet: remediation.bullet,
+      section: targetSection,
+    })
+  }
+
   useEffect(() => {
     setActiveAction(null)
   }, [location.pathname])
@@ -488,7 +589,18 @@ export default function ReportView({
   const coverLetterUrl = report.id ? `/cover-letter?reportId=${report.id}` : '/cover-letter'
   const outreachUrl = report.id ? `/outreach?reportId=${report.id}` : '/outreach'
 
-  const atsMatchScore = result.ats_score ?? result.overall_match
+  const vaultRemediations = !isSharedView ? (result.vault_remediations ?? []) : []
+  const vaultCoveredSkillKeys = new Set(vaultRemediations.map((r) => r.missing_skill.trim().toLowerCase()))
+  const appliedVaultGain = vaultRemediations.reduce(
+    (sum, item, idx) => (appliedKeys.has(`vault-rem-${idx}`) ? sum + item.estimated_ats_gain : sum),
+    0,
+  )
+  const potentialAtsScore = !isSharedView ? (result.potential_score ?? null) : null
+  const liveAtsScore =
+    potentialAtsScore != null && appliedVaultGain > 0
+      ? Math.min(potentialAtsScore, result.ats_score + appliedVaultGain)
+      : result.ats_score
+  const atsMatchScore = liveAtsScore ?? result.overall_match
   const hasResumeImprovements =
     !isSharedView &&
     ((result.resume_additions?.length ?? 0) > 0 ||
@@ -650,6 +762,8 @@ export default function ReportView({
                 // Keep the one-time handoff in this browser tab only.
                 const guidanceData = {
                   ats_score: result.ats_score,
+                  potential_score: result.potential_score ?? null,
+                  vault_remediations: result.vault_remediations ?? [],
                   resume_additions: result.resume_additions || [],
                   bullet_improvements: result.bullet_improvements || [],
                   missing_skills: result.missing_skills || [],
@@ -677,6 +791,8 @@ export default function ReportView({
                 setActiveAction('edit-signin')
                 const guidanceData = {
                   ats_score: result.ats_score,
+                  potential_score: result.potential_score ?? null,
+                  vault_remediations: result.vault_remediations ?? [],
                   resume_additions: result.resume_additions || [],
                   bullet_improvements: result.bullet_improvements || [],
                   missing_skills: result.missing_skills || [],
@@ -895,10 +1011,78 @@ export default function ReportView({
           id="report-panel-overview"
           role="tabpanel"
           aria-labelledby="report-tab-overview"
-          className={`grid gap-6 animate-in fade-in duration-150 ${
-            !isSharedView ? 'xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] xl:items-start' : ''
-          }`}
+          className="grid gap-6 animate-in fade-in duration-150"
         >
+          {!isSharedView && result.application_readiness && (() => {
+            const readiness = result.application_readiness
+            const meta = READINESS_META[readiness.status]
+            return (
+              <section
+                aria-labelledby="application-readiness-heading"
+                data-readiness-status={readiness.status}
+                className={`rounded-2xl border p-4 sm:p-5 shadow-xs ${meta.wrap}`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <span className="mt-0.5 shrink-0">{meta.icon}</span>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                          Should I apply?
+                        </span>
+                        <Pill tone={meta.tone}>{meta.label}</Pill>
+                      </div>
+                      <h2 id="application-readiness-heading" className="text-base font-bold text-slate-900 dark:text-white">
+                        {meta.title}
+                      </h2>
+                      <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                        {readiness.guidance}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 text-xs font-semibold">
+                    {readiness.must_haves_total > 0 && (
+                      <span className="rounded-lg border border-slate-200/90 dark:border-zinc-700 bg-white/90 dark:bg-zinc-900/90 px-2.5 py-1 text-slate-800 dark:text-zinc-200 tabular-nums">
+                        Must-haves: {readiness.must_haves_matched}/{readiness.must_haves_total}
+                      </span>
+                    )}
+                    {readiness.preferred_total > 0 && (
+                      <span className="rounded-lg border border-slate-200/90 dark:border-zinc-700 bg-white/90 dark:bg-zinc-900/90 px-2.5 py-1 text-slate-700 dark:text-zinc-300 tabular-nums">
+                        Preferred: {readiness.preferred_matched}/{readiness.preferred_total}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {readiness.blockers.length > 0 && (
+                  <ul className="mt-3 grid gap-1.5 border-t border-rose-200/80 dark:border-rose-800/60 pt-3 text-xs sm:text-sm text-rose-900 dark:text-rose-200" aria-label="Detected blockers">
+                    {readiness.blockers.map((blocker, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-600 dark:bg-rose-400" />
+                        <span>{blocker}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {readiness.status === 'strategic_apply' && (readiness.preferred_gaps?.length ?? 0) > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-amber-200/80 dark:border-amber-800/60 pt-3 text-xs">
+                    <span className="font-semibold text-amber-900 dark:text-amber-200">Optional bonus gaps:</span>
+                    {readiness.preferred_gaps!.map((gap) => (
+                      <Pill key={gap} tone="amber">{gap}</Pill>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )
+          })()}
+
+          <div
+            className={`grid gap-6 ${
+              !isSharedView ? 'xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] xl:items-start' : ''
+            }`}
+          >
           {!isSharedView && (
             <div className="grid min-w-0 gap-6">
               <NextImprovements
@@ -936,10 +1120,94 @@ export default function ReportView({
                 </div>
               </div>
               <div className="grid gap-4">
-                <AtsScoreGuide score={result.ats_score} embedded />
+                <AtsScoreGuide
+                  score={liveAtsScore}
+                  potentialScore={potentialAtsScore}
+                  embedded
+                />
                 <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{result.summary}</p>
               </div>
             </div>
+
+            {vaultRemediations.length > 0 && (
+              <section
+                aria-labelledby="vault-remediations-heading"
+                className={`${REPORT_CARD_CLASS} overflow-hidden border-emerald-200/90 dark:border-emerald-900/60`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/30 px-5 py-4 sm:px-6">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+                      <Archive className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 id="vault-remediations-heading" className="text-base font-bold text-slate-900 dark:text-white">
+                        Found in Your Career Vault ({vaultRemediations.length})
+                      </h2>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        Missing job requirements already substantiated in your Vault notes. Add them in 1 click.
+                      </p>
+                    </div>
+                  </div>
+                  {potentialAtsScore != null && potentialAtsScore > liveAtsScore && (
+                    <span className="inline-flex items-center rounded-full border border-emerald-300 dark:border-emerald-700 bg-white/90 dark:bg-slate-900 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                      Up to +{potentialAtsScore - liveAtsScore} ATS pts
+                    </span>
+                  )}
+                </div>
+                <div className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  {vaultRemediations.map((item, idx) => {
+                    const key = `vault-rem-${idx}`
+                    const isApplied = appliedKeys.has(key)
+                    const isApplying = applyingVaultKey === key
+                    return (
+                      <div key={`${item.missing_skill}-${idx}`} className="p-4 sm:p-5 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Pill tone="emerald">Closes gap: {item.missing_skill}</Pill>
+                            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                              From {item.entry_title} · +{item.estimated_ats_gain} pts
+                            </span>
+                          </div>
+                          {!readOnly && user && (
+                            isApplied ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                Applied to Resume
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={applyingVaultKey !== null}
+                                onClick={() => void handleApplyVaultRemediation(item, idx)}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition cursor-pointer disabled:opacity-50"
+                              >
+                                {isApplying ? (
+                                  <>
+                                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                    Applying...
+                                  </>
+                                ) : (
+                                  <>
+                                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                                    Apply to Resume
+                                  </>
+                                )}
+                              </button>
+                            )
+                          )}
+                        </div>
+                        <p className="rounded-xl border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 px-3 py-2 text-sm font-medium text-slate-900 dark:text-slate-100">
+                          {item.bullet}
+                        </p>
+                        {item.reason && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{item.reason}</p>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            )}
 
             <div className="grid gap-6">
               {isSharedView ? (
@@ -960,6 +1228,7 @@ export default function ReportView({
                 </Section>
               )}
             </div>
+          </div>
           </div>
         </div>
         )}
@@ -984,11 +1253,16 @@ export default function ReportView({
                 <Section title={result.requirement_evidence ? 'Skills to review' : 'Missing skills'} subtitle={result.requirement_evidence ? 'Model-identified gaps to compare with the source evidence' : 'Gaps to close before applying'}>
                   <div className="flex flex-wrap gap-2">
                     {result.missing_skills.length ? (
-                      result.missing_skills.map((skill, index) => (
-                        <span key={skill} id={`report-missing-skill-${index}`} tabIndex={-1} className="journey-focus-target inline-block rounded-full">
-                          <Pill tone="rose">✕ {skill}</Pill>
-                        </span>
-                      ))
+                      result.missing_skills.map((skill, index) => {
+                        const inVault = vaultCoveredSkillKeys.has(skill.trim().toLowerCase())
+                        return (
+                          <span key={skill} id={`report-missing-skill-${index}`} tabIndex={-1} className="journey-focus-target inline-flex items-center gap-1 rounded-full">
+                            <Pill tone={inVault ? 'emerald' : 'rose'}>
+                              {inVault ? `✓ ${skill} (In Vault)` : `✕ ${skill}`}
+                            </Pill>
+                          </span>
+                        )
+                      })
                     ) : (
                       <p className="text-sm text-slate-500">No critical gaps — nice work.</p>
                     )}

@@ -144,6 +144,47 @@ export function useEditorHighlightTarget(
   }, [highlightTarget, activeSection])
 }
 
+export function useBulletReveal(
+  bullets: StructuredResumeBullet[],
+  textareaRefs: { current: Record<string, HTMLTextAreaElement | null> },
+) {
+  const [pendingReveal, setPendingReveal] = useState<{ id: string; nonce: number } | null>(null)
+  const [highlightState, setHighlightState] = useState<{ id: string; nonce: number } | null>(null)
+  const nonceRef = useRef(0)
+
+  const revealBullet = (bulletId: string) => {
+    nonceRef.current += 1
+    setPendingReveal({ id: bulletId, nonce: nonceRef.current })
+  }
+
+  useEffect(() => {
+    if (!pendingReveal) return
+    const textarea = textareaRefs.current[pendingReveal.id]
+    if (!textarea) return
+
+    const row = textarea.closest<HTMLElement>('[data-bullet-id]') ?? textarea
+    const reducedMotion =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        : false
+
+    row.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
+    textarea.focus?.({ preventScroll: true })
+    setHighlightState(pendingReveal)
+    setPendingReveal(null)
+  }, [pendingReveal, bullets, textareaRefs])
+
+  useEffect(() => {
+    if (!highlightState) return
+    const timer = window.setTimeout(() => {
+      setHighlightState((current) => (current?.nonce === highlightState.nonce ? null : current))
+    }, 1200)
+    return () => window.clearTimeout(timer)
+  }, [highlightState])
+
+  return { highlightedBulletId: highlightState?.id ?? null, revealBullet }
+}
+
 interface ResumeSectionEditorProps {
   activeTab: BuiltInEditorTab
   document: StructuredResume
@@ -2722,6 +2763,18 @@ function BulletEditor({
   >({})
   const [rewriteErrors, setRewriteErrors] = useState<Record<string, string>>({})
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
+  const { highlightedBulletId, revealBullet } = useBulletReveal(bullets, textareaRefs)
+
+  function handleAddBullet() {
+    const lastBullet = bullets[bullets.length - 1]
+    if (lastBullet && !lastBullet.text.trim()) {
+      revealBullet(lastBullet.id)
+      return
+    }
+    const newBulletId = id('bullet')
+    onChange([...bullets, { id: newBulletId, text: '' }])
+    revealBullet(newBulletId)
+  }
 
   async function handleSaveSingleBulletToVault(bulletId: string, bulletText: string) {
     if (!onSaveBulletToVault || !bulletText.trim() || savingVaultId === bulletId) return
@@ -2826,7 +2879,7 @@ function BulletEditor({
             </button>
           </div>
         </div>
-        <button type="button" className="journey-btn-quiet no-underline" onClick={() => onChange([...bullets, { id: id('bullet'), text: '' }])}>
+        <button type="button" className="journey-btn-quiet no-underline" onClick={handleAddBullet}>
           <Plus className="h-4 w-4" aria-hidden="true" /> Add bullet
         </button>
       </div>
@@ -2845,11 +2898,17 @@ function BulletEditor({
           (focusedBulletId === bullet.id || coach.tip?.tone === 'warn')
         const alreadyInVault =
           savedVaultIds.has(bullet.id) || (vaultRawContent ? isBulletInVault(bullet.text, vaultRawContent) : false)
+        const isHighlighted = highlightedBulletId === bullet.id
         return (
           <div
             key={bullet.id}
             data-bullet-id={bullet.id}
-            className="group grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] items-start transition-all duration-300 rounded-lg p-1"
+            data-highlighted={isHighlighted ? 'true' : undefined}
+            className={`group grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] items-start transition-all duration-300 rounded-lg p-1 ${
+              isHighlighted
+                ? 'ring-2 ring-brand-500/80 dark:ring-sky-400/80 bg-brand-50/60 dark:bg-sky-950/35 shadow-sm shadow-brand-500/15'
+                : ''
+            }`}
           >
             <div className="min-w-0">
               <div className="flex items-start gap-2.5 min-w-0">
@@ -2885,9 +2944,7 @@ function BulletEditor({
                         const next = [...bullets]
                         next.splice(index + 1, 0, { id: newBulletId, text: '' })
                         onChange(next)
-                        queueMicrotask(() => {
-                          textareaRefs.current[newBulletId]?.focus()
-                        })
+                        revealBullet(newBulletId)
                       }
                     }
                   }}
@@ -3038,7 +3095,7 @@ function BulletEditor({
                 <>
                   <IconButton label={`Move ${bulletLabel} ${index + 1} earlier`} disabled={index === 0} onClick={() => onChange(moveItem(bullets, index, -1))}><ArrowUp className="h-4 w-4" aria-hidden="true" /></IconButton>
                   <IconButton label={`Move ${bulletLabel} ${index + 1} later`} disabled={index === bullets.length - 1} onClick={() => onChange(moveItem(bullets, index, 1))}><ArrowDown className="h-4 w-4" aria-hidden="true" /></IconButton>
-                  <IconButton label={`Duplicate ${bulletLabel} ${index + 1}`} onClick={() => { const next = [...bullets]; next.splice(index + 1, 0, { ...bullet, id: id('bullet') }); onChange(next) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton>
+                  <IconButton label={`Duplicate ${bulletLabel} ${index + 1}`} onClick={() => { const dupId = id('bullet'); const next = [...bullets]; next.splice(index + 1, 0, { ...bullet, id: dupId }); onChange(next); revealBullet(dupId) }}><Copy className="h-4 w-4" aria-hidden="true" /></IconButton>
                 </>
               )}
               <RemoveButton label={`Remove ${bulletLabel} ${index + 1}`} onClick={() => onChange(bullets.filter((item) => item.id !== bullet.id))} compact={flexible} />
@@ -3046,6 +3103,18 @@ function BulletEditor({
           </div>
         )
       })}
+      {bullets.length >= 2 && (
+        <div className="pl-5 pt-0.5">
+          <button
+            type="button"
+            onClick={handleAddBullet}
+            className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-theme px-3 py-1.5 text-xs font-semibold text-brand-600 hover:border-brand-400 hover:bg-brand-50/60 dark:text-sky-400 dark:hover:border-sky-500/70 dark:hover:bg-sky-950/35 transition-colors cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Add another bullet</span>
+          </button>
+        </div>
+      )}
     </div>
   )
 }
