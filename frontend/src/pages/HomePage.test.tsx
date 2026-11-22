@@ -99,7 +99,8 @@ describe('HomePage', () => {
     renderPage()
 
     expect(await screen.findByText(/Welcome back, Jane · Career Vault Empty/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /One Career Vault\. Every step of your career\./ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'One Career Vault, powering every tool.' })).toBeInTheDocument()
+    expect(screen.getByText('Your saved work history and verified numbers flow directly into the tools below.')).toBeInTheDocument()
     expect(screen.getByText('Career Vault Empty · Feed Brain Once')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Drop PDF \/ DOCX here/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Feed Career Vault/ })).toBeInTheDocument()

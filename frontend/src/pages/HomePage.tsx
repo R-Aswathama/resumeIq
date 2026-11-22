@@ -789,7 +789,7 @@ export default function HomePage() {
             <div className="vault-stage-backdrop mx-auto w-full max-w-6xl">
               {/* STAGE 1: ONE CAREER VAULT BRAIN ON PEDESTAL + 3D ORBITING TOOLS */}
               <section className="pt-2 pb-12 sm:pt-4 lg:flex lg:min-h-[calc(100svh-5.75rem)] lg:flex-col lg:justify-center lg:py-6">
-                <div className="mx-auto max-w-2xl text-center">
+                <div className="mx-auto max-w-3xl text-center">
                   <div className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
                     <span
                       aria-hidden="true"
@@ -800,10 +800,10 @@ export default function HomePage() {
                     </span>
                   </div>
                   <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-                    One <span className="text-brand-600 dark:text-brand-400">Career Vault.</span> Every step of your career.
+                    One Career Vault, powering every tool.
                   </h1>
                   <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-zinc-400 sm:text-sm">
-                    Your real projects and numbers power your Resume Builder, Resume Analysis, Cover Letters, and Recruiter Outreach.
+                    Your saved work history and verified numbers flow directly into the tools below.
                   </p>
                 </div>
 
