@@ -1,5 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ArrowRight, FilePlus2, Loader2, Lock, Mail, Plus, RefreshCw, ScanSearch, Send, Upload } from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ArrowRight, BarChart3, FilePlus2, Loader2, Lock, Mail, Plus, RefreshCw, ScanSearch, Send, Upload } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { getCareerVault, getManualResumes, getOwnedReports, importVaultDocument, updateCareerVault } from '../api/client'
@@ -366,10 +366,21 @@ function StudioShowcaseFrame() {
 export default function HomePage() {
   const { user, status } = useAuth()
   const navigate = useNavigate()
-  const svgBaseId = useId()
-  const coreGradId = `${svgBaseId}-core-grad`
-  const brainGradId = `${svgBaseId}-brain-grad`
-  const warnGradId = `${svgBaseId}-warn-grad`
+  const svgBaseId = useId().replace(/:/g, '')
+  const brainVolLeftId = `${svgBaseId}-vol-l`
+  const brainVolRightId = `${svgBaseId}-vol-r`
+  const brainShadeId = `${svgBaseId}-shade`
+  const brainWarnId = `${svgBaseId}-warn`
+  const beamConeId = `${svgBaseId}-beam`
+  const beamWarnId = `${svgBaseId}-beam-warn`
+  const pedestalRimId = `${svgBaseId}-ped-rim`
+  const centerRGradId = `${svgBaseId}-center-r`
+  const centerRGapId = `${svgBaseId}-center-gap`
+  const arrowBrandId = `${svgBaseId}-arrow-brand`
+  const arrowOkId = `${svgBaseId}-arrow-ok`
+  const arrowWarnId = `${svgBaseId}-arrow-warn`
+  const softGlowId = `${svgBaseId}-glow`
+  const badgeDropId = `${svgBaseId}-badge-drop`
 
   const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
   const [reports, setReports] = useState<ReportSummary[]>([])
@@ -388,7 +399,11 @@ export default function HomePage() {
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
   const [navigatingPath, setNavigatingPath] = useState<string | null>(null)
+  const [wirePaths, setWirePaths] = useState<Partial<Record<VaultSpokeId, string>>>({})
   const vaultFileInputRef = useRef<HTMLInputElement>(null)
+  const heroSvgRef = useRef<SVGSVGElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const podRefs = useRef<Partial<Record<VaultSpokeId, HTMLAnchorElement | null>>>({})
 
   useEffect(() => {
     if (!navigatingPath) return
@@ -416,11 +431,11 @@ export default function HomePage() {
       items.push({
         id: 'editor',
         side: 'left',
-        title: 'Build Resume',
-        subtitle: 'Live editor & 1-page PDF',
-        feedPopulated: 'Receives real bullet metrics',
+        title: 'Resume Builder',
+        subtitle: 'Build ATS-ready 1-page PDFs with Vault metrics.',
+        feedPopulated: 'Streams bullet metrics',
         feedEmpty: 'Waiting for Vault metrics',
-        signalHeader: 'Vault Brain → Build Resume',
+        signalHeader: 'Vault Brain → Resume Builder',
         ctaLabel: 'Open Resume Builder',
         loadingText: 'Opening Resume Builder...',
         to: '/resume-editor/new',
@@ -429,43 +444,43 @@ export default function HomePage() {
         prefetch: prefetchResumeEditorNew,
       })
     }
-    items.push({
-      id: 'analyzer',
-      side: 'left',
-      title: 'Job Fit Report',
-      subtitle: 'ATS score, blockers & fixes',
-      feedPopulated: 'Receives hidden skill proof',
-      feedEmpty: 'Waiting for skill history',
-      signalHeader: 'Vault Brain → Job Fit Report',
-      ctaLabel: 'Run Job Fit Report',
-      loadingText: 'Opening Analyzer...',
-      to: '/analyze',
-      tone: 'emerald',
-      Icon: ScanSearch,
-    })
     if (coverLetterAvailable) {
       items.push({
         id: 'cover',
-        side: 'right',
+        side: 'left',
         title: 'Cover Letter',
-        subtitle: 'Grounded PDF & Word draft',
-        feedPopulated: 'Receives quantified stories',
+        subtitle: 'Tailored letters backed by real Vault stories.',
+        feedPopulated: 'Streams story proof',
         feedEmpty: 'Waiting for story proof',
         signalHeader: 'Vault Brain → Cover Letter',
-        ctaLabel: 'Open Cover Letter Studio',
+        ctaLabel: 'Write Cover Letter',
         loadingText: 'Opening Cover Letter...',
         to: '/cover-letter',
-        tone: 'brand',
+        tone: 'emerald',
         Icon: Mail,
         prefetch: prefetchCoverLetter,
       })
     }
     items.push({
+      id: 'analyzer',
+      side: 'right',
+      title: 'Resume Analysis',
+      subtitle: 'Check job fit, blockers, and 1-click Vault fixes.',
+      feedPopulated: 'Streams skill proof',
+      feedEmpty: 'Waiting for skill history',
+      signalHeader: 'Vault Brain → Resume Analysis',
+      ctaLabel: 'Analyze a job',
+      loadingText: 'Opening Analyzer...',
+      to: '/analyze',
+      tone: 'brand',
+      Icon: BarChart3,
+    })
+    items.push({
       id: 'outreach',
       side: 'right',
       title: 'Recruiter Outreach',
-      subtitle: '300-char LinkedIn & cold email',
-      feedPopulated: 'Receives strongest hook',
+      subtitle: '300-char LinkedIn notes & cold emails with proof.',
+      feedPopulated: 'Streams key wins',
       feedEmpty: 'Waiting for key wins',
       signalHeader: 'Vault Brain → Recruiter Outreach',
       ctaLabel: 'Draft Outreach Kit',
@@ -481,6 +496,51 @@ export default function HomePage() {
   const leftSpokes = useMemo(() => spokes.filter((s) => s.side === 'left'), [spokes])
   const rightSpokes = useMemo(() => spokes.filter((s) => s.side === 'right'), [spokes])
   const resolvedActiveSpoke = spokes.find((s) => s.id === activeSpokeId) ?? spokes[0]
+
+  const updateWireAnchors = useCallback(() => {
+    const svg = heroSvgRef.current
+    if (!svg || typeof svg.getScreenCTM !== 'function' || typeof svg.createSVGPoint !== 'function') return
+    const ctm = svg.getScreenCTM()
+    if (!ctm) return
+    const inv = ctm.inverse()
+    const svgRect = svg.getBoundingClientRect()
+    if (svgRect.width === 0 || svgRect.height === 0) return
+
+    const brainCenterX = 500
+    const brainCenterY = 174
+    const nextPaths: Partial<Record<VaultSpokeId, string>> = {}
+
+    for (const spoke of spokes) {
+      const pod = podRefs.current[spoke.id]
+      if (!pod) continue
+      const rect = pod.getBoundingClientRect()
+      if (rect.width === 0 || rect.height === 0) continue
+
+      const isLeft = spoke.side === 'left'
+      const clientX = isLeft ? rect.right + 4 : rect.left - 4
+      const clientY = rect.top + rect.height / 2
+
+      const pt = svg.createSVGPoint()
+      pt.x = clientX
+      pt.y = clientY
+      const target = pt.matrixTransform(inv)
+
+      const startX = isLeft ? brainCenterX - 96 : brainCenterX + 96
+      const isSingleSide = (isLeft ? leftSpokes.length : rightSpokes.length) === 1
+      const startY = isSingleSide
+        ? brainCenterY
+        : clientY < svgRect.top + svgRect.height * 0.4
+          ? brainCenterY - 18
+          : brainCenterY + 18
+
+      const midOffset = (target.x - startX) * 0.52
+      nextPaths[spoke.id] = `M ${startX.toFixed(1)} ${startY.toFixed(1)} C ${(startX + midOffset).toFixed(1)} ${startY.toFixed(1)}, ${(target.x - midOffset).toFixed(1)} ${target.y.toFixed(1)}, ${target.x.toFixed(1)} ${target.y.toFixed(1)}`
+    }
+
+    if (Object.keys(nextPaths).length > 0) {
+      setWirePaths(nextPaths)
+    }
+  }, [leftSpokes.length, rightSpokes.length, spokes])
 
   useEffect(() => {
     if (!user) {
@@ -644,6 +704,27 @@ export default function HomePage() {
     return `Picks your sharpest metric from ${sectionSummary} to craft punchy under-300-char LinkedIn notes and cold emails.`
   }, [resolvedActiveSpoke, vaultStats])
 
+  useEffect(() => {
+    if (!user || loading || workspaceError) return
+    const frame = window.requestAnimationFrame(() => updateWireAnchors())
+    const timer = window.setTimeout(() => updateWireAnchors(), 120)
+    const onResize = () => window.requestAnimationFrame(() => updateWireAnchors())
+    window.addEventListener('resize', onResize)
+
+    let observer: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && stageRef.current) {
+      observer = new ResizeObserver(() => updateWireAnchors())
+      observer.observe(stageRef.current)
+    }
+
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+      window.removeEventListener('resize', onResize)
+      observer?.disconnect()
+    }
+  }, [loading, updateWireAnchors, user, vaultContent, workspaceError])
+
   const formattedVaultDate = formatShortDate(vaultUpdatedAt)
 
   return (
@@ -761,285 +842,331 @@ export default function HomePage() {
 
           {!loading && !workspaceError && (
             <div className="vault-stage-backdrop mx-auto w-full max-w-6xl">
-              {/* STAGE 1: THE CAREER VAULT AI BRAIN & FLOATING FEATURE FIELD */}
-              <section className="pt-2 pb-12 sm:pt-4 sm:pb-14">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-brand-700 dark:text-brand-400">
-                      AI Career Brain · Real Evidence Only
-                    </p>
-                    <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                      {firstName ? `Welcome back, ${firstName}` : 'Welcome back'}
-                    </h1>
+              {/* STAGE 1: ONE CAREER VAULT BRAIN ON PEDESTAL + 3D ORBITING TOOLS */}
+              <section className="pt-2 pb-12 sm:pt-4 sm:pb-12">
+                <div className="mx-auto max-w-2xl text-center">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${vaultStats.hasContent ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                    />
+                    <span>
+                      {firstName ? `Welcome back, ${firstName}` : 'Welcome back'} · {vaultStats.hasContent ? 'Career Vault AI Active' : 'Career Vault Empty'}
+                    </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                    <Link
-                      to="/analyze"
-                      aria-busy={navigatingPath === 'header:/analyze'}
-                      onClick={(e) => handleNavigate(e, 'header:/analyze')}
-                      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-[transform,background-color] duration-150 hover:bg-brand-700 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950 sm:text-sm ${
-                        navigatingPath ? 'pointer-events-none opacity-80' : ''
-                      }`}
-                    >
-                      {navigatingPath === 'header:/analyze' ? (
-                        <>
-                          <span className="h-2 w-2 rounded-full bg-white animate-pulse" aria-hidden="true" />
-                          <span>Opening Analyzer...</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>Analyze a job</span>
-                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        </>
-                      )}
-                    </Link>
-                    {resumeEditorAvailable && (
-                      <Link
-                        to="/resume-editor/new"
-                        aria-busy={navigatingPath === 'header:/resume-editor/new'}
-                        onClick={(e) => handleNavigate(e, 'header:/resume-editor/new')}
-                        onMouseEnter={prefetchResumeEditorNew}
-                        onFocus={prefetchResumeEditorNew}
-                        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white/80 px-4 py-2 text-xs font-semibold text-slate-800 transition-[transform,background-color,border-color] duration-150 hover:border-slate-400 hover:bg-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:border-zinc-600 dark:hover:bg-zinc-900 dark:focus-visible:ring-offset-zinc-950 sm:text-sm ${
-                          navigatingPath ? 'pointer-events-none opacity-80' : ''
-                        }`}
-                      >
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{navigatingPath === 'header:/resume-editor/new' ? 'Opening Builder...' : 'New resume'}</span>
-                      </Link>
-                    )}
-                  </div>
+                  <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+                    One <span className="text-brand-600 dark:text-brand-400">Career Vault.</span> Every step of your career.
+                  </h1>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-zinc-400 sm:text-sm">
+                    Your real projects and numbers power your Resume Builder, Resume Analysis, Cover Letters, and Recruiter Outreach.
+                  </p>
                 </div>
 
-                {/* Spatial Neural Brain + Floating Feature Field */}
-                <div className="relative mt-6 flex flex-col items-center justify-center lg:mt-4 lg:block lg:min-h-[450px]">
-                  {/* Background Layer: Orbital Neural Field + Living Brain SVG + Synaptic Beams */}
+                {/* Spatial Pedestal + 3D Orbital Rings + Sculpted Center Brain */}
+                <div
+                  ref={stageRef}
+                  className="relative mt-6 flex flex-col items-center lg:mt-4 lg:block lg:h-[460px]"
+                >
+                  {/* Full-width SVG Stage Layer */}
                   <div className="pointer-events-none relative flex w-full items-center justify-center lg:absolute lg:inset-0">
                     <div
                       aria-hidden="true"
-                      className={`vault-brain-aura absolute h-64 w-64 rounded-full blur-3xl sm:h-80 sm:w-80 ${
+                      className={`vault-brain-aura absolute h-72 w-72 rounded-full opacity-75 blur-3xl sm:h-96 sm:w-96 ${
                         vaultStats.hasContent
                           ? 'bg-brand-500/20 dark:bg-brand-400/25'
-                          : 'bg-amber-500/15 dark:bg-amber-400/20'
+                          : 'bg-amber-500/20 dark:bg-amber-400/20'
                       }`}
                     />
 
                     <svg
-                      className="w-full max-w-4xl lg:h-[430px] lg:max-w-none"
-                      viewBox="0 0 960 410"
+                      ref={heroSvgRef}
+                      className="w-full max-w-md lg:h-full lg:w-full lg:max-w-none"
+                      viewBox="0 0 1000 460"
                       fill="none"
                       aria-hidden="true"
                     >
                       <defs>
-                        <radialGradient id={coreGradId} cx="50%" cy="45%" r="55%">
-                          <stop offset="0%" stopColor={vaultStats.hasContent ? '#38bdf8' : '#fbbf24'} stopOpacity="0.28" />
-                          <stop offset="65%" stopColor={vaultStats.hasContent ? '#0284c7' : '#d97706'} stopOpacity="0.1" />
-                          <stop offset="100%" stopColor="#0284c7" stopOpacity="0" />
+                        <radialGradient id={brainVolLeftId} cx="35%" cy="30%" r="72%">
+                          <stop offset="0%" stopColor="#e0f2fe" />
+                          <stop offset="28%" stopColor="#38bdf8" />
+                          <stop offset="68%" stopColor="#0284c7" />
+                          <stop offset="100%" stopColor="#075985" />
                         </radialGradient>
-                        <linearGradient id={brainGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-                          <stop offset="0%" stopColor="#38bdf8" />
-                          <stop offset="50%" stopColor="#0ea5e9" />
-                          <stop offset="100%" stopColor="#34d399" />
+                        <radialGradient id={brainVolRightId} cx="65%" cy="30%" r="72%">
+                          <stop offset="0%" stopColor="#d1fae5" />
+                          <stop offset="28%" stopColor="#34d399" />
+                          <stop offset="62%" stopColor="#0ea5e9" />
+                          <stop offset="100%" stopColor="#065f46" />
+                        </radialGradient>
+                        <radialGradient id={brainShadeId} cx="50%" cy="55%" r="60%">
+                          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.35" />
+                          <stop offset="70%" stopColor="#0c4a6e" stopOpacity="0.18" />
+                          <stop offset="100%" stopColor="#082f49" stopOpacity="0.4" />
+                        </radialGradient>
+                        <radialGradient id={brainWarnId} cx="50%" cy="28%" r="68%">
+                          <stop offset="0%" stopColor="#fef3c7" />
+                          <stop offset="45%" stopColor="#f59e0b" />
+                          <stop offset="100%" stopColor="#92400e" />
+                        </radialGradient>
+
+                        <linearGradient id={beamConeId} x1="0" y1="1" x2="0" y2="0">
+                          <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.34" />
+                          <stop offset="55%" stopColor="#0ea5e9" stopOpacity="0.12" />
+                          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
                         </linearGradient>
-                        <linearGradient id={warnGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-                          <stop offset="0%" stopColor="#fbbf24" />
-                          <stop offset="100%" stopColor="#d97706" />
+                        <linearGradient id={beamWarnId} x1="0" y1="1" x2="0" y2="0">
+                          <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.28" />
+                          <stop offset="60%" stopColor="#f59e0b" stopOpacity="0.1" />
+                          <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
                         </linearGradient>
+
+                        <linearGradient id={pedestalRimId} x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stopColor="#0284c7" stopOpacity="0.3" />
+                          <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.95" />
+                          <stop offset="100%" stopColor="#10b981" stopOpacity="0.4" />
+                        </linearGradient>
+
+                        <linearGradient id={centerRGradId} x1="10" y1="8" x2="38" y2="40" gradientUnits="userSpaceOnUse">
+                          <stop offset="0" stopColor="#0ea5e9" />
+                          <stop offset="1" stopColor="#0284c7" />
+                        </linearGradient>
+                        <mask id={centerRGapId} maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">
+                          <rect width="48" height="48" fill="white" />
+                          <polyline
+                            points="5,34 15,26 21,29 29,19 34,22 43,9"
+                            fill="none"
+                            stroke="black"
+                            strokeWidth="6"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </mask>
+
+                        <marker id={arrowBrandId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                          <path d="M 1 1.5 L 9 5 L 1 8.5 z" className="fill-brand-600 dark:fill-brand-400" />
+                        </marker>
+                        <marker id={arrowOkId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                          <path d="M 1 1.5 L 9 5 L 1 8.5 z" className="fill-emerald-600 dark:fill-emerald-400" />
+                        </marker>
+                        <marker id={arrowWarnId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                          <path d="M 1 1.5 L 9 5 L 1 8.5 z" className="fill-amber-600 dark:fill-amber-400" />
+                        </marker>
+
+                        <filter id={softGlowId} x="-35%" y="-35%" width="170%" height="170%">
+                          <feGaussianBlur stdDeviation="8" result="blur" />
+                          <feMerge>
+                            <feMergeNode in="blur" />
+                            <feMergeNode in="SourceGraphic" />
+                          </feMerge>
+                        </filter>
+                        <filter id={badgeDropId} x="-30%" y="-30%" width="160%" height="160%">
+                          <feDropShadow dx="0" dy="6" stdDeviation="6" floodColor="#0369a1" floodOpacity="0.35" />
+                        </filter>
                       </defs>
 
-                      {/* Orbital Rings */}
-                      <circle
-                        cx="480"
-                        cy="198"
-                        r="220"
-                        className="vault-orbit-ring stroke-slate-900/10 dark:stroke-white/10"
-                        strokeWidth="1"
-                        strokeDasharray="3 8"
-                      />
-                      <circle
-                        cx="480"
-                        cy="198"
-                        r="168"
-                        className="vault-orbit-ring-reverse stroke-slate-900/15 dark:stroke-white/15"
-                        strokeWidth="1"
-                        strokeDasharray="14 10"
-                      />
-                      <circle cx="480" cy="198" r="118" fill={`url(#${coreGradId})`} />
+                      {/* 3D Tilted Orbital Light Rings Behind the Brain */}
+                      <g transform="translate(500, 178)">
+                        <g transform="rotate(-9)">
+                          <ellipse cx="0" cy="0" rx="288" ry="66" stroke="var(--orbit-stroke)" strokeWidth="1.5" />
+                          <ellipse cx="0" cy="0" rx="288" ry="66" className="vault-orbit-flow stroke-brand-500 dark:stroke-brand-400" strokeWidth="2.3" strokeLinecap="round" />
+                          <circle cx="-254" cy="-30" r="4" className="fill-brand-500 dark:fill-brand-400" />
+                          <circle cx="268" cy="23" r="3.5" className="fill-emerald-500 dark:fill-emerald-400" />
+                        </g>
+                        <g transform="rotate(10)">
+                          <ellipse cx="0" cy="0" rx="236" ry="52" stroke="var(--orbit-stroke)" strokeWidth="1.2" />
+                          <ellipse cx="0" cy="0" rx="236" ry="52" className="vault-orbit-flow-2 stroke-emerald-500 dark:stroke-emerald-400" strokeWidth="2.1" strokeLinecap="round" />
+                          <circle cx="198" cy="-28" r="3.5" className="fill-brand-500 dark:fill-brand-400" />
+                          <circle cx="-185" cy="30" r="3" className="fill-emerald-500 dark:fill-emerald-400" />
+                        </g>
+                      </g>
 
-                      {/* Outward Synaptic Power Pathways to Floating Feature Pods */}
+                      {/* Synaptic Power Arrows to Exact Vertical Center of Each Floating Pod */}
                       <g className="hidden lg:inline">
-                        {leftSpokes.map((spoke, index) => {
-                          const isSingle = leftSpokes.length === 1
-                          const d = isSingle
-                            ? 'M 405 190 L 236 190'
-                            : index === 0
-                              ? 'M 412 162 C 350 142, 310 88, 228 88'
-                              : 'M 412 222 C 345 245, 310 296, 228 296'
-                          const dotX = isSingle ? 236 : 228
-                          const dotY = isSingle ? 190 : index === 0 ? 88 : 296
+                        {spokes.map((spoke) => {
+                          const isLeft = spoke.side === 'left'
+                          const isSingleSide = (isLeft ? leftSpokes.length : rightSpokes.length) === 1
+                          const sideIndex = isLeft
+                            ? leftSpokes.findIndex((s) => s.id === spoke.id)
+                            : rightSpokes.findIndex((s) => s.id === spoke.id)
+                          const defaultD = isLeft
+                            ? isSingleSide
+                              ? 'M 404 174 L 250 174'
+                              : sideIndex === 0
+                                ? 'M 404 156 C 325 156, 325 74, 250 74'
+                                : 'M 404 192 C 325 192, 325 322, 250 322'
+                            : isSingleSide
+                              ? 'M 596 174 L 750 174'
+                              : sideIndex === 0
+                                ? 'M 596 156 C 675 156, 675 74, 750 74'
+                                : 'M 596 192 C 675 192, 675 322, 750 322'
+                          const d = wirePaths[spoke.id] ?? defaultD
                           const isActive = resolvedActiveSpoke?.id === spoke.id
+                          const markerRef = !vaultStats.hasContent
+                            ? arrowWarnId
+                            : spoke.tone === 'emerald'
+                              ? arrowOkId
+                              : arrowBrandId
                           return (
                             <g key={spoke.id}>
-                              <path d={d} className="vault-synapse-track" />
+                              <path
+                                d={d}
+                                className="vault-wire-base"
+                                data-empty={String(!vaultStats.hasContent)}
+                                markerEnd={`url(#${markerRef})`}
+                              />
                               <path
                                 d={d}
                                 className="vault-synapse-stream"
+                                data-tone={spoke.tone}
                                 data-active={String(isActive)}
                                 data-empty={String(!vaultStats.hasContent)}
-                              />
-                              <path
-                                d={d}
-                                className="vault-synapse-spark"
-                                data-active={String(isActive)}
-                                data-empty={String(!vaultStats.hasContent)}
-                              />
-                              <circle
-                                cx={dotX}
-                                cy={dotY}
-                                r="4.5"
-                                className={
-                                  spoke.tone === 'emerald'
-                                    ? 'fill-emerald-600 dark:fill-emerald-400'
-                                    : 'fill-brand-600 dark:fill-brand-400'
-                                }
-                              />
-                            </g>
-                          )
-                        })}
-                        {rightSpokes.map((spoke, index) => {
-                          const isSingle = rightSpokes.length === 1
-                          const d = isSingle
-                            ? 'M 555 190 L 724 190'
-                            : index === 0
-                              ? 'M 548 162 C 610 142, 650 88, 732 88'
-                              : 'M 548 222 C 615 245, 650 296, 732 296'
-                          const dotX = isSingle ? 724 : 732
-                          const dotY = isSingle ? 190 : index === 0 ? 88 : 296
-                          const isActive = resolvedActiveSpoke?.id === spoke.id
-                          return (
-                            <g key={spoke.id}>
-                              <path d={d} className="vault-synapse-track" />
-                              <path
-                                d={d}
-                                className="vault-synapse-stream"
-                                data-active={String(isActive)}
-                                data-empty={String(!vaultStats.hasContent)}
-                              />
-                              <path
-                                d={d}
-                                className="vault-synapse-spark"
-                                data-active={String(isActive)}
-                                data-empty={String(!vaultStats.hasContent)}
-                              />
-                              <circle
-                                cx={dotX}
-                                cy={dotY}
-                                r="4.5"
-                                className={
-                                  spoke.tone === 'emerald'
-                                    ? 'fill-emerald-600 dark:fill-emerald-400'
-                                    : 'fill-brand-600 dark:fill-brand-400'
-                                }
                               />
                             </g>
                           )
                         })}
                       </g>
 
-                      {/* Dual-Hemisphere Career Vault AI Brain Cortex */}
-                      <g transform="translate(480, 172)">
-                        <path
-                          d="M -5 -62 C -24 -64, -44 -54, -52 -37 C -66 -33, -76 -18, -74 -1 C -82 12, -78 32, -62 41 C -58 57, -40 66, -22 61 C -13 65, -5 60, -5 48 Z"
-                          className={
-                            vaultStats.hasContent
-                              ? 'fill-brand-500/10 dark:fill-brand-400/15'
-                              : 'fill-amber-500/10 dark:fill-amber-400/10'
-                          }
-                          stroke={`url(#${vaultStats.hasContent ? brainGradId : warnGradId})`}
-                          strokeWidth="2"
-                          strokeLinejoin="round"
-                        />
-                        <path
-                          d="M 5 -62 C 24 -64, 44 -54, 52 -37 C 66 -33, 76 -18, 74 -1 C 82 12, 78 32, 62 41 C 58 57, 40 66, 22 61 C 13 65, 5 60, 5 48 Z"
-                          className={
-                            vaultStats.hasContent
-                              ? 'fill-brand-500/10 dark:fill-brand-400/15'
-                              : 'fill-amber-500/10 dark:fill-amber-400/10'
-                          }
-                          stroke={`url(#${vaultStats.hasContent ? brainGradId : warnGradId})`}
-                          strokeWidth="2"
-                          strokeLinejoin="round"
-                        />
+                      {/* 3D Circular Career Vault Pedestal + Hologram Beam */}
+                      <g transform="translate(500, 304)">
+                        <ellipse cx="0" cy="24" rx="176" ry="30" className="stroke-slate-900/10 dark:stroke-white/10" strokeWidth="1" fill="none" />
+                        <ellipse cx="0" cy="20" rx="135" ry="22" className={vaultStats.hasContent ? 'fill-brand-500/20' : 'fill-amber-500/20'} opacity="0.55" />
 
-                        {/* Left Cortex Sulci Circuits */}
-                        <path d="M -18 -44 C -36 -40, -48 -24, -44 -8" stroke={`url(#${vaultStats.hasContent ? brainGradId : warnGradId})`} strokeWidth="1.4" strokeLinecap="round" opacity="0.8" />
-                        <path d="M -54 -14 C -38 -14, -30 -2, -20 -4" stroke={`url(#${vaultStats.hasContent ? brainGradId : warnGradId})`} strokeWidth="1.4" strokeLinecap="round" opacity="0.8" />
-                        <path d="M -60 22 C -42 20, -34 32, -20 34" stroke={`url(#${vaultStats.hasContent ? brainGradId : warnGradId})`} strokeWidth="1.4" strokeLinecap="round" opacity="0.8" />
-                        <path d="M -38 4 C -42 20, -52 28, -46 44" stroke={`url(#${vaultStats.hasContent ? brainGradId : warnGradId})`} strokeWidth="1.3" strokeLinecap="round" opacity="0.6" />
+                        <path d="M -120 12 A 120 20 0 0 0 120 12 L 120 22 A 120 20 0 0 1 -120 22 Z" fill="var(--pedestal-side)" className="stroke-slate-900/15 dark:stroke-white/15" strokeWidth="1" />
+                        <ellipse cx="0" cy="12" rx="120" ry="20" fill="var(--pedestal-top)" stroke="var(--pedestal-stroke)" strokeWidth="1.2" />
 
-                        {/* Right Cortex Sulci Circuits */}
-                        <path d="M 18 -44 C 36 -40, 48 -24, 44 -8" stroke={`url(#${vaultStats.hasContent ? brainGradId : warnGradId})`} strokeWidth="1.4" strokeLinecap="round" opacity="0.8" />
-                        <path d="M 54 -14 C 38 -14, 30 -2, 20 -4" stroke={`url(#${vaultStats.hasContent ? brainGradId : warnGradId})`} strokeWidth="1.4" strokeLinecap="round" opacity="0.8" />
-                        <path d="M 60 22 C 42 20, 34 32, 20 34" stroke={`url(#${vaultStats.hasContent ? brainGradId : warnGradId})`} strokeWidth="1.4" strokeLinecap="round" opacity="0.8" />
-                        <path d="M 38 4 C 42 20, 52 28, 46 44" stroke={`url(#${vaultStats.hasContent ? brainGradId : warnGradId})`} strokeWidth="1.3" strokeLinecap="round" opacity="0.6" />
+                        <path d="M -88 -2 A 88 15 0 0 0 88 -2 L 88 6 A 88 15 0 0 1 -88 6 Z" fill="var(--pedestal-side)" />
+                        <ellipse cx="0" cy="-2" rx="88" ry="15" fill="var(--pedestal-top)" stroke={`url(#${pedestalRimId})`} strokeWidth="2" />
 
-                        {/* Synaptic Nodes */}
-                        <circle cx="-44" cy="-16" r="3" className={`vault-cortex-dot ${vaultStats.hasContent ? 'fill-brand-500 dark:fill-brand-400' : 'fill-amber-500'}`} />
-                        <circle cx="-22" cy="-36" r="2.5" className={`vault-cortex-dot ${vaultStats.hasContent ? 'fill-emerald-500 dark:fill-emerald-400' : 'fill-amber-400'}`} style={{ animationDelay: '0.4s' }} />
-                        <circle cx="-54" cy="18" r="3" className={`vault-cortex-dot ${vaultStats.hasContent ? 'fill-brand-500 dark:fill-brand-400' : 'fill-amber-500'}`} style={{ animationDelay: '0.9s' }} />
-                        <circle cx="-26" cy="36" r="2.5" className={`vault-cortex-dot ${vaultStats.hasContent ? 'fill-emerald-500 dark:fill-emerald-400' : 'fill-amber-400'}`} style={{ animationDelay: '1.4s' }} />
-                        <circle cx="44" cy="-16" r="3" className={`vault-cortex-dot ${vaultStats.hasContent ? 'fill-emerald-500 dark:fill-emerald-400' : 'fill-amber-500'}`} style={{ animationDelay: '0.2s' }} />
-                        <circle cx="22" cy="-36" r="2.5" className={`vault-cortex-dot ${vaultStats.hasContent ? 'fill-brand-500 dark:fill-brand-400' : 'fill-amber-400'}`} style={{ animationDelay: '0.7s' }} />
-                        <circle cx="54" cy="18" r="3" className={`vault-cortex-dot ${vaultStats.hasContent ? 'fill-brand-500 dark:fill-brand-400' : 'fill-amber-500'}`} style={{ animationDelay: '1.2s' }} />
-                        <circle cx="26" cy="36" r="2.5" className={`vault-cortex-dot ${vaultStats.hasContent ? 'fill-emerald-500 dark:fill-emerald-400' : 'fill-amber-400'}`} style={{ animationDelay: '1.7s' }} />
-
-                        {/* Central KeyVault Core Emblem Inside Brain */}
-                        <circle
+                        <ellipse
                           cx="0"
-                          cy="-2"
-                          r="18"
-                          className="fill-white dark:fill-zinc-950"
-                          stroke={`url(#${vaultStats.hasContent ? brainGradId : warnGradId})`}
-                          strokeWidth="1.8"
+                          cy="-3"
+                          rx="54"
+                          ry="9"
+                          className={vaultStats.hasContent ? 'fill-brand-500/20 stroke-brand-400' : 'fill-amber-500/20 stroke-amber-400'}
+                          strokeWidth="1.5"
                         />
-                        <path
-                          d="M -5 -4 v -2.5 a 5 5 0 0 1 10 0 v 2.5 M -7 -4 h 14 v 10 h -14 z"
-                          className={vaultStats.hasContent ? 'stroke-brand-600 dark:stroke-brand-400' : 'stroke-amber-600 dark:stroke-amber-400'}
-                          strokeWidth="1.6"
-                          strokeLinejoin="round"
-                          fill="none"
+                        <polygon
+                          points="-54,-3 54,-3 92,-135 -92,-135"
+                          fill={`url(#${vaultStats.hasContent ? beamConeId : beamWarnId})`}
                         />
-                        <circle
-                          cx="0"
-                          cy="1"
-                          r="1.6"
-                          className={vaultStats.hasContent ? 'fill-emerald-500 dark:fill-emerald-400' : 'fill-amber-500'}
-                        />
+                      </g>
+
+                      {/* Sculpted Center AI Brain (Inner group floats cleanly inside translated wrapper!) */}
+                      <g transform="translate(500, 174)">
+                        <g className="vault-brain-float">
+                          <ellipse
+                            cx="0"
+                            cy="0"
+                            rx="105"
+                            ry="82"
+                            className={vaultStats.hasContent ? 'fill-brand-500/20 dark:fill-brand-400/25' : 'fill-amber-500/20'}
+                            filter={`url(#${softGlowId})`}
+                            opacity="0.82"
+                          />
+
+                          <path d="M -32 54 C -24 72, -8 76, 0 66 C 8 76, 24 72, 32 54 Z" fill="#0369a1" opacity="0.65" />
+                          <path d="M -10 64 L -7 84 C -4 88, 4 88, 7 84 L 10 64 Z" fill={`url(#${vaultStats.hasContent ? beamConeId : beamWarnId})`} />
+
+                          <path
+                            d="M -4 -78 C -26 -82, -52 -69, -63 -48 C -83 -42, -96 -23, -92 0 C -102 18, -94 44, -74 54 C -68 72, -45 81, -24 73 C -11 76, -4 69, -4 54 Z"
+                            fill={`url(#${vaultStats.hasContent ? brainVolLeftId : brainWarnId})`}
+                            stroke="#e0f2fe"
+                            strokeOpacity="0.82"
+                            strokeWidth="1.8"
+                          />
+                          <path
+                            d="M 4 -78 C 26 -82, 52 -69, 63 -48 C 83 -42, 96 -23, 92 0 C 102 18, 94 44, 74 54 C 68 72, 45 81, 24 73 C 11 76, 4 69, 4 54 Z"
+                            fill={`url(#${vaultStats.hasContent ? brainVolRightId : brainWarnId})`}
+                            stroke="#d1fae5"
+                            strokeOpacity="0.78"
+                            strokeWidth="1.8"
+                          />
+
+                          <path
+                            d="M -4 -78 C -26 -82, -52 -69, -63 -48 C -83 -42, -96 -23, -92 0 C -102 18, -94 44, -74 54 C -68 72, -45 81, -24 73 C -11 76, -4 69, -4 54 Z"
+                            fill={`url(#${brainShadeId})`}
+                          />
+                          <path
+                            d="M 4 -78 C 26 -82, 52 -69, 63 -48 C 83 -42, 96 -23, 92 0 C 102 18, 94 44, 74 54 C 68 72, 45 81, 24 73 C 11 76, 4 69, 4 54 Z"
+                            fill={`url(#${brainShadeId})`}
+                          />
+
+                          {/* Recessed Cortical Folds */}
+                          <g stroke="#082f49" strokeOpacity="0.28" strokeWidth="4.2" strokeLinecap="round">
+                            <path d="M -24 -60 C -46 -52, -59 -34, -54 -14" />
+                            <path d="M -72 -22 C -50 -25, -40 -8, -24 -12" />
+                            <path d="M -78 14 C -58 10, -45 26, -26 24" />
+                            <path d="M -56 48 C -42 52, -30 44, -18 54" />
+                            <path d="M 24 -60 C 46 -52, 59 -34, 54 -14" />
+                            <path d="M 72 -22 C 50 -25, 40 -8, 24 -12" />
+                            <path d="M 78 14 C 58 10, 45 26, 26 24" />
+                            <path d="M 56 48 C 42 52, 30 44, 18 54" />
+                          </g>
+
+                          {/* Glowing Cortical Neural Fibers */}
+                          <g stroke="#ffffff" strokeOpacity="0.72" strokeWidth="1.8" strokeLinecap="round">
+                            <path d="M -24 -61 C -46 -53, -59 -35, -54 -15" />
+                            <path d="M -72 -23 C -50 -26, -40 -9, -24 -13" />
+                            <path d="M -78 13 C -58 9, -45 25, -26 23" />
+                            <path d="M -56 47 C -42 51, -30 43, -18 53" />
+                            <path d="M -42 -42 C -62 -32, -72 -6, -64 26" strokeOpacity="0.45" />
+
+                            <path d="M 24 -61 C 46 -53, 59 -35, 54 -15" />
+                            <path d="M 72 -23 C 50 -26, 40 -9, 24 -13" />
+                            <path d="M 78 13 C 58 9, 45 25, 26 23" />
+                            <path d="M 56 47 C 42 51, 30 43, 18 53" />
+                            <path d="M 42 -42 C 62 -32, 72 -6, 64 26" strokeOpacity="0.45" />
+                          </g>
+
+                          {/* Luminous Synapse Nodes */}
+                          <circle cx="-54" cy="-15" r="3.6" fill="#ffffff" className="vault-cortex-dot" />
+                          <circle cx="-26" cy="-58" r="3" fill="#bae6fd" className="vault-cortex-dot" style={{ animationDelay: '0.4s' }} />
+                          <circle cx="-72" cy="14" r="3.6" fill="#a7f3d0" className="vault-cortex-dot" style={{ animationDelay: '0.8s' }} />
+                          <circle cx="-30" cy="46" r="3.2" fill="#ffffff" className="vault-cortex-dot" style={{ animationDelay: '1.3s' }} />
+                          <circle cx="54" cy="-15" r="3.6" fill="#ffffff" className="vault-cortex-dot" style={{ animationDelay: '0.2s' }} />
+                          <circle cx="26" cy="-58" r="3" fill="#a7f3d0" className="vault-cortex-dot" style={{ animationDelay: '0.6s' }} />
+                          <circle cx="72" cy="14" r="3.6" fill="#bae6fd" className="vault-cortex-dot" style={{ animationDelay: '1.1s' }} />
+                          <circle cx="30" cy="46" r="3.2" fill="#ffffff" className="vault-cortex-dot" style={{ animationDelay: '1.6s' }} />
+
+                          {/* Center TryResumeIQ BrandMark Tile Stamped on Brain */}
+                          <g filter={`url(#${badgeDropId})`}>
+                            <rect x="-25" y="-25" width="50" height="50" rx="14" className="fill-white dark:fill-zinc-950" />
+                            <g transform="translate(-18.5, -18.5) scale(0.77)">
+                              <path
+                                d="M10 8H26C32.6 8 37 12.4 37 18C37 22.4 34.4 25.6 30.6 26.8L38 40H29L22.4 27.6H18V40H10ZM18 15V21H25.5C27.4 21 28.8 19.7 28.8 18C28.8 16.3 27.4 15 25.5 15Z"
+                                fillRule="evenodd"
+                                fill={`url(#${centerRGradId})`}
+                                mask={`url(#${centerRGapId})`}
+                              />
+                              <polyline points="5,34 15,26 21,29 29,19 34,22 43,9" stroke="#0284c7" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                              <circle cx="5" cy="34" r="2.4" fill="#fff" stroke="#0ea5e9" strokeWidth="1.6" />
+                              <circle cx="15" cy="26" r="2.4" fill="#fff" stroke="#0ea5e9" strokeWidth="1.6" />
+                              <circle cx="29" cy="19" r="2.4" fill="#fff" stroke="#0ea5e9" strokeWidth="1.6" />
+                              <circle cx="43" cy="9" r="3.4" fill="#fff" stroke="#0284c7" strokeWidth="1.8" />
+                            </g>
+                          </g>
+                        </g>
                       </g>
                     </svg>
                   </div>
 
-                  {/* Central Career Vault Brain HUD Dock */}
-                  <div className="relative z-20 -mt-8 w-full max-w-xs px-2 text-center lg:absolute lg:bottom-4 lg:left-1/2 lg:mt-0 lg:-translate-x-1/2">
-                    <div className="vault-floating-pod rounded-2xl border border-slate-200/90 bg-white/85 px-4 py-3.5 text-center backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/85">
+                  {/* Pedestal Control Dock: Labeled Career Vault */}
+                  <div className="relative z-20 -mt-4 w-full max-w-xs px-2 text-center lg:absolute lg:bottom-2 lg:left-1/2 lg:mt-0 lg:-translate-x-1/2">
+                    <div className="vault-floating-pod rounded-2xl border border-slate-200/90 bg-white/90 px-4 py-3 text-center backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/85">
                       {vaultStats.hasContent ? (
-                        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
                           <span>
-                            AI Brain Active · {vaultStats.wordCount.toLocaleString()} {vaultStats.wordCount === 1 ? 'word' : 'words'}
+                            Career Vault · {vaultStats.wordCount.toLocaleString()} {vaultStats.wordCount === 1 ? 'word' : 'words'}
                             {vaultStats.sectionCount > 0 ? ` · ${vaultStats.sectionCount} ${vaultStats.sectionCount === 1 ? 'section' : 'sections'}` : ''}
                           </span>
                         </div>
                       ) : (
-                        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                        <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                           <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                          <span>Brain Idle · 0 Memories Loaded</span>
+                          <span>Career Vault Empty · Feed Brain Once</span>
                         </div>
                       )}
-
-                      <h2 className="mt-0.5 text-base font-bold tracking-tight text-slate-900 dark:text-white">
-                        Career Vault
-                      </h2>
 
                       {vaultStats.hasContent ? (
                         <>
@@ -1049,7 +1176,7 @@ export default function HomePage() {
                             </p>
                           )}
                           {vaultImportNotice && (
-                            <p role="status" className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                            <p role="status" className="mt-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                               {vaultImportNotice}
                             </p>
                           )}
@@ -1073,7 +1200,7 @@ export default function HomePage() {
                           </div>
                         </>
                       ) : (
-                        <div className="mt-2 space-y-2">
+                        <div className="mt-2.5 flex flex-col gap-1.5">
                           <input
                             ref={vaultFileInputRef}
                             type="file"
@@ -1100,7 +1227,7 @@ export default function HomePage() {
                               const dropped = e.dataTransfer.files?.[0] ?? null
                               void handleVaultFileImport(dropped)
                             }}
-                            className={`flex w-full items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-wait disabled:opacity-70 ${
+                            className={`flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-wait disabled:opacity-70 ${
                               vaultDragOver
                                 ? 'border-brand-500 bg-brand-500/10 text-slate-900 dark:text-white'
                                 : 'border-amber-500/80 bg-amber-500/10 text-amber-900 hover:bg-amber-500/15 dark:text-amber-200'
@@ -1114,7 +1241,7 @@ export default function HomePage() {
                             ) : (
                               <>
                                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Drop PDF or DOCX here</span>
+                                <span>Drop PDF / DOCX here</span>
                               </>
                             )}
                           </button>
@@ -1128,7 +1255,7 @@ export default function HomePage() {
                             onClick={() => openVaultModal(null)}
                             className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-[transform,background-color] duration-150 hover:bg-brand-700 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                           >
-                            <span>Populate Career Vault</span>
+                            <span>Feed Career Vault</span>
                             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         </div>
@@ -1136,8 +1263,8 @@ export default function HomePage() {
                     </div>
                   </div>
 
-                  {/* 4 Floating Feature Pods Orbiting Over the Brain Neural Field */}
-                  <div className="pointer-events-none relative z-20 mt-6 grid w-full grid-cols-1 gap-3.5 sm:grid-cols-2 lg:mt-0 lg:block lg:h-[420px]">
+                  {/* 4 Level Floating Feature Pods */}
+                  <div className="pointer-events-none relative z-20 mt-6 grid w-full grid-cols-1 gap-3.5 sm:grid-cols-2 lg:mt-0 lg:block lg:h-full">
                     {spokes.map((spoke) => {
                       const SpokeIcon = spoke.Icon
                       const isActive = resolvedActiveSpoke?.id === spoke.id
@@ -1150,19 +1277,20 @@ export default function HomePage() {
 
                       const positionClasses = spoke.side === 'left'
                         ? isSingleSide
-                          ? 'lg:top-1/2 lg:-translate-y-1/2 lg:left-3'
+                          ? 'lg:top-1/2 lg:-translate-y-1/2 lg:left-2'
                           : sideIndex === 0
-                            ? 'lg:top-5 lg:left-4 vault-pod-float-1'
-                            : 'lg:bottom-8 lg:left-2 vault-pod-float-2'
+                            ? 'lg:top-8 lg:left-2'
+                            : 'lg:bottom-24 lg:left-2'
                         : isSingleSide
-                          ? 'lg:top-1/2 lg:-translate-y-1/2 lg:right-3'
+                          ? 'lg:top-1/2 lg:-translate-y-1/2 lg:right-2'
                           : sideIndex === 0
-                            ? 'lg:top-5 lg:right-4 vault-pod-float-3'
-                            : 'lg:bottom-8 lg:right-2 vault-pod-float-4'
+                            ? 'lg:top-8 lg:right-2'
+                            : 'lg:bottom-24 lg:right-2'
 
                       return (
                         <Link
                           key={spoke.id}
+                          ref={(el) => { podRefs.current[spoke.id] = el }}
                           to={spoke.to}
                           data-active={String(isActive)}
                           data-tone={spoke.tone}
@@ -1176,18 +1304,18 @@ export default function HomePage() {
                             spoke.prefetch?.()
                           }}
                           onClick={(e) => handleNavigate(e, spokeNavKey)}
-                          className={`vault-floating-pod group pointer-events-auto block w-full rounded-2xl border p-4 text-left backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:absolute lg:w-[270px] ${positionClasses} ${
+                          className={`vault-floating-pod group pointer-events-auto block w-full rounded-2xl border p-4 text-left backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:absolute lg:w-[272px] ${positionClasses} ${
                             isActive
                               ? spoke.tone === 'emerald'
-                                ? 'border-emerald-500/80 bg-white/95 dark:border-emerald-400/75 dark:bg-zinc-900/95'
-                                : 'border-brand-500/80 bg-white/95 dark:border-brand-400/75 dark:bg-zinc-900/95'
-                              : 'border-slate-200/90 bg-white/80 hover:bg-white/95 dark:border-zinc-800/90 dark:bg-zinc-900/75 dark:hover:bg-zinc-900/90'
+                                ? 'border-emerald-500/80 bg-white dark:border-emerald-400/75 dark:bg-zinc-900/95'
+                                : 'border-brand-500/80 bg-white dark:border-brand-400/75 dark:bg-zinc-900/95'
+                              : 'border-slate-200/90 bg-white/90 hover:bg-white dark:border-zinc-800/90 dark:bg-zinc-900/80 dark:hover:bg-zinc-900/95'
                           } ${navigatingPath ? 'pointer-events-none opacity-80' : ''}`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2.5">
+                          <div className="flex items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-3">
                               <span
-                                className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl ${
+                                className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
                                   spoke.tone === 'emerald'
                                     ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                                     : 'bg-brand-500/15 text-brand-700 dark:text-brand-400'
@@ -1199,7 +1327,7 @@ export default function HomePage() {
                                 <div className="text-sm font-bold leading-tight text-slate-900 dark:text-white">
                                   {isNavigatingThis ? spoke.loadingText : spoke.title}
                                 </div>
-                                <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                <div className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-zinc-400">
                                   {spoke.subtitle}
                                 </div>
                               </div>
@@ -1213,36 +1341,13 @@ export default function HomePage() {
                               aria-hidden="true"
                             />
                           </div>
-                          <div className="mt-2.5 flex items-center gap-1.5 border-t border-slate-200/80 pt-2 text-[11px] font-medium dark:border-zinc-800">
-                            <span
-                              aria-hidden="true"
-                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                                !vaultStats.hasContent
-                                  ? 'bg-amber-500'
-                                  : spoke.tone === 'emerald'
-                                    ? 'bg-emerald-500'
-                                    : 'bg-brand-500'
-                              }`}
-                            />
-                            <span
-                              className={
-                                !vaultStats.hasContent
-                                  ? 'text-amber-700 dark:text-amber-300'
-                                  : spoke.tone === 'emerald'
-                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                    : 'text-brand-700 dark:text-brand-400'
-                              }
-                            >
-                              {vaultStats.hasContent ? spoke.feedPopulated : spoke.feedEmpty}
-                            </span>
-                          </div>
                         </Link>
                       )
                     })}
                   </div>
                 </div>
 
-                {/* Live Synaptic Transmission Bar Below Brain Hub */}
+                {/* Live Brain-to-Tool Signal Bar */}
                 {resolvedActiveSpoke && (
                   <div className="mt-6 flex flex-col justify-between gap-3 border-t border-slate-200/80 pt-4 text-xs dark:border-zinc-800 sm:flex-row sm:items-center sm:text-sm">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
