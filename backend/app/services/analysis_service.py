@@ -222,11 +222,13 @@ async def run_analysis_artifacts(
     display_company = resolved_company
     company_profile: dict | None = None
 
-    lookup = find_company_profile(resolved_company)
-    if lookup:
-        display_company, profile = lookup
-        company_profile = dict(profile)
-        company_profile["_display_name"] = display_company
+    # Never inject hardcoded company tech stacks into real LLM prompts; rely strictly on the pasted JD.
+    if is_mock:
+        lookup = find_company_profile(resolved_company)
+        if lookup:
+            display_company, profile = lookup
+            company_profile = dict(profile)
+            company_profile["_display_name"] = display_company
 
     # Defend against prompt injection: flag manipulation attempts, then sanitize the
     # untrusted text so it can't break out of its data section in the prompt.
@@ -290,13 +292,14 @@ async def run_analysis_artifacts(
         result.suggestion_quality.evaluator = "unavailable"
 
     # Step 3: Derive Career Vault remediations and blocker-only readiness from verified outputs.
-    # Never fabricate a synthetic potential_score or overwrite the LLM's ats_score locally.
+    # For real LLM runs, accept ONLY LLM-proposed remediations strictly grounded in vault_text.
     result.potential_score = None
     if clean_vault:
         _, remediations = build_vault_remediations(
             missing_skills=result.missing_skills,
             vault_text=clean_vault,
             provider_remediations=raw.get("vault_remediations") if isinstance(raw.get("vault_remediations"), list) else None,
+            allow_local_regex_fallback=is_mock,
         )
         result.vault_remediations = remediations
     else:

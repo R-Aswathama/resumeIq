@@ -67,6 +67,7 @@ Return ONLY a single JSON object (no markdown, no commentary) with the following
   "missing_projects": [string],
   "bullet_improvements": [{"original": string, "improved": string, "reason": string}],
   "resume_additions": [{"section": string, "add": string, "reason": string}],
+  "vault_remediations": [{"missing_skill": string, "section": "experience"|"projects"|"skills", "entry_title": string, "bullet": string, "vault_excerpt": string, "reason": string}],
   "placement_suggestions": [{"source_section": "Summary"|"Experience"|"Projects"|"Education"|"Skills"|"Achievements", "target_section": "Summary"|"Experience"|"Projects"|"Education"|"Skills"|"Achievements", "source_text": string, "action": "move"|"expand", "recommendation": string, "reason": string}],
   "roadmap": [{"skill": string, "match_gain": integer, "resource": string, "resource_url": string, "hours": number, "provider": string}],
   "interview_questions": [{"question": string, "category": "Coding"|"System Design"|"Behavioral"|"Project Deep-Dive", "based_on": string, "hint": string}],
@@ -213,7 +214,7 @@ SENIORITY / LEVEL FIT — BE PRACTICAL (this matters most):
   * practice_plan: 4-6 ordered, actionable steps (e.g. "Do 10 medium graph problems on
     NeetCode", "Rehearse 3 STAR stories mapped to the company's values", "Build a small demo
     using <JD tech>").
-- If a target company is given, fill company_scoring; otherwise set it to null.
+- If a target company is given, fill company_scoring based ONLY on the actual job description requirements and stated values (never assume a company's default tech stack such as C#/Azure for Microsoft or Java/AWS for Amazon unless the job description mentions it); otherwise set it to null.
 """
 
 
@@ -388,11 +389,6 @@ def build_user_prompt(data: AnalysisInput) -> str:
         parts.append(f"Target company: {data.company}")
     if data.role:
         parts.append(f"Target role: {data.role}")
-    if data.company_profile:
-        parts.append(
-            "Company profile (for company_scoring dimensions and values):\n"
-            + json.dumps(data.company_profile, indent=2)
-        )
     # Steer roadmap course picks toward the curated, credible catalog.
     from app.services import courses, knowledge
 
@@ -404,7 +400,9 @@ def build_user_prompt(data: AnalysisInput) -> str:
     if data.vault_text and data.vault_text.strip():
         parts.append("\n<<<CAREER_VAULT_START>>>\n" + data.vault_text.strip() + "\n<<<CAREER_VAULT_END>>>")
         parts.append(
-            "\nCross-reference the Career Vault notes to enrich bullet_improvements with verified metrics and flag missing JD skills or wins in resume_additions that already exist in the Career Vault, while still scoring the resume as written."
+            "\nCross-reference the Career Vault notes to enrich bullet_improvements with concrete metrics present in the Vault, "
+            "and populate vault_remediations ONLY for missing_skills that are clearly substantiated in the Career Vault "
+            "(using real bullets and exact numbers from the Vault, zero placeholders, empty [] if none match), while still scoring the resume as written."
         )
     parts.append("\n<<<JOB_DESCRIPTION_START>>>\n" + data.jd_text.strip() + "\n<<<JOB_DESCRIPTION_END>>>")
     if data.evidence_context is not None:
