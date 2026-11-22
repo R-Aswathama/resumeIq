@@ -61,10 +61,6 @@ interface VaultSpokeConfig {
   side: 'left' | 'right'
   title: string
   subtitle: string
-  feedPopulated: string
-  feedEmpty: string
-  signalHeader: string
-  ctaLabel: string
   loadingText: string
   to: string
   tone: 'brand' | 'emerald'
@@ -433,10 +429,6 @@ export default function HomePage() {
         side: 'left',
         title: 'Resume Builder',
         subtitle: 'Build ATS-ready 1-page PDFs with Vault metrics.',
-        feedPopulated: 'Streams bullet metrics',
-        feedEmpty: 'Waiting for Vault metrics',
-        signalHeader: 'Vault Brain → Resume Builder',
-        ctaLabel: 'Open Resume Builder',
         loadingText: 'Opening Resume Builder...',
         to: '/resume-editor/new',
         tone: 'brand',
@@ -450,10 +442,6 @@ export default function HomePage() {
         side: 'left',
         title: 'Cover Letter',
         subtitle: 'Tailored letters backed by real Vault stories.',
-        feedPopulated: 'Streams story proof',
-        feedEmpty: 'Waiting for story proof',
-        signalHeader: 'Vault Brain → Cover Letter',
-        ctaLabel: 'Write Cover Letter',
         loadingText: 'Opening Cover Letter...',
         to: '/cover-letter',
         tone: 'emerald',
@@ -466,10 +454,6 @@ export default function HomePage() {
       side: 'right',
       title: 'Resume Analysis',
       subtitle: 'Check job fit, blockers, and 1-click Vault fixes.',
-      feedPopulated: 'Streams skill proof',
-      feedEmpty: 'Waiting for skill history',
-      signalHeader: 'Vault Brain → Resume Analysis',
-      ctaLabel: 'Analyze a job',
       loadingText: 'Opening Analyzer...',
       to: '/analyze',
       tone: 'brand',
@@ -480,10 +464,6 @@ export default function HomePage() {
       side: 'right',
       title: 'Recruiter Outreach',
       subtitle: '300-char LinkedIn notes & cold emails with proof.',
-      feedPopulated: 'Streams key wins',
-      feedEmpty: 'Waiting for key wins',
-      signalHeader: 'Vault Brain → Recruiter Outreach',
-      ctaLabel: 'Draft Outreach Kit',
       loadingText: 'Opening Outreach...',
       to: '/outreach',
       tone: 'emerald',
@@ -610,17 +590,11 @@ export default function HomePage() {
     const weakBulletCount = snippets.filter(
       (s) => !s.hasMetric && !/\[(?:Project Name|Role|Year|System Name|X|Y|Z|A|B|C|D|N)\b/i.test(s.text),
     ).length
-    const topSectionNames = outline
-      .slice(0, 2)
-      .map((s) => (s.cleanTitle || s.title).trim())
-      .filter(Boolean)
 
     return {
       wordCount,
       hasContent,
       sectionCount: outline.length,
-      extraSectionsCount: Math.max(0, outline.length - topSectionNames.length),
-      topSectionNames,
       weakBulletCount,
     }
   }, [vaultContent])
@@ -674,35 +648,6 @@ export default function HomePage() {
       }
     }
   }
-
-  const activeRibbonText = useMemo(() => {
-    const id = resolvedActiveSpoke?.id ?? 'analyzer'
-    if (!vaultStats.hasContent) {
-      if (id === 'editor') return 'Load your Vault Brain once so Resume Builder can replace vague bullets with real numbers.'
-      if (id === 'analyzer') return 'Without Career Vault loaded, Job Fit Reports can only inspect text already on your resume.'
-      if (id === 'cover') return 'Save your real stories in Career Vault to unlock grounded PDF and Word cover letters.'
-      return 'Populate Career Vault with measurable wins so every recruiter message opens with real proof.'
-    }
-
-    const sectionSummary = vaultStats.topSectionNames.length >= 2
-      ? `${vaultStats.topSectionNames[0]}, ${vaultStats.topSectionNames[1]}${vaultStats.extraSectionsCount > 0 ? `, and ${vaultStats.extraSectionsCount} more` : ''}`
-      : vaultStats.topSectionNames.length === 1
-        ? vaultStats.topSectionNames[0]
-        : `${vaultStats.wordCount.toLocaleString()} saved Vault words`
-
-    if (id === 'editor') {
-      return `Streams metrics from ${sectionSummary} straight into inline bullet rewrites.`
-    }
-    if (id === 'analyzer') {
-      return vaultStats.sectionCount > 0
-        ? `Scans all ${vaultStats.sectionCount} Vault memories against job requirements to surface 1-click fixes for skills missing from your resume.`
-        : `Scans your ${vaultStats.wordCount.toLocaleString()} saved Vault words against job requirements for 1-click fixes.`
-    }
-    if (id === 'cover') {
-      return `Draws quantified project stories from your ${vaultStats.wordCount.toLocaleString()} Vault words instead of generic AI fluff.`
-    }
-    return `Picks your sharpest metric from ${sectionSummary} to craft punchy under-300-char LinkedIn notes and cold emails.`
-  }, [resolvedActiveSpoke, vaultStats])
 
   useEffect(() => {
     if (!user || loading || workspaceError) return
@@ -1346,30 +1291,6 @@ export default function HomePage() {
                     })}
                   </div>
                 </div>
-
-                {/* Live Brain-to-Tool Signal Bar */}
-                {resolvedActiveSpoke && (
-                  <div className="mt-6 flex flex-col justify-between gap-3 border-t border-slate-200/80 pt-4 text-xs dark:border-zinc-800 sm:flex-row sm:items-center sm:text-sm">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="shrink-0 font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-400">
-                        {resolvedActiveSpoke.signalHeader}
-                      </span>
-                      <span aria-hidden="true" className="hidden text-slate-300 dark:text-zinc-700 sm:inline">/</span>
-                      <span className="text-slate-700 dark:text-zinc-300">
-                        {activeRibbonText}
-                      </span>
-                    </div>
-                    <Link
-                      to={resolvedActiveSpoke.to}
-                      onMouseEnter={resolvedActiveSpoke.prefetch}
-                      onFocus={resolvedActiveSpoke.prefetch}
-                      className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-brand-700 hover:underline dark:text-brand-400"
-                    >
-                      <span>{resolvedActiveSpoke.ctaLabel}</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </div>
-                )}
               </section>
 
               {/* STAGE 2: VISUAL STUDIO WORKSPACE (Paper Resume Shelf + Score Rings) */}
