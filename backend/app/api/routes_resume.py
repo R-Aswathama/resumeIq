@@ -37,6 +37,9 @@ from app.schemas.resume import (
     ResumePresentation,
     ResumeTemplateVersion,
     StructuredResume,
+    WorkspaceTagsResponse,
+    WorkspaceTagsUpdateRequest,
+    normalize_workspace_tags,
 )
 from app.ai import AnalysisInput, ProviderContentFilterError, ProviderRateLimitError, ProviderUnavailableError, get_provider
 from app.services.analysis_service import run_analysis, run_cover_letter, run_outreach_kit, run_review
@@ -191,6 +194,7 @@ def _manual_resume_summary(document: ResumeDocument, resume: StructuredResume) -
         full_name=candidate_name,
         display_name=display_name or default_name,
         updated_at=document.updated_at,
+        tags=normalize_workspace_tags(document.tags if isinstance(document.tags, list) else []),
     )
 
 
@@ -429,6 +433,28 @@ def rename_standalone_resume(
     return ResumeDisplayNameResponse(
         id=document.id,
         display_name=document.display_name,
+        updated_at=document.updated_at,
+    )
+
+
+@router.patch("/resumes/{resume_id}/tags", response_model=WorkspaceTagsResponse)
+def update_resume_tags(
+    resume_id: str,
+    payload: WorkspaceTagsUpdateRequest,
+    request: Request,
+    _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> WorkspaceTagsResponse:
+    """Persist user-defined workspace tags on a resume draft."""
+    require_csrf(request, context)
+    document = _any_resume_or_404(db, resume_id, context.user.id)
+    document.tags = payload.tags
+    db.commit()
+    db.refresh(document)
+    return WorkspaceTagsResponse(
+        id=document.id,
+        tags=list(document.tags or []),
         updated_at=document.updated_at,
     )
 

@@ -242,6 +242,7 @@ export interface ReportSummary {
   target_company?: string | null
   target_role?: string | null
   overall_match?: number | null
+  tags?: string[]
 }
 
 export interface ReportShareLink {
@@ -457,6 +458,7 @@ export interface ManualResumeSummary {
   full_name: string
   display_name: string
   updated_at: string
+  tags?: string[]
 }
 
 export interface GuestResumeDocument {

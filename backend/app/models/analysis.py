@@ -35,6 +35,8 @@ class Analysis(Base):
 
     overall_match: Mapped[int | None] = mapped_column(Integer, nullable=True)
     provider: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # User-defined workspace tags for searching and organizing reports.
+    tags: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
 
     # Full AnalysisResult payload as JSON (JSONB on Postgres).
     result: Mapped[dict] = mapped_column(JSON, nullable=False)

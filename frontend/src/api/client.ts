@@ -382,6 +382,30 @@ export async function renameManualResume(resumeId: string, displayName: string):
   }
 }
 
+export async function updateResumeTags(resumeId: string, tags: string[]): Promise<{ id: string; tags: string[]; updated_at?: string | null }> {
+  try {
+    const { data } = await api.patch<{ id: string; tags: string[]; updated_at?: string | null }>(
+      `/resumes/${resumeId}/tags`,
+      { tags },
+    )
+    return data
+  } catch (err) {
+    throw buildApiError(err, 'Could not save tags for this resume.')
+  }
+}
+
+export async function updateReportTags(reportId: string, tags: string[]): Promise<{ id: string; tags: string[]; updated_at?: string | null }> {
+  try {
+    const { data } = await api.patch<{ id: string; tags: string[]; updated_at?: string | null }>(
+      `/reports/${reportId}/tags`,
+      { tags },
+    )
+    return data
+  } catch (err) {
+    throw buildApiError(err, 'Could not save tags for this report.')
+  }
+}
+
 export async function createManualResume(
   fullName?: string,
   document?: StructuredResume,

@@ -496,6 +496,46 @@ class ManualResumeSummary(StrictResumeModel):
     full_name: ShortText
     display_name: Annotated[str, Field(min_length=1, max_length=RESUME_DISPLAY_NAME_MAX_LENGTH)]
     updated_at: datetime
+    tags: list[str] = Field(default_factory=list)
+
+
+WORKSPACE_MAX_TAGS = 12
+WORKSPACE_TAG_MAX_LENGTH = 24
+
+
+def normalize_workspace_tags(values: list[str] | None) -> list[str]:
+    if not values:
+        return []
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for raw in values:
+        if not isinstance(raw, str):
+            continue
+        if any(ord(ch) < 32 for ch in raw):
+            raise ValueError("tags cannot contain control characters")
+        tag = "-".join(raw.strip().lstrip("#").lower().split())[:WORKSPACE_TAG_MAX_LENGTH].strip("-")
+        if not tag or tag in seen:
+            continue
+        seen.add(tag)
+        cleaned.append(tag)
+        if len(cleaned) >= WORKSPACE_MAX_TAGS:
+            break
+    return cleaned
+
+
+class WorkspaceTagsUpdateRequest(StrictResumeModel):
+    tags: Annotated[list[str], Field(max_length=WORKSPACE_MAX_TAGS)]
+
+    @field_validator("tags")
+    @classmethod
+    def validate_tags(cls, value: list[str]) -> list[str]:
+        return normalize_workspace_tags(value)
+
+
+class WorkspaceTagsResponse(StrictResumeModel):
+    id: StableId
+    tags: list[str] = Field(default_factory=list)
+    updated_at: datetime | None = None
 
 
 class ResumeDisplayNameUpdateRequest(StrictResumeModel):

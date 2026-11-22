@@ -86,6 +86,8 @@ from app.schemas.resume import (
     ResumeSkillGroup,
     ResumeStyleOptions,
     StructuredResume,
+    WorkspaceTagsResponse,
+    WorkspaceTagsUpdateRequest,
 )
 
 __all__ = [
@@ -170,4 +172,6 @@ __all__ = [
     "VaultAddition",
     "VaultUpgradeRequest",
     "VaultUpgradeResponse",
+    "WorkspaceTagsResponse",
+    "WorkspaceTagsUpdateRequest",
 ]

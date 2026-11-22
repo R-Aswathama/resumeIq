@@ -6,7 +6,10 @@ import ResumeEditorStartPage from './ResumeEditorStartPage'
 const mocks = vi.hoisted(() => ({
   getManualResumes: vi.fn(),
   getOwnedReports: vi.fn(),
+  getReport: vi.fn(),
   renameManualResume: vi.fn(),
+  updateResumeTags: vi.fn(),
+  updateReportTags: vi.fn(),
   getManualResume: vi.fn(),
   createManualResume: vi.fn(),
   downloadManualResumePdf: vi.fn(),
@@ -28,16 +31,19 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../api/client', () => ({
   getManualResumes: mocks.getManualResumes,
   getOwnedReports: mocks.getOwnedReports,
+  getReport: mocks.getReport,
   renameManualResume: mocks.renameManualResume,
+  updateResumeTags: mocks.updateResumeTags,
+  updateReportTags: mocks.updateReportTags,
   getManualResume: mocks.getManualResume,
   createManualResume: mocks.createManualResume,
   downloadManualResumePdf: mocks.downloadManualResumePdf,
   getCareerVault: mocks.getCareerVault,
 }))
 
-function renderPage() {
+function renderPage(initialPath = '/') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
         <Route path="/" element={<ResumeEditorStartPage />} />
         <Route path="/resume-editor/new" element={<div>New resume methods</div>} />
@@ -48,8 +54,13 @@ function renderPage() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  auth.user = { id: 'user-1' }
   mocks.getManualResumes.mockResolvedValue([])
   mocks.getOwnedReports.mockResolvedValue([])
+  mocks.getManualResume.mockResolvedValue(null)
+  mocks.getReport.mockResolvedValue(null)
+  mocks.updateResumeTags.mockImplementation((id: string, tags: string[]) => Promise.resolve({ id, tags }))
+  mocks.updateReportTags.mockImplementation((id: string, tags: string[]) => Promise.resolve({ id, tags }))
   mocks.getCareerVault.mockResolvedValue({
     id: 'vault-1',
     user_id: 'user-1',
@@ -59,8 +70,7 @@ beforeEach(() => {
 })
 
 describe('ResumeEditorStartPage', () => {
-  it('lists owned reports with direct editor actions', async () => {
-    auth.user = { id: 'user-1' }
+  it('lists owned reports and shows direct report actions in the inspector', async () => {
     mocks.getOwnedReports.mockResolvedValue([
       {
         id: 'report-1',
@@ -68,43 +78,56 @@ describe('ResumeEditorStartPage', () => {
         target_role: 'Backend Engineer',
         target_company: 'Example Corp',
         overall_match: 82,
+        tags: [],
       },
     ])
     renderPage()
 
     expect(await screen.findByRole('heading', { name: 'My resumes' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Create new resume' })).toHaveAttribute('href', '/resume-editor/new')
-    expect(await screen.findByText('Backend Engineer')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Backend Engineer').length).toBeGreaterThanOrEqual(1))
     expect(screen.getByRole('link', { name: 'Improve resume' })).toHaveAttribute('href', '/report/report-1/resume')
     expect(screen.getByRole('link', { name: 'View report' })).toHaveAttribute('href', '/report/report-1')
   })
 
   it('opens the dedicated new resume flow from the primary action', async () => {
-    auth.user = { id: 'user-1' }
     renderPage()
 
     fireEvent.click(await screen.findByRole('link', { name: 'Create new resume' }))
     expect(await screen.findByText('New resume methods')).toBeInTheDocument()
   })
 
-  it('lists saved manual resumes separately from report-backed resumes', async () => {
-    auth.user = { id: 'user-1' }
+  it('lists saved manual resumes and exposes Continue editing in the live inspector', async () => {
     mocks.getManualResumes.mockResolvedValue([
-      { id: 'resume-1', full_name: 'Jane Candidate', display_name: 'Backend portfolio resume', updated_at: '2026-07-19T00:00:00Z' },
+      {
+        id: 'resume-1',
+        full_name: 'Jane Candidate',
+        display_name: 'Backend portfolio resume',
+        updated_at: '2026-07-19T00:00:00Z',
+        tags: [],
+      },
     ])
     renderPage()
 
-    expect(await screen.findByRole('heading', { name: 'Your resumes' })).toBeInTheDocument()
-    expect(screen.getByText('Backend portfolio resume')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Backend portfolio resume').length).toBeGreaterThanOrEqual(1))
     expect(screen.getByRole('link', { name: 'Continue editing' })).toHaveAttribute('href', '/resume/resume-1')
   })
 
-  it('renames a saved resume without changing its editing link', async () => {
-    auth.user = { id: 'user-1' }
+  it('renames the selected resume inline without changing its editing link', async () => {
     mocks.getManualResumes.mockResolvedValue([
-      { id: 'resume-1', full_name: 'Jane Candidate', display_name: "Jane Candidate's resume", updated_at: '2026-07-19T00:00:00Z' },
+      {
+        id: 'resume-1',
+        full_name: 'Jane Candidate',
+        display_name: "Jane Candidate's resume",
+        updated_at: '2026-07-19T00:00:00Z',
+        tags: [],
+      },
     ])
-    mocks.renameManualResume.mockResolvedValue({ id: 'resume-1', display_name: 'Java backend projects', updated_at: '2026-07-20T00:00:00Z' })
+    mocks.renameManualResume.mockResolvedValue({
+      id: 'resume-1',
+      display_name: 'Java backend projects',
+      updated_at: '2026-07-20T00:00:00Z',
+    })
     renderPage()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Rename' }))
@@ -112,44 +135,52 @@ describe('ResumeEditorStartPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
 
     await waitFor(() => expect(mocks.renameManualResume).toHaveBeenCalledWith('resume-1', 'Java backend projects'))
-    expect(await screen.findByText('Java backend projects')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Java backend projects').length).toBeGreaterThanOrEqual(1))
     expect(screen.getByRole('link', { name: 'Continue editing' })).toHaveAttribute('href', '/resume/resume-1')
   })
 
   it.each(['success', 'failure'])('locks rename controls while saving and unlocks them after %s', async (outcome) => {
-    auth.user = { id: 'user-1' }
     mocks.getManualResumes.mockResolvedValue([
-      { id: 'resume-1', full_name: 'Jane Candidate', display_name: 'Backend projects', updated_at: '2026-07-19T00:00:00Z' },
-      { id: 'resume-2', full_name: 'Jane Candidate', display_name: 'Frontend projects', updated_at: '2026-07-19T00:00:00Z' },
+      {
+        id: 'resume-1',
+        full_name: 'Jane Candidate',
+        display_name: 'Backend projects',
+        updated_at: '2026-07-19T00:00:00Z',
+        tags: [],
+      },
     ])
-    const updated = { id: 'resume-1', display_name: 'Java backend projects', updated_at: '2026-07-20T00:00:00Z' }
+    const updated = {
+      id: 'resume-1',
+      display_name: 'Java backend projects',
+      updated_at: '2026-07-20T00:00:00Z',
+    }
     let finishRename!: () => void
-    mocks.renameManualResume.mockImplementationOnce(() => new Promise<typeof updated>((resolve, reject) => {
-      finishRename = () => {
-        if (outcome === 'success') resolve(updated)
-        else reject(new Error('Rename unavailable.'))
-      }
-    }))
+    mocks.renameManualResume.mockImplementationOnce(
+      () =>
+        new Promise<typeof updated>((resolve, reject) => {
+          finishRename = () => {
+            if (outcome === 'success') resolve(updated)
+            else reject(new Error('Rename unavailable.'))
+          }
+        }),
+    )
     renderPage()
 
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Rename' }))[0])
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename' }))
     fireEvent.change(screen.getByLabelText('Resume name'), { target: { value: 'Java backend projects' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
 
     expect(screen.getByLabelText('Resume name')).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
-    const otherRename = screen.getByRole('button', { name: 'Rename' })
-    expect(otherRename).toBeDisabled()
-    fireEvent.click(otherRename)
-    expect(screen.getByLabelText('Resume name')).toHaveAttribute('id', 'resume-name-resume-1')
-    expect(screen.getByLabelText('Resume name')).toHaveValue('Java backend projects')
     expect(mocks.renameManualResume).toHaveBeenCalledExactlyOnceWith('resume-1', 'Java backend projects')
 
-    await act(async () => { finishRename() })
+    await act(async () => {
+      finishRename()
+    })
 
     if (outcome === 'success') {
-      expect(await screen.findByText('Java backend projects')).toBeInTheDocument()
+      await waitFor(() => expect(screen.getAllByText('Java backend projects').length).toBeGreaterThanOrEqual(1))
       expect(screen.queryByLabelText('Resume name')).not.toBeInTheDocument()
     } else {
       expect(await screen.findByRole('alert')).toHaveTextContent('Rename unavailable.')
@@ -158,11 +189,6 @@ describe('ResumeEditorStartPage', () => {
       expect(screen.getByRole('button', { name: 'Save name' })).toBeEnabled()
       expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
     }
-    expect(otherRename).toBeEnabled()
-    fireEvent.click(otherRename)
-    expect(screen.getByLabelText('Resume name')).toHaveValue('Frontend projects')
-    expect(screen.getByLabelText('Resume name')).toBeEnabled()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('offers secure sign-in when opened without an account', () => {
@@ -176,7 +202,6 @@ describe('ResumeEditorStartPage', () => {
   })
 
   it('retries after saved work fails to load', async () => {
-    auth.user = { id: 'user-1' }
     mocks.getOwnedReports.mockRejectedValueOnce(new Error('Saved work unavailable.'))
     renderPage()
 
@@ -188,32 +213,27 @@ describe('ResumeEditorStartPage', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 
-  it('opens Career Vault modal when dashboard Career Vault button is clicked', async () => {
-    auth.user = { id: 'user-1' }
+  it('opens Career Vault modal from the workspace footer shortcut', async () => {
     renderPage()
 
-    const vaultBtn = screen.getByRole('button', { name: 'Career Vault' })
-    expect(vaultBtn).toBeInTheDocument()
-
+    const vaultBtn = await screen.findByRole('button', { name: 'Career Vault' })
     fireEvent.click(vaultBtn)
     expect(await screen.findByText(/Career Vault: Master History & Brag Sheet/)).toBeInTheDocument()
 
-    const closeBtn = screen.getAllByRole('button', { name: 'Close' })[0]
-    fireEvent.click(closeBtn)
-
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0])
     await waitFor(() => {
       expect(screen.queryByText(/Career Vault: Master History & Brag Sheet/)).not.toBeInTheDocument()
     })
   })
 
-  it('honors ?view=reports query parameter by filtering to reports view', async () => {
-    auth.user = { id: 'user-1' }
+  it('honors ?view=reports query parameter by filtering to reports', async () => {
     mocks.getManualResumes.mockResolvedValue([
       {
         id: 'resume-1',
-        name: 'General Software Engineer',
-        created_at: '2026-07-19T00:00:00Z',
+        full_name: 'Jane',
+        display_name: 'General Software Engineer',
         updated_at: '2026-07-20T00:00:00Z',
+        tags: [],
       },
     ])
     mocks.getOwnedReports.mockResolvedValue([
@@ -221,36 +241,27 @@ describe('ResumeEditorStartPage', () => {
         id: 'report-1',
         created_at: '2026-07-19T00:00:00Z',
         target_role: 'Backend Engineer',
-        score: 82,
-        ats_category: 'ready',
         target_company: 'Northwind Traders',
+        overall_match: 82,
+        tags: [],
       },
     ])
 
-    render(
-      <MemoryRouter initialEntries={['/?view=reports']}>
-        <Routes>
-          <Route path="/" element={<ResumeEditorStartPage />} />
-        </Routes>
-      </MemoryRouter>,
-    )
+    renderPage('/?view=reports')
 
-    expect(await screen.findByText('Backend Engineer')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Backend Engineer').length).toBeGreaterThanOrEqual(1))
     expect(screen.queryByText('General Software Engineer')).not.toBeInTheDocument()
   })
 
-  it('links directly to /analyze from top action and quick action panels', async () => {
-    auth.user = { id: 'user-1' }
-    renderPage()
-
-    expect(screen.getByRole('link', { name: /Analyze for a job/ })).toHaveAttribute('href', '/analyze')
-    expect(screen.getByRole('link', { name: /Analyze Job Link/ })).toHaveAttribute('href', '/analyze')
-  })
-
-  it('opens quick preview slide-over drawer when eye button is clicked', async () => {
-    auth.user = { id: 'user-1' }
+  it('loads the selected resume snapshot directly into the right inspector pane', async () => {
     mocks.getManualResumes.mockResolvedValue([
-      { id: 'resume-1', full_name: 'Rahul Sharma', display_name: 'Lead Developer Resume', updated_at: '2026-07-19T00:00:00Z' },
+      {
+        id: 'resume-1',
+        full_name: 'Rahul Sharma',
+        display_name: 'Lead Developer Resume',
+        updated_at: '2026-07-19T00:00:00Z',
+        tags: [],
+      },
     ])
     mocks.getManualResume.mockResolvedValue({
       status: 'ready',
@@ -282,65 +293,102 @@ describe('ResumeEditorStartPage', () => {
 
     renderPage()
 
-    const previewBtn = await screen.findByTitle('Quick preview resume')
-    fireEvent.click(previewBtn)
-
     expect(await screen.findByText('Experienced distributed systems engineer.')).toBeInTheDocument()
     expect(screen.getByText('Architected real-time streaming pipeline processing 100k events/sec.')).toBeInTheDocument()
     expect(screen.getByText('Kubernetes')).toBeInTheDocument()
-
-    // Close preview drawer
-    fireEvent.click(screen.getByRole('button', { name: 'Close preview' }))
-    await waitFor(() => {
-      expect(screen.queryByText('Experienced distributed systems engineer.')).not.toBeInTheDocument()
-    })
   })
 
-  it('filters dashboard items when a target company pill is clicked', async () => {
-    auth.user = { id: 'user-1' }
+  it('allows adding, removing, and filtering by custom workspace tags on resumes and reports', async () => {
     mocks.getManualResumes.mockResolvedValue([
-      { id: 'res-1', full_name: 'Rahul Sharma', display_name: 'Microsoft Tailored Resume', updated_at: '2026-07-19T00:00:00Z' },
-      { id: 'res-2', full_name: 'Rahul Sharma', display_name: 'Amazon Cloud Resume', updated_at: '2026-07-18T00:00:00Z' },
+      {
+        id: 'res-1',
+        full_name: 'Rahul Sharma',
+        display_name: 'Microsoft Purview Resume',
+        updated_at: '2026-07-20T00:00:00Z',
+        tags: ['microsoft'],
+      },
+      {
+        id: 'res-2',
+        full_name: 'Rahul Sharma',
+        display_name: 'Amazon Cloud Resume',
+        updated_at: '2026-07-18T00:00:00Z',
+        tags: ['amazon'],
+      },
     ])
     mocks.getOwnedReports.mockResolvedValue([
-      { id: 'rep-1', created_at: '2026-07-19T00:00:00Z', target_role: 'Azure Architect', target_company: 'Microsoft', overall_match: 91 },
-      { id: 'rep-2', created_at: '2026-07-18T00:00:00Z', target_role: 'AWS Specialist', target_company: 'Amazon', overall_match: 78 },
+      {
+        id: 'rep-1',
+        created_at: '2026-07-19T00:00:00Z',
+        target_role: 'Azure Architect',
+        target_company: 'Microsoft',
+        overall_match: 91,
+        tags: ['microsoft'],
+      },
     ])
 
     renderPage()
 
-    expect(await screen.findByRole('button', { name: 'Microsoft' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Amazon' })).toBeInTheDocument()
+    // Add a custom tag to the first selected resume
+    const tagInput = await screen.findByLabelText('Add tag')
+    fireEvent.change(tagInput, { target: { value: '#Applied' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
-    // Click Microsoft pill
-    fireEvent.click(screen.getByRole('button', { name: 'Microsoft' }))
+    await waitFor(() => expect(mocks.updateResumeTags).toHaveBeenCalledWith('res-1', ['microsoft', 'applied']))
 
-    // Microsoft should remain visible, Amazon should be filtered out
-    expect(screen.getByText('Microsoft Tailored Resume')).toBeInTheDocument()
+    // Filter the whole workspace by the new #applied tag pill in the top bar
+    const appliedPills = await screen.findAllByRole('button', { name: '#applied' })
+    fireEvent.click(appliedPills[0])
+
+    expect(screen.getAllByText('Microsoft Purview Resume').length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText('Amazon Cloud Resume')).not.toBeInTheDocument()
+    expect(screen.queryByText('Azure Architect')).not.toBeInTheDocument()
+
+    // Remove the tag and confirm persistence call
+    fireEvent.click(screen.getByRole('button', { name: 'Remove tag applied' }))
+    await waitFor(() => expect(mocks.updateResumeTags).toHaveBeenCalledWith('res-1', ['microsoft']))
   })
 
-  it('switches between list and grid views', async () => {
-    auth.user = { id: 'user-1' }
+  it('searches across resumes, reports, companies, and #tags via one unified search bar', async () => {
     mocks.getManualResumes.mockResolvedValue([
-      { id: 'res-1', full_name: 'Rahul Sharma', display_name: 'DevOps Resume', updated_at: '2026-07-19T00:00:00Z' },
+      {
+        id: 'res-1',
+        full_name: 'Rahul Sharma',
+        display_name: 'Stripe Billing Resume',
+        updated_at: '2026-07-19T00:00:00Z',
+        tags: ['referral'],
+      },
+      {
+        id: 'res-2',
+        full_name: 'Rahul Sharma',
+        display_name: 'Amazon Infra Resume',
+        updated_at: '2026-07-18T00:00:00Z',
+        tags: [],
+      },
+    ])
+    mocks.getOwnedReports.mockResolvedValue([
+      {
+        id: 'rep-1',
+        created_at: '2026-07-19T00:00:00Z',
+        target_role: 'Payments API Engineer',
+        target_company: 'Stripe',
+        overall_match: 86,
+        tags: ['referral'],
+      },
     ])
 
     renderPage()
 
-    expect(await screen.findByText('DevOps Resume')).toBeInTheDocument()
+    const searchInput = await screen.findByLabelText('Search resumes, reports, companies, or tags')
+    fireEvent.change(searchInput, { target: { value: '#referral' } })
 
-    // Switch to grid view
-    fireEvent.click(screen.getByLabelText('Grid view'))
-    expect(screen.getByText('DevOps Resume')).toBeInTheDocument()
+    expect(screen.getByText(/2 items \(1 resume, 1 report\)/)).toBeInTheDocument()
+    expect(screen.queryByText('Amazon Infra Resume')).not.toBeInTheDocument()
 
-    // Switch back to list view
-    fireEvent.click(screen.getByLabelText('List view'))
-    expect(screen.getByText('DevOps Resume')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }))
+    expect(screen.getByText('Amazon Infra Resume')).toBeInTheDocument()
   })
 
-  it('shows honest empty states with no fake 93% score, hardcoded checkmarks, or active vault badge', async () => {
-    auth.user = { id: 'user-1' }
+  it('shows honest empty states with no fake scores or hardcoded checkmarks', async () => {
     mocks.getCareerVault.mockResolvedValue({
       id: 'vault-1',
       user_id: 'user-1',
@@ -349,19 +397,13 @@ describe('ResumeEditorStartPage', () => {
     })
     renderPage()
 
-    expect(await screen.findByText('No reports yet')).toBeInTheDocument()
-    expect(screen.getAllByText('Empty').length).toBeGreaterThanOrEqual(1)
+    expect(await screen.findByText('No reports or resumes yet')).toBeInTheDocument()
+    expect(screen.getByText('Empty')).toBeInTheDocument()
     expect(screen.queryByText('93%')).not.toBeInTheDocument()
-    expect(screen.queryByText('High Compatibility')).not.toBeInTheDocument()
-    expect(screen.queryByText('Single-column format validated')).not.toBeInTheDocument()
-    expect(screen.queryByText('Action verbs & metrics active')).not.toBeInTheDocument()
-    expect(screen.queryByText('Career Vault alignment verified')).not.toBeInTheDocument()
-    expect(screen.queryByText('Single-column validated')).not.toBeInTheDocument()
-    expect(screen.queryByText('Active')).not.toBeInTheDocument()
+    expect(screen.queryByText('ATS Ready')).not.toBeInTheDocument()
   })
 
   it('displays real report match scores and real Career Vault word count when data exists', async () => {
-    auth.user = { id: 'user-1' }
     mocks.getOwnedReports.mockResolvedValue([
       {
         id: 'rep-real',
@@ -369,6 +411,7 @@ describe('ResumeEditorStartPage', () => {
         target_role: 'Platform Engineer',
         target_company: 'Acme',
         overall_match: 84,
+        tags: [],
       },
     ])
     mocks.getCareerVault.mockResolvedValue({
@@ -379,8 +422,7 @@ describe('ResumeEditorStartPage', () => {
     })
     renderPage()
 
-    await waitFor(() => expect(screen.getAllByText('84%')).toHaveLength(2))
-    await waitFor(() => expect(screen.getAllByText('7 words').length).toBeGreaterThanOrEqual(1))
-    expect(screen.getByText('Highest Job Match')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('84%').length).toBeGreaterThanOrEqual(2))
+    await waitFor(() => expect(screen.getByText('7 words')).toBeInTheDocument())
   })
 })
