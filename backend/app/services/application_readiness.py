@@ -197,15 +197,21 @@ def evaluate_application_readiness(
     strengths: Iterable[str] = (),
     missing_skills: Iterable[str] = (),
     level_fit: str | None = None,
+    overall_match: int | None = None,
+    ats_score: int | None = None,
     vault_remediations: Iterable[VaultRemediation] = (),
-) -> ApplicationReadiness:
-    """Evaluate Must-Have vs Preferred coverage and classify into ready / strategic_apply / blocked."""
+) -> ApplicationReadiness | None:
+    """Blocker-only triage (Option A): surface a warning ONLY when verified hard blockers exist.
+
+    Returns None when there are no hard blockers so the Overview never displays a low-signal
+    or contradictory green 'Ready to Apply' banner (for example alongside 'Underqualified').
+    """
+    del strengths, missing_skills, overall_match, ats_score
     report = evidence_report or build_evidence_context(resume_text, jd_text).report
     vault_covered = {item.missing_skill.strip().casefold() for item in vault_remediations if item.missing_skill.strip()}
 
     required_items: dict[str, bool] = {}
     preferred_items: dict[str, bool] = {}
-    unspecified_items: dict[str, bool] = {}
 
     for req in report.requirements:
         topic = req.topic.strip()
@@ -218,24 +224,6 @@ def evaluate_application_readiness(
         elif req.importance == "preferred":
             if key not in {k.casefold() for k in required_items}:
                 preferred_items[topic] = preferred_items.get(topic, False) or evidenced
-        else:
-            unspecified_items[topic] = unspecified_items.get(topic, False) or evidenced
-
-    # If the JD had no explicit Required/Preferred labels, treat up to 6 core technical items as must-haves
-    if not required_items and unspecified_items:
-        for topic, evidenced in list(unspecified_items.items())[:6]:
-            required_items[topic] = evidenced
-
-    # Fallback when JD was extremely brief without parseable skill passages
-    if not required_items and not preferred_items:
-        for s in list(strengths)[:6]:
-            clean = s.strip()
-            if clean and len(clean.split()) <= 5:
-                required_items[clean] = True
-        for m in list(missing_skills)[:4]:
-            clean = m.strip()
-            if clean and len(clean.split()) <= 5 and clean not in required_items:
-                required_items[clean] = False
 
     hard_total, hard_matched, blockers = _detect_hard_non_skill_blockers(
         resume_text=resume_text,
@@ -255,46 +243,32 @@ def evaluate_application_readiness(
             else:
                 blockers.append(f"Missing required skill: {topic}.")
 
+    # Option A: never emit a green 'Ready to Apply' or low-signal banner when no real blocker exists.
+    if not blockers:
+        return None
+
     preferred_total = len(preferred_items)
     preferred_matched = sum(1 for ok in preferred_items.values() if ok)
     preferred_gaps = [topic for topic, ok in preferred_items.items() if not ok][:6]
 
-    if blockers:
-        status = "blocked"
-        vault_fixable_only = (
-            hard_total == hard_matched
-            and bool(missing_required_skills)
-            and all(skill.casefold() in vault_covered for skill in missing_required_skills)
-        )
-        if vault_fixable_only:
-            guidance = (
-                "Your Career Vault already covers the missing must-have skill(s). "
-                "Apply those Vault highlights to your resume first, then submit with confidence."
-            )
-        else:
-            guidance = (
-                f"{len(blockers)} must-have blocker{'s' if len(blockers) != 1 else ''} detected. "
-                "Address fixable gaps on your resume before investing time tailoring, or prioritize roles matching your core stack."
-            )
-    elif preferred_total > 0 and (preferred_matched / preferred_total) < 0.60:
-        status = "strategic_apply"
-        top_bonus = ", ".join(preferred_gaps[:2])
+    vault_fixable_only = (
+        hard_total == hard_matched
+        and bool(missing_required_skills)
+        and all(skill.casefold() in vault_covered for skill in missing_required_skills)
+    )
+    if vault_fixable_only:
         guidance = (
-            "You meet 100% of the must-have requirements. "
-            f"Do not self-reject over optional bonus skills ({top_bonus}); bridge any adjacent experience in your cover letter."
-            if top_bonus
-            else "You meet 100% of the must-have requirements. Apply strategically and highlight adjacent strengths in your cover letter."
+            "Your Career Vault already covers the missing must-have skill(s). "
+            "Apply those Vault highlights to your resume first, then submit with confidence."
         )
     else:
-        status = "ready"
         guidance = (
-            "All must-have requirements are evidenced on your resume"
-            + (f" along with {preferred_matched}/{preferred_total} preferred qualifications." if preferred_total > 0 else ".")
-            + " You are ready to apply after a quick final polish."
+            f"{len(blockers)} must-have blocker{'s' if len(blockers) != 1 else ''} detected. "
+            "Address fixable gaps on your resume before investing time tailoring, or prioritize roles matching your core stack."
         )
 
     return ApplicationReadiness(
-        status=status,
+        status="blocked",
         must_haves_total=must_haves_total,
         must_haves_matched=must_haves_matched,
         preferred_total=preferred_total,

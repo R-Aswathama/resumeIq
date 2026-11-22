@@ -1,4 +1,4 @@
-"""Unit tests for 'Should I Apply?' Must-Have Blocker Detection & Evidence Triage (#88)."""
+"""Unit tests for Blocker-Only Application Readiness Triage (Option A, #88)."""
 from __future__ import annotations
 
 from app.api.routes_reports import _sanitize_for_shared_showcase
@@ -6,7 +6,7 @@ from app.schemas.analysis import AnalysisResult, ApplicationReadiness, VaultReme
 from app.services.application_readiness import evaluate_application_readiness
 
 
-def test_ready_to_apply_when_all_must_haves_and_most_preferred_met():
+def test_returns_none_when_no_hard_blockers_even_when_all_must_haves_met():
     resume = (
         "Jane Doe\n"
         "Experience\n"
@@ -22,15 +22,10 @@ def test_ready_to_apply_when_all_must_haves_and_most_preferred_met():
         "- Experience with Redis caching and CI/CD automation.\n"
     )
     readiness = evaluate_application_readiness(resume_text=resume, jd_text=jd)
-    assert readiness.status == "ready"
-    assert readiness.blockers == []
-    assert readiness.must_haves_matched == readiness.must_haves_total
-    assert readiness.must_haves_total >= 4
-    assert readiness.preferred_total >= 2
-    assert readiness.preferred_matched == readiness.preferred_total
+    assert readiness is None
 
 
-def test_strategic_apply_when_must_haves_met_but_preferred_bonus_missing():
+def test_returns_none_for_preferred_only_gaps_or_underqualified_without_hard_blocker():
     resume = (
         "Jane Doe\n"
         "Experience\n"
@@ -40,18 +35,17 @@ def test_strategic_apply_when_must_haves_met_but_preferred_bonus_missing():
     jd = (
         "Required Qualifications:\n"
         "- Strong Python and SQL experience.\n"
-        "- Hands-on Docker experience.\n"
         "Preferred Qualifications:\n"
         "- Bonus experience with Terraform, Kafka, and GraphQL.\n"
     )
-    readiness = evaluate_application_readiness(resume_text=resume, jd_text=jd)
-    assert readiness.status == "strategic_apply"
-    assert readiness.blockers == []
-    assert readiness.must_haves_matched == readiness.must_haves_total
-    assert readiness.preferred_total >= 2
-    assert readiness.preferred_matched == 0
-    assert any(skill in readiness.preferred_gaps for skill in ("Terraform", "Kafka", "GraphQL"))
-    assert "100% of the must-have" in readiness.guidance
+    # Never emits a contradictory green 'Ready to Apply' alongside level_fit='Underqualified'
+    readiness = evaluate_application_readiness(
+        resume_text=resume,
+        jd_text=jd,
+        level_fit="Underqualified",
+        overall_match=55,
+    )
+    assert readiness is None
 
 
 def test_blocked_when_missing_mandatory_skill_clearance_or_strict_yoe():
@@ -68,6 +62,7 @@ def test_blocked_when_missing_mandatory_skill_clearance_or_strict_yoe():
         "- Production Kubernetes experience required.\n"
     )
     readiness = evaluate_application_readiness(resume_text=resume, jd_text=jd)
+    assert readiness is not None
     assert readiness.status == "blocked"
     assert len(readiness.blockers) >= 3
     assert any("clearance" in b.lower() for b in readiness.blockers)
@@ -90,8 +85,7 @@ def test_preferred_clearance_and_phd_do_not_trigger_hard_blockers():
         "- PhD degree is required for research tracks.\n"
     )
     readiness = evaluate_application_readiness(resume_text=resume, jd_text=jd)
-    assert readiness.status == "ready"
-    assert readiness.blockers == []
+    assert readiness is None
 
 
 def test_blocked_notes_when_missing_must_have_exists_in_career_vault():
@@ -112,6 +106,7 @@ def test_blocked_notes_when_missing_must_have_exists_in_career_vault():
             )
         ],
     )
+    assert readiness is not None
     assert readiness.status == "blocked"
     assert any("Career Vault" in b for b in readiness.blockers)
     assert "Career Vault already covers" in readiness.guidance

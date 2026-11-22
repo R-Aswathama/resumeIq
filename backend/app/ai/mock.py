@@ -15,7 +15,10 @@ ACTION_VERBS = {
     "led", "built", "designed", "developed", "implemented", "architected", "migrated",
     "optimized", "reduced", "improved", "launched", "shipped", "created", "automated",
     "scaled", "delivered", "drove", "owned", "spearheaded", "engineered", "refactored",
-    "integrated", "deployed", "built,", "managed", "mentored",
+    "integrated", "deployed", "managed", "mentored", "collaborated", "maintained",
+    "analyzed", "tested", "resolved", "coordinated", "streamlined", "orchestrated",
+    "established", "modernized", "debugged", "accelerated", "configured", "documented",
+    "cut", "slashed", "authored", "published", "evaluated", "monitored", "secured",
 }
 
 HIGH_VALUE_SKILLS = {
@@ -142,43 +145,54 @@ def _extract_bullets(text: str) -> list[str]:
     return bullets
 
 
-def _improve_bullet(bullet: str) -> dict:
+def _improve_bullet(bullet: str) -> dict | None:
     text = bullet.lstrip("-•*▪‣◦ ").strip()
-    has_metric = bool(re.search(r"\d", text))
+    if not text:
+        return None
     lower_text = text.lower()
     improved = text
     reasons: list[str] = []
 
     weak_prefixes = [
+        ("worked closely on", "Engineered"),
+        ("worked closely with", "Partnered with"),
         ("worked on", "Engineered"),
-        ("responsible for", "Spearheaded"),
+        ("responsible for", "Owned and delivered"),
         ("helped with", "Collaborated to architect"),
         ("assisted with", "Implemented"),
         ("helped", "Co-engineered"),
         ("assisted", "Co-developed"),
         ("handled", "Managed and scaled"),
-        ("participated in", "Contributed to engineering"),
+        ("participated in", "Contributed to"),
         ("supported", "Maintained and hardened"),
     ]
     replaced = False
     for weak, strong in weak_prefixes:
         if lower_text.startswith(weak):
             improved = strong + text[len(weak):]
-            reasons.append(f"replace passive '{weak}' with the executive power verb '{strong.split()[0]}'")
+            reasons.append(f"replace passive '{weak}' with the strong action verb '{strong.split()[0]}'")
             replaced = True
             break
 
-    if not replaced:
-        first = text.split(" ", 1)[0].lower().strip(",.")
-        if first not in ACTION_VERBS:
-            improved = "Spearheaded " + improved[0].lower() + improved[1:]
-            reasons.append("lead with a strong action verb (Google XYZ formula)")
+    # Tighten common wordy filler without inventing metrics or inserting <X>% placeholders.
+    filler_swaps = (
+        (r"\bin order to\b", "to"),
+        (r"\butilizing\b", "using"),
+        (r"\bleveraging\b", "using"),
+        (r"\beffectively\s+", ""),
+        (r"\bsuccessfully\s+", ""),
+    )
+    tightened = improved
+    for pattern, repl in filler_swaps:
+        tightened = re.sub(pattern, repl, tightened, flags=re.IGNORECASE)
+    tightened = re.sub(r"\s{2,}", " ", tightened).strip()
+    if tightened != improved:
+        improved = tightened
+        reasons.append("tighten filler phrasing for faster recruiter scanning")
 
-    if not has_metric:
-        improved = improved.rstrip(".") + " (quantified by <X>% performance improvement or <Y> scale metric)."
-        reasons.append("quantify technical impact with measurable outcomes (<X>% or scale metric)")
-    else:
-        reasons.append("front-load technical impact and clarify implementation mechanism")
+    if not replaced and not reasons:
+        # Already starts with a clean verb and has no filler; do not emit a no-op or fake rewrite.
+        return None
 
     return {
         "original": text,
@@ -622,17 +636,8 @@ def analyze(data: AnalysisInput) -> dict:
         + (f"{len(missing_skills)} important skill(s) still missing." if missing_skills else "Strong coverage of required skills.")
     )
 
-    # Missing projects.
+    # Missing projects (only grounded in actual missing skills — never canned generic filler).
     missing_projects = [PROJECT_SUGGESTIONS[s] for s in missing_skills if s in PROJECT_SUGGESTIONS][:4]
-    if len(missing_projects) < 2:
-        for generic in (
-            "Add a portfolio project that mirrors the core responsibility in the JD.",
-            "Include an end-to-end project with metrics (scale, latency, users) to prove impact.",
-        ):
-            if generic not in missing_projects:
-                missing_projects.append(generic)
-            if len(missing_projects) >= 2:
-                break
 
     # Bullet improvements (enriched with Career Vault metrics when available).
     vault_clean = (data.vault_text or "").strip()
@@ -673,13 +678,9 @@ def analyze(data: AnalysisInput) -> dict:
                 "reason": "Enriched with verified metrics from your Career Vault aligned to this role.",
             })
         else:
-            bullet_improvements.append(_improve_bullet(b))
-    if not bullet_improvements:
-        bullet_improvements = [{
-            "original": "Worked on backend services.",
-            "improved": "Built and scaled backend services handling <X> req/s, cutting p99 latency by <Y>%.",
-            "reason": "Rewrite to lead with a strong action verb and add a measurable outcome.",
-        }]
+            improved_item = _improve_bullet(b)
+            if improved_item is not None:
+                bullet_improvements.append(improved_item)
 
     # Roadmap from missing skills.
     roadmap = []
@@ -967,7 +968,9 @@ def review(data: AnalysisInput) -> dict:
                 "reason": "Enriched with verified metrics and outcomes from your Career Vault.",
             })
         else:
-            bullet_improvements.append(_improve_bullet(bullet))
+            improved_item = _improve_bullet(bullet)
+            if improved_item is not None:
+                bullet_improvements.append(improved_item)
 
     if vault_metric_sentences:
         unrepresented = next(

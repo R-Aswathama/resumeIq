@@ -1047,7 +1047,7 @@ export default function ReportView({
           aria-labelledby="report-tab-overview"
           className="grid gap-6 animate-in fade-in duration-150"
         >
-          {!isSharedView && result.application_readiness && (() => {
+          {!isSharedView && result.application_readiness?.status === 'blocked' && result.application_readiness.blockers.length > 0 && (() => {
             const readiness = result.application_readiness
             const meta = READINESS_META[readiness.status]
             return (

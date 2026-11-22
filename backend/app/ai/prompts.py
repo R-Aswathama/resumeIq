@@ -170,9 +170,9 @@ SENIORITY / LEVEL FIT — BE PRACTICAL (this matters most):
   * Lead with a high-impact power verb: Engineered, Slashed, Scaled, Automated, Optimized,
     Overhauled, Spearheaded, Built (never passive "Worked on", "Responsible for", "Helped", "Assisted with").
   * Front-load the technical achievement and specify the implementation mechanism ('how').
-  * STRICT FACTUAL INTEGRITY: Never invent facts, numbers, or technologies not present in the original bullet.
-    If the original bullet lacks a metric, sharpen the technical scope and indicate where to insert
-    the verified metric (e.g. using <X>% or <N> users), or focus on front-loading the verified outcome.
+  * STRICT FACTUAL INTEGRITY: Never invent facts, numbers, or technologies not present in the original bullet or Career Vault.
+    NEVER insert fake placeholders such as `<X>%`, `<N>`, `<Y>`, `[X]`, `[metric]`, or `X%`. Every rewritten bullet must be copy-paste ready for a real PDF resume. If no verified metric exists in the resume or Career Vault, tighten the action verb, technical scope, and clarity truthfully without any placeholder tokens.
+  * ZERO DUPLICATES: Provide at most ONE rewrite per original bullet, never repeat the same skill or alias across `strengths` and `missing_skills` (e.g. do not list `Kubernetes` as missing if `k8s` is already on the resume), and do not duplicate identical advice across `resume_additions` and `missing_projects`.
   * reason: 1 plain sentence explaining how this rewrite strengthens recruiter appeal for THIS job.
 - placement_suggestions: 0-4 items flagging existing, high-value evidence that sits in the WRONG
   section and would be stronger elsewhere. ONLY use when the resume text supports it — quote the
@@ -366,10 +366,9 @@ Guidance:
   quantify bullets with real numbers, add a live project/demo link, complete contact details, group
   skills, or expand thin sections. NEVER fabricate experience; surface what is already true or clearly
   frame a build-a-thing item as new.
-- bullet_improvements: rewrite up to 4 weak, passive, or unquantified bullets into punchy statements using the
-  Google XYZ formula (Accomplished [X] as measured by [Y] by doing [Z]). Lead with an elite action verb (e.g.
-  Architected, Engineered, Optimized, Automated, Slashed — never "Worked on" or "Responsible for"). Keep the
-  claim truthful — never invent metrics; if a number is unknown, use an explicit placeholder like <X>% or <N>.
+- bullet_improvements: rewrite up to 4 weak, passive, or unquantified bullets into punchy, copy-paste-ready statements using the
+  Google XYZ formula. Lead with an elite action verb (e.g. Architected, Engineered, Optimized, Automated, Slashed; never "Worked on" or "Responsible for").
+  Keep the claim strictly truthful: NEVER invent metrics and NEVER insert placeholders like `<X>%`, `<N>`, `[metric]`, or `X%`. If no verified metric exists in the resume or Career Vault, tighten the verb, mechanism, and outcome cleanly without placeholder tokens. Provide at most one rewrite per original bullet and no duplicate fixes.
 - placement_suggestions: flag existing, high-value evidence that sits in the WRONG section and would be
   stronger elsewhere (e.g. an internship under Achievements -> Experience). Quote the exact existing
   text in source_text; source_section and target_section must differ; action = "move" or "expand".

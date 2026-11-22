@@ -44,9 +44,22 @@ export function getSourceEvidence(suggestion: QualitySuggestion): SuggestionEvid
   ))
 }
 
+const PLACEHOLDER_RE = /(?:<\s*[A-Za-z0-9_ ]{1,16}\s*>|\[\s*(?:x|y|z|n|metric|number|percentage|percent|scale|company|role)\s*\]|\b(?:x|y|n)\s*%)/i
+
+function extractTopicKey(suggestion: QualitySuggestion): string | null {
+  if (suggestion.category !== 'missing_skill') return null
+  const text = suggestion.text.trim()
+  const missingMatch = text.match(/^([A-Za-z0-9+#./-]+(?:\s+[A-Za-z0-9+#./-]+){0,2})\s+appears in the job description\b/i)
+  if (missingMatch) return missingMatch[1].trim().toLowerCase()
+  const roadmapMatch = text.match(/^Learn and practis?e\s+([A-Za-z0-9+#./-]+(?:\s+[A-Za-z0-9+#./-]+){0,2})\s+before\b/i)
+  if (roadmapMatch) return roadmapMatch[1].trim().toLowerCase()
+  return null
+}
+
 export function getNextImprovements(suggestions: EvaluatedSuggestion[]): EvaluatedSuggestion[] {
   const seenIds = new Set<string>()
   const seenTexts = new Set<string>()
+  const seenTopics = new Set<string>()
 
   return suggestions
     .filter((item) => (
@@ -54,6 +67,7 @@ export function getNextImprovements(suggestions: EvaluatedSuggestion[]): Evaluat
       && (item.verification_status === 'verified' || item.verification_status === 'needs_review')
       && item.evaluation.passed
       && Boolean(item.suggestion.id.trim() && item.suggestion.text.trim() && item.suggestion.reason.trim())
+      && !PLACEHOLDER_RE.test(item.suggestion.text)
       && getSourceEvidence(item.suggestion).length > 0
     ))
     .sort((left, right) => (
@@ -62,9 +76,12 @@ export function getNextImprovements(suggestions: EvaluatedSuggestion[]): Evaluat
     ))
     .filter(({ suggestion }) => {
       const text = suggestion.text.trim().replace(/\s+/g, ' ').toLowerCase()
+      const topic = extractTopicKey(suggestion)
       if (seenIds.has(suggestion.id) || seenTexts.has(text)) return false
+      if (topic && seenTopics.has(topic)) return false
       seenIds.add(suggestion.id)
       seenTexts.add(text)
+      if (topic) seenTopics.add(topic)
       return true
     })
     .slice(0, 3)

@@ -1038,7 +1038,7 @@ describe('ReportView tabs', () => {
     expect(screen.queryByText('Secret private Vault note.')).not.toBeInTheDocument()
   })
 
-  it('renders Application Readiness Triage verdicts (Ready to Apply and Critical Blocker Detected) on Overview (#88)', () => {
+  it('renders Blocker-only Application Readiness warnings and suppresses green Ready to Apply banners (Option A, #88)', () => {
     const readyReport: AnalysisResponse = {
       ...report,
       result: {
@@ -1051,7 +1051,7 @@ describe('ReportView tabs', () => {
           preferred_matched: 2,
           blockers: [],
           preferred_gaps: ['Terraform'],
-          guidance: 'All must-have requirements are evidenced on your resume along with 2/3 preferred qualifications.',
+          guidance: 'All must-have requirements are evidenced on your resume.',
         },
       },
     }
@@ -1062,10 +1062,9 @@ describe('ReportView tabs', () => {
       </MemoryRouter>,
     )
 
-    const readyRegion = screen.getByRole('region', { name: /High readiness/i })
-    expect(readyRegion).toHaveTextContent('Ready to Apply')
-    expect(readyRegion).toHaveTextContent('Must-haves: 4/4')
-    expect(readyRegion).toHaveTextContent('Preferred: 2/3')
+    // Option A: never show the green 'Ready to Apply' banner even for older saved reports
+    expect(screen.queryByText('Ready to Apply')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /High readiness/i })).not.toBeInTheDocument()
     unmount()
 
     const blockedReport: AnalysisResponse = {
