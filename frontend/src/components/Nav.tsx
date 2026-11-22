@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { getCareerVault } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import CareerVaultModal from './ResumeEditor/CareerVaultModal'
 import BrandLogo from './BrandLogo'
@@ -12,6 +13,37 @@ export default function Nav() {
   const [signingOut, setSigningOut] = useState(false)
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const [vaultModalOpen, setVaultModalOpen] = useState(false)
+  const [vaultPopulated, setVaultPopulated] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    if (!user) {
+      setVaultPopulated(null)
+      return
+    }
+    let active = true
+    Promise.resolve(typeof getCareerVault === 'function' ? getCareerVault() : null)
+      .then((vault) => {
+        if (!active || !vault) return
+        setVaultPopulated(Boolean(vault.raw_content && vault.raw_content.trim().length > 0))
+      })
+      .catch(() => {})
+
+    const handleVaultEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ hasContent?: boolean; raw_content?: string }>).detail
+      if (!detail) return
+      if (typeof detail.hasContent === 'boolean') {
+        setVaultPopulated(detail.hasContent)
+      } else if (typeof detail.raw_content === 'string') {
+        setVaultPopulated(detail.raw_content.trim().length > 0)
+      }
+    }
+
+    window.addEventListener('tryresumeiq:vault-updated', handleVaultEvent)
+    return () => {
+      active = false
+      window.removeEventListener('tryresumeiq:vault-updated', handleVaultEvent)
+    }
+  }, [user])
   const onLoginPage = location.pathname === '/login'
   const nextPath = onLoginPage ? '/' : `${location.pathname}${location.search}`
   const dashboardActive = location.pathname === '/dashboard'
@@ -68,9 +100,15 @@ export default function Nav() {
             <button
               type="button"
               onClick={() => setVaultModalOpen(true)}
-              className="hidden rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.97] dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white transition-[background-color,color,transform] duration-150 ease-out sm:inline"
+              className="hidden items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50/70 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.97] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white transition-[background-color,border-color,color,transform] duration-150 ease-out sm:inline-flex"
             >
-              Career Vault
+              {vaultPopulated !== null && (
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${vaultPopulated ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                />
+              )}
+              <span>Career Vault</span>
             </button>
           )}
           {!loading && user && (
@@ -126,9 +164,15 @@ export default function Nav() {
                     if (details) details.removeAttribute('open')
                     setVaultModalOpen(true)
                   }}
-                  className="flex min-h-11 w-full items-center px-4 py-2 text-left text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800"
+                  className="flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800"
                 >
-                  Career Vault
+                  {vaultPopulated !== null && (
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${vaultPopulated ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                    />
+                  )}
+                  <span>Career Vault</span>
                 </button>
                 <Link to="/account" aria-current={accountActive ? 'page' : undefined} className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-zinc-800 ${accountActive ? 'bg-brand-50 dark:bg-zinc-800 font-semibold text-brand-700 dark:text-white' : 'text-slate-700 dark:text-zinc-300'}`}>Account</Link>
                 <button type="button" onClick={() => void handleLogout()} disabled={signingOut} className="flex min-h-11 items-center px-4 py-2 text-left text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:cursor-wait disabled:opacity-60">
@@ -149,6 +193,7 @@ export default function Nav() {
       <CareerVaultModal
         open={vaultModalOpen}
         onClose={() => setVaultModalOpen(false)}
+        onVaultUpdated={(hasContent) => setVaultPopulated(hasContent)}
       />
     )}
     </>
