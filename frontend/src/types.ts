@@ -16,7 +16,7 @@ export interface VaultRemediation {
   entry_title: string
   bullet: string
   vault_excerpt: string
-  estimated_ats_gain: number
+  estimated_ats_gain?: number | null
   reason: string
 }
 

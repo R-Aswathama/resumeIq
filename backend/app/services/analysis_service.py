@@ -25,7 +25,6 @@ from app.services.suggestion_quality import (
     sanitize_review_result,
 )
 from app.services.evidence_mapping import build_evidence_context
-from app.services.hybrid_similarity import anchor_ats_score, compute_hybrid_match
 from app.services.vault_remediation import build_vault_remediations
 from app.services.application_readiness import evaluate_application_readiness
 
@@ -291,17 +290,16 @@ async def run_analysis_artifacts(
         result.suggestion_quality.evaluator = "unavailable"
 
     # Step 3: Derive Career Vault remediations and blocker-only readiness from verified outputs.
+    # Never fabricate a synthetic potential_score or overwrite the LLM's ats_score locally.
+    result.potential_score = None
     if clean_vault:
-        potential_score, remediations = build_vault_remediations(
+        _, remediations = build_vault_remediations(
             missing_skills=result.missing_skills,
             vault_text=clean_vault,
-            base_ats_score=result.ats_score,
             provider_remediations=raw.get("vault_remediations") if isinstance(raw.get("vault_remediations"), list) else None,
         )
-        result.potential_score = potential_score
         result.vault_remediations = remediations
     else:
-        result.potential_score = None
         result.vault_remediations = []
 
     result.application_readiness = evaluate_application_readiness(
@@ -315,17 +313,6 @@ async def run_analysis_artifacts(
         ats_score=result.ats_score,
         vault_remediations=result.vault_remediations,
     )
-    hybrid = compute_hybrid_match(
-        resume_text=resume_text,
-        jd_text=jd_text,
-        must_haves_matched=result.application_readiness.must_haves_matched if result.application_readiness else 0,
-        must_haves_total=result.application_readiness.must_haves_total if result.application_readiness else 0,
-    )
-    anchored_ats = anchor_ats_score(result.ats_score, hybrid)
-    if anchored_ats != result.ats_score:
-        result.ats_score = anchored_ats
-        if result.potential_score is not None and result.potential_score < result.ats_score:
-            result.potential_score = min(98, result.ats_score + len(result.vault_remediations) * 4)
 
     if injection_flags:
         result.summary = (

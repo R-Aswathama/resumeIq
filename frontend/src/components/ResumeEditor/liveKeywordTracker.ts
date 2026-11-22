@@ -13,11 +13,14 @@ export interface LiveKeywordCoverage {
   percent: number
 }
 
-export interface LiveAtsProjection {
-  baseScore: number
-  liveScore: number
-  delta: number
+export interface LiveJdProgress {
+  /** Real ATS score from the last AI analysis. Never inflated locally. */
+  analyzedAtsScore: number
+  matchedCount: number
+  totalCount: number
   newlyMatchedKeywords: string[]
+  removedKeywords: string[]
+  hasDraftChangesSinceAnalysis: boolean
   bm25Percent: number | null
 }
 
@@ -244,25 +247,25 @@ export function computeLiveKeywordCoverage(
 }
 
 /**
- * Live climbing ATS score projection for the editor header badge.
- * Starts at the report's base ATS score and responds immediately as missing skills,
- * Career Vault highlights, AI rewrites, or JD terms are added or undone.
+ * Honest live JD progress tracker for the editor header.
+ * Keeps the last AI-analyzed ATS score untouched (no fabricated point math) and reports
+ * real keyword coverage (X/Y JD skills matched in the current draft) plus whether edits
+ * were made since the last analysis so the candidate can re-analyze for a fresh AI score.
  */
-export function computeLiveAtsProjection(
+export function computeLiveJdProgress(
   draft: StructuredResume | null | undefined,
   guidance: AnalysisResult | null | undefined,
   options: {
     initialMatchedKeywords?: ReadonlySet<string> | null
-    initialBm25Percent?: number | null
     jdText?: string | null
     acceptedDecisionsCount?: number
   } = {},
-): LiveAtsProjection | null {
+): LiveJdProgress | null {
   if (!draft || !guidance) return null
   const rawBase = guidance.ats_score ?? guidance.overall_match
   if (rawBase == null || Number.isNaN(rawBase)) return null
 
-  const baseScore = Math.max(0, Math.min(100, Math.round(rawBase)))
+  const analyzedAtsScore = Math.max(0, Math.min(100, Math.round(rawBase)))
   const coverage = computeLiveKeywordCoverage(draft, guidance)
   const corpus = buildResumeSearchCorpus(draft)
   const bm25Percent = computeBm25TermCoverage(corpus, options.jdText)
@@ -274,7 +277,7 @@ export function computeLiveAtsProjection(
   )
 
   const newlyMatchedKeywords: string[] = []
-  let lostCount = 0
+  const removedKeywords: string[] = []
 
   if (coverage) {
     for (const item of coverage.items) {
@@ -282,39 +285,23 @@ export function computeLiveAtsProjection(
       if (item.matched && !baselineMatched.has(key)) {
         newlyMatchedKeywords.push(item.keyword)
       } else if (!item.matched && baselineMatched.has(key)) {
-        lostCount += 1
+        removedKeywords.push(item.keyword)
       }
     }
   }
 
-  // Weight each newly closed missing skill dynamically based on total gap size (4..6 pts each)
-  const missingPoolSize = Math.max(
-    1,
-    (coverage?.items.filter((item) => !baselineMatched.has(item.keyword.toLowerCase())).length) || 1,
-  )
-  const headroom = Math.max(
-    12,
-    (guidance.potential_score && guidance.potential_score > baseScore
-      ? guidance.potential_score - baseScore + 6
-      : 96 - baseScore),
-  )
-  const perSkillGain = Math.min(6, Math.max(3, Math.round(headroom / Math.min(missingPoolSize + 1, 6))))
-  const skillDelta = newlyMatchedKeywords.length * perSkillGain - lostCount * 3
-
-  const bm25Delta =
-    bm25Percent != null && options.initialBm25Percent != null
-      ? Math.round((bm25Percent - options.initialBm25Percent) * 0.25)
-      : 0
-
-  const decisionDelta = (options.acceptedDecisionsCount ?? 0) * 5
-  const rawDelta = Math.max(skillDelta + bm25Delta, decisionDelta)
-  const liveScore = Math.max(10, Math.min(98, baseScore + rawDelta))
+  const hasDraftChangesSinceAnalysis =
+    newlyMatchedKeywords.length > 0
+    || removedKeywords.length > 0
+    || (options.acceptedDecisionsCount ?? 0) > 0
 
   return {
-    baseScore,
-    liveScore,
-    delta: liveScore - baseScore,
+    analyzedAtsScore,
+    matchedCount: coverage?.matchedCount ?? 0,
+    totalCount: coverage?.totalCount ?? 0,
     newlyMatchedKeywords,
+    removedKeywords,
+    hasDraftChangesSinceAnalysis,
     bm25Percent,
   }
 }

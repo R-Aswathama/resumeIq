@@ -120,7 +120,7 @@ class VaultRemediation(BaseModel):
     entry_title: str = Field(default="Career Vault Highlight", description="Company or project heading in Career Vault")
     bullet: str = Field(..., description="Drop-in resume bullet grounded strictly in Career Vault notes")
     vault_excerpt: str = Field(default="", description="Matching excerpt from Career Vault")
-    estimated_ats_gain: int = Field(default=4, ge=1, le=20)
+    estimated_ats_gain: int | None = Field(default=None, ge=0, le=20)
     reason: str = Field(default="", description="Why incorporating this Vault highlight closes the gap")
 
 

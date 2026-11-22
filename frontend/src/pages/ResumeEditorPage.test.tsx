@@ -2134,7 +2134,9 @@ describe('ResumeEditorPage', () => {
     }))
     renderPage('/resume/resume-1')
 
-    expect(await screen.findByText('ATS fit: 69% → 74% (+5%)')).toBeInTheDocument()
+    expect(await screen.findByText('ATS fit: 69%')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Re-analyze' })).toBeInTheDocument()
+    expect(screen.queryByText(/69% → 74%/)).not.toBeInTheDocument()
     sessionStorage.removeItem('resumeEditor_preloadedGuidance')
   })
 })
@@ -3159,7 +3161,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     expect(screen.getByLabelText('Project bullets 3')).toHaveValue(repeated)
   })
 
-  it('resolves ReportView snippet deep links to the exact bullet and climbs the live ATS score badge as missing skills are added', async () => {
+  it('resolves ReportView snippet deep links to the exact bullet and tracks real JD keyword coverage without fake ATS score climbs', async () => {
     const docWithProject: StructuredResume = {
       ...document(),
       projects: [
@@ -3178,7 +3180,6 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
       'resumeEditor_preloadedGuidance',
       JSON.stringify({
         ats_score: 70,
-        potential_score: 84,
         strengths: ['Python'],
         missing_skills: ['Kubernetes', 'Redis'],
         resume_additions: [],
@@ -3204,17 +3205,24 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
       'Built internal search indexing pipeline.',
     )
 
-    // Header badge starts at base 70%
+    // Header badge shows real last-analyzed ATS score (70%) and real JD skill coverage (1/3)
     const atsBadge = screen.getByTestId('live-ats-score-badge')
+    const kwBadge = screen.getByTestId('live-keyword-count-badge')
     expect(atsBadge).toHaveTextContent('ATS fit: 70%')
+    expect(kwBadge).toHaveTextContent('JD skills: 1/3')
+    expect(screen.queryByRole('button', { name: 'Re-analyze' })).not.toBeInTheDocument()
 
-    // Clicking + Kubernetes in the live JD keyword bar immediately climbs the ATS badge
+    // Clicking + Kubernetes updates real keyword coverage (2/3 (+1)) and prompts Re-analyze without faking ATS score
     const kwBar = screen.getByRole('region', { name: 'Live JD keyword coverage' })
     fireEvent.click(within(kwBar).getByRole('button', { name: 'Kubernetes' }))
-    expect(atsBadge).toHaveTextContent(/ATS fit: 70% → 7\d% \(\+\d%\)/)
+    expect(atsBadge).toHaveTextContent('ATS fit: 70%')
+    expect(kwBadge).toHaveTextContent('JD skills: 2/3 (+1)')
+    expect(screen.getByRole('button', { name: 'Re-analyze' })).toBeInTheDocument()
 
-    // Undo drops the live ATS score right back to 70%
+    // Undo drops real keyword coverage back to 1/3 and clears the Re-analyze prompt
     fireEvent.click(screen.getByRole('button', { name: 'Undo AI' }))
     expect(atsBadge).toHaveTextContent('ATS fit: 70%')
+    expect(kwBadge).toHaveTextContent('JD skills: 1/3')
+    expect(screen.queryByRole('button', { name: 'Re-analyze' })).not.toBeInTheDocument()
   })
 })

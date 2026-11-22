@@ -183,14 +183,26 @@ const REPORT_CARD_CLASS = 'rounded-2xl border border-slate-200/90 bg-white shado
 const REPORT_PRIMARY_BTN = 'inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200'
 const REPORT_SECONDARY_BTN = 'inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200/90 bg-white px-3 py-2 text-xs sm:text-[13px] font-medium text-slate-700 shadow-xs transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700/80 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-white'
 
+function effectiveVerificationStatus(
+  status: EvaluatedSuggestion['verification_status'],
+  evaluator?: string | null,
+): EvaluatedSuggestion['verification_status'] {
+  if (status === 'verified' && evaluator !== 'azure_openai') {
+    return evaluator === 'unavailable' || !evaluator ? 'unverified' : 'needs_review'
+  }
+  return status
+}
+
 function NextImprovements({
   suggestions,
+  evaluator,
   onReview,
   onReviewEvidence,
   onExplore,
   exploreLabel,
 }: {
   suggestions: EvaluatedSuggestion[]
+  evaluator?: string | null
   onReview: (suggestion: EvaluatedSuggestion['suggestion']) => void
   onReviewEvidence?: (id: string) => void
   onExplore: () => void
@@ -249,10 +261,14 @@ function NextImprovements({
                         title="Review evidence and quality checks"
                         className="rounded-full focus:outline-none focus:ring-2 focus:ring-brand-500 hover:opacity-80 transition-opacity"
                       >
-                        <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
+                        <Pill tone={QUALITY_TONE[effectiveVerificationStatus(item.verification_status, evaluator)]}>
+                          {QUALITY_LABEL[effectiveVerificationStatus(item.verification_status, evaluator)]}
+                        </Pill>
                       </button>
                     ) : (
-                      <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
+                      <Pill tone={QUALITY_TONE[effectiveVerificationStatus(item.verification_status, evaluator)]}>
+                        {QUALITY_LABEL[effectiveVerificationStatus(item.verification_status, evaluator)]}
+                      </Pill>
                     )}
                   </div>
                   <h3 id={headingId} className="text-base font-semibold leading-snug text-slate-900 dark:text-zinc-100">{cleanSuggestionText(suggestion.text)}</h3>
@@ -305,46 +321,67 @@ function SuggestionQualityPanel({
   const quality = report.result.suggestion_quality
   const visible = suggestions.filter((item) => item.verification_status !== 'rejected' && !isBogusEvaluatedSuggestion(item))
 
-  const statusCopy = quality?.status === 'unverified'
-    ? 'The second evaluation could not finish. Treat these as ideas to verify yourself.'
-    : quality?.status === 'partially_verified'
-      ? 'Some recommendations need your judgment before you use them.'
-      : 'Each recommendation below has source evidence and passed the available checks.'
+  const isLlmVerified = quality?.status === 'verified' && quality?.evaluator === 'azure_openai'
+  const isUnverified = !quality || quality.status === 'unverified' || quality.evaluator === 'unavailable'
+  const summaryTone: 'emerald' | 'amber' | 'slate' = isUnverified
+    ? 'slate'
+    : isLlmVerified
+      ? 'emerald'
+      : 'amber'
+  const summaryLabel = isUnverified
+    ? 'Unverified'
+    : isLlmVerified
+      ? 'Evidence checked'
+      : 'Partially verified'
+  const statusCopy = isUnverified
+    ? 'The second AI evaluation could not finish. Treat these as ideas to verify yourself.'
+    : isLlmVerified
+      ? 'Each recommendation below has source evidence and passed AI verification.'
+      : 'Some recommendations were only checked locally or need your judgment before you use them.'
 
   return (
     <Section title="Recommendation quality" subtitle={statusCopy}>
       <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <Pill tone={quality?.status === 'unverified' ? 'slate' : quality?.status === 'partially_verified' ? 'amber' : 'emerald'}>
-          {quality?.status === 'unverified' ? 'Unverified' : quality?.status === 'partially_verified' ? 'Partially verified' : 'Evidence checked'}
+        <Pill tone={summaryTone}>
+          {summaryLabel}
         </Pill>
-        {quality && <span className="text-slate-600 dark:text-slate-300">{quality.verified_count} checked · {quality.needs_review_count} need review</span>}
+        {quality && (
+          <span className="text-slate-600 dark:text-slate-300">
+            {quality.evaluator === 'azure_openai'
+              ? `${quality.verified_count} AI-checked · ${quality.needs_review_count} need review`
+              : `${quality.evaluated_count} evaluated locally · review before using`}
+          </span>
+        )}
         {(quality?.rejected_count ?? 0) > 0 && <span className="text-slate-600 dark:text-slate-300">{quality?.rejected_count} unsafe or duplicate item{quality?.rejected_count === 1 ? '' : 's'} removed</span>}
       </div>
       {visible.length === 0 ? (
         <p className="journey-copy">No candidate-facing recommendations passed the quality gate for this report.</p>
       ) : (
         <div className="grid gap-4">
-          {visible.map((item) => (
-            <article
-              key={item.suggestion.id}
-              id={suggestionDetailId(item.suggestion.id)}
-              aria-labelledby={`${suggestionDetailId(item.suggestion.id)}-heading`}
-              tabIndex={-1}
-              className="journey-focus-target min-w-0 scroll-mt-40 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <h3 id={`${suggestionDetailId(item.suggestion.id)}-heading`} className="journey-subheading">{cleanSuggestionText(item.suggestion.text)}</h3>
-                  <p className="journey-copy mt-1">{item.suggestion.reason}</p>
+          {visible.map((item) => {
+            const displayStatus = effectiveVerificationStatus(item.verification_status, quality?.evaluator)
+            return (
+              <article
+                key={item.suggestion.id}
+                id={suggestionDetailId(item.suggestion.id)}
+                aria-labelledby={`${suggestionDetailId(item.suggestion.id)}-heading`}
+                tabIndex={-1}
+                className="journey-focus-target min-w-0 scroll-mt-40 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h3 id={`${suggestionDetailId(item.suggestion.id)}-heading`} className="journey-subheading">{cleanSuggestionText(item.suggestion.text)}</h3>
+                    <p className="journey-copy mt-1">{item.suggestion.reason}</p>
+                  </div>
+                  <Pill tone={QUALITY_TONE[displayStatus]}>{QUALITY_LABEL[displayStatus]}</Pill>
                 </div>
-                <Pill tone={QUALITY_TONE[item.verification_status]}>{QUALITY_LABEL[item.verification_status]}</Pill>
-              </div>
-              <RecommendationEvidence suggestion={item.suggestion} mapping={report.result.requirement_evidence} />
-              {item.verification_status === 'needs_review' && (
-                <p className="mt-3 text-xs leading-5 text-amber-800 dark:text-amber-300">{item.evaluation.explanation}</p>
-              )}
-            </article>
-          ))}
+                <RecommendationEvidence suggestion={item.suggestion} mapping={report.result.requirement_evidence} />
+                {displayStatus === 'needs_review' && (
+                  <p className="mt-3 text-xs leading-5 text-amber-800 dark:text-amber-300">{item.evaluation.explanation}</p>
+                )}
+              </article>
+            )
+          })}
         </div>
       )}
     </Section>
@@ -591,16 +628,7 @@ export default function ReportView({
 
   const vaultRemediations = !isSharedView ? (result.vault_remediations ?? []) : []
   const vaultCoveredSkillKeys = new Set(vaultRemediations.map((r) => r.missing_skill.trim().toLowerCase()))
-  const appliedVaultGain = vaultRemediations.reduce(
-    (sum, item, idx) => (appliedKeys.has(`vault-rem-${idx}`) ? sum + item.estimated_ats_gain : sum),
-    0,
-  )
-  const potentialAtsScore = !isSharedView ? (result.potential_score ?? null) : null
-  const liveAtsScore =
-    potentialAtsScore != null && appliedVaultGain > 0
-      ? Math.min(potentialAtsScore, result.ats_score + appliedVaultGain)
-      : result.ats_score
-  const atsMatchScore = liveAtsScore ?? result.overall_match
+  const atsMatchScore = result.ats_score ?? result.overall_match
   const hasResumeImprovements =
     !isSharedView &&
     ((result.resume_additions?.length ?? 0) > 0 ||
@@ -724,8 +752,7 @@ export default function ReportView({
 
   function prepareEditorHandoff(target?: { section: string; snippet?: string; bulletId?: string }) {
     const guidanceData = {
-      ats_score: liveAtsScore,
-      potential_score: potentialAtsScore,
+      ats_score: result.ats_score,
       vault_remediations: result.vault_remediations ?? [],
       resume_additions: result.resume_additions || [],
       bullet_improvements: result.bullet_improvements || [],
@@ -796,7 +823,6 @@ export default function ReportView({
                 // Keep the one-time handoff in this browser tab only.
                 const guidanceData = {
                   ats_score: result.ats_score,
-                  potential_score: result.potential_score ?? null,
                   vault_remediations: result.vault_remediations ?? [],
                   resume_additions: result.resume_additions || [],
                   bullet_improvements: result.bullet_improvements || [],
@@ -825,7 +851,6 @@ export default function ReportView({
                 setActiveAction('edit-signin')
                 const guidanceData = {
                   ats_score: result.ats_score,
-                  potential_score: result.potential_score ?? null,
                   vault_remediations: result.vault_remediations ?? [],
                   resume_additions: result.resume_additions || [],
                   bullet_improvements: result.bullet_improvements || [],
@@ -1138,6 +1163,7 @@ export default function ReportView({
             <div className="grid min-w-0 gap-6">
               <NextImprovements
                 suggestions={result.evaluated_suggestions ?? []}
+                evaluator={result.suggestion_quality?.evaluator}
                 onReview={(suggestion) => {
                   const target = resolveImprovementTarget(suggestion, result, availableSectionIds)
                   selectSection(target.section, { id: target.targetId ?? `report-tab-${target.section}`, scroll: true })
@@ -1172,8 +1198,7 @@ export default function ReportView({
               </div>
               <div className="grid gap-4">
                 <AtsScoreGuide
-                  score={liveAtsScore}
-                  potentialScore={potentialAtsScore}
+                  score={atsMatchScore}
                   embedded
                 />
                 <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{result.summary}</p>
@@ -1199,11 +1224,6 @@ export default function ReportView({
                       </p>
                     </div>
                   </div>
-                  {potentialAtsScore != null && potentialAtsScore > liveAtsScore && (
-                    <span className="inline-flex items-center rounded-full border border-emerald-300 dark:border-emerald-700 bg-white/90 dark:bg-slate-900 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                      Up to +{potentialAtsScore - liveAtsScore} ATS pts
-                    </span>
-                  )}
                 </div>
                 <div className="divide-y divide-slate-100 dark:divide-zinc-800">
                   {vaultRemediations.map((item, idx) => {
@@ -1216,7 +1236,7 @@ export default function ReportView({
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Pill tone="emerald">Closes gap: {item.missing_skill}</Pill>
                             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                              From {item.entry_title} · +{item.estimated_ats_gain} pts
+                              From {item.entry_title}
                             </span>
                           </div>
                           {!readOnly && user && (

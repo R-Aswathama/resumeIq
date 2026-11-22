@@ -21,11 +21,12 @@ def test_build_vault_remediations_matches_missing_skills_and_prefers_quantified_
         vault_text=vault_notes,
         base_ats_score=66,
     )
-    assert potential is not None
-    assert 66 < potential <= 96
+    # Never fabricate a synthetic potential_score or per-skill estimated_ats_gain
+    assert potential is None
 
     by_skill = {item.missing_skill: item for item in remediations}
     assert set(by_skill.keys()) == {"Redis", "Kubernetes", "Go"}
+    assert all(item.estimated_ats_gain is None for item in remediations)
     # Rust is NOT in the Career Vault -> MUST NOT be fabricated
     assert "Rust" not in by_skill
     # Quantified Redis bullet is preferred over unquantified staging bullet

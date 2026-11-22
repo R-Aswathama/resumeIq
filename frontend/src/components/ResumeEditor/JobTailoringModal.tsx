@@ -204,11 +204,6 @@ export default function JobTailoringModal({
                 <div className="text-xs font-medium text-content-muted">ATS alignment</div>
                 <div className="mt-1 text-3xl font-bold text-content-primary">{guidance.ats_score}%</div>
                 <div className="mt-2"><AtsScoreBadge score={guidance.ats_score} /></div>
-                {guidance.potential_score != null && guidance.potential_score > guidance.ats_score && (
-                  <div className="mt-2 inline-flex items-center rounded-full border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
-                    With Vault: {guidance.potential_score}% (+{guidance.potential_score - guidance.ats_score})
-                  </div>
-                )}
               </div>
               <div>
                 {(guidance.target_role || guidance.target_company) && (

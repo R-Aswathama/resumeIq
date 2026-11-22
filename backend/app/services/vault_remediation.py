@@ -86,15 +86,17 @@ def build_vault_remediations(
     *,
     missing_skills: Iterable[str],
     vault_text: str | None,
-    base_ats_score: int,
+    base_ats_score: int = 0,
     provider_remediations: list[dict] | None = None,
     max_items: int = 6,
 ) -> tuple[int | None, list[VaultRemediation]]:
     """Cross-reference missing JD skills against the candidate's Career Vault.
 
-    Returns (potential_ats_score, remediations). Base ATS score is never mutated.
-    Every returned remediation is strictly substantiated by text present in vault_text.
+    Returns (None, remediations). Never invents synthetic ATS point gains or
+    a formulaic potential ATS score. Every returned remediation is strictly
+    substantiated by text present in vault_text.
     """
+    del base_ats_score
     if not vault_text or not vault_text.strip():
         return None, []
 
@@ -119,7 +121,6 @@ def build_vault_remediations(
     remediations: list[VaultRemediation] = []
     seen_skills: set[str] = set()
     used_bullets: set[str] = set()
-    total_missing = max(1, len(clean_missing))
 
     for skill in clean_missing:
         key = skill.casefold()
@@ -147,12 +148,6 @@ def build_vault_remediations(
             chosen_section = target_section
         chosen_entry_title = str(prov.get("entry_title") or entry_title).strip() or entry_title
 
-        has_metric = _line_has_metric(drop_in_bullet) or _line_has_metric(best_bullet)
-        # Estimate conservative gain per covered gap relative to remaining ATS headroom
-        headroom = max(0, 96 - base_ats_score)
-        per_gap_base = max(3, min(8, round((headroom * 0.7) / total_missing) + (1 if has_metric else 0)))
-        gain = max(2, min(10, per_gap_base))
-
         remediations.append(
             VaultRemediation(
                 missing_skill=skill,
@@ -160,10 +155,10 @@ def build_vault_remediations(
                 entry_title=chosen_entry_title[:120],
                 bullet=drop_in_bullet[:600],
                 vault_excerpt=best_bullet[:320],
-                estimated_ats_gain=gain,
+                estimated_ats_gain=None,
                 reason=str(prov.get("reason")).strip()
                 if prov and prov.get("reason")
-                else f"Found verified {skill} evidence under {chosen_entry_title} in your Career Vault.",
+                else f"Matched {skill} note under {chosen_entry_title} in your Career Vault.",
             )
         )
         seen_skills.add(key)
@@ -171,12 +166,4 @@ def build_vault_remediations(
         if len(remediations) >= max_items:
             break
 
-    if not remediations:
-        return None, []
-
-    total_gain = sum(item.estimated_ats_gain for item in remediations)
-    # Keep potential score honest and bounded (never > 96, never equal to base if gaps were covered and base < 96)
-    capped_gain = min(total_gain, max(0, 96 - base_ats_score), 28)
-    potential_score = min(96, base_ats_score + capped_gain) if capped_gain > 0 else None
-
-    return potential_score, remediations
+    return None, remediations

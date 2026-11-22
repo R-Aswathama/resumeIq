@@ -700,7 +700,8 @@ async def evaluate_analysis_suggestions(
         elif evaluator_failed:
             status = "unverified"
         elif (
-            candidate.suggestion.confidence < 0.65
+            evaluator != "azure_openai"
+            or candidate.suggestion.confidence < 0.65
             or evaluation.groundedness < _MIN_VERIFICATION_SCORE
             or evaluation.role_relevance < _MIN_VERIFICATION_SCORE
             or evaluation.hallucination_risk >= 45
@@ -722,7 +723,13 @@ async def evaluate_analysis_suggestions(
         "rejected": sum(item.verification_status == "rejected" for item in evaluated),
         "unverified": sum(item.verification_status == "unverified" for item in evaluated),
     }
-    status = "unverified" if evaluator_failed else "verified" if not counts["needs_review"] and not counts["rejected"] else "partially_verified"
+    status = (
+        "unverified"
+        if evaluator_failed
+        else "verified"
+        if evaluator == "azure_openai" and not counts["needs_review"] and not counts["rejected"]
+        else "partially_verified"
+    )
     summary = SuggestionQualitySummary(
         status=status,
         evaluator=evaluator,
