@@ -597,12 +597,13 @@ describe('ReportView tabs', () => {
     const outreachLink = screen.getByRole('link', { name: /Recruiter outreach kit/ })
     expect(outreachLink).toHaveAttribute('href', '/outreach?reportId=rep-test-123')
 
-    // Bottom callout section
+    // Bottom callout section uses accurate neutral copy (never claims "Ready to apply")
     expect(
       screen.getByRole('heading', {
-        name: 'Ready to apply for Backend Engineer at Example Corp?',
+        name: 'Draft a cover letter for Backend Engineer at Example Corp',
       }),
     ).toBeInTheDocument()
+    expect(screen.queryByText(/Ready to apply for/i)).not.toBeInTheDocument()
     const calloutLink = screen.getByRole('link', { name: /Generate Cover Letter/ })
     expect(calloutLink).toHaveAttribute('href', '/cover-letter?reportId=rep-test-123')
   })
@@ -1138,8 +1139,12 @@ describe('ReportView shared candidate showcase', () => {
       </MemoryRouter>,
     )
 
-    // Header badge and title
+    // Header badge and title (no fabricated "Verified" claim)
     expect(screen.getByText('Candidate Fit Showcase')).toBeInTheDocument()
+    expect(screen.getByText('Shared Fit Summary')).toBeInTheDocument()
+    expect(screen.queryByText('Verified Candidate Profile')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Verified matches against/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/verified qualifications/i)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: "Morgan Showcase's Candidate Fit Profile" })).toBeInTheDocument()
 
     // Navigation tabs limited to Overview and Strengths & Role Fit
@@ -1206,13 +1211,22 @@ describe('ReportView shared candidate showcase', () => {
     )
     await waitFor(() => expect(mocks.getReportShareLinks).toHaveBeenCalledWith('report-deep-1'))
 
-    // 1. Blocker Fix in Editor link sets skills highlightTarget
+    // 1. Blocker Fix in Editor link sets skills highlightTarget and bottom CTA softens when blocked
+    expect(
+      screen.getByRole('heading', { name: 'Draft a cover letter once gaps are addressed' }),
+    ).toBeInTheDocument()
     const fixBlockerLink = screen.getByRole('link', { name: /Fix in Editor/i })
     expect(fixBlockerLink).toHaveAttribute('href', '/report/report-deep-1/resume')
     fireEvent.click(fixBlockerLink)
     expect(JSON.parse(sessionStorage.getItem('resumeEditor_highlightTarget') ?? 'null')).toMatchObject({
       section: 'skills',
     })
+
+    // How to read guide reflects actual rendered sections (no stale ghost sections)
+    fireEvent.click(screen.getByRole('button', { name: 'How to read this section' }))
+    expect(screen.queryByText(/referral status/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/5-signal radar/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/Overall match & ATS alignment/i)).toBeInTheDocument()
 
     // 2. Fit & gaps -> Fix skills in Editor link
     fireEvent.click(screen.getByRole('tab', { name: 'Fit & gaps' }))

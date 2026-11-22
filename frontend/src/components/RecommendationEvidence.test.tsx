@@ -111,12 +111,13 @@ describe('Job requirement evidence map', () => {
       requirements: [mapping.requirements[0], supportedRequirement],
     }
     const { rerender } = render(<RequirementEvidenceView mapping={mixedMapping} onlySupported />)
-    expect(screen.getByText('Verified requirement evidence')).toBeVisible()
+    expect(screen.getByText('Matched requirement evidence')).toBeVisible()
+    expect(screen.queryByText('Verified requirement evidence')).not.toBeInTheDocument()
     expect(screen.queryByText(/Experience needs clarification/)).not.toBeInTheDocument()
 
     // When none are supported, renders null
     rerender(<RequirementEvidenceView mapping={mapping} onlySupported />)
-    expect(screen.queryByText('Verified requirement evidence')).not.toBeInTheDocument()
+    expect(screen.queryByText('Matched requirement evidence')).not.toBeInTheDocument()
   })
 
   it('formats role requirement and responsibility labels cleanly without duplicate titles', () => {

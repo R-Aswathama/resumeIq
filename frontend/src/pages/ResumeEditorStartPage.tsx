@@ -38,6 +38,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   createManualResume,
   downloadManualResumePdf,
+  getCareerVault,
   getManualResume,
   getManualResumes,
   getOwnedReports,
@@ -131,6 +132,7 @@ export default function ResumeEditorStartPage() {
   const [renameError, setRenameError] = useState<string | null>(null)
   const [renameSaving, setRenameSaving] = useState(false)
   const [vaultModalOpen, setVaultModalOpen] = useState(false)
+  const [vaultWordCount, setVaultWordCount] = useState<number | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [activeTabFilter, setActiveTabFilter] = useState<'all' | 'resumes' | 'reports'>(
     initialView === 'reports' ? 'reports' : initialView === 'resumes' ? 'resumes' : 'all'
@@ -279,6 +281,17 @@ export default function ResumeEditorStartPage() {
       })
   }
 
+  function loadVaultStatus() {
+    getCareerVault()
+      .then((vault) => {
+        const trimmed = (vault?.raw_content ?? '').trim()
+        setVaultWordCount(trimmed ? trimmed.split(/\s+/).length : 0)
+      })
+      .catch(() => {
+        setVaultWordCount(null)
+      })
+  }
+
   useEffect(() => {
     if (!user || !status?.resume_editor_available) return
     let active = true
@@ -295,6 +308,15 @@ export default function ResumeEditorStartPage() {
       })
       .finally(() => {
         if (active) setReportsLoading(false)
+      })
+    getCareerVault()
+      .then((vault) => {
+        if (!active) return
+        const trimmed = (vault?.raw_content ?? '').trim()
+        setVaultWordCount(trimmed ? trimmed.split(/\s+/).length : 0)
+      })
+      .catch(() => {
+        if (active) setVaultWordCount(null)
       })
     return () => {
       active = false
@@ -572,7 +594,7 @@ export default function ResumeEditorStartPage() {
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Readiness reports • Filter</p>
         </button>
 
-        {/* Metric 3: Top ATS Score */}
+        {/* Metric 3: Top Match Score */}
         <button
           type="button"
           onClick={() => {
@@ -588,16 +610,16 @@ export default function ResumeEditorStartPage() {
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Top ATS Score</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Top Match Score</span>
             <div className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
               <Zap className="h-4 w-4" />
             </div>
           </div>
           <div className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">
-            <AnimatedScore value={highestMatch} fallback="Ready" />
+            <AnimatedScore value={highestMatch} fallback="--" />
           </div>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            {averageMatch !== null ? `Average match: ${averageMatch}% • Sort` : 'Single-column validated'}
+            {averageMatch !== null ? `Average match: ${averageMatch}% • Sort` : 'No reports yet'}
           </p>
         </button>
 
@@ -608,13 +630,17 @@ export default function ResumeEditorStartPage() {
           className="text-left rounded-2xl border border-slate-200/80 bg-white/70 p-4 shadow-sm backdrop-blur-sm transition-[transform,box-shadow,border-color] duration-150 ease-out hover:scale-[1.01] hover:shadow-md hover:border-purple-500/50 active:scale-[0.98] dark:border-slate-800/80 dark:bg-slate-900/60"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Brag Sheet</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Career Vault</span>
             <div className="grid h-8 w-8 place-items-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
               <Sparkles className="h-4 w-4" />
             </div>
           </div>
-          <div className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">Active</div>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Master accomplishments • Open</p>
+          <div className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">
+            {vaultWordCount === null ? '--' : vaultWordCount > 0 ? `${vaultWordCount} words` : 'Empty'}
+          </div>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            {vaultWordCount && vaultWordCount > 0 ? 'Master accomplishments • Open' : 'Add accomplishments • Open'}
+          </p>
         </button>
       </div>
 
@@ -1316,39 +1342,56 @@ export default function ResumeEditorStartPage() {
             </div>
           )}
 
-          {/* ATS Readiness Gauge Widget */}
+          {/* Report Match Snapshot Widget (real data only) */}
           <div className="rounded-2xl border border-slate-200/80 bg-white/70 p-5 shadow-sm backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/60">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">ATS Readiness</h3>
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60">
-                High Compatibility
-              </span>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Report Snapshot</h3>
+              {reports.length > 0 && (
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 border border-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
+                  {reports.length} report{reports.length === 1 ? '' : 's'}
+                </span>
+              )}
             </div>
 
-            <div className="mt-4 flex items-center gap-4">
-              <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-sky-600 text-white font-black text-xl shadow-md shadow-brand-500/20">
-                <AnimatedScore value={highestMatch ?? 93} fallback="93%" />
+            {highestMatch !== null ? (
+              <div className="mt-4 flex items-center gap-4">
+                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-sky-600 text-white font-black text-xl shadow-md shadow-brand-500/20">
+                  <AnimatedScore value={highestMatch} fallback="--" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Highest Job Match</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {averageMatch !== null
+                      ? `Average across ${matchScores.length} analyzed role${matchScores.length === 1 ? '' : 's'}: ${averageMatch}%.`
+                      : 'Based on your saved readiness reports.'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="text-sm font-bold text-slate-900 dark:text-white">ATS Filter Guard</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Single-column standard LaTeX formatting ensures clean parsing.
+            ) : (
+              <div className="mt-3 space-y-2">
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                  No readiness reports yet. Analyze a resume against a real job description to see your match score and skill gaps.
                 </p>
+                <Link
+                  to="/analyze"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline dark:text-sky-400"
+                >
+                  <span>Run your first analysis</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
               </div>
-            </div>
+            )}
 
-            <div className="mt-5 space-y-2.5 border-t border-slate-200/60 pt-4 dark:border-slate-800/60">
-              <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                <span>Single-column format validated</span>
+            <div className="mt-4 space-y-2 border-t border-slate-200/60 pt-3.5 dark:border-slate-800/60 text-xs text-slate-600 dark:text-slate-300">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400">Saved resumes</span>
+                <span className="font-semibold text-slate-900 dark:text-white">{resumes.length}</span>
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                <span>Action verbs & metrics active</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                <span>Career Vault alignment verified</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400">Career Vault</span>
+                <span className="font-semibold text-slate-900 dark:text-white">
+                  {vaultWordCount === null ? '--' : vaultWordCount > 0 ? `${vaultWordCount} words` : 'Empty'}
+                </span>
               </div>
             </div>
           </div>
@@ -1589,7 +1632,15 @@ export default function ResumeEditorStartPage() {
       )}
     </AnimatePresence>
 
-      {vaultModalOpen && <CareerVaultModal open={vaultModalOpen} onClose={() => setVaultModalOpen(false)} />}
+      {vaultModalOpen && (
+        <CareerVaultModal
+          open={vaultModalOpen}
+          onClose={() => {
+            setVaultModalOpen(false)
+            loadVaultStatus()
+          }}
+        />
+      )}
     </div>
   )
 }

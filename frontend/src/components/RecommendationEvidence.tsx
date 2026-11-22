@@ -215,7 +215,7 @@ export function RequirementEvidenceView({
   const limited = mapping.resume_truncated || mapping.job_description_truncated || mapping.requirements_truncated
   return (
     <Section
-      title={onlySupported ? 'Verified requirement evidence' : 'Job requirements and your evidence'}
+      title={onlySupported ? 'Matched requirement evidence' : 'Job requirements and your evidence'}
       subtitle={onlySupported ? 'Matching experience from your resume aligned with job requirements' : 'Compare source passages before deciding what to change'}
     >
       <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">

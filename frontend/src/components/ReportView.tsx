@@ -765,7 +765,7 @@ export default function ReportView({
                 Candidate Fit Showcase
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                Verified Candidate Profile
+                Shared Fit Summary
               </span>
             </div>
           )}
@@ -1262,7 +1262,7 @@ export default function ReportView({
 
             <div className="grid gap-6">
               {isSharedView ? (
-                <Section title="Demonstrated skills" subtitle="Verified matches against role requirements">
+                <Section title="Demonstrated skills" subtitle="Skills matched from the submitted resume">
                   <div className="flex flex-wrap gap-2">
                     {result.strengths.length ? (
                       result.strengths.map((skill) => (
@@ -1498,7 +1498,7 @@ export default function ReportView({
                 Evaluating {result.candidate_name || 'this candidate'} for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-zinc-300">
-                This shared profile highlights verified qualifications, demonstrated strengths, and overall role match. Resume editing coaching and bullet rewrites remain private to the candidate.
+                This shared profile highlights matched qualifications, demonstrated strengths, and overall role alignment from the submitted resume. Resume editing coaching and bullet rewrites remain private to the candidate.
               </p>
             </div>
             <Link
@@ -1518,7 +1518,9 @@ export default function ReportView({
                   <Mail className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" /> Next step
                 </div>
                 <h2 id="report-cover-letter-callout-heading" className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">
-                  Ready to apply for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
+                  {result.application_readiness?.status === 'blocked' && result.application_readiness.blockers.length > 0
+                    ? 'Draft a cover letter once gaps are addressed'
+                    : `Draft a cover letter for ${result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}`}
                 </h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                   Draft a tailored cover letter using your matched strengths and this job description.
