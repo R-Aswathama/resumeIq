@@ -93,14 +93,20 @@ export function useEditorHighlightTarget(
         ]
 
     let fadeTimer: number | undefined
+    let retryTimer: number | undefined
     let highlightedEl: HTMLElement | null = null
 
-    const run = () => {
+    const run = (allowRetry: boolean) => {
       const doc = win.document
       if (!doc?.querySelector) return
       let targetEl: HTMLElement | null = null
       if (highlightTarget.bulletId) {
         targetEl = doc.querySelector(`[data-bullet-id="${escapeAttrValue(highlightTarget.bulletId)}"]`)
+        if (!targetEl && allowRetry) {
+          // Entry card may have just expanded from collapsed state in the same commit
+          retryTimer = win.setTimeout(() => run(false), 60)
+          return
+        }
       }
       if (!targetEl && highlightTarget.entryId) {
         targetEl = doc.querySelector(`[data-entry-id="${escapeAttrValue(highlightTarget.entryId)}"]`)
@@ -131,13 +137,14 @@ export function useEditorHighlightTarget(
 
     let timer: number | undefined
     if (isEditTone) {
-      run()
+      run(true)
     } else {
-      timer = win.setTimeout(run, 150)
+      timer = win.setTimeout(() => run(true), 150)
     }
 
     return () => {
       if (timer !== undefined) win.clearTimeout(timer)
+      if (retryTimer !== undefined) win.clearTimeout(retryTimer)
       if (fadeTimer !== undefined) win.clearTimeout(fadeTimer)
       highlightedEl?.classList.remove(...classes)
     }

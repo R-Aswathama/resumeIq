@@ -1809,7 +1809,8 @@ describe('ResumeEditorPage', () => {
 
     // Dismiss the remaining bullet rewrite -> AI tips button disappears cleanly
     fireEvent.click(within(canvas).getByRole('button', { name: 'Review AI suggestion for bullet' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    const canvasSuggestionPopover = screen.getByRole('region', { name: 'AI bullet suggestion' })
+    fireEvent.click(within(canvasSuggestionPopover).getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByRole('button', { name: 'Toggle AI highlights' })).not.toBeInTheDocument()
 
     // Live PDF preview receives the newly added Kubernetes skill
@@ -2972,5 +2973,80 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     expect(anchorClick).toHaveBeenCalled()
 
     anchorClick.mockRestore()
+  })
+
+  it('jumps to and highlights the edited section and bullet on Undo, shows 1-click Redo notice, and lets users peek and revert from the history menu', async () => {
+    const docWithSections: StructuredResume = {
+      ...document(),
+      experience: [
+        {
+          id: 'exp-1',
+          organization: 'Acme Cloud',
+          title: 'Backend Engineer',
+          bullets: [{ id: 'exp-b-1', text: 'Built resilient Python APIs.' }],
+        },
+      ],
+      projects: [
+        {
+          id: 'proj-1',
+          name: 'Agent Memory',
+          summary: null,
+          links: [],
+          technologies: ['Python'],
+          bullets: [{ id: 'proj-b-1', text: 'Designed shared memory store.' }],
+        },
+      ],
+    }
+    mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithSections }))
+
+    const scrollIntoViewSpy = vi.fn()
+    const origScrollIntoView = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = scrollIntoViewSpy
+
+    try {
+      renderPage()
+      await screen.findByLabelText('Full name')
+
+      const nav = screen.getByRole('navigation', { name: 'Resume sections' })
+
+      // 1. Edit Experience bullet
+      fireEvent.click(within(nav).getByRole('button', { name: /^Experience/ }))
+      const expBullet = screen.getByLabelText('Experience bullets 1')
+      fireEvent.change(expBullet, { target: { value: 'Built resilient Python APIs serving 50k RPS.' } })
+
+      // 2. Switch to Projects tab and edit Project bullet
+      fireEvent.click(within(nav).getByRole('button', { name: /^Projects/ }))
+      const projBullet = screen.getByLabelText('Project bullets 1')
+      fireEvent.change(projBullet, { target: { value: 'Designed distributed shared memory store.' } })
+
+      // 3. Switch to Skills tab (off-tab from both edits) and click Undo
+      fireEvent.click(within(nav).getByRole('button', { name: /^Skills/ }))
+      const historyGroup = screen.getByRole('group', { name: 'Edit history' })
+      scrollIntoViewSpy.mockClear()
+      fireEvent.click(within(historyGroup).getByRole('button', { name: /^Undo$/ }))
+
+      // Undo jumps straight to Projects, restores bullet, highlights it, and shows notice with 1-click Redo
+      const restoredProjBullet = screen.getByLabelText('Project bullets 1')
+      expect(restoredProjBullet).toHaveValue('Designed shared memory store.')
+      expect(scrollIntoViewSpy).toHaveBeenCalled()
+      const notice = screen.getByTestId('history-transition-notice')
+      expect(notice).toHaveTextContent(/Undone:\s*Edited Project bullet/i)
+
+      // 4. Click 1-click Redo on the notice -> restores project edit
+      fireEvent.click(within(notice).getByRole('button', { name: 'Redo' }))
+      expect(screen.getByLabelText('Project bullets 1')).toHaveValue('Designed distributed shared memory store.')
+
+      // 5. Open Edit history steps menu -> inspect both checkpoints and jump back to Experience edit
+      fireEvent.click(within(historyGroup).getByRole('button', { name: 'Edit history steps' }))
+      const menu = screen.getByRole('menu', { name: 'Recent edit checkpoints' })
+      const expCheckpoint = within(menu).getByRole('menuitem', { name: /Edited Experience bullet/i })
+      fireEvent.click(expCheckpoint)
+
+      // Jumps straight back to Experience tab and reverts both edits cleanly
+      expect(screen.getByLabelText('Experience bullets 1')).toHaveValue('Built resilient Python APIs.')
+      expect(screen.getByTestId('history-transition-notice')).toHaveTextContent(/Reverted 2 edits/i)
+    } finally {
+      HTMLElement.prototype.scrollIntoView = origScrollIntoView
+    }
   })
 })

@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, FileText, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, FileText, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -77,9 +77,12 @@ import {
 } from '../components/ResumeEditor/vaultSyncUtils'
 import {
   createEmptyDraftHistory,
+  formatHistorySectionLabel,
+  jumpDraftHistory,
   pushDraftHistory,
   stepDraftRedo,
   stepDraftUndo,
+  type DraftHistoryEntry,
   type DraftHistoryState,
 } from '../components/ResumeEditor/draftHistory'
 import { computeLiveKeywordCoverage } from '../components/ResumeEditor/liveKeywordTracker'
@@ -274,6 +277,15 @@ export default function ResumeEditorPage() {
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [dismissedAiKeys, setDismissedAiKeys] = useState<Set<string>>(() => new Set())
   const [draftHistory, setDraftHistory] = useState<DraftHistoryState>(() => createEmptyDraftHistory())
+  const [historyMenuOpen, setHistoryMenuOpen] = useState(false)
+  const historyMenuRef = useRef<HTMLDivElement | null>(null)
+  const [historyNotice, setHistoryNotice] = useState<{
+    action: 'undone' | 'redone'
+    label: string
+    sectionLabel: string | null
+    steps: number
+  } | null>(null)
+  const historyNoticeTimerRef = useRef<number | null>(null)
   const [vaultRawContent, setVaultRawContent] = useState<string | null>(null)
   const [pendingVaultSyncBullets, setPendingVaultSyncBullets] = useState<VaultAppendItem[]>([])
   const [syncingNewBullets, setSyncingNewBullets] = useState(false)
@@ -902,6 +914,34 @@ export default function ResumeEditorPage() {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
+
+  useEffect(() => {
+    if (!historyMenuOpen) return
+    function handleOutsidePointer(event: MouseEvent) {
+      if (historyMenuRef.current && !historyMenuRef.current.contains(event.target as Node)) {
+        setHistoryMenuOpen(false)
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setHistoryMenuOpen(false)
+      }
+    }
+    window.addEventListener('mousedown', handleOutsidePointer)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('mousedown', handleOutsidePointer)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [historyMenuOpen])
+
+  useEffect(() => {
+    return () => {
+      if (historyNoticeTimerRef.current !== null) {
+        window.clearTimeout(historyNoticeTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (!saveModalOpen) return
@@ -1654,22 +1694,24 @@ export default function ResumeEditorPage() {
   ) {
     const resolved =
       typeof options === 'boolean'
-        ? { skipHistory: false, isAi: options, label: options ? 'Applied AI edit' : 'Edit resume' }
+        ? { skipHistory: false, isAi: options, label: options ? 'Applied AI edit' : undefined }
         : {
             skipHistory: Boolean(options?.skipHistory),
             isAi: Boolean(options?.isAi),
-            label: options?.label ?? (options?.isAi ? 'Applied AI edit' : 'Edit resume'),
+            label: options?.label ?? (options?.isAi ? 'Applied AI edit' : undefined),
           }
+    const syncedNext = synchronizeResumeSectionOrder(next)
     if (!resolved.skipHistory && draft) {
       setDraftHistory((current) =>
         pushDraftHistory(current, draft, {
           label: resolved.label,
           isAi: resolved.isAi,
+          nextDraft: syncedNext,
         }),
       )
     }
     editRevision.current += 1
-    setDraft(synchronizeResumeSectionOrder(next))
+    setDraft(syncedNext)
     setError(null)
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
     setDownloaded(null)
@@ -1926,20 +1968,92 @@ export default function ResumeEditorPage() {
     })
   }
 
+  function revealHistoryTransition(
+    restoredDraft: StructuredResume,
+    entry: DraftHistoryEntry,
+    action: 'undone' | 'redone',
+    steps = 1,
+  ) {
+    const target = entry.target
+    let resolvedSection: EditorTab | null = null
+    if (target?.section) {
+      const builtInTabs = new Set([
+        'contact',
+        'summary',
+        'education',
+        'experience',
+        'projects',
+        'achievements',
+        'skills',
+        'sections',
+      ])
+      const hasCustom = (restoredDraft.custom_sections ?? []).some(
+        (sec) => sec.id === target.section,
+      )
+      if (builtInTabs.has(target.section) || hasCustom) {
+        resolvedSection = target.section as EditorTab
+      } else {
+        resolvedSection = 'sections'
+      }
+    }
+
+    if (resolvedSection) {
+      setActiveTab(resolvedSection)
+      setMobileView('edit')
+      setHighlightTarget({
+        section: resolvedSection,
+        entryId: target?.entryId,
+        bulletId: target?.bulletId,
+        focusField: false,
+        tone: 'edit',
+        nonce: Date.now(),
+      })
+    }
+
+    const sectionLabel = formatHistorySectionLabel(resolvedSection ?? target?.section, restoredDraft)
+    setHistoryNotice({
+      action,
+      label: entry.label,
+      sectionLabel,
+      steps,
+    })
+    if (historyNoticeTimerRef.current !== null) {
+      window.clearTimeout(historyNoticeTimerRef.current)
+    }
+    historyNoticeTimerRef.current = window.setTimeout(() => {
+      setHistoryNotice(null)
+      historyNoticeTimerRef.current = null
+    }, 4500)
+  }
+
   function handleUndoDraft() {
     if (!draft) return
     const stepped = stepDraftUndo(draftHistory, draft)
     if (!stepped) return
+    setHistoryMenuOpen(false)
     setDraftHistory(stepped.nextHistory)
     changeDraft(stepped.restoredDraft, { skipHistory: true })
+    revealHistoryTransition(stepped.restoredDraft, stepped.entry, 'undone', 1)
   }
 
   function handleRedoDraft() {
     if (!draft) return
     const stepped = stepDraftRedo(draftHistory, draft)
     if (!stepped) return
+    setHistoryMenuOpen(false)
     setDraftHistory(stepped.nextHistory)
     changeDraft(stepped.restoredDraft, { skipHistory: true })
+    revealHistoryTransition(stepped.restoredDraft, stepped.entry, 'redone', 1)
+  }
+
+  function handleJumpToHistoryStep(targetPastIndex: number) {
+    if (!draft) return
+    const jumped = jumpDraftHistory(draftHistory, draft, targetPastIndex)
+    if (!jumped) return
+    setHistoryMenuOpen(false)
+    setDraftHistory(jumped.nextHistory)
+    changeDraft(jumped.restoredDraft, { skipHistory: true })
+    revealHistoryTransition(jumped.restoredDraft, jumped.entry, 'undone', jumped.stepsUndone)
   }
 
   function handleApplyVaultAddition(addition: VaultAddition) {
@@ -2445,9 +2559,10 @@ export default function ResumeEditorPage() {
             )}
             {(draftHistory.past.length > 0 || draftHistory.future.length > 0) && (
               <div
+                ref={historyMenuRef}
                 role="group"
                 aria-label="Edit history"
-                className="inline-flex items-center gap-0.5 rounded-lg border border-border-theme bg-surface-subtle p-0.5"
+                className="relative inline-flex items-center gap-0.5 rounded-lg border border-border-theme bg-surface-subtle p-0.5"
               >
                 <button
                   type="button"
@@ -2462,15 +2577,24 @@ export default function ResumeEditorPage() {
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{topUndoEntry?.isAi ? 'Undo AI' : 'Undo'}</span>
-                  {draftHistory.past.length > 1 && (
-                    <span
-                      aria-hidden="true"
-                      className="rounded bg-slate-200/80 dark:bg-slate-700 px-1 text-[10px] font-semibold tabular-nums text-content-muted"
-                    >
-                      {draftHistory.past.length}
-                    </span>
-                  )}
                 </button>
+                {draftHistory.past.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setHistoryMenuOpen((open) => !open)}
+                    aria-label="Edit history steps"
+                    aria-expanded={historyMenuOpen}
+                    aria-haspopup="menu"
+                    title="Inspect recent edits and jump to any step"
+                    className="inline-flex min-h-7 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-content-muted hover:bg-surface hover:text-content-primary transition-colors cursor-pointer"
+                  >
+                    <span>{draftHistory.past.length}</span>
+                    <ChevronDown
+                      className={`h-3 w-3 transition-transform ${historyMenuOpen ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
                 {draftHistory.future.length > 0 && (
                   <button
                     type="button"
@@ -2485,6 +2609,61 @@ export default function ResumeEditorPage() {
                   >
                     <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
+                )}
+
+                {historyMenuOpen && draftHistory.past.length > 0 && (
+                  <div
+                    role="menu"
+                    aria-label="Recent edit checkpoints"
+                    className="absolute right-0 top-full z-40 mt-1.5 w-72 overflow-hidden rounded-xl border border-border-theme bg-surface shadow-xl"
+                  >
+                    <div className="flex items-center justify-between border-b border-border-theme bg-surface-subtle/80 px-3 py-2 text-[11px]">
+                      <span className="font-semibold text-content-primary">
+                        Recent edits ({draftHistory.past.length})
+                      </span>
+                      <span className="text-content-muted">Click any step to revert</span>
+                    </div>
+                    <ul className="max-h-72 overflow-y-auto divide-y divide-border-theme/60 py-1">
+                      {[...draftHistory.past]
+                        .map((entry, pastIndex) => ({ entry, pastIndex }))
+                        .reverse()
+                        .map(({ entry, pastIndex }, listIdx) => {
+                          const sectionChip = formatHistorySectionLabel(entry.target?.section, draft)
+                          const stepsCount = listIdx + 1
+                          return (
+                            <li key={`${entry.timestamp}-${pastIndex}`} role="none">
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => handleJumpToHistoryStep(pastIndex)}
+                                className="flex w-full items-start justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-surface-hover transition-colors cursor-pointer"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="truncate font-medium text-content-primary">
+                                      {entry.label}
+                                    </span>
+                                    {entry.isAi && (
+                                      <span className="shrink-0 rounded bg-brand-100 dark:bg-sky-900/60 px-1 py-0.2 text-[10px] font-semibold text-brand-700 dark:text-sky-300">
+                                        AI
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-content-muted">
+                                    {sectionChip && <span>{sectionChip}</span>}
+                                    {sectionChip && <span aria-hidden="true">·</span>}
+                                    <span>{formatBackupAge(entry.timestamp)}</span>
+                                  </div>
+                                </div>
+                                <span className="shrink-0 self-center text-[10px] font-semibold text-brand-600 dark:text-sky-400">
+                                  {stepsCount === 1 ? 'Undo 1' : `-${stepsCount}`}
+                                </span>
+                              </button>
+                            </li>
+                          )
+                        })}
+                    </ul>
+                  </div>
                 )}
               </div>
             )}
@@ -2750,6 +2929,65 @@ export default function ResumeEditorPage() {
               className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/50 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {historyNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="history-transition-notice"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 dark:border-sky-800/70 bg-brand-50/80 dark:bg-sky-950/40 px-3.5 py-2 text-xs text-content-primary shrink-0"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {historyNotice.action === 'undone' ? (
+              <RotateCcw className="h-3.5 w-3.5 text-brand-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+            ) : (
+              <RotateCw className="h-3.5 w-3.5 text-brand-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+            )}
+            <span className="truncate">
+              <strong className="font-semibold">
+                {historyNotice.action === 'undone'
+                  ? historyNotice.steps > 1
+                    ? `Reverted ${historyNotice.steps} edits`
+                    : 'Undone'
+                  : 'Redone'}
+                :
+              </strong>{' '}
+              {historyNotice.label}
+              {historyNotice.sectionLabel ? ` (${historyNotice.sectionLabel})` : ''}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {historyNotice.action === 'undone' && draftHistory.future.length > 0 && (
+              <button
+                type="button"
+                onClick={handleRedoDraft}
+                className="inline-flex items-center gap-1 rounded-md border border-brand-300 dark:border-sky-700 bg-surface px-2 py-0.5 text-xs font-semibold text-brand-700 dark:text-sky-300 hover:bg-surface-hover transition-colors cursor-pointer"
+              >
+                <RotateCw className="h-3 w-3" aria-hidden="true" />
+                <span>Redo</span>
+              </button>
+            )}
+            {historyNotice.action === 'redone' && draftHistory.past.length > 0 && (
+              <button
+                type="button"
+                onClick={handleUndoDraft}
+                className="inline-flex items-center gap-1 rounded-md border border-brand-300 dark:border-sky-700 bg-surface px-2 py-0.5 text-xs font-semibold text-brand-700 dark:text-sky-300 hover:bg-surface-hover transition-colors cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <span>Undo</span>
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Dismiss edit history notice"
+              onClick={() => setHistoryNotice(null)}
+              className="rounded p-0.5 text-content-muted hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>

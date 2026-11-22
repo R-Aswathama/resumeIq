@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { StructuredResume } from '../../types'
 import {
   createEmptyDraftHistory,
+  detectDraftChange,
+  formatHistorySectionLabel,
+  jumpDraftHistory,
   MAX_HISTORY_STEPS,
   pushDraftHistory,
   stepDraftRedo,
@@ -77,5 +80,67 @@ describe('draftHistory', () => {
     }
     expect(history.past).toHaveLength(MAX_HISTORY_STEPS)
     expect(history.past[0].draft.contact.full_name).toBe('Step 8')
+  })
+
+  it('auto-detects exact changed section, entry, and bullet and separates coalescing across different bullets', () => {
+    const base: StructuredResume = {
+      ...makeDraft('Jane Doe'),
+      experience: [
+        {
+          id: 'exp-1',
+          organization: 'Acme',
+          title: 'Engineer',
+          bullets: [
+            { id: 'b-1', text: 'Original bullet one.' },
+            { id: 'b-2', text: 'Original bullet two.' },
+          ],
+        },
+      ],
+    }
+    const editB1 = structuredClone(base)
+    editB1.experience[0].bullets[0].text = 'Updated bullet one.'
+
+    const editB2 = structuredClone(editB1)
+    editB2.experience[0].bullets[1].text = 'Updated bullet two.'
+
+    const diff1 = detectDraftChange(base, editB1)
+    expect(diff1).toEqual({
+      target: { section: 'experience', entryId: 'exp-1', bulletId: 'b-1' },
+      label: 'Edited Experience bullet',
+    })
+
+    let history = createEmptyDraftHistory()
+    history = pushDraftHistory(history, base, { nextDraft: editB1, now: 1000 })
+    // Rapid edit on a different bullet within coalesceMs must NOT coalesce with bullet 1
+    history = pushDraftHistory(history, editB1, { nextDraft: editB2, now: 1300 })
+
+    expect(history.past).toHaveLength(2)
+    expect(history.past[0].target).toEqual({ section: 'experience', entryId: 'exp-1', bulletId: 'b-1' })
+    expect(history.past[1].target).toEqual({ section: 'experience', entryId: 'exp-1', bulletId: 'b-2' })
+    expect(formatHistorySectionLabel('experience', base)).toBe('Experience')
+  })
+
+  it('jumps directly to an older checkpoint while preserving Redo steps', () => {
+    const d0 = makeDraft('Step 0')
+    const d1 = makeDraft('Step 1')
+    const d2 = makeDraft('Step 2')
+    const d3 = makeDraft('Step 3')
+
+    let history = createEmptyDraftHistory()
+    history = pushDraftHistory(history, d0, { label: 'Edit 1', isAi: true, now: 1000, target: { section: 'contact' } })
+    history = pushDraftHistory(history, d1, { label: 'Edit 2', isAi: true, now: 2000, target: { section: 'summary' } })
+    history = pushDraftHistory(history, d2, { label: 'Edit 3', isAi: true, now: 3000, target: { section: 'projects' } })
+
+    const jumped = jumpDraftHistory(history, d3, 0, 4000)
+    expect(jumped).not.toBeNull()
+    expect(jumped?.stepsUndone).toBe(3)
+    expect(jumped?.restoredDraft.contact.full_name).toBe('Step 0')
+    expect(jumped?.entry.target).toEqual({ section: 'contact' })
+    expect(jumped?.nextHistory.past).toHaveLength(0)
+    expect(jumped?.nextHistory.future).toHaveLength(3)
+
+    // Redo walks back forward step by step
+    const r1 = stepDraftRedo(jumped!.nextHistory, jumped!.restoredDraft, 4100)
+    expect(r1?.restoredDraft.contact.full_name).toBe('Step 1')
   })
 })
