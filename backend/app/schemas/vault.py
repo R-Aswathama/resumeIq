@@ -158,6 +158,24 @@ class TrimBulletsRequest(BaseModel):
     resume: StructuredResume
     max_bullets: int = Field(default=6, ge=1, le=12)
     min_chars: int = Field(default=175, ge=100, le=500)
+    include_llm_when_duplicates: bool = False
+
+
+class DuplicateBulletProposal(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    bullet_id: str
+    section: str = "experience"
+    entry_id: str | None = None
+    entry_title: str | None = None
+    text: str
+    duplicate_of_bullet_id: str
+    duplicate_of_section: str = "experience"
+    duplicate_of_entry_title: str | None = None
+    match_type: Literal["exact", "near"] = "exact"
+    similarity: float = 1.0
+    estimated_lines_saved: float = 0.0
+    reason: str = ""
 
 
 class TrimmedBulletProposal(BaseModel):
@@ -178,6 +196,9 @@ class TrimBulletsResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     proposals: list[TrimmedBulletProposal] = Field(default_factory=list)
+    duplicates: list[DuplicateBulletProposal] = Field(default_factory=list)
+    duplicate_lines_saved: float = 0.0
+    skipped_llm_for_duplicates: bool = False
     total_chars_saved: int = 0
     estimated_lines_saved: float = 0.0
     summary: str = ""
@@ -238,6 +259,68 @@ class SuggestSkillsResponse(BaseModel):
     vault_skills: list[SuggestedVaultSkill] = Field(default_factory=list)
     used_vault: bool = False
     summary: str = ""
+
+
+class MetricQuestionPrompt(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    question: str
+    placeholder: str = ""
+    metric_type: str = "impact"
+
+
+class WeakVaultBullet(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    line_index: int
+    section_title: str = "Career Notes"
+    original: str
+    reason: str = "Missing quantifiable metrics such as %, scale, latency, or dollar impact."
+    questions: list[MetricQuestionPrompt] = Field(default_factory=list)
+
+
+class VaultMetricScanRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    raw_content: str | None = Field(default=None, max_length=200_000)
+    max_items: int = Field(default=8, ge=1, le=20)
+
+
+class VaultMetricScanResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    weak_bullets: list[WeakVaultBullet] = Field(default_factory=list)
+    total_bullets_scanned: int = 0
+    quantified_count: int = 0
+    summary: str = ""
+
+
+class MetricAnswerItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    question: str = Field(..., min_length=1, max_length=400)
+    answer: str = Field(..., min_length=1, max_length=400)
+
+
+class VaultMetricEnrichRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    original_bullet: str = Field(..., min_length=3, max_length=1200)
+    section_title: str | None = Field(default=None, max_length=200)
+    answers: list[MetricAnswerItem] = Field(..., min_length=1, max_length=6)
+
+
+class VaultMetricEnrichResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    original: str
+    enriched: str
+    metrics_incorporated: list[str] = Field(default_factory=list)
+    xyz_breakdown: str = ""
+    reason: str = ""
+
 
 
 

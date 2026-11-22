@@ -38,6 +38,8 @@ const mocks = vi.hoisted(() => ({
   trimLongBullets: vi.fn(),
   generateCoverLetter: vi.fn(),
   saveCoverLetter: vi.fn(),
+  scanVaultWeakMetrics: vi.fn(),
+  enrichVaultMetricBullet: vi.fn(),
 }))
 
 const auth = vi.hoisted(() => ({
@@ -1807,7 +1809,8 @@ describe('ResumeEditorPage', () => {
 
     // Dismiss the remaining bullet rewrite -> AI tips button disappears cleanly
     fireEvent.click(within(canvas).getByRole('button', { name: 'Review AI suggestion for bullet' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    const canvasSuggestionPopover = screen.getByRole('region', { name: 'AI bullet suggestion' })
+    fireEvent.click(within(canvasSuggestionPopover).getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByRole('button', { name: 'Toggle AI highlights' })).not.toBeInTheDocument()
 
     // Live PDF preview receives the newly added Kubernetes skill
@@ -2948,5 +2951,211 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     expect(screen.getByLabelText('Experience bullets 1')).toHaveValue('Worked on payment APIs.')
     expect(screen.getByLabelText('Experience bullets 2')).toHaveValue('Helped migrate database tables.')
     expect(screen.getByRole('button', { name: 'Apply all (2)' })).toBeInTheDocument()
+  })
+
+  it('exports the active resume draft as a formatted Word (.docx) file in 1 click', async () => {
+    mocks.getResumeDocument.mockResolvedValue(editor({ display_name: 'Jane Doe Backend' }))
+    const createObjectURL = vi.fn(() => 'blob:resume-docx')
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    renderPage()
+    await screen.findByLabelText('Full name')
+
+    const docxBtn = screen.getByRole('button', { name: 'Download Word (.docx)' })
+    fireEvent.click(docxBtn)
+
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled())
+    const exportedBlob = (createObjectURL.mock.calls[0] as unknown[])?.[0] as Blob
+    expect(exportedBlob).toBeInstanceOf(Blob)
+    expect(exportedBlob.type).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    expect(exportedBlob.size).toBeGreaterThan(2000)
+    expect(anchorClick).toHaveBeenCalled()
+
+    anchorClick.mockRestore()
+  })
+
+  it('jumps to and highlights the edited section and bullet on Undo, shows 1-click Redo notice, and lets users peek and revert from the history menu', async () => {
+    const docWithSections: StructuredResume = {
+      ...document(),
+      experience: [
+        {
+          id: 'exp-1',
+          organization: 'Acme Cloud',
+          title: 'Backend Engineer',
+          bullets: [{ id: 'exp-b-1', text: 'Built resilient Python APIs.' }],
+        },
+      ],
+      projects: [
+        {
+          id: 'proj-1',
+          name: 'Agent Memory',
+          summary: null,
+          links: [],
+          technologies: ['Python'],
+          bullets: [{ id: 'proj-b-1', text: 'Designed shared memory store.' }],
+        },
+      ],
+    }
+    mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithSections }))
+
+    const scrollIntoViewSpy = vi.fn()
+    const origScrollIntoView = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = scrollIntoViewSpy
+
+    try {
+      renderPage()
+      await screen.findByLabelText('Full name')
+
+      const nav = screen.getByRole('navigation', { name: 'Resume sections' })
+
+      // 1. Edit Experience bullet
+      fireEvent.click(within(nav).getByRole('button', { name: /^Experience/ }))
+      const expBullet = screen.getByLabelText('Experience bullets 1')
+      fireEvent.change(expBullet, { target: { value: 'Built resilient Python APIs serving 50k RPS.' } })
+
+      // 2. Switch to Projects tab and edit Project bullet
+      fireEvent.click(within(nav).getByRole('button', { name: /^Projects/ }))
+      const projBullet = screen.getByLabelText('Project bullets 1')
+      fireEvent.change(projBullet, { target: { value: 'Designed distributed shared memory store.' } })
+
+      // 3. Switch to Skills tab (off-tab from both edits) and click Undo
+      fireEvent.click(within(nav).getByRole('button', { name: /^Skills/ }))
+      const historyGroup = screen.getByRole('group', { name: 'Edit history' })
+      scrollIntoViewSpy.mockClear()
+      fireEvent.click(within(historyGroup).getByRole('button', { name: /^Undo$/ }))
+
+      // Undo jumps straight to Projects, restores bullet, highlights it, and shows notice with 1-click Redo
+      const restoredProjBullet = screen.getByLabelText('Project bullets 1')
+      expect(restoredProjBullet).toHaveValue('Designed shared memory store.')
+      expect(scrollIntoViewSpy).toHaveBeenCalled()
+      const notice = screen.getByTestId('history-transition-notice')
+      expect(notice).toHaveTextContent(/Undone:\s*Edited Project bullet/i)
+
+      // 4. Click 1-click Redo on the notice -> restores project edit
+      fireEvent.click(within(notice).getByRole('button', { name: 'Redo' }))
+      expect(screen.getByLabelText('Project bullets 1')).toHaveValue('Designed distributed shared memory store.')
+
+      // 5. Open Edit history steps menu -> inspect both checkpoints and jump back to Experience edit
+      fireEvent.click(within(historyGroup).getByRole('button', { name: 'Edit history steps' }))
+      const menu = screen.getByRole('menu', { name: 'Recent edit checkpoints' })
+      const expCheckpoint = within(menu).getByRole('menuitem', { name: /Edited Experience bullet/i })
+      fireEvent.click(expCheckpoint)
+
+      // Jumps straight back to Experience tab and reverts both edits cleanly
+      expect(screen.getByLabelText('Experience bullets 1')).toHaveValue('Built resilient Python APIs.')
+      expect(screen.getByTestId('history-transition-notice')).toHaveTextContent(/Reverted 2 edits/i)
+    } finally {
+      HTMLElement.prototype.scrollIntoView = origScrollIntoView
+    }
+  })
+
+  it('surfaces duplicate bullets first in AI trim, removes them in 1 click with Undo AI, and allows opting into LLM trim anyway', async () => {
+    const repeated =
+      'Owned end-to-end engineering of Pay-As-You-Go and Free Trial experiences across subscription eligibility, RBAC, backend APIs, and telemetry.'
+    const docWithDuplicates: StructuredResume = {
+      ...document(),
+      projects: [
+        {
+          id: 'proj-dup-1',
+          name: 'Billing Platform',
+          summary: null,
+          links: [],
+          technologies: ['Python'],
+          bullets: [
+            { id: 'proj-b-keep', text: repeated },
+            { id: 'proj-b-dup-1', text: repeated },
+            { id: 'proj-b-dup-2', text: repeated },
+          ],
+        },
+      ],
+    }
+    mocks.getResumeDocument.mockResolvedValue(
+      editor({
+        document: docWithDuplicates,
+        presentation: {
+          template_id: 'professional',
+          style_options: {
+            font_family: 'lato',
+            density: 'compact',
+            margin: 0.4,
+            heading_style: 'ruled',
+            accent_color: 'navy',
+            contact_icons: true,
+            header_alignment: 'center',
+            font_size: 9.5,
+            style_revision: 'style-v2',
+          },
+        },
+      }),
+    )
+    mocks.previewResumePdf.mockResolvedValue({
+      url: 'blob:two-pages-dup',
+      pageCount: 2,
+      warning: 'two_pages',
+      etag: '"two-pages-dup"',
+    })
+    mocks.trimLongBullets.mockResolvedValue({
+      proposals: [],
+      duplicates: [
+        {
+          bullet_id: 'proj-b-dup-1',
+          section: 'projects',
+          entry_id: 'proj-dup-1',
+          entry_title: 'Billing Platform',
+          text: repeated,
+          duplicate_of_bullet_id: 'proj-b-keep',
+          duplicate_of_section: 'projects',
+          duplicate_of_entry_title: 'Billing Platform',
+          match_type: 'exact',
+          similarity: 1.0,
+          estimated_lines_saved: 2.0,
+          reason: 'Exact duplicate of another bullet in Billing Platform.',
+        },
+        {
+          bullet_id: 'proj-b-dup-2',
+          section: 'projects',
+          entry_id: 'proj-dup-1',
+          entry_title: 'Billing Platform',
+          text: repeated,
+          duplicate_of_bullet_id: 'proj-b-keep',
+          duplicate_of_section: 'projects',
+          duplicate_of_entry_title: 'Billing Platform',
+          match_type: 'exact',
+          similarity: 1.0,
+          estimated_lines_saved: 2.0,
+          reason: 'Exact duplicate of another bullet in Billing Platform.',
+        },
+      ],
+      duplicate_lines_saved: 4.0,
+      skipped_llm_for_duplicates: true,
+      total_chars_saved: 270,
+      estimated_lines_saved: 4.0,
+      summary: 'Found 2 duplicate bullets (~4.0 lines saved). Remove repeats first.',
+    })
+
+    renderPage()
+    const trimButtons = await screen.findAllByRole('button', { name: 'AI trim bullets' })
+    fireEvent.click(trimButtons[0])
+
+    const dupRegion = await screen.findByRole('region', { name: 'Duplicate bullets found' })
+    expect(within(dupRegion).getByText(/Found 2 duplicate bullets \(~4 lines saved\)/i)).toBeInTheDocument()
+
+    // Opting into LLM trim anyway passes include_llm_when_duplicates: true
+    fireEvent.click(within(dupRegion).getByRole('button', { name: 'Trim long bullets anyway' }))
+    await waitFor(() =>
+      expect(mocks.trimLongBullets).toHaveBeenCalledWith(
+        expect.objectContaining({ include_llm_when_duplicates: true }),
+      ),
+    )
+
+    // Remove both duplicates in 1 click -> only 1 bullet stays in Billing Platform, and Undo AI restores all 3
+    fireEvent.click(within(dupRegion).getByRole('button', { name: 'Remove 2 duplicates' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: /^Projects/ }))
+    expect(screen.getByLabelText('Project bullets 1')).toHaveValue(repeated)
+    expect(screen.queryByLabelText('Project bullets 2')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo AI' }))
+    expect(screen.getByLabelText('Project bullets 3')).toHaveValue(repeated)
   })
 })

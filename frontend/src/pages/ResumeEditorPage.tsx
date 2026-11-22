@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, FileText, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Upload, X } from 'lucide-react'
+import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, FileText, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Trash2, Upload, X } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -48,10 +48,12 @@ import type { BulletAiRewriteParams } from '../components/ResumeEditor/BulletAiP
 import type { VaultSnippet } from '../components/ResumeEditor/vaultOutline'
 import { applyVaultAdditionToResume } from '../components/ResumeEditor/vaultUpgradeApply'
 import { getAnalysisJdContext } from '../analysisJdStorage'
+import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import {
   applyCanvasBulletSuggestion,
   buildCanvasAiHighlights,
+  removeDuplicateBulletsFromResume,
   type CanvasBulletSuggestion,
 } from '../components/ResumeEditor/canvasAiHighlights'
 import type { CanvasEditTarget, InteractiveCanvasActions } from '../components/ResumeEditor/CanvasFloatingToolbar'
@@ -76,9 +78,12 @@ import {
 } from '../components/ResumeEditor/vaultSyncUtils'
 import {
   createEmptyDraftHistory,
+  formatHistorySectionLabel,
+  jumpDraftHistory,
   pushDraftHistory,
   stepDraftRedo,
   stepDraftUndo,
+  type DraftHistoryEntry,
   type DraftHistoryState,
 } from '../components/ResumeEditor/draftHistory'
 import { computeLiveKeywordCoverage } from '../components/ResumeEditor/liveKeywordTracker'
@@ -92,6 +97,7 @@ import {
 import type {
   AnalysisResult,
   CoverLetter,
+  DuplicateBulletProposal,
   GuestResumeDocument,
   InlineBulletRewriteResponse,
   InlineSummaryDraftResponse,
@@ -239,6 +245,7 @@ export default function ResumeEditorPage() {
   const [inlineNameDraft, setInlineNameDraft] = useState('')
   const [downloaded, setDownloaded] = useState<'current' | 'earlier' | null>(null)
   const [downloading, setDownloading] = useState(false)
+  const [downloadingDocx, setDownloadingDocx] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [previewStatus, setPreviewStatus] = useState<'idle' | 'updating' | 'current' | 'error'>('idle')
   const [previewError, setPreviewError] = useState<string | null>(null)
@@ -255,6 +262,7 @@ export default function ResumeEditorPage() {
   const [guidance, setGuidance] = useState<AnalysisResult | null>(null)
   const [guidanceLoading, setGuidanceLoading] = useState(false)
   const [guidanceError, setGuidanceError] = useState<string | null>(null)
+  const [guidanceUrlFallback, setGuidanceUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
   const [guidanceSignature, setGuidanceSignature] = useState('')
   const [activeJdSource, setActiveJdSource] = useState<{
     jdText?: string
@@ -271,6 +279,15 @@ export default function ResumeEditorPage() {
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [dismissedAiKeys, setDismissedAiKeys] = useState<Set<string>>(() => new Set())
   const [draftHistory, setDraftHistory] = useState<DraftHistoryState>(() => createEmptyDraftHistory())
+  const [historyMenuOpen, setHistoryMenuOpen] = useState(false)
+  const historyMenuRef = useRef<HTMLDivElement | null>(null)
+  const [historyNotice, setHistoryNotice] = useState<{
+    action: 'undone' | 'redone'
+    label: string
+    sectionLabel: string | null
+    steps: number
+  } | null>(null)
+  const historyNoticeTimerRef = useRef<number | null>(null)
   const [vaultRawContent, setVaultRawContent] = useState<string | null>(null)
   const [pendingVaultSyncBullets, setPendingVaultSyncBullets] = useState<VaultAppendItem[]>([])
   const [syncingNewBullets, setSyncingNewBullets] = useState(false)
@@ -278,6 +295,7 @@ export default function ResumeEditorPage() {
   const [coverLetter, setCoverLetter] = useState<CoverLetter | null>(null)
   const [coverLetterLoading, setCoverLetterLoading] = useState(false)
   const [coverLetterError, setCoverLetterError] = useState<string | null>(null)
+  const [coverLetterUrlFallback, setCoverLetterUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
   const [careerVaultOpen, setCareerVaultOpen] = useState(false)
   const [vaultDrawerOpen, setVaultDrawerOpen] = useState(false)
   const [vaultUpgrade, setVaultUpgrade] = useState<VaultUpgradeResponse | null>(null)
@@ -900,6 +918,34 @@ export default function ResumeEditorPage() {
   }, [dirty])
 
   useEffect(() => {
+    if (!historyMenuOpen) return
+    function handleOutsidePointer(event: MouseEvent) {
+      if (historyMenuRef.current && !historyMenuRef.current.contains(event.target as Node)) {
+        setHistoryMenuOpen(false)
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setHistoryMenuOpen(false)
+      }
+    }
+    window.addEventListener('mousedown', handleOutsidePointer)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('mousedown', handleOutsidePointer)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [historyMenuOpen])
+
+  useEffect(() => {
+    return () => {
+      if (historyNoticeTimerRef.current !== null) {
+        window.clearTimeout(historyNoticeTimerRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
     if (!saveModalOpen) return
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape' && saveStatus !== 'saving') {
@@ -1427,6 +1473,33 @@ export default function ResumeEditorPage() {
     }
   }
 
+  async function downloadDocx() {
+    if (!draft || downloadingDocx) return
+    const prepared = prepareResumeForSubmission(draft)
+    if (!prepared.document) {
+      showDraftIssue(prepared.issue)
+      return
+    }
+    setError(null)
+    setDownloadingDocx(true)
+    const flowId = startFlow('export_docx')
+    try {
+      const { resumeDocxBlob } = await import('../components/ResumeEditor/resumeDocx')
+      const blob = await resumeDocxBlob(prepared.document, editor?.presentation)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = safeLocalFilename(resumeDisplayName || prepared.document.contact.full_name, 'docx')
+      anchor.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 0)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not download the Word (.docx) file.')
+    } finally {
+      setDownloadingDocx(false)
+      clearFlow(flowId)
+    }
+  }
+
   async function analyzeJob(source: { jdText?: string; jdUrl?: string }) {
     if (!editor?.resume_id || !draft || guidanceLoading) return
     const prepared = prepareResumeForSubmission(draft)
@@ -1443,6 +1516,7 @@ export default function ResumeEditorPage() {
     }))
     setGuidanceLoading(true)
     setGuidanceError(null)
+    setGuidanceUrlFallback(null)
     try {
       const result = await getManualResumeJobGuidance(editor.resume_id, prepared.document, source)
       setGuidance(result)
@@ -1455,6 +1529,14 @@ export default function ResumeEditorPage() {
         targetCompany: result.target_company ?? null,
       })
     } catch (caught) {
+      if (source.jdUrl) {
+        const fallback = resolveJdUrlFallback(caught, source.jdUrl)
+        if (fallback) {
+          setGuidanceUrlFallback(fallback)
+          setGuidanceError(null)
+          return
+        }
+      }
       setGuidanceError(caught instanceof Error ? caught.message : 'Could not analyze this job right now.')
     } finally {
       setGuidanceLoading(false)
@@ -1573,11 +1655,20 @@ export default function ResumeEditorPage() {
     }
     setCoverLetterLoading(true)
     setCoverLetterError(null)
+    setCoverLetterUrlFallback(null)
     const flowId = startFlow('cover_letter')
     try {
       const result = await generateCoverLetter(editor.resume_id, prepared.document, options)
       setCoverLetter(result)
     } catch (caught) {
+      if (options.jdUrl) {
+        const fallback = resolveJdUrlFallback(caught, options.jdUrl)
+        if (fallback) {
+          setCoverLetterUrlFallback(fallback)
+          setCoverLetterError(null)
+          return
+        }
+      }
       setCoverLetterError(caught instanceof Error ? caught.message : 'Could not generate a cover letter right now.')
     } finally {
       setCoverLetterLoading(false)
@@ -1605,22 +1696,24 @@ export default function ResumeEditorPage() {
   ) {
     const resolved =
       typeof options === 'boolean'
-        ? { skipHistory: false, isAi: options, label: options ? 'Applied AI edit' : 'Edit resume' }
+        ? { skipHistory: false, isAi: options, label: options ? 'Applied AI edit' : undefined }
         : {
             skipHistory: Boolean(options?.skipHistory),
             isAi: Boolean(options?.isAi),
-            label: options?.label ?? (options?.isAi ? 'Applied AI edit' : 'Edit resume'),
+            label: options?.label ?? (options?.isAi ? 'Applied AI edit' : undefined),
           }
+    const syncedNext = synchronizeResumeSectionOrder(next)
     if (!resolved.skipHistory && draft) {
       setDraftHistory((current) =>
         pushDraftHistory(current, draft, {
           label: resolved.label,
           isAi: resolved.isAi,
+          nextDraft: syncedNext,
         }),
       )
     }
     editRevision.current += 1
-    setDraft(synchronizeResumeSectionOrder(next))
+    setDraft(syncedNext)
     setError(null)
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
     setDownloaded(null)
@@ -1877,20 +1970,92 @@ export default function ResumeEditorPage() {
     })
   }
 
+  function revealHistoryTransition(
+    restoredDraft: StructuredResume,
+    entry: DraftHistoryEntry,
+    action: 'undone' | 'redone',
+    steps = 1,
+  ) {
+    const target = entry.target
+    let resolvedSection: EditorTab | null = null
+    if (target?.section) {
+      const builtInTabs = new Set([
+        'contact',
+        'summary',
+        'education',
+        'experience',
+        'projects',
+        'achievements',
+        'skills',
+        'sections',
+      ])
+      const hasCustom = (restoredDraft.custom_sections ?? []).some(
+        (sec) => sec.id === target.section,
+      )
+      if (builtInTabs.has(target.section) || hasCustom) {
+        resolvedSection = target.section as EditorTab
+      } else {
+        resolvedSection = 'sections'
+      }
+    }
+
+    if (resolvedSection) {
+      setActiveTab(resolvedSection)
+      setMobileView('edit')
+      setHighlightTarget({
+        section: resolvedSection,
+        entryId: target?.entryId,
+        bulletId: target?.bulletId,
+        focusField: false,
+        tone: 'edit',
+        nonce: Date.now(),
+      })
+    }
+
+    const sectionLabel = formatHistorySectionLabel(resolvedSection ?? target?.section, restoredDraft)
+    setHistoryNotice({
+      action,
+      label: entry.label,
+      sectionLabel,
+      steps,
+    })
+    if (historyNoticeTimerRef.current !== null) {
+      window.clearTimeout(historyNoticeTimerRef.current)
+    }
+    historyNoticeTimerRef.current = window.setTimeout(() => {
+      setHistoryNotice(null)
+      historyNoticeTimerRef.current = null
+    }, 4500)
+  }
+
   function handleUndoDraft() {
     if (!draft) return
     const stepped = stepDraftUndo(draftHistory, draft)
     if (!stepped) return
+    setHistoryMenuOpen(false)
     setDraftHistory(stepped.nextHistory)
     changeDraft(stepped.restoredDraft, { skipHistory: true })
+    revealHistoryTransition(stepped.restoredDraft, stepped.entry, 'undone', 1)
   }
 
   function handleRedoDraft() {
     if (!draft) return
     const stepped = stepDraftRedo(draftHistory, draft)
     if (!stepped) return
+    setHistoryMenuOpen(false)
     setDraftHistory(stepped.nextHistory)
     changeDraft(stepped.restoredDraft, { skipHistory: true })
+    revealHistoryTransition(stepped.restoredDraft, stepped.entry, 'redone', 1)
+  }
+
+  function handleJumpToHistoryStep(targetPastIndex: number) {
+    if (!draft) return
+    const jumped = jumpDraftHistory(draftHistory, draft, targetPastIndex)
+    if (!jumped) return
+    setHistoryMenuOpen(false)
+    setDraftHistory(jumped.nextHistory)
+    changeDraft(jumped.restoredDraft, { skipHistory: true })
+    revealHistoryTransition(jumped.restoredDraft, jumped.entry, 'undone', jumped.stepsUndone)
   }
 
   function handleApplyVaultAddition(addition: VaultAddition) {
@@ -2086,7 +2251,7 @@ export default function ResumeEditorPage() {
     }
   }
 
-  async function handleRunAiTrim() {
+  async function handleRunAiTrim(options?: { includeLlmWhenDuplicates?: boolean }) {
     if (!draft || trimLoading) return
     if (!user || guestMode) {
       requireAuthForAction('upgrade-vault', () => {})
@@ -2095,8 +2260,12 @@ export default function ResumeEditorPage() {
     setTrimLoading(true)
     setTrimNotice(null)
     try {
-      const response = await trimLongBullets({ resume: draft })
-      if (response.proposals.length === 0) {
+      const response = await trimLongBullets({
+        resume: draft,
+        ...(options?.includeLlmWhenDuplicates ? { include_llm_when_duplicates: true } : {}),
+      })
+      const duplicateCount = response.duplicates?.length ?? 0
+      if (response.proposals.length === 0 && duplicateCount === 0) {
         setTrimResult(null)
         setTrimNotice(response.summary || 'No long 3+ line bullets found to trim.')
       } else {
@@ -2107,6 +2276,73 @@ export default function ResumeEditorPage() {
     } finally {
       setTrimLoading(false)
     }
+  }
+
+  function handleInspectDuplicateBullet(dup: DuplicateBulletProposal) {
+    setActiveTab(dup.section as EditorTab)
+    setMobileView('edit')
+    setHighlightTarget({
+      section: dup.section,
+      entryId: dup.entry_id ?? undefined,
+      bulletId: dup.bullet_id,
+      focusField: false,
+      tone: 'edit',
+      nonce: Date.now(),
+    })
+  }
+
+  function handleDismissDuplicateProposal(bulletId: string) {
+    setTrimResult((current) => {
+      if (!current) return null
+      const remainingDuplicates = (current.duplicates ?? []).filter((d) => d.bullet_id !== bulletId)
+      if (remainingDuplicates.length === 0 && current.proposals.length === 0) {
+        return null
+      }
+      return {
+        ...current,
+        duplicates: remainingDuplicates,
+        duplicate_lines_saved: Number(
+          remainingDuplicates.reduce((acc, item) => acc + item.estimated_lines_saved, 0).toFixed(1),
+        ),
+      }
+    })
+  }
+
+  function handleRemoveDuplicateBullets(targetBulletIds?: string[]) {
+    if (!draft || !trimResult?.duplicates?.length) return
+    const candidates = targetBulletIds
+      ? trimResult.duplicates.filter((d) => targetBulletIds.includes(d.bullet_id))
+      : trimResult.duplicates
+    if (candidates.length === 0) return
+
+    const idSet = new Set(candidates.map((d) => d.bullet_id))
+    const { updated, removedCount } = removeDuplicateBulletsFromResume(draft, idSet)
+    if (removedCount === 0) return
+
+    const savedLines = Number(
+      candidates.reduce((acc, item) => acc + item.estimated_lines_saved, 0).toFixed(1),
+    )
+    const remainingDuplicates = trimResult.duplicates.filter((d) => !idSet.has(d.bullet_id))
+
+    if (remainingDuplicates.length === 0 && trimResult.proposals.length === 0) {
+      setTrimResult(null)
+      setTrimNotice(
+        `Removed ${removedCount} duplicate bullet${removedCount === 1 ? '' : 's'}${savedLines > 0 ? ` (~${savedLines} lines saved)` : ''}. Checking 1-page fit.`,
+      )
+    } else {
+      setTrimResult({
+        ...trimResult,
+        duplicates: remainingDuplicates,
+        duplicate_lines_saved: Number(
+          remainingDuplicates.reduce((acc, item) => acc + item.estimated_lines_saved, 0).toFixed(1),
+        ),
+      })
+    }
+
+    changeDraft(updated, {
+      label: `Removed ${removedCount} duplicate bullet${removedCount === 1 ? '' : 's'}`,
+      isAi: true,
+    })
   }
 
   function handleApplyAllTrims() {
@@ -2396,9 +2632,10 @@ export default function ResumeEditorPage() {
             )}
             {(draftHistory.past.length > 0 || draftHistory.future.length > 0) && (
               <div
+                ref={historyMenuRef}
                 role="group"
                 aria-label="Edit history"
-                className="inline-flex items-center gap-0.5 rounded-lg border border-border-theme bg-surface-subtle p-0.5"
+                className="relative inline-flex items-center gap-0.5 rounded-lg border border-border-theme bg-surface-subtle p-0.5"
               >
                 <button
                   type="button"
@@ -2413,15 +2650,24 @@ export default function ResumeEditorPage() {
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{topUndoEntry?.isAi ? 'Undo AI' : 'Undo'}</span>
-                  {draftHistory.past.length > 1 && (
-                    <span
-                      aria-hidden="true"
-                      className="rounded bg-slate-200/80 dark:bg-slate-700 px-1 text-[10px] font-semibold tabular-nums text-content-muted"
-                    >
-                      {draftHistory.past.length}
-                    </span>
-                  )}
                 </button>
+                {draftHistory.past.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setHistoryMenuOpen((open) => !open)}
+                    aria-label="Edit history steps"
+                    aria-expanded={historyMenuOpen}
+                    aria-haspopup="menu"
+                    title="Inspect recent edits and jump to any step"
+                    className="inline-flex min-h-7 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-content-muted hover:bg-surface hover:text-content-primary transition-colors cursor-pointer"
+                  >
+                    <span>{draftHistory.past.length}</span>
+                    <ChevronDown
+                      className={`h-3 w-3 transition-transform ${historyMenuOpen ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
                 {draftHistory.future.length > 0 && (
                   <button
                     type="button"
@@ -2437,6 +2683,61 @@ export default function ResumeEditorPage() {
                     <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 )}
+
+                {historyMenuOpen && draftHistory.past.length > 0 && (
+                  <div
+                    role="menu"
+                    aria-label="Recent edit checkpoints"
+                    className="absolute right-0 top-full z-40 mt-1.5 w-72 overflow-hidden rounded-xl border border-border-theme bg-surface shadow-xl"
+                  >
+                    <div className="flex items-center justify-between border-b border-border-theme bg-surface-subtle/80 px-3 py-2 text-[11px]">
+                      <span className="font-semibold text-content-primary">
+                        Recent edits ({draftHistory.past.length})
+                      </span>
+                      <span className="text-content-muted">Click any step to revert</span>
+                    </div>
+                    <ul className="max-h-72 overflow-y-auto divide-y divide-border-theme/60 py-1">
+                      {[...draftHistory.past]
+                        .map((entry, pastIndex) => ({ entry, pastIndex }))
+                        .reverse()
+                        .map(({ entry, pastIndex }, listIdx) => {
+                          const sectionChip = formatHistorySectionLabel(entry.target?.section, draft)
+                          const stepsCount = listIdx + 1
+                          return (
+                            <li key={`${entry.timestamp}-${pastIndex}`} role="none">
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => handleJumpToHistoryStep(pastIndex)}
+                                className="flex w-full items-start justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-surface-hover transition-colors cursor-pointer"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="truncate font-medium text-content-primary">
+                                      {entry.label}
+                                    </span>
+                                    {entry.isAi && (
+                                      <span className="shrink-0 rounded bg-brand-100 dark:bg-sky-900/60 px-1 py-0.2 text-[10px] font-semibold text-brand-700 dark:text-sky-300">
+                                        AI
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-content-muted">
+                                    {sectionChip && <span>{sectionChip}</span>}
+                                    {sectionChip && <span aria-hidden="true">·</span>}
+                                    <span>{formatBackupAge(entry.timestamp)}</span>
+                                  </div>
+                                </div>
+                                <span className="shrink-0 self-center text-[10px] font-semibold text-brand-600 dark:text-sky-400">
+                                  {stepsCount === 1 ? 'Undo 1' : `-${stepsCount}`}
+                                </span>
+                              </button>
+                            </li>
+                          )
+                        })}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -2451,6 +2752,22 @@ export default function ResumeEditorPage() {
               className="journey-btn-secondary !min-h-8 !py-1 !px-2.5 text-xs font-medium"
             >
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void downloadDocx()}
+              disabled={downloadingDocx}
+              aria-busy={downloadingDocx}
+              aria-label="Download Word (.docx)"
+              title="Download editable Word (.docx) resume"
+              className="journey-btn-secondary !min-h-8 !py-1 !px-2.5 text-xs font-medium inline-flex items-center gap-1"
+            >
+              {downloadingDocx ? (
+                <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              ) : (
+                <FileText className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-sky-400" aria-hidden="true" />
+              )}
+              <span>{downloadingDocx ? 'Exporting...' : 'DOCX'}</span>
             </button>
             <button
               type="button"
@@ -2690,6 +3007,65 @@ export default function ResumeEditorPage() {
         </div>
       )}
 
+      {historyNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="history-transition-notice"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 dark:border-sky-800/70 bg-brand-50/80 dark:bg-sky-950/40 px-3.5 py-2 text-xs text-content-primary shrink-0"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {historyNotice.action === 'undone' ? (
+              <RotateCcw className="h-3.5 w-3.5 text-brand-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+            ) : (
+              <RotateCw className="h-3.5 w-3.5 text-brand-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+            )}
+            <span className="truncate">
+              <strong className="font-semibold">
+                {historyNotice.action === 'undone'
+                  ? historyNotice.steps > 1
+                    ? `Reverted ${historyNotice.steps} edits`
+                    : 'Undone'
+                  : 'Redone'}
+                :
+              </strong>{' '}
+              {historyNotice.label}
+              {historyNotice.sectionLabel ? ` (${historyNotice.sectionLabel})` : ''}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {historyNotice.action === 'undone' && draftHistory.future.length > 0 && (
+              <button
+                type="button"
+                onClick={handleRedoDraft}
+                className="inline-flex items-center gap-1 rounded-md border border-brand-300 dark:border-sky-700 bg-surface px-2 py-0.5 text-xs font-semibold text-brand-700 dark:text-sky-300 hover:bg-surface-hover transition-colors cursor-pointer"
+              >
+                <RotateCw className="h-3 w-3" aria-hidden="true" />
+                <span>Redo</span>
+              </button>
+            )}
+            {historyNotice.action === 'redone' && draftHistory.past.length > 0 && (
+              <button
+                type="button"
+                onClick={handleUndoDraft}
+                className="inline-flex items-center gap-1 rounded-md border border-brand-300 dark:border-sky-700 bg-surface px-2 py-0.5 text-xs font-semibold text-brand-700 dark:text-sky-300 hover:bg-surface-hover transition-colors cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <span>Undo</span>
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Dismiss edit history notice"
+              onClick={() => setHistoryNotice(null)}
+              className="rounded p-0.5 text-content-muted hover:bg-surface-hover hover:text-content-primary transition-colors cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {vaultBannerNotice && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-800 dark:text-emerald-200" role="status">
           <div className="flex items-center gap-2">
@@ -2785,6 +3161,9 @@ export default function ResumeEditorPage() {
         <JobTailoringModal
           loading={guidanceLoading}
           guidance={guidance}
+          error={guidanceError}
+          urlFallback={guidanceUrlFallback}
+          onClearUrlFallback={() => setGuidanceUrlFallback(null)}
           initialJdText={activeJobDescription}
           initialJdUrl={activeJobUrl}
           sectionSuggestions={guidanceSections}
@@ -2822,6 +3201,8 @@ export default function ResumeEditorPage() {
           loading={coverLetterLoading}
           letter={coverLetter}
           error={coverLetterError}
+          urlFallback={coverLetterUrlFallback}
+          onClearUrlFallback={() => setCoverLetterUrlFallback(null)}
           initialJdText={activeJobDescription}
           initialJdUrl={activeJobUrl}
           targetLabel={activeTargetLabel}
@@ -2841,6 +3222,39 @@ export default function ResumeEditorPage() {
                   if (res && typeof res.raw_content === 'string') setVaultRawContent(res.raw_content)
                 })
                 .catch(() => {})
+            }
+          }}
+          onBulletEnriched={(original, enriched) => {
+            if (!draft) return
+            const normTarget = original.trim().toLowerCase()
+            const next = structuredClone(draft)
+            let updatedAny = false
+            for (const exp of next.experience ?? []) {
+              for (const bullet of exp.bullets ?? []) {
+                if (bullet.text.trim().toLowerCase() === normTarget) {
+                  bullet.text = enriched
+                  updatedAny = true
+                }
+              }
+            }
+            for (const proj of next.projects ?? []) {
+              for (const bullet of proj.bullets ?? []) {
+                if (bullet.text.trim().toLowerCase() === normTarget) {
+                  bullet.text = enriched
+                  updatedAny = true
+                }
+              }
+            }
+            for (const ach of next.achievements ?? []) {
+              if (ach.text.trim().toLowerCase() === normTarget) {
+                ach.text = enriched
+                updatedAny = true
+              }
+            }
+            if (updatedAny) {
+              changeDraft(next, { label: 'Synced enriched Vault metric bullet', isAi: true })
+              setVaultBannerNotice('Updated your Career Vault and synced the metric-backed bullet to your resume.')
+              window.setTimeout(() => setVaultBannerNotice(null), 5000)
             }
           }}
           onUpgradeWithVault={() => {
@@ -3027,50 +3441,171 @@ export default function ResumeEditorPage() {
               const activeTrimSuggestions = canvasAiHighlights
                 ? Array.from(canvasAiHighlights.byBulletId.values()).filter((item) => item.source === 'trim')
                 : []
-              if (activeTrimSuggestions.length > 0 && trimResult) {
+              const activeDuplicates = trimResult?.duplicates ?? []
+              if ((activeDuplicates.length > 0 || activeTrimSuggestions.length > 0) && trimResult) {
+                const dupLinesSaved = Number(
+                  activeDuplicates.reduce((acc, item) => acc + item.estimated_lines_saved, 0).toFixed(1),
+                )
                 const linesSaved = Number(
                   activeTrimSuggestions
                     .reduce((acc, item) => acc + (item.linesSaved ?? 0), 0)
                     .toFixed(1),
                 )
                 return (
-                  <div
-                    role="region"
-                    aria-label="AI trim summary"
-                    className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/50 px-3.5 py-2 text-xs text-amber-950 dark:text-amber-100 shrink-0"
-                  >
-                    <span className="inline-flex items-center gap-1.5 font-medium">
-                      <Scissors className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
-                      <span>
-                        AI Trim ready for {activeTrimSuggestions.length} long bullet{activeTrimSuggestions.length === 1 ? '' : 's'}
-                        {linesSaved > 0 ? ` (~${linesSaved} lines saved, metrics kept)` : ' (metrics kept)'}
-                      </span>
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={handleApplyAllTrims}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                  <div className="flex flex-col shrink-0">
+                    {activeDuplicates.length > 0 && (
+                      <div
+                        role="region"
+                        aria-label="Duplicate bullets found"
+                        className="flex flex-col gap-2 border-b border-rose-200 dark:border-rose-800/70 bg-rose-50/90 dark:bg-rose-950/45 px-3.5 py-2.5 text-xs text-rose-950 dark:text-rose-100"
                       >
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Apply all ({activeTrimSuggestions.length})</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleJumpToNextAiSuggestion}
-                        className="rounded-lg border border-amber-300 dark:border-amber-700 bg-surface px-2 py-1 text-xs font-medium text-content-primary hover:bg-surface-hover cursor-pointer"
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="inline-flex items-center gap-1.5 font-semibold">
+                              <Copy className="h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                              <span>
+                                Found {activeDuplicates.length} duplicate bullet{activeDuplicates.length === 1 ? '' : 's'}
+                                {dupLinesSaved > 0 ? ` (~${dupLinesSaved} lines saved)` : ''}
+                              </span>
+                            </span>
+                            <p className="mt-0.5 text-[11px] text-rose-800/90 dark:text-rose-200/85">
+                              Remove repeats first. Your resume may fit on 1 page without shortening any wording.
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveDuplicateBullets()}
+                              className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>
+                                Remove {activeDuplicates.length} duplicate{activeDuplicates.length === 1 ? '' : 's'}
+                              </span>
+                            </button>
+                            {trimResult.skipped_llm_for_duplicates && activeTrimSuggestions.length === 0 && (
+                              <button
+                                type="button"
+                                disabled={trimLoading}
+                                onClick={() => void handleRunAiTrim({ includeLlmWhenDuplicates: true })}
+                                className="rounded-lg border border-rose-300 dark:border-rose-700 bg-surface px-2 py-1 text-xs font-medium text-content-primary hover:bg-surface-hover disabled:opacity-50 cursor-pointer"
+                              >
+                                Trim long bullets anyway
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              aria-label="Dismiss duplicate bullets"
+                              onClick={() =>
+                                setTrimResult((current) =>
+                                  current && current.proposals.length > 0
+                                    ? { ...current, duplicates: [], duplicate_lines_saved: 0 }
+                                    : null,
+                                )
+                              }
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-rose-800/80 hover:bg-rose-100 dark:text-rose-200 dark:hover:bg-rose-900/50 cursor-pointer"
+                            >
+                              <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                        <ul className="grid gap-1 max-h-36 overflow-y-auto pr-0.5">
+                          {activeDuplicates.map((dup) => {
+                            const pct = Math.round(dup.similarity * 100)
+                            return (
+                              <li
+                                key={dup.bullet_id}
+                                className="flex items-center justify-between gap-2 rounded-lg border border-rose-200/80 dark:border-rose-800/60 bg-surface/90 px-2.5 py-1.5"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => handleInspectDuplicateBullet(dup)}
+                                  title="Jump to this duplicate bullet in the editor"
+                                  className="min-w-0 flex-1 text-left cursor-pointer group"
+                                >
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="rounded bg-rose-100 dark:bg-rose-900/60 px-1.5 py-0.2 text-[10px] font-semibold text-rose-700 dark:text-rose-200">
+                                      {dup.match_type === 'exact' ? 'Exact duplicate' : `${pct}% match`}
+                                    </span>
+                                    <span className="text-[11px] font-medium text-content-secondary">
+                                      {dup.entry_title || formatHistorySectionLabel(dup.section, draft)}
+                                    </span>
+                                    <span className="text-[10px] text-content-muted">
+                                      (~{dup.estimated_lines_saved}L)
+                                    </span>
+                                  </div>
+                                  <p className="mt-0.5 truncate text-[11px] text-content-primary group-hover:underline">
+                                    {dup.text}
+                                  </p>
+                                </button>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveDuplicateBullets([dup.bullet_id])}
+                                    className="rounded-md border border-rose-300 dark:border-rose-700 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer"
+                                  >
+                                    Remove
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDismissDuplicateProposal(dup.bullet_id)}
+                                    className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-content-muted hover:bg-surface-hover hover:text-content-primary cursor-pointer"
+                                  >
+                                    Keep
+                                  </button>
+                                </div>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+                    )}
+                    {activeTrimSuggestions.length > 0 && (
+                      <div
+                        role="region"
+                        aria-label="AI trim summary"
+                        className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/50 px-3.5 py-2 text-xs text-amber-950 dark:text-amber-100"
                       >
-                        Review inline
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Dismiss AI trim proposals"
-                        onClick={() => setTrimResult(null)}
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-md text-amber-800/80 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/50 cursor-pointer"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <Scissors className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                          <span>
+                            AI Trim ready for {activeTrimSuggestions.length} long bullet{activeTrimSuggestions.length === 1 ? '' : 's'}
+                            {linesSaved > 0 ? ` (~${linesSaved} lines saved, metrics kept)` : ' (metrics kept)'}
+                          </span>
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={handleApplyAllTrims}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                          >
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Apply all ({activeTrimSuggestions.length})</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleJumpToNextAiSuggestion}
+                            className="rounded-lg border border-amber-300 dark:border-amber-700 bg-surface px-2 py-1 text-xs font-medium text-content-primary hover:bg-surface-hover cursor-pointer"
+                          >
+                            Review inline
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Dismiss AI trim proposals"
+                            onClick={() =>
+                              setTrimResult((current) =>
+                                current && (current.duplicates?.length ?? 0) > 0
+                                  ? { ...current, proposals: [] }
+                                  : null,
+                              )
+                            }
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-amber-800/80 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/50 cursor-pointer"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )
               }

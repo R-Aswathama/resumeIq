@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from app.ai.prompts import (
     CAREER_VAULT_GENERATE_RESUME_SYSTEM_PROMPT,
+    CAREER_VAULT_METRIC_PROMPT,
     CAREER_VAULT_POLISH_SYSTEM_PROMPT,
     CAREER_VAULT_UPGRADE_SYSTEM_PROMPT,
     COVER_LETTER_SYSTEM_PROMPT,
@@ -35,6 +36,7 @@ from app.ai.prompts import (
     build_source_extraction_user_prompt,
     build_trim_long_bullets_user_prompt,
     build_user_prompt,
+    build_vault_metric_enrich_user_prompt,
 )
 from app.ai.provider import (
     AnalysisInput,
@@ -531,6 +533,55 @@ class AzureOpenAIProvider(LLMProvider):
             "response_format": {"type": "json_object"},
             "temperature": 0.15,
             "max_completion_tokens": min(settings.azure_openai_max_output_tokens, 1600),
+        }
+        try:
+            response = await self._create(params)
+        except RateLimitError as exc:
+            retry_after = None
+            resp = getattr(exc, "response", None)
+            if resp is not None:
+                retry_after = resp.headers.get("retry-after")
+            raise ProviderRateLimitError(
+                "The AI model is rate-limited right now. Please retry in a few seconds.",
+                retry_after=retry_after,
+            ) from exc
+        except BadRequestError as exc:
+            msg = str(exc).lower()
+            if any(s in msg for s in ("content_filter", "content management policy", "responsibleaipolicyviolation", "jailbreak")):
+                raise ProviderContentFilterError(
+                    "The submitted content was blocked by the AI safety filter."
+                ) from exc
+            raise
+
+        content = response.choices[0].message.content or "{}"
+        return json.loads(content)
+
+    async def enrich_vault_metric_bullet(
+        self,
+        *,
+        original_bullet: str,
+        answers: list[dict[str, str]],
+        section_title: str | None = None,
+    ) -> dict:
+        from openai import BadRequestError, RateLimitError
+
+        messages = [
+            {"role": "system", "content": CAREER_VAULT_METRIC_PROMPT},
+            {
+                "role": "user",
+                "content": build_vault_metric_enrich_user_prompt(
+                    original_bullet=original_bullet,
+                    answers=answers,
+                    section_title=section_title,
+                ),
+            },
+        ]
+        params: dict = {
+            "model": self._deployment,
+            "messages": messages,
+            "response_format": {"type": "json_object"},
+            "temperature": 0.2,
+            "max_completion_tokens": min(settings.azure_openai_max_output_tokens, 600),
         }
         try:
             response = await self._create(params)

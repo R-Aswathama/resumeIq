@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -40,6 +40,8 @@ import {
 } from '../api/client'
 import { clearFlow, startFlow } from '../api/tracing'
 import { getAnalysisJdContext } from '../analysisJdStorage'
+import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
+import JdUrlFallbackBanner from '../components/JdUrlFallbackBanner'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import type { ManualResumeSummary, OutreachKit, ResumeEditorDocument } from '../types'
 
@@ -118,11 +120,13 @@ export default function OutreachPage() {
   const [fileError, setFileError] = useState<string | null>(null)
 
   // Step 2: Target & Recruiter info
+  const jobTextRef = useRef<HTMLTextAreaElement>(null)
   const [company, setCompany] = useState(initialCompany)
   const [role, setRole] = useState(initialRole)
   const [jobMode, setJobMode] = useState<JobInputMode>('url')
   const [jobUrl, setJobUrl] = useState('')
   const [jobText, setJobText] = useState('')
+  const [urlFallback, setUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
   const [recipientRole, setRecipientRole] = useState<RecipientPersona>('recruiter')
   const [useVault, setUseVault] = useState(true)
 
@@ -318,6 +322,18 @@ export default function OutreachPage() {
 
       setOutreachKit(result)
     } catch (err: unknown) {
+      if (jobMode === 'url') {
+        const fallback = resolveJdUrlFallback(err, jobUrl)
+        if (fallback) {
+          setUrlFallback(fallback)
+          setJobMode('text')
+          if (!company.trim() && fallback.company) setCompany(fallback.company)
+          if (!role.trim() && fallback.role) setRole(fallback.role)
+          setGenerateError(null)
+          window.setTimeout(() => jobTextRef.current?.focus(), 0)
+          return
+        }
+      }
       const msg = err instanceof Error ? err.message : 'Could not generate outreach kit right now.'
       setGenerateError(msg)
     } finally {
@@ -579,7 +595,10 @@ export default function OutreachPage() {
                   <button
                     type="button"
                     aria-pressed={jobMode === 'url'}
-                    onClick={() => setJobMode('url')}
+                    onClick={() => {
+                      setJobMode('url')
+                      setUrlFallback(null)
+                    }}
                     className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
                       jobMode === 'url' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
@@ -599,6 +618,22 @@ export default function OutreachPage() {
                 </div>
               </div>
 
+              {jobMode === 'text' && urlFallback && (
+                <JdUrlFallbackBanner
+                  fallback={urlFallback}
+                  compact
+                  onPasteText={(pasted) => {
+                    setJobText(pasted)
+                    setGenerateError(null)
+                    window.setTimeout(() => jobTextRef.current?.focus(), 0)
+                  }}
+                  onTryUrlAgain={() => {
+                    setJobMode('url')
+                    setUrlFallback(null)
+                  }}
+                />
+              )}
+
               <div>
                 <label htmlFor="outreach-job-desc" className="sr-only">
                   Job Description
@@ -614,6 +649,7 @@ export default function OutreachPage() {
                   />
                 ) : (
                   <textarea
+                    ref={jobTextRef}
                     id="outreach-job-desc"
                     rows={4}
                     value={jobText}

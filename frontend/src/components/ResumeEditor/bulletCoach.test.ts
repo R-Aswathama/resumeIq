@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeBulletCoach, hasQuantifiedMetric } from './bulletCoach'
+import { analyzeBulletCoach, compareBulletDuplicate, hasQuantifiedMetric } from './bulletCoach'
 
 describe('bulletCoach', () => {
   it('flags weak passive openers with a sharpen AI action', () => {
@@ -56,5 +56,35 @@ describe('bulletCoach', () => {
       kind: 'long_bullet',
       aiAction: 'shorten',
     })
+  })
+
+  it('flags exact and near-duplicate bullets inline while guarding distinct metrics', () => {
+    const base = 'Owned end-to-end engineering of Pay-As-You-Go and Free Trial billing workflows across backend APIs and telemetry.'
+    const exactFormatted = `**Owned** end-to-end engineering of Pay-As-You-Go and Free Trial billing workflows across backend APIs and telemetry`
+    const nearCopy = 'Owned end-to-end engineering of Pay-As-You-Go and Free Trial billing workflows across backend APIs.'
+
+    expect(compareBulletDuplicate(base, exactFormatted)).toEqual({
+      isDuplicate: true,
+      exact: true,
+      similarity: 1,
+    })
+    expect(compareBulletDuplicate(base, nearCopy).isDuplicate).toBe(true)
+
+    // Different metrics must NOT be treated as duplicates
+    const metricA = 'Reduced p99 query latency by 45% across distributed Redis caching clusters.'
+    const metricB = 'Reduced p99 query latency by 25% across distributed Redis caching clusters.'
+    expect(compareBulletDuplicate(metricA, metricB).isDuplicate).toBe(false)
+
+    // First occurrence stays clean when earlierSiblings is empty; second gets duplicate warning
+    const firstRes = analyzeBulletCoach(base, [exactFormatted], { earlierSiblings: [] })
+    expect(firstRes.tip?.kind).not.toBe('duplicate_bullet')
+
+    const secondRes = analyzeBulletCoach(exactFormatted, [base], { earlierSiblings: [base] })
+    expect(secondRes.tip).toMatchObject({
+      kind: 'duplicate_bullet',
+      tone: 'warn',
+      message: 'Duplicate of bullet #1',
+    })
+    expect(secondRes.tip?.aiAction).toBeUndefined()
   })
 })

@@ -1,14 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { AnalysisResult } from '../../types'
 import type { BuiltInEditorTab } from './types'
 import { AtsScoreBadge } from '../AtsScoreGuide'
 import SuggestionQualityNotice from '../SuggestionQualityNotice'
 import { PlacementSuggestionCard } from './PlacementSuggestionCard'
+import type { JdUrlFallbackInfo } from '../../jobUrlFallback'
+import JdUrlFallbackBanner from '../JdUrlFallbackBanner'
 
 interface JobTailoringModalProps {
   loading: boolean
   guidance?: AnalysisResult | null
+  error?: string | null
+  urlFallback?: JdUrlFallbackInfo | null
+  onClearUrlFallback?: () => void
   initialJdText?: string | null
   initialJdUrl?: string | null
   sectionSuggestions: Array<{ id: BuiltInEditorTab; label: string; count: number }>
@@ -20,6 +25,9 @@ interface JobTailoringModalProps {
 export default function JobTailoringModal({
   loading,
   guidance,
+  error = null,
+  urlFallback = null,
+  onClearUrlFallback,
   initialJdText = null,
   initialJdUrl = null,
   sectionSuggestions,
@@ -31,8 +39,16 @@ export default function JobTailoringModal({
   const [mode, setMode] = useState<'url' | 'text'>(hasInitialText ? 'text' : 'url')
   const [jobUrl, setJobUrl] = useState(initialJdUrl?.trim() ?? '')
   const [jobText, setJobText] = useState(initialJdText?.trim() ?? '')
+  const textAreaRef = useRef<HTMLTextAreaElement>(null)
   const ready = mode === 'url' ? jobUrl.trim().length > 5 : jobText.trim().length >= 30
   const placementSuggestions = guidance?.placement_suggestions ?? []
+
+  useEffect(() => {
+    if (urlFallback) {
+      setMode('text')
+      window.setTimeout(() => textAreaRef.current?.focus(), 0)
+    }
+  }, [urlFallback])
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -89,7 +105,10 @@ export default function JobTailoringModal({
                 <button
                   type="button"
                   aria-pressed={mode === 'url'}
-                  onClick={() => setMode('url')}
+                  onClick={() => {
+                    setMode('url')
+                    onClearUrlFallback?.()
+                  }}
                   className={`min-h-11 rounded-md px-3 py-2 ${
                     mode === 'url'
                       ? 'bg-brand-600 text-white'
@@ -112,6 +131,22 @@ export default function JobTailoringModal({
                 </button>
               </div>
             </div>
+            {mode === 'text' && urlFallback && (
+              <div className="mb-2.5">
+                <JdUrlFallbackBanner
+                  fallback={urlFallback}
+                  compact
+                  onPasteText={(pasted) => {
+                    setJobText(pasted)
+                    window.setTimeout(() => textAreaRef.current?.focus(), 0)
+                  }}
+                  onTryUrlAgain={() => {
+                    setMode('url')
+                    onClearUrlFallback?.()
+                  }}
+                />
+              </div>
+            )}
             {mode === 'url' ? (
               <input
                 id="tailor-job-url"
@@ -123,6 +158,7 @@ export default function JobTailoringModal({
               />
             ) : (
               <textarea
+                ref={textAreaRef}
                 id="tailor-job-text"
                 className="input min-h-32 resize-y"
                 placeholder="Paste the full job description"
@@ -131,6 +167,12 @@ export default function JobTailoringModal({
               />
             )}
           </div>
+
+          {error && !urlFallback && (
+            <p className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-800 dark:text-rose-300" role="alert">
+              {error}
+            </p>
+          )}
 
           <div className="flex gap-3 pt-2">
             <button
@@ -162,6 +204,11 @@ export default function JobTailoringModal({
                 <div className="text-xs font-medium text-content-muted">ATS alignment</div>
                 <div className="mt-1 text-3xl font-bold text-content-primary">{guidance.ats_score}%</div>
                 <div className="mt-2"><AtsScoreBadge score={guidance.ats_score} /></div>
+                {guidance.potential_score != null && guidance.potential_score > guidance.ats_score && (
+                  <div className="mt-2 inline-flex items-center rounded-full border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                    With Vault: {guidance.potential_score}% (+{guidance.potential_score - guidance.ats_score})
+                  </div>
+                )}
               </div>
               <div>
                 {(guidance.target_role || guidance.target_company) && (

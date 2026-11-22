@@ -1,6 +1,7 @@
 """Business logic for the Career Vault and AI Resume Upgrade Engine."""
 from __future__ import annotations
 
+from difflib import SequenceMatcher
 import logging
 import re
 import uuid
@@ -16,9 +17,12 @@ from app.schemas.resume import ResumeLink, StructuredResume
 from app.schemas.vault import (
     BulletUpgrade,
     CareerVaultResponse,
+    DuplicateBulletProposal,
     InlineBulletRewriteResponse,
     InlineSummaryDraftResponse,
+    MetricAnswerItem,
     MetricPrompt,
+    MetricQuestionPrompt,
     SkillGroupSuggestion,
     SuggestSkillsResponse,
     SuggestedVaultSkill,
@@ -29,8 +33,11 @@ from app.schemas.vault import (
     VaultAppendResponse,
     VaultGenerateResumeResponse,
     VaultImportResponse,
+    VaultMetricEnrichResponse,
+    VaultMetricScanResponse,
     VaultPolishResponse,
     VaultUpgradeResponse,
+    WeakVaultBullet,
 )
 from app.services.sanitize import scan_for_injection
 
@@ -685,64 +692,254 @@ def _extract_guard_metrics(text: str) -> list[str]:
     return list(dict.fromkeys(metrics))
 
 
+_DUPLICATE_STOPWORDS = frozenset({
+    "a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "of",
+    "on", "or", "over", "that", "the", "to", "using", "via", "with",
+})
+
+
+def _collect_all_resume_bullets(resume: StructuredResume) -> list[dict]:
+    """Collect all non-empty bullets across built-in and custom sections in priority order."""
+    layout_titles = {
+        item.section_id: (item.title or "").strip()
+        for item in (resume.section_layout or [])
+        if item.section_id
+    }
+    collected: list[dict] = []
+    order_index = 0
+
+    def _add(
+        *,
+        bullet_id: str,
+        section: str,
+        section_priority: int,
+        entry_id: str | None,
+        entry_title: str,
+        raw_text: str,
+    ) -> None:
+        nonlocal order_index
+        text = (raw_text or "").strip()
+        if not text:
+            return
+        normalized = _normalize_vault_bullet(text)
+        words = normalized.split()
+        tokens = {w for w in words if w not in _DUPLICATE_STOPWORDS and len(w) > 1}
+        metrics = _extract_guard_metrics(text)
+        collected.append({
+            "bullet_id": bullet_id,
+            "section": section,
+            "section_priority": section_priority,
+            "entry_id": entry_id,
+            "entry_title": entry_title,
+            "text": text,
+            "normalized": normalized,
+            "words": words,
+            "tokens": tokens,
+            "metrics": metrics,
+            "metrics_norm": {m.lower().replace(" ", "") for m in metrics},
+            "plain_len": _plain_bullet_len(text),
+            "order_index": order_index,
+        })
+        order_index += 1
+
+    for exp in resume.experience or []:
+        title = exp.organization or exp.title or "Experience"
+        for bullet in exp.bullets or []:
+            _add(
+                bullet_id=bullet.id,
+                section="experience",
+                section_priority=0,
+                entry_id=exp.id,
+                entry_title=title,
+                raw_text=bullet.text,
+            )
+
+    for proj in resume.projects or []:
+        title = proj.name or "Project"
+        for bullet in proj.bullets or []:
+            _add(
+                bullet_id=bullet.id,
+                section="projects",
+                section_priority=1,
+                entry_id=proj.id,
+                entry_title=title,
+                raw_text=bullet.text,
+            )
+
+    for custom in resume.custom_sections or []:
+        sec_title = layout_titles.get(custom.id) or "Custom section"
+        for entry in custom.entries or []:
+            title = entry.heading or sec_title
+            for bullet in entry.bullets or []:
+                _add(
+                    bullet_id=bullet.id,
+                    section=custom.id,
+                    section_priority=2,
+                    entry_id=entry.id,
+                    entry_title=title,
+                    raw_text=bullet.text,
+                )
+
+    for edu in resume.education or []:
+        title = edu.institution or "Education"
+        for detail in edu.details or []:
+            _add(
+                bullet_id=detail.id,
+                section="education",
+                section_priority=3,
+                entry_id=edu.id,
+                entry_title=title,
+                raw_text=detail.text,
+            )
+
+    for ach in resume.achievements or []:
+        _add(
+            bullet_id=ach.id,
+            section="achievements",
+            section_priority=4,
+            entry_id=ach.id,
+            entry_title="Achievements",
+            raw_text=ach.text,
+        )
+
+    return collected
+
+
+def _estimate_bullet_lines(plain_len: int) -> float:
+    return round(max(1.0, float((plain_len + 91) // 92)), 1)
+
+
+def _keeper_rank(item: dict) -> tuple[int, int, int]:
+    """Lower tuple wins: prefer more metrics, higher-priority section, then earlier bullet."""
+    return (-len(item["metrics"]), item["section_priority"], item["order_index"])
+
+
+def find_duplicate_bullets(resume: StructuredResume) -> list[DuplicateBulletProposal]:
+    """Deterministically detect exact and near-duplicate bullets across the entire resume."""
+    items = _collect_all_resume_bullets(resume)
+    if len(items) < 2:
+        return []
+
+    flagged_ids: set[str] = set()
+    proposals: list[DuplicateBulletProposal] = []
+
+    # 1. Exact duplicate pass (O(n) normalized hash lookup for bullets >= 15 chars)
+    by_norm: dict[str, list[dict]] = {}
+    for item in items:
+        if len(item["normalized"]) >= 15:
+            by_norm.setdefault(item["normalized"], []).append(item)
+
+    for group in by_norm.values():
+        if len(group) < 2:
+            continue
+        ordered = sorted(group, key=_keeper_rank)
+        keeper = ordered[0]
+        for dup in ordered[1:]:
+            flagged_ids.add(dup["bullet_id"])
+            same_entry = (
+                dup["section"] == keeper["section"]
+                and dup["entry_id"] == keeper["entry_id"]
+            )
+            reason = (
+                f"Exact duplicate of another bullet in {keeper['entry_title']}."
+                if same_entry
+                else f"Exact duplicate of a bullet in {keeper['entry_title']}."
+            )
+            proposals.append(
+                DuplicateBulletProposal(
+                    bullet_id=dup["bullet_id"],
+                    section=dup["section"],
+                    entry_id=dup["entry_id"],
+                    entry_title=dup["entry_title"],
+                    text=dup["text"],
+                    duplicate_of_bullet_id=keeper["bullet_id"],
+                    duplicate_of_section=keeper["section"],
+                    duplicate_of_entry_title=keeper["entry_title"],
+                    match_type="exact",
+                    similarity=1.0,
+                    estimated_lines_saved=_estimate_bullet_lines(dup["plain_len"]),
+                    reason=reason,
+                )
+            )
+
+    # 2. Near-duplicate pass on remaining unflagged bullets (>= 6 words)
+    remaining = [
+        item for item in items
+        if item["bullet_id"] not in flagged_ids and len(item["words"]) >= 6 and len(item["tokens"]) >= 4
+    ]
+    for i in range(len(remaining)):
+        a = remaining[i]
+        if a["bullet_id"] in flagged_ids:
+            continue
+        for j in range(i + 1, len(remaining)):
+            b = remaining[j]
+            if b["bullet_id"] in flagged_ids:
+                continue
+
+            # False-positive guard: if both bullets have metrics and their numbers differ, keep both.
+            if a["metrics_norm"] and b["metrics_norm"] and a["metrics_norm"] != b["metrics_norm"]:
+                continue
+
+            union = a["tokens"] | b["tokens"]
+            if not union:
+                continue
+            jaccard = len(a["tokens"] & b["tokens"]) / len(union)
+            if jaccard < 0.72:
+                continue
+
+            seq_ratio = SequenceMatcher(None, a["normalized"], b["normalized"]).ratio()
+            is_near = (jaccard >= 0.80 and seq_ratio >= 0.85) or (jaccard >= 0.88 and seq_ratio >= 0.80)
+            if not is_near:
+                continue
+
+            keeper, dup = (a, b) if _keeper_rank(a) <= _keeper_rank(b) else (b, a)
+            flagged_ids.add(dup["bullet_id"])
+            similarity = round(max(jaccard, seq_ratio), 2)
+            pct = int(round(similarity * 100))
+            proposals.append(
+                DuplicateBulletProposal(
+                    bullet_id=dup["bullet_id"],
+                    section=dup["section"],
+                    entry_id=dup["entry_id"],
+                    entry_title=dup["entry_title"],
+                    text=dup["text"],
+                    duplicate_of_bullet_id=keeper["bullet_id"],
+                    duplicate_of_section=keeper["section"],
+                    duplicate_of_entry_title=keeper["entry_title"],
+                    match_type="near",
+                    similarity=similarity,
+                    estimated_lines_saved=_estimate_bullet_lines(dup["plain_len"]),
+                    reason=f"{pct}% similar to a bullet in {keeper['entry_title']}.",
+                )
+            )
+            if dup["bullet_id"] == a["bullet_id"]:
+                break
+
+    return proposals
+
+
 def _collect_long_bullet_candidates(
     resume: StructuredResume,
     *,
     min_chars: int = 175,
     max_bullets: int = 6,
+    exclude_bullet_ids: set[str] | None = None,
 ) -> list[dict]:
-    """Select the longest resume bullets (3+ lines first, then >= min_chars) for 1-page trimming."""
+    """Select the longest non-duplicate resume bullets (3+ lines first, then >= min_chars) for 1-page trimming."""
+    excluded = exclude_bullet_ids or set()
     candidates: list[dict] = []
 
-    for exp in resume.experience or []:
-        for bullet in exp.bullets or []:
-            plain_len = _plain_bullet_len(bullet.text)
-            if plain_len >= min_chars:
-                candidates.append({
-                    "bullet_id": bullet.id,
-                    "section": "experience",
-                    "entry_title": exp.organization or exp.title or "Experience",
-                    "original": bullet.text.strip(),
-                    "plain_len": plain_len,
-                    "required_metrics": _extract_guard_metrics(bullet.text),
-                })
-
-    for proj in resume.projects or []:
-        for bullet in proj.bullets or []:
-            plain_len = _plain_bullet_len(bullet.text)
-            if plain_len >= min_chars:
-                candidates.append({
-                    "bullet_id": bullet.id,
-                    "section": "projects",
-                    "entry_title": proj.name or "Project",
-                    "original": bullet.text.strip(),
-                    "plain_len": plain_len,
-                    "required_metrics": _extract_guard_metrics(bullet.text),
-                })
-
-    for edu in resume.education or []:
-        for detail in edu.details or []:
-            plain_len = _plain_bullet_len(detail.text)
-            if plain_len >= min_chars:
-                candidates.append({
-                    "bullet_id": detail.id,
-                    "section": "education",
-                    "entry_title": edu.institution or "Education",
-                    "original": detail.text.strip(),
-                    "plain_len": plain_len,
-                    "required_metrics": _extract_guard_metrics(detail.text),
-                })
-
-    for ach in resume.achievements or []:
-        plain_len = _plain_bullet_len(ach.text)
-        if plain_len >= min_chars:
+    for item in _collect_all_resume_bullets(resume):
+        if item["bullet_id"] in excluded:
+            continue
+        if item["plain_len"] >= min_chars:
             candidates.append({
-                "bullet_id": ach.id,
-                "section": "achievements",
-                "entry_title": "Achievements",
-                "original": ach.text.strip(),
-                "plain_len": plain_len,
-                "required_metrics": _extract_guard_metrics(ach.text),
+                "bullet_id": item["bullet_id"],
+                "section": item["section"],
+                "entry_title": item["entry_title"],
+                "original": item["text"],
+                "plain_len": item["plain_len"],
+                "required_metrics": item["metrics"],
             })
 
     # Prioritize true 3+ line bullets (>= 210 chars), sorted longest first
@@ -757,17 +954,54 @@ async def run_trim_long_bullets(
     resume: StructuredResume,
     max_bullets: int = 6,
     min_chars: int = 175,
+    include_llm_when_duplicates: bool = False,
     provider: LLMProvider | None = None,
 ) -> TrimBulletsResponse:
-    """Condense only the longest bullets on a 2-page resume while guaranteeing all metrics survive."""
+    """Detect duplicate bullets first (instant, 0 LLM cost), then condense long unique bullets while keeping metrics."""
+    duplicates = find_duplicate_bullets(resume)
+    duplicate_lines_saved = round(sum(d.estimated_lines_saved for d in duplicates), 1)
+    duplicate_chars_saved = sum(_plain_bullet_len(d.text) for d in duplicates)
+
+    if duplicates and not include_llm_when_duplicates:
+        return TrimBulletsResponse(
+            proposals=[],
+            duplicates=duplicates,
+            duplicate_lines_saved=duplicate_lines_saved,
+            skipped_llm_for_duplicates=True,
+            total_chars_saved=duplicate_chars_saved,
+            estimated_lines_saved=duplicate_lines_saved,
+            summary=(
+                f"Found {len(duplicates)} duplicate bullet{'s' if len(duplicates) != 1 else ''} "
+                f"(~{duplicate_lines_saved} lines saved). Remove repeats first. Your resume may fit on 1 page without trimming wording."
+            ),
+        )
+
+    duplicate_ids = {d.bullet_id for d in duplicates}
     candidates = _collect_long_bullet_candidates(
         resume,
         min_chars=min_chars,
         max_bullets=max_bullets,
+        exclude_bullet_ids=duplicate_ids,
     )
     if not candidates:
+        if duplicates:
+            return TrimBulletsResponse(
+                proposals=[],
+                duplicates=duplicates,
+                duplicate_lines_saved=duplicate_lines_saved,
+                skipped_llm_for_duplicates=False,
+                total_chars_saved=duplicate_chars_saved,
+                estimated_lines_saved=duplicate_lines_saved,
+                summary=(
+                    f"Found {len(duplicates)} duplicate bullet{'s' if len(duplicates) != 1 else ''} "
+                    f"(~{duplicate_lines_saved} lines saved) and no remaining 3+ line bullets to trim."
+                ),
+            )
         return TrimBulletsResponse(
             proposals=[],
+            duplicates=[],
+            duplicate_lines_saved=0.0,
+            skipped_llm_for_duplicates=False,
             total_chars_saved=0,
             estimated_lines_saved=0.0,
             summary="No long 3+ line bullets found to trim. Try tightening spacing or trimming a lower-priority section.",
@@ -855,16 +1089,32 @@ async def run_trim_long_bullets(
         total_lines_saved += est_lines_saved
 
     total_lines_saved = round(total_lines_saved, 1)
-    summary = (
-        f"Trimmed {len(proposals)} long bullet{'s' if len(proposals) != 1 else ''}, saving roughly {total_lines_saved} lines while keeping all metrics."
-        if proposals
-        else "Could not trim any long bullets without dropping meaningful details."
-    )
+    combined_lines = round(total_lines_saved + duplicate_lines_saved, 1)
+    if proposals and duplicates:
+        summary = (
+            f"Found {len(duplicates)} duplicate bullet{'s' if len(duplicates) != 1 else ''} and trimmed "
+            f"{len(proposals)} long bullet{'s' if len(proposals) != 1 else ''}, saving roughly {combined_lines} lines."
+        )
+    elif proposals:
+        summary = (
+            f"Trimmed {len(proposals)} long bullet{'s' if len(proposals) != 1 else ''}, "
+            f"saving roughly {total_lines_saved} lines while keeping all metrics."
+        )
+    elif duplicates:
+        summary = (
+            f"Found {len(duplicates)} duplicate bullet{'s' if len(duplicates) != 1 else ''} "
+            f"(~{duplicate_lines_saved} lines saved). Could not trim remaining bullets without dropping details."
+        )
+    else:
+        summary = "Could not trim any long bullets without dropping meaningful details."
 
     return TrimBulletsResponse(
         proposals=proposals,
-        total_chars_saved=total_chars_saved,
-        estimated_lines_saved=total_lines_saved,
+        duplicates=duplicates,
+        duplicate_lines_saved=duplicate_lines_saved,
+        skipped_llm_for_duplicates=False,
+        total_chars_saved=total_chars_saved + duplicate_chars_saved,
+        estimated_lines_saved=combined_lines,
         summary=summary,
     )
 
@@ -1048,6 +1298,262 @@ async def run_inline_skills_suggest(
         used_vault=bool(raw_result.get("used_vault")) and bool(vault_text),
         summary=str(raw_result.get("summary") or "").strip(),
     )
+
+
+_VAULT_METRIC_RE = re.compile(
+    r"(?:\$\d[\d,.]*(?:[kKmMbB])?|\d+(?:\.\d+)?\s*(?:%|ms|s\b|x\b|[kKmMbB]\+?\b|\+\s*(?:users|engineers|clients|accounts|teams|services|regions|queries|requests|incidents|days|weeks|months|years|hours|hrs|mins|minutes))|\b\d[\d,]+\+?\b)",
+    re.IGNORECASE,
+)
+_VAULT_YEAR_RE = re.compile(r"^(?:19|20)\d{2}$")
+_VAULT_CONTACT_RE = re.compile(
+    r"^(?:candidate|name|email|phone|tel|mobile|cell|location|based in|city|linkedin|github|portfolio|website|role|focus|tech stack|skills)\s*:",
+    re.IGNORECASE,
+)
+_VAULT_HEADING_RE = re.compile(r"^(?:#{1,4}\s+.+|[•\-*]\s+[A-Z0-9\[].{2,65}[:\]]|[A-Z0-9\s\-_&/]{3,45}:)$")
+_VAULT_TEMPLATE_PLACEHOLDER_RE = re.compile(r"\[(?:Project Name|Role|Year|System Name|Sev-1|X|Y|Z|A|B|C|D|N)\b", re.IGNORECASE)
+
+
+def _vault_bullet_has_metric(text: str) -> bool:
+    for match in _VAULT_METRIC_RE.finditer(text):
+        token = match.group(0).strip()
+        if not _VAULT_YEAR_RE.match(token):
+            return True
+    return False
+
+
+def _tailored_questions_for_bullet(bullet: str) -> list[MetricQuestionPrompt]:
+    lower = bullet.lower()
+    if any(kw in lower for kw in ("query", "queries", "database", "sql", "postgres", "redis", "cache", "latency", "api", "endpoint", "throughput", "pipeline", "index", "microservice", "backend", "search")):
+        return [
+            MetricQuestionPrompt(
+                id="speed",
+                question="By what percentage or time did speed or latency improve?",
+                placeholder="e.g., 40% faster queries, p99 dropped from 450ms to 120ms",
+                metric_type="Performance",
+            ),
+            MetricQuestionPrompt(
+                id="scale",
+                question="What was the request, data, or user scale?",
+                placeholder="e.g., 2M daily queries, 500k active users",
+                metric_type="Scale",
+            ),
+            MetricQuestionPrompt(
+                id="cost",
+                question="Did this lower cloud spend or save engineering hours?",
+                placeholder="e.g., saved $18k/year on RDS, 6 hrs/week",
+                metric_type="Cost / Time",
+            ),
+        ]
+    if any(kw in lower for kw in ("incident", "outage", "reliability", "uptime", "monitoring", "alert", "ci/cd", "deploy", "release", "testing", "test", "on-call", "security")):
+        return [
+            MetricQuestionPrompt(
+                id="reliability",
+                question="How much did uptime, MTTR, or deployment speed improve?",
+                placeholder="e.g., 99.95% uptime, MTTR cut from 45 min to 5 min",
+                metric_type="Reliability",
+            ),
+            MetricQuestionPrompt(
+                id="reduction",
+                question="How many incidents, regressions, or manual steps were eliminated?",
+                placeholder="e.g., 60% fewer rollbacks, 12 hrs/week saved",
+                metric_type="Efficiency",
+            ),
+            MetricQuestionPrompt(
+                id="scope",
+                question="How many services, pipelines, or engineers depended on this?",
+                placeholder="e.g., 14 microservices, 35 engineers",
+                metric_type="Scope",
+            ),
+        ]
+    if any(kw in lower for kw in ("ui", "ux", "frontend", "react", "mobile", "onboarding", "checkout", "conversion", "page", "dashboard", "design", "customer", "user")):
+        return [
+            MetricQuestionPrompt(
+                id="engagement",
+                question="Did this lift conversion, retention, or adoption?",
+                placeholder="e.g., +18% signup conversion, 35% higher weekly usage",
+                metric_type="Growth",
+            ),
+            MetricQuestionPrompt(
+                id="ux_speed",
+                question="Did page load time, task completion speed, or support tickets improve?",
+                placeholder="e.g., cut load time by 50%, 30% fewer support tickets",
+                metric_type="Performance",
+            ),
+            MetricQuestionPrompt(
+                id="audience",
+                question="How many users or customers experienced this feature?",
+                placeholder="e.g., 120k monthly active users across 40 enterprise clients",
+                metric_type="Scale",
+            ),
+        ]
+    return [
+        MetricQuestionPrompt(
+            id="impact",
+            question="What measurable result or percentage improvement did this deliver?",
+            placeholder="e.g., 30% faster delivery, 2x throughput",
+            metric_type="Impact",
+        ),
+        MetricQuestionPrompt(
+            id="scale",
+            question="What was the scope or scale (users, teams, systems, or volume)?",
+            placeholder="e.g., 50k active users, 8 cross-functional teams",
+            metric_type="Scale",
+        ),
+        MetricQuestionPrompt(
+            id="savings",
+            question="Did it save money, generate revenue, or reclaim team hours?",
+            placeholder="e.g., saved $25k/year, reclaimed 10 hrs/week",
+            metric_type="Business Value",
+        ),
+    ]
+
+
+def scan_vault_weak_bullets(
+    raw_content: str,
+    *,
+    max_items: int = 8,
+) -> VaultMetricScanResponse:
+    """Scan Career Vault notes and return bullets lacking quantifiable metrics with tailored prompts."""
+    if not raw_content or not raw_content.strip():
+        return VaultMetricScanResponse(
+            weak_bullets=[],
+            total_bullets_scanned=0,
+            quantified_count=0,
+            summary="Your Career Vault is empty. Add your career notes first to scan for missing metrics.",
+        )
+
+    lines = raw_content.splitlines()
+    current_section = "Career Notes"
+    in_code_fence = False
+    weak_bullets: list[WeakVaultBullet] = []
+    seen_norm: set[str] = set()
+    total_scanned = 0
+    quantified_count = 0
+
+    for idx, raw_line in enumerate(lines):
+        trimmed = raw_line.strip()
+        if trimmed.startswith("```"):
+            in_code_fence = not in_code_fence
+            continue
+        if in_code_fence or not trimmed:
+            continue
+
+        md_heading = re.match(r"^#{1,4}\s+(.+)$", trimmed)
+        if md_heading:
+            current_section = md_heading.group(1).strip()
+            continue
+        if _VAULT_HEADING_RE.match(trimmed):
+            current_section = re.sub(r"^[•\-*\[\s]+|[:\]]+$", "", trimmed).strip() or current_section
+            continue
+        if _VAULT_CONTACT_RE.match(trimmed) or re.match(r"^https?://\S+$", trimmed, re.IGNORECASE):
+            continue
+        if _VAULT_TEMPLATE_PLACEHOLDER_RE.search(trimmed):
+            continue
+
+        clean = re.sub(r"^[•\-*▪‣◦]\s+", "", trimmed).strip()
+        if len(clean) < 18:
+            continue
+
+        # Skip short key-value metadata lines like "Ownership: Lead architect"
+        if re.match(r"^[A-Za-z][A-Za-z\s/&]{1,22}:\s+\S+", clean) and len(clean) < 42:
+            continue
+
+        norm = _normalize_vault_bullet(clean)
+        if not norm or norm in seen_norm:
+            continue
+        seen_norm.add(norm)
+
+        total_scanned += 1
+        if _vault_bullet_has_metric(clean):
+            quantified_count += 1
+            continue
+
+        if len(weak_bullets) < max_items:
+            weak_bullets.append(
+                WeakVaultBullet(
+                    id=f"vault-weak-{idx}",
+                    line_index=idx,
+                    section_title=current_section,
+                    original=clean,
+                    reason="No measurable outcome (%, time, scale, or $ impact) detected yet.",
+                    questions=_tailored_questions_for_bullet(clean),
+                )
+            )
+
+    if weak_bullets:
+        summary = (
+            f"Found {len(weak_bullets)} accomplishment{'s' if len(weak_bullets) != 1 else ''} "
+            f"that can be strengthened with metrics ({quantified_count}/{total_scanned} already quantified)."
+        )
+    elif total_scanned > 0:
+        summary = f"All {total_scanned} scanned accomplishments already include quantifiable metrics."
+    else:
+        summary = "No bullet accomplishments detected yet. Add bullet points describing your work."
+
+    return VaultMetricScanResponse(
+        weak_bullets=weak_bullets,
+        total_bullets_scanned=total_scanned,
+        quantified_count=quantified_count,
+        summary=summary,
+    )
+
+
+async def run_vault_metric_enrich(
+    *,
+    user_id: str,
+    original_bullet: str,
+    answers: list[MetricAnswerItem],
+    section_title: str | None = None,
+    provider: LLMProvider | None = None,
+) -> VaultMetricEnrichResponse:
+    """Enrich a single weak Career Vault bullet with candidate-supplied metrics in Google XYZ format."""
+    clean_bullet = original_bullet.strip()
+    if not clean_bullet:
+        raise ValueError("Provide an original accomplishment bullet to enrich.")
+
+    valid_answers = [
+        {"question": item.question.strip(), "answer": item.answer.strip()}
+        for item in answers
+        if item.answer.strip()
+    ]
+    if not valid_answers:
+        raise ValueError("Answer at least one metric question before generating a rewrite.")
+
+    injection_flags = scan_for_injection(
+        clean_bullet + "\n" + "\n".join(item["answer"] for item in valid_answers)
+    )
+    if injection_flags:
+        logger.warning(
+            "Ignoring possible prompt-injection content during vault metric enrich user_id=%s",
+            user_id,
+        )
+
+    llm = provider or get_provider()
+    raw_result = await llm.enrich_vault_metric_bullet(
+        original_bullet=clean_bullet,
+        answers=valid_answers,
+        section_title=section_title,
+    )
+
+    enriched = str(raw_result.get("enriched") or "").strip()
+    enriched = re.sub(r"^[\s\-•*▪‣◦]+", "", enriched).strip()
+    if not enriched:
+        enriched = clean_bullet
+
+    metrics_incorporated = [
+        str(m).strip()
+        for m in (raw_result.get("metrics_incorporated") or [])
+        if str(m).strip()
+    ][:6]
+
+    return VaultMetricEnrichResponse(
+        original=clean_bullet,
+        enriched=enriched,
+        metrics_incorporated=metrics_incorporated,
+        xyz_breakdown=str(raw_result.get("xyz_breakdown") or "").strip(),
+        reason=str(raw_result.get("reason") or "Rewritten in Google XYZ format with your verified metrics.").strip(),
+    )
+
 
 
 

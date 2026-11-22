@@ -351,6 +351,92 @@ Mitigation notes.`
     const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
     expect(textarea.value).toBe('## 🏢 Microsoft\n### 🚀 Search Pipeline\n- Scaled queries to 2.4M.')
   })
+
+  it('surfaces weak accomplishments missing metrics, previews an XYZ rewrite, and saves it back to Vault (#157)', async () => {
+    const raw = `## Acme Cloud\n- Improved database query speed across billing endpoints.\n- Cut search latency by 45% across 2M daily queries.`
+    const enrichedBullet = 'Accelerated database query speed across billing endpoints, achieving 40% faster p99 latency across 3M daily queries.'
+    const expectedSaved = `## Acme Cloud\n- ${enrichedBullet}\n- Cut search latency by 45% across 2M daily queries.`
+
+    vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      raw_content: raw,
+      updated_at: '2026-10-22T20:00:00Z',
+    })
+    const scanSpy = vi.spyOn(client, 'scanVaultWeakMetrics').mockResolvedValue({
+      weak_bullets: [
+        {
+          id: 'vault-weak-1',
+          line_index: 1,
+          section_title: 'Acme Cloud',
+          original: 'Improved database query speed across billing endpoints.',
+          reason: 'No measurable outcome detected yet.',
+          questions: [
+            {
+              id: 'speed',
+              question: 'By what percentage or time did speed or latency improve?',
+              placeholder: 'e.g., 40% faster queries',
+              metric_type: 'Performance',
+            },
+            {
+              id: 'scale',
+              question: 'What was the request, data, or user scale?',
+              placeholder: 'e.g., 2M daily queries',
+              metric_type: 'Scale',
+            },
+          ],
+        },
+      ],
+      total_bullets_scanned: 2,
+      quantified_count: 1,
+      summary: 'Found 1 accomplishment that can be strengthened with metrics.',
+    })
+    const enrichSpy = vi.spyOn(client, 'enrichVaultMetricBullet').mockResolvedValue({
+      original: 'Improved database query speed across billing endpoints.',
+      enriched: enrichedBullet,
+      metrics_incorporated: ['40%', '3M'],
+      xyz_breakdown: 'X/Z: Accelerated database query speed | Y: 40% faster p99 latency',
+      reason: 'Upgraded into Google XYZ format using only your verified metrics.',
+    })
+    const updateSpy = vi.spyOn(client, 'updateCareerVault').mockResolvedValue({
+      raw_content: expectedSaved,
+      updated_at: '2026-10-22T21:00:00Z',
+    })
+    const onBulletEnriched = vi.fn()
+
+    render(<CareerVaultModal open={true} onClose={vi.fn()} onBulletEnriched={onBulletEnriched} />)
+
+    // Inline alert highlights 1 accomplishment missing metrics
+    const alertBar = await screen.findByRole('region', { name: 'Accomplishments missing metrics' })
+    expect(alertBar).toHaveTextContent('1 accomplishment can be strengthened with metrics.')
+
+    // Open Impact Metric Prompter modal
+    fireEvent.click(screen.getByRole('button', { name: 'Add metrics' }))
+    await waitFor(() => expect(scanSpy).toHaveBeenCalledWith(raw))
+
+    const speedInput = await screen.findByLabelText('By what percentage or time did speed or latency improve?')
+    const scaleInput = screen.getByLabelText('What was the request, data, or user scale?')
+    fireEvent.change(speedInput, { target: { value: '40% faster p99 latency' } })
+    fireEvent.change(scaleInput, { target: { value: '3M daily queries' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview XYZ rewrite' }))
+    await waitFor(() => expect(enrichSpy).toHaveBeenCalledWith({
+      original_bullet: 'Improved database query speed across billing endpoints.',
+      section_title: 'Acme Cloud',
+      answers: [
+        { question: 'By what percentage or time did speed or latency improve?', answer: '40% faster p99 latency' },
+        { question: 'What was the request, data, or user scale?', answer: '3M daily queries' },
+      ],
+    }))
+
+    const preview = await screen.findByRole('region', { name: 'XYZ bullet preview' })
+    expect(preview).toHaveTextContent(enrichedBullet)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply & save to Vault' }))
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledWith(expectedSaved))
+    expect(onBulletEnriched).toHaveBeenCalledWith(
+      'Improved database query speed across billing endpoints.',
+      enrichedBullet,
+    )
+  })
 })
 
 

@@ -24,11 +24,16 @@ from app.schemas.vault import (
     VaultGenerateResumeRequest,
     VaultGenerateResumeResponse,
     VaultImportResponse,
+    VaultMetricEnrichRequest,
+    VaultMetricEnrichResponse,
+    VaultMetricScanRequest,
+    VaultMetricScanResponse,
     VaultPolishRequest,
     VaultPolishResponse,
     VaultUpgradeRequest,
     VaultUpgradeResponse,
 )
+from app.services.jd_parser import JobDescriptionError, job_description_http_exception
 from app.services.ratelimit import rate_limit_analyze
 from app.services.resume_parser import UnsupportedResumeError
 from app.services.vault_service import (
@@ -40,9 +45,11 @@ from app.services.vault_service import (
     run_inline_summary_draft,
     run_trim_long_bullets,
     run_vault_generate_resume,
+    run_vault_metric_enrich,
     run_vault_polish,
     run_vault_upgrade,
     save_user_vault,
+    scan_vault_weak_bullets,
 )
 
 router = APIRouter(prefix="/vault", tags=["vault"])
@@ -152,6 +159,8 @@ async def generate_resume_from_vault(
             job_url=str(payload.job_url) if payload.job_url else None,
             vault_text=payload.vault_text,
         )
+    except JobDescriptionError as exc:
+        raise job_description_http_exception(exc) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -218,6 +227,7 @@ async def trim_bullets_for_one_page(
         resume=payload.resume,
         max_bullets=payload.max_bullets,
         min_chars=payload.min_chars,
+        include_llm_when_duplicates=payload.include_llm_when_duplicates,
     )
 
 
@@ -255,6 +265,44 @@ async def suggest_skills_inline(
         target_role=payload.target_role,
         job_description=payload.job_description,
     )
+
+
+@router.post("/metric-scan", response_model=VaultMetricScanResponse)
+def scan_vault_metrics(
+    payload: VaultMetricScanRequest,
+    request: Request,
+    _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> VaultMetricScanResponse:
+    """Scan Career Vault notes for accomplishments lacking quantifiable metrics and return tailored prompt questions."""
+    require_csrf(request, auth_context)
+    raw_content = payload.raw_content
+    if raw_content is None:
+        vault = get_user_vault(db, auth_context.user.id)
+        raw_content = vault.raw_content if vault else ""
+    return scan_vault_weak_bullets(raw_content, max_items=payload.max_items)
+
+
+@router.post("/metric-enrich", response_model=VaultMetricEnrichResponse)
+async def enrich_vault_metric(
+    payload: VaultMetricEnrichRequest,
+    request: Request,
+    _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+) -> VaultMetricEnrichResponse:
+    """Combine a weak Career Vault bullet with candidate-supplied metric answers into a Google XYZ accomplishment."""
+    require_csrf(request, auth_context)
+    try:
+        return await run_vault_metric_enrich(
+            user_id=auth_context.user.id,
+            original_bullet=payload.original_bullet,
+            answers=payload.answers,
+            section_title=payload.section_title,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
 
 
 

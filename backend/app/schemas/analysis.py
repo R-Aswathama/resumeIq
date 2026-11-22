@@ -112,6 +112,34 @@ class ResumeAddition(BaseModel):
     reason: str = Field(..., description="Why it makes the resume a better fit for THIS job")
 
 
+class VaultRemediation(BaseModel):
+    """A missing JD requirement substantiated by the candidate's Career Vault."""
+
+    missing_skill: str = Field(..., description="Missing JD skill or competency found in Career Vault")
+    section: str = Field(default="experience", description="Target resume section: experience | projects | skills")
+    entry_title: str = Field(default="Career Vault Highlight", description="Company or project heading in Career Vault")
+    bullet: str = Field(..., description="Drop-in resume bullet grounded strictly in Career Vault notes")
+    vault_excerpt: str = Field(default="", description="Matching excerpt from Career Vault")
+    estimated_ats_gain: int = Field(default=4, ge=1, le=20)
+    reason: str = Field(default="", description="Why incorporating this Vault highlight closes the gap")
+
+
+ApplicationReadinessStatus = Literal["ready", "strategic_apply", "blocked"]
+
+
+class ApplicationReadiness(BaseModel):
+    """'Should I Apply?' deterministic Must-Have vs Preferred blocker triage (#88)."""
+
+    status: ApplicationReadinessStatus
+    must_haves_total: int = Field(default=0, ge=0)
+    must_haves_matched: int = Field(default=0, ge=0)
+    preferred_total: int = Field(default=0, ge=0)
+    preferred_matched: int = Field(default=0, ge=0)
+    blockers: list[str] = Field(default_factory=list)
+    preferred_gaps: list[str] = Field(default_factory=list)
+    guidance: str
+
+
 class RoadmapItem(BaseModel):
     skill: str
     match_gain: int = Field(..., description="Estimated overall-match percentage points gained")
@@ -227,6 +255,12 @@ class AnalysisResult(BaseModel):
     # Scores (0-100)
     resume_score: int = Field(..., description="Broader resume content-quality score from 0 to 100")
     ats_score: int = Field(..., description="Extracted-text ATS alignment estimate from 0 to 100; not an employer ATS score")
+    potential_score: int | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="Projected ATS alignment score if verified Career Vault evidence is added to the resume",
+    )
     experience_match: int
     overall_match: int
     interview_probability: int = Field(..., description="Legacy field name for a directional interview-readiness estimate; not a hiring probability")
@@ -241,6 +275,10 @@ class AnalysisResult(BaseModel):
     missing_projects: list[str] = Field(default_factory=list)
     bullet_improvements: list[BulletImprovement] = Field(default_factory=list)
     resume_additions: list[ResumeAddition] = Field(default_factory=list)
+    vault_remediations: list[VaultRemediation] = Field(
+        default_factory=list,
+        description="Missing JD skills substantiated by Career Vault entries with drop-in bullets",
+    )
     placement_suggestions: list[PlacementSuggestion] = Field(
         default_factory=list,
         description="Suggestions to relocate existing evidence to a better section; nothing moves automatically",
@@ -255,6 +293,7 @@ class AnalysisResult(BaseModel):
     evaluated_suggestions: list[EvaluatedSuggestion] = Field(default_factory=list)
     suggestion_quality: SuggestionQualitySummary = Field(default_factory=SuggestionQualitySummary)
     requirement_evidence: RequirementEvidenceReport | None = None
+    application_readiness: ApplicationReadiness | None = None
 
     summary: str
 

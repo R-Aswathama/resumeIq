@@ -218,5 +218,34 @@ describe('CustomSectionEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Bold Certifications entry 2 bullets' }))
     expect(awsBullet).toHaveValue('Designed **multi-region** failover.')
   })
+
+  it('scrolls to, focuses, and highlights newly added custom bullets without stacking empty boxes', () => {
+    const scrollIntoViewSpy = vi.fn()
+    const origScrollIntoView = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = scrollIntoViewSpy
+
+    try {
+      render(<Harness />)
+
+      // Entry 1 starts with 1 bullet, so no bottom button yet
+      expect(screen.queryByRole('button', { name: 'Add another bullet' })).not.toBeInTheDocument()
+
+      // Clicking Add bullet creates bullet 2, scrolls, focuses, highlights, and shows bottom button
+      fireEvent.click(screen.getAllByRole('button', { name: 'Add bullet' })[0])
+      const secondBullet = screen.getByLabelText('Certifications entry 1 bullet 2')
+      expect(secondBullet).toHaveFocus()
+      expect(secondBullet.closest('[data-bullet-id]')).toHaveAttribute('data-highlighted', 'true')
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
+
+      const bottomButton = screen.getByRole('button', { name: 'Add another bullet' })
+      scrollIntoViewSpy.mockClear()
+      fireEvent.click(bottomButton)
+      expect(screen.queryByLabelText('Certifications entry 1 bullet 3')).not.toBeInTheDocument()
+      expect(secondBullet).toHaveFocus()
+      expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      HTMLElement.prototype.scrollIntoView = origScrollIntoView
+    }
+  })
 })
 

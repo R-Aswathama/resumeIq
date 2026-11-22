@@ -396,4 +396,46 @@ describe('AnalyzeForm', () => {
       expect(mocks.saveTransientReview).not.toHaveBeenCalled()
     }
   })
+
+  it('auto-switches to Paste text with extracted company/role hints and clipboard paste when a job link fails (#95)', async () => {
+    mocks.analyze
+      .mockRejectedValueOnce(new Error('This job page requires a login or blocks automated access. Paste the job description text instead.'))
+      .mockResolvedValueOnce(report)
+
+    const readText = vi.fn().mockResolvedValue(jobDescription)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { readText },
+    })
+
+    renderForm()
+    const file = new File(['Jane Doe resume'], 'resume.txt', { type: 'text/plain' })
+    fireEvent.change(screen.getByLabelText('Your resume'), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Job link' }))
+    fireEvent.change(screen.getByLabelText('Job description'), {
+      target: { value: 'https://www.linkedin.com/jobs/view/senior-backend-engineer-at-stripe-4012345678/' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
+
+    // Automatically transitions to Paste text with board, company, and role metadata
+    const banner = await screen.findByRole('alert', { name: 'Job link switched to paste text' })
+    expect(banner).toHaveTextContent('LinkedIn requires login or blocks automated reading.')
+    expect(banner).toHaveTextContent('Stripe')
+    expect(banner).toHaveTextContent('Senior Backend Engineer')
+    expect(screen.getByRole('button', { name: 'Paste text' })).toHaveAttribute('aria-pressed', 'true')
+
+    // 1-click clipboard paste fills the job description and submits with extracted company/role
+    fireEvent.click(screen.getByRole('button', { name: 'Paste from clipboard' }))
+    await waitFor(() => expect(screen.getByLabelText('Job description')).toHaveValue(jobDescription))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
+    expect(await screen.findByTestId('destination')).toHaveTextContent('/review')
+    expect(mocks.analyze).toHaveBeenLastCalledWith({
+      resume: file,
+      jdText: jobDescription,
+      jdUrl: undefined,
+      company: 'Stripe',
+      role: 'Senior Backend Engineer',
+    })
+  })
 })

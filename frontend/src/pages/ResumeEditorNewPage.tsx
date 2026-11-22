@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   AlertCircle,
@@ -22,6 +22,8 @@ import {
 import { useAuth } from '../auth/AuthContext'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
+import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
+import JdUrlFallbackBanner from '../components/JdUrlFallbackBanner'
 
 type StartMethod = 'vault' | 'upload' | 'scratch'
 type JobInputMode = 'url' | 'text'
@@ -36,9 +38,11 @@ export default function ResumeEditorNewPage() {
   const [error, setError] = useState<string | null>(null)
 
   // Vault generation state
+  const jobDescInputRef = useRef<HTMLTextAreaElement>(null)
   const [jobMode, setJobMode] = useState<JobInputMode>('url')
   const [jobUrl, setJobUrl] = useState('')
   const [jobDescription, setJobDescription] = useState('')
+  const [urlFallback, setUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
   const [targetRole, setTargetRole] = useState('')
   const [vaultText, setVaultText] = useState('')
   const [vaultLoaded, setVaultLoaded] = useState(false)
@@ -186,6 +190,21 @@ export default function ResumeEditorNewPage() {
         },
       })
     } catch (caught) {
+      if (jobMode === 'url') {
+        const fallback = resolveJdUrlFallback(caught, jobUrl)
+        if (fallback) {
+          setUrlFallback(fallback)
+          setJobMode('text')
+          if (!targetRole.trim() && fallback.role) {
+            setTargetRole(fallback.role)
+          }
+          setError(null)
+          setWorking(false)
+          setSynthesisStage(null)
+          window.setTimeout(() => jobDescInputRef.current?.focus(), 0)
+          return
+        }
+      }
       setError(caught instanceof Error ? caught.message : 'Could not synthesize resume from Career Vault.')
       setWorking(false)
       setSynthesisStage(null)
@@ -349,7 +368,10 @@ export default function ResumeEditorNewPage() {
                 <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
                   <button
                     type="button"
-                    onClick={() => setJobMode('url')}
+                    onClick={() => {
+                      setJobMode('url')
+                      setUrlFallback(null)
+                    }}
                     className={`flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
                       jobMode === 'url'
                         ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
@@ -374,6 +396,24 @@ export default function ResumeEditorNewPage() {
                 </div>
               </div>
 
+              {jobMode === 'text' && urlFallback && (
+                <div className="mb-2.5">
+                  <JdUrlFallbackBanner
+                    fallback={urlFallback}
+                    compact
+                    onPasteText={(pasted) => {
+                      setJobDescription(pasted)
+                      setError(null)
+                      window.setTimeout(() => jobDescInputRef.current?.focus(), 0)
+                    }}
+                    onTryUrlAgain={() => {
+                      setJobMode('url')
+                      setUrlFallback(null)
+                    }}
+                  />
+                </div>
+              )}
+
               {jobMode === 'url' ? (
                 <div>
                   <input
@@ -393,6 +433,7 @@ export default function ResumeEditorNewPage() {
               ) : (
                 <div>
                   <textarea
+                    ref={jobDescInputRef}
                     id="job-description-input"
                     rows={6}
                     className="w-full rounded-xl border border-slate-200 bg-white/80 p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"

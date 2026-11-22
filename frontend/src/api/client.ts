@@ -35,6 +35,9 @@ import type {
   VaultAppendResponse,
   VaultGenerateResumeRequest,
   VaultGenerateResumeResponse,
+  VaultMetricEnrichRequest,
+  VaultMetricEnrichResponse,
+  VaultMetricScanResponse,
 } from '../types'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
@@ -91,6 +94,7 @@ import {
   setTraceHeader,
   startFlow,
 } from './tracing'
+import type { ErrorWithJdFallback } from '../jobUrlFallback'
 
 export {
   clearFlow,
@@ -143,6 +147,48 @@ function extractError(err: unknown, fallback: string): string {
   return message
 }
 
+function readResponseHeader(headers: unknown, name: string): string | null {
+  if (!headers || typeof headers !== 'object') return null
+  const bag = headers as Record<string, unknown> & { get?: (key: string) => unknown }
+  if (typeof bag.get === 'function') {
+    const val = bag.get(name)
+    if (typeof val === 'string' && val.trim()) return val.trim()
+  }
+  const target = name.toLowerCase()
+  for (const [key, value] of Object.entries(bag)) {
+    if (key.toLowerCase() === target && typeof value === 'string' && value.trim()) {
+      return value.trim()
+    }
+  }
+  return null
+}
+
+function decodeHeaderValue(value: string | null): string | null {
+  if (!value) return null
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+function buildApiError(err: unknown, fallback: string): ErrorWithJdFallback {
+  const error: ErrorWithJdFallback = new Error(extractError(err, fallback))
+  if (axios.isAxiosError(err) && err.response?.headers) {
+    const headers = err.response.headers
+    const fallbackFlag = readResponseHeader(headers, 'X-JD-Fallback')
+    if (fallbackFlag?.toLowerCase() === 'true') {
+      error.jdFallback = {
+        requiresManualText: true,
+        company: decodeHeaderValue(readResponseHeader(headers, 'X-JD-Company')),
+        role: decodeHeaderValue(readResponseHeader(headers, 'X-JD-Role')),
+        board: decodeHeaderValue(readResponseHeader(headers, 'X-JD-Board')),
+      }
+    }
+  }
+  return error
+}
+
 export async function analyze(params: AnalyzeParams): Promise<AnalysisResponse> {
   const form = new FormData()
   form.append('resume', params.resume)
@@ -156,7 +202,7 @@ export async function analyze(params: AnalyzeParams): Promise<AnalysisResponse> 
     const { data } = await api.post<AnalysisResponse>('/analyze', form)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Analysis failed. Please try again.'))
+    throw buildApiError(err, 'Analysis failed. Please try again.')
   }
 }
 
@@ -165,7 +211,7 @@ export async function getReport(id: string): Promise<AnalysisResponse> {
     const { data } = await api.get<AnalysisResponse>(`/reports/${id}`)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Report not found.'))
+    throw buildApiError(err, 'Report not found.')
   }
 }
 
@@ -174,7 +220,7 @@ export async function getSharedReport(token: string): Promise<AnalysisResponse> 
     const { data } = await api.get<AnalysisResponse>(`/showcase/${encodeURIComponent(token)}`)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'This shared report is unavailable.'))
+    throw buildApiError(err, 'This shared report is unavailable.')
   }
 }
 
@@ -184,7 +230,7 @@ export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
     return data
   } catch (err) {
     if (axios.isAxiosError(err) && err.response?.status === 401) return null
-    throw new Error(extractError(err, 'Could not check your account.'))
+    throw buildApiError(err, 'Could not check your account.')
   }
 }
 
@@ -193,7 +239,7 @@ export async function getAuthStatus(): Promise<AuthStatus> {
     const { data } = await api.get<AuthStatus>('/auth/status')
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not check sign-in availability.'))
+    throw buildApiError(err, 'Could not check sign-in availability.')
   }
 }
 
@@ -210,7 +256,7 @@ export async function signOut(): Promise<void> {
   try {
     await api.post('/auth/logout')
   } catch (err) {
-    throw new Error(extractError(err, 'Could not sign out.'))
+    throw buildApiError(err, 'Could not sign out.')
   }
 }
 
@@ -218,7 +264,7 @@ export async function deleteAccount(): Promise<void> {
   try {
     await api.delete('/auth/account')
   } catch (err) {
-    throw new Error(extractError(err, 'Could not delete your account.'))
+    throw buildApiError(err, 'Could not delete your account.')
   }
 }
 
@@ -227,7 +273,7 @@ export async function submitFeedback(submission: FeedbackSubmission): Promise<Fe
     const { data } = await api.post<FeedbackReceipt>('/feedback', submission)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not send your feedback. Please try again.'))
+    throw buildApiError(err, 'Could not send your feedback. Please try again.')
   }
 }
 
@@ -239,7 +285,7 @@ export async function submitSuggestionFeedback(
     const { data } = await api.post<FeedbackReceipt>(`/reports/${reportId}/suggestion-feedback`, submission)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not save that suggestion feedback. Please try again.'))
+    throw buildApiError(err, 'Could not save that suggestion feedback. Please try again.')
   }
 }
 
@@ -248,7 +294,7 @@ export async function getOwnedReports(): Promise<ReportSummary[]> {
     const { data } = await api.get<ReportSummary[]>('/reports')
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not load your reports.'))
+    throw buildApiError(err, 'Could not load your reports.')
   }
 }
 
@@ -266,7 +312,7 @@ export async function claimTransientReport(report: AnalysisResponse): Promise<An
     })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not save this report to your account.'))
+    throw buildApiError(err, 'Could not save this report to your account.')
   }
 }
 
@@ -276,7 +322,7 @@ export async function getReportShareLinks(reportId: string): Promise<ReportShare
     const { data } = await api.get<ReportShareLink[]>(`/reports/${reportId}/share-links`)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not load share links.'))
+    throw buildApiError(err, 'Could not load share links.')
   }
 }
 
@@ -285,7 +331,7 @@ export async function createReportShareLink(reportId: string): Promise<CreatedRe
     const { data } = await api.post<CreatedReportShareLink>(`/reports/${reportId}/share-links`)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not create a share link.'))
+    throw buildApiError(err, 'Could not create a share link.')
   }
 }
 
@@ -293,7 +339,7 @@ export async function revokeReportShareLink(reportId: string, shareLinkId: strin
   try {
     await api.delete(`/reports/${reportId}/share-links/${shareLinkId}`)
   } catch (err) {
-    throw new Error(extractError(err, 'Could not revoke the share link.'))
+    throw buildApiError(err, 'Could not revoke the share link.')
   }
 }
 
@@ -311,7 +357,7 @@ export async function getResumeDocument(reportId: string): Promise<ResumeEditorD
     const { data } = await api.get<ResumeEditorDocument>(`/reports/${reportId}/resume`)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not load the resume editor.'))
+    throw buildApiError(err, 'Could not load the resume editor.')
   }
 }
 
@@ -320,7 +366,7 @@ export async function getManualResumes(): Promise<ManualResumeSummary[]> {
     const { data } = await api.get<ManualResumeSummary[]>('/resumes')
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not load your resumes.'))
+    throw buildApiError(err, 'Could not load your resumes.')
   }
 }
 
@@ -332,7 +378,7 @@ export async function renameManualResume(resumeId: string, displayName: string):
     )
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not rename this resume.'))
+    throw buildApiError(err, 'Could not rename this resume.')
   }
 }
 
@@ -347,7 +393,7 @@ export async function createManualResume(
     const { data } = await api.post<ResumeEditorDocument>('/resumes', payload)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not create a blank resume.'))
+    throw buildApiError(err, 'Could not create a blank resume.')
   }
 }
 
@@ -358,7 +404,7 @@ export async function importManualResume(resume: File): Promise<ResumeEditorDocu
     const { data } = await api.post<ResumeEditorDocument>('/resumes/import', form)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not import this resume.'))
+    throw buildApiError(err, 'Could not import this resume.')
   }
 }
 
@@ -367,7 +413,7 @@ export async function createGuestResume(fullName: string): Promise<GuestResumeDo
     const { data } = await api.post<GuestResumeDocument>('/guest-resumes', { full_name: fullName })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not create a blank resume.'))
+    throw buildApiError(err, 'Could not create a blank resume.')
   }
 }
 
@@ -378,7 +424,7 @@ export async function importGuestResume(resume: File): Promise<GuestResumeDocume
     const { data } = await api.post<GuestResumeDocument>('/guest-resumes/import', form)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not import this resume.'))
+    throw buildApiError(err, 'Could not import this resume.')
   }
 }
 
@@ -403,7 +449,7 @@ export async function getManualResume(resumeId: string): Promise<ResumeEditorDoc
     const { data } = await api.get<ResumeEditorDocument>(`/resumes/${resumeId}`)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not load the resume editor.'))
+    throw buildApiError(err, 'Could not load the resume editor.')
   }
 }
 
@@ -420,7 +466,7 @@ export async function getManualResumeJobGuidance(
     })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not analyze this job right now.'))
+    throw buildApiError(err, 'Could not analyze this job right now.')
   }
 }
 
@@ -432,7 +478,7 @@ export async function reviewManualResume(
     const { data } = await api.post<ResumeReview>(`/resumes/${resumeId}/review`, { document })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not review this resume right now.'))
+    throw buildApiError(err, 'Could not review this resume right now.')
   }
 }
 
@@ -460,7 +506,7 @@ export async function generateReportCoverLetter(
     })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not generate a cover letter right now.'))
+    throw buildApiError(err, 'Could not generate a cover letter right now.')
   }
 }
 
@@ -488,7 +534,7 @@ export async function generateCoverLetter(
     })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not generate a cover letter right now.'))
+    throw buildApiError(err, 'Could not generate a cover letter right now.')
   }
 }
 
@@ -514,7 +560,7 @@ export async function generateReportOutreach(
     })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not generate an outreach kit right now.'))
+    throw buildApiError(err, 'Could not generate an outreach kit right now.')
   }
 }
 
@@ -540,7 +586,7 @@ export async function generateOutreach(
     })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not generate an outreach kit right now.'))
+    throw buildApiError(err, 'Could not generate an outreach kit right now.')
   }
 }
 
@@ -549,7 +595,7 @@ export async function saveCoverLetter(resumeId: string, body: string): Promise<C
     const { data } = await api.put<CoverLetter>(`/resumes/${resumeId}/cover-letter`, { body })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not save this cover letter right now.'))
+    throw buildApiError(err, 'Could not save this cover letter right now.')
   }
 }
 
@@ -560,7 +606,7 @@ export async function uploadResumeSource(reportId: string, resume: File): Promis
     const { data } = await api.post<ResumeEditorDocument>(`/reports/${reportId}/resume/source`, form)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not process the source resume.'))
+    throw buildApiError(err, 'Could not process the source resume.')
   }
 }
 
@@ -574,7 +620,7 @@ export async function linkSavedResumeToReport(
     })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not attach your saved resume to this report.'))
+    throw buildApiError(err, 'Could not attach your saved resume to this report.')
   }
 }
 
@@ -594,7 +640,7 @@ export async function saveResumeDocument(
     })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not save the resume.'))
+    throw buildApiError(err, 'Could not save the resume.')
   }
 }
 
@@ -614,7 +660,7 @@ export async function saveManualResume(
     })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not save the resume.'))
+    throw buildApiError(err, 'Could not save the resume.')
   }
 }
 
@@ -663,7 +709,7 @@ export async function getCareerVault(): Promise<CareerVaultResponse> {
     const { data } = await api.get<CareerVaultResponse>('/vault')
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not load Career Vault.'))
+    throw buildApiError(err, 'Could not load Career Vault.')
   }
 }
 
@@ -672,7 +718,7 @@ export async function updateCareerVault(rawContent: string): Promise<CareerVault
     const { data } = await api.put<CareerVaultResponse>('/vault', { raw_content: rawContent })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not save Career Vault.'))
+    throw buildApiError(err, 'Could not save Career Vault.')
   }
 }
 
@@ -681,7 +727,7 @@ export async function upgradeResumeWithVault(payload: VaultUpgradeRequest): Prom
     const { data } = await api.post<VaultUpgradeResponse>('/vault/upgrade-resume', payload)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not analyze resume with Career Vault.'))
+    throw buildApiError(err, 'Could not analyze resume with Career Vault.')
   }
 }
 
@@ -692,7 +738,7 @@ export async function rewriteBulletInline(
     const { data } = await api.post<InlineBulletRewriteResponse>('/vault/rewrite-bullet', payload)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not rewrite this bullet right now.'))
+    throw buildApiError(err, 'Could not rewrite this bullet right now.')
   }
 }
 
@@ -703,7 +749,7 @@ export async function draftSummaryInline(
     const { data } = await api.post<InlineSummaryDraftResponse>('/vault/draft-summary', payload)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not draft a summary right now.'))
+    throw buildApiError(err, 'Could not draft a summary right now.')
   }
 }
 
@@ -714,7 +760,7 @@ export async function trimLongBullets(
     const { data } = await api.post<TrimBulletsResponse>('/vault/trim-bullets', payload)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not trim long bullets right now.'))
+    throw buildApiError(err, 'Could not trim long bullets right now.')
   }
 }
 
@@ -725,7 +771,7 @@ export async function polishCareerVault(rawContent?: string): Promise<VaultPolis
     })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not polish Career Vault notes.'))
+    throw buildApiError(err, 'Could not polish Career Vault notes.')
   }
 }
 
@@ -740,7 +786,7 @@ export async function importVaultDocument(file: File): Promise<VaultImportRespon
     })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not import document.'))
+    throw buildApiError(err, 'Could not import document.')
   }
 }
 
@@ -749,7 +795,7 @@ export async function parseJobUrl(url: string): Promise<ParsedJobDetails> {
     const { data } = await api.post<ParsedJobDetails>('/jobs/parse-url', { url })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not fetch or parse the job URL.'))
+    throw buildApiError(err, 'Could not fetch or parse the job URL.')
   }
 }
 
@@ -760,7 +806,7 @@ export async function generateResumeFromVault(
     const { data } = await api.post<VaultGenerateResumeResponse>('/vault/generate-resume', payload)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not generate resume from Career Vault.'))
+    throw buildApiError(err, 'Could not generate resume from Career Vault.')
   }
 }
 
@@ -769,7 +815,7 @@ export async function appendToCareerVault(items: VaultAppendItem[]): Promise<Vau
     const { data } = await api.post<VaultAppendResponse>('/vault/append', { items })
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not save highlights to Career Vault.'))
+    throw buildApiError(err, 'Could not save highlights to Career Vault.')
   }
 }
 
@@ -780,7 +826,33 @@ export async function suggestSkillsInline(
     const { data } = await api.post<SuggestSkillsResponse>('/vault/suggest-skills', payload)
     return data
   } catch (err) {
-    throw new Error(extractError(err, 'Could not organize skills right now.'))
+    throw buildApiError(err, 'Could not organize skills right now.')
+  }
+}
+
+export async function scanVaultWeakMetrics(
+  rawContent?: string,
+  maxItems = 8,
+): Promise<VaultMetricScanResponse> {
+  try {
+    const { data } = await api.post<VaultMetricScanResponse>('/vault/metric-scan', {
+      ...(rawContent !== undefined ? { raw_content: rawContent } : {}),
+      max_items: maxItems,
+    })
+    return data
+  } catch (err) {
+    throw buildApiError(err, 'Could not scan Career Vault for missing metrics.')
+  }
+}
+
+export async function enrichVaultMetricBullet(
+  payload: VaultMetricEnrichRequest,
+): Promise<VaultMetricEnrichResponse> {
+  try {
+    const { data } = await api.post<VaultMetricEnrichResponse>('/vault/metric-enrich', payload)
+    return data
+  } catch (err) {
+    throw buildApiError(err, 'Could not enrich this accomplishment right now.')
   }
 }
 

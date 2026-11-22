@@ -816,5 +816,62 @@ describe('ResumeSectionEditor bullet polish', () => {
     expect(screen.getByDisplayValue('Languages')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Cloud & DevOps')).toBeInTheDocument()
   })
+
+  it('scrolls to, focuses, and highlights newly added bullets, avoids stacking empty duplicates, and shows bottom Add another bullet button', () => {
+    const scrollIntoViewSpy = vi.fn()
+    const origScrollIntoView = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = scrollIntoViewSpy
+
+    try {
+      function ProjectBulletsHarness() {
+        const [doc, setDoc] = useState<StructuredResume>(() => ({
+          ...baseDocument(),
+          projects: [
+            {
+              id: 'proj-1',
+              name: 'Agent Memory',
+              summary: null,
+              links: [],
+              technologies: ['Python'],
+              bullets: [
+                { id: 'b-1', text: 'Designed shared memory architecture.' },
+                { id: 'b-2', text: 'Implemented RAG retrieval workflow.' },
+              ],
+            },
+          ],
+        }))
+        return <ResumeSectionEditor activeTab="projects" document={doc} onChange={setDoc} flexible />
+      }
+
+      render(<ProjectBulletsHarness />)
+
+      // Bottom "Add another bullet" button appears when there are 2+ bullets
+      const bottomAddButton = screen.getByRole('button', { name: 'Add another bullet' })
+      expect(bottomAddButton).toBeInTheDocument()
+
+      // Clicking top "+ Add bullet" appends bullet 3, scrolls into view, focuses, and highlights it
+      fireEvent.click(screen.getByRole('button', { name: 'Add bullet' }))
+      const thirdBullet = screen.getByLabelText('Project bullets 3')
+      expect(thirdBullet).toHaveFocus()
+      expect(thirdBullet.closest('[data-bullet-id]')).toHaveAttribute('data-highlighted', 'true')
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
+
+      // Clicking again while the last bullet is still blank focuses & reveals it instead of creating a 4th empty box
+      scrollIntoViewSpy.mockClear()
+      fireEvent.click(bottomAddButton)
+      expect(screen.queryByLabelText('Project bullets 4')).not.toBeInTheDocument()
+      expect(thirdBullet).toHaveFocus()
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
+
+      // Once bullet 3 has text, clicking bottom button appends and focuses bullet 4
+      fireEvent.change(thirdBullet, { target: { value: 'Reduced latency by 35%.' } })
+      fireEvent.click(bottomAddButton)
+      const fourthBullet = screen.getByLabelText('Project bullets 4')
+      expect(fourthBullet).toHaveFocus()
+      expect(fourthBullet.closest('[data-bullet-id]')).toHaveAttribute('data-highlighted', 'true')
+    } finally {
+      HTMLElement.prototype.scrollIntoView = origScrollIntoView
+    }
+  })
 })
 

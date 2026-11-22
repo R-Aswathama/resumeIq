@@ -10,6 +10,29 @@ export interface ResumeAddition {
   reason: string
 }
 
+export interface VaultRemediation {
+  missing_skill: string
+  section: string
+  entry_title: string
+  bullet: string
+  vault_excerpt: string
+  estimated_ats_gain: number
+  reason: string
+}
+
+export type ApplicationReadinessStatus = 'ready' | 'strategic_apply' | 'blocked'
+
+export interface ApplicationReadiness {
+  status: ApplicationReadinessStatus
+  must_haves_total: number
+  must_haves_matched: number
+  preferred_total: number
+  preferred_matched: number
+  blockers: string[]
+  preferred_gaps?: string[]
+  guidance: string
+}
+
 export interface PlacementSuggestion {
   source_section: string
   target_section: string
@@ -152,6 +175,7 @@ export interface AnalysisResult {
   level_fit_note?: string | null
   resume_score: number
   ats_score: number
+  potential_score?: number | null
   experience_match: number
   overall_match: number
   interview_probability: number
@@ -164,6 +188,7 @@ export interface AnalysisResult {
   missing_projects: string[]
   bullet_improvements: BulletImprovement[]
   resume_additions: ResumeAddition[]
+  vault_remediations?: VaultRemediation[]
   placement_suggestions?: PlacementSuggestion[]
   roadmap: RoadmapItem[]
   interview_questions: InterviewQuestion[]
@@ -172,6 +197,7 @@ export interface AnalysisResult {
   evaluated_suggestions?: EvaluatedSuggestion[]
   suggestion_quality?: SuggestionQualitySummary
   requirement_evidence?: RequirementEvidenceReport | null
+  application_readiness?: ApplicationReadiness | null
   summary: string
 }
 
@@ -533,6 +559,22 @@ export interface TrimBulletsRequest {
   resume: StructuredResume
   max_bullets?: number
   min_chars?: number
+  include_llm_when_duplicates?: boolean
+}
+
+export interface DuplicateBulletProposal {
+  bullet_id: string
+  section: string
+  entry_id?: string | null
+  entry_title?: string | null
+  text: string
+  duplicate_of_bullet_id: string
+  duplicate_of_section: string
+  duplicate_of_entry_title?: string | null
+  match_type: 'exact' | 'near'
+  similarity: number
+  estimated_lines_saved: number
+  reason: string
 }
 
 export interface TrimmedBulletProposal {
@@ -549,6 +591,9 @@ export interface TrimmedBulletProposal {
 
 export interface TrimBulletsResponse {
   proposals: TrimmedBulletProposal[]
+  duplicates?: DuplicateBulletProposal[]
+  duplicate_lines_saved?: number
+  skipped_llm_for_duplicates?: boolean
   total_chars_saved: number
   estimated_lines_saved: number
   summary: string
@@ -629,6 +674,49 @@ export interface SuggestSkillsResponse {
   used_vault: boolean
   summary: string
 }
+
+export interface MetricQuestionPrompt {
+  id: string
+  question: string
+  placeholder: string
+  metric_type: string
+}
+
+export interface WeakVaultBullet {
+  id: string
+  line_index: number
+  section_title: string
+  original: string
+  reason: string
+  questions: MetricQuestionPrompt[]
+}
+
+export interface VaultMetricScanResponse {
+  weak_bullets: WeakVaultBullet[]
+  total_bullets_scanned: number
+  quantified_count: number
+  summary: string
+}
+
+export interface MetricAnswerItem {
+  question: string
+  answer: string
+}
+
+export interface VaultMetricEnrichRequest {
+  original_bullet: string
+  section_title?: string | null
+  answers: MetricAnswerItem[]
+}
+
+export interface VaultMetricEnrichResponse {
+  original: string
+  enriched: string
+  metrics_incorporated: string[]
+  xyz_breakdown: string
+  reason: string
+}
+
 
 
 

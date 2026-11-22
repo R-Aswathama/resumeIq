@@ -5,7 +5,11 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.schemas.jobs import JobUrlParseRequest, ParsedJobResponse
-from app.services.jd_parser import JobDescriptionError, parse_job_url
+from app.services.jd_parser import (
+    JobDescriptionError,
+    job_description_http_exception,
+    parse_job_url,
+)
 from app.services.ratelimit import rate_limit_analyze
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -27,7 +31,7 @@ def parse_job_link(
             source_url=str(payload.url),
         )
     except JobDescriptionError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise job_description_http_exception(exc) from exc
     except Exception as exc:  # pragma: no cover - safety fallback
         logger.exception("Unexpected error while parsing job URL: %s", payload.url)
         raise HTTPException(

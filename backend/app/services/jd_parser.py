@@ -16,8 +16,9 @@ import socket
 import time
 from collections.abc import Iterator
 from html import unescape
-from urllib.parse import urljoin, urlparse, urlunparse
+from urllib.parse import quote, unquote, urljoin, urlparse, urlunparse
 
+from fastapi import HTTPException
 import httpx
 from bs4 import BeautifulSoup
 
@@ -94,8 +95,214 @@ def _detect_login_or_bot_wall(soup: BeautifulSoup, url: str | None = None) -> bo
     return False
 
 
+_KNOWN_JOB_BOARDS: tuple[tuple[str, str], ...] = (
+    ("linkedin.com", "LinkedIn"),
+    ("myworkdayjobs.com", "Workday"),
+    ("myworkdaysite.com", "Workday"),
+    ("greenhouse.io", "Greenhouse"),
+    ("lever.co", "Lever"),
+    ("ashbyhq.com", "Ashby"),
+    ("indeed.com", "Indeed"),
+    ("glassdoor.com", "Glassdoor"),
+    ("smartrecruiters.com", "SmartRecruiters"),
+    ("icims.com", "iCIMS"),
+    ("bamboohr.com", "BambooHR"),
+    ("wellfound.com", "Wellfound"),
+    ("angel.co", "Wellfound"),
+    ("taleo.net", "Taleo"),
+    ("jobvite.com", "Jobvite"),
+    ("workable.com", "Workable"),
+)
+_GENERIC_URL_SEGMENTS = frozenset({
+    "job", "jobs", "career", "careers", "apply", "view", "detail", "details",
+    "posting", "postings", "position", "positions", "opening", "openings",
+    "opportunity", "opportunities", "role", "roles", "requisition", "search",
+    "en", "en-us", "en-gb", "us", "uk", "ca", "in", "de", "fr", "global",
+    "external", "internal", "boards", "board", "public", "portal", "authwall",
+    "login", "signin", "signup", "checkpoint", "uas", "wday", "cxs", "d", "j",
+})
+_TECH_ACRONYMS: dict[str, str] = {
+    "ai": "AI", "ml": "ML", "nlp": "NLP", "llm": "LLM", "api": "API",
+    "qa": "QA", "sre": "SRE", "ui": "UI", "ux": "UX", "ios": "iOS",
+    "devops": "DevOps", "devsecops": "DevSecOps", "mlops": "MLOps",
+    "sql": "SQL", "aws": "AWS", "gcp": "GCP", "php": "PHP", "swe": "SWE",
+    "sde": "SDE", "pm": "PM", "tpm": "TPM", "vp": "VP", "cto": "CTO",
+    "ceo": "CEO", "hr": "HR", "it": "IT", "bi": "BI", "etl": "ETL",
+    "ii": "II", "iii": "III", "iv": "IV",
+}
+_UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
+_HEX_OR_NUM_ID_RE = re.compile(r"^(?:[0-9]+|[0-9a-f]{12,}|[a-z]{0,3}[0-9]{4,})$", re.IGNORECASE)
+_TRAILING_REQ_ID_RE = re.compile(r"(?:[_-]+(?:r|jr|req|job|id)?[0-9]{3,}|[_-]+[0-9a-f]{8,})+$", re.IGNORECASE)
+
+
+def _format_slug_phrase(raw: str) -> str | None:
+    cleaned = unquote(raw).strip()
+    if not cleaned:
+        return None
+    cleaned = re.sub(r"\.[a-z0-9]{2,5}$", "", cleaned, flags=re.IGNORECASE)
+    if _UUID_RE.match(cleaned) or _HEX_OR_NUM_ID_RE.match(cleaned):
+        return None
+    cleaned = _TRAILING_REQ_ID_RE.sub("", cleaned).strip("-_ ")
+    if not cleaned or _UUID_RE.match(cleaned) or _HEX_OR_NUM_ID_RE.match(cleaned):
+        return None
+    tokens = [tok for tok in re.split(r"[-_+\s]+", cleaned) if tok]
+    if not tokens:
+        return None
+    # Strip trailing standalone numeric tokens (e.g. LinkedIn job IDs)
+    while tokens and _HEX_OR_NUM_ID_RE.match(tokens[-1]):
+        tokens.pop()
+    if not tokens:
+        return None
+    formatted: list[str] = []
+    for idx, tok in enumerate(tokens[:12]):
+        low = tok.casefold()
+        if low in _TECH_ACRONYMS:
+            formatted.append(_TECH_ACRONYMS[low])
+        elif idx > 0 and low in {"of", "and", "in", "for", "at", "to", "the", "a", "an"}:
+            formatted.append(low)
+        else:
+            formatted.append(tok[0].upper() + tok[1:].lower() if tok.islower() or tok.isupper() else tok)
+    phrase = " ".join(formatted).strip()
+    if len(phrase) < 2 or phrase.casefold() in _GENERIC_URL_SEGMENTS:
+        return None
+    return phrase
+
+
+def extract_metadata_from_job_url(url: str) -> tuple[str | None, str | None, str | None]:
+    """Best-effort extraction of (company, role, board_name) from a job posting URL."""
+    try:
+        parsed = urlparse(url.strip())
+    except ValueError:
+        return (None, None, None)
+
+    host = (parsed.hostname or "").casefold()
+    if not host:
+        return (None, None, None)
+
+    board: str | None = None
+    for domain, label in _KNOWN_JOB_BOARDS:
+        if host == domain or host.endswith(f".{domain}"):
+            board = label
+            break
+
+    segments = [seg for seg in parsed.path.split("/") if seg]
+    company: str | None = None
+    role: str | None = None
+
+    if host.endswith("linkedin.com"):
+        # e.g. /jobs/view/senior-backend-engineer-at-stripe-3891234567/
+        for idx, seg in enumerate(segments):
+            if seg.casefold() == "view" and idx + 1 < len(segments):
+                slug = unquote(segments[idx + 1])
+                slug = re.sub(r"-\d{5,}$", "", slug)
+                match = re.match(r"^(.+?)-at-([a-z0-9-]+)$", slug, flags=re.IGNORECASE)
+                if match:
+                    role = _format_slug_phrase(match.group(1))
+                    company = _format_slug_phrase(match.group(2))
+                else:
+                    role = _format_slug_phrase(slug)
+                break
+        return (company, role, board)
+
+    if host.endswith("myworkdayjobs.com") or host.endswith("myworkdaysite.com"):
+        # e.g. stripe.wd1.myworkdayjobs.com/en-US/External/job/San-Francisco/Staff-Software-Engineer_JR12345
+        sub = host.split(".")[0]
+        if sub and sub not in {"www", "wd1", "wd2", "wd3", "wd5"}:
+            company = _format_slug_phrase(sub)
+        for idx, seg in enumerate(segments):
+            if seg.casefold() == "job":
+                tail = segments[idx + 1 :]
+                if len(tail) >= 2:
+                    role = _format_slug_phrase(tail[-1])
+                elif len(tail) == 1:
+                    role = _format_slug_phrase(tail[0])
+                break
+        return (company, role, board)
+
+    if host in {"jobs.lever.co", "jobs.ashbyhq.com", "boards.greenhouse.io", "job-boards.greenhouse.io", "apply.workable.com"}:
+        # e.g. jobs.lever.co/stripe/software-engineer-infrastructure
+        if segments:
+            company = _format_slug_phrase(segments[0])
+        for seg in segments[1:]:
+            if seg.casefold() in _GENERIC_URL_SEGMENTS:
+                continue
+            candidate = _format_slug_phrase(seg)
+            if candidate:
+                role = candidate
+                break
+        return (company, role, board)
+
+    if host.endswith("smartrecruiters.com") and segments:
+        company = _format_slug_phrase(segments[0])
+        for seg in segments[1:]:
+            candidate = _format_slug_phrase(re.sub(r"^\d+-", "", seg))
+            if candidate:
+                role = candidate
+                break
+        return (company, role, board)
+
+    if host.endswith("bamboohr.com") or host.endswith("icims.com"):
+        sub = host.split(".")[0]
+        if sub and sub not in {"www", "careers", "jobs"}:
+            company = _format_slug_phrase(sub)
+
+    if not company and not board:
+        parts = [p for p in host.split(".") if p]
+        if len(parts) >= 3 and parts[0] in {"careers", "jobs", "apply", "hire", "work", "www"}:
+            company = _format_slug_phrase(parts[1])
+        elif len(parts) >= 2 and parts[0] not in {"www"}:
+            company = _format_slug_phrase(parts[0])
+
+    # Extract descriptive role slug from remaining path segments
+    for seg in reversed(segments):
+        if seg.casefold() in _GENERIC_URL_SEGMENTS:
+            continue
+        candidate = _format_slug_phrase(seg)
+        if candidate and (not company or candidate.casefold() != company.casefold()):
+            if " " in candidate or len(candidate) >= 4:
+                role = candidate
+                break
+
+    return (company, role, board)
+
+
 class JobDescriptionError(ValueError):
-    pass
+    def __init__(
+        self,
+        message: str,
+        *,
+        requires_manual_text: bool = False,
+        company: str | None = None,
+        role: str | None = None,
+        board: str | None = None,
+        source_url: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.requires_manual_text = requires_manual_text
+        self.company = company
+        self.role = role
+        self.board = board
+        self.source_url = source_url
+
+    def to_response_headers(self) -> dict[str, str] | None:
+        if not self.requires_manual_text:
+            return None
+        headers: dict[str, str] = {"X-JD-Fallback": "true"}
+        if self.company:
+            headers["X-JD-Company"] = quote(self.company[:120], safe=" ")
+        if self.role:
+            headers["X-JD-Role"] = quote(self.role[:120], safe=" ")
+        if self.board:
+            headers["X-JD-Board"] = quote(self.board[:60], safe=" ")
+        return headers
+
+
+def job_description_http_exception(exc: JobDescriptionError) -> HTTPException:
+    return HTTPException(
+        status_code=400,
+        detail=str(exc),
+        headers=exc.to_response_headers(),
+    )
 
 
 def get_jd_text(jd_text: str | None, jd_url: str | None) -> str:
@@ -160,7 +367,20 @@ def _pin_to_ip(url: str, ip: str) -> tuple[str, str, str]:
 
 
 def parse_job_url(url: str) -> ParsedJobDetails:
-    raw = _fetch_bytes(url)
+    slug_company, slug_role, slug_board = extract_metadata_from_job_url(url)
+    try:
+        raw = _fetch_bytes(url)
+    except JobDescriptionError as exc:
+        if exc.requires_manual_text and not (exc.company or exc.role or exc.board):
+            raise JobDescriptionError(
+                str(exc),
+                requires_manual_text=True,
+                company=slug_company,
+                role=slug_role,
+                board=slug_board,
+                source_url=url,
+            ) from exc
+        raise
     soup = BeautifulSoup(raw, "html.parser")
     # Client-rendered job pages can expose their description only in JSON-LD.
     # Read it before removing scripts, without accepting arbitrary hydration data.
@@ -169,22 +389,34 @@ def parse_job_url(url: str) -> ParsedJobDetails:
         html_title, html_company = _extract_html_title_and_company(soup)
         return ParsedJobDetails(
             description=jl_desc,
-            title=jl_title or html_title,
-            company=jl_company or html_company,
+            title=jl_title or html_title or slug_role,
+            company=jl_company or html_company or slug_company,
             source_url=url,
         )
     if _detect_login_or_bot_wall(soup, url):
         raise JobDescriptionError(
-            "This job page requires a login or blocks automated access. Paste the job description text instead."
+            "This job page requires a login or blocks automated access. Paste the job description text instead.",
+            requires_manual_text=True,
+            company=slug_company,
+            role=slug_role,
+            board=slug_board,
+            source_url=url,
         )
     text = _readable_text(soup)
     if len(text) < 30:
-        raise JobDescriptionError("Couldn't extract a usable job description from that link; paste the text instead.")
+        raise JobDescriptionError(
+            "Couldn't extract a usable job description from that link; paste the text instead.",
+            requires_manual_text=True,
+            company=slug_company,
+            role=slug_role,
+            board=slug_board,
+            source_url=url,
+        )
     html_title, html_company = _extract_html_title_and_company(soup)
     return ParsedJobDetails(
         description=text,
-        title=html_title,
-        company=html_company,
+        title=html_title or slug_role,
+        company=html_company or slug_company,
         source_url=url,
     )
 
@@ -381,7 +613,10 @@ def _fetch_bytes(url: str) -> bytes:
         with httpx.Client(timeout=_TIMEOUT, follow_redirects=False, trust_env=False) as client:
             for _ in range(_MAX_REDIRECTS + 1):
                 if time.monotonic() >= deadline:
-                    raise JobDescriptionError("The job link took too long to load; paste the text instead.")
+                    raise JobDescriptionError(
+                        "The job link took too long to load; paste the text instead.",
+                        requires_manual_text=True,
+                    )
                 ip = _assert_safe_url(current)
                 connect_url, host_header, hostname = _pin_to_ip(current, ip)
                 headers = {"User-Agent": "TryResumeIQ/0.1", "Host": host_header, "Accept-Encoding": "identity"}
@@ -390,24 +625,42 @@ def _fetch_bytes(url: str) -> bytes:
                     if resp.is_redirect:
                         location = resp.headers.get("location")
                         if not location:
-                            raise JobDescriptionError("The job link redirect was malformed.")
+                            raise JobDescriptionError(
+                                "The job link redirect was malformed.",
+                                requires_manual_text=True,
+                            )
                         current = urljoin(current, location)
                         continue
                     resp.raise_for_status()
                     if resp.headers.get("content-encoding", "identity").strip().lower() != "identity":
-                        raise JobDescriptionError("The job link returned compressed content; paste the text instead.")
+                        raise JobDescriptionError(
+                            "The job link returned compressed content; paste the text instead.",
+                            requires_manual_text=True,
+                        )
                     content_length = resp.headers.get("content-length")
                     if content_length and content_length.isascii() and content_length.isdigit():
                         if len(content_length) > 20 or int(content_length) > _MAX_BYTES:
-                            raise JobDescriptionError("The job page is too large; paste the text instead.")
+                            raise JobDescriptionError(
+                                "The job page is too large; paste the text instead.",
+                                requires_manual_text=True,
+                            )
                     body = bytearray()
                     for chunk in resp.iter_raw():
                         if time.monotonic() >= deadline:
-                            raise JobDescriptionError("The job link took too long to load; paste the text instead.")
+                            raise JobDescriptionError(
+                                "The job link took too long to load; paste the text instead.",
+                                requires_manual_text=True,
+                            )
                         if len(body) + len(chunk) > _MAX_BYTES:
-                            raise JobDescriptionError("The job page is too large; paste the text instead.")
+                            raise JobDescriptionError(
+                                "The job page is too large; paste the text instead.",
+                                requires_manual_text=True,
+                            )
                         body.extend(chunk)
                     return bytes(body)
     except httpx.HTTPError as exc:
-        raise JobDescriptionError("Could not fetch the job link; paste the text instead.") from exc
-    raise JobDescriptionError("The job link has too many redirects.")
+        raise JobDescriptionError(
+            "Could not fetch the job link; paste the text instead.",
+            requires_manual_text=True,
+        ) from exc
+    raise JobDescriptionError("The job link has too many redirects.", requires_manual_text=True)
