@@ -210,7 +210,7 @@ const GUEST_TOOL_CARDS: GuestToolCardConfig[] = [
     loadingText: 'Opening Analyzer...',
     buttonTheme: 'indigo',
     primaryGuestAction: true,
-    requiresSignIn: false,
+    requiresSignIn: true,
     Icon: ScanSearch,
     accent: {
       iconBox: 'bg-slate-100 border-slate-200 text-slate-800 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200',

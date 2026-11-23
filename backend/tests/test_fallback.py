@@ -101,17 +101,29 @@ def test_get_provider_refuses_silent_mock_fallback_when_unconfigured_or_init_fai
 
 
 def test_analyze_route_returns_503_when_provider_unavailable(monkeypatch):
+    from app.api import routes_analysis
+    from app.auth import require_current_auth_context
+    from app.models import AuthSession
+
     monkeypatch.setattr(settings, "llm_provider", "auto")
     monkeypatch.setattr(settings, "azure_openai_endpoint", None)
 
-    client = TestClient(app)
-    resp = client.post(
-        "/api/analyze",
-        files={"resume": ("resume.txt", b"Senior Backend Engineer with Python and SQL experience.", "text/plain")},
-        data={"jd_text": "Hiring Senior Backend Engineer with Python, SQL, and Docker production experience."},
-    )
-    assert resp.status_code == 503
-    assert "unavailable" in resp.json()["detail"].lower()
+    fake_user = User(id="analyze-503-user")
+    fake_session = AuthSession(id="sess-analyze-503", user_id="analyze-503-user")
+    fake_ctx = CurrentAuthContext(user=fake_user, session=fake_session)
+    app.dependency_overrides[require_current_auth_context] = lambda: fake_ctx
+    monkeypatch.setattr(routes_analysis, "require_csrf", lambda _req, _ctx: None)
+    try:
+        client = TestClient(app)
+        resp = client.post(
+            "/api/analyze",
+            files={"resume": ("resume.txt", b"Senior Backend Engineer with Python and SQL experience.", "text/plain")},
+            data={"jd_text": "Hiring Senior Backend Engineer with Python, SQL, and Docker production experience."},
+        )
+        assert resp.status_code == 503
+        assert "unavailable" in resp.json()["detail"].lower()
+    finally:
+        app.dependency_overrides.pop(require_current_auth_context, None)
 
 
 def test_vault_ai_routes_return_clean_429_400_and_503_errors(monkeypatch):

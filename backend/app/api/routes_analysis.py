@@ -1,14 +1,13 @@
 """POST /api/analyze — run a readiness analysis and persist the report."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import logging
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentAuthContext, get_current_auth_context, require_csrf
+from app.auth import CurrentAuthContext, require_csrf, require_current_auth_context
 from app.ai import ProviderContentFilterError, ProviderRateLimitError, ProviderUnavailableError
 from app.config import settings
 from app.database import get_db
@@ -24,7 +23,6 @@ from app.services.vault_service import get_user_vault
 from app.services.user_analytics import (
     track_report_created,
     track_report_analyzed,
-    track_guest_report_analyzed,
     track_suggestion_quality,
 )
 
@@ -42,12 +40,11 @@ async def analyze_resume(
     company: str | None = Form(default=None),
     role: str | None = Form(default=None),
     candidate_name: str | None = Form(default=None),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
     _rate_limited: None = Depends(rate_limit_analyze),
-    auth_context: CurrentAuthContext | None = Depends(get_current_auth_context),
     db: Session = Depends(get_db),
 ) -> AnalysisResponse:
-    if auth_context is not None:
-        require_csrf(request, auth_context)
+    require_csrf(request, auth_context)
     raw = await resume.read(settings.max_upload_mb * 1024 * 1024 + 1)
     if not raw:
         raise HTTPException(status_code=400, detail="The uploaded resume is empty.")
@@ -66,10 +63,9 @@ async def analyze_resume(
 
     try:
         resolved_vault: str | None = None
-        if auth_context is not None:
-            vault_record = get_user_vault(db, auth_context.user.id)
-            if vault_record and vault_record.raw_content and vault_record.raw_content.strip():
-                resolved_vault = vault_record.raw_content.strip()
+        vault_record = get_user_vault(db, auth_context.user.id)
+        if vault_record and vault_record.raw_content and vault_record.raw_content.strip():
+            resolved_vault = vault_record.raw_content.strip()
         artifacts = await run_analysis_artifacts(
             resume_text=resume_text,
             jd_text=jd,
@@ -109,25 +105,6 @@ async def analyze_resume(
     except Exception:  # pragma: no cover - analytics must never change a report
         pass
 
-    # Guests receive a free browser-session-only review. Do not retain the
-    # result or create a bearer-style report URL without an account.
-    if auth_context is None:
-        try:
-            track_guest_report_analyzed(provider, result.ats_score)
-        except Exception:  # pragma: no cover - non-fatal telemetry
-            pass
-        structured_resume = getattr(artifacts, "structured_resume", None)
-        proposals = getattr(artifacts, "proposals", None)
-        return AnalysisResponse(
-            created_at=datetime.now(timezone.utc),
-            provider=provider,
-            result=result,
-            persisted=False,
-            is_owner=False,
-            structured_resume=structured_resume,
-            proposals=proposals,
-        )
-
     record = Analysis(
         id=uuid.uuid4().hex,
         candidate_name=result.candidate_name,
@@ -138,7 +115,7 @@ async def analyze_resume(
         overall_match=result.overall_match,
         provider=provider,
         result=result.model_dump(),
-        user_id=auth_context.user.id if auth_context else None,
+        user_id=auth_context.user.id,
     )
     db.add(record)
     db.flush()
@@ -180,7 +157,7 @@ async def analyze_resume(
         provider=provider,
         result=result,
         persisted=True,
-        is_owner=auth_context is not None,
+        is_owner=True,
         structured_resume=structured_resume,
         proposals=proposals,
     )

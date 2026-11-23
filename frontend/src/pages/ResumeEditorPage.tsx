@@ -18,7 +18,6 @@ import {
   getManualResumes,
   getManualResumeJobGuidance,
   getResumeDocument,
-  importGuestResume,
   linkSavedResumeToReport,
   previewGuestResumePdf,
   previewManualResumePdf,
@@ -4102,21 +4101,8 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
   const { signIn } = useAuth()
   const [method, setMethod] = useState<'vault' | 'upload' | 'scratch' | null>(null)
   const [fullName, setFullName] = useState('')
-  const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [working, setWorking] = useState(false)
   const [startError, setStartError] = useState<string | null>(null)
-
-  function selectFile(file: File | null) {
-    setSourceFile(null)
-    setStartError(null)
-    if (!file) return
-    const fileError = getResumeFileError(file)
-    if (fileError) {
-      setStartError(fileError)
-      return
-    }
-    setSourceFile(file)
-  }
 
   async function startFromScratch() {
     const candidateName = fullName.trim()
@@ -4127,19 +4113,6 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
       onReady(await createGuestResume(candidateName))
     } catch (caught) {
       setStartError(caught instanceof Error ? caught.message : 'Could not create this resume.')
-    } finally {
-      setWorking(false)
-    }
-  }
-
-  async function startFromUpload() {
-    if (!sourceFile || working) return
-    setWorking(true)
-    setStartError(null)
-    try {
-      onReady(await importGuestResume(sourceFile))
-    } catch (caught) {
-      setStartError(caught instanceof Error ? caught.message : 'Could not import this resume.')
     } finally {
       setWorking(false)
     }
@@ -4157,8 +4130,8 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
         <header className="mt-2 mb-6">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Build and download a resume</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Import what you already have or begin with a guided blank resume, then download the finished PDF for free.
-            Sign in only if you want to save it, tailor it to a job, or generate a cover letter.
+            Begin with a guided blank resume and download the finished PDF for free without signing in.
+            Sign in to import an existing file with AI, save drafts, or generate from your Career Vault.
           </p>
         </header>
 
@@ -4186,7 +4159,7 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
               <Upload className="h-5 w-5" aria-hidden="true" />
             </div>
             <span className="mt-4 block text-base font-bold text-slate-900 dark:text-white">Use an existing resume</span>
-            <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Upload a file, then review and update the information before downloading.</span>
+            <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Sign in to import a PDF or DOCX with AI parsing and edit it in your workspace.</span>
           </button>
 
           <button
@@ -4227,40 +4200,34 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
         )}
 
         {method === 'upload' && (
-          <form 
-            className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs" 
-            onSubmit={(event) => { event.preventDefault(); void startFromUpload() }}
-          >
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Upload your current resume</h2>
-            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">We will use the file to prefill your resume. Review each field, especially if the original uses columns, tables, or unusual formatting.</p>
-            <label className="mt-4 block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">Resume file</span>
-              <input
-                type="file"
-                accept={RESUME_FILE_ACCEPT}
-                className="block w-full text-sm text-slate-500 dark:text-slate-400 file:mr-4 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100 dark:file:bg-brand-950/60 dark:file:text-brand-300 dark:hover:file:bg-brand-900/60 transition-colors file:cursor-pointer cursor-pointer border border-slate-200 dark:border-slate-700 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50"
-                aria-describedby="guest-resume-import-help"
-                onChange={(event) => selectFile(event.target.files?.[0] ?? null)}
-              />
-            </label>
-            <p id="guest-resume-import-help" className="mt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">PDF, DOCX, TXT, or MD. Maximum 10 MB. <span className="text-brand-600 dark:text-brand-400">Nothing is saved unless you sign in.</span></p>
-            {startError && <p className="mt-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300" role="alert">{startError}</p>}
-            <button
-              type="submit"
-              disabled={!sourceFile || working}
-              aria-busy={working}
-              className="journey-btn-primary mt-4"
-            >
-              {working ? (
-                <>
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
-                  <span>Importing resume...</span>
-                </>
-              ) : (
-                <span>Import and continue</span>
-              )}
-            </button>
-          </form>
+          <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs">
+            <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400 text-xs font-bold uppercase tracking-wider mb-2">
+              <Lock className="h-4 w-4" aria-hidden="true" />
+              <span>AI Resume Import</span>
+            </div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Sign in to import an existing resume</h2>
+            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">
+              Uploading a PDF or DOCX uses AI parsing to extract your sections accurately and saves your draft to your account. Sign in to import an existing resume, or start from scratch for free without an account.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => signIn('/resume-editor/new')}
+                className="journey-btn-primary"
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                <span>Sign in to import resume</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMethod('scratch'); setStartError(null) }}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+              >
+                <FileText className="h-4 w-4" aria-hidden="true" />
+                <span>Start from scratch instead</span>
+              </button>
+            </div>
+          </div>
         )}
 
         {method === 'scratch' && (

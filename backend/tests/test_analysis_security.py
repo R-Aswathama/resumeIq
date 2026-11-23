@@ -21,6 +21,7 @@ JOB_TEXT = "Backend internship building reliable web APIs with Python and SQL."
 
 
 def analyze(upload, *, auth_context=None):
+    ctx = auth_context if auth_context is not None else SimpleNamespace(user=SimpleNamespace(id="test-owner"))
     return asyncio.run(routes_analysis.analyze_resume(
         request=Request({"type": "http", "method": "POST", "path": "/api/analyze", "headers": []}),
         resume=upload,
@@ -29,8 +30,8 @@ def analyze(upload, *, auth_context=None):
         company=None,
         role=None,
         candidate_name=None,
+        auth_context=ctx,
         _rate_limited=None,
-        auth_context=auth_context,
         db=Mock(),
     ))
 
@@ -58,6 +59,7 @@ def test_invalid_csrf_is_rejected_before_upload_read_or_analysis(monkeypatch):
 
 def test_oversized_upload_read_is_bounded_and_not_parsed(monkeypatch):
     monkeypatch.setattr(settings, "max_upload_mb", 1)
+    monkeypatch.setattr(routes_analysis, "require_csrf", Mock())
     limit = 1024 * 1024
     upload = Mock(spec=UploadFile, filename="resume.txt")
     upload.read = AsyncMock(return_value=b"x" * (limit + 1))
@@ -77,6 +79,8 @@ def test_oversized_upload_read_is_bounded_and_not_parsed(monkeypatch):
 
 def test_provider_error_does_not_expose_internal_details(monkeypatch, caplog):
     marker = "private-resume-and-provider-error-marker"
+    monkeypatch.setattr(routes_analysis, "require_csrf", Mock())
+    monkeypatch.setattr(routes_analysis, "get_user_vault", Mock(return_value=None))
     upload = Mock(spec=UploadFile, filename="resume.txt")
     upload.read = AsyncMock(return_value=RESUME_TEXT.encode())
     monkeypatch.setattr(routes_analysis, "run_analysis_artifacts", AsyncMock(side_effect=RuntimeError(marker)))
@@ -160,7 +164,28 @@ def test_unsupported_file_error_does_not_echo_filename():
     assert marker not in str(caught.value)
 
 
-def test_exact_upload_limit_still_allows_guest_analysis(monkeypatch):
+def test_http_analysis_rejects_unauthenticated_request_without_expensive_work(monkeypatch):
+    parser = Mock()
+    job_parser = Mock()
+    provider = AsyncMock()
+    monkeypatch.setattr(routes_analysis, "extract_text", parser)
+    monkeypatch.setattr(routes_analysis, "get_jd_text", job_parser)
+    monkeypatch.setattr(routes_analysis, "run_analysis_artifacts", provider)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/analyze",
+            files={"resume": ("resume.txt", RESUME_TEXT.encode(), "text/plain")},
+            data={"jd_text": JOB_TEXT},
+        )
+
+    assert response.status_code == 401
+    parser.assert_not_called()
+    job_parser.assert_not_called()
+    provider.assert_not_awaited()
+
+
+def test_exact_upload_limit_still_allows_signed_in_analysis(monkeypatch):
     from app.ai.mock import analyze as mock_analyze
     from app.ai.provider import AnalysisInput
     from app.schemas import AnalysisResult
@@ -171,16 +196,22 @@ def test_exact_upload_limit_still_allows_guest_analysis(monkeypatch):
     parser = Mock(return_value=RESUME_TEXT)
     monkeypatch.setattr(routes_analysis, "extract_text", parser)
     monkeypatch.setattr(routes_analysis, "run_analysis_artifacts", provider)
+    with SessionLocal() as db:
+        user = get_or_create_user(db, HostedIdentity(issuer="https://issuer.example.test", subject="exact-limit-user"))
+        issued = issue_session(db, user.id)
+        db.commit()
 
     with TestClient(app) as client:
+        client.cookies.set(settings.auth_session_cookie_name, issued.session_token)
         response = client.post(
             "/api/analyze",
             files={"resume": ("resume.txt", b"x" * (1024 * 1024), "text/plain")},
             data={"jd_text": JOB_TEXT},
+            headers={"Origin": "http://testserver", "X-CSRF-Token": issued.csrf_token},
         )
 
     assert response.status_code == 200
-    assert response.json()["persisted"] is False
+    assert response.json()["persisted"] is True
     assert len(parser.call_args.args[1]) == 1024 * 1024
     provider.assert_awaited_once()
 
@@ -206,6 +237,7 @@ def test_import_helper_rejects_large_upload_before_parser_or_provider(monkeypatc
 
 @pytest.mark.parametrize("filename", ["resume.pdf", "resume.docx"])
 def test_malformed_document_is_rejected_before_ai(monkeypatch, filename):
+    monkeypatch.setattr(routes_analysis, "require_csrf", Mock())
     upload = Mock(spec=UploadFile, filename=filename)
     upload.read = AsyncMock(return_value=b"This is not a valid document.")
     provider = AsyncMock()

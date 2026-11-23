@@ -7,6 +7,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.main import app
 from app.models import Analysis
+from app.services.auth_sessions import HostedIdentity, get_or_create_user, issue_session
 
 client = TestClient(app)
 
@@ -15,11 +16,26 @@ _JD = "Backend Engineer. Requirements: Python, Azure, Kubernetes, distributed sy
 
 
 def _new_report_id() -> str:
-    files = {"resume": ("resume.txt", _RESUME.encode(), "text/plain")}
-    resp = client.post("/api/analyze", files=files, data={"jd_text": _JD})
+    with SessionLocal() as db:
+        user = get_or_create_user(
+            db,
+            HostedIdentity(issuer="https://issuer.example.test", subject="expiry-test-user"),
+        )
+        issued = issue_session(db, user.id)
+        db.commit()
+
+    with TestClient(app) as authed_client:
+        authed_client.cookies.set(settings.auth_session_cookie_name, issued.session_token)
+        files = {"resume": ("resume.txt", _RESUME.encode(), "text/plain")}
+        resp = authed_client.post(
+            "/api/analyze",
+            files=files,
+            data={"jd_text": _JD},
+            headers={"Origin": "http://testserver", "X-CSRF-Token": issued.csrf_token},
+        )
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["persisted"] is False
+    assert body["persisted"] is True
 
     report_id = uuid.uuid4().hex
     with SessionLocal() as db:
