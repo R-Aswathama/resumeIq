@@ -2207,7 +2207,15 @@ describe('ResumeEditorPage guest mode', () => {
     auth.user = null
     renderPage('/resume-editor/guest')
 
-    fireEvent.click(screen.getByRole('button', { name: /Use an existing resume/ }))
+    const vaultCard = screen.getByRole('button', { name: /Generate from Career Vault/ })
+    const uploadCard = screen.getByRole('button', { name: /Use an existing resume/ })
+    const scratchCard = screen.getByRole('button', { name: /Start from scratch/ })
+
+    expect(vaultCard).toHaveTextContent('Sign in')
+    expect(uploadCard).toHaveTextContent('Sign in')
+    expect(scratchCard).not.toHaveTextContent('Sign in')
+
+    fireEvent.click(uploadCard)
     expect(screen.getByText('Sign in to import an existing resume')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Sign in to import resume/ }))

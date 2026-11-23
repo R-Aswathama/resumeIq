@@ -4142,8 +4142,13 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
             onClick={() => { setMethod('vault'); setStartError(null) }}
             className={`group min-h-32 rounded-2xl border p-5 text-left transition-colors shadow-xs ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 dark:border-brand-500 dark:bg-brand-950/40' : 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}
           >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'vault' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
-              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            <div className="flex items-start justify-between gap-3">
+              <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'vault' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
+                <Sparkles className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${method === 'vault' ? 'border-brand-200 bg-white/90 text-brand-700 dark:border-brand-800 dark:bg-slate-900 dark:text-brand-300' : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
+                <Lock className="h-3 w-3" aria-hidden="true" /> Sign in
+              </span>
             </div>
             <span className="mt-4 block text-base font-bold text-slate-900 dark:text-white">Generate from Career Vault</span>
             <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Synthesize a tailored resume directly from your career notes and a job link.</span>
@@ -4155,8 +4160,13 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
             onClick={() => { setMethod('upload'); setStartError(null) }}
             className={`group min-h-32 rounded-2xl border p-5 text-left transition-colors shadow-xs ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 dark:border-brand-500 dark:bg-brand-950/40' : 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}
           >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'upload' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
-              <Upload className="h-5 w-5" aria-hidden="true" />
+            <div className="flex items-start justify-between gap-3">
+              <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'upload' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
+                <Upload className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${method === 'upload' ? 'border-brand-200 bg-white/90 text-brand-700 dark:border-brand-800 dark:bg-slate-900 dark:text-brand-300' : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
+                <Lock className="h-3 w-3" aria-hidden="true" /> Sign in
+              </span>
             </div>
             <span className="mt-4 block text-base font-bold text-slate-900 dark:text-white">Use an existing resume</span>
             <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Sign in to import a PDF or DOCX with AI parsing and edit it in your workspace.</span>
