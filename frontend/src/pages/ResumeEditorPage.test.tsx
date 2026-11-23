@@ -2202,6 +2202,29 @@ describe('ResumeEditorPage guest mode', () => {
     fireEvent.click(signInBtn)
     expect(auth.signIn).toHaveBeenCalledWith('/resume-editor/new')
   })
+
+  it('requires sign-in when a guest chooses AI resume import and lets them switch to scratch for free', () => {
+    auth.user = null
+    renderPage('/resume-editor/guest')
+
+    const vaultCard = screen.getByRole('button', { name: /Generate from Career Vault/ })
+    const uploadCard = screen.getByRole('button', { name: /Use an existing resume/ })
+    const scratchCard = screen.getByRole('button', { name: /Start from scratch/ })
+
+    expect(vaultCard).toHaveTextContent('Sign in')
+    expect(uploadCard).toHaveTextContent('Sign in')
+    expect(scratchCard).not.toHaveTextContent('Sign in')
+
+    fireEvent.click(uploadCard)
+    expect(screen.getByText('Sign in to import an existing resume')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Sign in to import resume/ }))
+    expect(auth.signIn).toHaveBeenCalledWith('/resume-editor/new')
+    expect(mocks.importGuestResume).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: /Start from scratch instead/ }))
+    expect(screen.getByLabelText('Full name')).toBeInTheDocument()
+  })
 })
 
 describe('ResumeEditorPage 1-click applied suggestions from report', () => {

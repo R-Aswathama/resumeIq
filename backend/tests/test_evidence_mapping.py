@@ -389,21 +389,29 @@ def test_mapping_precedes_generation_and_provider_cannot_supply_evidence_metadat
     assert "resume_text" not in result.model_dump_json()
 
 
-def test_guest_review_keeps_citations_transient_without_database_writes(monkeypatch):
+def test_signed_in_review_includes_citations_without_leaking_resume_text(monkeypatch):
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
     monkeypatch.setattr(settings, "requirement_evidence_enabled", True)
     monkeypatch.setattr(analysis_service, "get_provider", MockProvider)
+    monkeypatch.setattr(routes_analysis, "require_csrf", Mock())
+    monkeypatch.setattr(routes_analysis, "get_user_vault", Mock(return_value=None))
+    monkeypatch.setattr(routes_analysis, "purge_expired", Mock())
     upload = Mock(spec=UploadFile, filename="synthetic.txt")
     upload.read = AsyncMock(return_value=RESUME.encode())
     database = Mock()
+    database.refresh.side_effect = lambda record: setattr(record, "created_at", datetime.now(timezone.utc))
+    fake_auth = SimpleNamespace(user=SimpleNamespace(id="evidence-owner"))
     response = asyncio.run(routes_analysis.analyze_resume(
         request=Request({"type": "http", "method": "POST", "path": "/api/analyze", "headers": []}),
         resume=upload, jd_text=JD, jd_url=None, company=None, role=None, candidate_name=None,
-        _rate_limited=None, auth_context=None, db=database,
+        auth_context=fake_auth, _rate_limited=None, db=database,
     ))
-    assert response.persisted is False
-    assert response.id is None
+    assert response.persisted is True
+    assert response.is_owner is True
+    assert response.id is not None
     assert response.result.requirement_evidence is not None
-    assert database.mock_calls == []
     encoded = response.model_dump_json()
     assert RESUME not in encoded
     assert "resume_text" not in encoded

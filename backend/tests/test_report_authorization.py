@@ -119,17 +119,20 @@ def _analyze(client: TestClient, csrf_token: str | None = None):
     )
 
 
-@pytest.mark.parametrize("evidence_enabled", [False, True])
-def test_guest_analysis_is_transient_even_in_required_mode(monkeypatch, client, session_factory, evidence_enabled):
-    monkeypatch.setattr(settings, "auth_enforcement_mode", "required")
-    monkeypatch.setattr(settings, "requirement_evidence_enabled", evidence_enabled)
+@pytest.mark.parametrize("enforcement_mode", ["disabled", "observe", "required"])
+def test_unauthenticated_analysis_is_rejected_without_calling_llm(monkeypatch, client, session_factory, enforcement_mode):
+    from unittest.mock import AsyncMock
+    from app.api import routes_analysis
+
+    monkeypatch.setattr(settings, "auth_enforcement_mode", enforcement_mode)
+    provider = AsyncMock(side_effect=AssertionError("LLM must not run for guests"))
+    monkeypatch.setattr(routes_analysis, "run_analysis_artifacts", provider)
 
     response = _analyze(client)
 
-    assert response.status_code == 200
-    assert response.json()["id"] is None
-    assert response.json()["persisted"] is False
-    assert (response.json()["result"]["requirement_evidence"] is not None) == evidence_enabled
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Sign in is required."
+    provider.assert_not_awaited()
     with session_factory() as db:
         assert db.query(Analysis).count() == 0
 
@@ -262,16 +265,11 @@ def test_owner_can_access_and_list_but_other_user_cannot(monkeypatch, client, se
 
 def test_claim_transient_report_saves_report_for_authenticated_user(monkeypatch, client, session_factory):
     monkeypatch.setattr(settings, "auth_enforcement_mode", "required")
-    # First, run an anonymous analysis
-    client.cookies.clear()
-    guest_analysis = _analyze(client, csrf_token=None)
-    assert guest_analysis.status_code == 200
-    guest_data = guest_analysis.json()
-    assert guest_data["persisted"] is False
-    assert guest_data["id"] is None
+    guest_result = mock_analyze(AnalysisInput(resume_text=_RESUME, jd_text=_JD))
 
     # Try to claim while unauthenticated -> rejected
-    claim_resp = client.post("/api/reports/claim", json={"result": guest_data["result"]})
+    client.cookies.clear()
+    claim_resp = client.post("/api/reports/claim", json={"result": guest_result})
     assert claim_resp.status_code == 401
 
     # Authenticate user and claim transient report
@@ -283,10 +281,10 @@ def test_claim_transient_report_saves_report_for_authenticated_user(monkeypatch,
         "/api/reports/claim",
         headers={"Origin": "http://localhost:5173", "x-csrf-token": user_csrf},
         json={
-            "result": guest_data["result"],
-            "candidate_name": guest_data["result"]["candidate_name"],
-            "target_company": guest_data["result"]["target_company"],
-            "target_role": guest_data["result"]["target_role"],
+            "result": guest_result,
+            "candidate_name": guest_result["candidate_name"],
+            "target_company": guest_result["target_company"],
+            "target_role": guest_result["target_role"],
         },
     )
     assert claim_resp.status_code == 201, claim_resp.text
@@ -401,10 +399,7 @@ def test_claim_report_with_structured_resume_creates_resume_document(monkeypatch
     monkeypatch.setattr(settings, "auth_enforcement_mode", "required")
     monkeypatch.setattr(settings, "resume_editor_enabled", True)
 
-    client.cookies.clear()
-    guest_analysis = _analyze(client, csrf_token=None)
-    assert guest_analysis.status_code == 200
-    guest_data = guest_analysis.json()
+    guest_result = mock_analyze(AnalysisInput(resume_text=_RESUME, jd_text=_JD))
 
     session_token, csrf_token = _session_for(session_factory, "claim-structured-user")
     client.cookies.set(settings.auth_session_cookie_name, session_token)
@@ -427,10 +422,10 @@ def test_claim_report_with_structured_resume_creates_resume_document(monkeypatch
         "/api/reports/claim",
         headers={"Origin": "http://localhost:5173", "x-csrf-token": csrf_token},
         json={
-            "result": guest_data["result"],
-            "candidate_name": guest_data["result"]["candidate_name"],
-            "target_company": guest_data["result"]["target_company"],
-            "target_role": guest_data["result"]["target_role"],
+            "result": guest_result,
+            "candidate_name": guest_result["candidate_name"],
+            "target_company": guest_result["target_company"],
+            "target_role": guest_result["target_role"],
             "structured_resume": structured_resume,
             "proposals": [],
         },

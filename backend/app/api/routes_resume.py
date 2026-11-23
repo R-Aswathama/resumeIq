@@ -337,11 +337,14 @@ def create_guest_resume(
     status_code=status.HTTP_201_CREATED,
 )
 async def import_guest_resume(
+    request: Request,
     resume: UploadFile = File(...),
     _editor_enabled: None = Depends(require_resume_editor_enabled),
+    context: CurrentAuthContext = Depends(require_current_auth_context),
     _rate_limited: None = Depends(rate_limit_analyze),
 ) -> GuestResumeDocument:
-    """Import a resume file without an account. Nothing is persisted server-side."""
+    """Import a resume file using AI extraction. Requires sign-in to protect LLM compute."""
+    require_csrf(request, context)
     structured_resume = await _extract_uploaded_resume(resume)
     defaults = new_resume_document_defaults(structured_resume)
     try:
