@@ -19,7 +19,7 @@ function formatShortDate(iso: string | null | undefined): string {
   return parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
-const PAPER_ACCENT_BARS = ['#0284c7', '#0f172a', '#059669'] as const
+const PAPER_ACCENT_BARS = ['#ea580c', '#0f172a', '#059669'] as const
 
 const SCORE_RING_CIRCUMFERENCE = 2 * Math.PI * 15
 

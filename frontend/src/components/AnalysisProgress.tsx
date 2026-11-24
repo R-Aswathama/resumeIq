@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Circle, Lightbulb, LoaderCircle, Sparkles } from 'lucide-react'
+import { Check, Lightbulb, LoaderCircle } from 'lucide-react'
 
 export interface Milestone {
   id: string
@@ -21,7 +21,7 @@ export const ANALYSIS_MILESTONES: Milestone[] = [
   {
     id: 'scoring',
     title: 'Evaluating experience alignment & computing ATS readiness',
-    detail: 'Benchmarking seniority depth, keyword density, and role fit',
+    detail: 'Benchmarking seniority depth, keyword density, and Career Vault fit',
   },
   {
     id: 'verification',
@@ -104,50 +104,43 @@ export default function AnalysisProgress({
       aria-label="Analysis progress"
       aria-live="polite"
       aria-atomic="true"
-      className="overflow-hidden rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/95 shadow-sm backdrop-blur-md transition-all duration-300"
+      className="overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs"
     >
-      {/* Top progress track */}
-      <div className="h-1.5 w-full bg-slate-100 dark:bg-zinc-800">
+      {/* Slim progress bar */}
+      <div className="h-1 w-full bg-slate-100 dark:bg-zinc-800">
         <div
           role="progressbar"
           aria-valuenow={progressPercent}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label={`Progress: ${progressPercent}%`}
-          className="h-full bg-brand-600 dark:bg-brand-500 transition-all duration-500 ease-out"
+          className="h-full bg-brand-500 transition-[width] duration-500 ease-out motion-reduce:transition-none"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
 
-      <div className="p-5 sm:p-6">
-        {/* Main status header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-zinc-800 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 dark:bg-zinc-800 border border-brand-200/80 dark:border-zinc-700 shadow-xs">
-              <LoaderCircle className="h-5 w-5 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
-            </div>
+      <div className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-start gap-2.5">
+            <LoaderCircle className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
             <div>
-              <h3 className="font-bold text-slate-900 dark:text-white text-base sm:text-lg flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 {longWait ? 'Still waiting for your report' : 'Preparing your readiness review'}
-                <span className="inline-flex items-center rounded-full bg-brand-50 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold text-brand-700 dark:text-zinc-300 border border-brand-200 dark:border-zinc-700">
-                  Step {activeStep + 1} of 4
-                </span>
               </h3>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 mt-0.5">
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
                 {longWait
                   ? 'The request is still in progress. Keep this page open; you do not need to submit again.'
                   : 'Keep this page open. We will open your report when it is ready.'}
               </p>
             </div>
           </div>
-          <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-slate-400 dark:text-zinc-500">
-            <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-            AI Audit in progress
-          </div>
+          <span className="rounded-full border border-brand-200 dark:border-brand-800/70 bg-brand-50 dark:bg-brand-950/40 px-2.5 py-0.5 text-xs font-medium text-brand-800 dark:text-brand-300">
+            Step {activeStep + 1} of 4
+          </span>
         </div>
 
-        {/* 4-Step Checklist */}
-        <div className="mt-5 space-y-3">
+        {/* Compact Horizontal 4-Step Stepper */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {ANALYSIS_MILESTONES.map((milestone, idx) => {
             const isFinished = idx < activeStep
             const isCurrent = idx === activeStep
@@ -156,85 +149,67 @@ export default function AnalysisProgress({
               <div
                 key={milestone.id}
                 data-testid={`milestone-${milestone.id}`}
-                className={`flex items-start gap-3 rounded-xl p-3 transition-all duration-300 ${
+                className={`rounded-lg border p-3 transition-colors ${
                   isCurrent
-                    ? 'border border-brand-200 dark:border-brand-800/80 bg-brand-50/60 dark:bg-brand-950/40 shadow-sm'
+                    ? 'border-brand-300 dark:border-brand-700 bg-brand-50/50 dark:bg-brand-950/30'
                     : isFinished
-                    ? 'bg-slate-50/60 dark:bg-slate-800/30 text-slate-700 dark:text-slate-300'
-                    : 'opacity-50 text-slate-400 dark:text-slate-500'
+                      ? 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20'
+                      : 'border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/40 opacity-65'
                 }`}
               >
-                <div className="mt-0.5 shrink-0">
-                  {isFinished ? (
-                    <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 transition-transform duration-300 scale-105" aria-hidden="true" />
-                  ) : isCurrent ? (
-                    <LoaderCircle className="h-5 w-5 animate-spin text-brand-600 dark:text-brand-400 motion-reduce:animate-none" aria-hidden="true" />
-                  ) : (
-                    <Circle className="h-5 w-5 text-slate-300 dark:text-slate-600" aria-hidden="true" />
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${
+                      isFinished
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                        : isCurrent
+                          ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-700 dark:bg-brand-950 dark:text-brand-300'
+                          : 'border-slate-200 bg-white text-slate-400 dark:border-zinc-700 dark:bg-zinc-900'
+                    }`}
+                  >
+                    {isFinished ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : idx + 1}
+                  </span>
+                  {isCurrent && (
+                    <span className="text-[11px] font-semibold text-brand-700 dark:text-brand-400">
+                      Active
+                    </span>
+                  )}
+                  {isFinished && (
+                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      Done
+                    </span>
                   )}
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p
-                      className={`text-xs sm:text-sm font-semibold ${
-                        isCurrent
-                          ? 'text-brand-900 dark:text-brand-200'
-                          : isFinished
-                          ? 'text-slate-800 dark:text-slate-200'
-                          : 'text-slate-500 dark:text-slate-500'
-                      }`}
-                    >
-                      {milestone.title}
-                    </p>
-                    {isCurrent && (
-                      <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400 animate-pulse">
-                        Active
-                      </span>
-                    )}
-                    {isFinished && (
-                      <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                        Done
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 leading-normal">
-                    {milestone.detail}
-                  </p>
-                </div>
+                <p
+                  className={`text-xs font-semibold leading-snug ${
+                    isCurrent
+                      ? 'text-slate-900 dark:text-white'
+                      : isFinished
+                        ? 'text-emerald-900 dark:text-emerald-200'
+                        : 'text-slate-500 dark:text-zinc-500'
+                  }`}
+                >
+                  {milestone.title}
+                </p>
               </div>
             )
           })}
         </div>
 
-        {/* Rotating micro-tips box */}
-        <div className="mt-5 rounded-xl border border-amber-200/80 dark:border-amber-900/40 bg-amber-50/70 dark:bg-amber-950/20 p-3.5 sm:p-4">
-          <div className="flex items-start gap-2.5">
-            <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-200/70 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">
-              <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
-                  {currentTip.label}
-                </span>
-                <span className="text-[10px] text-amber-600/70 dark:text-amber-500/70">
-                  · Helpful Tip
-                </span>
-              </div>
-              <p
-                key={currentTip.id}
-                className="mt-1 text-xs text-amber-900 dark:text-amber-200/90 leading-relaxed font-normal transition-all duration-300"
-              >
-                {currentTip.text}
-              </p>
-            </div>
+        {/* Compact Tip Bar */}
+        <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/50 px-3.5 py-2.5 text-xs">
+          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+          <div className="min-w-0">
+            <span className="font-semibold text-slate-900 dark:text-white">{currentTip.label}</span>
+            <span aria-hidden="true" className="mx-1.5 text-slate-400">·</span>
+            <span className="text-slate-600 dark:text-zinc-300">{currentTip.text}</span>
           </div>
         </div>
 
-        {/* Extended wait reassurance message */}
         {longWait && (
-          <div className="mt-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            <span className="font-semibold text-slate-800 dark:text-slate-200">Refining suggestions:</span> Complex roles with extensive requirement lists require deeper synthesis. We are actively finalizing your match breakdown and bullet suggestions.
+          <div className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/40 p-3 text-xs text-slate-600 dark:text-zinc-300">
+            <span className="font-semibold text-slate-800 dark:text-zinc-100">Refining suggestions:</span>{' '}
+            Complex roles with extensive requirement lists require deeper synthesis. We are actively finalizing your match breakdown and bullet suggestions.
           </div>
         )}
       </div>

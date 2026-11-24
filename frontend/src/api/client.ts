@@ -17,6 +17,12 @@ import type {
   ResumeReview,
   StructuredResume,
   CareerVaultResponse,
+  PlatformKey,
+  PlatformSyncRequest,
+  PlatformSyncResponse,
+  VaultRecord,
+  VaultRecordCreateRequest,
+  VaultRecordUpdateRequest,
   InlineBulletRewriteRequest,
   InlineBulletRewriteResponse,
   InlineSummaryDraftRequest,
@@ -743,6 +749,56 @@ export async function updateCareerVault(rawContent: string): Promise<CareerVault
     return data
   } catch (err) {
     throw buildApiError(err, 'Could not save Career Vault.')
+  }
+}
+
+export async function createVaultRecord(payload: VaultRecordCreateRequest): Promise<VaultRecord> {
+  try {
+    const { data } = await api.post<VaultRecord>('/vault/records', payload)
+    return data
+  } catch (err) {
+    throw buildApiError(err, 'Could not add Career Vault record.')
+  }
+}
+
+export async function updateVaultRecord(
+  recordId: string,
+  payload: VaultRecordUpdateRequest,
+): Promise<VaultRecord> {
+  try {
+    const { data } = await api.patch<VaultRecord>(`/vault/records/${encodeURIComponent(recordId)}`, payload)
+    return data
+  } catch (err) {
+    throw buildApiError(err, 'Could not update Career Vault record.')
+  }
+}
+
+export async function deleteVaultRecord(recordId: string): Promise<void> {
+  try {
+    await api.delete(`/vault/records/${encodeURIComponent(recordId)}`)
+  } catch (err) {
+    throw buildApiError(err, 'Could not delete Career Vault record.')
+  }
+}
+
+export async function syncVaultPlatform(
+  platform: PlatformKey,
+  payload: PlatformSyncRequest,
+): Promise<PlatformSyncResponse> {
+  try {
+    const { data } = await api.post<PlatformSyncResponse>(`/vault/platforms/${platform}/sync`, payload)
+    return data
+  } catch (err) {
+    throw buildApiError(err, `Could not sync ${platform} profile right now.`)
+  }
+}
+
+export async function disconnectVaultPlatform(platform: PlatformKey): Promise<CareerVaultResponse> {
+  try {
+    const { data } = await api.delete<CareerVaultResponse>(`/vault/platforms/${platform}`)
+    return data
+  } catch (err) {
+    throw buildApiError(err, `Could not disconnect ${platform} right now.`)
   }
 }
 

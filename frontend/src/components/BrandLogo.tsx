@@ -68,15 +68,15 @@ export function BrandMark({
     >
       <defs>
         <linearGradient id={gradientId} x1="10" y1="8" x2="38" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#0ea5e9" />
-          <stop offset="1" stopColor="#007ba7" />
+          <stop offset="0" stopColor="#f97316" />
+          <stop offset="1" stopColor="#ea580c" />
         </linearGradient>
 
         {/* High-contrast luminous gradient for the kinetic moving flow beam */}
         <linearGradient id={streamGradientId} x1="5" y1="34" x2="43" y2="9" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#7dd3fc" />
+          <stop offset="0%" stopColor="#fdba74" />
           <stop offset="50%" stopColor="#ffffff" />
-          <stop offset="100%" stopColor="#0284c7" />
+          <stop offset="100%" stopColor="#c2410c" />
         </linearGradient>
 
         {/* Cuts a clean gap into the R wherever the trajectory crosses it — works on any background. */}

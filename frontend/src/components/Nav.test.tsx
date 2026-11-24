@@ -20,10 +20,9 @@ vi.mock('../api/client', async () => {
   return {
     ...actual,
     getCareerVault: vi.fn().mockResolvedValue({
-      id: 'vault-1',
-      user_id: 'user-1',
       raw_content: 'Led analytics pipeline optimization.',
       updated_at: '2026-10-09T10:00:00Z',
+      records: [],
     }),
   }
 })
@@ -56,13 +55,13 @@ describe('Nav', () => {
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
-  it('uses workspace language after sign-in', () => {
+  it('uses workspace language after sign-in and links to Career Vault page', () => {
     auth.user = { id: 'user-1' }
     renderNav('/resume-editor')
 
     expect(screen.getAllByRole('link', { name: 'Dashboard' })[0]).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('link', { name: 'My reports' })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Career Vault' })[0]).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Career Vault' })[0]).toHaveAttribute('href', '/vault')
   })
 
   it('hides outreach navigation when visitor is signed out', () => {
@@ -101,37 +100,30 @@ describe('Nav', () => {
     expect(screen.getByLabelText('Account menu')).toHaveClass('h-11', 'w-11')
 
     expect(screen.getAllByRole('button', { name: 'Sign out' })[1]).toHaveClass('min-h-11')
-    expect(screen.getAllByRole('button', { name: 'Career Vault' })[1]).toHaveClass('min-h-11')
+    expect(screen.getAllByRole('link', { name: 'Career Vault' })[1]).toHaveClass('min-h-11')
     expect(screen.getAllByRole('link', { name: 'Dashboard' })[1]).toHaveClass('min-h-11')
     expect(screen.getAllByRole('link', { name: 'Account' })[1]).toHaveClass('min-h-11')
   })
 
-  it('opens and closes Career Vault modal when Career Vault button is clicked', async () => {
+  it('navigates to /vault when Career Vault link is clicked', async () => {
     auth.user = { id: 'user-1' }
     renderNav('/reports')
 
-    const vaultBtn = screen.getAllByRole('button', { name: 'Career Vault' })[0]
-    expect(vaultBtn).toBeInTheDocument()
-
-    fireEvent.click(vaultBtn)
-
-    expect(await screen.findByText(/Career Vault: Master History & Brag Sheet/)).toBeInTheDocument()
-
-    const closeBtn = screen.getAllByRole('button', { name: 'Close' })[0]
-    fireEvent.click(closeBtn)
+    const vaultLink = screen.getAllByRole('link', { name: 'Career Vault' })[0]
+    fireEvent.click(vaultLink)
 
     await waitFor(() => {
-      expect(screen.queryByText(/Career Vault: Master History & Brag Sheet/)).not.toBeInTheDocument()
+      expect(screen.getByTestId('location')).toHaveTextContent('/vault')
     })
   })
 
-  it('renders a live status indicator dot on Career Vault button reflecting populated vs empty Vault', async () => {
+  it('renders a live status indicator dot on Career Vault link reflecting populated vs empty Vault', async () => {
     auth.user = { id: 'user-1' }
     renderNav('/reports')
 
-    const vaultBtn = screen.getAllByRole('button', { name: 'Career Vault' })[0]
+    const vaultLink = screen.getAllByRole('link', { name: 'Career Vault' })[0]
     await waitFor(() => {
-      expect(vaultBtn.querySelector('.bg-emerald-500')).toBeInTheDocument()
+      expect(vaultLink.querySelector('.bg-emerald-500')).toBeInTheDocument()
     })
 
     window.dispatchEvent(
@@ -141,7 +133,7 @@ describe('Nav', () => {
     )
 
     await waitFor(() => {
-      expect(vaultBtn.querySelector('.bg-amber-500')).toBeInTheDocument()
+      expect(vaultLink.querySelector('.bg-amber-500')).toBeInTheDocument()
     })
   })
 })

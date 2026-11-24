@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Archive, Check, Copy, ExternalLink, Plus, RefreshCw, Search, Sparkles, X } from 'lucide-react'
 import { getCareerVault } from '../../api/client'
-import type { StructuredResume } from '../../types'
+import type { StructuredResume, VaultRecord } from '../../types'
 import type { EditorTab } from './types'
 import { extractVaultSnippets, type VaultSectionCategory, type VaultSnippet } from './vaultOutline'
 
@@ -124,6 +124,7 @@ export default function CareerVaultDrawer({
   const dialogRef = useRef<HTMLDialogElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
   const [rawContent, setRawContent] = useState('')
+  const [vaultRecords, setVaultRecords] = useState<VaultRecord[]>([])
   const [loading, setLoading] = useState(false)
   const [loadedOnce, setLoadedOnce] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -155,6 +156,7 @@ export default function CareerVaultDrawer({
     try {
       const res = await getCareerVault()
       setRawContent(res.raw_content || '')
+      setVaultRecords(res.records || [])
       setLoadedOnce(true)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load Career Vault.')
@@ -203,7 +205,29 @@ export default function CareerVaultDrawer({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [open, onClose])
 
-  const snippets = useMemo(() => extractVaultSnippets(rawContent), [rawContent])
+  const snippets = useMemo(() => {
+    const structured: VaultSnippet[] = vaultRecords.map((record) => {
+      const mappedCategory: VaultSectionCategory =
+        record.category === 'Experience'
+          ? 'company'
+          : record.category === 'Projects' || record.category === 'Hackathons' || record.category === 'System Design'
+            ? 'project'
+            : record.category === 'DSA & Coding'
+              ? 'metric'
+              : 'general'
+      return {
+        id: `record-${record.id}`,
+        text: record.bullet,
+        sectionTitle: record.title,
+        category: mappedCategory,
+        metrics: record.metric ? [record.metric] : [],
+        hasMetric: Boolean(record.metric || record.verified),
+      }
+    })
+    const seen = new Set(structured.map((s) => s.text.trim().toLowerCase()))
+    const fromRaw = extractVaultSnippets(rawContent).filter((s) => !seen.has(s.text.trim().toLowerCase()))
+    return [...structured, ...fromRaw]
+  }, [rawContent, vaultRecords])
   const wordCount = useMemo(
     () => (rawContent.trim() ? rawContent.trim().split(/\s+/).length : 0),
     [rawContent],

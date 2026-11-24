@@ -19,7 +19,7 @@ from app.services.ratelimit import rate_limit_analyze
 from app.services.report_ttl import purge_expired
 from app.services.resume_document_service import new_resume_document_defaults
 from app.services.resume_parser import UnsupportedResumeError, extract_text
-from app.services.vault_service import get_user_vault
+from app.services.vault_service import compose_vault_context, get_user_vault
 from app.services.user_analytics import (
     track_report_created,
     track_report_analyzed,
@@ -64,8 +64,9 @@ async def analyze_resume(
     try:
         resolved_vault: str | None = None
         vault_record = get_user_vault(db, auth_context.user.id)
-        if vault_record and vault_record.raw_content and vault_record.raw_content.strip():
-            resolved_vault = vault_record.raw_content.strip()
+        composed_vault = compose_vault_context(vault_record)
+        if composed_vault:
+            resolved_vault = composed_vault
         artifacts = await run_analysis_artifacts(
             resume_text=resume_text,
             jd_text=jd,

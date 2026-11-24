@@ -438,4 +438,27 @@ describe('AnalyzeForm', () => {
       role: 'Senior Backend Engineer',
     })
   })
+
+  it('loads a sample resume + JD preset in one click and supports pasted resume text', async () => {
+    mocks.analyze.mockResolvedValue(report)
+    renderForm()
+
+    fireEvent.click(screen.getByRole('button', { name: /Try a sample resume \+ JD/i }))
+    expect(screen.getByText('sample-backend-resume.txt')).toBeInTheDocument()
+    expect((screen.getByLabelText('Job description') as HTMLTextAreaElement).value).toContain('Backend Software Engineer')
+    expect(screen.getByRole('button', { name: 'Analyze my readiness →' })).toBeEnabled()
+
+    // Switch to Paste resume mode and submit pasted text cleanly as a File payload
+    fireEvent.click(screen.getByRole('button', { name: 'Paste resume' }))
+    fireEvent.change(screen.getByLabelText('Your resume'), {
+      target: { value: 'Arjun Mehta - Backend Engineer with FastAPI, Redis, and PostgreSQL experience.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
+
+    await waitFor(() => expect(mocks.analyze).toHaveBeenCalledTimes(1))
+    const callArg = mocks.analyze.mock.calls[0][0]
+    expect(callArg.resume).toBeInstanceOf(File)
+    expect(callArg.resume.name).toBe('pasted-resume.txt')
+    expect(await screen.findByTestId('destination')).toHaveTextContent('/review')
+  })
 })

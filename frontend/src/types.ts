@@ -476,9 +476,94 @@ export interface ResumePdfResult {
   etag?: string | null
 }
 
+export type VaultRecordCategory =
+  | 'DSA & Coding'
+  | 'Hackathons'
+  | 'System Design'
+  | 'Projects'
+  | 'Experience'
+  | 'General'
+
+export type PlatformKey = 'codeforces' | 'leetcode' | 'gfg'
+
+export interface VaultRecord {
+  id: string
+  category: VaultRecordCategory
+  title: string
+  source: string
+  metric: string
+  bullet: string
+  tags: string[]
+  verified: boolean
+  in_resume: boolean
+  created_at?: string | null
+}
+
+export interface VaultRecordCreateRequest {
+  category: VaultRecordCategory
+  title: string
+  source: string
+  metric: string
+  bullet: string
+  tags: string[]
+  in_resume?: boolean
+}
+
+export interface VaultRecordUpdateRequest {
+  category?: VaultRecordCategory
+  title?: string
+  source?: string
+  metric?: string
+  bullet?: string
+  tags?: string[]
+  in_resume?: boolean
+}
+
+export interface PlatformProfileStats {
+  platform: PlatformKey
+  name: string
+  handle: string
+  connected: boolean
+  status: string
+  method: string
+  badge: string
+  last_synced_at?: string | null
+  rating?: number | null
+  max_rating?: number | null
+  rank?: string | null
+  solved_count: number
+  easy?: number | null
+  medium?: number | null
+  hard?: number | null
+  contest_rating?: number | null
+  coding_score?: number | null
+  institute_rank?: number | null
+  streak_days?: number | null
+  profile_url?: string | null
+  topic_counts?: Record<string, number>
+}
+
+export interface PlatformSyncRequest {
+  handle: string
+  manual_solved_count?: number | null
+  manual_coding_score?: number | null
+  manual_institute_rank?: number | null
+}
+
+export interface PlatformSyncResponse {
+  profile: PlatformProfileStats
+  topic_mastery: Record<string, number>
+  dsa_record?: VaultRecord | null
+  synced_live: boolean
+  warning?: string | null
+}
+
 export interface CareerVaultResponse {
   raw_content: string
   updated_at: string | null
+  records?: VaultRecord[]
+  platforms?: Record<string, PlatformProfileStats>
+  topic_mastery?: Record<string, number>
 }
 
 export interface BulletUpgrade {

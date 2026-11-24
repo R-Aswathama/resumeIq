@@ -24,6 +24,7 @@ const TransientReviewPage = lazy(() => import('./pages/TransientReviewPage'))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 const CoverLetterPage = lazy(() => import('./pages/CoverLetterPage'))
 const OutreachPage = lazy(() => import('./pages/OutreachPage'))
+const CareerVaultPage = lazy(() => import('./pages/CareerVaultPage'))
 
 function AppLayout() {
   const { user } = useAuth()
@@ -47,12 +48,13 @@ function AppLayout() {
     return () => window.cancelAnimationFrame(frame)
   }, [location.hash, location.pathname, location.key])
 
-  const isAnalyzePage = location.pathname === '/analyze'
   const isDashboardPage = location.pathname === '/dashboard' || location.pathname === '/resume-editor' || location.pathname === '/reports'
   const isWidePage =
     isDashboardPage ||
     isReportPage ||
     isSharedReportPage ||
+    location.pathname === '/vault' ||
+    location.pathname === '/analyze' ||
     location.pathname === '/review' ||
     location.pathname === '/' ||
     location.pathname === '/outreach' ||
@@ -62,7 +64,7 @@ function AppLayout() {
     <div className={`flex min-h-[100dvh] ${isResumeEditorPage ? 'h-[100dvh]' : ''} flex-col overflow-hidden`}>
       <PageMetadata />
       <Nav />
-      <main className={`mx-auto w-full flex-1 min-h-0 flex flex-col ${isAnalyzePage ? 'px-4 py-0' : isResumeEditorPage ? 'px-4 sm:px-6 lg:px-8 pt-2 sm:pt-2.5 pb-2 sm:pb-3 h-[calc(100dvh-3.75rem)] max-h-[calc(100dvh-3.75rem)] overflow-hidden' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-5 sm:py-7' : 'px-4 py-8'} ${isResumeEditorPage || isWidePage ? 'max-w-none' : 'max-w-6xl'}`}>
+      <main className={`mx-auto w-full flex-1 min-h-0 flex flex-col ${isResumeEditorPage ? 'px-4 sm:px-6 lg:px-8 pt-2 sm:pt-2.5 pb-2 sm:pb-3 h-[calc(100dvh-3.75rem)] max-h-[calc(100dvh-3.75rem)] overflow-hidden' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-6 sm:py-8' : 'px-4 py-8'} ${isResumeEditorPage || isWidePage ? 'max-w-none' : 'max-w-6xl'}`}>
         <ErrorBoundary>
           <Suspense
             fallback={
@@ -74,6 +76,7 @@ function AppLayout() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/dashboard" element={<ResumeEditorStartPage />} />
+              <Route path="/vault" element={<CareerVaultPage />} />
               <Route path="/analyze" element={<AnalyzePage />} />
               <Route path="/resume-builder" element={<ResumeBuilderPage />} />
               <Route path="/login" element={<LoginPage />} />
@@ -97,7 +100,7 @@ function AppLayout() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      {location.pathname !== '/analyze' && !isResumeEditorPage && (
+      {!isResumeEditorPage && (
         <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isSharedReportPage} />
       )}
       <FeedbackWidget />

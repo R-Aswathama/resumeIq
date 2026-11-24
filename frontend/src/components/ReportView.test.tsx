@@ -1299,5 +1299,58 @@ describe('ReportView shared candidate showcase', () => {
       snippet: 'Built backend APIs.',
     })
   })
+
+  it('renders Top High-Impact Fixes cards with JD quote, before/after diff, and Accept/Dismiss controls', async () => {
+    mocks.signedIn = true
+    const vaultFixReport: AnalysisResponse = {
+      ...report,
+      id: 'report-vault-fix-1',
+      persisted: true,
+      is_owner: true,
+      result: {
+        ...report.result,
+        ats_score: 78,
+        vault_remediations: [
+          {
+            missing_skill: 'Redis',
+            section: 'projects',
+            entry_title: 'Distributed Rate Limiter Lab',
+            bullet: 'Designed a Redis sliding-window rate limiter handling 12,000 req/s.',
+            vault_excerpt: 'Redis sliding-window rate limiter',
+            reason: 'Job description requests Redis caching and rate limiting.',
+          },
+        ],
+        bullet_improvements: [
+          {
+            original: 'Practiced DSA on LeetCode.',
+            improved: 'Solved 620+ algorithmic problems across Codeforces (1542) and LeetCode (1784).',
+            reason: 'Quantifies algorithms foundation requested in the JD.',
+          },
+        ],
+      },
+    }
+
+    render(
+      <MemoryRouter>
+        <ReportView report={vaultFixReport} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { name: /Evidence-backed upgrades from your Career Vault/i })).toBeInTheDocument()
+    expect(screen.getByText(/Surface verified Redis proof from Career Vault/i)).toBeInTheDocument()
+    expect(screen.getByText(/Practiced DSA on LeetCode\./)).toBeInTheDocument()
+
+    // Dismiss second card and verify Undo works
+    const dismissButtons = screen.getAllByRole('button', { name: 'Dismiss' })
+    fireEvent.click(dismissButtons[1])
+    expect(screen.getByText('Dismissed')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.queryByText('Dismissed')).not.toBeInTheDocument()
+
+    // Accept first card (Career Vault fix) into Resume
+    const acceptButtons = screen.getAllByRole('button', { name: 'Accept into Resume' })
+    fireEvent.click(acceptButtons[0])
+    expect(await screen.findByText('Accepted into Resume Builder')).toBeInTheDocument()
+  })
 })
 

@@ -23,6 +23,10 @@ from app.schemas.vault import (
     MetricAnswerItem,
     MetricPrompt,
     MetricQuestionPrompt,
+    PlatformKey,
+    PlatformProfileStats,
+    PlatformSyncRequest,
+    PlatformSyncResponse,
     SkillGroupSuggestion,
     SuggestSkillsResponse,
     SuggestedVaultSkill,
@@ -36,8 +40,19 @@ from app.schemas.vault import (
     VaultMetricEnrichResponse,
     VaultMetricScanResponse,
     VaultPolishResponse,
+    VaultRecord,
+    VaultRecordCreateRequest,
+    VaultRecordUpdateRequest,
     VaultUpgradeResponse,
     WeakVaultBullet,
+)
+from app.services.platform_sync import (
+    build_synced_dsa_record,
+    compute_topic_mastery,
+    default_platform_profiles,
+    sync_codeforces,
+    sync_gfg,
+    sync_leetcode,
 )
 from app.services.sanitize import scan_for_injection
 
@@ -47,6 +62,257 @@ logger = logging.getLogger("resumeiq.vault")
 def get_user_vault(db: Session, user_id: str) -> CareerVault | None:
     """Retrieve the user's Career Vault, if one exists."""
     return db.query(CareerVault).filter(CareerVault.user_id == user_id).one_or_none()
+
+
+def _get_or_create_vault(db: Session, user_id: str) -> CareerVault:
+    vault = get_user_vault(db, user_id)
+    if vault is None:
+        vault = CareerVault(
+            id=uuid.uuid4().hex,
+            user_id=user_id,
+            raw_content="",
+            records_json=[],
+            platforms_json={},
+            topic_mastery_json={},
+        )
+        db.add(vault)
+    return vault
+
+
+def _parse_vault_records(vault: CareerVault | None) -> list[VaultRecord]:
+    raw_items = getattr(vault, "records_json", None) or []
+    records: list[VaultRecord] = []
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+        try:
+            records.append(VaultRecord.model_validate(item))
+        except Exception:
+            continue
+    return records
+
+
+def _parse_vault_platforms(vault: CareerVault | None) -> dict[str, PlatformProfileStats]:
+    profiles = default_platform_profiles()
+    raw_platforms = getattr(vault, "platforms_json", None) or {}
+    if isinstance(raw_platforms, dict):
+        for key, value in raw_platforms.items():
+            if key not in profiles or not isinstance(value, dict):
+                continue
+            try:
+                profiles[key] = PlatformProfileStats.model_validate(value)
+            except Exception:
+                continue
+    return profiles
+
+
+def build_career_vault_response(vault: CareerVault | None) -> CareerVaultResponse:
+    """Serialize a CareerVault ORM record into the full structured API response."""
+    records = _parse_vault_records(vault)
+    platforms = _parse_vault_platforms(vault)
+    stored_mastery = getattr(vault, "topic_mastery_json", None)
+    if isinstance(stored_mastery, dict) and stored_mastery:
+        topic_mastery = {str(k): int(v) for k, v in stored_mastery.items() if isinstance(v, (int, float))}
+    else:
+        topic_mastery = compute_topic_mastery(platforms, records)
+
+    return CareerVaultResponse(
+        raw_content=(vault.raw_content if vault else "") or "",
+        updated_at=vault.updated_at if vault else None,
+        records=records,
+        platforms=platforms,
+        topic_mastery=topic_mastery,
+    )
+
+
+def compose_vault_context(vault: CareerVault | None) -> str:
+    """Combine Markdown vault notes with structured Career Vault records for AI prompts."""
+    if vault is None:
+        return ""
+    raw = (getattr(vault, "raw_content", "") or "").strip()
+    raw_records = getattr(vault, "records_json", None) or []
+    extra_lines: list[str] = []
+    raw_lower = raw.lower()
+    for item in raw_records:
+        if not isinstance(item, dict):
+            continue
+        bullet = str(item.get("bullet") or "").strip()
+        if not bullet or bullet.lower() in raw_lower:
+            continue
+        title = str(item.get("title") or "").strip()
+        category = str(item.get("category") or "General").strip()
+        source = str(item.get("source") or "").strip()
+        meta = f"{category}, {source}" if source else category
+        extra_lines.append(f"• {title} ({meta}):\n  - {bullet}")
+    if not extra_lines:
+        return raw
+    structured_block = "## Verified Career Vault Records\n" + "\n".join(extra_lines)
+    return f"{raw}\n\n{structured_block}".strip() if raw else structured_block
+
+
+def create_vault_record(db: Session, user_id: str, payload: VaultRecordCreateRequest) -> VaultRecord:
+    """Create and persist a structured Career Vault record."""
+    vault = _get_or_create_vault(db, user_id)
+    records = _parse_vault_records(vault)
+    platforms = _parse_vault_platforms(vault)
+    clean_tags = [t.strip() for t in payload.tags if t.strip()][:12] or [payload.category]
+    record = VaultRecord(
+        id=f"vr_{uuid.uuid4().hex[:12]}",
+        category=payload.category,
+        title=payload.title.strip(),
+        source=payload.source.strip() or "Manual Entry",
+        metric=payload.metric.strip(),
+        bullet=payload.bullet.strip(),
+        tags=clean_tags,
+        verified=False,
+        in_resume=payload.in_resume,
+        created_at=datetime.now(timezone.utc),
+    )
+    updated_records = [record, *records]
+    vault.records_json = [r.model_dump(mode="json") for r in updated_records]
+    vault.topic_mastery_json = compute_topic_mastery(platforms, updated_records)
+    vault.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(vault)
+    logger.info("Career vault record created: user_id=%s category=%s", user_id, record.category)
+    return record
+
+
+def update_vault_record(
+    db: Session,
+    user_id: str,
+    record_id: str,
+    payload: VaultRecordUpdateRequest,
+) -> VaultRecord | None:
+    """Update fields on an existing structured Career Vault record."""
+    vault = get_user_vault(db, user_id)
+    if vault is None:
+        return None
+    records = _parse_vault_records(vault)
+    platforms = _parse_vault_platforms(vault)
+    target_idx = next((idx for idx, r in enumerate(records) if r.id == record_id), None)
+    if target_idx is None:
+        return None
+
+    current = records[target_idx]
+    updates: dict[str, Any] = {}
+    if payload.category is not None:
+        updates["category"] = payload.category
+    if payload.title is not None:
+        updates["title"] = payload.title.strip()
+    if payload.source is not None:
+        updates["source"] = payload.source.strip()
+    if payload.metric is not None:
+        updates["metric"] = payload.metric.strip()
+    if payload.bullet is not None:
+        updates["bullet"] = payload.bullet.strip()
+    if payload.tags is not None:
+        updates["tags"] = [t.strip() for t in payload.tags if t.strip()][:12]
+    if payload.in_resume is not None:
+        updates["in_resume"] = payload.in_resume
+
+    updated = current.model_copy(update=updates)
+    records[target_idx] = updated
+    vault.records_json = [r.model_dump(mode="json") for r in records]
+    vault.topic_mastery_json = compute_topic_mastery(platforms, records)
+    vault.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(vault)
+    return updated
+
+
+def delete_vault_record(db: Session, user_id: str, record_id: str) -> bool:
+    """Remove a structured Career Vault record by ID."""
+    vault = get_user_vault(db, user_id)
+    if vault is None:
+        return False
+    records = _parse_vault_records(vault)
+    remaining = [r for r in records if r.id != record_id]
+    if len(remaining) == len(records):
+        return False
+    platforms = _parse_vault_platforms(vault)
+    vault.records_json = [r.model_dump(mode="json") for r in remaining]
+    vault.topic_mastery_json = compute_topic_mastery(platforms, remaining)
+    vault.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(vault)
+    logger.info("Career vault record deleted: user_id=%s remaining=%d", user_id, len(remaining))
+    return True
+
+
+async def sync_vault_platform(
+    db: Session,
+    user_id: str,
+    platform: PlatformKey,
+    payload: PlatformSyncRequest,
+) -> PlatformSyncResponse:
+    """Sync a coding platform handle and persist stats, Topic Mastery, and verified DSA summary."""
+    synced_live = True
+    warning: str | None = None
+    if platform == "codeforces":
+        profile = await sync_codeforces(payload.handle)
+    elif platform == "leetcode":
+        profile = await sync_leetcode(payload.handle)
+    else:
+        profile, synced_live, warning = await sync_gfg(
+            payload.handle,
+            manual_solved_count=payload.manual_solved_count,
+            manual_coding_score=payload.manual_coding_score,
+            manual_institute_rank=payload.manual_institute_rank,
+        )
+
+    vault = _get_or_create_vault(db, user_id)
+    platforms = _parse_vault_platforms(vault)
+    platforms[platform] = profile
+
+    records = _parse_vault_records(vault)
+    dsa_record = build_synced_dsa_record(platforms)
+    if dsa_record is not None:
+        existing_idx = next((idx for idx, r in enumerate(records) if r.id == dsa_record.id), None)
+        if existing_idx is not None:
+            dsa_record = dsa_record.model_copy(update={"in_resume": records[existing_idx].in_resume})
+            records[existing_idx] = dsa_record
+        else:
+            records = [dsa_record, *records]
+
+    topic_mastery = compute_topic_mastery(platforms, records)
+    vault.platforms_json = {k: v.model_dump(mode="json") for k, v in platforms.items()}
+    vault.records_json = [r.model_dump(mode="json") for r in records]
+    vault.topic_mastery_json = dict(topic_mastery)
+    vault.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(vault)
+    logger.info("Career vault platform synced: user_id=%s platform=%s live=%s", user_id, platform, synced_live)
+
+    return PlatformSyncResponse(
+        profile=profile,
+        topic_mastery=topic_mastery,
+        dsa_record=dsa_record,
+        synced_live=synced_live,
+        warning=warning,
+    )
+
+
+def disconnect_vault_platform(db: Session, user_id: str, platform: PlatformKey) -> CareerVaultResponse:
+    """Disconnect a synced coding platform and recalculate DSA summary and Topic Mastery."""
+    vault = _get_or_create_vault(db, user_id)
+    platforms = _parse_vault_platforms(vault)
+    platforms[platform] = default_platform_profiles()[platform]
+
+    records = _parse_vault_records(vault)
+    dsa_record = build_synced_dsa_record(platforms)
+    records = [r for r in records if r.id != "v-dsa-synced"]
+    if dsa_record is not None:
+        records = [dsa_record, *records]
+
+    topic_mastery = compute_topic_mastery(platforms, records)
+    vault.platforms_json = {k: v.model_dump(mode="json") for k, v in platforms.items()}
+    vault.records_json = [r.model_dump(mode="json") for r in records]
+    vault.topic_mastery_json = dict(topic_mastery)
+    vault.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(vault)
+    return build_career_vault_response(vault)
 
 
 def save_user_vault(db: Session, user_id: str, raw_content: str) -> CareerVault:
@@ -83,7 +349,7 @@ async def run_vault_upgrade(
 ) -> VaultUpgradeResponse:
     """Upgrade resume draft bullets using math and metrics from the candidate's Career Vault."""
     vault = get_user_vault(db, user_id)
-    vault_text = (vault.raw_content if vault else "").strip()
+    vault_text = compose_vault_context(vault)
     word_count = len(vault_text.split()) if vault_text else 0
 
     if not vault_text:
@@ -521,7 +787,7 @@ async def run_vault_generate_resume(
     content = (vault_text or "").strip()
     if not content:
         vault = get_user_vault(db, user_id)
-        content = (vault.raw_content if vault else "").strip()
+        content = compose_vault_context(vault)
     if not content:
         raise ValueError("Your Career Vault is empty. Please add your career notes and accomplishments first.")
 
@@ -580,7 +846,7 @@ async def run_inline_bullet_rewrite(
         raise ValueError("Bullet text cannot be empty.")
 
     vault = get_user_vault(db, user_id)
-    vault_text = (vault.raw_content if vault else "").strip()
+    vault_text = compose_vault_context(vault)
 
     if vault_text:
         injection_flags = scan_for_injection(vault_text)
@@ -634,7 +900,7 @@ async def run_inline_summary_draft(
 ) -> InlineSummaryDraftResponse:
     """Draft a crisp 2 to 3 line professional summary grounded in the active resume and Career Vault."""
     vault = get_user_vault(db, user_id)
-    vault_text = (vault.raw_content if vault else "").strip()
+    vault_text = compose_vault_context(vault)
 
     if vault_text:
         injection_flags = scan_for_injection(vault_text)
@@ -1008,7 +1274,7 @@ async def run_trim_long_bullets(
         )
 
     vault = get_user_vault(db, user_id)
-    vault_text = (vault.raw_content if vault else "").strip()
+    vault_text = compose_vault_context(vault)
     if vault_text:
         injection_flags = scan_for_injection(vault_text)
         if injection_flags:
@@ -1221,7 +1487,7 @@ async def run_inline_skills_suggest(
 ) -> SuggestSkillsResponse:
     """Organize existing resume skills and surface verified missing skills from Career Vault and bullets."""
     vault = get_user_vault(db, user_id)
-    vault_text = (vault.raw_content if vault else "").strip()
+    vault_text = compose_vault_context(vault)
     if vault_text:
         injection_flags = scan_for_injection(vault_text)
         if injection_flags:

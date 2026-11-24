@@ -10,12 +10,27 @@ const BUILDER_METADATA = {
   description: 'Create your resume one section at a time. Add education, projects, and skills, preview your PDF, and download without an account. No work experience required.',
 }
 
+const VAULT_METADATA = {
+  title: 'Career Vault | TryResumeIQ',
+  description: 'Sync Codeforces, LeetCode, and GeeksforGeeks handles alongside hackathons, system design labs, and quantified project achievements.',
+}
+const ANALYZE_METADATA = {
+  title: 'Analyze Resume | TryResumeIQ',
+  description: 'Match your resume against a real job description and pull missing proof directly from your Career Vault.',
+}
+
 export default function PageMetadata() {
   const { pathname } = useLocation()
   useEffect(() => {
     const publicPath = pathname.replace(/\/+$/, '') || '/'
     const builderPage = publicPath === '/resume-builder'
-    const metadata = builderPage ? BUILDER_METADATA : HOME_METADATA
+    const metadata = builderPage
+      ? BUILDER_METADATA
+      : publicPath === '/vault'
+        ? VAULT_METADATA
+        : publicPath === '/analyze'
+          ? ANALYZE_METADATA
+          : HOME_METADATA
     document.title = metadata.title
     for (const [selector, content] of [
       ['meta[name="description"]', metadata.description],

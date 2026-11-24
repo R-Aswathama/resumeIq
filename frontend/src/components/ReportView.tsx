@@ -179,9 +179,9 @@ export function resolveImprovementTarget(
   return { section: 'overview' }
 }
 
-const REPORT_CARD_CLASS = 'rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900'
-const REPORT_PRIMARY_BTN = 'inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200'
-const REPORT_SECONDARY_BTN = 'inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200/90 bg-white px-3 py-2 text-xs sm:text-[13px] font-medium text-slate-700 shadow-xs transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700/80 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-white'
+const REPORT_CARD_CLASS = 'rounded-xl border border-slate-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900'
+const REPORT_PRIMARY_BTN = 'inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-600 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50'
+const REPORT_SECONDARY_BTN = 'inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-[13px] font-medium text-slate-700 shadow-xs transition-colors duration-150 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-white'
 
 function effectiveVerificationStatus(
   status: EvaluatedSuggestion['verification_status'],
@@ -424,6 +424,7 @@ export default function ReportView({
   const [appliedKeys, setAppliedKeys] = useState<Set<string>>(() => new Set())
   const [applyingIndex, setApplyingIndex] = useState<number | null>(null)
   const [applyingVaultKey, setApplyingVaultKey] = useState<string | null>(null)
+  const [dismissedFixKeys, setDismissedFixKeys] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<{
     message: string
     snippet: string
@@ -605,6 +606,56 @@ export default function ReportView({
     })
   }
 
+  async function handleApplyAdditionFix(addition: ResumeAddition, index: number) {
+    const key = `addition-${index}`
+    if (appliedKeys.has(key) || applyingVaultKey !== null) return
+
+    let currentDraft = activeDraft
+    if (!currentDraft && report.id && status?.resume_editor_available !== false && (!report.id || report.is_owner)) {
+      setApplyingVaultKey(key)
+      try {
+        const loaded = await getResumeDocument(report.id)
+        if (loaded.document) {
+          currentDraft = loaded.document
+          setActiveDraft(loaded.document)
+        }
+      } catch {
+        // Fallback to base draft if extraction fails
+      } finally {
+        setApplyingVaultKey(null)
+      }
+    }
+
+    const baseDraft = currentDraft ?? getBaseDraft()
+    const appliedResult = applyAdditionToResume(baseDraft, addition)
+    setActiveDraft(appliedResult.updated)
+    setAppliedKeys((prev) => new Set(prev).add(key))
+
+    try {
+      sessionStorage.setItem(
+        'resumeEditor_appliedDraft',
+        JSON.stringify({
+          reportId: report.id ?? null,
+          document: appliedResult.updated,
+          updatedAt: Date.now(),
+        }),
+      )
+      sessionStorage.setItem(
+        'resumeEditor_highlightTarget',
+        JSON.stringify({
+          section: appliedResult.section,
+          snippet: appliedResult.snippet,
+        }),
+      )
+    } catch {}
+
+    showApplyToast({
+      message: appliedResult.message,
+      snippet: appliedResult.snippet,
+      section: appliedResult.section,
+    })
+  }
+
   useEffect(() => {
     setActiveAction(null)
   }, [location.pathname])
@@ -629,6 +680,84 @@ export default function ReportView({
   const vaultRemediations = !isSharedView ? (result.vault_remediations ?? []) : []
   const vaultCoveredSkillKeys = new Set(vaultRemediations.map((r) => r.missing_skill.trim().toLowerCase()))
   const atsMatchScore = result.ats_score ?? result.overall_match
+
+  interface HighImpactFixCard {
+    key: string
+    kind: 'vault' | 'bullet' | 'addition'
+    title: string
+    sourceLabel: string
+    jdQuote: string
+    before: string
+    after: string
+    fromVault: boolean
+    onAccept: () => void
+    isApplying: boolean
+  }
+
+  const findJdQuote = (needle: string): string | null => {
+    const reqs = result.requirement_evidence?.requirements ?? []
+    const lowerNeedle = needle.trim().toLowerCase()
+    if (!lowerNeedle) return null
+    const match = reqs.find(
+      (req) =>
+        req.topic.toLowerCase().includes(lowerNeedle) ||
+        req.requirement.text.toLowerCase().includes(lowerNeedle),
+    )
+    return match?.requirement.text ?? null
+  }
+
+  const topHighImpactFixes: HighImpactFixCard[] = []
+  if (!isSharedView) {
+    vaultRemediations.forEach((item, idx) => {
+      if (topHighImpactFixes.length >= 3) return
+      const key = `vault-rem-${idx}`
+      topHighImpactFixes.push({
+        key,
+        kind: 'vault',
+        title: `Surface verified ${item.missing_skill} proof from Career Vault`,
+        sourceLabel: `Career Vault · ${item.entry_title}`,
+        jdQuote: findJdQuote(item.missing_skill) || item.reason || `Job description requests ${item.missing_skill}.`,
+        before: '(Missing from current resume)',
+        after: item.bullet,
+        fromVault: true,
+        onAccept: () => void handleApplyVaultRemediation(item, idx),
+        isApplying: applyingVaultKey === key,
+      })
+    })
+    result.bullet_improvements.forEach((bullet, idx) => {
+      if (topHighImpactFixes.length >= 3) return
+      const key = `bullet-${idx}`
+      topHighImpactFixes.push({
+        key,
+        kind: 'bullet',
+        title: 'Upgrade bullet with stronger role alignment and measurable scope',
+        sourceLabel: 'Resume Bullet Rewrite',
+        jdQuote: bullet.reason || 'Strengthens alignment with target job requirements and ATS phrasing.',
+        before: bullet.original,
+        after: bullet.improved,
+        fromVault: false,
+        onAccept: () => void handleApplyBullet(bullet, idx),
+        isApplying: applyingIndex === idx,
+      })
+    })
+    ;(result.resume_additions ?? []).forEach((addition, idx) => {
+      if (topHighImpactFixes.length >= 3) return
+      const key = `addition-${idx}`
+      topHighImpactFixes.push({
+        key,
+        kind: 'addition',
+        title: `Add missing requirement to ${addition.section}`,
+        sourceLabel: `Resume Addition · ${addition.section}`,
+        jdQuote: addition.reason || 'Requested in the target job description.',
+        before: '(Missing from current resume)',
+        after: addition.add,
+        fromVault: false,
+        onAccept: () => void handleApplyAdditionFix(addition, idx),
+        isApplying: applyingVaultKey === key,
+      })
+    })
+  }
+  const acceptedTopFixCount = topHighImpactFixes.filter((fix) => appliedKeys.has(fix.key)).length
   const hasResumeImprovements =
     !isSharedView &&
     ((result.resume_additions?.length ?? 0) > 0 ||
@@ -1178,6 +1307,154 @@ export default function ReportView({
               </section>
             )
           })()}
+
+          {!isSharedView && topHighImpactFixes.length > 0 && (
+            <section aria-labelledby="top-high-impact-fixes-heading" className="space-y-4">
+              <div className={`${REPORT_CARD_CLASS} flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-5`}>
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                    Top {topHighImpactFixes.length} High-Impact {topHighImpactFixes.length === 1 ? 'Fix' : 'Fixes'}
+                  </div>
+                  <h2 id="top-high-impact-fixes-heading" className="mt-0.5 text-lg font-semibold text-slate-900 dark:text-white">
+                    Evidence-backed upgrades from your Career Vault &amp; resume
+                  </h2>
+                </div>
+                <div className="flex items-center gap-4 shrink-0">
+                  {acceptedTopFixCount > 0 && (
+                    <span className="rounded-full border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                      {acceptedTopFixCount} accepted
+                    </span>
+                  )}
+                  <div className="text-right">
+                    <div className="text-xs text-slate-500 dark:text-zinc-400">ATS Fit Score</div>
+                    <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+                      {atsMatchScore}
+                      <span className="text-sm font-normal text-slate-500 dark:text-zinc-400">/100</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {topHighImpactFixes.map((fix) => {
+                const isAccepted = appliedKeys.has(fix.key)
+                const isDismissed = dismissedFixKeys.has(fix.key)
+                return (
+                  <article key={fix.key} className={`${REPORT_CARD_CLASS} p-5 space-y-4`}>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-white">{fix.title}</h3>
+                      <span
+                        className={`self-start rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          fix.fromVault
+                            ? 'border border-brand-200 bg-brand-50 text-brand-900 dark:border-brand-800/70 dark:bg-brand-950/40 dark:text-brand-200'
+                            : 'bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300'
+                        }`}
+                      >
+                        {fix.sourceLabel}
+                      </span>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-3 text-xs text-slate-700 dark:text-zinc-300">
+                      <span className="font-semibold text-slate-900 dark:text-white">JD requirement:</span>{' '}
+                      "{fix.jdQuote}"
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/40 p-3.5">
+                        <div className="text-xs font-medium text-slate-500 dark:text-zinc-400 mb-1">
+                          Current resume line
+                        </div>
+                        <p className="text-sm text-slate-700 dark:text-zinc-300 leading-relaxed">{fix.before}</p>
+                      </div>
+                      <div className="rounded-lg border border-brand-200 dark:border-brand-800/60 bg-brand-50/50 dark:bg-brand-950/25 p-3.5">
+                        <div className="text-xs font-semibold text-brand-900 dark:text-brand-200 mb-1">
+                          {fix.fromVault ? 'Suggested rewrite (from Career Vault)' : 'Suggested rewrite'}
+                        </div>
+                        <p className="text-sm font-medium text-slate-900 dark:text-zinc-100 leading-relaxed">
+                          {fix.after}
+                        </p>
+                      </div>
+                    </div>
+
+                    {!readOnly && (
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {isAccepted ? (
+                          <div className="flex flex-wrap items-center gap-3">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              Accepted into Resume Builder
+                            </span>
+                            {canEditResume && (
+                              <Link
+                                to={editorPath}
+                                onClick={() => prepareEditorHandoff({ section: 'experience', snippet: fix.after })}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 dark:text-brand-400 hover:underline"
+                              >
+                                <span>Open in Editor</span>
+                                <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                              </Link>
+                            )}
+                          </div>
+                        ) : isDismissed ? (
+                          <div className="flex items-center gap-3">
+                            <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">Dismissed</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDismissedFixKeys((prev) => {
+                                  const next = new Set(prev)
+                                  next.delete(fix.key)
+                                  return next
+                                })
+                              }
+                              className="text-xs font-semibold text-brand-700 dark:text-brand-400 hover:underline"
+                            >
+                              Undo
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setDismissedFixKeys((prev) => new Set(prev).add(fix.key))}
+                              className="rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors"
+                            >
+                              Dismiss
+                            </button>
+                            {user ? (
+                              <button
+                                type="button"
+                                disabled={fix.isApplying}
+                                onClick={fix.onAccept}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors disabled:opacity-50"
+                              >
+                                {fix.isApplying ? (
+                                  <>
+                                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                    <span>Applying...</span>
+                                  </>
+                                ) : (
+                                  <span>Accept into Resume</span>
+                                )}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => signIn(location.pathname + location.search)}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors"
+                              >
+                                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Sign in to accept</span>
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                )
+              })}
+            </section>
+          )}
 
           <div
             className={`grid gap-6 ${

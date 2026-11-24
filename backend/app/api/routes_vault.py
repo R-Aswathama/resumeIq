@@ -17,6 +17,9 @@ from app.schemas.vault import (
     InlineBulletRewriteResponse,
     InlineSummaryDraftRequest,
     InlineSummaryDraftResponse,
+    PlatformKey,
+    PlatformSyncRequest,
+    PlatformSyncResponse,
     SuggestSkillsRequest,
     SuggestSkillsResponse,
     TrimBulletsRequest,
@@ -32,14 +35,22 @@ from app.schemas.vault import (
     VaultMetricScanResponse,
     VaultPolishRequest,
     VaultPolishResponse,
+    VaultRecord,
+    VaultRecordCreateRequest,
+    VaultRecordUpdateRequest,
     VaultUpgradeRequest,
     VaultUpgradeResponse,
 )
 from app.services.jd_parser import JobDescriptionError, job_description_http_exception
+from app.services.platform_sync import PlatformSyncError
 from app.services.ratelimit import rate_limit_analyze
 from app.services.resume_parser import UnsupportedResumeError
 from app.services.vault_service import (
     append_bullets_to_vault,
+    build_career_vault_response,
+    create_vault_record,
+    delete_vault_record,
+    disconnect_vault_platform,
     get_user_vault,
     import_vault_document,
     run_inline_bullet_rewrite,
@@ -52,6 +63,8 @@ from app.services.vault_service import (
     run_vault_upgrade,
     save_user_vault,
     scan_vault_weak_bullets,
+    sync_vault_platform,
+    update_vault_record,
 )
 
 router = APIRouter(prefix="/vault", tags=["vault"])
@@ -83,9 +96,7 @@ def get_vault(
 ) -> CareerVaultResponse:
     """Retrieve the authenticated user's Career Vault."""
     vault = get_user_vault(db, auth_context.user.id)
-    if vault is None:
-        return CareerVaultResponse(raw_content="", updated_at=None)
-    return CareerVaultResponse(raw_content=vault.raw_content, updated_at=vault.updated_at)
+    return build_career_vault_response(vault)
 
 
 @router.put("", response_model=CareerVaultResponse)
@@ -98,7 +109,78 @@ def update_vault(
     """Update or initialize the authenticated user's Career Vault."""
     require_csrf(request, auth_context)
     vault = save_user_vault(db, auth_context.user.id, payload.raw_content)
-    return CareerVaultResponse(raw_content=vault.raw_content, updated_at=vault.updated_at)
+    return build_career_vault_response(vault)
+
+
+@router.post("/records", response_model=VaultRecord, status_code=status.HTTP_201_CREATED)
+def add_vault_record(
+    payload: VaultRecordCreateRequest,
+    request: Request,
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> VaultRecord:
+    """Add a structured achievement record to the authenticated user's Career Vault."""
+    require_csrf(request, auth_context)
+    return create_vault_record(db, auth_context.user.id, payload)
+
+
+@router.patch("/records/{record_id}", response_model=VaultRecord)
+def patch_vault_record(
+    record_id: str,
+    payload: VaultRecordUpdateRequest,
+    request: Request,
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> VaultRecord:
+    """Update an existing structured Career Vault record."""
+    require_csrf(request, auth_context)
+    updated = update_vault_record(db, auth_context.user.id, record_id, payload)
+    if updated is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Career Vault record not found.")
+    return updated
+
+
+@router.delete("/records/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_vault_record(
+    record_id: str,
+    request: Request,
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> None:
+    """Delete a structured Career Vault record."""
+    require_csrf(request, auth_context)
+    deleted = delete_vault_record(db, auth_context.user.id, record_id)
+    if not deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Career Vault record not found.")
+
+
+@router.post("/platforms/{platform}/sync", response_model=PlatformSyncResponse)
+async def sync_platform_profile(
+    platform: PlatformKey,
+    payload: PlatformSyncRequest,
+    request: Request,
+    _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> PlatformSyncResponse:
+    """Sync a public Codeforces, LeetCode, or GeeksforGeeks profile into Career Vault."""
+    require_csrf(request, auth_context)
+    try:
+        return await sync_vault_platform(db, auth_context.user.id, platform, payload)
+    except PlatformSyncError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.delete("/platforms/{platform}", response_model=CareerVaultResponse)
+def disconnect_platform_profile(
+    platform: PlatformKey,
+    request: Request,
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> CareerVaultResponse:
+    """Disconnect a synced coding platform from the user's Career Vault."""
+    require_csrf(request, auth_context)
+    return disconnect_vault_platform(db, auth_context.user.id, platform)
 
 
 @router.post("/upgrade-resume", response_model=VaultUpgradeResponse)
