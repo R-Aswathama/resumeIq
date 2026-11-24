@@ -18,7 +18,7 @@ VaultRecordCategory = Literal[
     "General",
 ]
 
-PlatformKey = Literal["codeforces", "leetcode", "gfg"]
+PlatformKey = Literal["codeforces", "leetcode", "codechef", "gfg"]
 
 
 class VaultRecord(BaseModel):
@@ -93,6 +93,8 @@ class PlatformSyncRequest(BaseModel):
     manual_solved_count: int | None = Field(default=None, ge=0, le=20_000)
     manual_coding_score: int | None = Field(default=None, ge=0, le=500_000)
     manual_institute_rank: int | None = Field(default=None, ge=1, le=500_000)
+    manual_rating: int | None = Field(default=None, ge=0, le=6_000)
+    manual_stars: str | None = Field(default=None, max_length=16)
 
 
 class PlatformSyncResponse(BaseModel):

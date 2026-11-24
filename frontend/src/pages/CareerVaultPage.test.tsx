@@ -247,4 +247,46 @@ describe('CareerVaultPage', () => {
     expect(screen.getByText('1784')).toBeInTheDocument()
     expect(mocks.syncVaultPlatform).toHaveBeenCalledWith('leetcode', { handle: 'arjun_dev' })
   })
+
+  it('syncs CodeChef handle and displays star rating and solved problems', async () => {
+    auth.user = { id: 'user-1' }
+    mocks.syncVaultPlatform.mockResolvedValue({
+      profile: {
+        platform: 'codechef',
+        name: 'CodeChef',
+        handle: 'arjun_cc',
+        connected: true,
+        status: 'Synced via HTML Parser',
+        method: 'Profile Parser + Manual Fallback',
+        badge: 'Free Parser',
+        rating: 2045,
+        rank: '5★',
+        solved_count: 318,
+      },
+      topic_mastery: sampleVaultResponse.topic_mastery,
+      dsa_record: {
+        id: 'v-dsa-synced',
+        category: 'DSA & Coding',
+        title: 'Competitive Programming & DSA Mastery',
+        source: 'Codeforces + CodeChef',
+        metric: '566+ problems solved · CF Specialist (1542) · CC 5★ (2045)',
+        bullet: 'Solved 566+ algorithmic problems across Codeforces (1542 Specialist) and CodeChef (5★, 2045 rating).',
+        tags: ['Algorithms', 'CodeChef'],
+        verified: true,
+        in_resume: true,
+      },
+      synced_live: true,
+    })
+
+    renderVaultPage()
+    await screen.findByText('Smart India Hackathon - Fraud Graph')
+
+    fireEvent.change(screen.getByLabelText('CodeChef handle'), { target: { value: 'arjun_cc' } })
+    const syncButtons = screen.getAllByRole('button', { name: 'Sync' })
+    fireEvent.click(syncButtons[2])
+
+    expect(await screen.findByText('2045')).toBeInTheDocument()
+    expect(screen.getByText('5★')).toBeInTheDocument()
+    expect(mocks.syncVaultPlatform).toHaveBeenCalledWith('codechef', { handle: 'arjun_cc' })
+  })
 })

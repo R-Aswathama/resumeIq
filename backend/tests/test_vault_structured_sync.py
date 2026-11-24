@@ -87,7 +87,7 @@ def test_vault_record_crud_and_context_composition(client, session_factory):
     assert init_resp.status_code == 200
     init_data = init_resp.json()
     assert init_data["records"] == []
-    assert set(init_data["platforms"].keys()) == {"codeforces", "leetcode", "gfg"}
+    assert set(init_data["platforms"].keys()) == {"codeforces", "leetcode", "codechef", "gfg"}
     assert init_data["platforms"]["codeforces"]["connected"] is False
 
     # Create a hackathon record
@@ -250,3 +250,43 @@ def test_gfg_manual_fallback_and_invalid_handle_rejected(client, session_factory
     assert data["profile"]["institute_rank"] == 14
     assert data["profile"]["solved_count"] == 215
     assert "Institute Rank #14" in data["dsa_record"]["bullet"]
+
+
+def test_codechef_live_html_parse_and_manual_fallback(client, session_factory, monkeypatch):
+    _, session_token, csrf_token = _auth_user(session_factory, "vault-cc-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    sample_html = """
+    <html>
+      <body>
+        <div class="user-details">
+          <span class="rating">5★</span>
+          <div class="rating-number">2045</div>
+          <small>Highest Rating 2110</small>
+        </div>
+        <section class="rating-data-section problems-solved">
+          <h3>Total Problems Solved: 318</h3>
+        </section>
+      </body>
+    </html>
+    """
+
+    async def mock_cc_get(url, **_kwargs):
+        return httpx.Response(200, text=sample_html, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", AsyncMock(side_effect=mock_cc_get))
+
+    cc_resp = client.post(
+        "/api/vault/platforms/codechef/sync",
+        headers=_csrf_headers(csrf_token),
+        json={"handle": "arjun_cc"},
+    )
+    assert cc_resp.status_code == 200
+    cc_data = cc_resp.json()
+    assert cc_data["synced_live"] is True
+    assert cc_data["profile"]["rating"] == 2045
+    assert cc_data["profile"]["max_rating"] == 2110
+    assert cc_data["profile"]["rank"] == "5★"
+    assert cc_data["profile"]["solved_count"] == 318
+    assert "CodeChef (5★, 2045 rating)" in cc_data["dsa_record"]["bullet"]
+

@@ -1,4 +1,4 @@
-"""External coding platform sync adapters (Codeforces, LeetCode, GeeksforGeeks)."""
+"""External coding platform sync adapters (Codeforces, LeetCode, CodeChef, GeeksforGeeks)."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -30,17 +30,22 @@ TOPIC_BUCKETS: tuple[str, ...] = (
 PLATFORM_DEFAULTS: dict[PlatformKey, dict[str, str]] = {
     "codeforces": {
         "name": "Codeforces",
-        "method": "Official Public REST API (codeforces.com/api)",
+        "method": "Official Public REST API",
         "badge": "Free Official API",
     },
     "leetcode": {
         "name": "LeetCode",
-        "method": "Keyless GraphQL Proxy (leetcode.com/graphql)",
+        "method": "Keyless GraphQL Proxy",
         "badge": "Free GraphQL Proxy",
+    },
+    "codechef": {
+        "name": "CodeChef",
+        "method": "Profile Parser + Manual Fallback",
+        "badge": "Free Parser",
     },
     "gfg": {
         "name": "GeeksforGeeks",
-        "method": "HTML Profile Parser + Manual Snapshot Fallback",
+        "method": "Profile Parser + Manual Fallback",
         "badge": "Free Parser",
     },
 }
@@ -321,6 +326,164 @@ async def sync_leetcode(handle: str, *, client: httpx.AsyncClient | None = None)
             await http.aclose()
 
 
+def _codechef_stars_from_rating(rating: int | None) -> str | None:
+    if rating is None or rating <= 0:
+        return None
+    if rating < 1400:
+        return "1★"
+    if rating < 1600:
+        return "2★"
+    if rating < 1800:
+        return "3★"
+    if rating < 2000:
+        return "4★"
+    if rating < 2200:
+        return "5★"
+    if rating < 2500:
+        return "6★"
+    return "7★"
+
+
+def _extract_codechef_stats_from_html(html: str) -> dict[str, Any]:
+    """Parse CodeChef rating, highest rating, star tier, and total problems solved from HTML."""
+    soup = BeautifulSoup(html, "html.parser")
+    result: dict[str, Any] = {
+        "rating": None,
+        "max_rating": None,
+        "stars": None,
+        "solved_count": None,
+    }
+
+    for node in soup.select(".rating-number"):
+        raw_text = node.get_text(" ", strip=True)
+        digits = re.match(r"(\d{3,5})", raw_text)
+        if digits:
+            result["rating"] = int(digits.group(1))
+            break
+
+    for node in soup.select(".rating, .rating-star"):
+        star_match = re.search(r"([1-7])\s*★", node.get_text(" ", strip=True))
+        if star_match:
+            result["stars"] = f"{star_match.group(1)}★"
+            break
+
+    text = " ".join(soup.get_text(" ").split())
+    if result["stars"] is None:
+        star_match = re.search(r"([1-7])\s*★", text)
+        if star_match:
+            result["stars"] = f"{star_match.group(1)}★"
+
+    max_match = re.search(r"Highest Rating\s*[:\-]?\s*(\d{3,5})", text, re.IGNORECASE)
+    if max_match:
+        max_val = int(max_match.group(1))
+        if max_val > 0:
+            result["max_rating"] = max_val
+
+    solved_match = re.search(r"Total Problems? Solved\s*:\s*(\d{1,6})", text, re.IGNORECASE)
+    if not solved_match:
+        solved_match = re.search(r"Fully Solved\s*\((\d{1,6})\)", text, re.IGNORECASE)
+    if solved_match:
+        result["solved_count"] = int(solved_match.group(1))
+
+    if result["stars"] is None and isinstance(result["rating"], int):
+        result["stars"] = _codechef_stars_from_rating(result["rating"])
+
+    return result
+
+
+async def sync_codechef(
+    handle: str,
+    *,
+    manual_rating: int | None = None,
+    manual_solved_count: int | None = None,
+    manual_stars: str | None = None,
+    client: httpx.AsyncClient | None = None,
+) -> tuple[PlatformProfileStats, bool, str | None]:
+    """Fetch public CodeChef profile stats with clean manual fallback support."""
+    cleaned = validate_platform_handle(handle)
+    clean_manual_stars = manual_stars.strip() if manual_stars and manual_stars.strip() else None
+    has_manual = any(v is not None for v in (manual_rating, manual_solved_count, clean_manual_stars))
+
+    if not has_manual:
+        cached = _get_cached("codechef", cleaned)
+        if cached is not None:
+            return cached, True, None
+
+    owns_client = client is None
+    http = client or httpx.AsyncClient(timeout=8.0, follow_redirects=True)
+    parsed: dict[str, Any] = {}
+    scrape_warning: str | None = None
+
+    try:
+        resp = await http.get(
+            f"https://www.codechef.com/users/{cleaned}",
+            headers={
+                "Accept": "text/html,application/xhtml+xml",
+                "User-Agent": (
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                ),
+            },
+        )
+        final_path = str(resp.url.path or "").rstrip("/").lower()
+        redirected_away = final_path and not final_path.endswith(f"/users/{cleaned.lower()}")
+        if resp.status_code == 404 or redirected_away:
+            if not has_manual:
+                raise PlatformSyncError(f"CodeChef handle '{cleaned}' was not found.", status_code=404)
+            scrape_warning = "CodeChef profile was not found live; saved your manual snapshot instead."
+        elif resp.status_code >= 400:
+            scrape_warning = "CodeChef blocked automated parsing; enter your stats manually to save them."
+        else:
+            parsed = _extract_codechef_stats_from_html(resp.text)
+    except PlatformSyncError:
+        raise
+    except httpx.HTTPError:
+        scrape_warning = "Could not reach CodeChef live; enter your stats manually to save them."
+    finally:
+        if owns_client:
+            await http.aclose()
+
+    live_found = parsed.get("rating") is not None or parsed.get("solved_count") is not None
+    if not live_found and not has_manual:
+        raise PlatformSyncError(
+            scrape_warning
+            or "CodeChef hid or changed its profile layout. Use Manual entry to save your rating and solved count.",
+            status_code=502,
+        )
+
+    now = datetime.now(timezone.utc)
+    rating_val = manual_rating if manual_rating is not None else parsed.get("rating")
+    solved_val = manual_solved_count if manual_solved_count is not None else (parsed.get("solved_count") or 0)
+    stars_val = (
+        clean_manual_stars
+        or parsed.get("stars")
+        or _codechef_stars_from_rating(rating_val)
+        or ("Rated" if rating_val else "Unrated")
+    )
+    if isinstance(stars_val, str) and stars_val.isdigit():
+        stars_val = f"{stars_val}★"
+
+    synced_live = live_found and not has_manual
+    stats = PlatformProfileStats(
+        platform="codechef",
+        name=PLATFORM_DEFAULTS["codechef"]["name"],
+        handle=cleaned,
+        connected=True,
+        status="Synced via HTML Parser" if synced_live else "Synced (Manual Snapshot)",
+        method=PLATFORM_DEFAULTS["codechef"]["method"],
+        badge=PLATFORM_DEFAULTS["codechef"]["badge"],
+        last_synced_at=now,
+        rating=rating_val,
+        max_rating=parsed.get("max_rating") or rating_val,
+        rank=stars_val,
+        solved_count=solved_val,
+        profile_url=f"https://www.codechef.com/users/{cleaned}",
+    )
+    if synced_live:
+        _set_cached("codechef", cleaned, stats)
+    return stats, synced_live, scrape_warning if not synced_live else None
+
+
 def _extract_gfg_stats_from_html(html: str) -> dict[str, int | None]:
     """Parse GeeksforGeeks profile metrics from Next.js JSON payload or rendered HTML."""
     soup = BeautifulSoup(html, "html.parser")
@@ -518,6 +681,24 @@ def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> Vault
         suffix = f" ({', '.join(lc_details)})" if lc_details else ""
         bullet_parts.append(f"LeetCode{suffix}")
         tags.append("LeetCode")
+
+    cc = platforms.get("codechef")
+    if cc and cc.connected:
+        cc_details: list[str] = []
+        star_label = cc.rank if cc.rank and cc.rank.lower() not in {"unrated", "rated"} else None
+        if star_label and cc.rating:
+            metric_parts.append(f"CC {star_label} ({cc.rating})")
+            cc_details.append(f"{star_label}, {cc.rating} rating")
+        elif cc.rating:
+            metric_parts.append(f"CC {cc.rating}")
+            cc_details.append(f"{cc.rating} rating")
+        elif star_label:
+            cc_details.append(star_label)
+        if cc.solved_count and not cc_details:
+            cc_details.append(f"{cc.solved_count} solved")
+        suffix = f" ({', '.join(cc_details)})" if cc_details else ""
+        bullet_parts.append(f"CodeChef{suffix}")
+        tags.append("CodeChef")
 
     gfg = platforms.get("gfg")
     if gfg and gfg.connected:

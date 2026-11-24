@@ -63,7 +63,7 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformProfileStats> = {
     handle: '',
     connected: false,
     status: 'Not connected',
-    method: 'Official Public REST API (codeforces.com/api)',
+    method: 'Official Public REST API',
     badge: 'Free Official API',
     solved_count: 0,
   },
@@ -73,8 +73,18 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformProfileStats> = {
     handle: '',
     connected: false,
     status: 'Not connected',
-    method: 'Keyless GraphQL Proxy (leetcode.com/graphql)',
+    method: 'Keyless GraphQL Proxy',
     badge: 'Free GraphQL Proxy',
+    solved_count: 0,
+  },
+  codechef: {
+    platform: 'codechef',
+    name: 'CodeChef',
+    handle: '',
+    connected: false,
+    status: 'Not connected',
+    method: 'Profile Parser + Manual Fallback',
+    badge: 'Free Parser',
     solved_count: 0,
   },
   gfg: {
@@ -83,7 +93,7 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformProfileStats> = {
     handle: '',
     connected: false,
     status: 'Not connected',
-    method: 'HTML Profile Parser + Manual Snapshot Fallback',
+    method: 'Profile Parser + Manual Fallback',
     badge: 'Free Parser',
     solved_count: 0,
   },
@@ -132,10 +142,15 @@ export default function CareerVaultPage() {
   const [handleInputs, setHandleInputs] = useState<Record<PlatformKey, string>>({
     codeforces: '',
     leetcode: '',
+    codechef: '',
     gfg: '',
   })
   const [syncingPlatform, setSyncingPlatform] = useState<PlatformKey | null>(null)
   const [platformErrors, setPlatformErrors] = useState<Partial<Record<PlatformKey, string>>>({})
+  const [ccManualOpen, setCcManualOpen] = useState(false)
+  const [ccManualRating, setCcManualRating] = useState('')
+  const [ccManualStars, setCcManualStars] = useState('')
+  const [ccManualSolved, setCcManualSolved] = useState('')
   const [gfgManualOpen, setGfgManualOpen] = useState(false)
   const [gfgManualSolved, setGfgManualSolved] = useState('')
   const [gfgManualScore, setGfgManualScore] = useState('')
@@ -177,6 +192,7 @@ export default function CareerVaultPage() {
       const nextPlatforms: Record<PlatformKey, PlatformProfileStats> = {
         codeforces: data.platforms?.codeforces ?? DEFAULT_PLATFORMS.codeforces,
         leetcode: data.platforms?.leetcode ?? DEFAULT_PLATFORMS.leetcode,
+        codechef: data.platforms?.codechef ?? DEFAULT_PLATFORMS.codechef,
         gfg: data.platforms?.gfg ?? DEFAULT_PLATFORMS.gfg,
       }
       setRawContent(nextRaw)
@@ -186,6 +202,7 @@ export default function CareerVaultPage() {
       setHandleInputs({
         codeforces: nextPlatforms.codeforces.handle || '',
         leetcode: nextPlatforms.leetcode.handle || '',
+        codechef: nextPlatforms.codechef.handle || '',
         gfg: nextPlatforms.gfg.handle || '',
       })
       const hasAny = nextRaw.trim().length > 0 || nextRecords.length > 0
@@ -266,14 +283,21 @@ export default function CareerVaultPage() {
     setPlatformErrors((prev) => ({ ...prev, [key]: undefined }))
     try {
       const payload =
-        key === 'gfg' && gfgManualOpen
+        key === 'codechef' && ccManualOpen
           ? {
               handle,
-              ...(gfgManualSolved.trim() ? { manual_solved_count: Number(gfgManualSolved) } : {}),
-              ...(gfgManualScore.trim() ? { manual_coding_score: Number(gfgManualScore) } : {}),
-              ...(gfgManualRank.trim() ? { manual_institute_rank: Number(gfgManualRank) } : {}),
+              ...(ccManualRating.trim() ? { manual_rating: Number(ccManualRating) } : {}),
+              ...(ccManualStars.trim() ? { manual_stars: ccManualStars.trim() } : {}),
+              ...(ccManualSolved.trim() ? { manual_solved_count: Number(ccManualSolved) } : {}),
             }
-          : { handle }
+          : key === 'gfg' && gfgManualOpen
+            ? {
+                handle,
+                ...(gfgManualSolved.trim() ? { manual_solved_count: Number(gfgManualSolved) } : {}),
+                ...(gfgManualScore.trim() ? { manual_coding_score: Number(gfgManualScore) } : {}),
+                ...(gfgManualRank.trim() ? { manual_institute_rank: Number(gfgManualRank) } : {}),
+              }
+            : { handle }
 
       const res = await syncVaultPlatform(key, payload)
       setPlatforms((prev) => ({ ...prev, [key]: res.profile }))
@@ -288,6 +312,9 @@ export default function CareerVaultPage() {
           return next
         })
       }
+      if (key === 'codechef' && ccManualOpen) {
+        setCcManualOpen(false)
+      }
       if (key === 'gfg' && gfgManualOpen) {
         setGfgManualOpen(false)
       }
@@ -298,6 +325,9 @@ export default function CareerVaultPage() {
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : `Could not sync ${platforms[key].name}.`
       setPlatformErrors((prev) => ({ ...prev, [key]: message }))
+      if (key === 'codechef') {
+        setCcManualOpen(true)
+      }
       if (key === 'gfg') {
         setGfgManualOpen(true)
       }
@@ -315,6 +345,7 @@ export default function CareerVaultPage() {
       setPlatforms({
         codeforces: updated.platforms?.codeforces ?? DEFAULT_PLATFORMS.codeforces,
         leetcode: updated.platforms?.leetcode ?? DEFAULT_PLATFORMS.leetcode,
+        codechef: updated.platforms?.codechef ?? DEFAULT_PLATFORMS.codechef,
         gfg: updated.platforms?.gfg ?? DEFAULT_PLATFORMS.gfg,
       })
       setRecords(updated.records || [])
@@ -531,6 +562,7 @@ export default function CareerVaultPage() {
 
   const cf = platforms.codeforces
   const lc = platforms.leetcode
+  const cc = platforms.codechef
   const gfg = platforms.gfg
 
   return (
@@ -578,341 +610,506 @@ export default function CareerVaultPage() {
         </div>
       )}
 
-      {/* Platform Sync Cards */}
-      <section aria-label="Coding platform sync" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {/* Platform Sync Cards (Equal-height 2x2 Grid) */}
+      <section aria-label="Coding platform sync" className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Codeforces */}
-        <article className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white">Codeforces</h2>
-                {cf.connected && cf.profile_url && (
-                  <a
-                    href={cf.profile_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Open Codeforces profile"
-                    className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                )}
+        <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 gap-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">Codeforces</h2>
+                  {cf.connected && cf.profile_url && (
+                    <a
+                      href={cf.profile_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open Codeforces profile"
+                      className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{cf.method}</p>
               </div>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">{cf.method}</p>
+              <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
+                {cf.badge || 'Free Official API'}
+              </span>
             </div>
-            <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
-              {cf.badge || 'Free Official API'}
-            </span>
+
+            <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Rating</div>
+                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {cf.connected ? (cf.rating ?? 'Unrated') : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Rank</div>
+                <div className="text-sm font-semibold truncate text-slate-900 dark:text-white">
+                  {cf.connected ? (cf.rank || 'Rated') : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Solved</div>
+                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {cf.connected ? cf.solved_count : '—'}
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-            <div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Rating</div>
-              <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                {cf.connected ? (cf.rating ?? 'Unrated') : '—'}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Rank</div>
-              <div className="text-sm font-semibold truncate text-slate-900 dark:text-white">
-                {cf.connected ? (cf.rank || 'Rated') : '—'}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Solved</div>
-              <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                {cf.connected ? cf.solved_count : '—'}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label htmlFor="handle-codeforces" className="sr-only">Codeforces handle</label>
-            <input
-              id="handle-codeforces"
-              value={handleInputs.codeforces}
-              onChange={(e) => setHandleInputs((prev) => ({ ...prev, codeforces: e.target.value }))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  void handleSyncPlatform('codeforces')
-                }
-              }}
-              placeholder="Codeforces handle (e.g. tourist)"
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
-            />
-            <button
-              type="button"
-              disabled={syncingPlatform === 'codeforces'}
-              onClick={() => void handleSyncPlatform('codeforces')}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === 'codeforces' ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span>Sync</span>
-            </button>
-            {cf.connected && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <label htmlFor="handle-codeforces" className="sr-only">Codeforces handle</label>
+              <input
+                id="handle-codeforces"
+                value={handleInputs.codeforces}
+                onChange={(e) => setHandleInputs((prev) => ({ ...prev, codeforces: e.target.value }))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    void handleSyncPlatform('codeforces')
+                  }
+                }}
+                placeholder="Codeforces handle (e.g. tourist)"
+                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
+              />
               <button
                 type="button"
-                aria-label="Disconnect Codeforces"
                 disabled={syncingPlatform === 'codeforces'}
-                onClick={() => void handleDisconnectPlatform('codeforces')}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
-                title="Disconnect Codeforces"
+                onClick={() => void handleSyncPlatform('codeforces')}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
               >
-                <Unlink className="h-4 w-4" aria-hidden="true" />
+                <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === 'codeforces' ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>Sync</span>
               </button>
+              {cf.connected && (
+                <button
+                  type="button"
+                  aria-label="Disconnect Codeforces"
+                  disabled={syncingPlatform === 'codeforces'}
+                  onClick={() => void handleDisconnectPlatform('codeforces')}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
+                  title="Disconnect Codeforces"
+                >
+                  <Unlink className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            {platformErrors.codeforces && (
+              <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{platformErrors.codeforces}</p>
             )}
-          </div>
 
-          {platformErrors.codeforces && (
-            <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{platformErrors.codeforces}</p>
-          )}
-
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-            <span className="truncate">{cf.status}</span>
-            <span className="shrink-0">{formatSyncTimestamp(cf.last_synced_at)}</span>
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+              <span className="truncate">{cf.status}</span>
+              <span className="shrink-0">{formatSyncTimestamp(cf.last_synced_at)}</span>
+            </div>
           </div>
         </article>
 
         {/* LeetCode */}
-        <article className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white">LeetCode</h2>
-                {lc.connected && lc.profile_url && (
-                  <a
-                    href={lc.profile_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Open LeetCode profile"
-                    className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                )}
+        <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 gap-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">LeetCode</h2>
+                  {lc.connected && lc.profile_url && (
+                    <a
+                      href={lc.profile_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open LeetCode profile"
+                      className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{lc.method}</p>
               </div>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">{lc.method}</p>
+              <span className="shrink-0 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                {lc.badge || 'Free GraphQL Proxy'}
+              </span>
             </div>
-            <span className="shrink-0 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-              {lc.badge || 'Free GraphQL Proxy'}
-            </span>
+
+            <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Total Solved</div>
+                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {lc.connected ? lc.solved_count : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Med / Hard</div>
+                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {lc.connected ? `${lc.medium ?? 0} / ${lc.hard ?? 0}` : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Contest</div>
+                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {lc.connected ? (lc.contest_rating ?? 'Unrated') : '—'}
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-            <div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Total Solved</div>
-              <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                {lc.connected ? lc.solved_count : '—'}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Med / Hard</div>
-              <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                {lc.connected ? `${lc.medium ?? 0} / ${lc.hard ?? 0}` : '—'}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Contest</div>
-              <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                {lc.connected ? (lc.contest_rating ?? 'Unrated') : '—'}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label htmlFor="handle-leetcode" className="sr-only">LeetCode username</label>
-            <input
-              id="handle-leetcode"
-              value={handleInputs.leetcode}
-              onChange={(e) => setHandleInputs((prev) => ({ ...prev, leetcode: e.target.value }))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  void handleSyncPlatform('leetcode')
-                }
-              }}
-              placeholder="LeetCode username"
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
-            />
-            <button
-              type="button"
-              disabled={syncingPlatform === 'leetcode'}
-              onClick={() => void handleSyncPlatform('leetcode')}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === 'leetcode' ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span>Sync</span>
-            </button>
-            {lc.connected && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <label htmlFor="handle-leetcode" className="sr-only">LeetCode username</label>
+              <input
+                id="handle-leetcode"
+                value={handleInputs.leetcode}
+                onChange={(e) => setHandleInputs((prev) => ({ ...prev, leetcode: e.target.value }))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    void handleSyncPlatform('leetcode')
+                  }
+                }}
+                placeholder="LeetCode username"
+                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
+              />
               <button
                 type="button"
-                aria-label="Disconnect LeetCode"
                 disabled={syncingPlatform === 'leetcode'}
-                onClick={() => void handleDisconnectPlatform('leetcode')}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
-                title="Disconnect LeetCode"
+                onClick={() => void handleSyncPlatform('leetcode')}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
               >
-                <Unlink className="h-4 w-4" aria-hidden="true" />
+                <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === 'leetcode' ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>Sync</span>
               </button>
+              {lc.connected && (
+                <button
+                  type="button"
+                  aria-label="Disconnect LeetCode"
+                  disabled={syncingPlatform === 'leetcode'}
+                  onClick={() => void handleDisconnectPlatform('leetcode')}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
+                  title="Disconnect LeetCode"
+                >
+                  <Unlink className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            {platformErrors.leetcode && (
+              <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{platformErrors.leetcode}</p>
             )}
+
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+              <span className="truncate">{lc.status}</span>
+              <span className="shrink-0">{formatSyncTimestamp(lc.last_synced_at)}</span>
+            </div>
+          </div>
+        </article>
+
+        {/* CodeChef */}
+        <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 gap-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">CodeChef</h2>
+                  {cc.connected && cc.profile_url && (
+                    <a
+                      href={cc.profile_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open CodeChef profile"
+                      className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{cc.method}</p>
+              </div>
+              <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300">
+                {cc.badge || 'Free Parser'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Rating</div>
+                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {cc.connected ? (cc.rating ?? 'Unrated') : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Stars</div>
+                <div className="text-sm font-semibold truncate text-slate-900 dark:text-white">
+                  {cc.connected ? (cc.rank || 'Rated') : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Solved</div>
+                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {cc.connected ? cc.solved_count : '—'}
+                </div>
+              </div>
+            </div>
           </div>
 
-          {platformErrors.leetcode && (
-            <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{platformErrors.leetcode}</p>
-          )}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <label htmlFor="handle-codechef" className="sr-only">CodeChef handle</label>
+              <input
+                id="handle-codechef"
+                value={handleInputs.codechef}
+                onChange={(e) => setHandleInputs((prev) => ({ ...prev, codechef: e.target.value }))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    void handleSyncPlatform('codechef')
+                  }
+                }}
+                placeholder="CodeChef username"
+                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
+              />
+              <button
+                type="button"
+                disabled={syncingPlatform === 'codechef'}
+                onClick={() => void handleSyncPlatform('codechef')}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === 'codechef' ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>Sync</span>
+              </button>
+              {cc.connected && (
+                <button
+                  type="button"
+                  aria-label="Disconnect CodeChef"
+                  disabled={syncingPlatform === 'codechef'}
+                  onClick={() => void handleDisconnectPlatform('codechef')}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
+                  title="Disconnect CodeChef"
+                >
+                  <Unlink className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
 
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-            <span className="truncate">{lc.status}</span>
-            <span className="shrink-0">{formatSyncTimestamp(lc.last_synced_at)}</span>
+            {ccManualOpen && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 dark:border-amber-800/60 dark:bg-amber-950/25">
+                <div className="flex items-center justify-between text-xs font-medium text-amber-900 dark:text-amber-200">
+                  <span>Manual CodeChef Snapshot</span>
+                  <button
+                    type="button"
+                    onClick={() => setCcManualOpen(false)}
+                    className="text-amber-700 hover:underline dark:text-amber-300"
+                  >
+                    Hide
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    value={ccManualRating}
+                    onChange={(e) => setCcManualRating(e.target.value)}
+                    placeholder="Rating"
+                    aria-label="Manual CodeChef rating"
+                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    maxLength={8}
+                    value={ccManualStars}
+                    onChange={(e) => setCcManualStars(e.target.value)}
+                    placeholder="e.g. 4★"
+                    aria-label="Manual CodeChef stars"
+                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={ccManualSolved}
+                    onChange={(e) => setCcManualSolved(e.target.value)}
+                    placeholder="Solved"
+                    aria-label="Manual CodeChef problems solved"
+                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                </div>
+              </div>
+            )}
+
+            {platformErrors.codechef && (
+              <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{platformErrors.codechef}</p>
+            )}
+
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+              <span className="truncate">{cc.status}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                {!ccManualOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setCcManualOpen(true)}
+                    className="font-medium text-brand-700 hover:underline dark:text-brand-400"
+                  >
+                    Manual entry
+                  </button>
+                )}
+                <span>{formatSyncTimestamp(cc.last_synced_at)}</span>
+              </div>
+            </div>
           </div>
         </article>
 
         {/* GeeksforGeeks */}
-        <article className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white">GeeksforGeeks</h2>
-                {gfg.connected && gfg.profile_url && (
-                  <a
-                    href={gfg.profile_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Open GeeksforGeeks profile"
-                    className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                )}
+        <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 gap-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">GeeksforGeeks</h2>
+                  {gfg.connected && gfg.profile_url && (
+                    <a
+                      href={gfg.profile_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open GeeksforGeeks profile"
+                      className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{gfg.method}</p>
               </div>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">{gfg.method}</p>
+              <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300">
+                {gfg.badge || 'Free Parser'}
+              </span>
             </div>
-            <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300">
-              {gfg.badge || 'Free Parser'}
-            </span>
+
+            <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Coding Score</div>
+                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {gfg.connected ? (gfg.coding_score ?? '—') : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Inst. Rank</div>
+                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {gfg.connected && gfg.institute_rank ? `#${gfg.institute_rank}` : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Solved</div>
+                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {gfg.connected ? gfg.solved_count : '—'}
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-            <div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Coding Score</div>
-              <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                {gfg.connected ? (gfg.coding_score ?? '—') : '—'}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Inst. Rank</div>
-              <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                {gfg.connected && gfg.institute_rank ? `#${gfg.institute_rank}` : '—'}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Solved</div>
-              <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                {gfg.connected ? gfg.solved_count : '—'}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label htmlFor="handle-gfg" className="sr-only">GeeksforGeeks username</label>
-            <input
-              id="handle-gfg"
-              value={handleInputs.gfg}
-              onChange={(e) => setHandleInputs((prev) => ({ ...prev, gfg: e.target.value }))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  void handleSyncPlatform('gfg')
-                }
-              }}
-              placeholder="GFG username"
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
-            />
-            <button
-              type="button"
-              disabled={syncingPlatform === 'gfg'}
-              onClick={() => void handleSyncPlatform('gfg')}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === 'gfg' ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span>Sync</span>
-            </button>
-            {gfg.connected && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <label htmlFor="handle-gfg" className="sr-only">GeeksforGeeks username</label>
+              <input
+                id="handle-gfg"
+                value={handleInputs.gfg}
+                onChange={(e) => setHandleInputs((prev) => ({ ...prev, gfg: e.target.value }))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    void handleSyncPlatform('gfg')
+                  }
+                }}
+                placeholder="GFG username"
+                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
+              />
               <button
                 type="button"
-                aria-label="Disconnect GeeksforGeeks"
                 disabled={syncingPlatform === 'gfg'}
-                onClick={() => void handleDisconnectPlatform('gfg')}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
-                title="Disconnect GeeksforGeeks"
+                onClick={() => void handleSyncPlatform('gfg')}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
               >
-                <Unlink className="h-4 w-4" aria-hidden="true" />
+                <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === 'gfg' ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>Sync</span>
               </button>
-            )}
-          </div>
-
-          {gfgManualOpen && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 dark:border-amber-800/60 dark:bg-amber-950/25">
-              <div className="flex items-center justify-between text-xs font-medium text-amber-900 dark:text-amber-200">
-                <span>Manual GFG Snapshot</span>
+              {gfg.connected && (
                 <button
                   type="button"
-                  onClick={() => setGfgManualOpen(false)}
-                  className="text-amber-700 hover:underline dark:text-amber-300"
+                  aria-label="Disconnect GeeksforGeeks"
+                  disabled={syncingPlatform === 'gfg'}
+                  onClick={() => void handleDisconnectPlatform('gfg')}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
+                  title="Disconnect GeeksforGeeks"
                 >
-                  Hide
-                </button>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="number"
-                  min={0}
-                  value={gfgManualSolved}
-                  onChange={(e) => setGfgManualSolved(e.target.value)}
-                  placeholder="Solved"
-                  aria-label="Manual GFG problems solved"
-                  className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  value={gfgManualScore}
-                  onChange={(e) => setGfgManualScore(e.target.value)}
-                  placeholder="Score"
-                  aria-label="Manual GFG coding score"
-                  className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                />
-                <input
-                  type="number"
-                  min={1}
-                  value={gfgManualRank}
-                  onChange={(e) => setGfgManualRank(e.target.value)}
-                  placeholder="Rank #"
-                  aria-label="Manual GFG institute rank"
-                  className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                />
-              </div>
-            </div>
-          )}
-
-          {platformErrors.gfg && (
-            <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{platformErrors.gfg}</p>
-          )}
-
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-            <span className="truncate">{gfg.status}</span>
-            <div className="flex items-center gap-2 shrink-0">
-              {!gfgManualOpen && (
-                <button
-                  type="button"
-                  onClick={() => setGfgManualOpen(true)}
-                  className="font-medium text-brand-700 hover:underline dark:text-brand-400"
-                >
-                  Manual entry
+                  <Unlink className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
-              <span>{formatSyncTimestamp(gfg.last_synced_at)}</span>
+            </div>
+
+            {gfgManualOpen && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 dark:border-amber-800/60 dark:bg-amber-950/25">
+                <div className="flex items-center justify-between text-xs font-medium text-amber-900 dark:text-amber-200">
+                  <span>Manual GFG Snapshot</span>
+                  <button
+                    type="button"
+                    onClick={() => setGfgManualOpen(false)}
+                    className="text-amber-700 hover:underline dark:text-amber-300"
+                  >
+                    Hide
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    value={gfgManualSolved}
+                    onChange={(e) => setGfgManualSolved(e.target.value)}
+                    placeholder="Solved"
+                    aria-label="Manual GFG problems solved"
+                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={gfgManualScore}
+                    onChange={(e) => setGfgManualScore(e.target.value)}
+                    placeholder="Score"
+                    aria-label="Manual GFG coding score"
+                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    value={gfgManualRank}
+                    onChange={(e) => setGfgManualRank(e.target.value)}
+                    placeholder="Rank #"
+                    aria-label="Manual GFG institute rank"
+                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                </div>
+              </div>
+            )}
+
+            {platformErrors.gfg && (
+              <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{platformErrors.gfg}</p>
+            )}
+
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+              <span className="truncate">{gfg.status}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                {!gfgManualOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setGfgManualOpen(true)}
+                    className="font-medium text-brand-700 hover:underline dark:text-brand-400"
+                  >
+                    Manual entry
+                  </button>
+                )}
+                <span>{formatSyncTimestamp(gfg.last_synced_at)}</span>
+              </div>
             </div>
           </div>
         </article>

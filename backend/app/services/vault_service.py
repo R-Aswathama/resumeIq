@@ -50,6 +50,7 @@ from app.services.platform_sync import (
     build_synced_dsa_record,
     compute_topic_mastery,
     default_platform_profiles,
+    sync_codechef,
     sync_codeforces,
     sync_gfg,
     sync_leetcode,
@@ -253,6 +254,13 @@ async def sync_vault_platform(
         profile = await sync_codeforces(payload.handle)
     elif platform == "leetcode":
         profile = await sync_leetcode(payload.handle)
+    elif platform == "codechef":
+        profile, synced_live, warning = await sync_codechef(
+            payload.handle,
+            manual_rating=payload.manual_rating,
+            manual_solved_count=payload.manual_solved_count,
+            manual_stars=payload.manual_stars,
+        )
     else:
         profile, synced_live, warning = await sync_gfg(
             payload.handle,

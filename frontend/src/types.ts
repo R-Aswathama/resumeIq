@@ -484,7 +484,7 @@ export type VaultRecordCategory =
   | 'Experience'
   | 'General'
 
-export type PlatformKey = 'codeforces' | 'leetcode' | 'gfg'
+export type PlatformKey = 'codeforces' | 'leetcode' | 'codechef' | 'gfg'
 
 export interface VaultRecord {
   id: string
@@ -548,6 +548,8 @@ export interface PlatformSyncRequest {
   manual_solved_count?: number | null
   manual_coding_score?: number | null
   manual_institute_rank?: number | null
+  manual_rating?: number | null
+  manual_stars?: string | null
 }
 
 export interface PlatformSyncResponse {
