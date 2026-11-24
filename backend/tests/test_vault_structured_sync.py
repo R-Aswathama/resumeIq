@@ -87,7 +87,15 @@ def test_vault_record_crud_and_context_composition(client, session_factory):
     assert init_resp.status_code == 200
     init_data = init_resp.json()
     assert init_data["records"] == []
-    assert set(init_data["platforms"].keys()) == {"codeforces", "leetcode", "codechef", "gfg"}
+    assert set(init_data["platforms"].keys()) == {
+        "codeforces",
+        "leetcode",
+        "atcoder",
+        "codechef",
+        "hackerrank",
+        "gfg",
+        "github",
+    }
     assert init_data["platforms"]["codeforces"]["connected"] is False
 
     # Create a hackathon record
@@ -289,4 +297,110 @@ def test_codechef_live_html_parse_and_manual_fallback(client, session_factory, m
     assert cc_data["profile"]["rank"] == "5★"
     assert cc_data["profile"]["solved_count"] == 318
     assert "CodeChef (5★, 2045 rating)" in cc_data["dsa_record"]["bullet"]
+
+
+def test_atcoder_hackerrank_and_github_sync_routes(client, session_factory, monkeypatch):
+    _, session_token, csrf_token = _auth_user(session_factory, "vault-multi-sync-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    async def mock_multi_get(url, **_kwargs):
+        url_str = str(url)
+        req = httpx.Request("GET", url_str)
+        if "atcoder.jp" in url_str and "history/json" in url_str:
+            return httpx.Response(200, json=[{"NewRating": 1450}, {"NewRating": 1820}], request=req)
+        if "kenkoooo.com" in url_str:
+            return httpx.Response(200, json={"count": 412, "rank": 9200}, request=req)
+        if "hackerrank.com/rest/contests/master/hackers/" in url_str:
+            return httpx.Response(200, json={"model": {"username": "arjun_hr"}}, request=req)
+        if "hackerrank.com/rest/hackers/" in url_str and "/badges" in url_str:
+            return httpx.Response(
+                200,
+                json={
+                    "status": True,
+                    "models": [
+                        {"badge_name": "Python", "stars": 5, "solved": 45},
+                        {"badge_name": "Problem Solving", "stars": 6, "solved": 88},
+                    ],
+                },
+                request=req,
+            )
+        if url_str.endswith("api.github.com/users/arjun-gh"):
+            return httpx.Response(
+                200,
+                json={"public_repos": 14, "followers": 32, "html_url": "https://github.com/arjun-gh"},
+                request=req,
+            )
+        if "api.github.com/users/arjun-gh/repos" in url_str:
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "name": "distributed-limiter",
+                        "fork": False,
+                        "stargazers_count": 48,
+                        "forks_count": 9,
+                        "language": "Go",
+                        "description": "High-throughput Redis sliding-window rate limiter",
+                    },
+                    {
+                        "name": "forked-lib",
+                        "fork": True,
+                        "stargazers_count": 999,
+                        "language": "Rust",
+                    },
+                ],
+                request=req,
+            )
+        return httpx.Response(404, request=req)
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", AsyncMock(side_effect=mock_multi_get))
+
+    # 1. AtCoder
+    ac_resp = client.post(
+        "/api/vault/platforms/atcoder/sync",
+        headers=_csrf_headers(csrf_token),
+        json={"handle": "arjun_ac"},
+    )
+    assert ac_resp.status_code == 200
+    ac_data = ac_resp.json()
+    assert ac_data["profile"]["rating"] == 1820
+    assert ac_data["profile"]["rank"] == "Blue"
+    assert ac_data["profile"]["solved_count"] == 412
+    assert "AtCoder (1820 Blue)" in ac_data["dsa_record"]["bullet"]
+
+    # 2. HackerRank
+    hr_resp = client.post(
+        "/api/vault/platforms/hackerrank/sync",
+        headers=_csrf_headers(csrf_token),
+        json={"handle": "arjun_hr"},
+    )
+    assert hr_resp.status_code == 200
+    hr_data = hr_resp.json()
+    assert hr_data["profile"]["rank"] == "6★ Problem Solving"
+    assert hr_data["profile"]["solved_count"] == 133
+    assert "HackerRank (6★ Problem Solving)" in hr_data["dsa_record"]["bullet"]
+
+    # 3. GitHub (creates verified portfolio + top non-fork repo Project cards without polluting DSA count)
+    gh_resp = client.post(
+        "/api/vault/platforms/github/sync",
+        headers=_csrf_headers(csrf_token),
+        json={"handle": "arjun-gh"},
+    )
+    assert gh_resp.status_code == 200
+    gh_data = gh_resp.json()
+    assert gh_data["profile"]["public_repos"] == 14
+    assert gh_data["profile"]["total_stars"] == 48
+    assert gh_data["profile"]["top_language"] == "Go"
+    synced_titles = [r["title"] for r in gh_data["synced_records"]]
+    assert "GitHub Open-Source Portfolio (@arjun-gh)" in synced_titles
+    assert "distributed-limiter" in synced_titles
+    assert "forked-lib" not in synced_titles
+
+    # Disconnecting GitHub removes v-gh-* project cards while keeping DSA record intact
+    disc_gh = client.delete("/api/vault/platforms/github", headers=_csrf_headers(csrf_token))
+    assert disc_gh.status_code == 200
+    remaining_ids = [r["id"] for r in disc_gh.json()["records"]]
+    assert "v-dsa-synced" in remaining_ids
+    assert not any(rid.startswith("v-gh-") for rid in remaining_ids)
+
 

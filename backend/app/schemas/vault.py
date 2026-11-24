@@ -18,7 +18,15 @@ VaultRecordCategory = Literal[
     "General",
 ]
 
-PlatformKey = Literal["codeforces", "leetcode", "codechef", "gfg"]
+PlatformKey = Literal[
+    "codeforces",
+    "leetcode",
+    "atcoder",
+    "codechef",
+    "hackerrank",
+    "gfg",
+    "github",
+]
 
 
 class VaultRecord(BaseModel):
@@ -82,6 +90,11 @@ class PlatformProfileStats(BaseModel):
     coding_score: int | None = None
     institute_rank: int | None = None
     streak_days: int | None = None
+    public_repos: int | None = None
+    total_stars: int | None = None
+    followers: int | None = None
+    top_language: str | None = None
+    badges_summary: str | None = None
     profile_url: str | None = None
     topic_counts: dict[str, int] = Field(default_factory=dict)
 
@@ -103,6 +116,7 @@ class PlatformSyncResponse(BaseModel):
     profile: PlatformProfileStats
     topic_mastery: dict[str, int] = Field(default_factory=dict)
     dsa_record: VaultRecord | None = None
+    synced_records: list[VaultRecord] = Field(default_factory=list)
     synced_live: bool = True
     warning: str | None = None
 

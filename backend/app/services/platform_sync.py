@@ -1,6 +1,7 @@
-"""External coding platform sync adapters (Codeforces, LeetCode, CodeChef, GeeksforGeeks)."""
+"""External coding & engineering platform sync adapters (CF, LC, AtCoder, CC, HackerRank, GFG, GitHub)."""
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 import json
 import logging
@@ -17,6 +18,7 @@ logger = logging.getLogger("resumeiq.vault.platforms")
 _HANDLE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
 _CACHE_TTL = timedelta(hours=6)
 _PLATFORM_CACHE: dict[tuple[str, str], tuple[datetime, PlatformProfileStats]] = {}
+_GITHUB_REPOS_CACHE: dict[str, tuple[datetime, list[VaultRecord]]] = {}
 
 TOPIC_BUCKETS: tuple[str, ...] = (
     "Arrays & Hashing",
@@ -38,15 +40,30 @@ PLATFORM_DEFAULTS: dict[PlatformKey, dict[str, str]] = {
         "method": "Keyless GraphQL Proxy",
         "badge": "Free GraphQL Proxy",
     },
+    "atcoder": {
+        "name": "AtCoder",
+        "method": "Official JSON + Kenkoooo AC API",
+        "badge": "Free Public JSON",
+    },
     "codechef": {
         "name": "CodeChef",
         "method": "Profile Parser + Manual Fallback",
         "badge": "Free Parser",
     },
+    "hackerrank": {
+        "name": "HackerRank",
+        "method": "Public Badges JSON + Manual Fallback",
+        "badge": "Free REST JSON",
+    },
     "gfg": {
         "name": "GeeksforGeeks",
         "method": "Profile Parser + Manual Fallback",
         "badge": "Free Parser",
+    },
+    "github": {
+        "name": "GitHub",
+        "method": "Official GitHub REST API",
+        "badge": "Free Official API",
     },
 }
 
@@ -86,6 +103,7 @@ def validate_platform_handle(handle: str) -> str:
 def clear_platform_cache() -> None:
     """Clear in-memory sync cache (used in tests)."""
     _PLATFORM_CACHE.clear()
+    _GITHUB_REPOS_CACHE.clear()
 
 
 def _get_cached(platform: PlatformKey, handle: str) -> PlatformProfileStats | None:
@@ -321,6 +339,377 @@ async def sync_leetcode(handle: str, *, client: httpx.AsyncClient | None = None)
         raise PlatformSyncError("LeetCode took too long to respond. Try syncing again shortly.", status_code=504) from exc
     except httpx.HTTPError as exc:
         raise PlatformSyncError("Could not reach LeetCode right now.", status_code=502) from exc
+    finally:
+        if owns_client:
+            await http.aclose()
+
+
+def _atcoder_color_from_rating(rating: int | None) -> str:
+    if rating is None or rating <= 0:
+        return "Unrated"
+    if rating < 400:
+        return "Gray"
+    if rating < 800:
+        return "Brown"
+    if rating < 1200:
+        return "Green"
+    if rating < 1600:
+        return "Cyan"
+    if rating < 2000:
+        return "Blue"
+    if rating < 2400:
+        return "Yellow"
+    if rating < 2800:
+        return "Orange"
+    return "Red"
+
+
+async def sync_atcoder(handle: str, *, client: httpx.AsyncClient | None = None) -> PlatformProfileStats:
+    """Fetch public AtCoder contest rating history and Kenkoooo accepted problem count."""
+    cleaned = validate_platform_handle(handle)
+    cached = _get_cached("atcoder", cleaned)
+    if cached is not None:
+        return cached
+
+    owns_client = client is None
+    http = client or httpx.AsyncClient(timeout=8.0, follow_redirects=True)
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": "TryResumeIQ-VaultSync/1.0",
+    }
+    try:
+        hist_resp = await http.get(
+            f"https://atcoder.jp/users/{cleaned}/history/json",
+            headers=headers,
+        )
+        if hist_resp.status_code == 404:
+            raise PlatformSyncError(f"AtCoder username '{cleaned}' was not found.", status_code=404)
+        if hist_resp.status_code >= 400:
+            raise PlatformSyncError("AtCoder is temporarily unavailable. Try syncing again shortly.", status_code=502)
+
+        history = hist_resp.json() if hist_resp.text.strip() else []
+        if not isinstance(history, list):
+            history = []
+
+        if not history:
+            profile_check = await http.get(
+                f"https://atcoder.jp/users/{cleaned}",
+                headers={"User-Agent": "Mozilla/5.0 Chrome/124.0.0.0"},
+            )
+            if profile_check.status_code == 404:
+                raise PlatformSyncError(f"AtCoder username '{cleaned}' was not found.", status_code=404)
+
+        ratings = [
+            int(entry["NewRating"])
+            for entry in history
+            if isinstance(entry, dict) and isinstance(entry.get("NewRating"), (int, float))
+        ]
+        current_rating = ratings[-1] if ratings else None
+        max_rating = max(ratings) if ratings else None
+
+        solved_count = 0
+        try:
+            ac_resp = await http.get(
+                "https://kenkoooo.com/atcoder/atcoder-api/v3/user/ac_rank",
+                params={"user": cleaned},
+                headers={"Accept-Encoding": "gzip", **headers},
+            )
+            if ac_resp.status_code == 200:
+                ac_data = ac_resp.json()
+                if isinstance(ac_data, dict) and isinstance(ac_data.get("count"), (int, float)):
+                    solved_count = int(ac_data["count"])
+        except httpx.HTTPError:
+            logger.info("Kenkoooo AtCoder AC count skipped due to timeout or network error")
+
+        now = datetime.now(timezone.utc)
+        stats = PlatformProfileStats(
+            platform="atcoder",
+            name=PLATFORM_DEFAULTS["atcoder"]["name"],
+            handle=cleaned,
+            connected=True,
+            status="Synced via AtCoder + Kenkoooo JSON",
+            method=PLATFORM_DEFAULTS["atcoder"]["method"],
+            badge=PLATFORM_DEFAULTS["atcoder"]["badge"],
+            last_synced_at=now,
+            rating=current_rating,
+            max_rating=max_rating,
+            rank=_atcoder_color_from_rating(current_rating),
+            solved_count=solved_count,
+            profile_url=f"https://atcoder.jp/users/{cleaned}",
+        )
+        _set_cached("atcoder", cleaned, stats)
+        return stats
+    except PlatformSyncError:
+        raise
+    except httpx.TimeoutException as exc:
+        raise PlatformSyncError("AtCoder took too long to respond. Try syncing again shortly.", status_code=504) from exc
+    except httpx.HTTPError as exc:
+        raise PlatformSyncError("Could not reach AtCoder right now.", status_code=502) from exc
+    finally:
+        if owns_client:
+            await http.aclose()
+
+
+async def sync_hackerrank(
+    handle: str,
+    *,
+    manual_solved_count: int | None = None,
+    manual_stars: str | None = None,
+    client: httpx.AsyncClient | None = None,
+) -> tuple[PlatformProfileStats, bool, str | None]:
+    """Fetch public HackerRank badges and solved challenges with manual snapshot fallback."""
+    cleaned = validate_platform_handle(handle)
+    clean_manual_stars = manual_stars.strip() if manual_stars and manual_stars.strip() else None
+    has_manual = manual_solved_count is not None or clean_manual_stars is not None
+
+    if not has_manual:
+        cached = _get_cached("hackerrank", cleaned)
+        if cached is not None:
+            return cached, True, None
+
+    owns_client = client is None
+    http = client or httpx.AsyncClient(timeout=8.0, follow_redirects=True)
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        ),
+    }
+
+    live_found = False
+    scrape_warning: str | None = None
+    best_rank_label: str | None = None
+    badges_summary: str | None = None
+    live_solved = 0
+
+    try:
+        prof_resp = await http.get(
+            f"https://www.hackerrank.com/rest/contests/master/hackers/{cleaned}/profile",
+            headers=headers,
+        )
+        if prof_resp.status_code == 404:
+            if not has_manual:
+                raise PlatformSyncError(f"HackerRank username '{cleaned}' was not found.", status_code=404)
+            scrape_warning = "HackerRank profile was not found live; saved your manual snapshot instead."
+        elif prof_resp.status_code >= 400:
+            scrape_warning = "HackerRank blocked automated fetch; enter your badge and solved count manually."
+        else:
+            live_found = True
+            badges_resp = await http.get(
+                f"https://www.hackerrank.com/rest/hackers/{cleaned}/badges",
+                headers=headers,
+            )
+            if badges_resp.status_code == 200:
+                models = (badges_resp.json() or {}).get("models") or []
+                valid_badges: list[tuple[int, int, str, int]] = []
+                for b in models:
+                    if not isinstance(b, dict):
+                        continue
+                    stars = int(b.get("stars") or 0)
+                    solved = int(b.get("solved") or 0)
+                    name = str(b.get("badge_name") or "").strip()
+                    live_solved += max(0, solved)
+                    if stars > 0 and name:
+                        priority = 1 if name.lower() in {"problem solving", "algorithms", "data structures"} else 0
+                        valid_badges.append((priority, stars, name, solved))
+
+                valid_badges.sort(key=lambda item: (item[0], item[1], item[3]), reverse=True)
+                if valid_badges:
+                    _, top_stars, top_name, _ = valid_badges[0]
+                    best_rank_label = f"{top_stars}★ {top_name}"
+                    badges_summary = " · ".join(f"{s}★ {n}" for _, s, n, _ in valid_badges[:3])
+                else:
+                    best_rank_label = "Verified"
+                    badges_summary = "0 badges earned"
+    except PlatformSyncError:
+        raise
+    except httpx.HTTPError:
+        scrape_warning = "Could not reach HackerRank live; enter your stats manually to save them."
+    finally:
+        if owns_client:
+            await http.aclose()
+
+    if not live_found and not has_manual:
+        raise PlatformSyncError(
+            scrape_warning
+            or "Could not fetch HackerRank badges right now. Use Manual entry to save your badge stars and solved count.",
+            status_code=502,
+        )
+
+    now = datetime.now(timezone.utc)
+    final_solved = manual_solved_count if manual_solved_count is not None else live_solved
+    final_rank = clean_manual_stars or best_rank_label or "Verified"
+    synced_live = live_found and not has_manual
+
+    stats = PlatformProfileStats(
+        platform="hackerrank",
+        name=PLATFORM_DEFAULTS["hackerrank"]["name"],
+        handle=cleaned,
+        connected=True,
+        status="Synced via Public REST JSON" if synced_live else "Synced (Manual Snapshot)",
+        method=PLATFORM_DEFAULTS["hackerrank"]["method"],
+        badge=PLATFORM_DEFAULTS["hackerrank"]["badge"],
+        last_synced_at=now,
+        rank=final_rank,
+        solved_count=final_solved,
+        badges_summary=badges_summary or (final_rank if has_manual else None),
+        profile_url=f"https://www.hackerrank.com/profile/{cleaned}",
+    )
+    if synced_live:
+        _set_cached("hackerrank", cleaned, stats)
+    return stats, synced_live, scrape_warning if not synced_live else None
+
+
+def _slugify_repo(name: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    return slug[:36] or "repo"
+
+
+async def sync_github(
+    handle: str,
+    *,
+    client: httpx.AsyncClient | None = None,
+) -> tuple[PlatformProfileStats, list[VaultRecord]]:
+    """Fetch public GitHub profile and top original repositories via the official REST API."""
+    cleaned = validate_platform_handle(handle)
+    cached_profile = _get_cached("github", cleaned)
+    cached_repos_entry = _GITHUB_REPOS_CACHE.get(cleaned.lower())
+    if cached_profile is not None and cached_repos_entry is not None:
+        fetched_at, cached_records = cached_repos_entry
+        if datetime.now(timezone.utc) - fetched_at <= _CACHE_TTL:
+            return cached_profile, [r.model_copy(deep=True) for r in cached_records]
+
+    owns_client = client is None
+    http = client or httpx.AsyncClient(timeout=8.0, follow_redirects=True)
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "TryResumeIQ-VaultSync/1.0",
+    }
+    try:
+        user_resp = await http.get(f"https://api.github.com/users/{cleaned}", headers=headers)
+        if user_resp.status_code == 404:
+            raise PlatformSyncError(f"GitHub username '{cleaned}' was not found.", status_code=404)
+        if user_resp.status_code == 403:
+            raise PlatformSyncError("GitHub API rate limit reached. Try syncing again in a few minutes.", status_code=429)
+        if user_resp.status_code >= 400:
+            raise PlatformSyncError("GitHub API is temporarily unavailable.", status_code=502)
+
+        user_data = user_resp.json()
+        public_repos = int(user_data.get("public_repos") or 0)
+        followers = int(user_data.get("followers") or 0)
+
+        repos_resp = await http.get(
+            f"https://api.github.com/users/{cleaned}/repos",
+            params={"per_page": 30, "sort": "updated", "type": "owner"},
+            headers=headers,
+        )
+        raw_repos = repos_resp.json() if repos_resp.status_code == 200 and isinstance(repos_resp.json(), list) else []
+        original_repos = [r for r in raw_repos if isinstance(r, dict) and not r.get("fork")]
+
+        total_stars = sum(int(r.get("stargazers_count") or 0) for r in original_repos)
+        lang_counts = Counter(
+            str(r["language"]).strip()
+            for r in original_repos
+            if r.get("language") and str(r["language"]).strip()
+        )
+        top_languages = [lang for lang, _ in lang_counts.most_common(4)]
+        top_language = top_languages[0] if top_languages else None
+
+        now = datetime.now(timezone.utc)
+        stats = PlatformProfileStats(
+            platform="github",
+            name=PLATFORM_DEFAULTS["github"]["name"],
+            handle=cleaned,
+            connected=True,
+            status="Synced via Official REST API",
+            method=PLATFORM_DEFAULTS["github"]["method"],
+            badge=PLATFORM_DEFAULTS["github"]["badge"],
+            last_synced_at=now,
+            public_repos=public_repos,
+            total_stars=total_stars,
+            followers=followers,
+            top_language=top_language,
+            profile_url=str(user_data.get("html_url") or f"https://github.com/{cleaned}"),
+        )
+
+        records: list[VaultRecord] = []
+        if public_repos > 0:
+            lang_clause = f" using {', '.join(top_languages[:3])}" if top_languages else ""
+            star_clause = f" earning {total_stars} GitHub stars" if total_stars > 0 else ""
+            portfolio_metrics = [f"{public_repos} public repos"]
+            if total_stars > 0:
+                portfolio_metrics.append(f"{total_stars}★ total")
+            if top_language:
+                portfolio_metrics.append(top_language)
+            records.append(
+                VaultRecord(
+                    id="v-gh-portfolio",
+                    category="Projects",
+                    title=f"GitHub Open-Source Portfolio (@{cleaned})",
+                    source="GitHub REST API",
+                    metric=" · ".join(portfolio_metrics),
+                    bullet=(
+                        f"Built and maintained {public_repos} public software repositories on GitHub"
+                        f"{lang_clause}{star_clause}."
+                    ),
+                    tags=(top_languages[:3] + ["GitHub", "Open Source"])[:6],
+                    verified=True,
+                    in_resume=True,
+                    created_at=now,
+                )
+            )
+
+        ranked_repos = sorted(
+            original_repos,
+            key=lambda r: (
+                int(r.get("stargazers_count") or 0),
+                1 if (r.get("description") or "").strip() else 0,
+            ),
+            reverse=True,
+        )
+        for repo in ranked_repos[:2]:
+            repo_name = str(repo.get("name") or "").strip()
+            if not repo_name:
+                continue
+            desc = str(repo.get("description") or "").strip().rstrip(".")
+            lang = str(repo.get("language") or "").strip()
+            stars = int(repo.get("stargazers_count") or 0)
+            forks = int(repo.get("forks_count") or 0)
+            metric_bits: list[str] = []
+            if stars > 0:
+                metric_bits.append(f"{stars}★")
+            if forks > 0:
+                metric_bits.append(f"{forks} forks")
+            if lang:
+                metric_bits.append(lang)
+            bullet_body = desc if desc else f"Developed {repo_name} open-source repository"
+            lang_suffix = f" ({lang})" if lang and lang.lower() not in bullet_body.lower() else ""
+            star_suffix = f", earning {stars} stars on GitHub" if stars > 0 else " on GitHub"
+            records.append(
+                VaultRecord(
+                    id=f"v-gh-repo-{_slugify_repo(repo_name)}",
+                    category="Projects",
+                    title=repo_name,
+                    source="GitHub Repository",
+                    metric=" · ".join(metric_bits) if metric_bits else "Public Repo",
+                    bullet=f"{bullet_body}{lang_suffix}{star_suffix}.",
+                    tags=[t for t in [lang, "GitHub", "Projects"] if t][:5],
+                    verified=True,
+                    in_resume=False,
+                    created_at=now,
+                )
+            )
+
+        _set_cached("github", cleaned, stats)
+        _GITHUB_REPOS_CACHE[cleaned.lower()] = (now, [r.model_copy(deep=True) for r in records])
+        return stats, records
+    except PlatformSyncError:
+        raise
+    except httpx.TimeoutException as exc:
+        raise PlatformSyncError("GitHub took too long to respond. Try syncing again shortly.", status_code=504) from exc
+    except httpx.HTTPError as exc:
+        raise PlatformSyncError("Could not reach GitHub right now.", status_code=502) from exc
     finally:
         if owns_client:
             await http.aclose()
@@ -644,8 +1033,8 @@ def compute_topic_mastery(
 
 
 def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> VaultRecord | None:
-    """Create or update the unified verified DSA summary Vault record from connected platforms."""
-    connected = [p for p in platforms.values() if p.connected]
+    """Create or update the unified verified DSA summary Vault record from connected coding platforms."""
+    connected = [p for p in platforms.values() if p.connected and p.platform != "github"]
     if not connected:
         return None
 
@@ -682,6 +1071,19 @@ def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> Vault
         bullet_parts.append(f"LeetCode{suffix}")
         tags.append("LeetCode")
 
+    ac = platforms.get("atcoder")
+    if ac and ac.connected:
+        ac_details: list[str] = []
+        color_label = ac.rank if ac.rank and ac.rank.lower() != "unrated" else None
+        if ac.rating:
+            metric_parts.append(f"AC {color_label or 'Rated'} ({ac.rating})")
+            ac_details.append(f"{ac.rating}{' ' + color_label if color_label else ''}")
+        elif ac.solved_count:
+            ac_details.append(f"{ac.solved_count} AC")
+        suffix = f" ({', '.join(ac_details)})" if ac_details else ""
+        bullet_parts.append(f"AtCoder{suffix}")
+        tags.append("AtCoder")
+
     cc = platforms.get("codechef")
     if cc and cc.connected:
         cc_details: list[str] = []
@@ -699,6 +1101,18 @@ def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> Vault
         suffix = f" ({', '.join(cc_details)})" if cc_details else ""
         bullet_parts.append(f"CodeChef{suffix}")
         tags.append("CodeChef")
+
+    hr = platforms.get("hackerrank")
+    if hr and hr.connected:
+        hr_label = hr.rank if hr.rank and hr.rank.lower() != "verified" else None
+        if hr_label:
+            metric_parts.append(f"HR {hr_label}")
+            bullet_parts.append(f"HackerRank ({hr_label})")
+        elif hr.solved_count:
+            bullet_parts.append(f"HackerRank ({hr.solved_count} solved)")
+        else:
+            bullet_parts.append(f"HackerRank (@{hr.handle})")
+        tags.append("HackerRank")
 
     gfg = platforms.get("gfg")
     if gfg and gfg.connected:

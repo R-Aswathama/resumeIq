@@ -50,9 +50,12 @@ from app.services.platform_sync import (
     build_synced_dsa_record,
     compute_topic_mastery,
     default_platform_profiles,
+    sync_atcoder,
     sync_codechef,
     sync_codeforces,
     sync_gfg,
+    sync_github,
+    sync_hackerrank,
     sync_leetcode,
 )
 from app.services.sanitize import scan_for_injection
@@ -247,13 +250,17 @@ async def sync_vault_platform(
     platform: PlatformKey,
     payload: PlatformSyncRequest,
 ) -> PlatformSyncResponse:
-    """Sync a coding platform handle and persist stats, Topic Mastery, and verified DSA summary."""
+    """Sync a coding or engineering platform handle and persist stats, Topic Mastery, and Vault records."""
     synced_live = True
     warning: str | None = None
+    extra_records: list[VaultRecord] = []
+
     if platform == "codeforces":
         profile = await sync_codeforces(payload.handle)
     elif platform == "leetcode":
         profile = await sync_leetcode(payload.handle)
+    elif platform == "atcoder":
+        profile = await sync_atcoder(payload.handle)
     elif platform == "codechef":
         profile, synced_live, warning = await sync_codechef(
             payload.handle,
@@ -261,6 +268,14 @@ async def sync_vault_platform(
             manual_solved_count=payload.manual_solved_count,
             manual_stars=payload.manual_stars,
         )
+    elif platform == "hackerrank":
+        profile, synced_live, warning = await sync_hackerrank(
+            payload.handle,
+            manual_solved_count=payload.manual_solved_count,
+            manual_stars=payload.manual_stars,
+        )
+    elif platform == "github":
+        profile, extra_records = await sync_github(payload.handle)
     else:
         profile, synced_live, warning = await sync_gfg(
             payload.handle,
@@ -274,14 +289,31 @@ async def sync_vault_platform(
     platforms[platform] = profile
 
     records = _parse_vault_records(vault)
+    existing_in_resume = {r.id: r.in_resume for r in records}
+    synced_records_out: list[VaultRecord] = []
+
     dsa_record = build_synced_dsa_record(platforms)
     if dsa_record is not None:
-        existing_idx = next((idx for idx, r in enumerate(records) if r.id == dsa_record.id), None)
-        if existing_idx is not None:
-            dsa_record = dsa_record.model_copy(update={"in_resume": records[existing_idx].in_resume})
-            records[existing_idx] = dsa_record
+        if dsa_record.id in existing_in_resume:
+            dsa_record = dsa_record.model_copy(update={"in_resume": existing_in_resume[dsa_record.id]})
+        records = [r for r in records if r.id != dsa_record.id]
+        records = [dsa_record, *records]
+        if platform != "github":
+            synced_records_out.append(dsa_record)
+
+    if platform == "github":
+        records = [r for r in records if not r.id.startswith("v-gh-")]
+        preserved_gh: list[VaultRecord] = []
+        for gh_rec in extra_records:
+            if gh_rec.id in existing_in_resume:
+                gh_rec = gh_rec.model_copy(update={"in_resume": existing_in_resume[gh_rec.id]})
+            preserved_gh.append(gh_rec)
+        # Insert GitHub records right after v-dsa-synced if present
+        if records and records[0].id == "v-dsa-synced":
+            records = [records[0], *preserved_gh, *records[1:]]
         else:
-            records = [dsa_record, *records]
+            records = [*preserved_gh, *records]
+        synced_records_out.extend(preserved_gh)
 
     topic_mastery = compute_topic_mastery(platforms, records)
     vault.platforms_json = {k: v.model_dump(mode="json") for k, v in platforms.items()}
@@ -296,18 +328,21 @@ async def sync_vault_platform(
         profile=profile,
         topic_mastery=topic_mastery,
         dsa_record=dsa_record,
+        synced_records=synced_records_out,
         synced_live=synced_live,
         warning=warning,
     )
 
 
 def disconnect_vault_platform(db: Session, user_id: str, platform: PlatformKey) -> CareerVaultResponse:
-    """Disconnect a synced coding platform and recalculate DSA summary and Topic Mastery."""
+    """Disconnect a synced platform and recalculate synced Vault records and Topic Mastery."""
     vault = _get_or_create_vault(db, user_id)
     platforms = _parse_vault_platforms(vault)
     platforms[platform] = default_platform_profiles()[platform]
 
     records = _parse_vault_records(vault)
+    if platform == "github":
+        records = [r for r in records if not r.id.startswith("v-gh-")]
     dsa_record = build_synced_dsa_record(platforms)
     records = [r for r in records if r.id != "v-dsa-synced"]
     if dsa_record is not None:

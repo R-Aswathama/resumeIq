@@ -7,6 +7,7 @@ import {
   Database,
   ExternalLink,
   FileText,
+  GitBranch,
   LoaderCircle,
   Lock,
   Plus,
@@ -33,6 +34,7 @@ import { extractVaultSnippets } from '../components/ResumeEditor/vaultOutline'
 import type {
   PlatformKey,
   PlatformProfileStats,
+  PlatformSyncRequest,
   VaultRecord,
   VaultRecordCategory,
 } from '../types'
@@ -56,6 +58,16 @@ const TOPIC_ORDER = [
   'System Design',
 ]
 
+const PLATFORM_ORDER: PlatformKey[] = [
+  'codeforces',
+  'leetcode',
+  'atcoder',
+  'codechef',
+  'hackerrank',
+  'gfg',
+  'github',
+]
+
 const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformProfileStats> = {
   codeforces: {
     platform: 'codeforces',
@@ -77,6 +89,16 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformProfileStats> = {
     badge: 'Free GraphQL Proxy',
     solved_count: 0,
   },
+  atcoder: {
+    platform: 'atcoder',
+    name: 'AtCoder',
+    handle: '',
+    connected: false,
+    status: 'Not connected',
+    method: 'Official JSON + Kenkoooo AC API',
+    badge: 'Free Public JSON',
+    solved_count: 0,
+  },
   codechef: {
     platform: 'codechef',
     name: 'CodeChef',
@@ -85,6 +107,16 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformProfileStats> = {
     status: 'Not connected',
     method: 'Profile Parser + Manual Fallback',
     badge: 'Free Parser',
+    solved_count: 0,
+  },
+  hackerrank: {
+    platform: 'hackerrank',
+    name: 'HackerRank',
+    handle: '',
+    connected: false,
+    status: 'Not connected',
+    method: 'Public Badges JSON + Manual Fallback',
+    badge: 'Free REST JSON',
     solved_count: 0,
   },
   gfg: {
@@ -97,7 +129,115 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformProfileStats> = {
     badge: 'Free Parser',
     solved_count: 0,
   },
+  github: {
+    platform: 'github',
+    name: 'GitHub',
+    handle: '',
+    connected: false,
+    status: 'Not connected',
+    method: 'Official GitHub REST API',
+    badge: 'Free Official API',
+    solved_count: 0,
+  },
 }
+
+interface PlatformUiMeta {
+  inputLabel: string
+  placeholder: string
+  badgeTone: 'emerald' | 'slate' | 'amber'
+  supportsManual: boolean
+  stats: (p: PlatformProfileStats) => Array<{ label: string; value: string }>
+}
+
+const PLATFORM_UI_META: Record<PlatformKey, PlatformUiMeta> = {
+  codeforces: {
+    inputLabel: 'Codeforces handle',
+    placeholder: 'Codeforces handle (e.g. tourist)',
+    badgeTone: 'emerald',
+    supportsManual: false,
+    stats: (p) => [
+      { label: 'Rating', value: p.connected ? String(p.rating ?? 'Unrated') : '—' },
+      { label: 'Rank', value: p.connected ? (p.rank || 'Rated') : '—' },
+      { label: 'Solved', value: p.connected ? String(p.solved_count) : '—' },
+    ],
+  },
+  leetcode: {
+    inputLabel: 'LeetCode username',
+    placeholder: 'LeetCode username',
+    badgeTone: 'slate',
+    supportsManual: false,
+    stats: (p) => [
+      { label: 'Total Solved', value: p.connected ? String(p.solved_count) : '—' },
+      { label: 'Med / Hard', value: p.connected ? `${p.medium ?? 0} / ${p.hard ?? 0}` : '—' },
+      { label: 'Contest', value: p.connected ? String(p.contest_rating ?? 'Unrated') : '—' },
+    ],
+  },
+  atcoder: {
+    inputLabel: 'AtCoder username',
+    placeholder: 'AtCoder username',
+    badgeTone: 'emerald',
+    supportsManual: false,
+    stats: (p) => [
+      { label: 'Rating', value: p.connected ? String(p.rating ?? 'Unrated') : '—' },
+      { label: 'Color Tier', value: p.connected ? (p.rank || 'Unrated') : '—' },
+      { label: 'AC Count', value: p.connected ? String(p.solved_count) : '—' },
+    ],
+  },
+  codechef: {
+    inputLabel: 'CodeChef handle',
+    placeholder: 'CodeChef username',
+    badgeTone: 'amber',
+    supportsManual: true,
+    stats: (p) => [
+      { label: 'Rating', value: p.connected ? String(p.rating ?? 'Unrated') : '—' },
+      { label: 'Stars', value: p.connected ? (p.rank || 'Rated') : '—' },
+      { label: 'Solved', value: p.connected ? String(p.solved_count) : '—' },
+    ],
+  },
+  hackerrank: {
+    inputLabel: 'HackerRank username',
+    placeholder: 'HackerRank username',
+    badgeTone: 'emerald',
+    supportsManual: true,
+    stats: (p) => [
+      { label: 'Top Badge', value: p.connected ? (p.rank || 'Verified') : '—' },
+      { label: 'Summary', value: p.connected ? (p.badges_summary || 'Active') : '—' },
+      { label: 'Solved', value: p.connected ? String(p.solved_count) : '—' },
+    ],
+  },
+  gfg: {
+    inputLabel: 'GeeksforGeeks username',
+    placeholder: 'GFG username',
+    badgeTone: 'amber',
+    supportsManual: true,
+    stats: (p) => [
+      { label: 'Coding Score', value: p.connected ? String(p.coding_score ?? '—') : '—' },
+      { label: 'Inst. Rank', value: p.connected && p.institute_rank ? `#${p.institute_rank}` : '—' },
+      { label: 'Solved', value: p.connected ? String(p.solved_count) : '—' },
+    ],
+  },
+  github: {
+    inputLabel: 'GitHub username',
+    placeholder: 'GitHub username (imports top repos)',
+    badgeTone: 'emerald',
+    supportsManual: false,
+    stats: (p) => [
+      { label: 'Public Repos', value: p.connected ? String(p.public_repos ?? 0) : '—' },
+      { label: 'Total Stars', value: p.connected ? `${p.total_stars ?? 0}★` : '—' },
+      { label: 'Top Language', value: p.connected ? (p.top_language || 'Multi') : '—' },
+    ],
+  },
+}
+
+interface ManualDraft {
+  rating: string
+  stars: string
+  solved: string
+  score: string
+  rank: string
+}
+
+const EMPTY_MANUAL: ManualDraft = { rating: '', stars: '', solved: '', score: '', rank: '' }
 
 function formatSyncTimestamp(iso: string | null | undefined): string {
   if (!iso) return 'Never synced'
@@ -142,19 +282,24 @@ export default function CareerVaultPage() {
   const [handleInputs, setHandleInputs] = useState<Record<PlatformKey, string>>({
     codeforces: '',
     leetcode: '',
+    atcoder: '',
     codechef: '',
+    hackerrank: '',
     gfg: '',
+    github: '',
   })
   const [syncingPlatform, setSyncingPlatform] = useState<PlatformKey | null>(null)
   const [platformErrors, setPlatformErrors] = useState<Partial<Record<PlatformKey, string>>>({})
-  const [ccManualOpen, setCcManualOpen] = useState(false)
-  const [ccManualRating, setCcManualRating] = useState('')
-  const [ccManualStars, setCcManualStars] = useState('')
-  const [ccManualSolved, setCcManualSolved] = useState('')
-  const [gfgManualOpen, setGfgManualOpen] = useState(false)
-  const [gfgManualSolved, setGfgManualSolved] = useState('')
-  const [gfgManualScore, setGfgManualScore] = useState('')
-  const [gfgManualRank, setGfgManualRank] = useState('')
+  const [manualOpenMap, setManualOpenMap] = useState<Partial<Record<PlatformKey, boolean>>>({})
+  const [manualDrafts, setManualDrafts] = useState<Record<PlatformKey, ManualDraft>>({
+    codeforces: { ...EMPTY_MANUAL },
+    leetcode: { ...EMPTY_MANUAL },
+    atcoder: { ...EMPTY_MANUAL },
+    codechef: { ...EMPTY_MANUAL },
+    hackerrank: { ...EMPTY_MANUAL },
+    gfg: { ...EMPTY_MANUAL },
+    github: { ...EMPTY_MANUAL },
+  })
 
   const [categoryFilter, setCategoryFilter] = useState<'all' | VaultRecordCategory>('all')
   const [searchQuery, setSearchQuery] = useState('')
@@ -166,7 +311,6 @@ export default function CareerVaultPage() {
   const [toast, setToast] = useState<ToastState | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
-  // Add Record form state
   const [newCategory, setNewCategory] = useState<VaultRecordCategory>('Hackathons')
   const [newTitle, setNewTitle] = useState('')
   const [newSource, setNewSource] = useState('')
@@ -189,22 +333,27 @@ export default function CareerVaultPage() {
       const data = await getCareerVault()
       const nextRaw = data.raw_content || ''
       const nextRecords = data.records || []
-      const nextPlatforms: Record<PlatformKey, PlatformProfileStats> = {
-        codeforces: data.platforms?.codeforces ?? DEFAULT_PLATFORMS.codeforces,
-        leetcode: data.platforms?.leetcode ?? DEFAULT_PLATFORMS.leetcode,
-        codechef: data.platforms?.codechef ?? DEFAULT_PLATFORMS.codechef,
-        gfg: data.platforms?.gfg ?? DEFAULT_PLATFORMS.gfg,
+      const nextPlatforms = { ...DEFAULT_PLATFORMS }
+      const nextHandles: Record<PlatformKey, string> = {
+        codeforces: '',
+        leetcode: '',
+        atcoder: '',
+        codechef: '',
+        hackerrank: '',
+        gfg: '',
+        github: '',
+      }
+      for (const key of PLATFORM_ORDER) {
+        if (data.platforms?.[key]) {
+          nextPlatforms[key] = data.platforms[key]
+        }
+        nextHandles[key] = nextPlatforms[key].handle || ''
       }
       setRawContent(nextRaw)
       setRecords(nextRecords)
       setPlatforms(nextPlatforms)
       setTopicMastery(data.topic_mastery || {})
-      setHandleInputs({
-        codeforces: nextPlatforms.codeforces.handle || '',
-        leetcode: nextPlatforms.leetcode.handle || '',
-        codechef: nextPlatforms.codechef.handle || '',
-        gfg: nextPlatforms.gfg.handle || '',
-      })
+      setHandleInputs(nextHandles)
       const hasAny = nextRaw.trim().length > 0 || nextRecords.length > 0
       emitVaultUpdated(hasAny, nextRaw)
     } catch (caught) {
@@ -267,7 +416,8 @@ export default function CareerVaultPage() {
   const totalSolvedAcrossPlatforms = useMemo(
     () =>
       Object.values(platforms).reduce(
-        (sum, p) => sum + (p.connected ? Math.max(0, p.solved_count || 0) : 0),
+        (sum, p) =>
+          sum + (p.connected && p.platform !== 'github' ? Math.max(0, p.solved_count || 0) : 0),
         0,
       ),
     [platforms],
@@ -281,42 +431,50 @@ export default function CareerVaultPage() {
     }
     setSyncingPlatform(key)
     setPlatformErrors((prev) => ({ ...prev, [key]: undefined }))
-    try {
-      const payload =
-        key === 'codechef' && ccManualOpen
-          ? {
-              handle,
-              ...(ccManualRating.trim() ? { manual_rating: Number(ccManualRating) } : {}),
-              ...(ccManualStars.trim() ? { manual_stars: ccManualStars.trim() } : {}),
-              ...(ccManualSolved.trim() ? { manual_solved_count: Number(ccManualSolved) } : {}),
-            }
-          : key === 'gfg' && gfgManualOpen
-            ? {
-                handle,
-                ...(gfgManualSolved.trim() ? { manual_solved_count: Number(gfgManualSolved) } : {}),
-                ...(gfgManualScore.trim() ? { manual_coding_score: Number(gfgManualScore) } : {}),
-                ...(gfgManualRank.trim() ? { manual_institute_rank: Number(gfgManualRank) } : {}),
-              }
-            : { handle }
 
+    const isManualOpen = Boolean(manualOpenMap[key])
+    const draft = manualDrafts[key]
+    const payload: PlatformSyncRequest = { handle }
+
+    if (isManualOpen) {
+      if (key === 'codechef') {
+        if (draft.rating.trim()) payload.manual_rating = Number(draft.rating)
+        if (draft.stars.trim()) payload.manual_stars = draft.stars.trim()
+        if (draft.solved.trim()) payload.manual_solved_count = Number(draft.solved)
+      } else if (key === 'hackerrank') {
+        if (draft.stars.trim()) payload.manual_stars = draft.stars.trim()
+        if (draft.solved.trim()) payload.manual_solved_count = Number(draft.solved)
+      } else if (key === 'gfg') {
+        if (draft.solved.trim()) payload.manual_solved_count = Number(draft.solved)
+        if (draft.score.trim()) payload.manual_coding_score = Number(draft.score)
+        if (draft.rank.trim()) payload.manual_institute_rank = Number(draft.rank)
+      }
+    }
+
+    try {
       const res = await syncVaultPlatform(key, payload)
       setPlatforms((prev) => ({ ...prev, [key]: res.profile }))
       setTopicMastery(res.topic_mastery)
-      if (res.dsa_record) {
+
+      const incomingRecords = [
+        ...(res.dsa_record ? [res.dsa_record] : []),
+        ...(res.synced_records || []),
+      ]
+      if (incomingRecords.length > 0 || key === 'github') {
         setRecords((prev) => {
-          const exists = prev.some((r) => r.id === res.dsa_record!.id)
-          const next = exists
-            ? prev.map((r) => (r.id === res.dsa_record!.id ? res.dsa_record! : r))
-            : [res.dsa_record!, ...prev]
+          const incomingById = new Map(incomingRecords.map((r) => [r.id, r]))
+          const base = key === 'github' ? prev.filter((r) => !r.id.startsWith('v-gh-')) : prev
+          const updatedExisting = base.map((r) => incomingById.get(r.id) ?? r)
+          const existingIds = new Set(updatedExisting.map((r) => r.id))
+          const brandNew = incomingRecords.filter((r) => !existingIds.has(r.id))
+          const next = [...brandNew, ...updatedExisting]
           emitVaultUpdated(rawContent.trim().length > 0 || next.length > 0)
           return next
         })
       }
-      if (key === 'codechef' && ccManualOpen) {
-        setCcManualOpen(false)
-      }
-      if (key === 'gfg' && gfgManualOpen) {
-        setGfgManualOpen(false)
+
+      if (isManualOpen) {
+        setManualOpenMap((prev) => ({ ...prev, [key]: false }))
       }
       showToast(
         res.warning || `${res.profile.name} synced for ${res.profile.handle}`,
@@ -325,11 +483,8 @@ export default function CareerVaultPage() {
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : `Could not sync ${platforms[key].name}.`
       setPlatformErrors((prev) => ({ ...prev, [key]: message }))
-      if (key === 'codechef') {
-        setCcManualOpen(true)
-      }
-      if (key === 'gfg') {
-        setGfgManualOpen(true)
+      if (PLATFORM_UI_META[key].supportsManual) {
+        setManualOpenMap((prev) => ({ ...prev, [key]: true }))
       }
       showToast(message, 'warning')
     } finally {
@@ -342,12 +497,11 @@ export default function CareerVaultPage() {
     setPlatformErrors((prev) => ({ ...prev, [key]: undefined }))
     try {
       const updated = await disconnectVaultPlatform(key)
-      setPlatforms({
-        codeforces: updated.platforms?.codeforces ?? DEFAULT_PLATFORMS.codeforces,
-        leetcode: updated.platforms?.leetcode ?? DEFAULT_PLATFORMS.leetcode,
-        codechef: updated.platforms?.codechef ?? DEFAULT_PLATFORMS.codechef,
-        gfg: updated.platforms?.gfg ?? DEFAULT_PLATFORMS.gfg,
-      })
+      const nextPlatforms = { ...DEFAULT_PLATFORMS }
+      for (const k of PLATFORM_ORDER) {
+        if (updated.platforms?.[k]) nextPlatforms[k] = updated.platforms[k]
+      }
+      setPlatforms(nextPlatforms)
       setRecords(updated.records || [])
       setTopicMastery(updated.topic_mastery || {})
       setHandleInputs((prev) => ({ ...prev, [key]: '' }))
@@ -358,6 +512,13 @@ export default function CareerVaultPage() {
     } finally {
       setSyncingPlatform(null)
     }
+  }
+
+  function updateManualField(key: PlatformKey, field: keyof ManualDraft, value: string) {
+    setManualDrafts((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], [field]: value },
+    }))
   }
 
   async function handleCreateRecord(event: FormEvent) {
@@ -390,7 +551,6 @@ export default function CareerVaultPage() {
       setNewTags('')
       setAddModalOpen(false)
       showToast('New record saved to Career Vault', 'success')
-      // Refresh topic mastery counts in background
       void getCareerVault().then((v) => setTopicMastery(v.topic_mastery || {})).catch(() => {})
     } catch (caught) {
       showToast(caught instanceof Error ? caught.message : 'Could not save record.', 'warning')
@@ -485,7 +645,7 @@ export default function CareerVaultPage() {
               One Career Vault that turns coding practice and projects into verified resume proof.
             </h1>
             <p className="text-base text-slate-600 dark:text-zinc-400 leading-relaxed">
-              Sync public Codeforces, LeetCode, and GeeksforGeeks handles alongside hackathons, system design labs, and work metrics. Every Resume Analysis and Builder rewrite draws from your real numbers.
+              Sync public Codeforces, LeetCode, AtCoder, CodeChef, HackerRank, GeeksforGeeks, and GitHub profiles alongside hackathons and system design labs. Every Resume Analysis and Builder rewrite draws from your real numbers.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
@@ -520,14 +680,14 @@ export default function CareerVaultPage() {
                   </span>
                 </div>
                 <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
-                  835+ synced problems
+                  7 platforms supported
                 </span>
               </div>
 
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/60">
                 <div className="text-xs font-medium text-slate-500 dark:text-zinc-400 mb-1">Before (generic line)</div>
                 <p className="text-sm text-slate-600 line-through decoration-slate-400 dark:text-zinc-400">
-                  "Practiced DSA on LeetCode and Codeforces and built a hackathon project."
+                  "Practiced DSA on LeetCode and Codeforces and built open-source projects on GitHub."
                 </p>
               </div>
 
@@ -539,18 +699,17 @@ export default function CareerVaultPage() {
                   <span className="text-xs font-semibold text-brand-700 dark:text-brand-300">Verified metrics</span>
                 </div>
                 <p className="text-sm font-medium leading-relaxed text-slate-900 dark:text-zinc-100">
-                  "Solved 835+ algorithmic problems across Codeforces (1542 Specialist), LeetCode (1784 rating), and GeeksforGeeks (Institute Rank #14); built a FastAPI graph anomaly detector placing Top 5/240 teams."
+                  "Solved 835+ algorithmic problems across Codeforces (1542 Specialist), LeetCode (1784 rating), AtCoder, and CodeChef (5★); maintained 14 public Go and Python repositories on GitHub."
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  <span className="rounded border border-brand-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-                    Codeforces REST API
-                  </span>
-                  <span className="rounded border border-brand-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-                    LeetCode GraphQL
-                  </span>
-                  <span className="rounded border border-brand-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-                    Hackathon Vault
-                  </span>
+                  {['Codeforces', 'LeetCode', 'AtCoder', 'CodeChef', 'HackerRank', 'GitHub'].map((label) => (
+                    <span
+                      key={label}
+                      className="rounded border border-brand-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                    >
+                      {label}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
@@ -560,10 +719,7 @@ export default function CareerVaultPage() {
     )
   }
 
-  const cf = platforms.codeforces
-  const lc = platforms.leetcode
-  const cc = platforms.codechef
-  const gfg = platforms.gfg
+  const ghProfile = platforms.github
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-8">
@@ -578,9 +734,15 @@ export default function CareerVaultPage() {
                 {totalSolvedAcrossPlatforms}+ synced problems
               </span>
             )}
+            {ghProfile.connected && (ghProfile.public_repos ?? 0) > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                <GitBranch className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                {ghProfile.public_repos} GitHub repos
+              </span>
+            )}
           </div>
           <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
-            Sync your coding profiles and organize hackathons, system design labs, projects, and impact records in one place.
+            Sync your coding and GitHub profiles, and organize hackathons, system design labs, projects, and impact records in one place.
           </p>
         </div>
 
@@ -610,514 +772,232 @@ export default function CareerVaultPage() {
         </div>
       )}
 
-      {/* Platform Sync Cards (Equal-height 2x2 Grid) */}
-      <section aria-label="Coding platform sync" className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Codeforces */}
-        <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 gap-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="space-y-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
+      {/* Equal-Height Platform Sync Grid (All 7 Platforms) */}
+      <section aria-label="Coding platform sync" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {PLATFORM_ORDER.map((key) => {
+          const profile = platforms[key]
+          const meta = PLATFORM_UI_META[key]
+          const stats = meta.stats(profile)
+          const isManualOpen = Boolean(manualOpenMap[key])
+          const draft = manualDrafts[key]
+          const errorMsg = platformErrors[key]
+          const badgeClass =
+            meta.badgeTone === 'emerald'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300'
+              : meta.badgeTone === 'amber'
+                ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300'
+                : 'border-slate-200 bg-slate-100 text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+
+          return (
+            <article
+              key={key}
+              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 gap-4 dark:border-zinc-800 dark:bg-zinc-900"
+            >
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-base font-semibold text-slate-900 dark:text-white">{profile.name}</h2>
+                      {profile.connected && profile.profile_url && (
+                        <a
+                          href={profile.profile_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open ${profile.name} profile`}
+                          className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{profile.method}</p>
+                  </div>
+                  <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${badgeClass}`}>
+                    {profile.badge}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+                  {stats.map((stat) => (
+                    <div key={stat.label} className="min-w-0">
+                      <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">{stat.label}</div>
+                      <div className="text-sm font-semibold tabular-nums truncate text-slate-900 dark:text-white" title={stat.value}>
+                        {stat.value}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">Codeforces</h2>
-                  {cf.connected && cf.profile_url && (
-                    <a
-                      href={cf.profile_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Open Codeforces profile"
-                      className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{cf.method}</p>
-              </div>
-              <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
-                {cf.badge || 'Free Official API'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Rating</div>
-                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                  {cf.connected ? (cf.rating ?? 'Unrated') : '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Rank</div>
-                <div className="text-sm font-semibold truncate text-slate-900 dark:text-white">
-                  {cf.connected ? (cf.rank || 'Rated') : '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Solved</div>
-                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                  {cf.connected ? cf.solved_count : '—'}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <label htmlFor="handle-codeforces" className="sr-only">Codeforces handle</label>
-              <input
-                id="handle-codeforces"
-                value={handleInputs.codeforces}
-                onChange={(e) => setHandleInputs((prev) => ({ ...prev, codeforces: e.target.value }))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    void handleSyncPlatform('codeforces')
-                  }
-                }}
-                placeholder="Codeforces handle (e.g. tourist)"
-                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
-              />
-              <button
-                type="button"
-                disabled={syncingPlatform === 'codeforces'}
-                onClick={() => void handleSyncPlatform('codeforces')}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === 'codeforces' ? 'animate-spin' : ''}`} aria-hidden="true" />
-                <span>Sync</span>
-              </button>
-              {cf.connected && (
-                <button
-                  type="button"
-                  aria-label="Disconnect Codeforces"
-                  disabled={syncingPlatform === 'codeforces'}
-                  onClick={() => void handleDisconnectPlatform('codeforces')}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
-                  title="Disconnect Codeforces"
-                >
-                  <Unlink className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-
-            {platformErrors.codeforces && (
-              <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{platformErrors.codeforces}</p>
-            )}
-
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-              <span className="truncate">{cf.status}</span>
-              <span className="shrink-0">{formatSyncTimestamp(cf.last_synced_at)}</span>
-            </div>
-          </div>
-        </article>
-
-        {/* LeetCode */}
-        <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 gap-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="space-y-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">LeetCode</h2>
-                  {lc.connected && lc.profile_url && (
-                    <a
-                      href={lc.profile_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Open LeetCode profile"
-                      className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{lc.method}</p>
-              </div>
-              <span className="shrink-0 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                {lc.badge || 'Free GraphQL Proxy'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Total Solved</div>
-                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                  {lc.connected ? lc.solved_count : '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Med / Hard</div>
-                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                  {lc.connected ? `${lc.medium ?? 0} / ${lc.hard ?? 0}` : '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Contest</div>
-                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                  {lc.connected ? (lc.contest_rating ?? 'Unrated') : '—'}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <label htmlFor="handle-leetcode" className="sr-only">LeetCode username</label>
-              <input
-                id="handle-leetcode"
-                value={handleInputs.leetcode}
-                onChange={(e) => setHandleInputs((prev) => ({ ...prev, leetcode: e.target.value }))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    void handleSyncPlatform('leetcode')
-                  }
-                }}
-                placeholder="LeetCode username"
-                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
-              />
-              <button
-                type="button"
-                disabled={syncingPlatform === 'leetcode'}
-                onClick={() => void handleSyncPlatform('leetcode')}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === 'leetcode' ? 'animate-spin' : ''}`} aria-hidden="true" />
-                <span>Sync</span>
-              </button>
-              {lc.connected && (
-                <button
-                  type="button"
-                  aria-label="Disconnect LeetCode"
-                  disabled={syncingPlatform === 'leetcode'}
-                  onClick={() => void handleDisconnectPlatform('leetcode')}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
-                  title="Disconnect LeetCode"
-                >
-                  <Unlink className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-
-            {platformErrors.leetcode && (
-              <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{platformErrors.leetcode}</p>
-            )}
-
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-              <span className="truncate">{lc.status}</span>
-              <span className="shrink-0">{formatSyncTimestamp(lc.last_synced_at)}</span>
-            </div>
-          </div>
-        </article>
-
-        {/* CodeChef */}
-        <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 gap-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="space-y-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">CodeChef</h2>
-                  {cc.connected && cc.profile_url && (
-                    <a
-                      href={cc.profile_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Open CodeChef profile"
-                      className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{cc.method}</p>
-              </div>
-              <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300">
-                {cc.badge || 'Free Parser'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Rating</div>
-                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                  {cc.connected ? (cc.rating ?? 'Unrated') : '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Stars</div>
-                <div className="text-sm font-semibold truncate text-slate-900 dark:text-white">
-                  {cc.connected ? (cc.rank || 'Rated') : '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Solved</div>
-                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                  {cc.connected ? cc.solved_count : '—'}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <label htmlFor="handle-codechef" className="sr-only">CodeChef handle</label>
-              <input
-                id="handle-codechef"
-                value={handleInputs.codechef}
-                onChange={(e) => setHandleInputs((prev) => ({ ...prev, codechef: e.target.value }))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    void handleSyncPlatform('codechef')
-                  }
-                }}
-                placeholder="CodeChef username"
-                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
-              />
-              <button
-                type="button"
-                disabled={syncingPlatform === 'codechef'}
-                onClick={() => void handleSyncPlatform('codechef')}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === 'codechef' ? 'animate-spin' : ''}`} aria-hidden="true" />
-                <span>Sync</span>
-              </button>
-              {cc.connected && (
-                <button
-                  type="button"
-                  aria-label="Disconnect CodeChef"
-                  disabled={syncingPlatform === 'codechef'}
-                  onClick={() => void handleDisconnectPlatform('codechef')}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
-                  title="Disconnect CodeChef"
-                >
-                  <Unlink className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-
-            {ccManualOpen && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 dark:border-amber-800/60 dark:bg-amber-950/25">
-                <div className="flex items-center justify-between text-xs font-medium text-amber-900 dark:text-amber-200">
-                  <span>Manual CodeChef Snapshot</span>
+                  <label htmlFor={`handle-${key}`} className="sr-only">
+                    {meta.inputLabel}
+                  </label>
+                  <input
+                    id={`handle-${key}`}
+                    value={handleInputs[key]}
+                    onChange={(e) => setHandleInputs((prev) => ({ ...prev, [key]: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        void handleSyncPlatform(key)
+                      }
+                    }}
+                    placeholder={meta.placeholder}
+                    className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
+                  />
                   <button
                     type="button"
-                    onClick={() => setCcManualOpen(false)}
-                    className="text-amber-700 hover:underline dark:text-amber-300"
+                    disabled={syncingPlatform === key}
+                    onClick={() => void handleSyncPlatform(key)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
                   >
-                    Hide
+                    <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === key ? 'animate-spin' : ''}`} aria-hidden="true" />
+                    <span>Sync</span>
                   </button>
+                  {profile.connected && (
+                    <button
+                      type="button"
+                      aria-label={`Disconnect ${profile.name}`}
+                      disabled={syncingPlatform === key}
+                      onClick={() => void handleDisconnectPlatform(key)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
+                      title={`Disconnect ${profile.name}`}
+                    >
+                      <Unlink className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    value={ccManualRating}
-                    onChange={(e) => setCcManualRating(e.target.value)}
-                    placeholder="Rating"
-                    aria-label="Manual CodeChef rating"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                  <input
-                    type="text"
-                    maxLength={8}
-                    value={ccManualStars}
-                    onChange={(e) => setCcManualStars(e.target.value)}
-                    placeholder="e.g. 4★"
-                    aria-label="Manual CodeChef stars"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    value={ccManualSolved}
-                    onChange={(e) => setCcManualSolved(e.target.value)}
-                    placeholder="Solved"
-                    aria-label="Manual CodeChef problems solved"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                </div>
-              </div>
-            )}
 
-            {platformErrors.codechef && (
-              <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{platformErrors.codechef}</p>
-            )}
-
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-              <span className="truncate">{cc.status}</span>
-              <div className="flex items-center gap-2 shrink-0">
-                {!ccManualOpen && (
-                  <button
-                    type="button"
-                    onClick={() => setCcManualOpen(true)}
-                    className="font-medium text-brand-700 hover:underline dark:text-brand-400"
-                  >
-                    Manual entry
-                  </button>
+                {meta.supportsManual && isManualOpen && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 dark:border-amber-800/60 dark:bg-amber-950/25">
+                    <div className="flex items-center justify-between text-xs font-medium text-amber-900 dark:text-amber-200">
+                      <span>Manual {profile.name} Snapshot</span>
+                      <button
+                        type="button"
+                        onClick={() => setManualOpenMap((prev) => ({ ...prev, [key]: false }))}
+                        className="text-amber-700 hover:underline dark:text-amber-300"
+                      >
+                        Hide
+                      </button>
+                    </div>
+                    {key === 'codechef' && (
+                      <div className="grid grid-cols-3 gap-2">
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft.rating}
+                          onChange={(e) => updateManualField('codechef', 'rating', e.target.value)}
+                          placeholder="Rating"
+                          aria-label="Manual CodeChef rating"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                        />
+                        <input
+                          type="text"
+                          maxLength={8}
+                          value={draft.stars}
+                          onChange={(e) => updateManualField('codechef', 'stars', e.target.value)}
+                          placeholder="e.g. 5★"
+                          aria-label="Manual CodeChef stars"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft.solved}
+                          onChange={(e) => updateManualField('codechef', 'solved', e.target.value)}
+                          placeholder="Solved"
+                          aria-label="Manual CodeChef problems solved"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                        />
+                      </div>
+                    )}
+                    {key === 'hackerrank' && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          maxLength={24}
+                          value={draft.stars}
+                          onChange={(e) => updateManualField('hackerrank', 'stars', e.target.value)}
+                          placeholder="e.g. 5★ Problem Solving"
+                          aria-label="Manual HackerRank badge"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft.solved}
+                          onChange={(e) => updateManualField('hackerrank', 'solved', e.target.value)}
+                          placeholder="Solved"
+                          aria-label="Manual HackerRank problems solved"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                        />
+                      </div>
+                    )}
+                    {key === 'gfg' && (
+                      <div className="grid grid-cols-3 gap-2">
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft.solved}
+                          onChange={(e) => updateManualField('gfg', 'solved', e.target.value)}
+                          placeholder="Solved"
+                          aria-label="Manual GFG problems solved"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft.score}
+                          onChange={(e) => updateManualField('gfg', 'score', e.target.value)}
+                          placeholder="Score"
+                          aria-label="Manual GFG coding score"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          value={draft.rank}
+                          onChange={(e) => updateManualField('gfg', 'rank', e.target.value)}
+                          placeholder="Rank #"
+                          aria-label="Manual GFG institute rank"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                        />
+                      </div>
+                    )}
+                  </div>
                 )}
-                <span>{formatSyncTimestamp(cc.last_synced_at)}</span>
-              </div>
-            </div>
-          </div>
-        </article>
 
-        {/* GeeksforGeeks */}
-        <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 gap-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="space-y-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">GeeksforGeeks</h2>
-                  {gfg.connected && gfg.profile_url && (
-                    <a
-                      href={gfg.profile_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Open GeeksforGeeks profile"
-                      className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{gfg.method}</p>
-              </div>
-              <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300">
-                {gfg.badge || 'Free Parser'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Coding Score</div>
-                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                  {gfg.connected ? (gfg.coding_score ?? '—') : '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Inst. Rank</div>
-                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                  {gfg.connected && gfg.institute_rank ? `#${gfg.institute_rank}` : '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">Solved</div>
-                <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                  {gfg.connected ? gfg.solved_count : '—'}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <label htmlFor="handle-gfg" className="sr-only">GeeksforGeeks username</label>
-              <input
-                id="handle-gfg"
-                value={handleInputs.gfg}
-                onChange={(e) => setHandleInputs((prev) => ({ ...prev, gfg: e.target.value }))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    void handleSyncPlatform('gfg')
-                  }
-                }}
-                placeholder="GFG username"
-                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
-              />
-              <button
-                type="button"
-                disabled={syncingPlatform === 'gfg'}
-                onClick={() => void handleSyncPlatform('gfg')}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === 'gfg' ? 'animate-spin' : ''}`} aria-hidden="true" />
-                <span>Sync</span>
-              </button>
-              {gfg.connected && (
-                <button
-                  type="button"
-                  aria-label="Disconnect GeeksforGeeks"
-                  disabled={syncingPlatform === 'gfg'}
-                  onClick={() => void handleDisconnectPlatform('gfg')}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
-                  title="Disconnect GeeksforGeeks"
-                >
-                  <Unlink className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-
-            {gfgManualOpen && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 dark:border-amber-800/60 dark:bg-amber-950/25">
-                <div className="flex items-center justify-between text-xs font-medium text-amber-900 dark:text-amber-200">
-                  <span>Manual GFG Snapshot</span>
-                  <button
-                    type="button"
-                    onClick={() => setGfgManualOpen(false)}
-                    className="text-amber-700 hover:underline dark:text-amber-300"
-                  >
-                    Hide
-                  </button>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    value={gfgManualSolved}
-                    onChange={(e) => setGfgManualSolved(e.target.value)}
-                    placeholder="Solved"
-                    aria-label="Manual GFG problems solved"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    value={gfgManualScore}
-                    onChange={(e) => setGfgManualScore(e.target.value)}
-                    placeholder="Score"
-                    aria-label="Manual GFG coding score"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    value={gfgManualRank}
-                    onChange={(e) => setGfgManualRank(e.target.value)}
-                    placeholder="Rank #"
-                    aria-label="Manual GFG institute rank"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                </div>
-              </div>
-            )}
-
-            {platformErrors.gfg && (
-              <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{platformErrors.gfg}</p>
-            )}
-
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-              <span className="truncate">{gfg.status}</span>
-              <div className="flex items-center gap-2 shrink-0">
-                {!gfgManualOpen && (
-                  <button
-                    type="button"
-                    onClick={() => setGfgManualOpen(true)}
-                    className="font-medium text-brand-700 hover:underline dark:text-brand-400"
-                  >
-                    Manual entry
-                  </button>
+                {errorMsg && (
+                  <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">
+                    {errorMsg}
+                  </p>
                 )}
-                <span>{formatSyncTimestamp(gfg.last_synced_at)}</span>
+
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+                  <span className="truncate">{profile.status}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {meta.supportsManual && !isManualOpen && (
+                      <button
+                        type="button"
+                        onClick={() => setManualOpenMap((prev) => ({ ...prev, [key]: true }))}
+                        className="font-medium text-brand-700 hover:underline dark:text-brand-400"
+                      >
+                        Manual entry
+                      </button>
+                    )}
+                    <span>{formatSyncTimestamp(profile.last_synced_at)}</span>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        </article>
+            </article>
+          )
+        })}
       </section>
 
       {/* Topic Mastery Chart + Unified Career Vault Records */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Topic Mastery Card */}
         <section
           aria-labelledby="topic-mastery-heading"
           className="lg:col-span-4 rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-zinc-900"
@@ -1127,7 +1007,7 @@ export default function CareerVaultPage() {
               Topic mastery across platforms
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-              Aggregated from Codeforces, LeetCode, GFG, and System Design records.
+              Aggregated from synced coding handles and tagged Career Vault records.
             </p>
           </div>
 
@@ -1158,7 +1038,6 @@ export default function CareerVaultPage() {
           )}
         </section>
 
-        {/* Records Workspace */}
         <section aria-label="Career Vault records" className="lg:col-span-8 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter records by category">
@@ -1210,7 +1089,7 @@ export default function CareerVaultPage() {
               </p>
               <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto">
                 {records.length === 0
-                  ? 'Add a hackathon, system design lab, project, or internship highlight, or sync your Codeforces and LeetCode handles above.'
+                  ? 'Add a hackathon, system design lab, project, or internship highlight, or sync your coding and GitHub handles above.'
                   : 'Clear your search query or switch back to All records.'}
               </p>
               {records.length === 0 && (
@@ -1313,7 +1192,6 @@ export default function CareerVaultPage() {
             </div>
           )}
 
-          {/* Legacy Markdown Brag Sheet Snippets Bridge */}
           {rawSnippets.length > 0 && (
             <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1497,7 +1375,6 @@ export default function CareerVaultPage() {
         </div>
       )}
 
-      {/* Existing Full Markdown Notes + AI Polish + Metric Scan Modal */}
       {rawModalOpen && (
         <CareerVaultModal
           open={rawModalOpen}
@@ -1509,7 +1386,6 @@ export default function CareerVaultPage() {
         />
       )}
 
-      {/* Toast Notification */}
       {toast && (
         <div
           role="status"

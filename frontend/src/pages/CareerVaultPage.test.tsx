@@ -283,10 +283,62 @@ describe('CareerVaultPage', () => {
 
     fireEvent.change(screen.getByLabelText('CodeChef handle'), { target: { value: 'arjun_cc' } })
     const syncButtons = screen.getAllByRole('button', { name: 'Sync' })
-    fireEvent.click(syncButtons[2])
+    fireEvent.click(syncButtons[3])
 
     expect(await screen.findByText('2045')).toBeInTheDocument()
     expect(screen.getByText('5★')).toBeInTheDocument()
     expect(mocks.syncVaultPlatform).toHaveBeenCalledWith('codechef', { handle: 'arjun_cc' })
+  })
+
+  it('syncs GitHub, AtCoder, and HackerRank and surfaces imported GitHub project cards', async () => {
+    auth.user = { id: 'user-1' }
+    mocks.syncVaultPlatform.mockResolvedValueOnce({
+      profile: {
+        platform: 'github',
+        name: 'GitHub',
+        handle: 'arjun-gh',
+        connected: true,
+        status: 'Synced via Official REST API',
+        method: 'Official GitHub REST API',
+        badge: 'Free Official API',
+        solved_count: 0,
+        public_repos: 14,
+        total_stars: 48,
+        top_language: 'Go',
+      },
+      topic_mastery: sampleVaultResponse.topic_mastery,
+      dsa_record: null,
+      synced_records: [
+        {
+          id: 'v-gh-repo-distributed-limiter',
+          category: 'Projects',
+          title: 'distributed-limiter',
+          source: 'GitHub Repository',
+          metric: '48★ · Go',
+          bullet: 'High-throughput Redis sliding-window rate limiter (Go), earning 48 stars on GitHub.',
+          tags: ['Go', 'GitHub'],
+          verified: true,
+          in_resume: false,
+        },
+      ],
+      synced_live: true,
+    })
+
+    renderVaultPage()
+    await screen.findByText('Smart India Hackathon - Fraud Graph')
+
+    // All 7 platforms render
+    expect(screen.getByLabelText('AtCoder username')).toBeInTheDocument()
+    expect(screen.getByLabelText('HackerRank username')).toBeInTheDocument()
+    expect(screen.getByLabelText('GitHub username')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('GitHub username'), { target: { value: 'arjun-gh' } })
+    const syncButtons = screen.getAllByRole('button', { name: 'Sync' })
+    fireEvent.click(syncButtons[6])
+
+    expect(await screen.findByText('distributed-limiter')).toBeInTheDocument()
+    expect(screen.getByText('48★')).toBeInTheDocument()
+    expect(screen.getByText('14 GitHub repos')).toBeInTheDocument()
+    expect(mocks.syncVaultPlatform).toHaveBeenCalledWith('github', { handle: 'arjun-gh' })
   })
 })

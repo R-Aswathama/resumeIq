@@ -484,7 +484,14 @@ export type VaultRecordCategory =
   | 'Experience'
   | 'General'
 
-export type PlatformKey = 'codeforces' | 'leetcode' | 'codechef' | 'gfg'
+export type PlatformKey =
+  | 'codeforces'
+  | 'leetcode'
+  | 'atcoder'
+  | 'codechef'
+  | 'hackerrank'
+  | 'gfg'
+  | 'github'
 
 export interface VaultRecord {
   id: string
@@ -539,6 +546,11 @@ export interface PlatformProfileStats {
   coding_score?: number | null
   institute_rank?: number | null
   streak_days?: number | null
+  public_repos?: number | null
+  total_stars?: number | null
+  followers?: number | null
+  top_language?: string | null
+  badges_summary?: string | null
   profile_url?: string | null
   topic_counts?: Record<string, number>
 }
@@ -556,6 +568,7 @@ export interface PlatformSyncResponse {
   profile: PlatformProfileStats
   topic_mastery: Record<string, number>
   dsa_record?: VaultRecord | null
+  synced_records?: VaultRecord[]
   synced_live: boolean
   warning?: string | null
 }
