@@ -93,6 +93,7 @@ def test_vault_record_crud_and_context_composition(client, session_factory):
         "atcoder",
         "codechef",
         "hackerrank",
+        "hackerearth",
         "gfg",
         "github",
     }
@@ -324,6 +325,12 @@ def test_atcoder_hackerrank_and_github_sync_routes(client, session_factory, monk
                 },
                 request=req,
             )
+        if "hackerearth.com/users/pagelets/arjun_he/coding-data/" in url_str:
+            return httpx.Response(
+                200,
+                text='<div class="coding-data">Competitive Coding HackerEarth Rating 1725 Problems Solved 140</div>',
+                request=req,
+            )
         if url_str.endswith("api.github.com/users/arjun-gh"):
             return httpx.Response(
                 200,
@@ -379,6 +386,19 @@ def test_atcoder_hackerrank_and_github_sync_routes(client, session_factory, monk
     assert hr_data["profile"]["rank"] == "6★ Problem Solving"
     assert hr_data["profile"]["solved_count"] == 133
     assert "HackerRank (6★ Problem Solving)" in hr_data["dsa_record"]["bullet"]
+
+    # 2b. HackerEarth (accepts @handle and parses coding-data pagelet)
+    he_resp = client.post(
+        "/api/vault/platforms/hackerearth/sync",
+        headers=_csrf_headers(csrf_token),
+        json={"handle": "@arjun_he"},
+    )
+    assert he_resp.status_code == 200
+    he_data = he_resp.json()
+    assert he_data["profile"]["handle"] == "arjun_he"
+    assert he_data["profile"]["rating"] == 1725
+    assert he_data["profile"]["solved_count"] == 140
+    assert "HackerEarth (1725 rating)" in he_data["dsa_record"]["bullet"]
 
     # 3. GitHub (creates verified portfolio + top non-fork repo Project cards without polluting DSA count)
     gh_resp = client.post(

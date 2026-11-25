@@ -64,6 +64,7 @@ const PLATFORM_ORDER: PlatformKey[] = [
   'atcoder',
   'codechef',
   'hackerrank',
+  'hackerearth',
   'gfg',
   'github',
 ]
@@ -117,6 +118,16 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformProfileStats> = {
     status: 'Not connected',
     method: 'Public Badges JSON + Manual Fallback',
     badge: 'Free REST JSON',
+    solved_count: 0,
+  },
+  hackerearth: {
+    platform: 'hackerearth',
+    name: 'HackerEarth',
+    handle: '',
+    connected: false,
+    status: 'Not connected',
+    method: 'Pagelet Parser + Manual Fallback',
+    badge: 'Free Pagelet',
     solved_count: 0,
   },
   gfg: {
@@ -205,6 +216,17 @@ const PLATFORM_UI_META: Record<PlatformKey, PlatformUiMeta> = {
       { label: 'Solved', value: p.connected ? String(p.solved_count) : '—' },
     ],
   },
+  hackerearth: {
+    inputLabel: 'HackerEarth handle',
+    placeholder: 'HackerEarth @handle',
+    badgeTone: 'amber',
+    supportsManual: true,
+    stats: (p) => [
+      { label: 'Rating', value: p.connected ? String(p.rating ?? 'Unrated') : '—' },
+      { label: 'Status / Tier', value: p.connected ? (p.rank || 'Active') : '—' },
+      { label: 'Solved', value: p.connected ? String(p.solved_count) : '—' },
+    ],
+  },
   gfg: {
     inputLabel: 'GeeksforGeeks username',
     placeholder: 'GFG username',
@@ -285,6 +307,7 @@ export default function CareerVaultPage() {
     atcoder: '',
     codechef: '',
     hackerrank: '',
+    hackerearth: '',
     gfg: '',
     github: '',
   })
@@ -297,6 +320,7 @@ export default function CareerVaultPage() {
     atcoder: { ...EMPTY_MANUAL },
     codechef: { ...EMPTY_MANUAL },
     hackerrank: { ...EMPTY_MANUAL },
+    hackerearth: { ...EMPTY_MANUAL },
     gfg: { ...EMPTY_MANUAL },
     github: { ...EMPTY_MANUAL },
   })
@@ -340,6 +364,7 @@ export default function CareerVaultPage() {
         atcoder: '',
         codechef: '',
         hackerrank: '',
+        hackerearth: '',
         gfg: '',
         github: '',
       }
@@ -437,7 +462,7 @@ export default function CareerVaultPage() {
     const payload: PlatformSyncRequest = { handle }
 
     if (isManualOpen) {
-      if (key === 'codechef') {
+      if (key === 'codechef' || key === 'hackerearth') {
         if (draft.rating.trim()) payload.manual_rating = Number(draft.rating)
         if (draft.stars.trim()) payload.manual_stars = draft.stars.trim()
         if (draft.solved.trim()) payload.manual_solved_count = Number(draft.solved)
@@ -679,8 +704,8 @@ export default function CareerVaultPage() {
                     Career Vault Bullet Rewrite Preview
                   </span>
                 </div>
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
-                  7 platforms supported
+                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  8 platforms supported
                 </span>
               </div>
 
@@ -772,8 +797,8 @@ export default function CareerVaultPage() {
         </div>
       )}
 
-      {/* Equal-Height Platform Sync Grid (All 7 Platforms) */}
-      <section aria-label="Coding platform sync" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      {/* Equal-Height Platform Sync Grid (All 8 Platforms in Balanced 2-Column Layout) */}
+      <section aria-label="Coding platform sync" className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {PLATFORM_ORDER.map((key) => {
           const profile = platforms[key]
           const meta = PLATFORM_UI_META[key]
@@ -931,6 +956,37 @@ export default function CareerVaultPage() {
                           onChange={(e) => updateManualField('hackerrank', 'solved', e.target.value)}
                           placeholder="Solved"
                           aria-label="Manual HackerRank problems solved"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                        />
+                      </div>
+                    )}
+                    {key === 'hackerearth' && (
+                      <div className="grid grid-cols-3 gap-2">
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft.rating}
+                          onChange={(e) => updateManualField('hackerearth', 'rating', e.target.value)}
+                          placeholder="Rating"
+                          aria-label="Manual HackerEarth rating"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                        />
+                        <input
+                          type="text"
+                          maxLength={20}
+                          value={draft.stars}
+                          onChange={(e) => updateManualField('hackerearth', 'stars', e.target.value)}
+                          placeholder="Tier / Rank"
+                          aria-label="Manual HackerEarth tier"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft.solved}
+                          onChange={(e) => updateManualField('hackerearth', 'solved', e.target.value)}
+                          placeholder="Solved"
+                          aria-label="Manual HackerEarth problems solved"
                           className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
                         />
                       </div>

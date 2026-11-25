@@ -327,14 +327,15 @@ describe('CareerVaultPage', () => {
     renderVaultPage()
     await screen.findByText('Smart India Hackathon - Fraud Graph')
 
-    // All 7 platforms render
+    // All 8 platforms render
     expect(screen.getByLabelText('AtCoder username')).toBeInTheDocument()
     expect(screen.getByLabelText('HackerRank username')).toBeInTheDocument()
+    expect(screen.getByLabelText('HackerEarth handle')).toBeInTheDocument()
     expect(screen.getByLabelText('GitHub username')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('GitHub username'), { target: { value: 'arjun-gh' } })
     const syncButtons = screen.getAllByRole('button', { name: 'Sync' })
-    fireEvent.click(syncButtons[6])
+    fireEvent.click(syncButtons[7])
 
     expect(await screen.findByText('distributed-limiter')).toBeInTheDocument()
     expect(screen.getByText('48★')).toBeInTheDocument()

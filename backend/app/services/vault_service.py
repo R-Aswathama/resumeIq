@@ -55,6 +55,7 @@ from app.services.platform_sync import (
     sync_codeforces,
     sync_gfg,
     sync_github,
+    sync_hackerearth,
     sync_hackerrank,
     sync_leetcode,
 )
@@ -271,6 +272,13 @@ async def sync_vault_platform(
     elif platform == "hackerrank":
         profile, synced_live, warning = await sync_hackerrank(
             payload.handle,
+            manual_solved_count=payload.manual_solved_count,
+            manual_stars=payload.manual_stars,
+        )
+    elif platform == "hackerearth":
+        profile, synced_live, warning = await sync_hackerearth(
+            payload.handle,
+            manual_rating=payload.manual_rating,
             manual_solved_count=payload.manual_solved_count,
             manual_stars=payload.manual_stars,
         )

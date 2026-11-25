@@ -490,6 +490,7 @@ export type PlatformKey =
   | 'atcoder'
   | 'codechef'
   | 'hackerrank'
+  | 'hackerearth'
   | 'gfg'
   | 'github'
 

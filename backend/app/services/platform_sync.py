@@ -55,6 +55,11 @@ PLATFORM_DEFAULTS: dict[PlatformKey, dict[str, str]] = {
         "method": "Public Badges JSON + Manual Fallback",
         "badge": "Free REST JSON",
     },
+    "hackerearth": {
+        "name": "HackerEarth",
+        "method": "Pagelet Parser + Manual Fallback",
+        "badge": "Free Pagelet",
+    },
     "gfg": {
         "name": "GeeksforGeeks",
         "method": "Profile Parser + Manual Fallback",
@@ -558,6 +563,122 @@ async def sync_hackerrank(
     )
     if synced_live:
         _set_cached("hackerrank", cleaned, stats)
+    return stats, synced_live, scrape_warning if not synced_live else None
+
+
+def _extract_hackerearth_stats_from_html(html: str) -> dict[str, Any]:
+    """Parse HackerEarth problems solved, contest rating, and points from the coding-data pagelet."""
+    soup = BeautifulSoup(html, "html.parser")
+    text = " ".join(soup.get_text(" ").split())
+    result: dict[str, Any] = {
+        "rating": None,
+        "solved_count": None,
+        "points": None,
+    }
+
+    solved_match = re.search(r"Problems?\s+Solved\s*[:\-]?\s*(\d{1,6})", text, re.IGNORECASE)
+    if solved_match:
+        result["solved_count"] = int(solved_match.group(1))
+
+    rating_match = re.search(r"(?:Contest\s+)?Rating\s*[:\-]?\s*(\d{3,5})", text, re.IGNORECASE)
+    if rating_match:
+        result["rating"] = int(rating_match.group(1))
+
+    points_match = re.search(r"Points?\s*[:\-]?\s*(\d{1,7})", text, re.IGNORECASE)
+    if points_match:
+        result["points"] = int(points_match.group(1))
+
+    return result
+
+
+async def sync_hackerearth(
+    handle: str,
+    *,
+    manual_rating: int | None = None,
+    manual_solved_count: int | None = None,
+    manual_stars: str | None = None,
+    client: httpx.AsyncClient | None = None,
+) -> tuple[PlatformProfileStats, bool, str | None]:
+    """Fetch public HackerEarth coding-data pagelet stats with manual snapshot fallback."""
+    normalized = handle.strip().lstrip("@")
+    cleaned = validate_platform_handle(normalized)
+    clean_manual_rank = manual_stars.strip() if manual_stars and manual_stars.strip() else None
+    has_manual = any(v is not None for v in (manual_rating, manual_solved_count, clean_manual_rank))
+
+    if not has_manual:
+        cached = _get_cached("hackerearth", cleaned)
+        if cached is not None:
+            return cached, True, None
+
+    owns_client = client is None
+    http = client or httpx.AsyncClient(timeout=8.0, follow_redirects=True)
+    parsed: dict[str, Any] = {}
+    scrape_warning: str | None = None
+    live_found = False
+
+    try:
+        resp = await http.get(
+            f"https://www.hackerearth.com/users/pagelets/{cleaned}/coding-data/",
+            headers={
+                "Accept": "text/html,application/xhtml+xml",
+                "User-Agent": (
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                ),
+            },
+        )
+        if resp.status_code == 404:
+            if not has_manual:
+                raise PlatformSyncError(f"HackerEarth handle '@{cleaned}' was not found.", status_code=404)
+            scrape_warning = "HackerEarth profile was not found live; saved your manual snapshot instead."
+        elif resp.status_code >= 400:
+            scrape_warning = "HackerEarth blocked automated fetch; enter your stats manually to save them."
+        else:
+            parsed = _extract_hackerearth_stats_from_html(resp.text)
+            live_found = (
+                parsed.get("solved_count") is not None
+                or parsed.get("rating") is not None
+                or "competitive coding" in resp.text.lower()
+            )
+    except PlatformSyncError:
+        raise
+    except httpx.HTTPError:
+        scrape_warning = "Could not reach HackerEarth live; enter your stats manually to save them."
+    finally:
+        if owns_client:
+            await http.aclose()
+
+    if not live_found and not has_manual:
+        raise PlatformSyncError(
+            scrape_warning
+            or "Could not parse HackerEarth coding stats. Use Manual entry to save your rating and solved count.",
+            status_code=502,
+        )
+
+    now = datetime.now(timezone.utc)
+    rating_val = manual_rating if manual_rating is not None else parsed.get("rating")
+    solved_val = manual_solved_count if manual_solved_count is not None else (parsed.get("solved_count") or 0)
+    rank_val = clean_manual_rank or ("Rated" if rating_val else "Active")
+    synced_live = live_found and not has_manual
+
+    stats = PlatformProfileStats(
+        platform="hackerearth",
+        name=PLATFORM_DEFAULTS["hackerearth"]["name"],
+        handle=cleaned,
+        connected=True,
+        status="Synced via Coding Pagelet" if synced_live else "Synced (Manual Snapshot)",
+        method=PLATFORM_DEFAULTS["hackerearth"]["method"],
+        badge=PLATFORM_DEFAULTS["hackerearth"]["badge"],
+        last_synced_at=now,
+        rating=rating_val,
+        max_rating=rating_val,
+        rank=rank_val,
+        solved_count=solved_val,
+        coding_score=parsed.get("points"),
+        profile_url=f"https://www.hackerearth.com/@{cleaned}",
+    )
+    if synced_live:
+        _set_cached("hackerearth", cleaned, stats)
     return stats, synced_live, scrape_warning if not synced_live else None
 
 
@@ -1113,6 +1234,20 @@ def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> Vault
         else:
             bullet_parts.append(f"HackerRank (@{hr.handle})")
         tags.append("HackerRank")
+
+    he = platforms.get("hackerearth")
+    if he and he.connected:
+        he_details: list[str] = []
+        if he.rating:
+            metric_parts.append(f"HE {he.rating}")
+            he_details.append(f"{he.rating} rating")
+        if he.rank and he.rank.lower() not in {"rated", "active", "unrated"}:
+            he_details.append(he.rank)
+        elif he.solved_count and not he_details:
+            he_details.append(f"{he.solved_count} solved")
+        suffix = f" ({', '.join(he_details)})" if he_details else ""
+        bullet_parts.append(f"HackerEarth{suffix}")
+        tags.append("HackerEarth")
 
     gfg = platforms.get("gfg")
     if gfg and gfg.connected:

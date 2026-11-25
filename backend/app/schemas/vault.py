@@ -24,6 +24,7 @@ PlatformKey = Literal[
     "atcoder",
     "codechef",
     "hackerrank",
+    "hackerearth",
     "gfg",
     "github",
 ]
