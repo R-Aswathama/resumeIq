@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from typing import Awaitable, TypeVar
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.ai import ProviderContentFilterError, ProviderRateLimitError, ProviderUnavailableError
@@ -175,12 +175,13 @@ async def sync_platform_profile(
 def disconnect_platform_profile(
     platform: PlatformKey,
     request: Request,
+    handle: str | None = Query(default=None, max_length=80),
     auth_context: CurrentAuthContext = Depends(require_current_auth_context),
     db: Session = Depends(get_db),
 ) -> CareerVaultResponse:
-    """Disconnect a synced coding platform from the user's Career Vault."""
+    """Disconnect a synced coding platform account (or all accounts for that platform) from Career Vault."""
     require_csrf(request, auth_context)
-    return disconnect_vault_platform(db, auth_context.user.id, platform)
+    return disconnect_vault_platform(db, auth_context.user.id, platform, handle=handle)
 
 
 @router.post("/upgrade-resume", response_model=VaultUpgradeResponse)

@@ -70,8 +70,9 @@ const sampleVaultResponse = {
       in_resume: false,
     },
   ],
-  platforms: {
-    codeforces: {
+  accounts: [
+    {
+      account_id: 'codeforces:arjun_cf',
       platform: 'codeforces',
       name: 'Codeforces',
       handle: 'arjun_cf',
@@ -82,28 +83,9 @@ const sampleVaultResponse = {
       rating: 1542,
       rank: 'Specialist',
       solved_count: 248,
+      profile_url: 'https://codeforces.com/profile/arjun_cf',
     },
-    leetcode: {
-      platform: 'leetcode',
-      name: 'LeetCode',
-      handle: '',
-      connected: false,
-      status: 'Not connected',
-      method: 'Keyless GraphQL Proxy (leetcode.com/graphql)',
-      badge: 'Free GraphQL Proxy',
-      solved_count: 0,
-    },
-    gfg: {
-      platform: 'gfg',
-      name: 'GeeksforGeeks',
-      handle: '',
-      connected: false,
-      status: 'Not connected',
-      method: 'HTML Profile Parser + Manual Snapshot Fallback',
-      badge: 'Free Parser',
-      solved_count: 0,
-    },
-  },
+  ],
   topic_mastery: {
     'Arrays & Hashing': 148,
     'Dynamic Programming': 76,
@@ -130,15 +112,22 @@ describe('CareerVaultPage', () => {
     expect(mocks.signIn).toHaveBeenCalledWith('/vault')
   })
 
-  it('renders platform sync cards, Topic Mastery chart, and filterable Vault records when signed in', async () => {
+  it('renders clean connected account cards without API jargon, Topic Mastery chart, and filterable Vault records', async () => {
     auth.user = { id: 'user-1', display_name: 'Arjun Mehta' }
     renderVaultPage()
 
     expect(await screen.findByText('Smart India Hackathon - Fraud Graph')).toBeInTheDocument()
     expect(screen.getByText('Distributed Rate Limiter Lab')).toBeInTheDocument()
+    expect(screen.getByText('@arjun_cf')).toBeInTheDocument()
     expect(screen.getByText('1542')).toBeInTheDocument()
+    expect(screen.getByText('Specialist')).toBeInTheDocument()
     expect(screen.getByText('Topic mastery across platforms')).toBeInTheDocument()
     expect(screen.getByText('148')).toBeInTheDocument()
+
+    // Ensure technical API method/badge/status labels are hidden from UI cards
+    expect(screen.queryByText(/Official Public REST API/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Free Official API/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Synced via Official REST API/i)).not.toBeInTheDocument()
 
     // Filter by category
     fireEvent.click(screen.getByRole('button', { name: 'Hackathons' }))
@@ -201,104 +190,126 @@ describe('CareerVaultPage', () => {
     })
   })
 
-  it('syncs LeetCode handle and updates verified DSA record', async () => {
+  it('connects multiple accounts across dropdown platforms and supports per-account re-sync and disconnect', async () => {
     auth.user = { id: 'user-1' }
-    mocks.syncVaultPlatform.mockResolvedValue({
-      profile: {
-        platform: 'leetcode',
-        name: 'LeetCode',
-        handle: 'arjun_dev',
-        connected: true,
-        status: 'Synced via GraphQL Proxy',
-        method: 'Keyless GraphQL Proxy (leetcode.com/graphql)',
-        badge: 'Free GraphQL Proxy',
-        solved_count: 372,
-        easy: 142,
-        medium: 186,
-        hard: 44,
-        contest_rating: 1784,
-      },
-      topic_mastery: {
-        ...sampleVaultResponse.topic_mastery,
-        'Arrays & Hashing': 200,
-      },
-      dsa_record: {
-        id: 'v-dsa-synced',
-        category: 'DSA & Coding',
-        title: 'Competitive Programming & DSA Mastery',
-        source: 'Codeforces + LeetCode',
-        metric: '620+ problems solved · CF Specialist (1542) · LC 1784',
-        bullet: 'Solved 620+ algorithmic problems across Codeforces (1542 Specialist) and LeetCode (1784 rating).',
-        tags: ['Algorithms', 'LeetCode'],
-        verified: true,
-        in_resume: true,
-      },
-      synced_live: true,
+    mocks.syncVaultPlatform
+      .mockResolvedValueOnce({
+        profile: {
+          account_id: 'leetcode:arjun_dev',
+          platform: 'leetcode',
+          name: 'LeetCode',
+          handle: 'arjun_dev',
+          connected: true,
+          status: 'Synced',
+          method: 'GraphQL',
+          badge: 'Free',
+          solved_count: 372,
+          easy: 142,
+          medium: 186,
+          hard: 44,
+          contest_rating: 1784,
+        },
+        topic_mastery: {
+          ...sampleVaultResponse.topic_mastery,
+          'Arrays & Hashing': 200,
+        },
+        dsa_record: {
+          id: 'v-dsa-synced',
+          category: 'DSA & Coding',
+          title: 'Competitive Programming & DSA Mastery',
+          source: 'Codeforces + LeetCode',
+          metric: '620+ problems solved · CF Specialist (1542) · LC 1784',
+          bullet: 'Solved 620+ algorithmic problems across Codeforces (1542 Specialist) and LeetCode (1784 rating).',
+          tags: ['Algorithms', 'LeetCode'],
+          verified: true,
+          in_resume: true,
+        },
+        synced_live: true,
+      })
+      .mockResolvedValueOnce({
+        profile: {
+          account_id: 'leetcode:arjun_contest',
+          platform: 'leetcode',
+          name: 'LeetCode',
+          handle: 'arjun_contest',
+          connected: true,
+          status: 'Synced',
+          method: 'GraphQL',
+          badge: 'Free',
+          solved_count: 150,
+          medium: 90,
+          hard: 35,
+          contest_rating: 1920,
+        },
+        topic_mastery: sampleVaultResponse.topic_mastery,
+        dsa_record: null,
+        synced_live: true,
+      })
+      .mockResolvedValueOnce({
+        profile: {
+          ...sampleVaultResponse.accounts[0],
+          solved_count: 260,
+        },
+        topic_mastery: sampleVaultResponse.topic_mastery,
+        dsa_record: null,
+        synced_live: true,
+      })
+
+    mocks.disconnectVaultPlatform.mockResolvedValue({
+      ...sampleVaultResponse,
+      accounts: [],
     })
 
     renderVaultPage()
     await screen.findByText('Smart India Hackathon - Fraud Graph')
 
-    fireEvent.change(screen.getByLabelText('LeetCode username'), { target: { value: 'arjun_dev' } })
-    const syncButtons = screen.getAllByRole('button', { name: 'Sync' })
-    fireEvent.click(syncButtons[1])
+    // Select LeetCode from dropdown and connect first LeetCode account
+    fireEvent.change(screen.getByLabelText('Select platform'), { target: { value: 'leetcode' } })
+    fireEvent.change(screen.getByLabelText('Platform handle'), { target: { value: 'arjun_dev' } })
+    fireEvent.click(screen.getByRole('button', { name: /Connect & Sync/i }))
 
-    expect(await screen.findByText('Competitive Programming & DSA Mastery')).toBeInTheDocument()
+    expect(await screen.findByText('@arjun_dev')).toBeInTheDocument()
     expect(screen.getByText('1784')).toBeInTheDocument()
-    expect(mocks.syncVaultPlatform).toHaveBeenCalledWith('leetcode', { handle: 'arjun_dev' })
-  })
-
-  it('syncs CodeChef handle and displays star rating and solved problems', async () => {
-    auth.user = { id: 'user-1' }
-    mocks.syncVaultPlatform.mockResolvedValue({
-      profile: {
-        platform: 'codechef',
-        name: 'CodeChef',
-        handle: 'arjun_cc',
-        connected: true,
-        status: 'Synced via HTML Parser',
-        method: 'Profile Parser + Manual Fallback',
-        badge: 'Free Parser',
-        rating: 2045,
-        rank: '5★',
-        solved_count: 318,
-      },
-      topic_mastery: sampleVaultResponse.topic_mastery,
-      dsa_record: {
-        id: 'v-dsa-synced',
-        category: 'DSA & Coding',
-        title: 'Competitive Programming & DSA Mastery',
-        source: 'Codeforces + CodeChef',
-        metric: '566+ problems solved · CF Specialist (1542) · CC 5★ (2045)',
-        bullet: 'Solved 566+ algorithmic problems across Codeforces (1542 Specialist) and CodeChef (5★, 2045 rating).',
-        tags: ['Algorithms', 'CodeChef'],
-        verified: true,
-        in_resume: true,
-      },
-      synced_live: true,
+    expect(mocks.syncVaultPlatform).toHaveBeenCalledWith('leetcode', {
+      handle: 'arjun_dev',
+      allow_resync: false,
     })
 
-    renderVaultPage()
-    await screen.findByText('Smart India Hackathon - Fraud Graph')
+    // Connect a second LeetCode account and verify both stay visible
+    fireEvent.change(screen.getByLabelText('Platform handle'), { target: { value: 'arjun_contest' } })
+    fireEvent.click(screen.getByRole('button', { name: /Connect & Sync/i }))
 
-    fireEvent.change(screen.getByLabelText('CodeChef handle'), { target: { value: 'arjun_cc' } })
-    const syncButtons = screen.getAllByRole('button', { name: 'Sync' })
-    fireEvent.click(syncButtons[3])
+    expect(await screen.findByText('@arjun_contest')).toBeInTheDocument()
+    expect(screen.getByText('@arjun_dev')).toBeInTheDocument()
+    expect(screen.getByText('1920')).toBeInTheDocument()
 
-    expect(await screen.findByText('2045')).toBeInTheDocument()
-    expect(screen.getByText('5★')).toBeInTheDocument()
-    expect(mocks.syncVaultPlatform).toHaveBeenCalledWith('codechef', { handle: 'arjun_cc' })
+    // Re-sync existing Codeforces account
+    fireEvent.click(screen.getByRole('button', { name: 'Re-sync Codeforces arjun_cf' }))
+    await waitFor(() => {
+      expect(mocks.syncVaultPlatform).toHaveBeenCalledWith('codeforces', {
+        handle: 'arjun_cf',
+        allow_resync: true,
+      })
+    })
+    expect(await screen.findByText('260')).toBeInTheDocument()
+
+    // Disconnect specific account passes platform + handle
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect Codeforces arjun_cf' }))
+    await waitFor(() => {
+      expect(mocks.disconnectVaultPlatform).toHaveBeenCalledWith('codeforces', 'arjun_cf')
+    })
   })
 
-  it('syncs GitHub, AtCoder, and HackerRank and surfaces imported GitHub project cards', async () => {
+  it('connects GitHub from dropdown and surfaces imported GitHub project cards', async () => {
     auth.user = { id: 'user-1' }
     mocks.syncVaultPlatform.mockResolvedValueOnce({
       profile: {
+        account_id: 'github:arjun-gh',
         platform: 'github',
         name: 'GitHub',
         handle: 'arjun-gh',
         connected: true,
-        status: 'Synced via Official REST API',
+        status: 'Synced',
         method: 'Official GitHub REST API',
         badge: 'Free Official API',
         solved_count: 0,
@@ -310,10 +321,10 @@ describe('CareerVaultPage', () => {
       dsa_record: null,
       synced_records: [
         {
-          id: 'v-gh-repo-distributed-limiter',
+          id: 'v-gh-arjun-gh-repo-distributed-limiter',
           category: 'Projects',
           title: 'distributed-limiter',
-          source: 'GitHub Repository',
+          source: 'GitHub (@arjun-gh)',
           metric: '48★ · Go',
           bullet: 'High-throughput Redis sliding-window rate limiter (Go), earning 48 stars on GitHub.',
           tags: ['Go', 'GitHub'],
@@ -327,19 +338,30 @@ describe('CareerVaultPage', () => {
     renderVaultPage()
     await screen.findByText('Smart India Hackathon - Fraud Graph')
 
-    // All 8 platforms render
-    expect(screen.getByLabelText('AtCoder username')).toBeInTheDocument()
-    expect(screen.getByLabelText('HackerRank username')).toBeInTheDocument()
-    expect(screen.getByLabelText('HackerEarth handle')).toBeInTheDocument()
-    expect(screen.getByLabelText('GitHub username')).toBeInTheDocument()
+    const select = screen.getByLabelText('Select platform') as HTMLSelectElement
+    const optionValues = Array.from(select.options).map((o) => o.value)
+    expect(optionValues).toEqual([
+      'codeforces',
+      'leetcode',
+      'github',
+      'codechef',
+      'atcoder',
+      'hackerrank',
+      'hackerearth',
+      'gfg',
+    ])
 
-    fireEvent.change(screen.getByLabelText('GitHub username'), { target: { value: 'arjun-gh' } })
-    const syncButtons = screen.getAllByRole('button', { name: 'Sync' })
-    fireEvent.click(syncButtons[7])
+    fireEvent.change(select, { target: { value: 'github' } })
+    fireEvent.change(screen.getByLabelText('Platform handle'), { target: { value: 'arjun-gh' } })
+    fireEvent.click(screen.getByRole('button', { name: /Connect & Sync/i }))
 
     expect(await screen.findByText('distributed-limiter')).toBeInTheDocument()
+    expect(screen.getByText('@arjun-gh')).toBeInTheDocument()
     expect(screen.getByText('48★')).toBeInTheDocument()
     expect(screen.getByText('14 GitHub repos')).toBeInTheDocument()
-    expect(mocks.syncVaultPlatform).toHaveBeenCalledWith('github', { handle: 'arjun-gh' })
+    expect(mocks.syncVaultPlatform).toHaveBeenCalledWith('github', {
+      handle: 'arjun-gh',
+      allow_resync: false,
+    })
   })
 })

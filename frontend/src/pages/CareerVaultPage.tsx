@@ -32,6 +32,7 @@ import { useAuth } from '../auth/AuthContext'
 import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import { extractVaultSnippets } from '../components/ResumeEditor/vaultOutline'
 import type {
+  CareerVaultResponse,
   PlatformKey,
   PlatformProfileStats,
   PlatformSyncRequest,
@@ -61,192 +62,100 @@ const TOPIC_ORDER = [
 const PLATFORM_ORDER: PlatformKey[] = [
   'codeforces',
   'leetcode',
-  'atcoder',
+  'github',
   'codechef',
+  'atcoder',
   'hackerrank',
   'hackerearth',
   'gfg',
-  'github',
 ]
 
-const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformProfileStats> = {
-  codeforces: {
-    platform: 'codeforces',
-    name: 'Codeforces',
-    handle: '',
-    connected: false,
-    status: 'Not connected',
-    method: 'Official Public REST API',
-    badge: 'Free Official API',
-    solved_count: 0,
-  },
-  leetcode: {
-    platform: 'leetcode',
-    name: 'LeetCode',
-    handle: '',
-    connected: false,
-    status: 'Not connected',
-    method: 'Keyless GraphQL Proxy',
-    badge: 'Free GraphQL Proxy',
-    solved_count: 0,
-  },
-  atcoder: {
-    platform: 'atcoder',
-    name: 'AtCoder',
-    handle: '',
-    connected: false,
-    status: 'Not connected',
-    method: 'Official JSON + Kenkoooo AC API',
-    badge: 'Free Public JSON',
-    solved_count: 0,
-  },
-  codechef: {
-    platform: 'codechef',
-    name: 'CodeChef',
-    handle: '',
-    connected: false,
-    status: 'Not connected',
-    method: 'Profile Parser + Manual Fallback',
-    badge: 'Free Parser',
-    solved_count: 0,
-  },
-  hackerrank: {
-    platform: 'hackerrank',
-    name: 'HackerRank',
-    handle: '',
-    connected: false,
-    status: 'Not connected',
-    method: 'Public Badges JSON + Manual Fallback',
-    badge: 'Free REST JSON',
-    solved_count: 0,
-  },
-  hackerearth: {
-    platform: 'hackerearth',
-    name: 'HackerEarth',
-    handle: '',
-    connected: false,
-    status: 'Not connected',
-    method: 'Pagelet Parser + Manual Fallback',
-    badge: 'Free Pagelet',
-    solved_count: 0,
-  },
-  gfg: {
-    platform: 'gfg',
-    name: 'GeeksforGeeks',
-    handle: '',
-    connected: false,
-    status: 'Not connected',
-    method: 'Profile Parser + Manual Fallback',
-    badge: 'Free Parser',
-    solved_count: 0,
-  },
-  github: {
-    platform: 'github',
-    name: 'GitHub',
-    handle: '',
-    connected: false,
-    status: 'Not connected',
-    method: 'Official GitHub REST API',
-    badge: 'Free Official API',
-    solved_count: 0,
-  },
-}
-
 interface PlatformUiMeta {
-  inputLabel: string
+  name: string
   placeholder: string
-  badgeTone: 'emerald' | 'slate' | 'amber'
   supportsManual: boolean
   stats: (p: PlatformProfileStats) => Array<{ label: string; value: string }>
 }
 
 const PLATFORM_UI_META: Record<PlatformKey, PlatformUiMeta> = {
   codeforces: {
-    inputLabel: 'Codeforces handle',
+    name: 'Codeforces',
     placeholder: 'Codeforces handle (e.g. tourist)',
-    badgeTone: 'emerald',
     supportsManual: false,
     stats: (p) => [
-      { label: 'Rating', value: p.connected ? String(p.rating ?? 'Unrated') : '—' },
-      { label: 'Rank', value: p.connected ? (p.rank || 'Rated') : '—' },
-      { label: 'Solved', value: p.connected ? String(p.solved_count) : '—' },
+      { label: 'Rating', value: String(p.rating ?? 'Unrated') },
+      { label: 'Rank', value: p.rank || 'Rated' },
+      { label: 'Solved', value: String(p.solved_count) },
     ],
   },
   leetcode: {
-    inputLabel: 'LeetCode username',
+    name: 'LeetCode',
     placeholder: 'LeetCode username',
-    badgeTone: 'slate',
     supportsManual: false,
     stats: (p) => [
-      { label: 'Total Solved', value: p.connected ? String(p.solved_count) : '—' },
-      { label: 'Med / Hard', value: p.connected ? `${p.medium ?? 0} / ${p.hard ?? 0}` : '—' },
-      { label: 'Contest', value: p.connected ? String(p.contest_rating ?? 'Unrated') : '—' },
-    ],
-  },
-  atcoder: {
-    inputLabel: 'AtCoder username',
-    placeholder: 'AtCoder username',
-    badgeTone: 'emerald',
-    supportsManual: false,
-    stats: (p) => [
-      { label: 'Rating', value: p.connected ? String(p.rating ?? 'Unrated') : '—' },
-      { label: 'Color Tier', value: p.connected ? (p.rank || 'Unrated') : '—' },
-      { label: 'AC Count', value: p.connected ? String(p.solved_count) : '—' },
-    ],
-  },
-  codechef: {
-    inputLabel: 'CodeChef handle',
-    placeholder: 'CodeChef username',
-    badgeTone: 'amber',
-    supportsManual: true,
-    stats: (p) => [
-      { label: 'Rating', value: p.connected ? String(p.rating ?? 'Unrated') : '—' },
-      { label: 'Stars', value: p.connected ? (p.rank || 'Rated') : '—' },
-      { label: 'Solved', value: p.connected ? String(p.solved_count) : '—' },
-    ],
-  },
-  hackerrank: {
-    inputLabel: 'HackerRank username',
-    placeholder: 'HackerRank username',
-    badgeTone: 'emerald',
-    supportsManual: true,
-    stats: (p) => [
-      { label: 'Top Badge', value: p.connected ? (p.rank || 'Verified') : '—' },
-      { label: 'Summary', value: p.connected ? (p.badges_summary || 'Active') : '—' },
-      { label: 'Solved', value: p.connected ? String(p.solved_count) : '—' },
-    ],
-  },
-  hackerearth: {
-    inputLabel: 'HackerEarth handle',
-    placeholder: 'HackerEarth @handle',
-    badgeTone: 'amber',
-    supportsManual: true,
-    stats: (p) => [
-      { label: 'Rating', value: p.connected ? String(p.rating ?? 'Unrated') : '—' },
-      { label: 'Status / Tier', value: p.connected ? (p.rank || 'Active') : '—' },
-      { label: 'Solved', value: p.connected ? String(p.solved_count) : '—' },
-    ],
-  },
-  gfg: {
-    inputLabel: 'GeeksforGeeks username',
-    placeholder: 'GFG username',
-    badgeTone: 'amber',
-    supportsManual: true,
-    stats: (p) => [
-      { label: 'Coding Score', value: p.connected ? String(p.coding_score ?? '—') : '—' },
-      { label: 'Inst. Rank', value: p.connected && p.institute_rank ? `#${p.institute_rank}` : '—' },
-      { label: 'Solved', value: p.connected ? String(p.solved_count) : '—' },
+      { label: 'Total Solved', value: String(p.solved_count) },
+      { label: 'Med / Hard', value: `${p.medium ?? 0} / ${p.hard ?? 0}` },
+      { label: 'Contest', value: String(p.contest_rating ?? 'Unrated') },
     ],
   },
   github: {
-    inputLabel: 'GitHub username',
+    name: 'GitHub',
     placeholder: 'GitHub username (imports top repos)',
-    badgeTone: 'emerald',
     supportsManual: false,
     stats: (p) => [
-      { label: 'Public Repos', value: p.connected ? String(p.public_repos ?? 0) : '—' },
-      { label: 'Total Stars', value: p.connected ? `${p.total_stars ?? 0}★` : '—' },
-      { label: 'Top Language', value: p.connected ? (p.top_language || 'Multi') : '—' },
+      { label: 'Public Repos', value: String(p.public_repos ?? 0) },
+      { label: 'Total Stars', value: `${p.total_stars ?? 0}★` },
+      { label: 'Top Language', value: p.top_language || 'Multi' },
+    ],
+  },
+  codechef: {
+    name: 'CodeChef',
+    placeholder: 'CodeChef username',
+    supportsManual: true,
+    stats: (p) => [
+      { label: 'Rating', value: String(p.rating ?? 'Unrated') },
+      { label: 'Stars', value: p.rank || 'Rated' },
+      { label: 'Solved', value: String(p.solved_count) },
+    ],
+  },
+  atcoder: {
+    name: 'AtCoder',
+    placeholder: 'AtCoder username',
+    supportsManual: false,
+    stats: (p) => [
+      { label: 'Rating', value: String(p.rating ?? 'Unrated') },
+      { label: 'Color Tier', value: p.rank || 'Unrated' },
+      { label: 'AC Count', value: String(p.solved_count) },
+    ],
+  },
+  hackerrank: {
+    name: 'HackerRank',
+    placeholder: 'HackerRank username',
+    supportsManual: true,
+    stats: (p) => [
+      { label: 'Top Badge', value: p.rank || 'Verified' },
+      { label: 'Summary', value: p.badges_summary || 'Active' },
+      { label: 'Solved', value: String(p.solved_count) },
+    ],
+  },
+  hackerearth: {
+    name: 'HackerEarth',
+    placeholder: 'HackerEarth @handle',
+    supportsManual: true,
+    stats: (p) => [
+      { label: 'Rating', value: String(p.rating ?? 'Unrated') },
+      { label: 'Status / Tier', value: p.rank || 'Active' },
+      { label: 'Solved', value: String(p.solved_count) },
+    ],
+  },
+  gfg: {
+    name: 'GeeksforGeeks',
+    placeholder: 'GeeksforGeeks username',
+    supportsManual: true,
+    stats: (p) => [
+      { label: 'Coding Score', value: String(p.coding_score ?? '—') },
+      { label: 'Inst. Rank', value: p.institute_rank ? `#${p.institute_rank}` : '—' },
+      { label: 'Solved', value: String(p.solved_count) },
     ],
   },
 }
@@ -261,8 +170,47 @@ interface ManualDraft {
 
 const EMPTY_MANUAL: ManualDraft = { rating: '', stars: '', solved: '', score: '', rank: '' }
 
+function makeClientAccountId(platform: PlatformKey, handle: string): string {
+  return `${platform}:${handle.trim().replace(/^@+/, '').toLowerCase()}`
+}
+
+function getAccountKey(profile: PlatformProfileStats): string {
+  return profile.account_id || makeClientAccountId(profile.platform, profile.handle)
+}
+
+function slugifyHandle(handle: string): string {
+  return handle
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32) || 'repo'
+}
+
+function extractConnectedAccounts(data: CareerVaultResponse): PlatformProfileStats[] {
+  if (Array.isArray(data.accounts)) {
+    return data.accounts
+      .filter((acc) => acc && acc.connected && acc.handle?.trim())
+      .map((acc) => ({
+        ...acc,
+        account_id: acc.account_id || makeClientAccountId(acc.platform, acc.handle),
+      }))
+  }
+  const fallback: PlatformProfileStats[] = []
+  for (const key of PLATFORM_ORDER) {
+    const item = data.platforms?.[key]
+    if (item && item.connected && item.handle?.trim()) {
+      fallback.push({
+        ...item,
+        account_id: item.account_id || makeClientAccountId(item.platform, item.handle),
+      })
+    }
+  }
+  return fallback
+}
+
 function formatSyncTimestamp(iso: string | null | undefined): string {
-  if (!iso) return 'Never synced'
+  if (!iso) return 'Synced'
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return 'Recently synced'
   const diffMs = Date.now() - date.getTime()
@@ -299,31 +247,16 @@ export default function CareerVaultPage() {
   const [loading, setLoading] = useState(true)
   const [rawContent, setRawContent] = useState('')
   const [records, setRecords] = useState<VaultRecord[]>([])
-  const [platforms, setPlatforms] = useState<Record<PlatformKey, PlatformProfileStats>>(DEFAULT_PLATFORMS)
+  const [accounts, setAccounts] = useState<PlatformProfileStats[]>([])
   const [topicMastery, setTopicMastery] = useState<Record<string, number>>({})
-  const [handleInputs, setHandleInputs] = useState<Record<PlatformKey, string>>({
-    codeforces: '',
-    leetcode: '',
-    atcoder: '',
-    codechef: '',
-    hackerrank: '',
-    hackerearth: '',
-    gfg: '',
-    github: '',
-  })
-  const [syncingPlatform, setSyncingPlatform] = useState<PlatformKey | null>(null)
-  const [platformErrors, setPlatformErrors] = useState<Partial<Record<PlatformKey, string>>>({})
-  const [manualOpenMap, setManualOpenMap] = useState<Partial<Record<PlatformKey, boolean>>>({})
-  const [manualDrafts, setManualDrafts] = useState<Record<PlatformKey, ManualDraft>>({
-    codeforces: { ...EMPTY_MANUAL },
-    leetcode: { ...EMPTY_MANUAL },
-    atcoder: { ...EMPTY_MANUAL },
-    codechef: { ...EMPTY_MANUAL },
-    hackerrank: { ...EMPTY_MANUAL },
-    hackerearth: { ...EMPTY_MANUAL },
-    gfg: { ...EMPTY_MANUAL },
-    github: { ...EMPTY_MANUAL },
-  })
+
+  const [selectedPlatform, setSelectedPlatform] = useState<PlatformKey>('codeforces')
+  const [handleInput, setHandleInput] = useState('')
+  const [connectingNew, setConnectingNew] = useState(false)
+  const [busyAccountId, setBusyAccountId] = useState<string | null>(null)
+  const [connectError, setConnectError] = useState<string | null>(null)
+  const [manualOpen, setManualOpen] = useState(false)
+  const [manualDraft, setManualDraft] = useState<ManualDraft>({ ...EMPTY_MANUAL })
 
   const [categoryFilter, setCategoryFilter] = useState<'all' | VaultRecordCategory>('all')
   const [searchQuery, setSearchQuery] = useState('')
@@ -357,29 +290,12 @@ export default function CareerVaultPage() {
       const data = await getCareerVault()
       const nextRaw = data.raw_content || ''
       const nextRecords = data.records || []
-      const nextPlatforms = { ...DEFAULT_PLATFORMS }
-      const nextHandles: Record<PlatformKey, string> = {
-        codeforces: '',
-        leetcode: '',
-        atcoder: '',
-        codechef: '',
-        hackerrank: '',
-        hackerearth: '',
-        gfg: '',
-        github: '',
-      }
-      for (const key of PLATFORM_ORDER) {
-        if (data.platforms?.[key]) {
-          nextPlatforms[key] = data.platforms[key]
-        }
-        nextHandles[key] = nextPlatforms[key].handle || ''
-      }
+      const nextAccounts = extractConnectedAccounts(data)
       setRawContent(nextRaw)
       setRecords(nextRecords)
-      setPlatforms(nextPlatforms)
+      setAccounts(nextAccounts)
       setTopicMastery(data.topic_mastery || {})
-      setHandleInputs(nextHandles)
-      const hasAny = nextRaw.trim().length > 0 || nextRecords.length > 0
+      const hasAny = nextRaw.trim().length > 0 || nextRecords.length > 0 || nextAccounts.length > 0
       emitVaultUpdated(hasAny, nextRaw)
     } catch (caught) {
       setLoadError(caught instanceof Error ? caught.message : 'Could not load your Career Vault.')
@@ -440,110 +356,181 @@ export default function CareerVaultPage() {
 
   const totalSolvedAcrossPlatforms = useMemo(
     () =>
-      Object.values(platforms).reduce(
-        (sum, p) =>
-          sum + (p.connected && p.platform !== 'github' ? Math.max(0, p.solved_count || 0) : 0),
+      accounts.reduce(
+        (sum, acc) =>
+          sum + (acc.connected && acc.platform !== 'github' ? Math.max(0, acc.solved_count || 0) : 0),
         0,
       ),
-    [platforms],
+    [accounts],
   )
 
-  async function handleSyncPlatform(key: PlatformKey) {
-    const handle = handleInputs[key].trim()
-    if (!handle) {
-      setPlatformErrors((prev) => ({ ...prev, [key]: `Enter a ${platforms[key].name} handle first.` }))
+  const totalGithubRepos = useMemo(
+    () =>
+      accounts.reduce(
+        (sum, acc) =>
+          sum + (acc.connected && acc.platform === 'github' ? Math.max(0, acc.public_repos || 0) : 0),
+        0,
+      ),
+    [accounts],
+  )
+
+  function applySyncResponse(key: PlatformKey, res: Awaited<ReturnType<typeof syncVaultPlatform>>) {
+    const syncedProfile: PlatformProfileStats = {
+      ...res.profile,
+      account_id: res.profile.account_id || makeClientAccountId(res.profile.platform, res.profile.handle),
+    }
+
+    if (Array.isArray(res.accounts)) {
+      setAccounts(
+        res.accounts.map((acc) => ({
+          ...acc,
+          account_id: acc.account_id || makeClientAccountId(acc.platform, acc.handle),
+        })),
+      )
+    } else {
+      setAccounts((prev) => {
+        const idx = prev.findIndex((a) => getAccountKey(a) === getAccountKey(syncedProfile))
+        if (idx >= 0) {
+          const copy = [...prev]
+          copy[idx] = syncedProfile
+          return copy
+        }
+        return [syncedProfile, ...prev]
+      })
+    }
+
+    setTopicMastery(res.topic_mastery)
+
+    const incomingRecords = [
+      ...(res.dsa_record ? [res.dsa_record] : []),
+      ...(res.synced_records || []),
+    ]
+    if (incomingRecords.length > 0 || key === 'github') {
+      const ghPrefix = `v-gh-${slugifyHandle(syncedProfile.handle)}-`
+      setRecords((prev) => {
+        const incomingById = new Map(incomingRecords.map((r) => [r.id, r]))
+        const base =
+          key === 'github'
+            ? prev.filter(
+                (r) =>
+                  !r.id.startsWith(ghPrefix) &&
+                  r.id !== 'v-gh-portfolio' &&
+                  !r.id.startsWith('v-gh-repo-'),
+              )
+            : prev
+        const updatedExisting = base.map((r) => incomingById.get(r.id) ?? r)
+        const existingIds = new Set(updatedExisting.map((r) => r.id))
+        const brandNew = incomingRecords.filter((r) => !existingIds.has(r.id))
+        const next = [...brandNew, ...updatedExisting]
+        emitVaultUpdated(true)
+        return next
+      })
+    } else {
+      emitVaultUpdated(true)
+    }
+  }
+
+  async function handleConnectAccount(event?: FormEvent) {
+    event?.preventDefault()
+    const cleanHandle = handleInput.trim()
+    const meta = PLATFORM_UI_META[selectedPlatform]
+    if (!cleanHandle) {
+      setConnectError(`Enter a ${meta.name} handle first.`)
       return
     }
-    setSyncingPlatform(key)
-    setPlatformErrors((prev) => ({ ...prev, [key]: undefined }))
+    setConnectingNew(true)
+    setConnectError(null)
 
-    const isManualOpen = Boolean(manualOpenMap[key])
-    const draft = manualDrafts[key]
-    const payload: PlatformSyncRequest = { handle }
+    const payload: PlatformSyncRequest = {
+      handle: cleanHandle,
+      allow_resync: false,
+    }
 
-    if (isManualOpen) {
-      if (key === 'codechef' || key === 'hackerearth') {
-        if (draft.rating.trim()) payload.manual_rating = Number(draft.rating)
-        if (draft.stars.trim()) payload.manual_stars = draft.stars.trim()
-        if (draft.solved.trim()) payload.manual_solved_count = Number(draft.solved)
-      } else if (key === 'hackerrank') {
-        if (draft.stars.trim()) payload.manual_stars = draft.stars.trim()
-        if (draft.solved.trim()) payload.manual_solved_count = Number(draft.solved)
-      } else if (key === 'gfg') {
-        if (draft.solved.trim()) payload.manual_solved_count = Number(draft.solved)
-        if (draft.score.trim()) payload.manual_coding_score = Number(draft.score)
-        if (draft.rank.trim()) payload.manual_institute_rank = Number(draft.rank)
+    if (manualOpen && meta.supportsManual) {
+      if (selectedPlatform === 'codechef' || selectedPlatform === 'hackerearth') {
+        if (manualDraft.rating.trim()) payload.manual_rating = Number(manualDraft.rating)
+        if (manualDraft.stars.trim()) payload.manual_stars = manualDraft.stars.trim()
+        if (manualDraft.solved.trim()) payload.manual_solved_count = Number(manualDraft.solved)
+      } else if (selectedPlatform === 'hackerrank') {
+        if (manualDraft.stars.trim()) payload.manual_stars = manualDraft.stars.trim()
+        if (manualDraft.solved.trim()) payload.manual_solved_count = Number(manualDraft.solved)
+      } else if (selectedPlatform === 'gfg') {
+        if (manualDraft.solved.trim()) payload.manual_solved_count = Number(manualDraft.solved)
+        if (manualDraft.score.trim()) payload.manual_coding_score = Number(manualDraft.score)
+        if (manualDraft.rank.trim()) payload.manual_institute_rank = Number(manualDraft.rank)
       }
     }
 
     try {
-      const res = await syncVaultPlatform(key, payload)
-      setPlatforms((prev) => ({ ...prev, [key]: res.profile }))
-      setTopicMastery(res.topic_mastery)
-
-      const incomingRecords = [
-        ...(res.dsa_record ? [res.dsa_record] : []),
-        ...(res.synced_records || []),
-      ]
-      if (incomingRecords.length > 0 || key === 'github') {
-        setRecords((prev) => {
-          const incomingById = new Map(incomingRecords.map((r) => [r.id, r]))
-          const base = key === 'github' ? prev.filter((r) => !r.id.startsWith('v-gh-')) : prev
-          const updatedExisting = base.map((r) => incomingById.get(r.id) ?? r)
-          const existingIds = new Set(updatedExisting.map((r) => r.id))
-          const brandNew = incomingRecords.filter((r) => !existingIds.has(r.id))
-          const next = [...brandNew, ...updatedExisting]
-          emitVaultUpdated(rawContent.trim().length > 0 || next.length > 0)
-          return next
-        })
-      }
-
-      if (isManualOpen) {
-        setManualOpenMap((prev) => ({ ...prev, [key]: false }))
-      }
+      const res = await syncVaultPlatform(selectedPlatform, payload)
+      applySyncResponse(selectedPlatform, res)
+      setHandleInput('')
+      setManualOpen(false)
+      setManualDraft({ ...EMPTY_MANUAL })
       showToast(
-        res.warning || `${res.profile.name} synced for ${res.profile.handle}`,
+        res.warning || `${res.profile.name} connected for @${res.profile.handle}`,
         res.warning ? 'warning' : 'success',
       )
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : `Could not sync ${platforms[key].name}.`
-      setPlatformErrors((prev) => ({ ...prev, [key]: message }))
-      if (PLATFORM_UI_META[key].supportsManual) {
-        setManualOpenMap((prev) => ({ ...prev, [key]: true }))
+      const message = caught instanceof Error ? caught.message : `Could not connect ${meta.name}.`
+      setConnectError(message)
+      if (meta.supportsManual && !message.toLowerCase().includes('already connected')) {
+        setManualOpen(true)
       }
       showToast(message, 'warning')
     } finally {
-      setSyncingPlatform(null)
+      setConnectingNew(false)
     }
   }
 
-  async function handleDisconnectPlatform(key: PlatformKey) {
-    setSyncingPlatform(key)
-    setPlatformErrors((prev) => ({ ...prev, [key]: undefined }))
+  async function handleResyncAccount(account: PlatformProfileStats) {
+    const accKey = getAccountKey(account)
+    setBusyAccountId(accKey)
     try {
-      const updated = await disconnectVaultPlatform(key)
-      const nextPlatforms = { ...DEFAULT_PLATFORMS }
-      for (const k of PLATFORM_ORDER) {
-        if (updated.platforms?.[k]) nextPlatforms[k] = updated.platforms[k]
-      }
-      setPlatforms(nextPlatforms)
+      const res = await syncVaultPlatform(account.platform, {
+        handle: account.handle,
+        allow_resync: true,
+      })
+      applySyncResponse(account.platform, res)
+      showToast(
+        res.warning || `${res.profile.name} (@${res.profile.handle}) refreshed`,
+        res.warning ? 'warning' : 'success',
+      )
+    } catch (caught) {
+      showToast(
+        caught instanceof Error ? caught.message : `Could not refresh ${account.name}.`,
+        'warning',
+      )
+    } finally {
+      setBusyAccountId(null)
+    }
+  }
+
+  async function handleDisconnectAccount(account: PlatformProfileStats) {
+    const accKey = getAccountKey(account)
+    setBusyAccountId(accKey)
+    try {
+      const updated = await disconnectVaultPlatform(account.platform, account.handle)
+      const nextAccounts = extractConnectedAccounts(updated)
+      setAccounts(nextAccounts)
       setRecords(updated.records || [])
       setTopicMastery(updated.topic_mastery || {})
-      setHandleInputs((prev) => ({ ...prev, [key]: '' }))
-      emitVaultUpdated(rawContent.trim().length > 0 || (updated.records?.length ?? 0) > 0)
-      showToast(`${DEFAULT_PLATFORMS[key].name} disconnected`, 'info')
+      emitVaultUpdated(
+        rawContent.trim().length > 0 || (updated.records?.length ?? 0) > 0 || nextAccounts.length > 0,
+      )
+      showToast(`${account.name} (@${account.handle}) disconnected`, 'info')
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not disconnect platform.', 'warning')
+      showToast(caught instanceof Error ? caught.message : 'Could not disconnect account.', 'warning')
     } finally {
-      setSyncingPlatform(null)
+      setBusyAccountId(null)
     }
   }
 
-  function updateManualField(key: PlatformKey, field: keyof ManualDraft, value: string) {
-    setManualDrafts((prev) => ({
-      ...prev,
-      [key]: { ...prev[key], [field]: value },
-    }))
+  function handleSelectPlatform(nextPlatform: PlatformKey) {
+    setSelectedPlatform(nextPlatform)
+    setConnectError(null)
+    setManualOpen(false)
+    setManualDraft({ ...EMPTY_MANUAL })
   }
 
   async function handleCreateRecord(event: FormEvent) {
@@ -606,7 +593,7 @@ export default function CareerVaultPage() {
       await deleteVaultRecord(recordId)
       setRecords((prev) => {
         const next = prev.filter((r) => r.id !== recordId)
-        emitVaultUpdated(rawContent.trim().length > 0 || next.length > 0)
+        emitVaultUpdated(rawContent.trim().length > 0 || next.length > 0 || accounts.length > 0)
         return next
       })
       showToast('Record removed from Career Vault', 'info')
@@ -670,7 +657,7 @@ export default function CareerVaultPage() {
               One Career Vault that turns coding practice and projects into verified resume proof.
             </h1>
             <p className="text-base text-slate-600 dark:text-zinc-400 leading-relaxed">
-              Sync public Codeforces, LeetCode, AtCoder, CodeChef, HackerRank, GeeksforGeeks, and GitHub profiles alongside hackathons and system design labs. Every Resume Analysis and Builder rewrite draws from your real numbers.
+              Sync public Codeforces, LeetCode, GitHub, CodeChef, AtCoder, HackerRank, HackerEarth, and GeeksforGeeks accounts alongside hackathons and system design labs. Every Resume Analysis and Builder rewrite draws from your real numbers.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
@@ -704,7 +691,7 @@ export default function CareerVaultPage() {
                     Career Vault Bullet Rewrite Preview
                   </span>
                 </div>
-                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
                   8 platforms supported
                 </span>
               </div>
@@ -744,7 +731,7 @@ export default function CareerVaultPage() {
     )
   }
 
-  const ghProfile = platforms.github
+  const currentPlatformMeta = PLATFORM_UI_META[selectedPlatform]
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-8">
@@ -759,10 +746,10 @@ export default function CareerVaultPage() {
                 {totalSolvedAcrossPlatforms}+ synced problems
               </span>
             )}
-            {ghProfile.connected && (ghProfile.public_repos ?? 0) > 0 && (
+            {totalGithubRepos > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
                 <GitBranch className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-                {ghProfile.public_repos} GitHub repos
+                {totalGithubRepos} GitHub repos
               </span>
             )}
           </div>
@@ -797,259 +784,292 @@ export default function CareerVaultPage() {
         </div>
       )}
 
-      {/* Equal-Height Platform Sync Grid (All 8 Platforms in Balanced 2-Column Layout) */}
-      <section aria-label="Coding platform sync" className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {PLATFORM_ORDER.map((key) => {
-          const profile = platforms[key]
-          const meta = PLATFORM_UI_META[key]
-          const stats = meta.stats(profile)
-          const isManualOpen = Boolean(manualOpenMap[key])
-          const draft = manualDrafts[key]
-          const errorMsg = platformErrors[key]
-          const badgeClass =
-            meta.badgeTone === 'emerald'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : meta.badgeTone === 'amber'
-                ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300'
-                : 'border-slate-200 bg-slate-100 text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+      {/* Multi-Account Platform Connect Bar + Clean Connected Profile Cards */}
+      <section aria-label="Coding platform sync" className="space-y-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Connect coding &amp; GitHub profiles
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                Select a platform and enter your public handle. You can connect multiple accounts per platform.
+              </p>
+            </div>
+            {currentPlatformMeta.supportsManual && !manualOpen && (
+              <button
+                type="button"
+                onClick={() => setManualOpen(true)}
+                className="text-xs font-medium text-brand-700 hover:underline dark:text-brand-400"
+              >
+                Manual stats fallback
+              </button>
+            )}
+          </div>
 
-          return (
-            <article
-              key={key}
-              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 gap-4 dark:border-zinc-800 dark:bg-zinc-900"
+          <form onSubmit={handleConnectAccount} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div className="sm:w-52 shrink-0">
+              <label htmlFor="vault-platform-select" className="sr-only">
+                Select platform
+              </label>
+              <select
+                id="vault-platform-select"
+                value={selectedPlatform}
+                onChange={(e) => handleSelectPlatform(e.target.value as PlatformKey)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
+              >
+                {PLATFORM_ORDER.map((key) => (
+                  <option key={key} value={key}>
+                    {PLATFORM_UI_META[key].name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <label htmlFor="vault-platform-handle" className="sr-only">
+                Platform handle
+              </label>
+              <input
+                id="vault-platform-handle"
+                value={handleInput}
+                onChange={(e) => {
+                  setHandleInput(e.target.value)
+                  if (connectError) setConnectError(null)
+                }}
+                placeholder={currentPlatformMeta.placeholder}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={connectingNew}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-brand-700 disabled:opacity-50 transition-colors"
             >
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-base font-semibold text-slate-900 dark:text-white">{profile.name}</h2>
-                      {profile.connected && profile.profile_url && (
+              <RefreshCw className={`h-3.5 w-3.5 ${connectingNew ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>Connect &amp; Sync</span>
+            </button>
+          </form>
+
+          {currentPlatformMeta.supportsManual && manualOpen && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 dark:border-amber-800/60 dark:bg-amber-950/25">
+              <div className="flex items-center justify-between text-xs font-medium text-amber-900 dark:text-amber-200">
+                <span>Manual {currentPlatformMeta.name} Snapshot</span>
+                <button
+                  type="button"
+                  onClick={() => setManualOpen(false)}
+                  className="text-amber-700 hover:underline dark:text-amber-300"
+                >
+                  Hide
+                </button>
+              </div>
+              {selectedPlatform === 'codechef' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    value={manualDraft.rating}
+                    onChange={(e) => setManualDraft((prev) => ({ ...prev, rating: e.target.value }))}
+                    placeholder="Rating"
+                    aria-label="Manual CodeChef rating"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    maxLength={8}
+                    value={manualDraft.stars}
+                    onChange={(e) => setManualDraft((prev) => ({ ...prev, stars: e.target.value }))}
+                    placeholder="e.g. 5★"
+                    aria-label="Manual CodeChef stars"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={manualDraft.solved}
+                    onChange={(e) => setManualDraft((prev) => ({ ...prev, solved: e.target.value }))}
+                    placeholder="Problems solved"
+                    aria-label="Manual CodeChef problems solved"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                </div>
+              )}
+              {selectedPlatform === 'hackerrank' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    maxLength={24}
+                    value={manualDraft.stars}
+                    onChange={(e) => setManualDraft((prev) => ({ ...prev, stars: e.target.value }))}
+                    placeholder="e.g. 5★ Problem Solving"
+                    aria-label="Manual HackerRank badge"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={manualDraft.solved}
+                    onChange={(e) => setManualDraft((prev) => ({ ...prev, solved: e.target.value }))}
+                    placeholder="Problems solved"
+                    aria-label="Manual HackerRank problems solved"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                </div>
+              )}
+              {selectedPlatform === 'hackerearth' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    value={manualDraft.rating}
+                    onChange={(e) => setManualDraft((prev) => ({ ...prev, rating: e.target.value }))}
+                    placeholder="Rating"
+                    aria-label="Manual HackerEarth rating"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    maxLength={20}
+                    value={manualDraft.stars}
+                    onChange={(e) => setManualDraft((prev) => ({ ...prev, stars: e.target.value }))}
+                    placeholder="Tier / Rank"
+                    aria-label="Manual HackerEarth tier"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={manualDraft.solved}
+                    onChange={(e) => setManualDraft((prev) => ({ ...prev, solved: e.target.value }))}
+                    placeholder="Problems solved"
+                    aria-label="Manual HackerEarth problems solved"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                </div>
+              )}
+              {selectedPlatform === 'gfg' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    value={manualDraft.solved}
+                    onChange={(e) => setManualDraft((prev) => ({ ...prev, solved: e.target.value }))}
+                    placeholder="Problems solved"
+                    aria-label="Manual GFG problems solved"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={manualDraft.score}
+                    onChange={(e) => setManualDraft((prev) => ({ ...prev, score: e.target.value }))}
+                    placeholder="Coding score"
+                    aria-label="Manual GFG coding score"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    value={manualDraft.rank}
+                    onChange={(e) => setManualDraft((prev) => ({ ...prev, rank: e.target.value }))}
+                    placeholder="Institute rank #"
+                    aria-label="Manual GFG institute rank"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {connectError && (
+            <p role="alert" className="text-xs font-medium text-rose-700 dark:text-rose-400">
+              {connectError}
+            </p>
+          )}
+        </div>
+
+        {accounts.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Connected accounts">
+            {accounts.map((account) => {
+              const accKey = getAccountKey(account)
+              const meta = PLATFORM_UI_META[account.platform] ?? PLATFORM_UI_META.codeforces
+              const stats = meta.stats(account)
+              const isBusy = busyAccountId === accKey
+
+              return (
+                <article
+                  key={accKey}
+                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 gap-3.5 dark:border-zinc-800 dark:bg-zinc-900"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        {account.name || meta.name}
+                      </h3>
+                      {account.profile_url ? (
                         <a
-                          href={profile.profile_url}
+                          href={account.profile_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`Open ${profile.name} profile`}
-                          className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
+                          aria-label={`Open ${account.name || meta.name} profile for ${account.handle}`}
+                          className="mt-0.5 inline-flex max-w-full items-center gap-1 text-xs font-medium text-slate-600 hover:text-brand-600 dark:text-zinc-400 dark:hover:text-brand-400"
                         >
-                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span className="truncate">@{account.handle}</span>
+                          <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                         </a>
+                      ) : (
+                        <p className="mt-0.5 text-xs font-medium text-slate-600 dark:text-zinc-400 truncate">
+                          @{account.handle}
+                        </p>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{profile.method}</p>
-                  </div>
-                  <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${badgeClass}`}>
-                    {profile.badge}
-                  </span>
-                </div>
 
-                <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-                  {stats.map((stat) => (
-                    <div key={stat.label} className="min-w-0">
-                      <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">{stat.label}</div>
-                      <div className="text-sm font-semibold tabular-nums truncate text-slate-900 dark:text-white" title={stat.value}>
-                        {stat.value}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <label htmlFor={`handle-${key}`} className="sr-only">
-                    {meta.inputLabel}
-                  </label>
-                  <input
-                    id={`handle-${key}`}
-                    value={handleInputs[key]}
-                    onChange={(e) => setHandleInputs((prev) => ({ ...prev, [key]: e.target.value }))}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        void handleSyncPlatform(key)
-                      }
-                    }}
-                    placeholder={meta.placeholder}
-                    className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
-                  />
-                  <button
-                    type="button"
-                    disabled={syncingPlatform === key}
-                    onClick={() => void handleSyncPlatform(key)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${syncingPlatform === key ? 'animate-spin' : ''}`} aria-hidden="true" />
-                    <span>Sync</span>
-                  </button>
-                  {profile.connected && (
-                    <button
-                      type="button"
-                      aria-label={`Disconnect ${profile.name}`}
-                      disabled={syncingPlatform === key}
-                      onClick={() => void handleDisconnectPlatform(key)}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
-                      title={`Disconnect ${profile.name}`}
-                    >
-                      <Unlink className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-
-                {meta.supportsManual && isManualOpen && (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 dark:border-amber-800/60 dark:bg-amber-950/25">
-                    <div className="flex items-center justify-between text-xs font-medium text-amber-900 dark:text-amber-200">
-                      <span>Manual {profile.name} Snapshot</span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-[11px] text-slate-400 dark:text-zinc-500 mr-1">
+                        {formatSyncTimestamp(account.last_synced_at)}
+                      </span>
                       <button
                         type="button"
-                        onClick={() => setManualOpenMap((prev) => ({ ...prev, [key]: false }))}
-                        className="text-amber-700 hover:underline dark:text-amber-300"
+                        aria-label={`Re-sync ${account.name || meta.name} ${account.handle}`}
+                        disabled={isBusy}
+                        onClick={() => void handleResyncAccount(account)}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition-colors"
+                        title="Refresh stats"
                       >
-                        Hide
+                        <RefreshCw className={`h-3.5 w-3.5 ${isBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
                       </button>
-                    </div>
-                    {key === 'codechef' && (
-                      <div className="grid grid-cols-3 gap-2">
-                        <input
-                          type="number"
-                          min={0}
-                          value={draft.rating}
-                          onChange={(e) => updateManualField('codechef', 'rating', e.target.value)}
-                          placeholder="Rating"
-                          aria-label="Manual CodeChef rating"
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                        />
-                        <input
-                          type="text"
-                          maxLength={8}
-                          value={draft.stars}
-                          onChange={(e) => updateManualField('codechef', 'stars', e.target.value)}
-                          placeholder="e.g. 5★"
-                          aria-label="Manual CodeChef stars"
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                        />
-                        <input
-                          type="number"
-                          min={0}
-                          value={draft.solved}
-                          onChange={(e) => updateManualField('codechef', 'solved', e.target.value)}
-                          placeholder="Solved"
-                          aria-label="Manual CodeChef problems solved"
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                        />
-                      </div>
-                    )}
-                    {key === 'hackerrank' && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          maxLength={24}
-                          value={draft.stars}
-                          onChange={(e) => updateManualField('hackerrank', 'stars', e.target.value)}
-                          placeholder="e.g. 5★ Problem Solving"
-                          aria-label="Manual HackerRank badge"
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                        />
-                        <input
-                          type="number"
-                          min={0}
-                          value={draft.solved}
-                          onChange={(e) => updateManualField('hackerrank', 'solved', e.target.value)}
-                          placeholder="Solved"
-                          aria-label="Manual HackerRank problems solved"
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                        />
-                      </div>
-                    )}
-                    {key === 'hackerearth' && (
-                      <div className="grid grid-cols-3 gap-2">
-                        <input
-                          type="number"
-                          min={0}
-                          value={draft.rating}
-                          onChange={(e) => updateManualField('hackerearth', 'rating', e.target.value)}
-                          placeholder="Rating"
-                          aria-label="Manual HackerEarth rating"
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                        />
-                        <input
-                          type="text"
-                          maxLength={20}
-                          value={draft.stars}
-                          onChange={(e) => updateManualField('hackerearth', 'stars', e.target.value)}
-                          placeholder="Tier / Rank"
-                          aria-label="Manual HackerEarth tier"
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                        />
-                        <input
-                          type="number"
-                          min={0}
-                          value={draft.solved}
-                          onChange={(e) => updateManualField('hackerearth', 'solved', e.target.value)}
-                          placeholder="Solved"
-                          aria-label="Manual HackerEarth problems solved"
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                        />
-                      </div>
-                    )}
-                    {key === 'gfg' && (
-                      <div className="grid grid-cols-3 gap-2">
-                        <input
-                          type="number"
-                          min={0}
-                          value={draft.solved}
-                          onChange={(e) => updateManualField('gfg', 'solved', e.target.value)}
-                          placeholder="Solved"
-                          aria-label="Manual GFG problems solved"
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                        />
-                        <input
-                          type="number"
-                          min={0}
-                          value={draft.score}
-                          onChange={(e) => updateManualField('gfg', 'score', e.target.value)}
-                          placeholder="Score"
-                          aria-label="Manual GFG coding score"
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                        />
-                        <input
-                          type="number"
-                          min={1}
-                          value={draft.rank}
-                          onChange={(e) => updateManualField('gfg', 'rank', e.target.value)}
-                          placeholder="Rank #"
-                          aria-label="Manual GFG institute rank"
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {errorMsg && (
-                  <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">
-                    {errorMsg}
-                  </p>
-                )}
-
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-                  <span className="truncate">{profile.status}</span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {meta.supportsManual && !isManualOpen && (
                       <button
                         type="button"
-                        onClick={() => setManualOpenMap((prev) => ({ ...prev, [key]: true }))}
-                        className="font-medium text-brand-700 hover:underline dark:text-brand-400"
+                        aria-label={`Disconnect ${account.name || meta.name} ${account.handle}`}
+                        disabled={isBusy}
+                        onClick={() => void handleDisconnectAccount(account)}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
+                        title="Disconnect account"
                       >
-                        Manual entry
+                        <Unlink className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
-                    )}
-                    <span>{formatSyncTimestamp(profile.last_synced_at)}</span>
+                    </div>
                   </div>
-                </div>
-              </div>
-            </article>
-          )
-        })}
+
+                  <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+                    {stats.map((stat) => (
+                      <div key={stat.label} className="min-w-0">
+                        <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">{stat.label}</div>
+                        <div
+                          className="text-sm font-semibold tabular-nums truncate text-slate-900 dark:text-white"
+                          title={stat.value}
+                        >
+                          {stat.value}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
       </section>
 
       {/* Topic Mastery Chart + Unified Career Vault Records */}
@@ -1438,7 +1458,7 @@ export default function CareerVaultPage() {
             setRawModalOpen(false)
             void loadVault()
           }}
-          onVaultUpdated={(hasContent) => emitVaultUpdated(hasContent || records.length > 0)}
+          onVaultUpdated={(hasContent) => emitVaultUpdated(hasContent || records.length > 0 || accounts.length > 0)}
         />
       )}
 

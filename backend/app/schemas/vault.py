@@ -72,6 +72,7 @@ class VaultRecordUpdateRequest(BaseModel):
 class PlatformProfileStats(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
+    account_id: str = ""
     platform: PlatformKey
     name: str
     handle: str = ""
@@ -104,17 +105,19 @@ class PlatformSyncRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     handle: str = Field(..., min_length=1, max_length=80)
+    allow_resync: bool = True
     manual_solved_count: int | None = Field(default=None, ge=0, le=20_000)
     manual_coding_score: int | None = Field(default=None, ge=0, le=500_000)
     manual_institute_rank: int | None = Field(default=None, ge=1, le=500_000)
     manual_rating: int | None = Field(default=None, ge=0, le=6_000)
-    manual_stars: str | None = Field(default=None, max_length=16)
+    manual_stars: str | None = Field(default=None, max_length=24)
 
 
 class PlatformSyncResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     profile: PlatformProfileStats
+    accounts: list[PlatformProfileStats] = Field(default_factory=list)
     topic_mastery: dict[str, int] = Field(default_factory=dict)
     dsa_record: VaultRecord | None = None
     synced_records: list[VaultRecord] = Field(default_factory=list)
@@ -126,6 +129,7 @@ class CareerVaultResponse(BaseModel):
     raw_content: str = ""
     updated_at: datetime | None = None
     records: list[VaultRecord] = Field(default_factory=list)
+    accounts: list[PlatformProfileStats] = Field(default_factory=list)
     platforms: dict[str, PlatformProfileStats] = Field(default_factory=dict)
     topic_mastery: dict[str, int] = Field(default_factory=dict)
 

@@ -528,6 +528,7 @@ export interface VaultRecordUpdateRequest {
 }
 
 export interface PlatformProfileStats {
+  account_id?: string
   platform: PlatformKey
   name: string
   handle: string
@@ -558,6 +559,7 @@ export interface PlatformProfileStats {
 
 export interface PlatformSyncRequest {
   handle: string
+  allow_resync?: boolean
   manual_solved_count?: number | null
   manual_coding_score?: number | null
   manual_institute_rank?: number | null
@@ -567,6 +569,7 @@ export interface PlatformSyncRequest {
 
 export interface PlatformSyncResponse {
   profile: PlatformProfileStats
+  accounts?: PlatformProfileStats[]
   topic_mastery: Record<string, number>
   dsa_record?: VaultRecord | null
   synced_records?: VaultRecord[]
@@ -578,6 +581,7 @@ export interface CareerVaultResponse {
   raw_content: string
   updated_at: string | null
   records?: VaultRecord[]
+  accounts?: PlatformProfileStats[]
   platforms?: Record<string, PlatformProfileStats>
   topic_mastery?: Record<string, number>
 }

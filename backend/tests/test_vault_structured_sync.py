@@ -424,3 +424,151 @@ def test_atcoder_hackerrank_and_github_sync_routes(client, session_factory, monk
     assert not any(rid.startswith("v-gh-") for rid in remaining_ids)
 
 
+def test_multi_account_sync_duplicate_guard_and_legacy_migration(client, session_factory, monkeypatch):
+    user_id, session_token, csrf_token = _auth_user(session_factory, "vault-multi-accounts-user")
+    client.cookies.set(settings.auth_session_cookie_name, session_token)
+
+    # Seed legacy single-account dict format directly in DB to verify seamless migration
+    with session_factory() as db:
+        vault = models.CareerVault(
+            id="legacy-vault-id",
+            user_id=user_id,
+            raw_content="",
+            records_json=[],
+            platforms_json={
+                "codeforces": {
+                    "platform": "codeforces",
+                    "name": "Codeforces",
+                    "handle": "Aswathama.",
+                    "connected": True,
+                    "status": "Synced via Official REST API",
+                    "method": "Official Public REST API",
+                    "badge": "Free Official API",
+                    "rating": 1277,
+                    "rank": "Pupil",
+                    "solved_count": 440,
+                }
+            },
+            topic_mastery_json={},
+        )
+        db.add(vault)
+        db.commit()
+
+    get_legacy = client.get("/api/vault")
+    assert get_legacy.status_code == 200
+    migrated_accounts = get_legacy.json()["accounts"]
+    assert len(migrated_accounts) == 1
+    assert migrated_accounts[0]["account_id"] == "codeforces:aswathama."
+    assert migrated_accounts[0]["handle"] == "Aswathama."
+
+    async def fake_cf(handle: str, **_kwargs):
+        is_alt = handle.lower() == "arjun_alt"
+        return platform_sync.PlatformProfileStats(
+            platform="codeforces",
+            name="Codeforces",
+            handle=handle,
+            connected=True,
+            status="Synced",
+            method="Official Public REST API",
+            badge="Free Official API",
+            rating=1680 if is_alt else 1310,
+            rank="Expert" if is_alt else "Pupil",
+            solved_count=200 if is_alt else 455,
+        )
+
+    async def fake_gh(handle: str, **_kwargs):
+        slug = platform_sync._slugify_repo(handle)
+        return (
+            platform_sync.PlatformProfileStats(
+                platform="github",
+                name="GitHub",
+                handle=handle,
+                connected=True,
+                status="Synced",
+                method="Official GitHub REST API",
+                badge="Free Official API",
+                solved_count=0,
+                public_repos=6,
+                total_stars=25,
+                top_language="TypeScript",
+            ),
+            [
+                platform_sync.VaultRecord(
+                    id=f"v-gh-{slug}-repo-core",
+                    category="Projects",
+                    title=f"{handle}-core",
+                    source=f"GitHub (@{handle})",
+                    metric="25★ · TypeScript",
+                    bullet=f"Built {handle}-core on GitHub.",
+                    tags=["TypeScript", "GitHub"],
+                    verified=True,
+                    in_resume=False,
+                )
+            ],
+        )
+
+    monkeypatch.setattr("app.services.vault_service.sync_codeforces", fake_cf)
+    monkeypatch.setattr("app.services.vault_service.sync_github", fake_gh)
+
+    # Duplicate connect with allow_resync=False returns 409 Conflict
+    dup_resp = client.post(
+        "/api/vault/platforms/codeforces/sync",
+        headers=_csrf_headers(csrf_token),
+        json={"handle": "aswathama.", "allow_resync": False},
+    )
+    assert dup_resp.status_code == 409
+
+    # Connect a second Codeforces account (same platform, different handle)
+    cf2_resp = client.post(
+        "/api/vault/platforms/codeforces/sync",
+        headers=_csrf_headers(csrf_token),
+        json={"handle": "arjun_alt", "allow_resync": False},
+    )
+    assert cf2_resp.status_code == 200
+    cf2_data = cf2_resp.json()
+    assert len(cf2_data["accounts"]) == 2
+    # Aggregated DSA record uses max rating (1680 Expert) and summed solved count (440 + 200 = 640)
+    assert "640+ algorithmic problems" in cf2_data["dsa_record"]["bullet"]
+    assert "Codeforces (1680 Expert)" in cf2_data["dsa_record"]["bullet"]
+
+    # Re-sync first Codeforces account with allow_resync=True updates in place without duplicating
+    resync_resp = client.post(
+        "/api/vault/platforms/codeforces/sync",
+        headers=_csrf_headers(csrf_token),
+        json={"handle": "Aswathama.", "allow_resync": True},
+    )
+    assert resync_resp.status_code == 200
+    assert len(resync_resp.json()["accounts"]) == 2
+    assert "655+ algorithmic problems" in resync_resp.json()["dsa_record"]["bullet"]
+
+    # Connect two separate GitHub accounts and verify handle-scoped disconnect
+    gh1 = client.post(
+        "/api/vault/platforms/github/sync",
+        headers=_csrf_headers(csrf_token),
+        json={"handle": "arjun-personal", "allow_resync": False},
+    )
+    assert gh1.status_code == 200
+    gh2 = client.post(
+        "/api/vault/platforms/github/sync",
+        headers=_csrf_headers(csrf_token),
+        json={"handle": "arjun-lab", "allow_resync": False},
+    )
+    assert gh2.status_code == 200
+    assert len(gh2.json()["accounts"]) == 4
+
+    disc_one_gh = client.delete(
+        "/api/vault/platforms/github",
+        params={"handle": "arjun-personal"},
+        headers=_csrf_headers(csrf_token),
+    )
+    assert disc_one_gh.status_code == 200
+    disc_payload = disc_one_gh.json()
+    remaining_handles = [a["handle"] for a in disc_payload["accounts"]]
+    assert "arjun-personal" not in remaining_handles
+    assert "arjun-lab" in remaining_handles
+    remaining_record_ids = [r["id"] for r in disc_payload["records"]]
+    assert "v-gh-arjun-personal-repo-core" not in remaining_record_ids
+    assert "v-gh-arjun-lab-repo-core" in remaining_record_ids
+
+
+

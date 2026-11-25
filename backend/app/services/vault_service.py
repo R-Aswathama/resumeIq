@@ -47,9 +47,13 @@ from app.schemas.vault import (
     WeakVaultBullet,
 )
 from app.services.platform_sync import (
+    PLATFORM_DEFAULTS,
+    PlatformSyncError,
+    _slugify_repo,
     build_synced_dsa_record,
     compute_topic_mastery,
     default_platform_profiles,
+    make_account_id,
     sync_atcoder,
     sync_codechef,
     sync_codeforces,
@@ -97,34 +101,75 @@ def _parse_vault_records(vault: CareerVault | None) -> list[VaultRecord]:
     return records
 
 
-def _parse_vault_platforms(vault: CareerVault | None) -> dict[str, PlatformProfileStats]:
+def _parse_vault_accounts(vault: CareerVault | None) -> list[PlatformProfileStats]:
+    """Load connected accounts from multi-account list or migrate legacy per-platform dict seamlessly."""
+    raw_platforms = getattr(vault, "platforms_json", None)
+    if not raw_platforms:
+        return []
+
+    raw_list: list[Any] = []
+    if isinstance(raw_platforms, list):
+        raw_list = raw_platforms
+    elif isinstance(raw_platforms, dict):
+        if isinstance(raw_platforms.get("accounts"), list):
+            raw_list = raw_platforms["accounts"]
+        else:
+            # Legacy single-account-per-platform dictionary migration
+            for key, value in raw_platforms.items():
+                if key in PLATFORM_DEFAULTS and isinstance(value, dict) and value.get("connected"):
+                    raw_list.append(value)
+
+    accounts: list[PlatformProfileStats] = []
+    seen_ids: set[str] = set()
+    for entry in raw_list:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            parsed = PlatformProfileStats.model_validate(entry)
+        except Exception:
+            continue
+        if not parsed.connected or not parsed.handle.strip():
+            continue
+        acc_id = parsed.account_id or make_account_id(parsed.platform, parsed.handle)
+        if acc_id in seen_ids:
+            continue
+        seen_ids.add(acc_id)
+        accounts.append(parsed.model_copy(update={"account_id": acc_id}))
+    return accounts
+
+
+def _accounts_to_legacy_map(accounts: list[PlatformProfileStats]) -> dict[str, PlatformProfileStats]:
+    """Populate backward-compatible per-platform summary map from connected accounts."""
     profiles = default_platform_profiles()
-    raw_platforms = getattr(vault, "platforms_json", None) or {}
-    if isinstance(raw_platforms, dict):
-        for key, value in raw_platforms.items():
-            if key not in profiles or not isinstance(value, dict):
-                continue
-            try:
-                profiles[key] = PlatformProfileStats.model_validate(value)
-            except Exception:
-                continue
+    for acc in accounts:
+        existing = profiles.get(acc.platform)
+        if existing is None or not existing.connected:
+            profiles[acc.platform] = acc
+        else:
+            # Keep the higher-rated / more-solved account in the legacy single-slot summary
+            cur_score = (existing.rating or existing.contest_rating or 0, existing.solved_count or 0)
+            new_score = (acc.rating or acc.contest_rating or 0, acc.solved_count or 0)
+            if new_score >= cur_score:
+                profiles[acc.platform] = acc
     return profiles
 
 
 def build_career_vault_response(vault: CareerVault | None) -> CareerVaultResponse:
     """Serialize a CareerVault ORM record into the full structured API response."""
     records = _parse_vault_records(vault)
-    platforms = _parse_vault_platforms(vault)
+    accounts = _parse_vault_accounts(vault)
+    platforms = _accounts_to_legacy_map(accounts)
     stored_mastery = getattr(vault, "topic_mastery_json", None)
     if isinstance(stored_mastery, dict) and stored_mastery:
         topic_mastery = {str(k): int(v) for k, v in stored_mastery.items() if isinstance(v, (int, float))}
     else:
-        topic_mastery = compute_topic_mastery(platforms, records)
+        topic_mastery = compute_topic_mastery(accounts, records)
 
     return CareerVaultResponse(
         raw_content=(vault.raw_content if vault else "") or "",
         updated_at=vault.updated_at if vault else None,
         records=records,
+        accounts=accounts,
         platforms=platforms,
         topic_mastery=topic_mastery,
     )
@@ -159,7 +204,7 @@ def create_vault_record(db: Session, user_id: str, payload: VaultRecordCreateReq
     """Create and persist a structured Career Vault record."""
     vault = _get_or_create_vault(db, user_id)
     records = _parse_vault_records(vault)
-    platforms = _parse_vault_platforms(vault)
+    accounts = _parse_vault_accounts(vault)
     clean_tags = [t.strip() for t in payload.tags if t.strip()][:12] or [payload.category]
     record = VaultRecord(
         id=f"vr_{uuid.uuid4().hex[:12]}",
@@ -175,7 +220,7 @@ def create_vault_record(db: Session, user_id: str, payload: VaultRecordCreateReq
     )
     updated_records = [record, *records]
     vault.records_json = [r.model_dump(mode="json") for r in updated_records]
-    vault.topic_mastery_json = compute_topic_mastery(platforms, updated_records)
+    vault.topic_mastery_json = compute_topic_mastery(accounts, updated_records)
     vault.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(vault)
@@ -194,7 +239,7 @@ def update_vault_record(
     if vault is None:
         return None
     records = _parse_vault_records(vault)
-    platforms = _parse_vault_platforms(vault)
+    accounts = _parse_vault_accounts(vault)
     target_idx = next((idx for idx, r in enumerate(records) if r.id == record_id), None)
     if target_idx is None:
         return None
@@ -219,7 +264,7 @@ def update_vault_record(
     updated = current.model_copy(update=updates)
     records[target_idx] = updated
     vault.records_json = [r.model_dump(mode="json") for r in records]
-    vault.topic_mastery_json = compute_topic_mastery(platforms, records)
+    vault.topic_mastery_json = compute_topic_mastery(accounts, records)
     vault.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(vault)
@@ -235,9 +280,9 @@ def delete_vault_record(db: Session, user_id: str, record_id: str) -> bool:
     remaining = [r for r in records if r.id != record_id]
     if len(remaining) == len(records):
         return False
-    platforms = _parse_vault_platforms(vault)
+    accounts = _parse_vault_accounts(vault)
     vault.records_json = [r.model_dump(mode="json") for r in remaining]
-    vault.topic_mastery_json = compute_topic_mastery(platforms, remaining)
+    vault.topic_mastery_json = compute_topic_mastery(accounts, remaining)
     vault.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(vault)
@@ -251,7 +296,18 @@ async def sync_vault_platform(
     platform: PlatformKey,
     payload: PlatformSyncRequest,
 ) -> PlatformSyncResponse:
-    """Sync a coding or engineering platform handle and persist stats, Topic Mastery, and Vault records."""
+    """Sync a coding or engineering platform handle and persist multi-account stats, Topic Mastery, and Vault records."""
+    vault = _get_or_create_vault(db, user_id)
+    accounts = _parse_vault_accounts(vault)
+    candidate_id = make_account_id(platform, payload.handle)
+
+    if not payload.allow_resync and any(acc.account_id == candidate_id for acc in accounts):
+        clean_label = payload.handle.strip().lstrip("@")
+        raise PlatformSyncError(
+            f"{PLATFORM_DEFAULTS[platform]['name']} account '@{clean_label}' is already connected.",
+            status_code=409,
+        )
+
     synced_live = True
     warning: str | None = None
     extra_records: list[VaultRecord] = []
@@ -292,39 +348,49 @@ async def sync_vault_platform(
             manual_institute_rank=payload.manual_institute_rank,
         )
 
-    vault = _get_or_create_vault(db, user_id)
-    platforms = _parse_vault_platforms(vault)
-    platforms[platform] = profile
+    acc_id = make_account_id(platform, profile.handle)
+    profile = profile.model_copy(update={"account_id": acc_id})
+
+    existing_acc_idx = next((idx for idx, a in enumerate(accounts) if a.account_id == acc_id), None)
+    if existing_acc_idx is not None:
+        accounts[existing_acc_idx] = profile
+    else:
+        accounts = [profile, *accounts]
 
     records = _parse_vault_records(vault)
     existing_in_resume = {r.id: r.in_resume for r in records}
     synced_records_out: list[VaultRecord] = []
 
-    dsa_record = build_synced_dsa_record(platforms)
+    dsa_record = build_synced_dsa_record(accounts)
+    records = [r for r in records if r.id != "v-dsa-synced"]
     if dsa_record is not None:
         if dsa_record.id in existing_in_resume:
             dsa_record = dsa_record.model_copy(update={"in_resume": existing_in_resume[dsa_record.id]})
-        records = [r for r in records if r.id != dsa_record.id]
         records = [dsa_record, *records]
         if platform != "github":
             synced_records_out.append(dsa_record)
 
     if platform == "github":
-        records = [r for r in records if not r.id.startswith("v-gh-")]
+        handle_slug = _slugify_repo(profile.handle)
+        prefix = f"v-gh-{handle_slug}-"
+        records = [
+            r
+            for r in records
+            if not r.id.startswith(prefix) and r.id != "v-gh-portfolio" and not r.id.startswith("v-gh-repo-")
+        ]
         preserved_gh: list[VaultRecord] = []
         for gh_rec in extra_records:
             if gh_rec.id in existing_in_resume:
                 gh_rec = gh_rec.model_copy(update={"in_resume": existing_in_resume[gh_rec.id]})
             preserved_gh.append(gh_rec)
-        # Insert GitHub records right after v-dsa-synced if present
         if records and records[0].id == "v-dsa-synced":
             records = [records[0], *preserved_gh, *records[1:]]
         else:
             records = [*preserved_gh, *records]
         synced_records_out.extend(preserved_gh)
 
-    topic_mastery = compute_topic_mastery(platforms, records)
-    vault.platforms_json = {k: v.model_dump(mode="json") for k, v in platforms.items()}
+    topic_mastery = compute_topic_mastery(accounts, records)
+    vault.platforms_json = {"accounts": [a.model_dump(mode="json") for a in accounts]}
     vault.records_json = [r.model_dump(mode="json") for r in records]
     vault.topic_mastery_json = dict(topic_mastery)
     vault.updated_at = datetime.now(timezone.utc)
@@ -334,6 +400,7 @@ async def sync_vault_platform(
 
     return PlatformSyncResponse(
         profile=profile,
+        accounts=accounts,
         topic_mastery=topic_mastery,
         dsa_record=dsa_record,
         synced_records=synced_records_out,
@@ -342,22 +409,37 @@ async def sync_vault_platform(
     )
 
 
-def disconnect_vault_platform(db: Session, user_id: str, platform: PlatformKey) -> CareerVaultResponse:
-    """Disconnect a synced platform and recalculate synced Vault records and Topic Mastery."""
+def disconnect_vault_platform(
+    db: Session,
+    user_id: str,
+    platform: PlatformKey,
+    handle: str | None = None,
+) -> CareerVaultResponse:
+    """Disconnect a specific (platform, handle) account or all accounts for a platform."""
     vault = _get_or_create_vault(db, user_id)
-    platforms = _parse_vault_platforms(vault)
-    platforms[platform] = default_platform_profiles()[platform]
+    accounts = _parse_vault_accounts(vault)
+    if handle and handle.strip():
+        target_id = make_account_id(platform, handle)
+        accounts = [a for a in accounts if a.account_id != target_id]
+    else:
+        accounts = [a for a in accounts if a.platform != platform]
 
     records = _parse_vault_records(vault)
     if platform == "github":
-        records = [r for r in records if not r.id.startswith("v-gh-")]
-    dsa_record = build_synced_dsa_record(platforms)
+        if handle and handle.strip():
+            handle_slug = _slugify_repo(handle.strip())
+            prefix = f"v-gh-{handle_slug}-"
+            records = [r for r in records if not r.id.startswith(prefix)]
+        else:
+            records = [r for r in records if not r.id.startswith("v-gh-")]
+
+    dsa_record = build_synced_dsa_record(accounts)
     records = [r for r in records if r.id != "v-dsa-synced"]
     if dsa_record is not None:
         records = [dsa_record, *records]
 
-    topic_mastery = compute_topic_mastery(platforms, records)
-    vault.platforms_json = {k: v.model_dump(mode="json") for k, v in platforms.items()}
+    topic_mastery = compute_topic_mastery(accounts, records)
+    vault.platforms_json = {"accounts": [a.model_dump(mode="json") for a in accounts]}
     vault.records_json = [r.model_dump(mode="json") for r in records]
     vault.topic_mastery_json = dict(topic_mastery)
     vault.updated_at = datetime.now(timezone.utc)

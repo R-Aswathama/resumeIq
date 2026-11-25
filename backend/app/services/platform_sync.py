@@ -105,6 +105,12 @@ def validate_platform_handle(handle: str) -> str:
     return cleaned
 
 
+def make_account_id(platform: PlatformKey, handle: str) -> str:
+    """Build a canonical case-insensitive identifier for a (platform, handle) pair."""
+    normalized = handle.strip().lstrip("@") if platform == "hackerearth" else handle.strip()
+    return f"{platform}:{normalized.lower()}"
+
+
 def clear_platform_cache() -> None:
     """Clear in-memory sync cache (used in tests)."""
     _PLATFORM_CACHE.clear()
@@ -738,12 +744,14 @@ async def sync_github(
         top_language = top_languages[0] if top_languages else None
 
         now = datetime.now(timezone.utc)
+        handle_slug = _slugify_repo(cleaned)
         stats = PlatformProfileStats(
+            account_id=make_account_id("github", cleaned),
             platform="github",
             name=PLATFORM_DEFAULTS["github"]["name"],
             handle=cleaned,
             connected=True,
-            status="Synced via Official REST API",
+            status="Synced",
             method=PLATFORM_DEFAULTS["github"]["method"],
             badge=PLATFORM_DEFAULTS["github"]["badge"],
             last_synced_at=now,
@@ -765,13 +773,13 @@ async def sync_github(
                 portfolio_metrics.append(top_language)
             records.append(
                 VaultRecord(
-                    id="v-gh-portfolio",
+                    id=f"v-gh-{handle_slug}-portfolio",
                     category="Projects",
                     title=f"GitHub Open-Source Portfolio (@{cleaned})",
-                    source="GitHub REST API",
+                    source=f"GitHub (@{cleaned})",
                     metric=" · ".join(portfolio_metrics),
                     bullet=(
-                        f"Built and maintained {public_repos} public software repositories on GitHub"
+                        f"Built and maintained {public_repos} public software repositories on GitHub (@{cleaned})"
                         f"{lang_clause}{star_clause}."
                     ),
                     tags=(top_languages[:3] + ["GitHub", "Open Source"])[:6],
@@ -809,10 +817,10 @@ async def sync_github(
             star_suffix = f", earning {stars} stars on GitHub" if stars > 0 else " on GitHub"
             records.append(
                 VaultRecord(
-                    id=f"v-gh-repo-{_slugify_repo(repo_name)}",
+                    id=f"v-gh-{handle_slug}-repo-{_slugify_repo(repo_name)}",
                     category="Projects",
                     title=repo_name,
-                    source="GitHub Repository",
+                    source=f"GitHub (@{cleaned})",
                     metric=" · ".join(metric_bits) if metric_bits else "Public Repo",
                     bullet=f"{bullet_body}{lang_suffix}{star_suffix}.",
                     tags=[t for t in [lang, "GitHub", "Projects"] if t][:5],
@@ -1121,20 +1129,27 @@ async def sync_gfg(
     return stats, synced_live, scrape_warning if not synced_live else None
 
 
+def _iter_profiles(
+    platforms_or_accounts: dict[str, PlatformProfileStats] | list[PlatformProfileStats],
+) -> list[PlatformProfileStats]:
+    if isinstance(platforms_or_accounts, dict):
+        return list(platforms_or_accounts.values())
+    return list(platforms_or_accounts)
+
+
 def compute_topic_mastery(
-    platforms: dict[str, PlatformProfileStats],
+    platforms: dict[str, PlatformProfileStats] | list[PlatformProfileStats],
     records: list[VaultRecord],
 ) -> dict[str, int]:
-    """Merge topic counts across synced platforms and Vault records into consistent buckets."""
+    """Merge topic counts across all synced accounts and Vault records into consistent buckets."""
     totals: dict[str, int] = {bucket: 0 for bucket in TOPIC_BUCKETS}
 
-    for profile in platforms.values():
-        if not profile.connected:
+    for profile in _iter_profiles(platforms):
+        if not profile.connected or profile.platform == "github":
             continue
         for bucket, count in (profile.topic_counts or {}).items():
             if bucket in totals and isinstance(count, int) and count > 0:
                 totals[bucket] += count
-        # If a platform has solved problems without granular tag breakdowns (e.g. GFG), attribute conservatively
         if profile.solved_count > 0 and not profile.topic_counts:
             totals["Arrays & Hashing"] += max(1, int(profile.solved_count * 0.35))
             totals["Trees & Tries"] += max(0, int(profile.solved_count * 0.2))
@@ -1153,14 +1168,69 @@ def compute_topic_mastery(
     return totals
 
 
-def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> VaultRecord | None:
-    """Create or update the unified verified DSA summary Vault record from connected coding platforms."""
-    connected = [p for p in platforms.values() if p.connected and p.platform != "github"]
+def _aggregate_platform_group(group: list[PlatformProfileStats]) -> PlatformProfileStats:
+    """Combine multiple accounts on the same coding platform safely (max rating, summed solved)."""
+    if len(group) == 1:
+        return group[0]
+
+    best = max(
+        group,
+        key=lambda p: (
+            p.rating or p.contest_rating or 0,
+            p.coding_score or 0,
+            p.solved_count or 0,
+        ),
+    )
+    ratings = [p.rating for p in group if isinstance(p.rating, int)]
+    max_ratings = [p.max_rating for p in group if isinstance(p.max_rating, int)]
+    contest_ratings = [p.contest_rating for p in group if isinstance(p.contest_rating, int)]
+    inst_ranks = [p.institute_rank for p in group if isinstance(p.institute_rank, int) and p.institute_rank > 0]
+    coding_scores = [p.coding_score for p in group if isinstance(p.coding_score, int)]
+
+    return best.model_copy(
+        update={
+            "rating": max(ratings) if ratings else None,
+            "max_rating": max(max_ratings) if max_ratings else None,
+            "contest_rating": max(contest_ratings) if contest_ratings else None,
+            "institute_rank": min(inst_ranks) if inst_ranks else None,
+            "coding_score": sum(coding_scores) if coding_scores else None,
+            "solved_count": sum(max(0, p.solved_count) for p in group),
+            "easy": sum(p.easy or 0 for p in group) if any(p.easy for p in group) else None,
+            "medium": sum(p.medium or 0 for p in group) if any(p.medium for p in group) else None,
+            "hard": sum(p.hard or 0 for p in group) if any(p.hard for p in group) else None,
+        }
+    )
+
+
+def build_synced_dsa_record(
+    platforms: dict[str, PlatformProfileStats] | list[PlatformProfileStats],
+) -> VaultRecord | None:
+    """Create or update the unified verified DSA summary Vault record across all connected coding accounts."""
+    connected = [p for p in _iter_profiles(platforms) if p.connected and p.platform != "github"]
     if not connected:
         return None
 
+    grouped: dict[str, list[PlatformProfileStats]] = {}
+    for p in connected:
+        grouped.setdefault(p.platform, []).append(p)
+
+    merged_by_platform = {k: _aggregate_platform_group(v) for k, v in grouped.items()}
+    ordered_keys: tuple[PlatformKey, ...] = (
+        "codeforces",
+        "leetcode",
+        "atcoder",
+        "codechef",
+        "hackerrank",
+        "hackerearth",
+        "gfg",
+    )
+
     total_solved = sum(max(0, p.solved_count) for p in connected)
-    source_names = " + ".join(p.name for p in connected)
+    source_names = " + ".join(
+        f"{merged_by_platform[k].name} ({len(grouped[k])})" if len(grouped[k]) > 1 else merged_by_platform[k].name
+        for k in ordered_keys
+        if k in merged_by_platform
+    )
     metric_parts: list[str] = []
     bullet_parts: list[str] = []
     tags: list[str] = ["Algorithms", "Data Structures"]
@@ -1168,8 +1238,8 @@ def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> Vault
     if total_solved > 0:
         metric_parts.append(f"{total_solved}+ problems solved")
 
-    cf = platforms.get("codeforces")
-    if cf and cf.connected:
+    cf = merged_by_platform.get("codeforces")
+    if cf:
         if cf.rating:
             rank_label = f" {cf.rank}" if cf.rank and cf.rank.lower() != "unrated" else ""
             metric_parts.append(f"CF {cf.rank or 'Rated'} ({cf.rating})")
@@ -1178,8 +1248,8 @@ def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> Vault
             bullet_parts.append(f"Codeforces (@{cf.handle})")
         tags.append("Codeforces")
 
-    lc = platforms.get("leetcode")
-    if lc and lc.connected:
+    lc = merged_by_platform.get("leetcode")
+    if lc:
         lc_details: list[str] = []
         if lc.contest_rating:
             metric_parts.append(f"LC {lc.contest_rating}")
@@ -1192,8 +1262,8 @@ def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> Vault
         bullet_parts.append(f"LeetCode{suffix}")
         tags.append("LeetCode")
 
-    ac = platforms.get("atcoder")
-    if ac and ac.connected:
+    ac = merged_by_platform.get("atcoder")
+    if ac:
         ac_details: list[str] = []
         color_label = ac.rank if ac.rank and ac.rank.lower() != "unrated" else None
         if ac.rating:
@@ -1205,8 +1275,8 @@ def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> Vault
         bullet_parts.append(f"AtCoder{suffix}")
         tags.append("AtCoder")
 
-    cc = platforms.get("codechef")
-    if cc and cc.connected:
+    cc = merged_by_platform.get("codechef")
+    if cc:
         cc_details: list[str] = []
         star_label = cc.rank if cc.rank and cc.rank.lower() not in {"unrated", "rated"} else None
         if star_label and cc.rating:
@@ -1223,8 +1293,8 @@ def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> Vault
         bullet_parts.append(f"CodeChef{suffix}")
         tags.append("CodeChef")
 
-    hr = platforms.get("hackerrank")
-    if hr and hr.connected:
+    hr = merged_by_platform.get("hackerrank")
+    if hr:
         hr_label = hr.rank if hr.rank and hr.rank.lower() != "verified" else None
         if hr_label:
             metric_parts.append(f"HR {hr_label}")
@@ -1235,8 +1305,8 @@ def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> Vault
             bullet_parts.append(f"HackerRank (@{hr.handle})")
         tags.append("HackerRank")
 
-    he = platforms.get("hackerearth")
-    if he and he.connected:
+    he = merged_by_platform.get("hackerearth")
+    if he:
         he_details: list[str] = []
         if he.rating:
             metric_parts.append(f"HE {he.rating}")
@@ -1249,8 +1319,8 @@ def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> Vault
         bullet_parts.append(f"HackerEarth{suffix}")
         tags.append("HackerEarth")
 
-    gfg = platforms.get("gfg")
-    if gfg and gfg.connected:
+    gfg = merged_by_platform.get("gfg")
+    if gfg:
         gfg_details: list[str] = []
         if gfg.institute_rank:
             gfg_details.append(f"Institute Rank #{gfg.institute_rank}")
@@ -1279,7 +1349,7 @@ def build_synced_dsa_record(platforms: dict[str, PlatformProfileStats]) -> Vault
         category="DSA & Coding",
         title="Competitive Programming & DSA Mastery",
         source=source_names,
-        metric=" · ".join(metric_parts) if metric_parts else f"{len(connected)} platform connected",
+        metric=" · ".join(metric_parts) if metric_parts else f"{len(connected)} profile connected",
         bullet=bullet,
         tags=tags[:8],
         verified=True,

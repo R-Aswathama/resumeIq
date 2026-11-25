@@ -793,9 +793,15 @@ export async function syncVaultPlatform(
   }
 }
 
-export async function disconnectVaultPlatform(platform: PlatformKey): Promise<CareerVaultResponse> {
+export async function disconnectVaultPlatform(
+  platform: PlatformKey,
+  handle?: string,
+): Promise<CareerVaultResponse> {
   try {
-    const { data } = await api.delete<CareerVaultResponse>(`/vault/platforms/${platform}`)
+    const trimmed = handle?.trim()
+    const { data } = await api.delete<CareerVaultResponse>(`/vault/platforms/${platform}`, {
+      params: trimmed ? { handle: trimmed } : undefined,
+    })
     return data
   } catch (err) {
     throw buildApiError(err, `Could not disconnect ${platform} right now.`)
