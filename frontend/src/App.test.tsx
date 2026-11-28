@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { Link, MemoryRouter } from 'react-router-dom'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { createMemoryRouter, Link, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import * as api from './api/client'
 
 vi.mock('./auth/AuthContext', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
@@ -31,6 +32,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   if (previousScroll) Object.defineProperty(Element.prototype, 'scrollIntoView', previousScroll)
   else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
@@ -52,18 +54,19 @@ describe('Public anchor navigation', () => {
     render(<MemoryRouter initialEntries={['/#analyze']}><App /></MemoryRouter>)
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
   })
+})
 
-  it('recognizes both /showcase/:token and /share/:token routes', () => {
-    const { unmount } = render(
-      <MemoryRouter initialEntries={['/showcase/token-abc']}>
-        <App />
-      </MemoryRouter>,
-    )
-    unmount()
-    render(
-      <MemoryRouter initialEntries={['/share/token-abc']}>
-        <App />
-      </MemoryRouter>,
-    )
+describe('Shared report navigation', () => {
+  it.each(['/share', '/showcase'])('leaves %s for home and reopens the report with Back', async (alias) => {
+    vi.spyOn(api, 'getSharedReport').mockRejectedValue(new Error('Report expired'))
+    const router = createMemoryRouter([{ path: '*', element: <App /> }], {
+      initialEntries: [`${alias}/expired-token`],
+    })
+    render(<RouterProvider router={router} />)
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Explore TryResumeIQ' }))
+    expect(await screen.findByText('Checker')).toBeInTheDocument()
+    await act(() => router.navigate(-1))
+    expect(await screen.findByRole('heading', { name: 'Shared report unavailable' })).toBeInTheDocument()
   })
 })
