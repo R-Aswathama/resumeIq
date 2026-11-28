@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import Nav from './Nav'
 import FeedbackWidget, { requestFeedback } from './FeedbackWidget'
 
 const mocks = vi.hoisted(() => ({
@@ -31,6 +32,18 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('FeedbackWidget', () => {
+  it('opens feedback from Help on a focused screen and returns keyboard focus on Escape', async () => {
+    render(<MemoryRouter initialEntries={['/resume-editor/guest']}>
+      <Nav feedbackInHelp /><FeedbackWidget floating={false} />
+    </MemoryRouter>)
+    expect(screen.queryByRole('button', { name: 'Send feedback' })).not.toBeInTheDocument()
+    const help = screen.getByRole('button', { name: 'Help and feedback' })
+    fireEvent.click(help)
+    await waitFor(() => expect(screen.getByLabelText('Your feedback')).toHaveFocus())
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(help).toHaveFocus())
+  })
+
   it('uses privacy-specific language for privacy questions', async () => {
     renderWidget('/privacy')
 

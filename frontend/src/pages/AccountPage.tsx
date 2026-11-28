@@ -128,7 +128,7 @@ export default function AccountPage() {
             </div>
             <span className="min-w-0 flex-1">
               <span className="block font-semibold text-slate-900 dark:text-white">My reports</span>
-              <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Review analyses and manage sharing.</span>
+              <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Open a report to preview, create or revoke its share links.</span>
             </span>
             <ArrowRight className="h-4 w-4 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-brand-700 dark:group-hover:text-brand-400" aria-hidden="true" />
           </Link>

@@ -141,12 +141,14 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
   const [reports, setReports] = useState<ReportSummary[]>([])
   const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
   const [dataLoading, setDataLoading] = useState(true)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadErrors, setLoadErrors] = useState({ reports: '', resumes: '' })
   const [reloadToken, setReloadToken] = useState(0)
 
   // Search, filter & selection state
   const [searchQuery, setSearchQuery] = useState('')
   const activeTab = initialView === 'reports' || initialView === 'resumes' ? initialView : 'all'
+  const loadError = [loadErrors.reports, loadErrors.resumes].filter(Boolean).join(' ') || null
+  const listUnavailable = activeTab === 'all' ? Boolean(loadError) : Boolean(loadErrors[activeTab])
   const activeTagFilter = searchParams.get('tag') || null
   const activeCompanyFilter = activeTagFilter ? null : searchParams.get('company') || null
   const [showAllFilterPills, setShowAllFilterPills] = useState(false)
@@ -230,17 +232,17 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
     if (!user || loading) return
     let active = true
     setDataLoading(true)
-    setLoadError(null)
+    setLoadErrors({ reports: '', resumes: '' })
     const limit = recentOnly ? RECENT_LIMIT : undefined
     Promise.allSettled([getOwnedReports(limit), canCreate ? getManualResumes(limit) : Promise.resolve([])])
       .then(([reportResult, resumeResult]) => {
         if (!active) return
-        const errors: string[] = []
         if (reportResult.status === 'fulfilled') setReports(reportResult.value)
-        else errors.push(reportResult.reason?.message || 'Could not load reports.')
         if (resumeResult.status === 'fulfilled') setResumes(resumeResult.value)
-        else errors.push(resumeResult.reason?.message || 'Could not load resumes.')
-        setLoadError(errors.join(' ') || null)
+        setLoadErrors({
+          reports: reportResult.status === 'rejected' ? 'Could not load saved reports.' : '',
+          resumes: resumeResult.status === 'rejected' ? 'Could not load saved resumes.' : '',
+        })
         setDataLoading(false)
       })
 
@@ -1175,6 +1177,8 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
   const hasFilters = Boolean(searchQuery.trim() || activeTagFilter || activeCompanyFilter || activeTab !== 'all')
   const visiblePills = showAllFilterPills ? filterPills : filterPills.slice(0, MAX_VISIBLE_FILTER_PILLS)
   const hiddenPillCount = Math.max(0, filterPills.length - MAX_VISIBLE_FILTER_PILLS)
+  const noFilterMatches = hasFilters && allItems.length > 0
+  const emptyListMessage = activeTab === 'reports' ? 'No saved reports yet' : activeTab === 'resumes' ? 'No saved resumes yet' : 'No reports or resumes yet'
   const filteredResumeCount = filteredItems.filter((i) => i.kind === 'resume').length
   const filteredReportCount = filteredItems.filter((i) => i.kind === 'report').length
 
@@ -1387,7 +1391,7 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
       {/* 3. Single Split Workspace Frame */}
       {dataLoading ? (
         <WorkspaceLoading />
-      ) : (
+      ) : listUnavailable && !filteredItems.length ? null : (
         <section
           aria-label="Workspace list and preview"
           className="grid flex-1 grid-cols-1 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900 lg:min-h-[calc(100dvh-13.5rem)] lg:grid-cols-12"
@@ -1414,14 +1418,14 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
             {paginatedItems.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
                 <p className="text-sm font-medium text-slate-700 dark:text-zinc-200">
-                  {hasFilters ? 'No matching resumes or reports.' : 'No reports or resumes yet'}
+                  {noFilterMatches ? 'No matching resumes or reports.' : emptyListMessage}
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-                  {hasFilters
+                  {noFilterMatches
                     ? 'Try a different keyword or clear your active tag filter.'
                     : 'Create your first resume draft or run an analysis on a job link.'}
                 </p>
-                {hasFilters ? (
+                {noFilterMatches ? (
                   <button
                     type="button"
                     onClick={resetAllFilters}

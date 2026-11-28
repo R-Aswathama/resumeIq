@@ -1,9 +1,9 @@
 """Public API schemas for the server-side authentication boundary."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class AuthenticatedUserResponse(BaseModel):
@@ -37,6 +37,12 @@ class ReportShareLinkResponse(BaseModel):
     created_at: datetime
     expires_at: datetime
     revoked_at: datetime | None = None
+
+    @field_validator("created_at", "expires_at", "revoked_at")
+    @classmethod
+    def utc_timestamp(cls, value: datetime | None) -> datetime | None:
+        # SQLite returns UTC timestamps without their offset.
+        return value.replace(tzinfo=timezone.utc) if value is not None and value.tzinfo is None else value
 
 
 class CreatedReportShareLinkResponse(ReportShareLinkResponse):

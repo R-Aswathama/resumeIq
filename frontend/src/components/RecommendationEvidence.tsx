@@ -207,10 +207,17 @@ export function RequirementEvidenceView({
 }) {
   const [filter, setFilter] = useState<'all' | 'not_found' | 'potential_support' | 'needs_clarification'>('all')
 
-  const validRequirements = reviewedRequirements(mapping)
-  const baseRequirements = onlySupported
-    ? validRequirements.filter((item) => item.match_status === 'potential_support')
-    : validRequirements
+  // Filter before merging equivalent requirements so a private gap cannot contribute a quotation.
+  const validRequirements = reviewedRequirements(onlySupported ? {
+    ...mapping,
+    requirements: mapping.requirements.filter(item => item.match_status === 'potential_support')
+      .map(item => ({
+        ...item,
+        resume_evidence: item.resume_evidence.filter(p => p.source === 'resume' && p.document_version === mapping.resume_version),
+      }))
+      .filter(item => item.resume_evidence.length > 0),
+  } : mapping)
+  const baseRequirements = validRequirements
 
   if (onlySupported && baseRequirements.length === 0) {
     return null

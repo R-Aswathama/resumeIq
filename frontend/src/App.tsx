@@ -24,6 +24,7 @@ const ResumeEditorPage = lazy(() => import('./pages/ResumeEditorPage'))
 const SharedReportPage = lazy(() => import('./pages/SharedReportPage'))
 const TransientReviewPage = lazy(() => import('./pages/TransientReviewPage'))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
+const WritingStudioLayout = lazy(() => import('./pages/WritingStudioLayout'))
 const CoverLetterPage = lazy(() => import('./pages/CoverLetterPage'))
 const OutreachPage = lazy(() => import('./pages/OutreachPage'))
 const CareerVaultPage = lazy(() => import('./pages/CareerVaultPage'))
@@ -36,7 +37,6 @@ function AppLayout() {
   const documentKey = JSON.stringify([user?.id, location.pathname])
   const routeParams = new URLSearchParams(location.search)
   const recentOnly = !['view', 'tag', 'company'].some(filter => routeParams.has(filter))
-  const studioKey = JSON.stringify([user?.id, routeParams.get('reportId'), routeParams.get('resumeId')])
   const isReportPage = useMatch('/report/:id') !== null
   const shareMatch = useMatch('/share/:token')
   const showcaseMatch = useMatch('/showcase/:token')
@@ -59,6 +59,9 @@ function AppLayout() {
   }, [location.hash, location.pathname, location.key])
 
   const isDashboardPage = location.pathname === '/dashboard' || location.pathname === '/resume-editor' || location.pathname === '/reports'
+  const feedbackInHelp = isDashboardPage || isResumeEditorPage || location.pathname === '/resume-editor/new'
+  const pageName = isResumeEditorPage ? 'resume editor' : isDashboardPage ? 'workspace' : isSharedReportPage ? 'shared report'
+    : isReportPage ? 'report' : location.pathname === ANALYZE_PATH ? 'analyzer' : 'page'
   const isWidePage =
     isDashboardPage ||
     isReportPage ||
@@ -73,9 +76,10 @@ function AppLayout() {
   return (
     <div className={`flex min-h-[100dvh] ${isResumeEditorPage ? 'overflow-x-clip' : 'overflow-hidden'} flex-col`}>
       <PageMetadata />
-      <Nav />
+      <Nav feedbackInHelp={feedbackInHelp} />
       <main className={`mx-auto w-full flex-1 min-h-0 flex flex-col ${isResumeEditorPage ? 'editor-shell px-4 sm:px-6 lg:px-8 pt-2 sm:pt-2.5 pb-2 sm:pb-3' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-6 sm:py-8' : 'px-4 py-8'} ${isResumeEditorPage || isWidePage ? 'max-w-none' : 'max-w-6xl'}`}>
-        <ErrorBoundary>
+        <ErrorBoundary resetKey={JSON.stringify([user?.id, location.key])} pageName={pageName}
+          guestEditor={isGuestResumeEditorPage} signedIn={Boolean(user)} workspace={isDashboardPage}>
           <Suspense
             fallback={
               <div className="grid place-items-center py-24">
@@ -108,8 +112,10 @@ function AppLayout() {
               <Route path="/resume-editor/guest" element={<ResumeEditorPage guestSession={guestSession} />} />
               <Route path="/report/:id/resume" element={<ResumeEditorPage key={documentKey} />} />
               <Route path="/resume/:id" element={<ResumeEditorPage key={documentKey} />} />
-              <Route path="/cover-letter" element={<CoverLetterPage key={studioKey} />} />
-              <Route path="/outreach" element={<OutreachPage key={studioKey} />} />
+              <Route element={<WritingStudioLayout key={user?.id} />}>
+                <Route path="/cover-letter" element={<CoverLetterPage />} />
+                <Route path="/outreach" element={<OutreachPage />} />
+              </Route>
               <Route path="/showcase/:token" element={<SharedReportPage />} />
               <Route path="/share/:token" element={<SharedReportPage />} />
               <Route path="*" element={<NotFoundPage />} />
@@ -120,7 +126,7 @@ function AppLayout() {
       {!isResumeEditorPage && (
         <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isSharedReportPage} />
       )}
-      <FeedbackWidget />
+      <FeedbackWidget floating={!feedbackInHelp} />
     </div>
   )
 }

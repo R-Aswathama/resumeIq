@@ -3,9 +3,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ANALYZE_PATH } from '../routes'
 import { useAuth } from '../auth/AuthContext'
 import BrandLogo from './BrandLogo'
+import { requestFeedback } from './FeedbackWidget'
 import ThemeToggle from './ThemeToggle'
 
-export default function Nav() {
+export default function Nav({ feedbackInHelp = false }: { feedbackInHelp?: boolean }) {
   const { user, loading, logout } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
@@ -119,6 +120,14 @@ export default function Nav() {
                 {label}
               </Link>
             ))}
+            {feedbackInHelp && <button type="button" aria-haspopup="dialog" title="Help and feedback"
+              className={`min-h-11 rounded-lg px-3 text-left text-sm lg:min-h-0 ${idleNavClass}`}
+              onClick={event => {
+                const trigger = menuOpen ? menuButtonRef.current : event.currentTarget
+                setMenuOpen(false)
+                trigger?.focus()
+                requestFeedback('problem')
+              }}>Help and feedback</button>}
             <ThemeToggle className="min-h-11 lg:min-h-0" showLabel />
             {!loading && user && (
               <button

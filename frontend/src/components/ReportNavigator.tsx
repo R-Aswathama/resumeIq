@@ -14,6 +14,16 @@ interface SectionGuideMeta {
 }
 
 const SECTION_GUIDE: Record<string, SectionGuideMeta> = {
+  'showcase-overview': {
+    summary: 'The candidate’s scores, summary and demonstrated skills for this role.',
+    whatItShows: ['Overall match, ATS alignment and level fit.'],
+    howToRead: ['Use the strengths tab to inspect supporting excerpts when available.'],
+  },
+  'showcase-strengths': {
+    summary: 'Skills and supporting evidence for this role.',
+    whatItShows: ['Matched skills and available citations from the resume and job description.'],
+    howToRead: ['Open a matched requirement to compare the cited passages.'],
+  },
   overview: {
     summary:
       'A snapshot of your overall role match, ATS alignment, level fit, and top 3 source-backed improvements.',

@@ -224,6 +224,13 @@ export interface OutreachKit {
   vault_story_used?: string | null
 }
 
+export interface ShowcaseReport {
+  demo: boolean
+  result: Pick<AnalysisResult,
+    'candidate_name' | 'target_role' | 'target_company' | 'level_fit' | 'level_fit_note' |
+    'overall_match' | 'ats_score' | 'summary' | 'strengths' | 'requirement_evidence'>
+}
+
 export interface AnalysisResponse {
   id?: string | null
   created_at: string

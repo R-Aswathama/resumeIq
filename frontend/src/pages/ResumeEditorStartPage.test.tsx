@@ -214,7 +214,8 @@ describe('ResumeEditorStartPage', () => {
     mocks.getOwnedReports.mockRejectedValueOnce(new Error('Saved work unavailable.'))
     renderPage()
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Saved work unavailable.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load saved reports.')
+    expect(screen.queryByText('No reports or resumes yet')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Create new resume' })).toBeInTheDocument()
     mocks.getOwnedReports.mockResolvedValue([])
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))

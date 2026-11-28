@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -15,6 +16,7 @@ from app.database import Base, get_db
 from app.main import app
 from app.models import Analysis, ReportShareLink, ResumeDocument
 from app.services.auth_sessions import HostedIdentity, get_or_create_user, issue_session
+from app.services.evidence_mapping import build_evidence_context
 from app.services.report_share_links import create_share_link, resolve_active_share_link
 
 
@@ -94,6 +96,24 @@ def test_owner_can_create_read_and_revoke_a_share_token(monkeypatch, client, ses
         )
         db.commit()
 
+    with session_factory() as db:
+        row = db.get(Analysis, report_id)
+        data = dict(row.result)
+        data["future_private_field"] = "private canary"
+        data["company_scoring"] = {"notes": "private canary"}
+        if evidence_enabled:
+            mapping = build_evidence_context(
+                "Experience\nBuilt production APIs in Python for the billing team.",
+                "Required skills\nExperience building production APIs in Python is required.",
+            ).report.model_dump()
+            item = deepcopy(mapping["requirements"][0])
+            item.update(id="private-gap", topic="private canary", match_status="needs_clarification")
+            mapping["requirements"].append(item)
+            mapping["requirements"][0]["requirement"]["future_private_field"] = "private canary"
+            data["requirement_evidence"] = mapping
+        row.result = data
+        db.commit()
+
     created = client.post(
         f"/api/reports/{report_id}/share-links",
         headers={"Origin": _ORIGIN, "X-CSRF-Token": csrf_token},
@@ -111,20 +131,21 @@ def test_owner_can_create_read_and_revoke_a_share_token(monkeypatch, client, ses
     showcase = client.get(f"/api/showcase/{share_link['token']}")
     assert showcase.status_code == 200
     assert showcase.json() == shared.json()
-    assert shared.json()["id"] == report_id
-    assert "source_data" not in shared.json()
-    assert "saved_data" not in shared.json()
-    assert "proposals" not in shared.json()
-    assert "resume_editor" not in shared.json()["result"]
-    assert (shared.json()["result"]["requirement_evidence"] is not None) == evidence_enabled
-    # External sharing strips internal coaching, rewrites, missing gaps, and interview prep
-    assert shared.json()["result"]["bullet_improvements"] == []
-    assert shared.json()["result"]["resume_additions"] == []
-    assert shared.json()["result"]["missing_skills"] == []
-    assert shared.json()["result"]["missing_projects"] == []
-    assert shared.json()["result"]["roadmap"] == []
-    assert shared.json()["result"]["interview_questions"] == []
-    assert shared.json()["result"]["interview_prep"] is None
+    assert set(shared.json()) == {"demo", "result"}
+    assert set(shared.json()["result"]) == {
+        "candidate_name", "target_role", "target_company", "level_fit", "level_fit_note",
+        "overall_match", "ats_score", "strengths", "summary", "requirement_evidence",
+    }
+    assert "private canary" not in shared.text
+    assert "private-gap" not in shared.text
+    assert "private-shared-resume" not in shared.text
+    assert shared.headers["Cache-Control"] == "private, no-store"
+    mapping = shared.json()["result"]["requirement_evidence"]
+    assert (mapping is not None) == evidence_enabled
+    if evidence_enabled:
+        assert mapping["requirements"]
+        assert all(item["match_status"] == "potential_support" and item["resume_evidence"] for item in mapping["requirements"])
+    assert datetime.fromisoformat(share_link["expires_at"]).utcoffset() == timedelta(0)
     # Scorecard, strengths, and summary are preserved for candidate showcase
     assert shared.json()["result"]["overall_match"] > 0
     assert len(shared.json()["result"]["strengths"]) > 0

@@ -1,17 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   Check,
-  CheckCircle2,
   Copy,
   Download,
-  FileCheck,
-  FileText,
   Lightbulb,
   Lock,
   Mail,
@@ -19,188 +16,29 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
-  Upload,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import {
   generateCoverLetter,
   generateReportCoverLetter,
-  getManualResume,
-  getManualResumes,
-  getResumeDocument,
-  importManualResume,
 } from '../api/client'
 import { clearFlow, startFlow } from '../api/tracing'
-import { useStudioJobInput } from '../useStudioJobInput'
-import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
-import JdUrlFallbackBanner from '../components/JdUrlFallbackBanner'
+import { useWritingStudio } from './WritingStudioLayout'
+import WritingSourcePicker from '../components/WritingSourcePicker'
+import { ManualCopy, useStudioClipboard } from '../components/StudioClipboard'
 import { coverLetterDocxBlob } from '../components/ResumeEditor/coverLetterDocx'
-import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
-import type { CoverLetter, ManualResumeSummary, ResumeEditorDocument } from '../types'
-
-type ResumeSourceMode = 'report' | 'existing' | 'upload'
-type ToneOption = 'formal' | 'conversational'
-type LengthOption = 'short' | 'medium' | 'long'
 
 export default function CoverLetterPage() {
-  const { user, status, loading: authLoading, signIn } = useAuth()
+  const { user, loading: authLoading, signIn } = useAuth()
   const location = useLocation()
-  const [searchParams] = useSearchParams()
-
-  const handoff = location.state as {
-    ownerId?: string
-    reportId?: string | null
-    targetCompany?: string | null
-    targetRole?: string | null
-    candidateName?: string | null
-  } | null
-
-  const reportId = searchParams.get('reportId')
-  const locationState = user && handoff?.ownerId === user.id && handoff.reportId === reportId ? handoff : null
-  const targetCompany =
-    locationState?.targetCompany ||
-    searchParams.get('company') ||
-    searchParams.get('targetCompany') ||
-    null
-  const targetRole =
-    locationState?.targetRole ||
-    searchParams.get('role') ||
-    searchParams.get('targetRole') ||
-    null
-
-  const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
-  const [resumesLoading, setResumesLoading] = useState(true)
-  const [resumesError, setResumesError] = useState<string | null>(null)
-
-  // Report resume state
-  const [reportResumeDoc, setReportResumeDoc] = useState<ResumeEditorDocument | null>(null)
-  const [reportResumeLoading, setReportResumeLoading] = useState(Boolean(reportId))
-  const [reportResumeError, setReportResumeError] = useState<string | null>(null)
-
-  // Step 1: Resume selection
-  const [sourceMode, setSourceMode] = useState<ResumeSourceMode>(reportId ? 'report' : 'existing')
-  const [selectedResumeId, setSelectedResumeId] = useState<string>('')
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null)
-  const [fileError, setFileError] = useState<string | null>(null)
-
-  // Step 2: Job details
-  const jobTextRef = useRef<HTMLTextAreaElement>(null)
-  const { documentSearch, jobMode, setJobMode, jobUrl, setJobUrl, jobText, setJobText } = useStudioJobInput(
-    user?.id, reportId, reportId ? Boolean(reportResumeDoc) : resumes.some((r) => r.id === searchParams.get('resumeId')), authLoading,
-  )
-  const [urlFallback, setUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
-  const [tone, setTone] = useState<ToneOption>('formal')
-  const [length, setLength] = useState<LengthOption>('medium')
-  const [useVault, setUseVault] = useState(true)
-
-  // Step 3: Generation & Output
-  const [generating, setGenerating] = useState(false)
+  const studio = useWritingStudio()
+  const { documentSearch, isReadyToGenerate } = studio
   const [generateError, setGenerateError] = useState<string | null>(null)
-  const [generatedLetter, setGeneratedLetter] = useState<CoverLetter | null>(null)
-
-  // Actions state
-  const [copied, setCopied] = useState(false)
-
-  // Load report resume when reportId is present
-  useEffect(() => {
-    if (!user || !reportId) {
-      setReportResumeLoading(false)
-      return
-    }
-
-    let active = true
-    setReportResumeLoading(true)
-    setReportResumeError(null)
-
-    getResumeDocument(reportId)
-      .then((doc) => {
-        if (!active) return
-        setReportResumeDoc(doc)
-        setSourceMode('report')
-      })
-      .catch((caught: Error) => {
-        if (!active) return
-        setReportResumeError(caught.message || 'Could not load resume from report.')
-        setSourceMode('existing')
-      })
-      .finally(() => {
-        if (active) setReportResumeLoading(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [reportId, user])
-
-  // Load user resumes
-  useEffect(() => {
-    if (!user) {
-      setResumes([])
-      setResumesLoading(false)
-      return
-    }
-
-    let active = true
-    setResumesLoading(true)
-    setResumesError(null)
-
-    getManualResumes()
-      .then((data) => {
-        if (!active) return
-        setResumes(data)
-        const initialResumeId = searchParams.get('resumeId')
-        if (data.length > 0) {
-          if (initialResumeId && data.some((r) => r.id === initialResumeId)) {
-            setSelectedResumeId(initialResumeId)
-            setSourceMode('existing')
-          } else {
-            setSelectedResumeId(data[0].id)
-            if (!reportId) {
-              setSourceMode('existing')
-            }
-          }
-        } else if (!reportId) {
-          setSourceMode('upload')
-        }
-      })
-      .catch((caught: Error) => {
-        if (!active) return
-        setResumesError(caught.message || 'Could not load your saved resumes.')
-        if (!reportId) {
-          setSourceMode('upload')
-        }
-      })
-      .finally(() => {
-        if (active) setResumesLoading(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [reportId, user])
-
-  function handleFileSelect(file: File | null) {
-    setUploadedFile(null)
-    setFileError(null)
-    if (!file) return
-
-    const validationError = getResumeFileError(file)
-    if (validationError) {
-      setFileError(validationError)
-      return
-    }
-    setUploadedFile(file)
-  }
-
-  const hasResume =
-    sourceMode === 'report'
-      ? Boolean(reportId || reportResumeDoc?.document)
-      : sourceMode === 'existing'
-        ? Boolean(selectedResumeId)
-        : Boolean(uploadedFile)
-
-  const isReadyToGenerate =
-    hasResume && (jobMode === 'url' ? jobUrl.trim().length > 5 : jobText.trim().length >= 30)
+  const { copy: handleCopy, copiedKey, manualCopy, dismiss } = useStudioClipboard()
+  const [generatedLetter, setGeneratedLetter] = studio.letter
+  const copied = copiedKey === 'letter'
+  const { tone, setTone, length, setLength, letterVault: useVault, setLetterVault: setUseVault,
+    letterBusy: generating, setLetterBusy: setGenerating } = studio
 
   async function handleGenerate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -211,77 +49,17 @@ export default function CoverLetterPage() {
     const flowId = startFlow('cover_letter')
 
     try {
-      let result: CoverLetter
-
-      if (sourceMode === 'report' && reportId) {
-        result = await generateReportCoverLetter(reportId, reportResumeDoc?.document, {
-          ...(jobMode === 'url' ? { jdUrl: jobUrl.trim() } : { jdText: jobText.trim() }),
-          tone,
-          length,
-          useVault,
-        })
-      } else if (sourceMode === 'upload' && uploadedFile) {
-        // Upload and parse the resume
-        const imported = await importManualResume(uploadedFile)
-        if (!imported.resume_id) {
-          throw new Error('Could not create a resume from the uploaded file.')
-        }
-        if (!imported.document) {
-          throw new Error('Resume content could not be prepared for generation.')
-        }
-        // Refresh resumes list in background
-        void getManualResumes().then(setResumes)
-        result = await generateCoverLetter(imported.resume_id, imported.document, {
-          ...(jobMode === 'url' ? { jdUrl: jobUrl.trim() } : { jdText: jobText.trim() }),
-          tone,
-          length,
-          useVault,
-        })
-      } else {
-        // Load the document for the selected existing resume
-        const fullResume = await getManualResume(selectedResumeId)
-        const targetResumeId = fullResume.resume_id || selectedResumeId
-        const targetDocument = fullResume.document
-
-        if (!targetDocument) {
-          throw new Error('Resume content could not be prepared for generation.')
-        }
-
-        result = await generateCoverLetter(targetResumeId, targetDocument, {
-          ...(jobMode === 'url' ? { jdUrl: jobUrl.trim() } : { jdText: jobText.trim() }),
-          tone,
-          length,
-          useVault,
-        })
-      }
-
+      const source = await studio.resolveResume()
+      const options = { ...studio.jobOptions, tone, length, useVault }
+      const result = source.kind === 'report'
+        ? await generateReportCoverLetter(source.id, source.document, options)
+        : await generateCoverLetter(source.id, source.document, options)
       setGeneratedLetter(result)
-    } catch (caught) {
-      if (jobMode === 'url') {
-        const fallback = resolveJdUrlFallback(caught, jobUrl)
-        if (fallback) {
-          setUrlFallback(fallback)
-          setJobMode('text')
-          setGenerateError(null)
-          window.setTimeout(() => jobTextRef.current?.focus(), 0)
-          return
-        }
-      }
-      setGenerateError(caught instanceof Error ? caught.message : 'Could not generate your cover letter. Please try again.')
+    } catch (error) {
+      setGenerateError(studio.generationError(error, 'Could not generate your cover letter. Please try again.'))
     } finally {
       setGenerating(false)
       clearFlow(flowId)
-    }
-  }
-
-  async function handleCopy() {
-    if (!generatedLetter) return
-    try {
-      await navigator.clipboard.writeText(generatedLetter.body)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      setCopied(false)
     }
   }
 
@@ -346,21 +124,8 @@ export default function CoverLetterPage() {
           </p>
 
           <div className="mt-6 rounded-2xl border border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 p-5 text-left">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Why sign in?</h2>
-            <ul className="mt-3 space-y-2.5">
-              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-zinc-300">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
-                <span className="leading-snug">Generate tailored cover letters for any job link or description.</span>
-              </li>
-              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-zinc-300">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
-                <span className="leading-snug">Ground content directly in your saved resumes or ATS analysis.</span>
-              </li>
-              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-zinc-300">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
-                <span className="leading-snug">Export interview-ready PDF, DOCX, and copyable text with one click.</span>
-              </li>
-            </ul>
+            <h2 className="text-xs font-bold text-slate-600 dark:text-zinc-400">Example cover letter excerpt</h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-800 dark:text-zinc-200">In my last internship, I cut the nightly billing check from 40 minutes to 12 by batching database queries. I’d bring that same approach to the payment tools your platform team maintains.</p>
           </div>
 
           <button
@@ -403,7 +168,7 @@ export default function CoverLetterPage() {
 
           <Link
             to={`/outreach${documentSearch}`}
-            state={locationState}
+            state={studio.linkState}
             className="inline-flex min-h-8 items-center gap-1.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors"
           >
             <Send className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -417,287 +182,16 @@ export default function CoverLetterPage() {
             Generate a job-tailored cover letter
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-            Select a saved resume or upload one, provide the job description, and get a compelling, ready-to-send cover letter.
+            Choose your resume and the job you’re applying to.
           </p>
         </div>
-
-        {/* Report Context Banner */}
-        {(targetRole || targetCompany || reportId) && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 p-3 sm:px-4">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-100 dark:bg-zinc-800 text-rose-700 dark:text-rose-400 text-xs">
-                <Sparkles className="h-3.5 w-3.5" />
-              </span>
-              <p className="text-xs sm:text-sm text-slate-800 dark:text-zinc-200">
-                Tailoring cover letter for{' '}
-                <strong className="font-semibold text-slate-900 dark:text-white">
-                  {targetRole || 'Target Role'}
-                </strong>
-                {targetCompany && (
-                  <>
-                    {' '}at{' '}
-                    <strong className="font-semibold text-slate-900 dark:text-white">
-                      {targetCompany}
-                    </strong>
-                  </>
-                )}
-                {' '}based on your report.
-              </p>
-            </div>
-            {reportId && (
-              <Link
-                to={`/report/${reportId}`}
-                className="text-xs font-bold text-brand-700 dark:text-brand-400 hover:text-brand-800 dark:hover:text-brand-300 transition-colors"
-              >
-                Back to report →
-              </Link>
-            )}
-          </div>
-        )}
 
         {/* 2-Panel Layout: Inputs Panel (Left) & Document Canvas (Right) */}
         <form onSubmit={handleGenerate} className="grid gap-6 lg:grid-cols-12 items-start w-full">
           {/* LEFT PANEL: Inputs & Controls (col-span-12 lg:col-span-5) */}
           <div className="lg:col-span-5 space-y-4">
-            {/* STEP 1: Resume Source Card */}
-            <div className="rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 dark:bg-zinc-800 text-[11px] font-bold text-white dark:text-zinc-200">1</span>
-                  Resume Source
-                </h2>
-                <div className="inline-flex rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-100/80 dark:bg-zinc-800 p-0.5 text-xs">
-                  {(reportResumeDoc || reportResumeLoading || reportId) && (
-                    <button
-                      type="button"
-                      aria-pressed={sourceMode === 'report'}
-                      onClick={() => setSourceMode('report')}
-                      className={`min-h-7 rounded-lg px-2 py-0.5 text-xs font-semibold transition-all ${
-                        sourceMode === 'report'
-                          ? 'bg-white dark:bg-zinc-900 text-slate-900 dark:text-white shadow-sm'
-                          : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                    >
-                      From report
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    aria-pressed={sourceMode === 'existing'}
-                    onClick={() => setSourceMode('existing')}
-                    disabled={resumes.length === 0}
-                    className={`min-h-7 rounded-lg px-2 py-0.5 text-xs font-semibold transition-all ${
-                      sourceMode === 'existing'
-                        ? 'bg-white dark:bg-zinc-900 text-slate-900 dark:text-white shadow-sm'
-                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-40'
-                    }`}
-                  >
-                    Saved ({resumes.length})
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={sourceMode === 'upload'}
-                    onClick={() => setSourceMode('upload')}
-                    className={`min-h-7 rounded-lg px-2 py-0.5 text-xs font-semibold transition-all ${
-                      sourceMode === 'upload' ? 'bg-white dark:bg-zinc-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Upload new
-                  </button>
-                </div>
-              </div>
-
-              {sourceMode === 'report' && (
-                <div className="space-y-3">
-                  {reportResumeLoading && !reportResumeDoc && (
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 py-4 text-center">Loading resume from report...</p>
-                  )}
-                  {reportResumeError && (
-                    <div className="p-3 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-xs text-rose-700 dark:text-rose-300">
-                      {reportResumeError}
-                    </div>
-                  )}
-                  {(reportResumeDoc || reportId) && (
-                    <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-brand-500/50 bg-brand-50/70 dark:border-zinc-700 dark:bg-zinc-800/80 shadow-xs">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-100 dark:bg-zinc-700 text-brand-700 dark:text-zinc-200">
-                          <FileText className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-bold text-slate-900 dark:text-white text-xs truncate">
-                            {reportResumeDoc?.document?.contact?.full_name
-                              ? `${reportResumeDoc.document.contact.full_name}'s resume`
-                              : locationState?.candidateName
-                                ? `${locationState.candidateName}'s resume`
-                                : 'Analyzed report resume'}
-                          </div>
-                          <div className="text-[11px] text-brand-700 dark:text-zinc-300 font-medium truncate mt-0.5">
-                            {targetRole ? `Aligned to ${targetRole}${targetCompany ? ` at ${targetCompany}` : ''}` : 'Grounded in ATS report'}
-                          </div>
-                        </div>
-                      </div>
-                      <Check className="h-4 w-4 text-brand-600 dark:text-emerald-400 shrink-0" />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {sourceMode === 'existing' && (
-                <div className="space-y-2">
-                  {resumesLoading && (
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 py-4 text-center">Loading your saved resumes...</p>
-                  )}
-                  {!resumesLoading && resumes.length === 0 && (
-                    <div className="text-center py-4">
-                      <p className="text-xs text-slate-500 dark:text-zinc-400">No saved resumes found.</p>
-                      <button
-                        type="button"
-                        onClick={() => setSourceMode('upload')}
-                        className="mt-2 text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline"
-                      >
-                        Upload a resume file instead
-                      </button>
-                    </div>
-                  )}
-                  {!resumesLoading && resumes.length > 0 && (
-                    <div
-                      className="max-h-72 overflow-y-auto space-y-2 pr-1.5 focus:outline-none rounded-xl"
-                      tabIndex={0}
-                      aria-label="Saved resumes"
-                    >
-                      {resumes.map((resume) => {
-                        const isSelected = selectedResumeId === resume.id
-                        return (
-                          <label
-                            key={resume.id}
-                            className={`flex items-center justify-between gap-2.5 p-2.5 rounded-2xl border cursor-pointer transition-all ${
-                              isSelected
-                                ? 'border-slate-900 bg-slate-50 dark:border-zinc-500 dark:bg-zinc-800 shadow-xs'
-                                : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/60 hover:bg-slate-50 dark:hover:bg-zinc-800/80 hover:border-slate-300 dark:hover:border-zinc-700'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <input
-                                type="radio"
-                                name="resume-selection"
-                                value={resume.id}
-                                checked={isSelected}
-                                onChange={() => setSelectedResumeId(resume.id)}
-                                className="sr-only"
-                              />
-                              <FileText className={`h-4 w-4 shrink-0 ${isSelected ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-zinc-500'}`} />
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{resume.display_name}</p>
-                                <p className="text-[10px] text-slate-500 dark:text-zinc-400">Updated {new Date(resume.updated_at).toLocaleDateString()}</p>
-                              </div>
-                            </div>
-                            {isSelected && <Check className="h-4 w-4 text-slate-900 dark:text-white shrink-0" />}
-                          </label>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {sourceMode === 'upload' && (
-                <div className="space-y-3">
-                  <label className="block">
-                    <input
-                      type="file"
-                      accept={RESUME_FILE_ACCEPT}
-                      onChange={(event) => handleFileSelect(event.target.files?.[0] ?? null)}
-                      className="block w-full text-xs text-slate-500 dark:text-zinc-400 file:mr-2.5 file:rounded-full file:border-0 file:bg-slate-100 dark:file:bg-zinc-800 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-slate-700 dark:file:text-zinc-200 hover:file:bg-slate-200 dark:hover:file:bg-zinc-700 transition-colors file:cursor-pointer cursor-pointer border-2 border-dashed border-slate-300 dark:border-zinc-700 p-3 rounded-2xl bg-white/50 dark:bg-zinc-950/60 hover:bg-slate-50/50 dark:hover:bg-zinc-800/80 hover:border-slate-400 dark:hover:border-zinc-600 focus:outline-none"
-                    />
-                  </label>
-                  <p className="text-[10px] text-slate-500 dark:text-zinc-400">PDF, DOCX, TXT, or MD. Maximum 10 MB.</p>
-                  {fileError && <p className="text-xs font-medium text-rose-700 dark:text-rose-400">{fileError}</p>}
-                  {uploadedFile && (
-                    <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-                      <FileCheck className="h-4 w-4" /> Ready: {uploadedFile.name}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* STEP 2: Target Job Card */}
-            <div className="rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 dark:bg-zinc-800 text-[11px] font-bold text-white dark:text-zinc-200">2</span>
-                  Target Job
-                </h2>
-                <div className="inline-flex rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-100/80 dark:bg-zinc-800 p-0.5 text-xs">
-                  <button
-                    type="button"
-                    aria-pressed={jobMode === 'url'}
-                    onClick={() => {
-                      setJobMode('url')
-                      setUrlFallback(null)
-                    }}
-                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
-                      jobMode === 'url' ? 'bg-white dark:bg-zinc-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Job link
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={jobMode === 'text'}
-                    onClick={() => setJobMode('text')}
-                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
-                      jobMode === 'text' ? 'bg-white dark:bg-zinc-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Paste text
-                  </button>
-                </div>
-              </div>
-
-              {jobMode === 'text' && urlFallback && (
-                <JdUrlFallbackBanner
-                  fallback={urlFallback}
-                  compact
-                  onPasteText={(pasted) => {
-                    setJobText(pasted)
-                    setGenerateError(null)
-                    window.setTimeout(() => jobTextRef.current?.focus(), 0)
-                  }}
-                  onTryUrlAgain={() => {
-                    setJobMode('url')
-                    setUrlFallback(null)
-                  }}
-                />
-              )}
-
-              {jobMode === 'url' ? (
-                <div>
-                  <label htmlFor="cover-job-url" className="sr-only">Job posting URL</label>
-                  <input
-                    id="cover-job-url"
-                    type="url"
-                    placeholder="https://careers.company.com/job/12345"
-                    value={jobUrl}
-                    onChange={(event) => setJobUrl(event.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 px-3.5 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 transition-all"
-                  />
-                </div>
-              ) : (
-                <div>
-                  <label htmlFor="cover-job-text" className="sr-only">Job description text</label>
-                  <textarea
-                    ref={jobTextRef}
-                    id="cover-job-text"
-                    rows={6}
-                    placeholder="Paste the full job description or responsibilities..."
-                    value={jobText}
-                    onChange={(event) => setJobText(event.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 p-3 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 transition-all resize-y"
-                  />
-                </div>
-              )}
-
+            <WritingSourcePicker />
+            <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
               {/* Tone & Length */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200/60 dark:border-zinc-800">
                 <div>
@@ -705,7 +199,7 @@ export default function CoverLetterPage() {
                   <select
                     id="cover-tone"
                     value={tone}
-                    onChange={(event) => setTone(event.target.value as ToneOption)}
+                    onChange={(event) => setTone(event.target.value as typeof tone)}
                     className="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-zinc-200 focus:border-brand-600 focus:outline-none"
                   >
                     <option value="formal">Formal & Professional</option>
@@ -717,7 +211,7 @@ export default function CoverLetterPage() {
                   <select
                     id="cover-length"
                     value={length}
-                    onChange={(event) => setLength(event.target.value as LengthOption)}
+                    onChange={(event) => setLength(event.target.value as typeof length)}
                     className="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-zinc-200 focus:border-brand-600 focus:outline-none"
                   >
                     <option value="short">Short (3-4 paragraphs)</option>
@@ -800,7 +294,7 @@ export default function CoverLetterPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => void handleCopy()}
+                          onClick={() => void handleCopy(generatedLetter.body, 'letter')}
                           className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.96] ${
                             copied
                               ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
@@ -857,6 +351,7 @@ export default function CoverLetterPage() {
                       </div>
                     )}
 
+                    {manualCopy && <ManualCopy value={manualCopy} dismiss={dismiss} />}
                     {/* Letter Content Paper Area */}
                     <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/80 p-5 sm:p-7 text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-zinc-200 whitespace-pre-wrap font-serif">
                       {generatedLetter.body}

@@ -1,5 +1,6 @@
 import { saveAnalysisJdContext } from '../analysisJdStorage'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import WritingStudioLayout from './WritingStudioLayout'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CoverLetterPage from './CoverLetterPage'
@@ -39,7 +40,9 @@ function renderPage(initialEntry = '/cover-letter') {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
-        <Route path="/cover-letter" element={<CoverLetterPage />} />
+        <Route element={<WritingStudioLayout />}>
+          <Route path="/cover-letter" element={<CoverLetterPage />} />
+        </Route>
       </Routes>
     </MemoryRouter>,
   )
@@ -84,21 +87,19 @@ describe('CoverLetterPage', () => {
     expect(mocks.signIn).toHaveBeenCalledWith('/cover-letter')
   })
 
-  it('renders saved resumes in a scrollable container and selects the first one by default', async () => {
+  it('lists saved resumes and selects the first one by default', async () => {
     renderPage()
 
-    expect(await screen.findByText('Software Engineer Resume')).toBeInTheDocument()
-    expect(screen.getByText('Backend Lead Resume')).toBeInTheDocument()
-    const container = screen.getByLabelText('Saved resumes')
-    expect(container).toHaveClass('overflow-y-auto')
-    expect(container).toHaveClass('max-h-72')
+    expect(await screen.findByRole('option', { name: /Software Engineer Resume/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Backend Lead Resume/ })).toBeInTheDocument()
+    expect(screen.getByLabelText('Change source')).toHaveValue('resume:resume-1')
     expect(screen.getByRole('heading', { name: 'Generate a job-tailored cover letter' })).toBeInTheDocument()
   })
 
   it('generates a cover letter using an existing saved resume and job URL', async () => {
     renderPage()
 
-    await screen.findByText('Software Engineer Resume')
+    await screen.findByRole('option', { name: /Software Engineer Resume/ })
     const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345')
     fireEvent.change(jobUrlInput, { target: { value: 'https://careers.example.com/job/dev-123' } })
 
@@ -122,16 +123,16 @@ describe('CoverLetterPage', () => {
     })
 
     renderPage()
-    await screen.findByText('Software Engineer Resume')
+    await screen.findByRole('option', { name: /Software Engineer Resume/ })
 
     // Switch to upload tab
-    fireEvent.click(screen.getByRole('button', { name: 'Upload new' }))
+    fireEvent.change(screen.getByLabelText('Change source'), { target: { value: 'upload' } })
 
     const file = new File(['mock content'], 'my-resume.pdf', { type: 'application/pdf' })
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
     fireEvent.change(fileInput, { target: { files: [file] } })
 
-    expect(screen.getByText(/Ready: my-resume\.pdf/)).toBeInTheDocument()
+    expect(screen.getByText('my-resume.pdf')).toBeInTheDocument()
 
     // Enter job URL
     const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345')
@@ -149,7 +150,7 @@ describe('CoverLetterPage', () => {
     Object.assign(navigator, { clipboard: { writeText: writeTextMock } })
 
     renderPage()
-    await screen.findByText('Software Engineer Resume')
+    await screen.findByRole('option', { name: /Software Engineer Resume/ })
 
     const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345')
     fireEvent.change(jobUrlInput, { target: { value: 'https://company.com/jobs/1' } })
@@ -181,9 +182,7 @@ describe('CoverLetterPage', () => {
     )
 
     // Verify context banner
-    expect(await screen.findByText(/Tailoring cover letter for/)).toBeInTheDocument()
-    expect(screen.getByText('Backend Engineer')).toBeInTheDocument()
-    expect(screen.getByText('Acme Corp')).toBeInTheDocument()
+    expect(await screen.findByText('Backend Engineer at Acme Corp')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to report →' })).toHaveAttribute('href', '/report/rep-123')
     expect(screen.getByRole('link', { name: /Recruiter outreach kit/ })).toHaveAttribute(
       'href',
@@ -194,10 +193,8 @@ describe('CoverLetterPage', () => {
     expect(mocks.getResumeDocument).toHaveBeenCalledWith('rep-123')
 
     // Verify "From report" source mode is rendered and active
-    const fromReportTab = await screen.findByRole('button', { name: 'From report' })
-    expect(fromReportTab).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Change source')).toHaveValue('report')
     expect(screen.getByText("Jane Doe's resume")).toBeInTheDocument()
-    expect(screen.getByText('Aligned to Backend Engineer at Acme Corp')).toBeInTheDocument()
 
     // Verify JD URL was pre-filled
     const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345') as HTMLInputElement
@@ -230,15 +227,11 @@ describe('CoverLetterPage', () => {
     )
 
     // Context banner
-    expect(await screen.findByText(/Tailoring cover letter for/)).toBeInTheDocument()
-    expect(screen.getByText('Financial Analyst Intern')).toBeInTheDocument()
-    expect(screen.getByText('Microsoft')).toBeInTheDocument()
+    expect(await screen.findByText('Financial Analyst Intern at Microsoft')).toBeInTheDocument()
 
     // Resume selection
-    const fromReportTab = await screen.findByRole('button', { name: 'From report' })
-    expect(fromReportTab).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Change source')).toHaveValue('report')
     expect(screen.getByText('Analyzed report resume')).toBeInTheDocument()
-    expect(screen.getByText('Aligned to Financial Analyst Intern at Microsoft')).toBeInTheDocument()
 
     // Generate button should NOT be disabled even though document is null
     const generateBtn = screen.getByRole('button', { name: /Generate Cover Letter/ })
@@ -279,8 +272,7 @@ describe('CoverLetterPage', () => {
       `/cover-letter?reportId=rep-456&role=Lead%20Architect&jdText=${encodeURIComponent(sampleJdText)}`,
     )
 
-    expect(await screen.findByText(/Tailoring cover letter for/)).toBeInTheDocument()
-    expect(screen.getByText('Lead Architect')).toBeInTheDocument()
+    expect(await screen.findByText('Lead Architect')).toBeInTheDocument()
 
     // Job mode should be set to 'text'
     const jdTextArea = screen.getByPlaceholderText(/Paste the full job description/i) as HTMLTextAreaElement
@@ -296,15 +288,15 @@ describe('CoverLetterPage', () => {
     expect(mocks.signIn).toHaveBeenCalledWith('/cover-letter?reportId=rep-789&targetRole=Frontend%20Dev')
   })
 
-  it('handles report resume load failure by falling back to existing resumes', async () => {
+  it('lets the user choose a saved resume if the report cannot be loaded', async () => {
     mocks.getResumeDocument.mockRejectedValue(new Error('Report resume not found'))
 
     renderPage('/cover-letter?reportId=rep-nonexistent')
 
-    // Should fall back to existing resumes
-    expect(await screen.findByText('Software Engineer Resume')).toBeInTheDocument()
-    const existingTab = screen.getByRole('button', { name: /Saved/ })
-    expect(existingTab).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('option', { name: /Software Engineer Resume/ })).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this report')
+    fireEvent.change(screen.getByLabelText('Change source'), { target: { value: 'resume:resume-2' } })
+    expect(screen.getByLabelText('Change source')).toHaveValue('resume:resume-2')
   })
 
   it('displays the Career Vault story badge when returned from generation', async () => {
@@ -314,7 +306,7 @@ describe('CoverLetterPage', () => {
     })
 
     renderPage()
-    await screen.findByText('Software Engineer Resume')
+    await screen.findByRole('option', { name: /Software Engineer Resume/ })
     const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345')
     fireEvent.change(jobUrlInput, { target: { value: 'https://careers.example.com/job/backend-456' } })
 
@@ -331,7 +323,7 @@ describe('CoverLetterPage', () => {
 
   it('allows toggling off Career Vault inclusion', async () => {
     renderPage()
-    await screen.findByText('Software Engineer Resume')
+    await screen.findByRole('option', { name: /Software Engineer Resume/ })
     const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345')
     fireEvent.change(jobUrlInput, { target: { value: 'https://careers.example.com/job/backend-456' } })
 

@@ -34,7 +34,7 @@ function feedbackPagePath(pathname: string): string {
   return pathname
 }
 
-export default function FeedbackWidget() {
+export default function FeedbackWidget({ floating = true }: { floating?: boolean }) {
   const { user } = useAuth()
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -46,6 +46,8 @@ export default function FeedbackWidget() {
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [primaryFlowVisible, setPrimaryFlowVisible] = useState(false)
+  const opener = useRef<HTMLElement | null>(null)
+  const dialogRef = useRef<HTMLElement>(null)
   const messageRef = useRef<HTMLTextAreaElement>(null)
   const successButtonRef = useRef<HTMLButtonElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -60,6 +62,7 @@ export default function FeedbackWidget() {
         category?: FeedbackSubmission['category']
         context?: FeedbackContext
       }>).detail
+      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       const requestedCategory = detail?.category
       if (requestedCategory && CATEGORIES.some((option) => option.value === requestedCategory)) {
         setCategory(requestedCategory)
@@ -99,6 +102,14 @@ export default function FeedbackWidget() {
     document.body.style.overflow = 'hidden'
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closeFeedback()
+      if (event.key === 'Tab') {
+        const controls = dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), textarea, input, select, a[href]')
+        if (!controls?.length) return
+        const first = controls[0]
+        const last = controls[controls.length - 1]
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+      }
     }
     document.addEventListener('keydown', handleKeyDown)
     window.requestAnimationFrame(() => {
@@ -122,7 +133,7 @@ export default function FeedbackWidget() {
       setSubmitted(false)
     }
     setContext('product')
-    window.requestAnimationFrame(() => triggerRef.current?.focus())
+    window.requestAnimationFrame(() => (opener.current ?? triggerRef.current)?.focus())
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -155,10 +166,10 @@ export default function FeedbackWidget() {
 
   return (
     <>
-      <button
+      {floating && <button
         ref={triggerRef}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => { opener.current = triggerRef.current; setOpen(true) }}
         className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-30 h-11 w-11 place-items-center rounded-xl border border-border-theme bg-surface text-sm font-semibold text-brand-600 dark:text-brand-400 shadow-lg transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out hover:bg-surface-hover active:scale-[0.95] focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 sm:flex sm:w-auto sm:px-4 ${primaryFlowVisible ? 'hidden sm:flex' : 'grid'}`}
         aria-haspopup="dialog"
         aria-label="Send feedback"
@@ -166,7 +177,7 @@ export default function FeedbackWidget() {
       >
         <MessageSquare className="h-4 w-4" aria-hidden="true" />
         <span className="hidden sm:inline">Send feedback</span>
-      </button>
+      </button>}
 
       {open && (
         <div
@@ -176,6 +187,7 @@ export default function FeedbackWidget() {
           }}
         >
           <section
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="feedback-title"

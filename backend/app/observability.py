@@ -32,6 +32,7 @@ def _privacy_safe_path(path: str) -> str:
     identifier_index = resource_index + 1
     labels = {
         "share": ":token",
+        "showcase": ":token",
         "reports": ":report_id",
         "resumes": ":resume_id",
         "resume": ":resume_id",

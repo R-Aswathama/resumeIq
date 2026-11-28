@@ -1,31 +1,39 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ANALYZE_PATH } from '../routes'
-import ReportView from '../components/ReportView'
+import CandidateShowcase from '../components/CandidateShowcase'
 import { getSharedReport } from '../api/client'
 import { BrandMark } from '../components/BrandLogo'
-import type { AnalysisResponse } from '../types'
+import type { ShowcaseReport } from '../types'
 
 export default function SharedReportPage() {
   const { token } = useParams<{ token: string }>()
-  const [report, setReport] = useState<AnalysisResponse | null>(null)
+  return <SharedReport key={token} token={token} />
+}
+
+function SharedReport({ token }: { token?: string }) {
+  const [report, setReport] = useState<ShowcaseReport | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    document.title = 'Candidate Fit Showcase | TryResumeIQ'
     if (!token) {
       setError('This shared report link is invalid.')
       setLoading(false)
       return
     }
+    let active = true
     getSharedReport(token)
       .then((data) => {
+        if (!active) return
         setReport(data)
         const name = data.result?.candidate_name
         document.title = name ? `${name} - Candidate Profile | TryResumeIQ` : 'Candidate Fit Showcase | TryResumeIQ'
       })
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false))
+      .catch((err: Error) => { if (active) setError(err.message) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
   }, [token])
 
   if (loading) {
@@ -34,8 +42,8 @@ export default function SharedReportPage() {
         <div className="relative mb-6 flex h-24 w-24 items-center justify-center rounded-3xl bg-slate-900 dark:bg-zinc-900 border border-slate-800 dark:border-zinc-800 shadow-sm">
           <BrandMark size={64} animated />
         </div>
-        <p className="text-base font-semibold text-slate-700 dark:text-zinc-300">Loading shared report…</p>
-        <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">Calibrating ATS signals and candidate milestones</p>
+        <p role="status" className="text-base font-semibold text-slate-700 dark:text-zinc-300">Loading shared report…</p>
+
       </div>
     )
   }
@@ -78,5 +86,5 @@ export default function SharedReportPage() {
     )
   }
 
-  return <ReportView report={report} readOnly isSharedView />
+  return <CandidateShowcase report={report} />
 }

@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SharedReportPage from './SharedReportPage'
 import type { AnalysisResponse } from '../types'
@@ -102,6 +102,33 @@ describe('SharedReportPage', () => {
       expect(screen.getByText('This shared report was not found.')).toBeInTheDocument()
     })
     expect(screen.getByRole('link', { name: 'Explore TryResumeIQ' })).toHaveAttribute('href', '/')
+  })
+
+  it('clears the previous profile on navigation and ignores a late response from the old link', async () => {
+    let resolveSlow!: (value: AnalysisResponse) => void
+    mockGetSharedReport.mockImplementation((token: string) => {
+      if (token === 'slow') return new Promise(resolve => { resolveSlow = resolve })
+      if (token === 'revoked') return Promise.reject(new Error('This link is unavailable.'))
+      return Promise.resolve(mockReport)
+    })
+    render(<MemoryRouter initialEntries={['/showcase/first']}>
+      <Link to="/showcase/slow">Second link</Link>
+      <Link to="/share/revoked">Third link</Link>
+      <Routes>
+        <Route path="/showcase/:token" element={<SharedReportPage />} />
+        <Route path="/share/:token" element={<SharedReportPage />} />
+      </Routes>
+    </MemoryRouter>)
+    await screen.findByText("Alex Developer's Candidate Fit Profile")
+    fireEvent.click(screen.getByText('Second link'))
+    expect(screen.queryByText("Alex Developer's Candidate Fit Profile")).not.toBeInTheDocument()
+    expect(screen.getByText('Loading shared report…')).toBeInTheDocument()
+    expect(document.title).not.toContain('Alex Developer')
+    fireEvent.click(screen.getByText('Third link'))
+    await screen.findByText('Shared report unavailable')
+    await act(async () => resolveSlow(mockReport))
+    expect(screen.getByText('Shared report unavailable')).toBeInTheDocument()
+    expect(document.title).not.toContain('Alex Developer')
   })
 
   it('renders candidate showcase report and excludes private coaching, rewrites, and interview prep', async () => {

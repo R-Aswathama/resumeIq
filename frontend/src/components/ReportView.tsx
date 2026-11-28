@@ -4,9 +4,9 @@ import { Link, useLocation } from 'react-router-dom'
 import { ANALYZE_PATH } from '../routes'
 import { AlertTriangle, Archive, ArrowRight, Check, CheckCircle2, Loader2, LoaderCircle, Lock, Mail, Send, Sparkles, Target, TrendingUp, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
-import { recordReportReviewEvent, claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink } from '../api/client'
+import { recordReportReviewEvent, claimTransientReport, getResumeDocument } from '../api/client'
 import { clearTransientReview } from '../transientReview'
-import type { AnalysisResponse, AnalysisResult, ApplicationReadinessStatus, BulletImprovement, EvaluatedSuggestion, ReportShareLink, ResumeAddition, StructuredResume, VaultRemediation } from '../types'
+import type { AnalysisResponse, AnalysisResult, ApplicationReadinessStatus, BulletImprovement, EvaluatedSuggestion, ResumeAddition, StructuredResume, VaultRemediation } from '../types'
 import { applyAdditionToResume, applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
 import { applyVaultAdditionToResume } from './ResumeEditor/vaultUpgradeApply'
 import { Pill, ScoreRing, Section, scoreTone } from './ui'
@@ -16,7 +16,7 @@ import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
 import AtsScoreGuide from './AtsScoreGuide'
 import { getFixJobEvidence, getNextImprovements, ownerReportChanges, type ReportEdit, getSourceEvidence, isBogusEvaluatedSuggestion } from './reportSuggestions'
 import RecommendationEvidence, { RequirementEvidenceView, SourceQuotation, passageEvidence, reviewedRequirements } from './RecommendationEvidence'
-import { buildShowcaseUrl } from '../showcaseUrl'
+import ReportSharing from './ReportSharing'
 
 const LEVEL_FIT_META: Record<string, { wrap: string; label: string; icon: ReactNode; title: string }> = {
   overqualified: {
@@ -391,26 +391,22 @@ function SuggestionQualityPanel({
 }
 
 export default function ReportView({
-  report,
+  report: initialReport,
   readOnly = false,
-  isSharedView = false,
 }: {
   report: AnalysisResponse
   readOnly?: boolean
-  isSharedView?: boolean
 }) {
+  const [claimedReport, setClaimedReport] = useState<AnalysisResponse | null>(null)
+  const report = initialReport.id ? initialReport : claimedReport ?? initialReport
   const { result } = report
   const { status, user, signIn } = useAuth()
   const handoffStorage = editorHandoffStorage(user?.id, 'report', report.id)
-  const ownerReportId = !isSharedView && !readOnly && user && report.is_owner ? report.id : null
+  const ownerReportId = !readOnly && user && report.is_owner ? report.id : null
   const reviewedReport = useRef<string | null>(null)
   const [applyError, setApplyError] = useState('')
   const location = useLocation()
   const [copied, setCopied] = useState(false)
-  const [shareLinks, setShareLinks] = useState<ReportShareLink[]>([])
-  const [latestShareUrl, setLatestShareUrl] = useState<string | null>(null)
-  const [shareLoading, setShareLoading] = useState(false)
-  const [shareError, setShareError] = useState<string | null>(null)
   const [activeAction, setActiveAction] = useState<string | null>(null)
   const pendingFocus = useRef<{ id: string; scroll: boolean } | null>(null)
 
@@ -571,7 +567,7 @@ export default function ReportView({
   const coverLetterUrl = report.id ? `/cover-letter?reportId=${report.id}` : '/cover-letter'
   const outreachUrl = report.id ? `/outreach?reportId=${report.id}` : '/outreach'
 
-  const vaultRemediations = !isSharedView ? (result.vault_remediations ?? []) : []
+  const vaultRemediations = result.vault_remediations ?? []
   const vaultCoveredSkillKeys = new Set(vaultRemediations.map((r) => r.missing_skill.trim().toLowerCase()))
   const atsMatchScore = result.ats_score ?? result.overall_match
 
@@ -584,90 +580,82 @@ export default function ReportView({
   )
 
   const topHighImpactFixes: ReportEdit[] = []
-  if (!isSharedView) {
-    vaultRemediations.forEach((item, idx) => {
-      if (!ownerReportId && topHighImpactFixes.length >= 3) return
-      const key = `vault-rem-${idx}`
-      const matchingRequirements = requirements.filter((req) => req.topic.trim().toLowerCase() === item.missing_skill.trim().toLowerCase())
-      topHighImpactFixes.push({
-        key,
-        kind: 'vault',
-        section: item.section,
-        vaultSkill: item.missing_skill,
-        vaultExcerpt: item.vault_excerpt,
-        title: `Add ${item.missing_skill} experience from Career Vault`,
-        sourceLabel: `Career Vault · ${item.entry_title}`,
-        jobEvidence: matchingRequirements.length === 1 ? passageEvidence(matchingRequirements[0].requirement) : undefined,
-        reason: item.reason,
-        before: '(Missing from current resume)',
-        after: item.bullet,
-        fromVault: true,
-        onAccept: () => handleApplyVaultRemediation(item, idx),
-        isApplying: applyingVaultKey === key,
-      })
+  vaultRemediations.forEach((item, idx) => {
+    if (!ownerReportId && topHighImpactFixes.length >= 3) return
+    const key = `vault-rem-${idx}`
+    const matchingRequirements = requirements.filter((req) => req.topic.trim().toLowerCase() === item.missing_skill.trim().toLowerCase())
+    topHighImpactFixes.push({
+      key,
+      kind: 'vault',
+      section: item.section,
+      vaultSkill: item.missing_skill,
+      vaultExcerpt: item.vault_excerpt,
+      title: `Add ${item.missing_skill} experience from Career Vault`,
+      sourceLabel: `Career Vault · ${item.entry_title}`,
+      jobEvidence: matchingRequirements.length === 1 ? passageEvidence(matchingRequirements[0].requirement) : undefined,
+      reason: item.reason,
+      before: '(Missing from current resume)',
+      after: item.bullet,
+      fromVault: true,
+      onAccept: () => handleApplyVaultRemediation(item, idx),
+      isApplying: applyingVaultKey === key,
     })
-    result.bullet_improvements.forEach((bullet, idx) => {
-      if (!ownerReportId && topHighImpactFixes.length >= 3) return
-      const key = `bullet-${idx}`
-      topHighImpactFixes.push({
-        key,
-        kind: 'bullet',
-        section: 'experience',
-        title: 'Upgrade bullet with stronger role alignment and measurable scope',
-        sourceLabel: 'Resume Bullet Rewrite',
-        jobEvidence: getFixJobEvidence(result, 'resume_bullet', bullet.improved),
-        reason: bullet.reason,
-        before: bullet.original,
-        after: bullet.improved,
-        fromVault: false,
-        onAccept: () => handleApplyBullet(bullet, idx),
-        isApplying: applyingIndex === idx,
-      })
+  })
+  result.bullet_improvements.forEach((bullet, idx) => {
+    if (!ownerReportId && topHighImpactFixes.length >= 3) return
+    const key = `bullet-${idx}`
+    topHighImpactFixes.push({
+      key,
+      kind: 'bullet',
+      section: 'experience',
+      title: 'Upgrade bullet with stronger role alignment and measurable scope',
+      sourceLabel: 'Resume Bullet Rewrite',
+      jobEvidence: getFixJobEvidence(result, 'resume_bullet', bullet.improved),
+      reason: bullet.reason,
+      before: bullet.original,
+      after: bullet.improved,
+      fromVault: false,
+      onAccept: () => handleApplyBullet(bullet, idx),
+      isApplying: applyingIndex === idx,
     })
-    ;(result.resume_additions ?? []).forEach((addition, idx) => {
-      if (!ownerReportId && topHighImpactFixes.length >= 3) return
-      const key = `addition-${idx}`
-      topHighImpactFixes.push({
-        key,
-        kind: 'addition',
-        section: addition.section.toLowerCase(),
-        title: `Suggested addition to ${addition.section}`,
-        sourceLabel: `Resume Addition · ${addition.section}`,
-        jobEvidence: getFixJobEvidence(result, addition.section.toLowerCase() === 'summary' ? 'summary' : 'keyword', addition.add),
-        reason: addition.reason,
-        before: '(Missing from current resume)',
-        after: addition.add,
-        fromVault: false,
-        onAccept: () => handleApplyAdditionFix(addition, idx),
-        isApplying: applyingVaultKey === key,
-      })
+  })
+  ;(result.resume_additions ?? []).forEach((addition, idx) => {
+    if (!ownerReportId && topHighImpactFixes.length >= 3) return
+    const key = `addition-${idx}`
+    topHighImpactFixes.push({
+      key,
+      kind: 'addition',
+      section: addition.section.toLowerCase(),
+      title: `Suggested addition to ${addition.section}`,
+      sourceLabel: `Resume Addition · ${addition.section}`,
+      jobEvidence: getFixJobEvidence(result, addition.section.toLowerCase() === 'summary' ? 'summary' : 'keyword', addition.add),
+      reason: addition.reason,
+      before: '(Missing from current resume)',
+      after: addition.add,
+      fromVault: false,
+      onAccept: () => handleApplyAdditionFix(addition, idx),
+      isApplying: applyingVaultKey === key,
     })
-  }
+  })
   const ownerChanges = ownerReportId ? ownerReportChanges(result, topHighImpactFixes, requirements) : []
   const acceptedTopFixCount = topHighImpactFixes.filter((fix) => appliedKeys.has(fix.key)).length
   const hasResumeImprovements =
-    !isSharedView &&
     ((result.resume_additions?.length ?? 0) > 0 ||
       result.bullet_improvements.length > 0)
-  const hasImprovementPlan = !isSharedView && hasResumeImprovements
-  const hasQualitySuggestions = !isSharedView && (result.evaluated_suggestions?.length ?? 0) > 0
+  const hasImprovementPlan = hasResumeImprovements
+  const hasQualitySuggestions = (result.evaluated_suggestions?.length ?? 0) > 0
   const improvementDetails = hasQualitySuggestions
     ? { section: 'quality', label: 'Review all recommendations' }
     : hasImprovementPlan
       ? { section: 'improve-resume', label: 'Review improvement guidance' }
       : { section: 'fit-and-gaps', label: 'Review fit and gaps' }
-  const navigationItems: ReportNavItem[] = isSharedView
-    ? [
-        { id: 'overview', label: 'Overview' },
-        { id: 'fit-and-gaps', label: 'Strengths & Role Fit' },
-      ]
-    : [
-        { id: 'overview', label: 'Overview' },
-        { id: 'fit-and-gaps', label: 'Fit & gaps' },
-        ...(hasQualitySuggestions ? [{ id: 'quality', label: 'Quality checks' }] : []),
-        ...(ownerReportId ? [{ id: 'readiness', label: 'Readiness & scores' }] : []),
-        ...(hasImprovementPlan && !ownerReportId ? [{ id: 'improve-resume', label: 'Improve resume' }] : []),
-      ]
+  const navigationItems: ReportNavItem[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'fit-and-gaps', label: 'Fit & gaps' },
+    ...(hasQualitySuggestions ? [{ id: 'quality', label: 'Quality checks' }] : []),
+    ...(ownerReportId ? [{ id: 'readiness', label: 'Readiness & scores' }] : []),
+    ...(hasImprovementPlan && !ownerReportId ? [{ id: 'improve-resume', label: 'Improve resume' }] : []),
+  ]
   const availableSectionIds = new Set(navigationItems.map((item) => item.id))
   const navigationItemIds = navigationItems.map((item) => item.id).join('|')
   const [activeSection, setActiveSection] = useState(() => {
@@ -684,14 +672,6 @@ export default function ReportView({
       /* clipboard unavailable */
     }
   }
-
-  useEffect(() => {
-    const reportId = report.id
-    if (!canManageSharing || !reportId) return
-    getReportShareLinks(reportId)
-      .then(setShareLinks)
-      .catch((err: Error) => setShareError(err.message))
-  }, [canManageSharing, report.id])
 
   useEffect(() => {
     const requested = typeof window === 'undefined' ? '' : window.location.hash.slice(1)
@@ -721,48 +701,13 @@ export default function ReportView({
     window.history.replaceState(window.history.state, '', nextUrl)
   }
 
-  async function createShareLink() {
-    setShareLoading(true)
-    setShareError(null)
-    try {
-      let activeReportId = report.id
-      if (!activeReportId) {
-        const claimed = await claimTransientReport(report)
-        activeReportId = claimed.id
-        report.id = claimed.id
-        report.persisted = true
-        report.is_owner = true
-        clearTransientReview()
-      }
-      if (!activeReportId) {
-        throw new Error('Report could not be saved.')
-      }
-      const created = await createReportShareLink(activeReportId)
-      setShareLinks((current) => [created, ...current])
-      const shareUrl = buildShowcaseUrl(created.token)
-      setLatestShareUrl(shareUrl)
-      await copyText(shareUrl)
-    } catch (err) {
-      setShareError(err instanceof Error ? err.message : 'Could not create a share link.')
-    } finally {
-      setShareLoading(false)
-    }
-  }
-
-  async function revokeShareLink(shareLinkId: string) {
-    if (!report.id) return
-    setShareLoading(true)
-    setShareError(null)
-    try {
-      await revokeReportShareLink(report.id, shareLinkId)
-      setShareLinks((current) => current.map((link) => (
-        link.id === shareLinkId ? { ...link, revoked_at: new Date().toISOString() } : link
-      )))
-    } catch (err) {
-      setShareError(err instanceof Error ? err.message : 'Could not revoke the share link.')
-    } finally {
-      setShareLoading(false)
-    }
+  async function ensureReportId() {
+    if (report.id) return report.id
+    const claimed = await claimTransientReport(report)
+    if (!claimed.id) throw new Error('Report could not be saved.')
+    setClaimedReport(claimed)
+    clearTransientReview()
+    return claimed.id
   }
 
   const editorPath = report.id ? `/report/${report.id}/resume` : '/resume-editor/new'
@@ -875,22 +820,7 @@ export default function ReportView({
           ) : null}
 
           {canManageSharing ? (
-            <button
-              type="button"
-              onClick={() => void createShareLink()}
-              disabled={shareLoading}
-              className={`${REPORT_SECONDARY_BTN} ${
-                shareLoading
-                  ? 'border-brand-500 bg-brand-50/70 text-brand-900'
-                  : copied
-                    ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
-                    : ''
-              }`}
-              title="Create a separate, expiring link that you can revoke"
-            >
-              {shareLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-600" aria-hidden="true" />}
-              {shareLoading ? 'Preparing link…' : copied ? '✓ Link copied' : 'Create share link'}
-            </button>
+            <a href="#report-sharing" className={REPORT_SECONDARY_BTN}>Share report</a>
           ) : !user && !readOnly && status?.enforcement_mode !== 'disabled' ? (
             <button
               type="button"
@@ -931,19 +861,8 @@ export default function ReportView({
     <div className="mx-auto grid w-full max-w-[92rem] min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <div className={`${REPORT_CARD_CLASS} flex flex-col gap-4 p-5 sm:p-6 xl:flex-row xl:items-center xl:justify-between`}>
         <div className="min-w-0">
-          {isSharedView && (
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/70 px-2.5 py-0.5 text-xs font-semibold text-teal-700 dark:text-teal-300">
-                <Sparkles className="h-3 w-3 text-teal-600 dark:text-teal-400" />
-                Candidate Fit Showcase
-              </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                Shared Fit Summary
-              </span>
-            </div>
-          )}
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            {ownerReportId ? result.target_role || 'Readiness report' : `${result.candidate_name ? result.candidate_name + "'s " : ''}${isSharedView ? 'Candidate Fit Profile' : 'Readiness Report'}`}
+            {ownerReportId ? result.target_role || 'Readiness report' : `${result.candidate_name ? result.candidate_name + "'s " : ''}Readiness Report`}
           </h1>
           <p className="mt-1 text-sm font-medium text-slate-500 dark:text-slate-400">
             {ownerReportId ? 'Readiness report' : result.target_role || 'Target role'}
@@ -951,15 +870,6 @@ export default function ReportView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {isSharedView ? (
-            <Link
-              to="/"
-              className={REPORT_SECONDARY_BTN}
-            >
-              Explore TryResumeIQ
-            </Link>
-          ) : (
-            <>
           {user && canEditResume ? (
             <Link
               to={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'}
@@ -1004,8 +914,6 @@ export default function ReportView({
               </div>
             </details>
           ) : secondaryActions}
-            </>
-          )}
         </div>
       </div>
 
@@ -1022,7 +930,7 @@ export default function ReportView({
               Generated in offline demo mode without AI. Re-run with AI for accurate results.
             </p>
           </div>
-          {!isSharedView && !readOnly && (
+          {!readOnly && (
             <Link
               to={ANALYZE_PATH}
               className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-400/80 bg-white/90 px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-zinc-900 dark:text-amber-200 dark:hover:bg-amber-950/70 transition-colors"
@@ -1069,7 +977,7 @@ export default function ReportView({
           aria-labelledby={`report-tab-${activeSection}`}
           className="grid gap-6 animate-in fade-in duration-150"
         >
-          {!isSharedView && result.application_readiness && (ownerReportId || (result.application_readiness.status === 'blocked' && result.application_readiness.blockers.length > 0)) && (() => {
+          {result.application_readiness && (ownerReportId || (result.application_readiness.status === 'blocked' && result.application_readiness.blockers.length > 0)) && (() => {
             const readiness = result.application_readiness
             const meta = READINESS_META[readiness.status]
             return (
@@ -1151,7 +1059,7 @@ export default function ReportView({
             )
           })()}
 
-          {!ownerReportId && !isSharedView && topHighImpactFixes.length > 0 && (
+          {!ownerReportId && topHighImpactFixes.length > 0 && (
             <section aria-labelledby="top-high-impact-fixes-heading" className="space-y-4">
               <div className={`${REPORT_CARD_CLASS} flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-5`}>
                 <div>
@@ -1304,10 +1212,10 @@ export default function ReportView({
 
           <div
             className={`grid gap-6 ${
-              !ownerReportId && !isSharedView ? 'xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] xl:items-start' : ''
+              !ownerReportId ? 'xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] xl:items-start' : ''
             }`}
           >
-          {!ownerReportId && !isSharedView && (
+          {!ownerReportId && (
             <div className="grid min-w-0 gap-6">
               <NextImprovements
                 suggestions={result.evaluated_suggestions ?? []}
@@ -1429,19 +1337,7 @@ export default function ReportView({
             )}
 
             <div className="grid gap-6">
-              {isSharedView ? (
-                <Section title="Demonstrated skills" subtitle="Skills matched from the submitted resume">
-                  <div className="flex flex-wrap gap-2">
-                    {result.strengths.length ? (
-                      result.strengths.map((skill) => (
-                        <Pill key={skill} tone="emerald">✓ {skill}</Pill>
-                      ))
-                    ) : (
-                      <p className="text-sm text-slate-500">Skills analyzed against role requirements.</p>
-                    )}
-                  </div>
-                </Section>
-              ) : hasCoverage && (
+              {hasCoverage && (
                 <Section title="Requirement coverage" subtitle="Possible resume support for the extracted job requirements">
                   <RequirementCoverage requirements={requirements} />
                   {(mapping?.resume_truncated || mapping?.job_description_truncated || mapping?.requirements_truncated) && (
@@ -1458,9 +1354,9 @@ export default function ReportView({
         {activeSection === 'fit-and-gaps' && (
         <div id="report-panel-fit-and-gaps" role="tabpanel" aria-labelledby="report-tab-fit-and-gaps" className="grid gap-6 animate-in fade-in duration-150">
           {result.requirement_evidence && requirements.length > 0 && (
-            <RequirementEvidenceView mapping={result.requirement_evidence} onlySupported={isSharedView} />
+            <RequirementEvidenceView mapping={result.requirement_evidence} />
           )}
-          <div className={`grid gap-6 ${isSharedView ? 'grid-cols-1' : 'md:grid-cols-2'}`}>
+          <div className="grid gap-6 md:grid-cols-2">
             <Section title="Strengths" subtitle="Skills that match the job description">
               <div className="flex flex-wrap gap-2">
                 {result.strengths.length ? (
@@ -1470,40 +1366,38 @@ export default function ReportView({
                 )}
               </div>
             </Section>
-            {!isSharedView && (
-              <div id="report-section-missing-skills" tabIndex={-1} className="journey-focus-target scroll-mt-28">
-                <Section title={result.requirement_evidence ? 'Skills to review' : 'Missing skills'} subtitle={result.requirement_evidence ? 'Model-identified gaps to compare with the source evidence' : 'Gaps to close before applying'}>
-                  <div className="flex flex-wrap gap-2">
-                    {result.missing_skills.length ? (
-                      result.missing_skills.map((skill, index) => {
-                        const inVault = vaultCoveredSkillKeys.has(skill.trim().toLowerCase())
-                        return (
-                          <span key={skill} id={`report-missing-skill-${index}`} tabIndex={-1} className="journey-focus-target inline-flex items-center gap-1 rounded-full">
-                            <Pill tone={inVault ? 'emerald' : 'rose'}>
-                              {inVault ? `✓ ${skill} (In Vault)` : `✕ ${skill}`}
-                            </Pill>
-                          </span>
-                        )
-                      })
-                    ) : (
-                      <p className="text-sm text-slate-500">No critical gaps — nice work.</p>
-                    )}
-                  </div>
-                  {!readOnly && user && canEditResume && result.missing_skills.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 flex justify-end">
-                      <Link
-                        to={editorPath}
-                        onClick={() => prepareEditorHandoff({ section: 'skills' })}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 dark:text-sky-400 hover:underline"
-                      >
-                        <span>Fix skills in Editor</span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
-                    </div>
+            <div id="report-section-missing-skills" tabIndex={-1} className="journey-focus-target scroll-mt-28">
+              <Section title={result.requirement_evidence ? 'Skills to review' : 'Missing skills'} subtitle={result.requirement_evidence ? 'Model-identified gaps to compare with the source evidence' : 'Gaps to close before applying'}>
+                <div className="flex flex-wrap gap-2">
+                  {result.missing_skills.length ? (
+                    result.missing_skills.map((skill, index) => {
+                      const inVault = vaultCoveredSkillKeys.has(skill.trim().toLowerCase())
+                      return (
+                        <span key={skill} id={`report-missing-skill-${index}`} tabIndex={-1} className="journey-focus-target inline-flex items-center gap-1 rounded-full">
+                          <Pill tone={inVault ? 'emerald' : 'rose'}>
+                            {inVault ? `✓ ${skill} (In Vault)` : `✕ ${skill}`}
+                          </Pill>
+                        </span>
+                      )
+                    })
+                  ) : (
+                    <p className="text-sm text-slate-500">No critical gaps — nice work.</p>
                   )}
-                </Section>
-              </div>
-            )}
+                </div>
+                {!readOnly && user && canEditResume && result.missing_skills.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 flex justify-end">
+                    <Link
+                      to={editorPath}
+                      onClick={() => prepareEditorHandoff({ section: 'skills' })}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 dark:text-sky-400 hover:underline"
+                    >
+                      <span>Fix skills in Editor</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+                )}
+              </Section>
+            </div>
           </div>
         </div>
         )}
@@ -1643,86 +1537,9 @@ export default function ReportView({
         )}
       </div>
 
-      {canManageSharing && (
-        <details
-          open={shareLinks.length > 0 || Boolean(latestShareUrl) || Boolean(shareError)}
-          className="group rounded-2xl border border-slate-200/80 bg-white/70 px-4 py-3 text-sm transition-colors dark:border-slate-800/80 dark:bg-slate-900/60"
-        >
-          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 font-medium text-slate-700 dark:text-slate-300 [&::-webkit-details-marker]:hidden">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Private sharing</h2>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                {shareLinks.length > 0
-                  ? `${shareLinks.length} link${shareLinks.length === 1 ? '' : 's'} created`
-                  : 'Create an expiring showcase link without exposing private coaching'}
-              </span>
-            </div>
-            <span className="text-xs font-semibold text-brand-600 group-open:hidden dark:text-brand-400">Details</span>
-          </summary>
-          <div className="mt-3 border-t border-slate-200/70 pt-3 dark:border-slate-800">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="journey-copy">Share links are separate from this report ID and can be revoked at any time.</p>
-                <p className="journey-copy mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Shared links display an executive candidate showcase of your match score and strengths. Private rewrites and missing skills are excluded.
-                </p>
-                {result.requirement_evidence && <p className="journey-copy mt-1">Anyone with an active share link can also read the cited resume and job-description excerpts in this report.</p>}
-              </div>
-              {latestShareUrl && (
-                <button type="button" onClick={() => void copyText(latestShareUrl)} className="journey-btn-quiet">
-                  Copy newest link
-                </button>
-              )}
-            </div>
-            {shareError && <p className="mt-3 text-sm text-rose-700 dark:text-rose-400">{shareError}</p>}
-            {shareLinks.length > 0 && (
-              <div className="mt-4 grid gap-2">
-                {shareLinks.map((link) => {
-                  const revoked = Boolean(link.revoked_at)
-                  const expired = new Date(link.expires_at).getTime() <= Date.now()
-                  return (
-                    <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 px-3 py-2 text-sm">
-                      <span className="text-slate-600 dark:text-slate-400">
-                        {revoked ? 'Revoked' : expired ? 'Expired' : `Active until ${new Date(link.expires_at).toLocaleString()}`}
-                      </span>
-                      {!revoked && !expired && (
-                        <button type="button" onClick={() => void revokeShareLink(link.id)} disabled={shareLoading} className="journey-btn-danger">
-                          Revoke
-                        </button>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        </details>
-      )}
+      {canManageSharing && <ReportSharing key={JSON.stringify([user?.id, initialReport.id])} report={report} ensureReportId={ensureReportId} />}
 
-      {isSharedView ? (
-        <section aria-labelledby="showcase-footer-heading" className={`${REPORT_CARD_CLASS} mt-2 overflow-hidden p-6 sm:p-8`}>
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-            <div className="max-w-xl">
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700 dark:text-brand-400 mb-2">
-                <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" /> Candidate Qualification Showcase
-              </div>
-              <h2 id="showcase-footer-heading" className="text-xl font-bold tracking-tight text-slate-900 dark:text-zinc-100 sm:text-2xl">
-                Evaluating {result.candidate_name || 'this candidate'} for {result.target_role ? `${result.target_role}${result.target_company ? ` at ${result.target_company}` : ''}` : 'this role'}?
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-zinc-300">
-                This shared profile highlights matched qualifications, demonstrated strengths, and overall role alignment from the submitted resume. Resume editing coaching and bullet rewrites remain private to the candidate.
-              </p>
-            </div>
-            <Link
-              to="/"
-              className={`${REPORT_PRIMARY_BTN} min-h-11 px-5 py-2.5 text-sm shrink-0`}
-            >
-              Explore TryResumeIQ
-            </Link>
-          </div>
-        </section>
-      ) : (
-        !readOnly && status?.cover_letter_available !== false && (
+      {!readOnly && status?.cover_letter_available !== false && (
           <section aria-labelledby="report-cover-letter-callout-heading" className={`${REPORT_CARD_CLASS} mt-2 overflow-hidden p-6 sm:p-8`}>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
               <div className="max-w-2xl">
@@ -1775,7 +1592,6 @@ export default function ReportView({
               )}
             </div>
           </section>
-        )
       )}
 
       {toast && (

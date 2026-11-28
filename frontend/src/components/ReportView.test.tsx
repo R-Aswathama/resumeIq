@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AnalysisResponse, EvaluatedSuggestion, RequirementEvidenceReport, SourcePassage } from '../types'
 import ReportView from './ReportView'
+import CandidateShowcase from './CandidateShowcase'
 
 const mocks = vi.hoisted(() => ({
   recordReportReviewEvent: vi.fn(),
@@ -697,6 +698,29 @@ describe('ReportView tabs', () => {
     expect(mocks.signIn).toHaveBeenCalledWith('/report/rep-test-123')
   })
 
+  it('previews the recipient profile before creation and removes copy access after revocation', async () => {
+    mocks.signedIn = true
+    mocks.createReportShareLink.mockReset().mockResolvedValue({
+      id: 'link', token: 'example', expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      created_at: new Date().toISOString(), revoked_at: null,
+    })
+    mocks.revokeReportShareLink.mockResolvedValue(undefined)
+    render(<MemoryRouter><ReportView report={{ ...report, id: 'owned', is_owner: true }} /></MemoryRouter>)
+    const panel = within(screen.getByRole('region', { name: 'Share this report' }))
+    fireEvent.click(panel.getByRole('button', { name: 'Preview what others see' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Recipient preview' }))
+    expect(dialog.getByRole('heading', { name: "Jane Doe's Candidate Fit Profile" })).toBeVisible()
+    expect(mocks.createReportShareLink).not.toHaveBeenCalled()
+    fireEvent.click(dialog.getByRole('button', { name: 'Close preview' }))
+    expect(panel.getByRole('button', { name: 'Preview what others see' })).toHaveFocus()
+    fireEvent.click(panel.getByRole('button', { name: 'Create share link' }))
+    expect((await panel.findByRole<HTMLInputElement>('textbox', { name: 'Share link URL' })).value).toContain('/showcase/example')
+    fireEvent.click(panel.getByRole('button', { name: 'Revoke link' }))
+    await panel.findByText('Link revoked.')
+    expect(panel.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument()
+    expect(mocks.revokeReportShareLink).toHaveBeenCalledWith('owned', 'link')
+  })
+
   it('renders unlocked buttons for all actions when signed in, even for transient reviews without an ID or unowned reports', async () => {
     mocks.signedIn = true
     mocks.createReportShareLink.mockResolvedValue({
@@ -1114,7 +1138,7 @@ describe('ReportView tabs', () => {
 
     render(
       <MemoryRouter>
-        <ReportView report={sharedVaultReport} readOnly isSharedView />
+        <CandidateShowcase report={{ demo: false, result: sharedVaultReport.result }} />
       </MemoryRouter>,
     )
 
@@ -1218,13 +1242,13 @@ describe('ReportView shared candidate showcase', () => {
 
     render(
       <MemoryRouter>
-        <ReportView report={showcaseReport} readOnly isSharedView />
+        <CandidateShowcase report={{ demo: false, result: showcaseReport.result }} />
       </MemoryRouter>,
     )
 
     // Header badge and title (no fabricated "Verified" claim)
     expect(screen.getByText('Candidate Fit Showcase')).toBeInTheDocument()
-    expect(screen.getByText('Shared Fit Summary')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Shared fit summary' })).toBeInTheDocument()
     expect(screen.queryByText('Verified Candidate Profile')).not.toBeInTheDocument()
     expect(screen.queryByText(/Verified matches against/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/verified qualifications/i)).not.toBeInTheDocument()

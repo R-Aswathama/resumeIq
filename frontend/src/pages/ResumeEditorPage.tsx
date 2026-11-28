@@ -1,3 +1,4 @@
+import { requestFeedback } from '../components/FeedbackWidget'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
@@ -3310,7 +3311,9 @@ export default function ResumeEditorPage({ guestSession }: {
         </div>
       )}
 
-      {error && <p className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs text-rose-800 dark:text-rose-200" role="alert">{error}</p>}
+      {error && <p className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs text-rose-800 dark:text-rose-200" role="alert">{error}{' '}
+        <button type="button" className="font-semibold underline" onClick={() => requestFeedback('problem')}>Report a problem</button>
+      </p>}
       {downloaded === 'earlier' && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200" role="status">
           <span>An earlier version was downloaded. Download again to include your latest changes.</span>

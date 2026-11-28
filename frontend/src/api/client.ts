@@ -2,6 +2,7 @@ import axios from 'axios'
 import type {
   AnalysisResult,
   AnalysisResponse,
+  ShowcaseReport,
   CompanyProfile,
   CoverLetter,
   CreatedReportShareLink,
@@ -232,9 +233,9 @@ export async function getReport(id: string): Promise<AnalysisResponse> {
   }
 }
 
-export async function getSharedReport(token: string): Promise<AnalysisResponse> {
+export async function getSharedReport(token: string): Promise<ShowcaseReport> {
   try {
-    const { data } = await api.get<AnalysisResponse>(`/showcase/${encodeURIComponent(token)}`)
+    const { data } = await api.get<ShowcaseReport>(`/showcase/${encodeURIComponent(token)}`)
     return data
   } catch (err) {
     throw buildApiError(err, 'This shared report is unavailable.')

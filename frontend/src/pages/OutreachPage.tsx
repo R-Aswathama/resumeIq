@@ -1,20 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   Check,
-  CheckCircle2,
   ChevronDown,
   Copy,
   Edit3,
   ExternalLink,
   Eye,
-  FileCheck,
-  FileText,
   Lightbulb,
   Lock,
   Mail,
@@ -24,7 +21,6 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
-  Upload,
   User,
   UserCheck,
   Users,
@@ -33,21 +29,11 @@ import { useAuth } from '../auth/AuthContext'
 import {
   generateOutreach,
   generateReportOutreach,
-  getManualResume,
-  getManualResumes,
-  getResumeDocument,
-  importManualResume,
 } from '../api/client'
 import { clearFlow, startFlow } from '../api/tracing'
-import { useStudioJobInput } from '../useStudioJobInput'
-import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
-import JdUrlFallbackBanner from '../components/JdUrlFallbackBanner'
-import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
-import type { ManualResumeSummary, OutreachKit, ResumeEditorDocument } from '../types'
-
-type ResumeSourceMode = 'report' | 'existing' | 'upload'
-type RecipientPersona = 'recruiter' | 'hiring_manager' | 'alumni_peer'
-type ActiveTab = 'linkedin_note' | 'linkedin_inmail' | 'cold_email' | 'follow_up'
+import { useWritingStudio } from './WritingStudioLayout'
+import WritingSourcePicker from '../components/WritingSourcePicker'
+import { ManualCopy, useStudioClipboard } from '../components/StudioClipboard'
 
 function applyReplacements(text: string, comp: string): string {
   let res = text
@@ -81,146 +67,21 @@ function autoTrimToLimit(text: string, limit = 300): string {
 }
 
 export default function OutreachPage() {
-  const { user, status: _authStatus, loading: authLoading, signIn } = useAuth()
+  const { user, loading: authLoading, signIn } = useAuth()
   const location = useLocation()
-  const [searchParams] = useSearchParams()
-
-  const handoff = location.state as {
-    ownerId?: string
-    reportId?: string | null
-    targetCompany?: string | null
-    targetRole?: string | null
-    candidateName?: string | null
-  } | null
-
-  const reportId = searchParams.get('reportId')
-  const locationState = user && handoff?.ownerId === user.id && handoff.reportId === reportId ? handoff : null
-  const initialCompany =
-    locationState?.targetCompany ||
-    searchParams.get('company') ||
-    searchParams.get('targetCompany') ||
-    ''
-  const initialRole =
-    locationState?.targetRole ||
-    searchParams.get('role') ||
-    searchParams.get('targetRole') ||
-    ''
-
-  const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
-  const [resumesLoading, setResumesLoading] = useState(true)
-
-  const [reportResumeDoc, setReportResumeDoc] = useState<ResumeEditorDocument | null>(null)
-  const [reportResumeLoading, setReportResumeLoading] = useState(Boolean(reportId))
-
-  // Step 1: Resume selection
-  const [sourceMode, setSourceMode] = useState<ResumeSourceMode>(reportId ? 'report' : 'existing')
-  const [selectedResumeId, setSelectedResumeId] = useState<string>('')
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null)
-  const [fileError, setFileError] = useState<string | null>(null)
-
-  // Step 2: Target & Recruiter info
-  const jobTextRef = useRef<HTMLTextAreaElement>(null)
-  const [company, setCompany] = useState(initialCompany)
-  const [role, setRole] = useState(initialRole)
-  const { documentSearch, jobMode, setJobMode, jobUrl, setJobUrl, jobText, setJobText } = useStudioJobInput(
-    user?.id, reportId, reportId ? Boolean(reportResumeDoc) : resumes.some((r) => r.id === searchParams.get('resumeId')), authLoading,
-  )
-  const [urlFallback, setUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
-  const [recipientRole, setRecipientRole] = useState<RecipientPersona>('recruiter')
-  const [useVault, setUseVault] = useState(true)
-
-  // Step 3: Generation & Output
-  const [generating, setGenerating] = useState(false)
+  const studio = useWritingStudio()
+  const { documentSearch, isReadyToGenerate } = studio
   const [generateError, setGenerateError] = useState<string | null>(null)
-  const [outreachKit, setOutreachKit] = useState<OutreachKit | null>(null)
-  const [activeTab, setActiveTab] = useState<ActiveTab>('linkedin_note')
+  const { copy: handleCopy, copiedKey, manualCopy, dismiss } = useStudioClipboard()
+  const [outreachKit, setOutreachKit] = studio.kit
+  const { recipientRole, setRecipientRole, activeTab, setActiveTab, outreachVault: useVault, setOutreachVault: setUseVault,
+    outreachBusy: generating, setOutreachBusy: setGenerating, targetRole: role, targetCompany: company } = studio
   const [isEditing, setIsEditing] = useState(false)
-
-  // Editable output state for adjustments
-  const [customNote, setCustomNote] = useState('')
-  const [customInmail, setCustomInmail] = useState('')
-  const [customSubject, setCustomSubject] = useState('')
-  const [customEmail, setCustomEmail] = useState('')
-  const [customFollowUp, setCustomFollowUp] = useState('')
-
-  // Copy state
-  const [copiedKey, setCopiedKey] = useState<string | null>(null)
-
-  // Load report's linked resume document if reportId is provided
-  useEffect(() => {
-    if (!reportId || !user) {
-      setReportResumeLoading(false)
-      return
-    }
-
-    let active = true
-    setReportResumeLoading(true)
-
-    getResumeDocument(reportId)
-      .then((doc) => {
-        if (active) {
-          setReportResumeDoc(doc)
-          setReportResumeLoading(false)
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setReportResumeLoading(false)
-        }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [reportId, user])
-
-  // Load user's saved resumes
-  useEffect(() => {
-    if (!user) {
-      setResumesLoading(false)
-      return
-    }
-
-    let active = true
-    setResumesLoading(true)
-
-    getManualResumes()
-      .then((data) => {
-        if (active) {
-          setResumes(data)
-          const initialResumeId = searchParams.get('resumeId')
-          if (data.length > 0) {
-            if (initialResumeId && data.some((r) => r.id === initialResumeId)) {
-              setSelectedResumeId(initialResumeId)
-              setSourceMode('existing')
-            } else if (!selectedResumeId) {
-              setSelectedResumeId(data[0].id)
-            }
-          }
-          setResumesLoading(false)
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setResumesLoading(false)
-        }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [user, selectedResumeId])
-
-  // When kit is generated, populate the editable views
-  useEffect(() => {
-    if (outreachKit) {
-      setCustomNote(outreachKit.linkedin_connection_note)
-      setCustomInmail(outreachKit.linkedin_inmail)
-      setCustomSubject(outreachKit.email_subject)
-      setCustomEmail(outreachKit.cold_email_body)
-      setCustomFollowUp(outreachKit.follow_up_email_body)
-    }
-  }, [outreachKit])
+  const customNote = outreachKit?.linkedin_connection_note ?? ''
+  const customInmail = outreachKit?.linkedin_inmail ?? ''
+  const customSubject = outreachKit?.email_subject ?? ''
+  const customEmail = outreachKit?.cold_email_body ?? ''
+  const customFollowUp = outreachKit?.follow_up_email_body ?? ''
 
   // Computed live formatted strings
   const activeNote = applyReplacements(customNote, company)
@@ -240,101 +101,31 @@ export default function OutreachPage() {
 
   const remainingPlaceholders = findPlaceholders(activeDisplayText)
 
-  const isReadyToGenerate =
-    (sourceMode === 'report' ? Boolean(reportResumeDoc || reportId) : sourceMode === 'existing' ? Boolean(selectedResumeId) : Boolean(uploadedFile)) &&
-    (jobMode === 'url' ? jobUrl.trim().length > 5 : jobText.trim().length >= 30)
-
   const handleGenerate = async (e: FormEvent) => {
     e.preventDefault()
+    if (!isReadyToGenerate || generating) return
     setGenerateError(null)
-
-    if (jobMode === 'url' && !jobUrl.trim()) {
-      setGenerateError('Please enter a valid job posting URL.')
-      return
-    }
-    if (jobMode === 'text' && (!jobText.trim() || jobText.trim().length < 30)) {
-      setGenerateError('Job description text must be at least 30 characters.')
-      return
-    }
-
     setGenerating(true)
     const flowId = startFlow('outreach')
 
     try {
-      let result: OutreachKit
-
-      if (sourceMode === 'report' && reportId) {
-        result = await generateReportOutreach(reportId, reportResumeDoc?.document, {
-          jdText: jobMode === 'text' ? jobText.trim() : undefined,
-          jdUrl: jobMode === 'url' ? jobUrl.trim() : undefined,
-          recipientRole,
-          useVault,
-        })
-      } else if (sourceMode === 'upload' && uploadedFile) {
-        const imported = await importManualResume(uploadedFile)
-        if (!imported.resume_id) {
-          throw new Error('Could not create a resume from the uploaded file.')
-        }
-        if (!imported.document) {
-          throw new Error('Resume content could not be prepared for generation.')
-        }
-        void getManualResumes().then(setResumes)
-        result = await generateOutreach(imported.resume_id, imported.document, {
-          jdText: jobMode === 'text' ? jobText.trim() : undefined,
-          jdUrl: jobMode === 'url' ? jobUrl.trim() : undefined,
-          recipientRole,
-          useVault,
-        })
-      } else if (sourceMode === 'existing' && selectedResumeId) {
-        const fullResume = await getManualResume(selectedResumeId)
-        const targetResumeId = fullResume.resume_id || selectedResumeId
-        const targetDocument = fullResume.document
-
-        if (!targetDocument) {
-          throw new Error('Resume content could not be prepared for generation.')
-        }
-
-        result = await generateOutreach(targetResumeId, targetDocument, {
-          jdText: jobMode === 'text' ? jobText.trim() : undefined,
-          jdUrl: jobMode === 'url' ? jobUrl.trim() : undefined,
-          recipientRole,
-          useVault,
-        })
-      } else {
-        throw new Error('Please select or upload a resume.')
-      }
-
+      const source = await studio.resolveResume()
+      const options = { ...studio.jobOptions, recipientRole, useVault }
+      const result = source.kind === 'report'
+        ? await generateReportOutreach(source.id, source.document, options)
+        : await generateOutreach(source.id, source.document, options)
       setOutreachKit(result)
-    } catch (err: unknown) {
-      if (jobMode === 'url') {
-        const fallback = resolveJdUrlFallback(err, jobUrl)
-        if (fallback) {
-          setUrlFallback(fallback)
-          setJobMode('text')
-          if (!company.trim() && fallback.company) setCompany(fallback.company)
-          if (!role.trim() && fallback.role) setRole(fallback.role)
-          setGenerateError(null)
-          window.setTimeout(() => jobTextRef.current?.focus(), 0)
-          return
-        }
-      }
-      const msg = err instanceof Error ? err.message : 'Could not generate outreach kit right now.'
-      setGenerateError(msg)
+    } catch (error) {
+      setGenerateError(studio.generationError(error, 'Could not generate your outreach kit. Please try again.'))
     } finally {
       setGenerating(false)
       clearFlow(flowId)
     }
   }
 
-  const handleCopy = (text: string, key: string) => {
-    navigator.clipboard.writeText(text)
-    setCopiedKey(key)
-    setTimeout(() => setCopiedKey(null), 2000)
-  }
-
   const handleAutoTrimNote = () => {
     const trimmed = autoTrimToLimit(customNote, 300)
-    setCustomNote(trimmed)
+    if (outreachKit) setOutreachKit({ ...outreachKit, linkedin_connection_note: trimmed })
   }
 
   // Pre-formatted LinkedIn search URL
@@ -379,25 +170,12 @@ export default function OutreachPage() {
             Sign in for Recruiter Outreach
           </h1>
           <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-zinc-400 max-w-sm mx-auto">
-            Generate tailored LinkedIn connection notes, InMails, and cold emails proven to convert.
+            Draft a LinkedIn note, InMail or email using your resume and the job description.
           </p>
 
           <div className="mt-6 rounded-2xl border border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 p-5 text-left">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Why sign in?</h2>
-            <ul className="mt-3 space-y-2.5">
-              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-zinc-300">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
-                <span className="leading-snug">Generate punchy notes under LinkedIn's strict 300-character limit.</span>
-              </li>
-              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-zinc-300">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
-                <span className="leading-snug">Ground hooks directly in your saved resumes and verified achievements.</span>
-              </li>
-              <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-zinc-300">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
-                <span className="leading-snug">Open directly in Gmail or copy clean formatted pitches with one click.</span>
-              </li>
-            </ul>
+            <h2 className="text-xs font-bold text-slate-600 dark:text-zinc-400">Example LinkedIn note</h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-800 dark:text-zinc-200">Hi Maya, I saw the platform engineer opening on your payments team. I recently cut a nightly billing check from 40 minutes to 12. Would you be open to a quick chat about the role?</p>
           </div>
 
           <button
@@ -445,7 +223,7 @@ export default function OutreachPage() {
           </div>
           <Link
             to={`/cover-letter${documentSearch}`}
-            state={locationState}
+            state={studio.linkState}
             className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-zinc-700 bg-rose-50/70 dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-rose-800 dark:text-zinc-200 hover:bg-rose-100 dark:hover:bg-zinc-800 transition-colors"
           >
             <Mail className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
@@ -457,18 +235,12 @@ export default function OutreachPage() {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Direct pitches that get read in 20 seconds.
+              Write recruiter outreach
             </h1>
             <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-              Skip the job board black hole with punchy LinkedIn notes, recruiter InMails, and cold emails.
+              Draft a LinkedIn note, InMail or email for the role you’re applying to.
             </p>
           </div>
-          {(role || company) && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 px-3 py-1 text-xs text-slate-800 dark:text-zinc-200">
-              <Sparkles className="h-3 w-3 text-brand-600 dark:text-brand-400" />
-              Targeting: <strong>{role || 'Role'}</strong> {company ? `at ${company}` : ''}
-            </span>
-          )}
         </div>
 
         {/* 2-Panel Layout: Inputs Panel (Left) & Outreach Suite Canvas (Right) */}
@@ -477,179 +249,11 @@ export default function OutreachPage() {
           {/* LEFT PANEL: INPUTS & CONTROLS (col-span-12 lg:col-span-5) */}
           {/* ======================================================== */}
           <div className="lg:col-span-5 space-y-4">
-            {/* Step 1: Source Resume Card */}
-            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500/15 text-[11px] font-bold text-brand-600 dark:text-brand-400">1</span>
-                  Source Resume
-                </span>
-                <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-xs">
-                  {reportId && (
-                    <button
-                      type="button"
-                      onClick={() => setSourceMode('report')}
-                      className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
-                        sourceMode === 'report' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                    >
-                      Report
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setSourceMode('existing')}
-                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
-                      sourceMode === 'existing' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Saved ({resumes.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSourceMode('upload')}
-                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
-                      sourceMode === 'upload' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Upload new
-                  </button>
-                </div>
-              </div>
-
-              {sourceMode === 'existing' && (
-                <div className="relative">
-                  <select
-                    id="outreach-source-resume"
-                    value={selectedResumeId}
-                    onChange={(e) => setSelectedResumeId(e.target.value)}
-                    className="w-full appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 py-2.5 pl-9 pr-8 text-xs font-semibold text-slate-900 dark:text-white focus:border-brand-500 focus:outline-none shadow-sm cursor-pointer"
-                    aria-label="Select Source Resume"
-                  >
-                    {resumes.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.display_name || r.full_name || 'Untitled Resume'}
-                      </option>
-                    ))}
-                  </select>
-                  <FileText className="pointer-events-none absolute left-2.5 top-3 h-4 w-4 text-brand-600 dark:text-brand-400" />
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-3 h-4 w-4 text-slate-400" />
-                </div>
-              )}
-
-              {sourceMode === 'report' && (
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-brand-200 bg-brand-50/70 dark:border-brand-800/60 dark:bg-brand-950/40 p-3 text-xs font-semibold text-brand-900 dark:text-brand-300">
-                  <div className="flex items-center gap-2 truncate">
-                    <FileCheck className="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" />
-                    <span className="truncate">{locationState?.candidateName ? `${locationState.candidateName}'s resume` : 'Active report resume'}</span>
-                  </div>
-                  <Check className="h-4 w-4 text-brand-600 shrink-0" />
-                </div>
-              )}
-
-              {sourceMode === 'upload' && (
-                <div>
-                  <label className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-800/40 p-3 text-xs font-medium text-slate-600 dark:text-slate-400 hover:border-brand-500 cursor-pointer">
-                    <Upload className="h-4 w-4 text-slate-400" />
-                    <span>{uploadedFile ? uploadedFile.name : 'Choose PDF or DOCX file'}</span>
-                    <input
-                      type="file"
-                      accept={RESUME_FILE_ACCEPT}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0] || null
-                        setFileError(file ? getResumeFileError(file) : null)
-                        setUploadedFile(file)
-                      }}
-                      className="sr-only"
-                    />
-                  </label>
-                  {fileError && <p className="mt-1.5 text-xs text-rose-600">{fileError}</p>}
-                </div>
-              )}
-            </div>
-
-            {/* Step 2: Target Opportunity Card */}
-            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500/15 text-[11px] font-bold text-brand-600 dark:text-brand-400">2</span>
-                  Target Opportunity
-                </span>
-                <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-xs">
-                  <button
-                    type="button"
-                    aria-pressed={jobMode === 'url'}
-                    onClick={() => {
-                      setJobMode('url')
-                      setUrlFallback(null)
-                    }}
-                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
-                      jobMode === 'url' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Job link
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={jobMode === 'text'}
-                    onClick={() => setJobMode('text')}
-                    className={`min-h-7 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition-all ${
-                      jobMode === 'text' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Paste text
-                  </button>
-                </div>
-              </div>
-
-              {jobMode === 'text' && urlFallback && (
-                <JdUrlFallbackBanner
-                  fallback={urlFallback}
-                  compact
-                  onPasteText={(pasted) => {
-                    setJobText(pasted)
-                    setGenerateError(null)
-                    window.setTimeout(() => jobTextRef.current?.focus(), 0)
-                  }}
-                  onTryUrlAgain={() => {
-                    setJobMode('url')
-                    setUrlFallback(null)
-                  }}
-                />
-              )}
-
-              <div>
-                <label htmlFor="outreach-job-desc" className="sr-only">
-                  Job Description
-                </label>
-                {jobMode === 'url' ? (
-                  <input
-                    id="outreach-job-desc"
-                    type="url"
-                    value={jobUrl}
-                    onChange={(e) => setJobUrl(e.target.value)}
-                    placeholder="https://jobs.lever.co/company/..."
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
-                  />
-                ) : (
-                  <textarea
-                    ref={jobTextRef}
-                    id="outreach-job-desc"
-                    rows={4}
-                    value={jobText}
-                    onChange={(e) => setJobText(e.target.value)}
-                    placeholder="Paste core requirements and tech stack..."
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 p-3 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-brand-500 focus:outline-none resize-none"
-                  />
-                )}
-              </div>
-            </div>
-
-            {/* Step 3: Recipient Persona */}
+            <WritingSourcePicker />
+            {/* Recipient persona */}
             <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500/15 text-[11px] font-bold text-brand-600 dark:text-brand-400">3</span>
                   Recipient Persona
                 </span>
                 <a
@@ -674,7 +278,7 @@ export default function OutreachPage() {
                     <button
                       key={p.id}
                       type="button"
-                      onClick={() => setRecipientRole(p.id as RecipientPersona)}
+                      onClick={() => setRecipientRole(p.id as typeof recipientRole)}
                       className={`flex items-start gap-2.5 p-2.5 rounded-2xl border text-left transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
                         p.id === 'alumni_peer' ? 'sm:col-span-2' : ''
                       } ${
@@ -778,7 +382,7 @@ export default function OutreachPage() {
                             <button
                               key={tab.id}
                               type="button"
-                              onClick={() => setActiveTab(tab.id as ActiveTab)}
+                              onClick={() => setActiveTab(tab.id as typeof activeTab)}
                               className={`relative min-h-7 rounded-lg px-2.5 py-1 font-semibold transition-colors active:scale-[0.97] ${
                                 isActive
                                   ? 'text-brand-700 dark:text-brand-300'
@@ -819,6 +423,7 @@ export default function OutreachPage() {
                       </div>
                     </div>
 
+                    {manualCopy && <ManualCopy value={manualCopy} dismiss={dismiss} />}
                     {/* Career Vault Story Badge */}
                     {outreachKit.vault_story_used && (
                       <div className="my-2.5 flex items-start gap-2 rounded-xl border border-brand-200/80 dark:border-brand-800/70 bg-brand-50/70 dark:bg-brand-950/30 p-2 text-xs text-brand-900 dark:text-brand-200">
@@ -875,8 +480,9 @@ export default function OutreachPage() {
                         {isEditing ? (
                           <textarea
                             rows={5}
+                            aria-label="LinkedIn connection note"
                             value={customNote}
-                            onChange={(e) => setCustomNote(e.target.value)}
+                            onChange={(e) => setOutreachKit({ ...outreachKit, linkedin_connection_note: e.target.value })}
                             className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3.5 text-xs text-slate-900 dark:text-white focus:border-brand-500 focus:outline-none transition-all leading-relaxed"
                           />
                         ) : (
@@ -953,8 +559,9 @@ export default function OutreachPage() {
                         {isEditing ? (
                           <textarea
                             rows={6}
+                            aria-label="LinkedIn InMail"
                             value={customInmail}
-                            onChange={(e) => setCustomInmail(e.target.value)}
+                            onChange={(e) => setOutreachKit({ ...outreachKit, linkedin_inmail: e.target.value })}
                             className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3.5 text-xs text-slate-900 dark:text-white focus:border-brand-500 focus:outline-none transition-all leading-relaxed"
                           />
                         ) : (
@@ -1019,7 +626,7 @@ export default function OutreachPage() {
                             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
                               <span className="font-semibold text-slate-700 dark:text-slate-300">To:</span>
                               <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                                {targetCompanyClean ? `hiring@${targetCompanyClean.toLowerCase().replace(/\s+/g, '')}.com` : '[Recipient Email]'}
+                                Choose a recipient in your mail app
                               </span>
                             </div>
                             <div className="flex items-center justify-between gap-2">
@@ -1028,8 +635,9 @@ export default function OutreachPage() {
                                 {isEditing ? (
                                   <input
                                     type="text"
+                                    aria-label="Email subject"
                                     value={customSubject}
-                                    onChange={(e) => setCustomSubject(e.target.value)}
+                                    onChange={(e) => setOutreachKit({ ...outreachKit, email_subject: e.target.value })}
                                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-0.5 text-xs font-medium text-slate-900 dark:text-white focus:border-brand-500 focus:outline-none"
                                   />
                                 ) : (
@@ -1062,8 +670,9 @@ export default function OutreachPage() {
                             {isEditing ? (
                               <textarea
                                 rows={6}
+                                aria-label="Cold email body"
                                 value={customEmail}
-                                onChange={(e) => setCustomEmail(e.target.value)}
+                                onChange={(e) => setOutreachKit({ ...outreachKit, cold_email_body: e.target.value })}
                                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 text-xs leading-relaxed text-slate-900 dark:text-white focus:border-brand-500 focus:outline-none"
                               />
                             ) : (
@@ -1084,13 +693,13 @@ export default function OutreachPage() {
                               className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-xs px-3.5 py-1.5 shadow-sm transition-all"
                             >
                               <Mail className="h-3.5 w-3.5" />
-                              <span>Open in Gmail</span>
+                              <span>Open draft in Gmail</span>
                             </a>
                             <a
                               href={mailtoUrl}
                               className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-sm"
                             >
-                              <span>Default Mail</span>
+                              <span>Open draft in mail app</span>
                             </a>
                           </div>
                           <div className="flex gap-2">
@@ -1165,8 +774,9 @@ export default function OutreachPage() {
                             {isEditing ? (
                               <textarea
                                 rows={5}
+                                aria-label="Follow-up email body"
                                 value={customFollowUp}
-                                onChange={(e) => setCustomFollowUp(e.target.value)}
+                                onChange={(e) => setOutreachKit({ ...outreachKit, follow_up_email_body: e.target.value })}
                                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 text-xs leading-relaxed text-slate-900 dark:text-white focus:border-brand-500 focus:outline-none"
                               />
                             ) : (
@@ -1185,7 +795,7 @@ export default function OutreachPage() {
                             className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-xs px-3.5 py-1.5 shadow-sm transition-all"
                           >
                             <Mail className="h-3.5 w-3.5" />
-                            <span>Open in Gmail</span>
+                            <span>Open draft in Gmail</span>
                           </a>
                           <button
                             type="button"

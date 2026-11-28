@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import WritingStudioLayout from './WritingStudioLayout'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { saveAnalysisJdContext } from '../analysisJdStorage'
+import CoverLetterPage from './CoverLetterPage'
 import OutreachPage from './OutreachPage'
 
 const mocks = vi.hoisted(() => ({
@@ -8,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getManualResume: vi.fn(),
   getResumeDocument: vi.fn(),
   importManualResume: vi.fn(),
+  generateCoverLetter: vi.fn(),
   generateOutreach: vi.fn(),
   generateReportOutreach: vi.fn(),
   signIn: vi.fn(),
@@ -29,6 +33,7 @@ vi.mock('../api/client', () => ({
   getManualResume: mocks.getManualResume,
   getResumeDocument: mocks.getResumeDocument,
   importManualResume: mocks.importManualResume,
+  generateCoverLetter: mocks.generateCoverLetter,
   generateOutreach: mocks.generateOutreach,
   generateReportOutreach: mocks.generateReportOutreach,
 }))
@@ -37,7 +42,10 @@ function renderPage(initialEntry = '/outreach') {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
-        <Route path="/outreach" element={<OutreachPage />} />
+        <Route element={<WritingStudioLayout />}>
+          <Route path="/cover-letter" element={<CoverLetterPage />} />
+          <Route path="/outreach" element={<OutreachPage />} />
+        </Route>
       </Routes>
     </MemoryRouter>,
   )
@@ -60,6 +68,7 @@ const mockKit = {
 
 describe('OutreachPage', () => {
   beforeEach(() => {
+    sessionStorage.clear()
     vi.clearAllMocks()
     auth.user = { id: 'user-1', display_name: 'Rahul Sharma' }
     mocks.getManualResumes.mockResolvedValue([
@@ -86,9 +95,9 @@ describe('OutreachPage', () => {
     renderPage()
 
     expect(screen.getByText(/RECRUITER OUTREACH STUDIO/i)).toBeInTheDocument()
-    expect(screen.getByText(/Direct pitches that get read in 20 seconds/i)).toBeInTheDocument()
-    expect(screen.getByText(/Target Opportunity/i)).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/https:\/\/jobs.lever.co/i)).toBeInTheDocument()
+    expect(screen.getByText(/Write recruiter outreach/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Resume and job' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Job posting URL')).toBeInTheDocument()
     expect(screen.getByText(/In-House Recruiter/i)).toBeInTheDocument()
     expect(screen.getByText(/Hiring Manager/i)).toBeInTheDocument()
   })
@@ -96,10 +105,10 @@ describe('OutreachPage', () => {
   it('generates and displays outreach kit with live personalization and character counter', async () => {
     renderPage()
 
-    expect(await screen.findByText(/Backend Engineer Resume/i)).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: /Backend Engineer Resume/ })).toBeInTheDocument()
 
     // Fill in job URL
-    fireEvent.change(screen.getByPlaceholderText(/https:\/\/jobs.lever.co/i), {
+    fireEvent.change(screen.getByLabelText('Job posting URL'), {
       target: { value: 'https://jobs.lever.co/acme/backend' },
     })
 
@@ -135,7 +144,7 @@ describe('OutreachPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Cold Email/i }))
     expect(screen.getByText(/Subject:/i)).toBeInTheDocument()
     expect(screen.getByText(/Application follow-up: Backend Engineer/i)).toBeInTheDocument()
-    expect(screen.getByText(/Open in Gmail/i)).toBeInTheDocument()
+    expect(screen.getByText(/Open draft in Gmail/i)).toBeInTheDocument()
     expect(screen.getByText(/Copy Full Email/i)).toBeInTheDocument()
 
     // Switch to Day 4 Follow-Up tab
@@ -144,6 +153,78 @@ describe('OutreachPage', () => {
 
     // Verify Career Vault story badge is rendered
     expect(screen.getByText(/Built 2.4M QPS Kafka pipeline/i)).toBeInTheDocument()
+  })
+
+  it('carries a changed resume and job between studios and restores edited output', async () => {
+    mocks.getManualResumes.mockResolvedValue([
+      { id: 'first', display_name: 'First draft' },
+      { id: 'second', display_name: 'Second draft' },
+    ])
+    saveAnalysisJdContext('user-1', 'resume', 'first', { jdText: 'Private first job', targetRole: 'First role' })
+    mocks.generateCoverLetter.mockResolvedValue({ body: 'Example letter' })
+    renderPage('/outreach?resumeId=first')
+
+    expect(await screen.findByLabelText('Job description')).toHaveValue('Private first job')
+    fireEvent.change(screen.getByLabelText('Change source'), { target: { value: 'resume:second' } })
+    expect(screen.getByLabelText('Job posting URL')).toHaveValue('')
+    expect(screen.queryByText('First role')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Paste text' }))
+    const job = 'Build and maintain billing infrastructure for the platform team.'
+    fireEvent.change(screen.getByLabelText('Job description'), { target: { value: job } })
+    fireEvent.click(screen.getByRole('button', { name: /Generate Recruiter Outreach Suite/i }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    fireEvent.change(screen.getByLabelText('LinkedIn connection note'), { target: { value: 'An edited note.' } })
+
+    const switchToLetter = screen.getByRole('link', { name: /Cover Letter Studio/ })
+    expect(switchToLetter).toHaveAttribute('href', '/cover-letter?resumeId=second')
+    fireEvent.click(switchToLetter)
+    expect(screen.getByLabelText('Job description')).toHaveValue(job)
+    fireEvent.click(screen.getByRole('button', { name: /Generate Cover Letter/ }))
+    await screen.findByText('Example letter')
+    expect(mocks.generateCoverLetter).toHaveBeenCalledWith('second', mockDoc, expect.objectContaining({ jdText: job }))
+    fireEvent.click(screen.getByRole('link', { name: /Recruiter outreach kit/ }))
+    expect(await screen.findByText('An edited note.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: /Cover Letter Studio/ }))
+    expect(screen.getByText('Example letter')).toBeInTheDocument()
+    expect(mocks.getManualResumes).toHaveBeenCalledTimes(1)
+    expect(mocks.generateOutreach).toHaveBeenCalledTimes(1)
+    expect(mocks.generateCoverLetter).toHaveBeenCalledTimes(1)
+    fireEvent.change(screen.getByLabelText('Job description'), { target: { value: 'A different vacancy' } })
+    expect(screen.queryByText('Example letter')).not.toBeInTheDocument()
+  })
+
+  it('keeps the uploaded source across studios and selects the full email if clipboard access fails', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('Denied')) } })
+    mocks.importManualResume.mockResolvedValue({ resume_id: 'imported', document: mockDoc })
+    mocks.generateCoverLetter.mockResolvedValue({ body: 'Letter from upload' })
+    renderPage('/cover-letter?source=upload')
+    fireEvent.change(screen.getByLabelText('Job posting URL'), { target: { value: 'https://example.com/job' } })
+    const file = new File(['Example'], 'draft.txt')
+    fireEvent.change(screen.getByLabelText('Upload resume'), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole('button', { name: /Generate Cover Letter/ }))
+    await screen.findByText('Letter from upload')
+    fireEvent.click(screen.getByRole('button', { name: /Copy text/ }))
+    expect(await screen.findByLabelText('Copy the selected text manually')).toHaveValue('Letter from upload')
+    fireEvent.click(screen.getByRole('link', { name: /Recruiter outreach kit/ }))
+    expect(screen.getByText('draft.txt')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Generate Recruiter Outreach Suite/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /Cold Email/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Copy Full Email/i }))
+    const fallback: HTMLTextAreaElement = await screen.findByLabelText('Copy the selected text manually')
+    expect(fallback).toHaveValue(mockKit.email_subject + '\n\n' + mockKit.cold_email_body)
+    expect(fallback).toHaveFocus()
+    expect(fallback.selectionEnd - fallback.selectionStart).toBe(fallback.value.length)
+    expect(screen.queryByText('Copied Full Email')).not.toBeInTheDocument()
+    expect(mocks.importManualResume).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for a job on direct entry even when the default resume has an earlier job', async () => {
+    saveAnalysisJdContext('user-1', 'resume', 'resume-1', { jdText: 'Earlier private vacancy' })
+    renderPage()
+    await screen.findByRole('option', { name: /Backend Engineer Resume/ })
+    expect(screen.getByLabelText('Job posting URL')).toHaveValue('')
+    expect(screen.getByText(/Add a job link or paste the description/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Generate Recruiter Outreach Suite/ })).toBeDisabled()
   })
 
   it('renders smart LinkedIn search helper button', () => {

@@ -33,10 +33,10 @@ from app.schemas import (
     StructuredResume,
     SuggestionFeedbackCreateRequest,
     SuggestionFeedbackResponse,
-    SuggestionQualitySummary,
     WorkspaceTagsResponse,
     WorkspaceTagsUpdateRequest,
 )
+from app.schemas.showcase import ShowcaseResponse, ShowcaseResult
 from app.schemas.resume import normalize_workspace_tags
 from app.services.analysis_service import (
     resume_text_for_analysis,
@@ -470,6 +470,13 @@ async def generate_report_outreach_kit(
     return result
 
 
+def _require_report_owner(db: Session, report_id: str, user_id: str) -> Analysis:
+    row = db.query(Analysis).filter(Analysis.id == report_id, Analysis.user_id == user_id).one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="This report was not found.")
+    return row
+
+
 @router.post("/reports/{report_id}/share-links", response_model=CreatedReportShareLinkResponse, status_code=status.HTTP_201_CREATED)
 def create_report_share_link(
     report_id: str,
@@ -478,7 +485,7 @@ def create_report_share_link(
     db: Session = Depends(get_db),
 ) -> CreatedReportShareLinkResponse:
     require_csrf(request, context)
-    report = _owned_report_or_404(db, report_id, context.user.id)
+    report = _require_report_owner(db, report_id, context.user.id)
     issued = create_share_link(db, report.id)
     db.commit()
     db.refresh(issued.link)
@@ -497,7 +504,7 @@ def list_report_share_links(
     context: CurrentAuthContext = Depends(require_current_auth_context),
     db: Session = Depends(get_db),
 ) -> list[ReportShareLinkResponse]:
-    _owned_report_or_404(db, report_id, context.user.id)
+    _require_report_owner(db, report_id, context.user.id)
     rows = (
         db.query(ReportShareLink)
         .filter(ReportShareLink.analysis_id == report_id)
@@ -578,7 +585,7 @@ def delete_report_share_link(
     db: Session = Depends(get_db),
 ) -> Response:
     require_csrf(request, context)
-    _owned_report_or_404(db, report_id, context.user.id)
+    _require_report_owner(db, report_id, context.user.id)
     link = (
         db.query(ReportShareLink)
         .filter(ReportShareLink.id == share_link_id, ReportShareLink.analysis_id == report_id)
@@ -591,60 +598,14 @@ def delete_report_share_link(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-def _sanitize_for_shared_showcase(raw_result: dict | AnalysisResult) -> AnalysisResult:
-    """Sanitize report data for external sharing into a candidate showcase.
-
-    External reviewers, hiring managers, and recruiters should see the candidate's
-    scorecard, demonstrated strengths, and role alignment, while internal coaching
-    advice (bullet rewrites, missing gaps, resume additions, and interview prep) is excluded.
-    """
-    if isinstance(raw_result, AnalysisResult):
-        data = raw_result.model_dump()
-    elif isinstance(raw_result, dict):
-        data = dict(raw_result)
-    else:
-        data = {}
-
-    data["bullet_improvements"] = []
-    data["resume_additions"] = []
-    data["vault_remediations"] = []
-    data["potential_score"] = None
-    data["application_readiness"] = None
-    data["placement_suggestions"] = []
-    data["missing_skills"] = []
-    data["missing_projects"] = []
-    data["roadmap"] = []
-    data["interview_questions"] = []
-    data["interview_prep"] = None
-    data["evaluated_suggestions"] = []
-    data["suggestion_quality"] = SuggestionQualitySummary().model_dump()
-
-    return AnalysisResult.model_validate(data)
-
-
-@router.get(
-    "/showcase/{share_token}",
-    response_model=AnalysisResponse,
-    response_model_exclude={"proposals", "structured_resume"},
-)
-@router.get(
-    "/share/{share_token}",
-    response_model=AnalysisResponse,
-    response_model_exclude={"proposals", "structured_resume"},
-)
-def get_shared_report(share_token: str, db: Session = Depends(get_db)) -> AnalysisResponse:
+@router.get("/showcase/{share_token}", response_model=ShowcaseResponse)
+@router.get("/share/{share_token}", response_model=ShowcaseResponse)
+def get_shared_report(share_token: str, response: Response, db: Session = Depends(get_db)) -> ShowcaseResponse:
     link = resolve_active_share_link(db, share_token)
     if link is None:
         raise HTTPException(status_code=404, detail="This shared report was not found.")
     row = db.query(Analysis).filter(Analysis.id == link.analysis_id).one_or_none()
     if row is None:
         raise HTTPException(status_code=404, detail="This shared report was not found.")
-    return AnalysisResponse(
-        id=row.id,
-        created_at=row.created_at,
-        provider=row.provider,
-        result=_sanitize_for_shared_showcase(row.result),
-        persisted=True,
-        is_owner=False,
-    )
-
+    response.headers["Cache-Control"] = "private, no-store"
+    return ShowcaseResponse(result=ShowcaseResult.from_analysis(row.result), demo=row.provider == "mock")

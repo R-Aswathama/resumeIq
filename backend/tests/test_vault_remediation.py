@@ -1,7 +1,7 @@
 """Unit and integration tests for Potential ATS Score & Vault Gap Remediation (#162)."""
 from __future__ import annotations
 
-from app.api.routes_reports import _sanitize_for_shared_showcase
+from app.schemas.showcase import ShowcaseResult
 from app.schemas.analysis import AnalysisResult, VaultRemediation
 from app.services.vault_remediation import build_vault_remediations
 
@@ -128,7 +128,7 @@ def test_shared_showcase_strips_private_vault_remediations_and_potential_score()
         ],
         summary="Solid backend fit.",
     )
-    sanitized = _sanitize_for_shared_showcase(result)
+    sanitized = ShowcaseResult.from_analysis(result)
     assert sanitized.ats_score == 68
-    assert sanitized.potential_score is None
-    assert sanitized.vault_remediations == []
+    assert "potential_score" not in sanitized.model_dump()
+    assert "vault_remediations" not in sanitized.model_dump()
