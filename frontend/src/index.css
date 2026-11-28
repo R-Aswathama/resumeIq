@@ -348,6 +348,16 @@ body {
     @apply shadow-sm;
   }
 
+  .editor-shell {
+    container: editor-shell / inline-size;
+  }
+  /* Only the active two-pane editor needs a bounded work area. */
+  @container editor-shell (min-width: 65.25em) {
+    .editor-workspace {
+      flex: none;
+      height: max(32rem, calc(100dvh - 5.5rem));
+    }
+  }
   .editor-workspace {
     container-name: resume-editor;
     container-type: inline-size;

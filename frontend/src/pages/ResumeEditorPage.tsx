@@ -2535,7 +2535,7 @@ export default function ResumeEditorPage() {
   } : undefined
 
   return (
-    <div className="editor-workspace flex-1 min-h-0 flex flex-col h-full gap-3 sm:gap-4">
+    <div className="editor-workspace min-h-0 flex flex-col gap-3 sm:gap-4">
       <header className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-border-theme pb-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Link

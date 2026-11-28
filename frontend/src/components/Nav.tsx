@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getCareerVault } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -45,6 +45,23 @@ export default function Nav() {
     }
   }, [user])
 
+  const [menuOpen, setMenuOpen] = useState(false)
+  const navRef = useRef<HTMLElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    setMenuOpen(false)
+  }, [location.key, user?.id])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    function closeOnOutsidePress(event: PointerEvent) {
+      if (event.target instanceof Node && !navRef.current?.contains(event.target)) setMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePress)
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePress)
+  }, [menuOpen])
+
   const onLoginPage = location.pathname === '/login'
   const nextPath = onLoginPage ? '/' : `${location.pathname}${location.search}`
   const dashboardActive = location.pathname === '/dashboard'
@@ -62,12 +79,27 @@ export default function Nav() {
   const idleNavClass =
     'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white'
 
+  const destinations = [
+    ...(!user ? [{ to: '/vault', label: 'Career Vault', active: vaultActive }] : []),
+    { to: '/analyze', label: 'Analyze Resume', active: analyzeActive },
+    {
+      to: user ? '/dashboard' : '/resume-editor/guest',
+      label: user ? 'Dashboard' : 'Create resume',
+      active: user ? dashboardActive : location.pathname === '/resume-editor/guest',
+    },
+    ...(user ? [
+      { to: '/vault', label: 'Career Vault', active: vaultActive },
+      { to: '/account', label: 'Account', active: accountActive },
+    ] : []),
+  ]
+
   async function handleLogout() {
     if (signingOut) return
     setSigningOut(true)
     setLogoutError(null)
     try {
       await logout()
+      setSigningOut(false)
       navigate('/', { replace: true })
     } catch (caught) {
       setLogoutError(caught instanceof Error ? caught.message : 'Could not sign out.')
@@ -82,151 +114,67 @@ export default function Nav() {
           <BrandLogo variant="full" size="md" />
         </Link>
 
-        <nav className="flex items-center gap-1 sm:gap-1.5" aria-label="Primary navigation">
-          {!loading && !user && (
-            <Link
-              to="/vault"
-              aria-current={vaultActive ? 'page' : undefined}
-              className={`hidden rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 md:inline-flex ${
-                vaultActive ? activeNavClass : idleNavClass
-              }`}
-            >
-              Career Vault
-            </Link>
-          )}
-          {!loading && (
-            <Link
-              to="/analyze"
-              aria-current={analyzeActive ? 'page' : undefined}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150 sm:text-sm ${
-                analyzeActive ? activeNavClass : idleNavClass
-              }`}
-            >
-              <span className="sm:hidden">Analyze</span>
-              <span className="hidden sm:inline">Analyze Resume</span>
-            </Link>
-          )}
-          {!loading && (
-            <Link
-              to={user ? '/dashboard' : '/resume-editor/guest'}
-              aria-current={user && dashboardActive ? 'page' : undefined}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150 sm:text-sm ${
-                user && dashboardActive ? activeNavClass : idleNavClass
-              }`}
-            >
-              {user ? 'Dashboard' : 'Create resume'}
-            </Link>
-          )}
-          {!loading && user && (
-            <Link
-              to="/vault"
-              aria-current={vaultActive ? 'page' : undefined}
-              className={`hidden items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 sm:inline-flex ${
-                vaultActive
-                  ? activeNavClass
-                  : 'border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white'
-              }`}
-            >
-              {vaultPopulated !== null && (
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 rounded-full ${vaultPopulated ? 'bg-emerald-500' : 'bg-amber-500'}`}
-                />
-              )}
-              <span>Career Vault</span>
-            </Link>
-          )}
-          {!loading && user && (
-            <Link
-              to="/account"
-              aria-current={accountActive ? 'page' : undefined}
-              className={`hidden rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 sm:inline ${
-                accountActive ? activeNavClass : idleNavClass
-              }`}
-            >
-              Account
-            </Link>
-          )}
-
-          <div className="ml-1 flex items-center">
-            <ThemeToggle />
+        <nav
+          ref={navRef}
+          aria-label="Primary navigation"
+          className="relative flex items-center gap-1.5"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && menuOpen) {
+              setMenuOpen(false)
+              menuButtonRef.current?.focus()
+            }
+          }}
+        >
+          <button
+            type="button"
+            ref={menuButtonRef}
+            aria-expanded={menuOpen}
+            aria-controls="primary-destinations"
+            onClick={() => setMenuOpen(!menuOpen)}
+            className="min-h-11 rounded-lg px-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:text-zinc-200 dark:hover:bg-zinc-800 lg:hidden"
+          >
+            Menu
+          </button>
+          <div
+            id="primary-destinations"
+            className={`${menuOpen ? 'grid' : 'hidden'} absolute right-0 top-full z-30 mt-2 max-h-[calc(100dvh-4.5rem)] w-52 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900 lg:contents`}
+          >
+            {!loading && destinations.map(({ to, label, active }) => (
+              <Link
+                key={to}
+                to={to}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setMenuOpen(false)}
+                className={`flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors lg:min-h-0 ${active ? activeNavClass : idleNavClass}`}
+              >
+                {user && to === '/vault' && vaultPopulated !== null && (
+                  <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${vaultPopulated ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                )}
+                {label}
+              </Link>
+            ))}
+            <ThemeToggle className="min-h-11 lg:min-h-0" showLabel />
+            {!loading && user && (
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                disabled={signingOut}
+                className={`min-h-11 rounded-md px-3 py-1.5 text-left text-sm font-medium disabled:cursor-wait disabled:opacity-60 lg:min-h-0 ${idleNavClass}`}
+              >
+                {signingOut ? 'Signing out...' : 'Sign out'}
+              </button>
+            )}
           </div>
-
           {!loading && !user && !onLoginPage && (
             <Link
               to={`/login?next=${encodeURIComponent(nextPath)}`}
-              className="ml-1 rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-brand-700 sm:text-sm"
+              className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-brand-600 px-2.5 text-sm font-semibold text-white hover:bg-brand-700 lg:min-h-0 lg:px-4 lg:py-2"
             >
               Sign in
             </Link>
-          )}
-          {!loading && user && (
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              disabled={signingOut}
-              className="hidden rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white disabled:cursor-wait disabled:opacity-60 transition-colors duration-150 sm:inline"
-            >
-              {signingOut ? 'Signing out...' : 'Sign out'}
-            </button>
-          )}
-          {!loading && user && (
-            <details className="relative sm:hidden">
-              <summary
-                aria-label="Account menu"
-                className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-slate-200 bg-white dark:border-zinc-700 dark:bg-zinc-900 text-xl leading-none text-slate-700 dark:text-zinc-300 [&::-webkit-details-marker]:hidden"
-              >
-                <span aria-hidden="true">⋮</span>
-              </summary>
-              <div className="absolute right-0 mt-2 grid w-48 overflow-hidden rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 py-1 text-sm shadow-lg">
-                <Link
-                  to="/dashboard"
-                  aria-current={dashboardActive ? 'page' : undefined}
-                  onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
-                  className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-zinc-800 ${dashboardActive ? 'bg-brand-50 dark:bg-zinc-800 font-semibold text-brand-700 dark:text-white' : 'text-slate-700 dark:text-zinc-300'}`}
-                >
-                  Dashboard
-                </Link>
-                <Link
-                  to="/vault"
-                  aria-current={vaultActive ? 'page' : undefined}
-                  onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
-                  className={`flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left hover:bg-slate-50 dark:hover:bg-zinc-800 ${vaultActive ? 'bg-brand-50 dark:bg-zinc-800 font-semibold text-brand-700 dark:text-white' : 'text-slate-700 dark:text-zinc-300'}`}
-                >
-                  {vaultPopulated !== null && (
-                    <span
-                      aria-hidden="true"
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${vaultPopulated ? 'bg-emerald-500' : 'bg-amber-500'}`}
-                    />
-                  )}
-                  <span>Career Vault</span>
-                </Link>
-                <Link
-                  to="/analyze"
-                  aria-current={analyzeActive ? 'page' : undefined}
-                  onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
-                  className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-zinc-800 ${analyzeActive ? 'bg-brand-50 dark:bg-zinc-800 font-semibold text-brand-700 dark:text-white' : 'text-slate-700 dark:text-zinc-300'}`}
-                >
-                  Analyze Resume
-                </Link>
-                <Link
-                  to="/account"
-                  aria-current={accountActive ? 'page' : undefined}
-                  onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
-                  className={`flex min-h-11 items-center px-4 py-2 hover:bg-slate-50 dark:hover:bg-zinc-800 ${accountActive ? 'bg-brand-50 dark:bg-zinc-800 font-semibold text-brand-700 dark:text-white' : 'text-slate-700 dark:text-zinc-300'}`}
-                >
-                  Account
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => void handleLogout()}
-                  disabled={signingOut}
-                  className="flex min-h-11 items-center px-4 py-2 text-left text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:cursor-wait disabled:opacity-60"
-                >
-                  {signingOut ? 'Signing out...' : 'Sign out'}
-                </button>
-              </div>
-            </details>
           )}
         </nav>
       </div>

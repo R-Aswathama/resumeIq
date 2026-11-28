@@ -93,16 +93,32 @@ describe('Nav', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/reports')
   })
 
-  it('keeps 44px touch targets in the mobile account menu', () => {
+  it('opens mobile navigation, closes it with Escape, and restores focus', () => {
     auth.user = { id: 'user-1' }
     renderNav('/reports')
 
-    expect(screen.getByLabelText('Account menu')).toHaveClass('h-11', 'w-11')
+    const trigger = screen.getByRole('button', { name: 'Menu' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
 
-    expect(screen.getAllByRole('button', { name: 'Sign out' })[1]).toHaveClass('min-h-11')
-    expect(screen.getAllByRole('link', { name: 'Career Vault' })[1]).toHaveClass('min-h-11')
-    expect(screen.getAllByRole('link', { name: 'Dashboard' })[1]).toHaveClass('min-h-11')
-    expect(screen.getAllByRole('link', { name: 'Account' })[1]).toHaveClass('min-h-11')
+    const account = screen.getByRole('link', { name: 'Account' })
+    account.focus()
+    fireEvent.keyDown(account, { key: 'Escape' })
+    expect(trigger).toHaveFocus()
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('lets guests open the builder from the menu and closes it after navigation', () => {
+    auth.user = null
+    renderNav('/analyze')
+
+    const trigger = screen.getByRole('button', { name: 'Menu' })
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('link', { name: 'Create resume' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/resume-editor/guest')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?next=%2Fresume-editor%2Fguest')
   })
 
   it('navigates to /vault when Career Vault link is clicked', async () => {
