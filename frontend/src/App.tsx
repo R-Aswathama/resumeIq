@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo } from 'react'
 import { Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import type { GuestEditorSnapshot } from './pages/ResumeEditorPage'
-import { ANALYZE_PATH } from './routes'
+import { ANALYZE_PATH, writingTools } from './routes'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/AuthContext'
 import { ThemeProvider } from './theme/ThemeContext'
@@ -113,8 +113,8 @@ function AppLayout() {
               <Route path="/report/:id/resume" element={<ResumeEditorPage key={documentKey} />} />
               <Route path="/resume/:id" element={<ResumeEditorPage key={documentKey} />} />
               <Route element={<WritingStudioLayout key={user?.id} />}>
-                <Route path="/cover-letter" element={<CoverLetterPage />} />
-                <Route path="/outreach" element={<OutreachPage />} />
+                <Route path={writingTools.coverLetter.path} element={<CoverLetterPage />} />
+                <Route path={writingTools.outreach.path} element={<OutreachPage />} />
               </Route>
               <Route path="/showcase/:token" element={<SharedReportPage />} />
               <Route path="/share/:token" element={<SharedReportPage />} />

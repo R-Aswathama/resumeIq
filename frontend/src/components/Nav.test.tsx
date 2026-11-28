@@ -9,6 +9,7 @@ const auth = vi.hoisted(() => ({
     sign_in_available: true,
     enforcement_mode: 'observe' as const,
     resume_editor_available: true,
+    cover_letter_available: true,
   },
   loading: false,
   logout: vi.fn(),
@@ -31,6 +32,7 @@ function renderNav(path: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  auth.status.cover_letter_available = true
   auth.logout.mockResolvedValue(undefined)
 })
 
@@ -52,12 +54,33 @@ describe('Nav', () => {
     expect(screen.getAllByRole('link', { name: 'Career Vault' })[0]).toHaveAttribute('href', '/vault')
   })
 
-  it('hides outreach navigation when visitor is signed out', () => {
+  it('lets guests discover both writing tools and marks the current studio', () => {
     auth.user = null
     renderNav('/')
+    const trigger = screen.getByRole('button', { name: 'Tools' })
+    fireEvent.click(trigger)
+    expect(screen.getByRole('link', { name: 'Cover letter' })).toHaveAttribute('href', '/cover-letter')
+    fireEvent.click(screen.getByRole('link', { name: 'Recruiter outreach' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/outreach')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(trigger)
+    const current = screen.getByRole('link', { name: 'Recruiter outreach' })
+    expect(current).toHaveAttribute('aria-current', 'page')
+    fireEvent.keyDown(current, { key: 'Escape' })
+    expect(trigger).toHaveFocus()
+  })
 
-    expect(screen.queryByRole('link', { name: 'Outreach' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Recruiter outreach' })).not.toBeInTheDocument()
+  it('carries the selected document across studios without forwarding job text', () => {
+    auth.user = { id: 'owner' }
+    renderNav('/cover-letter?resumeId=draft-1&jdText=private')
+    fireEvent.click(screen.getByRole('button', { name: 'Tools' }))
+    expect(screen.getByRole('link', { name: 'Recruiter outreach' })).toHaveAttribute('href', '/outreach?resumeId=draft-1')
+  })
+
+  it('omits Tools when writing studios are disabled', () => {
+    auth.status.cover_letter_available = false
+    renderNav('/')
+    expect(screen.queryByRole('button', { name: 'Tools' })).not.toBeInTheDocument()
   })
 
   it('replaces a private route with home after sign-out', async () => {

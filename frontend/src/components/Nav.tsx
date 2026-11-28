@@ -1,33 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ANALYZE_PATH } from '../routes'
+import { ANALYZE_PATH, writingTools } from '../routes'
 import { useAuth } from '../auth/AuthContext'
 import BrandLogo from './BrandLogo'
 import { requestFeedback } from './FeedbackWidget'
 import ThemeToggle from './ThemeToggle'
 
 export default function Nav({ feedbackInHelp = false }: { feedbackInHelp?: boolean }) {
-  const { user, loading, logout } = useAuth()
+  const { user, status, loading, logout } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const toolsRef = useRef<HTMLDivElement>(null)
+  const toolsButtonRef = useRef<HTMLButtonElement>(null)
   const navRef = useRef<HTMLElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     setMenuOpen(false)
-  }, [location.key, user?.id])
+    setToolsOpen(false)
+  }, [location.key, user?.id, status?.cover_letter_available])
 
   useEffect(() => {
-    if (!menuOpen) return
+    if (!menuOpen && !toolsOpen) return
     function closeOnOutsidePress(event: PointerEvent) {
-      if (event.target instanceof Node && !navRef.current?.contains(event.target)) setMenuOpen(false)
+      if (!(event.target instanceof Node)) return
+      if (!toolsRef.current?.contains(event.target)) setToolsOpen(false)
+      if (!navRef.current?.contains(event.target)) setMenuOpen(false)
     }
     document.addEventListener('pointerdown', closeOnOutsidePress)
     return () => document.removeEventListener('pointerdown', closeOnOutsidePress)
-  }, [menuOpen])
+  }, [menuOpen, toolsOpen])
 
   const onLoginPage = location.pathname === '/login'
   const nextPath = onLoginPage ? '/' : `${location.pathname}${location.search}`
@@ -41,23 +47,29 @@ export default function Nav({ feedbackInHelp = false }: { feedbackInHelp?: boole
     || (location.pathname.startsWith('/report/') && !/^\/report\/[^/]+\/resume$/.test(location.pathname))
   const accountActive = location.pathname === '/account' || location.pathname === '/settings'
 
+  const tools = Object.values(writingTools)
+  const inWritingStudio = tools.some(tool => tool.path === location.pathname)
+  const sourceParams = new URLSearchParams()
+  if (inWritingStudio) {
+    const params = new URLSearchParams(location.search)
+    for (const key of ['reportId', 'resumeId', 'source']) {
+      const value = params.get(key)
+      if (value) sourceParams.set(key, value)
+    }
+  }
   const activeNavClass =
     'bg-slate-900 font-semibold text-white dark:bg-white dark:text-zinc-950'
   const idleNavClass =
     'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white'
 
   const destinations = [
-    ...(!user ? [{ to: '/vault', label: 'Career Vault', active: vaultActive }] : []),
-    { to: ANALYZE_PATH, label: 'Analyze Resume', active: analyzeActive },
     {
       to: user ? '/dashboard' : '/resume-editor/guest',
       label: user ? 'Workspace' : 'Create resume',
       active: user ? dashboardActive : location.pathname === '/resume-editor/guest',
     },
-    ...(user ? [
-      { to: '/vault', label: 'Career Vault', active: vaultActive },
-      { to: '/account', label: 'Account', active: accountActive },
-    ] : []),
+    { to: ANALYZE_PATH, label: 'Analyze Resume', active: analyzeActive },
+    { to: '/vault', label: 'Career Vault', active: vaultActive },
   ]
 
   async function handleLogout() {
@@ -120,6 +132,32 @@ export default function Nav({ feedbackInHelp = false }: { feedbackInHelp?: boole
                 {label}
               </Link>
             ))}
+            {!loading && status?.cover_letter_available && (
+              <div ref={toolsRef} className="relative" onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setToolsOpen(false)
+              }} onKeyDown={event => {
+                if (event.key === 'Escape' && toolsOpen) {
+                  event.stopPropagation()
+                  setToolsOpen(false)
+                  toolsButtonRef.current?.focus()
+                }
+              }}>
+                <button type="button" ref={toolsButtonRef} aria-expanded={toolsOpen} aria-controls="writing-tools"
+                  className={`flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium lg:min-h-0 ${inWritingStudio ? activeNavClass : idleNavClass}`}
+                  onClick={() => setToolsOpen(open => !open)}>
+                  Tools <span aria-hidden="true">{toolsOpen ? '▴' : '▾'}</span>
+                </button>
+                <div id="writing-tools" hidden={!toolsOpen}
+                  className="pl-3 lg:absolute lg:right-0 lg:top-full lg:z-30 lg:mt-2 lg:w-48 lg:rounded-lg lg:border lg:border-slate-200 lg:bg-white lg:p-1 lg:shadow-lg lg:dark:border-zinc-700 lg:dark:bg-zinc-900">
+                  {tools.map(tool => <Link key={tool.path} to={{ pathname: tool.path, search: sourceParams.toString() }} state={inWritingStudio ? location.state : null}
+                    aria-current={location.pathname === tool.path ? 'page' : undefined}
+                    className={`flex min-h-11 items-center rounded-md px-3 text-sm ${location.pathname === tool.path ? activeNavClass : idleNavClass}`}
+                    onClick={() => { setToolsOpen(false); setMenuOpen(false) }}>{tool.label}</Link>)}
+                </div>
+              </div>
+            )}
+            {!loading && user && <Link to="/account" aria-current={accountActive ? 'page' : undefined}
+              className={`flex min-h-11 items-center rounded-md px-3 py-1.5 text-sm font-medium lg:min-h-0 ${accountActive ? activeNavClass : idleNavClass}`}>Account</Link>}
             {feedbackInHelp && <button type="button" aria-haspopup="dialog" title="Help and feedback"
               className={`min-h-11 rounded-lg px-3 text-left text-sm lg:min-h-0 ${idleNavClass}`}
               onClick={event => {
