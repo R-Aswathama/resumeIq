@@ -6,7 +6,7 @@ import logging
 import uuid
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -181,59 +181,40 @@ def _any_resume_or_404(db: Session, resume_id: str, user_id: str) -> ResumeDocum
     return document
 
 
-def _manual_resume_summary(document: ResumeDocument, resume: StructuredResume) -> ManualResumeSummary:
-    suffix = "'s resume"
-    name_limit = RESUME_DISPLAY_NAME_MAX_LENGTH - len(suffix)
-    candidate_name = resume.contact.full_name if (resume.contact and resume.contact.full_name) else "Candidate"
-    default_name = f"{candidate_name[:name_limit].rstrip()}{suffix}"
-    display_name = document.display_name
-    if not display_name and isinstance(document.source_data, dict):
-        display_name = document.source_data.get("display_name")
-    return ManualResumeSummary(
-        id=document.id,
-        full_name=candidate_name,
-        display_name=display_name or default_name,
-        updated_at=document.updated_at,
-        tags=normalize_workspace_tags(document.tags if isinstance(document.tags, list) else []),
-    )
-
-
 @router.get("/resumes", response_model=list[ManualResumeSummary])
 def list_standalone_resumes(
     _editor_enabled: None = Depends(require_resume_editor_enabled),
     context: CurrentAuthContext = Depends(require_current_auth_context),
     db: Session = Depends(get_db),
+    limit: int | None = Query(default=None, ge=1, le=100),
 ) -> list[ManualResumeSummary]:
-    documents = (
-        db.query(ResumeDocument)
-        .filter(
-            ResumeDocument.user_id == context.user.id,
-            ResumeDocument.analysis_id.is_(None),
+    rows = (
+        db.query(
+            ResumeDocument.id, ResumeDocument.updated_at, ResumeDocument.tags, ResumeDocument.display_name,
+            ResumeDocument.saved_data["contact"]["full_name"].as_string().label("saved_name"),
+            ResumeDocument.source_data["contact"]["full_name"].as_string().label("source_name"),
+            ResumeDocument.source_data["display_name"].as_string().label("legacy_label"),
         )
-        .order_by(ResumeDocument.updated_at.desc())
+        .filter(ResumeDocument.user_id == context.user.id, ResumeDocument.analysis_id.is_(None))
+        .order_by(ResumeDocument.updated_at.desc(), ResumeDocument.id.desc())
+        .limit(limit)
         .all()
     )
-    summaries: list[ManualResumeSummary] = []
-    allowed_fields = set(StructuredResume.model_fields.keys())
-    for document in documents:
-        raw = document.saved_data or document.source_data
-        cleaned = {k: v for k, v in raw.items() if k in allowed_fields} if isinstance(raw, dict) else {}
-        try:
-            resume = StructuredResume.model_validate(cleaned)
-        except (TypeError, ValueError):
-            fallback_name = None
-            if isinstance(raw, dict):
-                contact = raw.get("contact")
-                if isinstance(contact, dict) and contact.get("full_name"):
-                    fallback_name = contact.get("full_name")
-            if not fallback_name and document.display_name:
-                fallback_name = document.display_name
-            try:
-                resume = StructuredResume(contact=ResumeContact(full_name=fallback_name or "Candidate Name"))
-            except Exception:
-                logger.warning("Skipping invalid standalone resume resume_id=%s", document.id)
-                continue
-        summaries.append(_manual_resume_summary(document, resume))
+    summaries = []
+    suffix = "'s resume"
+    name_limit = RESUME_DISPLAY_NAME_MAX_LENGTH - len(suffix)
+    for row in rows:
+        names = (row.saved_name, row.source_name, row.display_name)
+        name = next((value for value in names if isinstance(value, str) and value.strip()), "Candidate Name")
+        legacy_label = row.legacy_label if isinstance(row.legacy_label, str) else None
+        label = row.display_name or legacy_label or f"{name[:name_limit].rstrip()}{suffix}"
+        summaries.append(ManualResumeSummary(
+            id=row.id,
+            full_name=name[:200],
+            display_name=label[:RESUME_DISPLAY_NAME_MAX_LENGTH],
+            updated_at=row.updated_at,
+            tags=normalize_workspace_tags(row.tags if isinstance(row.tags, list) else []),
+        ))
     return summaries
 
 

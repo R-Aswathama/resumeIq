@@ -558,6 +558,29 @@ def test_owner_can_import_existing_resume(monkeypatch, client, session_factory):
     assert listed.json()[0]["id"] == imported.json()["resume_id"]
 
 
+def test_recent_workspace_summaries_are_ordered_limited_and_private(client, session_factory):
+    report_id, token, csrf = _create_owner_data(session_factory, "recent-owner")
+    _, foreign_token, foreign_csrf = _create_owner_data(session_factory, "recent-other")
+    client.cookies.set(settings.auth_session_cookie_name, token)
+    for name in ["First", "Second"]:
+        created = client.post("/api/resumes", json={"full_name": name}, headers=_csrf_headers(csrf))
+        assert created.status_code == 201
+    with session_factory() as db:
+        owner = db.get(Analysis, report_id).user_id
+        db.add(Analysis(id="latest-report", user_id=owner, result={}))
+        db.commit()
+    client.cookies.set(settings.auth_session_cookie_name, foreign_token)
+    assert client.post("/api/resumes", json={"full_name": "Other"}, headers=_csrf_headers(foreign_csrf)).status_code == 201
+    client.cookies.set(settings.auth_session_cookie_name, token)
+    for path in ["/api/resumes", "/api/reports"]:
+        history = client.get(path).json()
+        assert len(history) == 2
+        assert client.get(path, params={"limit": 1}).json() == history[:1]
+        assert client.get(path, params={"limit": 0}).status_code == 422
+    assert client.get("/api/resumes?limit=1").json()[0]["full_name"] == "Second"
+    assert client.get("/api/reports?limit=1").json()[0]["id"] == "latest-report"
+
+
 def test_standalone_resume_is_owner_only(client, session_factory):
     _, owner_token, owner_csrf = _create_owner_data(session_factory, "manual-private")
     _, foreign_token, _ = _create_owner_data(session_factory, "manual-foreign")

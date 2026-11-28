@@ -295,9 +295,9 @@ export async function submitSuggestionFeedback(
   }
 }
 
-export async function getOwnedReports(): Promise<ReportSummary[]> {
+export async function getOwnedReports(limit?: number): Promise<ReportSummary[]> {
   try {
-    const { data } = await api.get<ReportSummary[]>('/reports')
+    const { data } = await api.get<ReportSummary[]>('/reports', { params: { limit } })
     return data
   } catch (err) {
     throw buildApiError(err, 'Could not load your reports.')
@@ -367,9 +367,9 @@ export async function getResumeDocument(reportId: string): Promise<ResumeEditorD
   }
 }
 
-export async function getManualResumes(): Promise<ManualResumeSummary[]> {
+export async function getManualResumes(limit?: number): Promise<ManualResumeSummary[]> {
   try {
-    const { data } = await api.get<ManualResumeSummary[]>('/resumes')
+    const { data } = await api.get<ManualResumeSummary[]>('/resumes', { params: { limit } })
     return data
   } catch (err) {
     throw buildApiError(err, 'Could not load your resumes.')

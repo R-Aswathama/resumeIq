@@ -83,7 +83,7 @@ describe('ResumeEditorStartPage', () => {
     ])
     renderPage()
 
-    expect(await screen.findByRole('heading', { name: 'My resumes' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Workspace' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Create new resume' })).toHaveAttribute('href', '/resume-editor/new')
     await waitFor(() => expect(screen.getAllByText('Backend Engineer').length).toBeGreaterThanOrEqual(1))
     expect(screen.getByRole('link', { name: 'Analyze for a job' })).toHaveAttribute('href', '/analyze')

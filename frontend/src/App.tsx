@@ -28,11 +28,11 @@ const OutreachPage = lazy(() => import('./pages/OutreachPage'))
 const CareerVaultPage = lazy(() => import('./pages/CareerVaultPage'))
 
 function AppLayout() {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
   const location = useLocation()
   const documentKey = JSON.stringify([user?.id, location.pathname])
-  const studioParams = new URLSearchParams(location.search)
-  const studioKey = JSON.stringify([user?.id, studioParams.get('reportId'), studioParams.get('resumeId')])
+  const routeParams = new URLSearchParams(location.search)
+  const studioKey = JSON.stringify([user?.id, routeParams.get('reportId'), routeParams.get('resumeId')])
   const isReportPage = useMatch('/report/:id') !== null
   const shareMatch = useMatch('/share/:token')
   const showcaseMatch = useMatch('/showcase/:token')
@@ -84,10 +84,12 @@ function AppLayout() {
                 path="/"
                 element={location.hash === '#analyze'
                   ? <Navigate replace to={{ pathname: ANALYZE_PATH, search: location.search }} state={location.state} />
+                  : loading ? <div role="status" className="py-12 text-center">Checking your account…</div>
+                  : user ? <Navigate replace to={{ pathname: '/dashboard', search: location.search }} />
                   : <HomePage />}
               />
-              <Route path="/dashboard" element={<ResumeEditorStartPage />} />
-              <Route path="/vault" element={<CareerVaultPage />} />
+              <Route path="/dashboard" element={<ResumeEditorStartPage key={JSON.stringify([user?.id, location.search])} recentOnly={!routeParams.has('view')} />} />
+              <Route path="/vault" element={<CareerVaultPage key={user?.id} />} />
               <Route path={ANALYZE_PATH} element={<AnalyzePage key={user?.id} />} />
               <Route path="/resume-builder" element={<ResumeBuilderPage />} />
               <Route path="/login" element={<LoginPage />} />
@@ -97,7 +99,7 @@ function AppLayout() {
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/review" element={<TransientReviewPage />} />
               <Route path="/report/:id" element={<ReportPage key={documentKey} />} />
-              <Route path="/resume-editor" element={<ResumeEditorStartPage />} />
+              <Route path="/resume-editor" element={<ResumeEditorStartPage key={user?.id} />} />
               <Route path="/resume-editor/new" element={<ResumeEditorNewPage />} />
               <Route path="/resume-editor/guest" element={<ResumeEditorPage />} />
               <Route path="/report/:id/resume" element={<ResumeEditorPage key={documentKey} />} />

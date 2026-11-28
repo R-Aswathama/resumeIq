@@ -6,6 +6,7 @@ import CareerVaultPage from './CareerVaultPage'
 const mocks = vi.hoisted(() => ({
   signIn: vi.fn(),
   getCareerVault: vi.fn(),
+  appendVaultDocument: vi.fn(),
   createVaultRecord: vi.fn(),
   updateVaultRecord: vi.fn(),
   deleteVaultRecord: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('../api/client', async () => {
   return {
     ...actual,
     getCareerVault: mocks.getCareerVault,
+    appendVaultDocument: mocks.appendVaultDocument,
     createVaultRecord: mocks.createVaultRecord,
     updateVaultRecord: mocks.updateVaultRecord,
     deleteVaultRecord: mocks.deleteVaultRecord,
@@ -102,6 +104,22 @@ describe('CareerVaultPage', () => {
     auth.user = null
     auth.loading = false
     mocks.getCareerVault.mockResolvedValue(sampleVaultResponse)
+  })
+
+  it('supports dropping a document after retrying a failed Vault read and identifies repeated imports', async () => {
+    auth.user = { id: 'owner' }
+    mocks.getCareerVault.mockRejectedValueOnce(new Error('Vault offline'))
+    mocks.appendVaultDocument.mockResolvedValue({ raw_content: 'Existing notes', already_imported: true })
+    renderVaultPage()
+    await screen.findByText('Vault offline')
+    const upload = screen.getByRole('button', { name: 'Import document' })
+    expect(upload).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry loading Vault' }))
+    await waitFor(() => expect(upload).toBeEnabled())
+    const file = new File(['fixture'], 'resume.pdf', { type: 'application/pdf' })
+    fireEvent.drop(upload, { dataTransfer: { files: [file] } })
+    expect(await screen.findByText('"resume.pdf" was already imported.')).toBeVisible()
+    expect(mocks.appendVaultDocument).toHaveBeenCalledWith(file)
   })
 
   it('shows a Career Vault value preview and sign-in action when signed out', () => {

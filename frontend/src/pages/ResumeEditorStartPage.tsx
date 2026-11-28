@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ANALYZE_PATH } from '../routes'
 import {
   createManualResume,
@@ -38,6 +38,7 @@ import {
 } from '../api/client'
 import { clearFlow, startFlow } from '../api/tracing'
 import { useAuth } from '../auth/AuthContext'
+import RecentWork from '../components/Dashboard/RecentWork'
 import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import {
   HighlightText,
@@ -129,11 +130,14 @@ function WorkspaceLoading() {
   )
 }
 
+const RECENT_LIMIT = 4
 const STREAM_PAGE_SIZE = 20
 const MAX_VISIBLE_FILTER_PILLS = 8
 
-export default function ResumeEditorStartPage() {
+export default function ResumeEditorStartPage({ recentOnly = false }: { recentOnly?: boolean }) {
   const { user, status, loading, signIn } = useAuth()
+  const canCreate = Boolean(status?.resume_editor_available)
+  const location = useLocation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const initialView = searchParams.get('view')
@@ -141,7 +145,7 @@ export default function ResumeEditorStartPage() {
 
   const [reports, setReports] = useState<ReportSummary[]>([])
   const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
-  const [dataLoading, setDataLoading] = useState(false)
+  const [dataLoading, setDataLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
@@ -206,24 +210,24 @@ export default function ResumeEditorStartPage() {
   }
 
   useEffect(() => {
-    if (!user || !status?.resume_editor_available) return
+    if (!user || loading) return
     let active = true
     setDataLoading(true)
     setLoadError(null)
-    Promise.all([getOwnedReports(), getManualResumes()])
-      .then(([ownedReports, manualResumes]) => {
+    const limit = recentOnly ? RECENT_LIMIT : undefined
+    Promise.allSettled([getOwnedReports(limit), canCreate ? getManualResumes(limit) : Promise.resolve([])])
+      .then(([reportResult, resumeResult]) => {
         if (!active) return
-        setReports(ownedReports)
-        setResumes(manualResumes)
-      })
-      .catch((caught: Error) => {
-        if (active) setLoadError(caught.message || 'Could not load your saved work.')
-      })
-      .finally(() => {
-        if (active) setDataLoading(false)
+        const errors: string[] = []
+        if (reportResult.status === 'fulfilled') setReports(reportResult.value)
+        else errors.push(reportResult.reason?.message || 'Could not load reports.')
+        if (resumeResult.status === 'fulfilled') setResumes(resumeResult.value)
+        else errors.push(resumeResult.reason?.message || 'Could not load resumes.')
+        setLoadError(errors.join(' ') || null)
+        setDataLoading(false)
       })
 
-    if (typeof getCareerVault === 'function') {
+    if (!recentOnly && typeof getCareerVault === 'function') {
       getCareerVault()
         .then((vault) => {
           if (!active) return
@@ -238,7 +242,7 @@ export default function ResumeEditorStartPage() {
     return () => {
       active = false
     }
-  }, [reloadToken, status?.resume_editor_available, user])
+  }, [reloadToken, recentOnly, canCreate, loading, user?.id])
 
   // Build unified stream of Resumes + Job Reports
   const allItems = useMemo<WorkspaceItem[]>(() => {
@@ -356,6 +360,7 @@ export default function ResumeEditorStartPage() {
 
   // Keep selected item in sync with filtered list
   useEffect(() => {
+    if (recentOnly) return
     if (filteredItems.length === 0) {
       if (selectedKey !== null) setSelectedKey(null)
       return
@@ -363,7 +368,7 @@ export default function ResumeEditorStartPage() {
     if (!selectedKey || !filteredItems.some((item) => item.key === selectedKey)) {
       setSelectedKey(filteredItems[0].key)
     }
-  }, [filteredItems, selectedKey])
+  }, [recentOnly, filteredItems, selectedKey])
 
   const selectedItem = useMemo(
     () => filteredItems.find((item) => item.key === selectedKey) || null,
@@ -425,6 +430,7 @@ export default function ResumeEditorStartPage() {
 
   // Keyboard navigation: / or Cmd+K focuses search, Up/Down navigates list, Escape closes mobile sheet
   useEffect(() => {
+    if (recentOnly) return
     function handleKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null
       const inEditable =
@@ -468,7 +474,7 @@ export default function ResumeEditorStartPage() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [mobileInspectorOpen, paginatedItems, selectedKey])
+  }, [recentOnly, mobileInspectorOpen, paginatedItems, selectedKey])
 
   function beginRename(resume: ManualResumeSummary) {
     setRenamingId(resume.id)
@@ -638,7 +644,7 @@ export default function ResumeEditorStartPage() {
     )
   }
 
-  if (!status?.resume_editor_available) {
+  if (!user && !canCreate && location.pathname === '/resume-editor') {
     return (
       <section className="mx-auto max-w-lg py-16 text-center">
         <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Resume Builder is temporarily unavailable</h1>
@@ -695,7 +701,7 @@ export default function ResumeEditorStartPage() {
           <button
             type="button"
             className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 text-sm font-bold text-white shadow-xs transition-colors hover:bg-brand-600 active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-            onClick={() => signIn('/resume-editor')}
+            onClick={() => signIn(location.pathname === '/dashboard' ? location.pathname + location.search : '/resume-editor')}
           >
             <span>Continue to sign in</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -718,6 +724,11 @@ export default function ResumeEditorStartPage() {
         </section>
       </div>
     )
+  }
+
+  if (recentOnly) {
+    return <RecentWork items={filteredItems.slice(0, RECENT_LIMIT)} loading={dataLoading} error={loadError}
+      retry={() => setReloadToken(n => n + 1)} canCreate={canCreate} canWriteLetter={Boolean(status?.cover_letter_available)} />
   }
 
   function renderInspectorBody(item: WorkspaceItem | null) {
@@ -1147,13 +1158,13 @@ export default function ResumeEditorStartPage() {
         </div>
 
         <div className="mt-6 space-y-2 border-t border-slate-100 pt-5 dark:border-zinc-800">
-          <Link
+          {canCreate && <Link
             to={`/report/${report.id}/resume`}
             className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 text-[13px] font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
           >
             <span>Improve resume</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
+          </Link>}
 
           <div className="grid grid-cols-3 gap-1.5 text-xs font-medium">
             <Link
@@ -1208,7 +1219,7 @@ export default function ResumeEditorStartPage() {
       <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-baseline gap-2.5 shrink-0">
           <h1 className="text-[22px] font-semibold tracking-tight leading-none text-slate-900 dark:text-white">
-            My resumes
+            Workspace
           </h1>
           <span className="font-mono text-xs text-slate-500 dark:text-zinc-400">
             {resumes.length} resume{resumes.length === 1 ? '' : 's'} · {reports.length} report{reports.length === 1 ? '' : 's'}
@@ -1258,13 +1269,13 @@ export default function ResumeEditorStartPage() {
             <Target className="h-4 w-4 text-brand-600 dark:text-brand-400" aria-hidden="true" />
             <span>Analyze for a job</span>
           </Link>
-          <Link
+          {canCreate && <Link
             to="/resume-editor/new"
             className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-[13px] font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
           >
             <FilePlus2 className="h-4 w-4" aria-hidden="true" />
             <span>Create new resume</span>
-          </Link>
+          </Link>}
         </div>
       </header>
 
@@ -1454,12 +1465,12 @@ export default function ResumeEditorStartPage() {
                   </button>
                 ) : (
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                    <Link
+                    {canCreate && <Link
                       to="/resume-editor/new"
                       className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-zinc-950"
                     >
                       Create first resume
-                    </Link>
+                    </Link>}
                     <Link
                       to={ANALYZE_PATH}
                       className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"

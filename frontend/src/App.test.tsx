@@ -23,6 +23,7 @@ let reducedMotion = false
 beforeEach(() => {
   reducedMotion = false
   auth.user = null
+  auth.status.resume_editor_available = true
   scrollIntoView.mockClear()
   Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView })
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 1 })
@@ -52,6 +53,44 @@ describe('Public anchor navigation', () => {
     reducedMotion = true
     render(<MemoryRouter initialEntries={['/resume-builder#cover-letter']}><App /></MemoryRouter>)
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
+  })
+})
+
+describe('Signed-in workspace', () => {
+  it('opens recent work from home and fetches full history only when browsing all', async () => {
+    auth.user = { id: 'workspace-owner' }
+    const reports = vi.spyOn(api, 'getOwnedReports').mockResolvedValue([{
+      id: 'report-1', created_at: '2026-10-01', target_role: 'Engineering role',
+    }])
+    const drafts = vi.spyOn(api, 'getManualResumes').mockResolvedValue([{
+      id: 'draft-1', full_name: 'Candidate', display_name: 'Engineering draft', updated_at: '2026-11-01',
+    }])
+    const vault = vi.spyOn(api, 'getCareerVault').mockResolvedValue({ raw_content: '', updated_at: null })
+    const detail = vi.spyOn(api, 'getManualResume').mockRejectedValue(new Error('Offline'))
+    const router = createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: ['/'] })
+    render(<RouterProvider router={router} />)
+
+    expect(await screen.findByRole('link', { name: /Engineering draft.*Open draft/ })).toHaveAttribute('href', '/resume/draft-1')
+    expect(router.state.location.pathname).toBe('/dashboard')
+    expect(reports.mock.calls).toEqual([[4]])
+    expect(drafts.mock.calls).toEqual([[4]])
+    expect(vault).not.toHaveBeenCalled()
+    expect(detail).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('link', { name: 'Browse all saved work' }))
+    await screen.findByRole('textbox', { name: /Search resumes/ })
+    expect(reports).toHaveBeenLastCalledWith(undefined)
+    expect(drafts).toHaveBeenLastCalledWith(undefined)
+  })
+
+  it('keeps owned reports reachable when resume creation is disabled', async () => {
+    auth.user = { id: 'workspace-owner' }
+    auth.status.resume_editor_available = false
+    const drafts = vi.spyOn(api, 'getManualResumes')
+    vi.spyOn(api, 'getOwnedReports').mockResolvedValue([{ id: 'report-1', created_at: '2026-10-01', target_role: 'Engineering role' }])
+    render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>)
+    expect(await screen.findByRole('link', { name: /Engineering role.*Open report/ })).toHaveAttribute('href', '/report/report-1')
+    expect(screen.queryByRole('link', { name: 'New resume' })).toBeNull()
+    expect(drafts).not.toHaveBeenCalled()
   })
 })
 

@@ -15,18 +15,6 @@ const auth = vi.hoisted(() => ({
 }))
 
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
-vi.mock('../api/client', async () => {
-  const actual = await vi.importActual('../api/client')
-  return {
-    ...actual,
-    getCareerVault: vi.fn().mockResolvedValue({
-      raw_content: 'Led analytics pipeline optimization.',
-      updated_at: '2026-10-09T10:00:00Z',
-      records: [],
-    }),
-  }
-})
-
 function LocationProbe() {
   const location = useLocation()
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>
@@ -59,7 +47,7 @@ describe('Nav', () => {
     auth.user = { id: 'user-1' }
     renderNav('/resume-editor')
 
-    expect(screen.getAllByRole('link', { name: 'Dashboard' })[0]).toHaveAttribute('aria-current', 'page')
+    expect(screen.getAllByRole('link', { name: 'Workspace' })[0]).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('link', { name: 'My reports' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Career Vault' })[0]).toHaveAttribute('href', '/vault')
   })
@@ -133,23 +121,9 @@ describe('Nav', () => {
     })
   })
 
-  it('renders a live status indicator dot on Career Vault link reflecting populated vs empty Vault', async () => {
-    auth.user = { id: 'user-1' }
+  it('opens the signed-in workspace directly from the brand link', () => {
+    auth.user = { id: 'owner' }
     renderNav('/reports')
-
-    const vaultLink = screen.getAllByRole('link', { name: 'Career Vault' })[0]
-    await waitFor(() => {
-      expect(vaultLink.querySelector('.bg-emerald-500')).toBeInTheDocument()
-    })
-
-    window.dispatchEvent(
-      new CustomEvent('tryresumeiq:vault-updated', {
-        detail: { raw_content: '', hasContent: false, updated_at: null },
-      }),
-    )
-
-    await waitFor(() => {
-      expect(vaultLink.querySelector('.bg-amber-500')).toBeInTheDocument()
-    })
+    expect(screen.getByRole('link', { name: 'TryResumeIQ Home' })).toHaveAttribute('href', '/dashboard')
   })
 })

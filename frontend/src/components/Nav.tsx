@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ANALYZE_PATH } from '../routes'
-import { getCareerVault } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import BrandLogo from './BrandLogo'
 import ThemeToggle from './ThemeToggle'
@@ -12,40 +11,6 @@ export default function Nav() {
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
   const [logoutError, setLogoutError] = useState<string | null>(null)
-  const [vaultPopulated, setVaultPopulated] = useState<boolean | null>(null)
-
-  useEffect(() => {
-    if (!user) {
-      setVaultPopulated(null)
-      return
-    }
-    let active = true
-    Promise.resolve(typeof getCareerVault === 'function' ? getCareerVault() : null)
-      .then((vault) => {
-        if (!active || !vault) return
-        const hasRaw = Boolean(vault.raw_content && vault.raw_content.trim().length > 0)
-        const hasRecords = Array.isArray(vault.records) && vault.records.length > 0
-        setVaultPopulated(hasRaw || hasRecords)
-      })
-      .catch(() => {})
-
-    const handleVaultEvent = (event: Event) => {
-      const detail = (event as CustomEvent<{ hasContent?: boolean; raw_content?: string }>).detail
-      if (!detail) return
-      if (typeof detail.hasContent === 'boolean') {
-        setVaultPopulated(detail.hasContent)
-      } else if (typeof detail.raw_content === 'string') {
-        setVaultPopulated(detail.raw_content.trim().length > 0)
-      }
-    }
-
-    window.addEventListener('tryresumeiq:vault-updated', handleVaultEvent)
-    return () => {
-      active = false
-      window.removeEventListener('tryresumeiq:vault-updated', handleVaultEvent)
-    }
-  }, [user])
-
   const [menuOpen, setMenuOpen] = useState(false)
   const navRef = useRef<HTMLElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
@@ -85,7 +50,7 @@ export default function Nav() {
     { to: ANALYZE_PATH, label: 'Analyze Resume', active: analyzeActive },
     {
       to: user ? '/dashboard' : '/resume-editor/guest',
-      label: user ? 'Dashboard' : 'Create resume',
+      label: user ? 'Workspace' : 'Create resume',
       active: user ? dashboardActive : location.pathname === '/resume-editor/guest',
     },
     ...(user ? [
@@ -111,7 +76,7 @@ export default function Nav() {
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-[#FAF9F7]/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90 transition-colors">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 h-16">
-        <Link to="/" className="flex items-center shrink-0" aria-label="TryResumeIQ Home">
+        <Link to={user ? '/dashboard' : '/'} className="flex items-center shrink-0" aria-label="TryResumeIQ Home">
           <BrandLogo variant="full" size="md" />
         </Link>
 
@@ -151,9 +116,6 @@ export default function Nav() {
                 onClick={() => setMenuOpen(false)}
                 className={`flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors lg:min-h-0 ${active ? activeNavClass : idleNavClass}`}
               >
-                {user && to === '/vault' && vaultPopulated !== null && (
-                  <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${vaultPopulated ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                )}
                 {label}
               </Link>
             ))}

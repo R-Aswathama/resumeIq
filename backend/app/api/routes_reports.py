@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.ai import ProviderContentFilterError, ProviderRateLimitError, ProviderUnavailableError
@@ -147,6 +147,7 @@ def get_report(
 def list_owned_reports(
     auth_context: CurrentAuthContext | None = Depends(require_user_when_enforced),
     db: Session = Depends(get_db),
+    limit: int | None = Query(default=None, ge=1, le=100),
 ) -> list[ReportSummary]:
     # Anonymous callers keep the historical 404 behavior; a signed-in owner can
     # use report history safely during the observe rollout before enforcement.
@@ -156,9 +157,13 @@ def list_owned_reports(
         raise HTTPException(status_code=404, detail="Not found.")
 
     rows = (
-        db.query(Analysis)
+        db.query(
+            Analysis.id, Analysis.created_at, Analysis.candidate_name, Analysis.target_company,
+            Analysis.target_role, Analysis.overall_match, Analysis.tags,
+        )
         .filter(Analysis.user_id == auth_context.user.id)
-        .order_by(Analysis.created_at.desc())
+        .order_by(Analysis.created_at.desc(), Analysis.id.desc())
+        .limit(limit)
         .all()
     )
     return [

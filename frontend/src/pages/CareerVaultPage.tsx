@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
   Check,
@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import {
+  appendVaultDocument,
   createVaultRecord,
   deleteVaultRecord,
   disconnectVaultPlatform,
@@ -28,6 +29,7 @@ import {
   syncVaultPlatform,
   updateVaultRecord,
 } from '../api/client'
+import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import { useAuth } from '../auth/AuthContext'
 import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import { extractVaultSnippets } from '../components/ResumeEditor/vaultOutline'
@@ -245,6 +247,8 @@ export default function CareerVaultPage() {
   const location = useLocation()
 
   const [loading, setLoading] = useState(true)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [importing, setImporting] = useState(false)
   const [rawContent, setRawContent] = useState('')
   const [records, setRecords] = useState<VaultRecord[]>([])
   const [accounts, setAccounts] = useState<PlatformProfileStats[]>([])
@@ -636,6 +640,23 @@ export default function CareerVaultPage() {
     }
   }
 
+  async function importNotes(file?: File) {
+    if (!file || loading || loadError || importing) return
+    const validationError = getResumeFileError(file)
+    if (validationError) return showToast(validationError, 'warning')
+    setImporting(true)
+    try {
+      const saved = await appendVaultDocument(file)
+      setRawContent(saved.raw_content)
+      emitVaultUpdated(Boolean(saved.raw_content.trim() || records.length || accounts.length), saved.raw_content)
+      showToast(saved.already_imported ? `"${file.name}" was already imported.` : `Imported "${file.name}" into Career Vault.`, 'success')
+    } catch (caught) {
+      showToast(caught instanceof Error ? caught.message : 'Could not import the document.', 'warning')
+    } finally {
+      setImporting(false)
+    }
+  }
+
   if (authLoading) {
     return (
       <div className="grid place-items-center py-24 text-slate-500">
@@ -759,6 +780,19 @@ export default function CareerVaultPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <input hidden ref={fileInput} type="file" accept={RESUME_FILE_ACCEPT} aria-label="Import resume file into Career Vault"
+            onChange={event => {
+              const file = event.currentTarget.files?.[0]
+              event.currentTarget.value = ''
+              void importNotes(file)
+            }} />
+          <button type="button" disabled={loading || Boolean(loadError) || importing}
+            onClick={() => fileInput.current?.click()}
+            onDragOver={event => event.preventDefault()}
+            onDrop={event => { event.preventDefault(); void importNotes(event.dataTransfer.files[0]) }}
+            className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">
+            {importing ? 'Importing…' : 'Import document'}
+          </button>
           <button
             type="button"
             onClick={() => setRawModalOpen(true)}
@@ -780,7 +814,7 @@ export default function CareerVaultPage() {
 
       {loadError && (
         <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
-          {loadError}
+          {loadError} <button type="button" className="ml-2 min-h-11 font-semibold underline" onClick={() => void loadVault()}>Retry loading Vault</button>
         </div>
       )}
 
