@@ -108,7 +108,7 @@ export default function PrivacyPage() {
         <div className="min-w-0">
           <PrivacySection id="guest-reviews" title="Guest resume builder" icon={FileText}>
             <p>
-              You can enter your details in the guest editor. TryResumeIQ processes the name you enter to start a draft and sends your current resume to its rendering service when you preview or download a PDF. The guest draft stays outside account history.
+              You can enter your details in the guest editor. TryResumeIQ processes the name you enter to start a draft and sends your current resume to its rendering service when you preview or download a PDF. The guest draft stays outside account history. You can return to it while browsing in this tab. Refreshing or closing the tab clears this in-memory copy.
             </p>
             <p>
               If you choose an action that requires sign-in, the editor can keep a copy of your draft in this tab so you can continue with it after signing in. A PDF you download stays on your device until you delete it.
@@ -184,7 +184,7 @@ export default function PrivacyPage() {
 
           <PrivacySection id="retention" title="Retention and deletion" icon={Database}>
             <dl className="divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-              <RetentionRow label="Guest draft" value="Held in the editor, with tab storage for a sign-in handoff you start." />
+              <RetentionRow label="Guest draft" value="Held in memory while you browse in this tab, with tab storage for a sign-in handoff you start." />
               <RetentionRow label="Job details in this tab" value="Scoped to the current account and document. Cleared on sign-out or account deletion in this tab." />
               <RetentionRow label="Signed-in session" value="Up to 7 days, or until logout, revocation, or account deletion." />
               <RetentionRow label="Share link" value="View access lasts 24 hours by default or until you revoke it." />

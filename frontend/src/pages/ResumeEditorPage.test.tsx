@@ -4,7 +4,7 @@ import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
 import type { ResumeEditorDocument, ResumePdfResult, ResumePresentation, StructuredResume } from '../types'
-import ResumeEditorPage from './ResumeEditorPage'
+import ResumeEditorPage, { type GuestEditorSnapshot } from './ResumeEditorPage'
 import { DEFAULT_RESUME_STYLE_OPTIONS } from '../components/ResumeEditor/resumeStyleState'
 import { prepareResumeForPreview } from '../components/ResumeEditor/resumeDraft'
 import { readLocalDraftBackup, saveLocalDraftBackup } from '../components/ResumeEditor/draftRecovery'
@@ -837,12 +837,12 @@ describe('ResumeEditorPage', () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
 
-    expect(await screen.findByText('Step 1 of 8 · Contact')).toBeInTheDocument()
+    expect(await screen.findByText('Section 1 of 8 · Contact')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Writing tip' }))
     expect(screen.getByText(/details a recruiter can use to identify and contact you/i)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next: Education' }))
 
-    expect(screen.getByText('Step 2 of 8 · Education')).toBeInTheDocument()
+    expect(screen.getByText('Section 2 of 8 · Education')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Writing tip' }))
     expect(screen.getByText(/education is often the strongest starting section/i)).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Contact' })).toBeInTheDocument()
@@ -851,32 +851,26 @@ describe('ResumeEditorPage', () => {
     expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Education' })).toHaveAttribute('aria-current', 'step')
   })
 
-  it('navigates bidirectionally with previous, next, progress bar, and central status indicator', async () => {
+  it('shows the selected section when moving forward and back', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
 
-    const progressbar = await screen.findByRole('progressbar', { name: 'Resume completion progress' })
-    expect(progressbar).toHaveAttribute('aria-valuenow', '1')
-    expect(progressbar).toHaveAttribute('aria-valuemax', '8')
-    expect(screen.getByText('13%')).toBeInTheDocument()
-    expect(screen.getByText('Step 1 of 8 · Contact')).toBeInTheDocument()
+    expect(await screen.findByText('Section 1 of 8 · Contact')).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar', { name: 'Resume completion progress' })).not.toBeInTheDocument()
 
     const prevFirst = screen.getByRole('button', { name: 'Previous' })
     expect(prevFirst).toBeDisabled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Next: Education' }))
 
-    expect(progressbar).toHaveAttribute('aria-valuenow', '2')
-    expect(screen.getByText('25%')).toBeInTheDocument()
-    expect(screen.getByText('Step 2 of 8 · Education')).toBeInTheDocument()
+    expect(screen.getByText('Section 2 of 8 · Education')).toBeInTheDocument()
 
     const prevContact = screen.getByRole('button', { name: 'Previous: Contact' })
     expect(prevContact).toBeEnabled()
 
     fireEvent.click(prevContact)
-    expect(progressbar).toHaveAttribute('aria-valuenow', '1')
     expect(screen.getByRole('region', { name: 'Contact details' })).toHaveFocus()
-    expect(screen.getByText('Step 1 of 8 · Contact')).toBeInTheDocument()
+    expect(screen.getByText('Section 1 of 8 · Contact')).toBeInTheDocument()
   })
 
   it('displays section completion checkmarks dynamically when minimum valid data is entered', async () => {
@@ -2160,6 +2154,35 @@ describe('ResumeEditorPage guest mode', () => {
     expect(auth.signIn).not.toHaveBeenCalled()
   })
 
+  it('recovers guest edits and section on Back, and allows a fresh start', async () => {
+    auth.user = null
+    mocks.createGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
+    const guestSession = { current: null as GuestEditorSnapshot | null }
+    const router = createMemoryRouter([
+      { path: '/resume-editor/guest', element: <ResumeEditorPage guestSession={guestSession} /> },
+      { path: '/resume-editor', element: <div>Resume list</div> },
+    ], { initialEntries: ['/resume-editor/guest'] })
+    render(<RouterProvider router={router} />)
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
+    await screen.findByRole('heading', { name: "Jane Doe's resume" })
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Edited draft' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Education' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Back to my resumes' }))
+    await screen.findByText('Resume list')
+    await act(() => router.navigate(-1))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue editing' }))
+    expect(screen.getByText('Section 2 of 8 · Education')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous: Contact' }))
+    expect(screen.getByLabelText('Full name')).toHaveValue('Edited draft')
+    expect(mocks.createGuestResume).toHaveBeenCalledTimes(1)
+    expect(mocks.saveManualResume).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('link', { name: 'Back to my resumes' }))
+    await act(() => router.navigate(-1))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start a new resume' }))
+    expect(screen.getByLabelText('Full name')).toHaveValue('')
+  })
+
   it('sends a guest to sign in when choosing an account-only action and preserves the draft', async () => {
     auth.user = null
     window.history.pushState({}, '', '/resume-editor/guest')
@@ -2969,7 +2992,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     expect(screen.getByRole('button', { name: 'Apply all (2)' })).toBeInTheDocument()
   })
 
-  it('exports the active resume draft as a formatted Word (.docx) file in 1 click', async () => {
+  it('exports the active resume draft as a formatted Word (.docx) file from the export formats disclosure', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor({ display_name: 'Jane Doe Backend' }))
     const createObjectURL = vi.fn(() => 'blob:resume-docx')
     Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
@@ -2978,6 +3001,13 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     renderPage()
     await screen.findByLabelText('Full name')
 
+    const formats = screen.getByRole('button', { name: 'More export formats' })
+    expect(screen.queryByRole('button', { name: 'Download Word (.docx)' })).not.toBeInTheDocument()
+    fireEvent.click(formats)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Download Word (.docx)' }), { key: 'Escape' })
+    expect(formats).toHaveFocus()
+    expect(formats).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(formats)
     const docxBtn = screen.getByRole('button', { name: 'Download Word (.docx)' })
     fireEvent.click(docxBtn)
 

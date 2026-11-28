@@ -1,7 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, FileText, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Trash2, X } from 'lucide-react'
+import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Trash2, X } from 'lucide-react'
 import { Link, Navigate, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { getResumeBuilderStartPath, INVALID_RESUME_START_NOTICE, parseResumeStartIntent } from '../resumeBuilderEntry'
 import { useAuth } from '../auth/AuthContext'
@@ -190,7 +190,18 @@ function readStoredSplitRatio(): number {
   return DEFAULT_SPLIT_RATIO
 }
 
-export default function ResumeEditorPage() {
+export interface GuestEditorSnapshot {
+  editor: ResumeEditorDocument
+  draft: StructuredResume
+  decisions: ResumeProposalDecision[]
+  displayName: string
+  section: EditorTab
+}
+
+export default function ResumeEditorPage({ guestSession }: {
+  guestSession?: MutableRefObject<GuestEditorSnapshot | null>
+}) {
+  const [returningDraft, setReturningDraft] = useState(() => guestSession?.current)
   const { id } = useParams<{ id: string }>()
   const standalone = useMatch('/resume/:id') !== null
   const guestMode = useMatch('/resume-editor/guest') !== null
@@ -248,6 +259,11 @@ export default function ResumeEditorPage() {
   const [saveModalOpen, setSaveModalOpen] = useState(false)
   const [saveAsCopy, setSaveAsCopy] = useState(false)
   const [resumeDisplayName, setResumeDisplayName] = useState('')
+  useLayoutEffect(() => {
+    if (guestMode && !user && guestSession && editor && draft) {
+      guestSession.current = { editor, draft, decisions, displayName: resumeDisplayName, section: activeTab }
+    }
+  }, [guestMode, user, guestSession, editor, draft, decisions, resumeDisplayName, activeTab])
   const [saveModalNameDraft, setSaveModalNameDraft] = useState('')
   const [saveModalError, setSaveModalError] = useState<string | null>(null)
   const [inlineRenaming, setInlineRenaming] = useState(false)
@@ -940,7 +956,7 @@ export default function ResumeEditorPage() {
   const activeTabIndex = Math.max(0, tabs.findIndex((tab) => tab.id === activeTab))
   const previousTab = activeTabIndex > 0 ? tabs[activeTabIndex - 1] : null
   const nextTab = activeTabIndex < tabs.length - 1 ? tabs[activeTabIndex + 1] : null
-  const progressPercent = tabs.length > 0 ? Math.round(((activeTabIndex + 1) / tabs.length) * 100) : 0
+  const sectionPosition = `Section ${activeTabIndex + 1} of ${tabs.length}`
   const saveMessage = guestMode || !user
     ? 'Not saved to an account'
     : saveStatus === 'saving'
@@ -1177,6 +1193,28 @@ export default function ResumeEditorPage() {
     if (user || (accountMethod && accountAvailable)) {
       const destination = intent.method ? getResumeBuilderStartPath(true, intent.method) : '/resume-editor/new'
       return <Navigate replace to={destination} />
+    }
+    if (returningDraft) {
+      return (
+        <StatePanel title="Continue your guest draft" body="Your draft is still available in this tab.">
+          <p className="my-4 break-words font-semibold text-content-primary">
+            {returningDraft.displayName || returningDraft.draft.contact.full_name || 'Your resume'}
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" className="journey-btn-primary" onClick={() => {
+              setEditor(returningDraft.editor)
+              setDraft(returningDraft.draft)
+              setDecisions(returningDraft.decisions)
+              setResumeDisplayName(returningDraft.displayName)
+              setActiveTab(returningDraft.section)
+              setReturningDraft(null)
+            }}>Continue editing</button>
+            <button type="button" className="journey-btn-secondary" onClick={() => setReturningDraft(null)}>
+              Start a new resume
+            </button>
+          </div>
+        </StatePanel>
+      )
     }
     return (
       <GuestStartPanel
@@ -2538,6 +2576,59 @@ export default function ResumeEditorPage() {
 
   return (
     <div className="editor-workspace min-h-0 flex flex-col gap-3 sm:gap-4">
+      <div role="group" aria-label="Save and download"
+        className="sticky top-[calc(4rem+1px)] z-[15] flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border-theme bg-page py-1.5">
+        <p
+          role="status"
+          aria-label="Resume save status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="inline-flex items-center gap-1.5 px-1.5 text-xs font-medium text-content-muted"
+        >
+          <span
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+              saveStatus === 'error'
+                ? 'bg-rose-500'
+                : saveStatus === 'saving'
+                  ? 'bg-brand-500 animate-pulse'
+                  : !dirty && !guestMode
+                    ? 'bg-emerald-500'
+                    : 'bg-amber-500'
+            }`}
+          />
+          <span className={saveStatus === 'error' ? 'text-rose-700 dark:text-rose-300' : ''}>
+            {saveMessage}
+          </span>
+        </p>
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
+          <button
+            type="button"
+            onClick={handleOpenSaveModal}
+            disabled={!dirty || saveStatus === 'saving'}
+            className="journey-btn-secondary !min-h-11 !py-1 !px-2.5 text-xs font-medium"
+          >
+            {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
+          </button>
+          <button
+            type="button"
+            onClick={() => void download()}
+            disabled={downloading}
+            aria-busy={downloading}
+            className="journey-btn-primary !min-h-11 !py-1 !px-3 text-xs font-semibold"
+          >
+            {downloading ? (
+              <>
+                <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                Downloading...
+              </>
+            ) : (
+              'Download PDF'
+            )}
+          </button>
+          <ExportFormats downloading={downloadingDocx} onDownload={() => void downloadDocx()} />
+        </div>
+      </div>
       <header className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-border-theme pb-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Link
@@ -2590,29 +2681,6 @@ export default function ResumeEditorPage() {
               </button>
             </div>
           )}
-          <p
-            role="status"
-            aria-label="Resume save status"
-            aria-live="polite"
-            aria-atomic="true"
-            className="inline-flex items-center gap-1.5 px-1.5 text-xs font-medium text-content-muted"
-          >
-            <span
-              aria-hidden="true"
-              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                saveStatus === 'error'
-                  ? 'bg-rose-500'
-                  : saveStatus === 'saving'
-                    ? 'bg-brand-500 animate-pulse'
-                    : !dirty && !guestMode
-                      ? 'bg-emerald-500'
-                      : 'bg-amber-500'
-              }`}
-            />
-            <span className={saveStatus === 'error' ? 'text-rose-700 dark:text-rose-300' : ''}>
-              {saveMessage}
-            </span>
-          </p>
           {liveJdProgress && (() => {
             const addedCount = liveJdProgress.newlyMatchedKeywords.length
             const hasChanges = liveJdProgress.hasDraftChangesSinceAnalysis
@@ -2844,50 +2912,6 @@ export default function ResumeEditorPage() {
             )}
           </div>
 
-          <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
-
-          <div role="group" aria-label="Save and download" className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleOpenSaveModal}
-              disabled={!dirty || saveStatus === 'saving'}
-              className="journey-btn-secondary !min-h-8 !py-1 !px-2.5 text-xs font-medium"
-            >
-              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void downloadDocx()}
-              disabled={downloadingDocx}
-              aria-busy={downloadingDocx}
-              aria-label="Download Word (.docx)"
-              title="Download editable Word (.docx) resume"
-              className="journey-btn-secondary !min-h-8 !py-1 !px-2.5 text-xs font-medium inline-flex items-center gap-1"
-            >
-              {downloadingDocx ? (
-                <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-              ) : (
-                <FileText className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-sky-400" aria-hidden="true" />
-              )}
-              <span>{downloadingDocx ? 'Exporting...' : 'DOCX'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void download()}
-              disabled={downloading}
-              aria-busy={downloading}
-              className="journey-btn-primary !min-h-8 !py-1 !px-3 text-xs font-semibold shadow-sm shadow-brand-500/20"
-            >
-              {downloading ? (
-                <>
-                  <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                  Downloading...
-                </>
-              ) : (
-                'Download PDF'
-              )}
-            </button>
-          </div>
         </div>
       </header>
 
@@ -3274,11 +3298,11 @@ export default function ResumeEditorPage() {
         <div className="flex items-center justify-between gap-3 rounded-xl border border-border-theme bg-surface px-3.5 py-2 text-xs text-content-secondary shadow-xs" role="note">
           <div className="flex items-center gap-2">
             <Lock className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400 shrink-0" aria-hidden="true" />
-            <span>Keep this page open until you save or download your resume. Downloading is free; sign in to save a copy to your account.</span>
+            <span>You can return to this draft while browsing in this tab. Download or save it before refreshing or closing the tab.</span>
           </div>
           <button
             type="button"
-            onClick={() => signIn(location.pathname + location.search)}
+            onClick={handleOpenSaveModal}
             className="shrink-0 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
           >
             Sign in
@@ -3898,19 +3922,9 @@ export default function ResumeEditorPage() {
                   </button>
                 </div>
               </div>
-              <div
-                role="progressbar"
-                aria-valuenow={activeTabIndex + 1}
-                aria-valuemin={1}
-                aria-valuemax={tabs.length}
-                aria-label="Resume completion progress"
-                className="h-0.5 w-full overflow-hidden bg-slate-200/70 dark:bg-slate-800"
-              >
-                <div
-                  className="h-full bg-brand-600 dark:bg-sky-400 transition-all duration-300 ease-out motion-reduce:transition-none"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
+              <p className="border-t border-border-theme px-3 py-1 text-xs font-medium tabular-nums text-content-secondary">
+                {sectionPosition} · {tabs[activeTabIndex]?.label}
+              </p>
             </div>
           </div>
           <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid grid-cols-1 min-w-0 scroll-mt-24 gap-4">
@@ -4007,9 +4021,6 @@ export default function ResumeEditorPage() {
 
               <div className="text-[11px] font-medium text-content-muted hidden sm:flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
-                <span>Step {activeTabIndex + 1} of {tabs.length} · {tabs[activeTabIndex]?.label}</span>
-                <span className="font-semibold tabular-nums text-brand-600 dark:text-sky-400">{progressPercent}%</span>
-                <span aria-hidden="true">·</span>
                 <kbd className="rounded border border-border-theme bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-content-secondary">
                   Cmd/Ctrl + [ or ]
                 </kbd>
@@ -4093,6 +4104,50 @@ function canonicalize(value: unknown): unknown {
     )
   }
   return value
+}
+
+function ExportFormats({ downloading, onDownload }: { downloading: boolean; onDownload: () => void }) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const container = useRef<HTMLDivElement>(null)
+  const id = useId()
+
+  useEffect(() => {
+    if (!open) return
+    const dismiss = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [open])
+
+  return (
+    <div ref={container} className="relative" onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+    }} onKeyDown={event => {
+      if (event.key === 'Escape' && open) {
+        event.stopPropagation()
+        setOpen(false)
+        trigger.current?.focus()
+      }
+    }}>
+      <button ref={trigger} type="button" aria-label="More export formats" title="More export formats"
+        aria-expanded={open} aria-controls={id} aria-busy={downloading} onClick={() => setOpen(!open)}
+        className="journey-btn-secondary !min-h-11 min-w-11 !p-2">
+        {downloading ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+          : <ChevronDown aria-hidden="true" className="h-4 w-4" />}
+      </button>
+      <div id={id} hidden={!open} className="absolute right-0 top-full mt-1 w-max rounded-lg border border-border-theme bg-surface p-1 shadow-lg">
+        <button type="button" disabled={downloading} onClick={() => {
+          setOpen(false)
+          trigger.current?.focus()
+          onDownload()
+        }} className="min-h-11 rounded-md px-3 text-sm text-content-primary hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-brand-600">
+          Download Word (.docx)
+        </button>
+      </div>
+    </div>
+  )
 }
 
 function StatePanel({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {

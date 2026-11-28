@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useMemo } from 'react'
 import { Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
+import type { GuestEditorSnapshot } from './pages/ResumeEditorPage'
 import { ANALYZE_PATH } from './routes'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/AuthContext'
@@ -29,6 +30,8 @@ const CareerVaultPage = lazy(() => import('./pages/CareerVaultPage'))
 
 function AppLayout() {
   const { user, loading } = useAuth()
+  // Keep guest work across client-side navigation within this signed-out session.
+  const guestSession = useMemo(() => ({ current: null as GuestEditorSnapshot | null }), [user?.id])
   const location = useLocation()
   const documentKey = JSON.stringify([user?.id, location.pathname])
   const routeParams = new URLSearchParams(location.search)
@@ -102,7 +105,7 @@ function AppLayout() {
               <Route path="/report/:id" element={<ReportPage key={documentKey} />} />
               <Route path="/resume-editor" element={<ResumeEditorStartPage key={user?.id} />} />
               <Route path="/resume-editor/new" element={<ResumeEditorNewPage />} />
-              <Route path="/resume-editor/guest" element={<ResumeEditorPage />} />
+              <Route path="/resume-editor/guest" element={<ResumeEditorPage guestSession={guestSession} />} />
               <Route path="/report/:id/resume" element={<ResumeEditorPage key={documentKey} />} />
               <Route path="/resume/:id" element={<ResumeEditorPage key={documentKey} />} />
               <Route path="/cover-letter" element={<CoverLetterPage key={studioKey} />} />
