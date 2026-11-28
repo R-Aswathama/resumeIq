@@ -23,6 +23,7 @@ import {
   previewGuestResumePdf,
   previewManualResumePdf,
   previewResumePdf,
+  recordReportReviewEvent,
   renameManualResume,
   reviewManualResume,
   rewriteBulletInline,
@@ -1539,6 +1540,7 @@ export default function ResumeEditorPage() {
       anchor.href = url
       anchor.download = result.filename ?? safeLocalFilename(resumeDisplayName || prepared.document.contact.full_name)
       anchor.click()
+      if (id && user && !standalone && !guestMode) void recordReportReviewEvent(id, 'pdf_export')
       window.setTimeout(() => URL.revokeObjectURL(url), 0)
       setDownloaded(editRevision.current === revision ? 'current' : 'earlier')
     } catch (caught) {
@@ -1571,6 +1573,7 @@ export default function ResumeEditorPage() {
       anchor.href = url
       anchor.download = safeLocalFilename(resumeDisplayName || prepared.document.contact.full_name, 'docx')
       anchor.click()
+      if (id && user && !standalone && !guestMode) void recordReportReviewEvent(id, 'docx_export')
       window.setTimeout(() => URL.revokeObjectURL(url), 0)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not download the Word (.docx) file.')

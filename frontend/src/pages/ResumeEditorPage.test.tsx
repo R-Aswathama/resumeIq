@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   saveResumeDocument: vi.fn(),
   previewResumePdf: vi.fn(),
   downloadResumePdf: vi.fn(),
+  recordReportReviewEvent: vi.fn(),
   downloadManualResumePdf: vi.fn(),
   getManualResume: vi.fn(),
   getManualResumeJobGuidance: vi.fn(),

@@ -294,6 +294,14 @@ export async function submitFeedback(submission: FeedbackSubmission): Promise<Fe
   }
 }
 
+export async function recordReportReviewEvent(reportId: string, event: 'first_review' | 'accepted_edit' | 'pdf_export' | 'docx_export'): Promise<void> {
+  try {
+    await api.post(`/reports/${encodeURIComponent(reportId)}/review-events`, { event })
+  } catch {
+    // A diagnostics failure must never interrupt reviewing or editing a draft.
+  }
+}
+
 export async function submitSuggestionFeedback(
   reportId: string,
   submission: SuggestionFeedbackSubmission,

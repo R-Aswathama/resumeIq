@@ -29,6 +29,16 @@ const SECTION_GUIDE: Record<string, SectionGuideMeta> = {
       'Click "How score works" inside the ATS alignment card to see what extracted-text signals are measured and what cannot be inspected.',
     ],
   },
+  changes: {
+    summary: 'Review the suggested changes for this role before editing your draft.',
+    whatItShows: ['Changes tied to required qualifications and supported by source evidence appear first.', 'Open a change for its rationale, source excerpts, and available draft actions.'],
+    howToRead: ['Check each suggestion against your experience. You can dismiss it or review it in your draft.'],
+  },
+  readiness: {
+    summary: 'Readiness, level fit and evidence coverage for the target role.',
+    whatItShows: ['Overall match & ATS alignment', 'Required qualifications, blockers and available evidence coverage'],
+    howToRead: ['Review the underlying job requirements before deciding which gaps to address.'],
+  },
   'fit-and-gaps': {
     summary:
       'A clear breakdown of the job requirements matched in your resume and the gaps to review.',
@@ -75,7 +85,9 @@ export default function ReportNavigator({
   items,
   activeId,
   onSelect,
+  ownerOverview = false,
 }: {
+  ownerOverview?: boolean
   items: ReportNavItem[]
   activeId: string
   onSelect: (id: string) => void
@@ -88,7 +100,7 @@ export default function ReportNavigator({
 
   const displayedGuideId = hoveredGuideId ?? pinnedGuideId
   const displayedItem = displayedGuideId ? items.find((item) => item.id === displayedGuideId) : null
-  const displayedGuide = displayedGuideId ? SECTION_GUIDE[displayedGuideId] : null
+  const displayedGuide = displayedGuideId ? SECTION_GUIDE[ownerOverview && displayedGuideId === 'overview' ? 'changes' : displayedGuideId] : null
 
   useEffect(() => {
     if (pendingFocusId.current !== activeId) return

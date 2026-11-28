@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import logging
 import uuid
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.ai import ProviderContentFilterError, ProviderRateLimitError, ProviderUnavailableError
@@ -48,7 +49,7 @@ from app.services.report_share_links import create_share_link, resolve_active_sh
 from app.services.resume_document_service import new_resume_document_defaults
 from app.services.resume_extraction import normalize_structured_resume
 from app.services.vault_service import get_user_vault
-from app.services.user_analytics import track_suggestion_feedback
+from app.services.user_analytics import track_report_review_event, track_suggestion_feedback
 
 logger = logging.getLogger("resumeiq.reports")
 
@@ -512,6 +513,22 @@ def list_report_share_links(
         )
         for row in rows
     ]
+
+
+@router.post("/reports/{report_id}/review-events", status_code=status.HTTP_204_NO_CONTENT)
+def report_review_event(
+    report_id: str,
+    event: Annotated[Literal["first_review", "accepted_edit", "pdf_export", "docx_export"], Body(embed=True)],
+    request: Request,
+    context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> Response:
+    require_csrf(request, context)
+    owner = db.query(Analysis.id).filter(Analysis.id == report_id, Analysis.user_id == context.user.id).first()
+    if owner is None:
+        raise HTTPException(status_code=404, detail="This report was not found.")
+    track_report_review_event(report_id, event)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(
