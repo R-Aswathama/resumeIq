@@ -1,6 +1,7 @@
 """Career Vault and AI Resume Upgrade API endpoints."""
 from __future__ import annotations
 
+from hashlib import sha256
 import logging
 from typing import Awaitable, TypeVar
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
@@ -26,6 +27,7 @@ from app.schemas.vault import (
     TrimBulletsResponse,
     VaultAppendRequest,
     VaultAppendResponse,
+    VaultDocumentAppendResponse,
     VaultGenerateResumeRequest,
     VaultGenerateResumeResponse,
     VaultImportResponse,
@@ -46,7 +48,9 @@ from app.services.platform_sync import PlatformSyncError
 from app.services.ratelimit import rate_limit_analyze
 from app.services.resume_parser import UnsupportedResumeError
 from app.services.vault_service import (
+    VaultRevisionConflict,
     append_bullets_to_vault,
+    append_vault_document,
     build_career_vault_response,
     create_vault_record,
     delete_vault_record,
@@ -108,8 +112,12 @@ def update_vault(
 ) -> CareerVaultResponse:
     """Update or initialize the authenticated user's Career Vault."""
     require_csrf(request, auth_context)
-    vault = save_user_vault(db, auth_context.user.id, payload.raw_content)
-    return build_career_vault_response(vault)
+    try:
+        return save_user_vault(db, auth_context.user.id, payload.raw_content, payload.expected_revision)
+    except VaultRevisionConflict as exc:
+        raise HTTPException(status_code=409, detail={
+            "message": str(exc), "raw_content": exc.raw_content, "revision": exc.revision,
+        }) from exc
 
 
 @router.post("/records", response_model=VaultRecord, status_code=status.HTTP_201_CREATED)
@@ -231,6 +239,27 @@ async def import_document(
 ) -> VaultImportResponse:
     """Extract plain text from an uploaded document (PDF, DOCX, TXT, MD) to populate the Career Vault."""
     require_csrf(request, auth_context)
+    document, _ = await _read_vault_document(file)
+    return document
+
+
+@router.post("/import-document/append", response_model=VaultDocumentAppendResponse)
+async def append_document(
+    request: Request,
+    file: UploadFile = File(...),
+    _rate_limited: None = Depends(rate_limit_analyze),
+    auth_context: CurrentAuthContext = Depends(require_current_auth_context),
+    db: Session = Depends(get_db),
+) -> VaultDocumentAppendResponse:
+    require_csrf(request, auth_context)
+    document, raw = await _read_vault_document(file)
+    try:
+        return append_vault_document(db, auth_context.user.id, document, sha256(raw).hexdigest())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+async def _read_vault_document(file: UploadFile) -> tuple[VaultImportResponse, bytes]:
     raw = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
     if not raw:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The uploaded document is empty.")
@@ -240,7 +269,7 @@ async def import_document(
             detail=f"Document exceeds the {settings.max_upload_mb} MB limit.",
         )
     try:
-        return import_vault_document(filename=file.filename or "document.txt", file_bytes=raw)
+        return import_vault_document(filename=file.filename or "document.txt", file_bytes=raw), raw
     except UnsupportedResumeError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 

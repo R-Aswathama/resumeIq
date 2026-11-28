@@ -357,7 +357,7 @@ export default function ResumeEditorPage() {
 
       const { updatedContent, addedCount } = integrateMissingIntoVault(currentContent, draft)
       if (addedCount > 0) {
-        await updateCareerVault(updatedContent)
+        await updateCareerVault(updatedContent, vault.revision)
       }
       setVaultSyncSuccess(true)
       setTimeout(() => {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowRight, BarChart3, FilePlus2, Loader2, Lock, Mail, Plus, RefreshCw, ScanSearch, Send, Upload } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { getCareerVault, getManualResumes, getOwnedReports, importVaultDocument, updateCareerVault } from '../api/client'
+import { getCareerVault, getManualResumes, getOwnedReports, appendVaultDocument } from '../api/client'
 import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import { extractVaultSnippets, parseVaultOutline } from '../components/ResumeEditor/vaultOutline'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
@@ -382,7 +382,7 @@ export default function HomePage() {
   const [reports, setReports] = useState<ReportSummary[]>([])
   const [totalResumesCount, setTotalResumesCount] = useState(0)
   const [totalReportsCount, setTotalReportsCount] = useState(0)
-  const [vaultContent, setVaultContent] = useState('')
+  const [vaultContent, setVaultContent] = useState<string | null>(null)
   const [vaultUpdatedAt, setVaultUpdatedAt] = useState<string | null>(null)
   const [vaultModalOpen, setVaultModalOpen] = useState(false)
   const [vaultModalAction, setVaultModalAction] = useState<'metrics' | null>(null)
@@ -528,7 +528,7 @@ export default function HomePage() {
       setReports([])
       setTotalResumesCount(0)
       setTotalReportsCount(0)
-      setVaultContent('')
+      setVaultContent(null)
       setVaultUpdatedAt(null)
       setWorkspaceError(null)
       setLoading(false)
@@ -541,7 +541,7 @@ export default function HomePage() {
     Promise.all([
       getManualResumes(),
       getOwnedReports(),
-      Promise.resolve(typeof getCareerVault === 'function' ? getCareerVault() : null).catch(() => null),
+      getCareerVault().catch(() => null),
     ])
       .then(([resumesData, reportsData, vaultData]) => {
         if (!active) return
@@ -553,7 +553,7 @@ export default function HomePage() {
           setVaultContent(vaultData.raw_content || '')
           setVaultUpdatedAt(vaultData.updated_at ?? null)
         } else {
-          setVaultContent('')
+          setVaultContent(null)
           setVaultUpdatedAt(null)
         }
       })
@@ -582,11 +582,11 @@ export default function HomePage() {
   }, [user])
 
   const vaultStats = useMemo(() => {
-    const trimmed = vaultContent.trim()
+    const trimmed = (vaultContent ?? '').trim()
     const wordCount = trimmed ? trimmed.split(/\s+/).length : 0
     const hasContent = wordCount > 0
-    const outline = hasContent ? parseVaultOutline(vaultContent) : []
-    const snippets = hasContent ? extractVaultSnippets(vaultContent) : []
+    const outline = hasContent ? parseVaultOutline(vaultContent ?? '') : []
+    const snippets = hasContent ? extractVaultSnippets(vaultContent ?? '') : []
     const weakBulletCount = snippets.filter(
       (s) => !s.hasMetric && !/\[(?:Project Name|Role|Year|System Name|X|Y|Z|A|B|C|D|N)\b/i.test(s.text),
     ).length
@@ -615,21 +615,14 @@ export default function HomePage() {
     }
     setVaultImporting(true)
     try {
-      const extracted = await importVaultDocument(file)
-      const text = (extracted.extracted_text || '').trim()
-      if (!text) {
-        setVaultImportError('Could not extract readable text from this file.')
-        return
-      }
-      const nextContent = vaultContent.trim()
-        ? `${vaultContent.trim()}\n\n---\n\n## Imported from ${extracted.filename}\n\n${text}`
-        : text
-      const saved = await updateCareerVault(nextContent)
-      const finalContent = saved.raw_content ?? nextContent
-      const finalUpdatedAt = saved.updated_at ?? new Date().toISOString()
+      const saved = await appendVaultDocument(file)
+      const finalContent = saved.raw_content
+      const finalUpdatedAt = saved.updated_at
       setVaultContent(finalContent)
       setVaultUpdatedAt(finalUpdatedAt)
-      setVaultImportNotice(`Imported "${extracted.filename}" (${extracted.word_count.toLocaleString()} words) into Career Vault.`)
+      setVaultImportNotice(saved.already_imported
+        ? `"${file.name}" was already imported. Open the Vault editor to add it again.`
+        : `Imported "${file.name}" into Career Vault.`)
       window.dispatchEvent(
         new CustomEvent('tryresumeiq:vault-updated', {
           detail: {
@@ -796,7 +789,7 @@ export default function HomePage() {
                       className={`h-1.5 w-1.5 rounded-full ${vaultStats.hasContent ? 'bg-emerald-500' : 'bg-amber-500'}`}
                     />
                     <span>
-                      {firstName ? `Welcome back, ${firstName}` : 'Welcome back'} · {vaultStats.hasContent ? 'Career Vault AI Active' : 'Career Vault Empty'}
+                      {firstName ? `Welcome back, ${firstName}` : 'Welcome back'} · {vaultContent === null ? 'Career Vault unavailable' : vaultStats.hasContent ? 'Career Vault AI Active' : 'Career Vault Empty'}
                     </span>
                   </div>
                   <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
@@ -1109,20 +1102,25 @@ export default function HomePage() {
                       ) : (
                         <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                           <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                          <span>Career Vault Empty · Feed Brain Once</span>
+                          <span>{vaultContent === null ? 'Could not load Career Vault' : 'Career Vault Empty · Feed Brain Once'}</span>
                         </div>
                       )}
 
-                      {vaultStats.hasContent ? (
+                      {vaultImportNotice && (
+                        <p role="status" className="mt-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                          {vaultImportNotice}
+                        </p>
+                      )}
+                      {vaultContent === null ? (
+                        <button type="button" className="mt-2 rounded px-3 py-2 text-sm font-semibold text-brand-700 focus-visible:ring-2 dark:text-brand-300"
+                          onClick={() => setReloadToken((value) => value + 1)}>
+                          Retry loading Vault
+                        </button>
+                      ) : vaultStats.hasContent ? (
                         <>
                           {formattedVaultDate && (
                             <p className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
                               Updated {formattedVaultDate}
-                            </p>
-                          )}
-                          {vaultImportNotice && (
-                            <p role="status" className="mt-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                              {vaultImportNotice}
                             </p>
                           )}
                           <div className="mt-2.5 flex items-center justify-center gap-2">

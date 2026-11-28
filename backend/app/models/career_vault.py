@@ -42,3 +42,10 @@ class CareerVault(Base):
         default=_utcnow,
         onupdate=_utcnow,
     )
+
+
+class VaultDocumentImport(Base):
+    __tablename__ = "vault_document_imports"
+
+    vault_id: Mapped[str] = mapped_column(ForeignKey("career_vaults.id", ondelete="CASCADE"), primary_key=True)
+    document_hash: Mapped[str] = mapped_column(String(64), primary_key=True)

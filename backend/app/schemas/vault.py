@@ -125,7 +125,11 @@ class PlatformSyncResponse(BaseModel):
     warning: str | None = None
 
 
+VAULT_CONTENT_LIMIT = 200_000
+
+
 class CareerVaultResponse(BaseModel):
+    revision: str
     raw_content: str = ""
     updated_at: datetime | None = None
     records: list[VaultRecord] = Field(default_factory=list)
@@ -135,7 +139,14 @@ class CareerVaultResponse(BaseModel):
 
 
 class CareerVaultUpdateRequest(BaseModel):
-    raw_content: str = Field(default="", max_length=200_000)
+    raw_content: str = Field(default="", max_length=VAULT_CONTENT_LIMIT)
+    expected_revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+
+class VaultDocumentAppendResponse(BaseModel):
+    raw_content: str
+    updated_at: datetime | None
+    already_imported: bool
 
 
 class BulletUpgrade(BaseModel):

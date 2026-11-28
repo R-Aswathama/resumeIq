@@ -16,8 +16,7 @@ const api = vi.hoisted(() => ({
   getManualResumes: vi.fn(),
   getOwnedReports: vi.fn(),
   getCareerVault: vi.fn(),
-  importVaultDocument: vi.fn(),
-  updateCareerVault: vi.fn(),
+  appendVaultDocument: vi.fn(),
   scanVaultWeakMetrics: vi.fn(),
 }))
 
@@ -39,16 +38,11 @@ describe('HomePage', () => {
     api.getManualResumes.mockResolvedValue([])
     api.getOwnedReports.mockResolvedValue([])
     api.getCareerVault.mockResolvedValue({ raw_content: '', updated_at: null })
-    api.importVaultDocument.mockResolvedValue({
-      extracted_text: '## Acme Cloud\n- Reduced API latency by 45% across 2M daily queries.',
-      filename: 'old-resume.pdf',
-      character_count: 66,
-      word_count: 13,
-    })
-    api.updateCareerVault.mockImplementation(async (raw: string) => ({
-      raw_content: raw,
+    api.appendVaultDocument.mockResolvedValue({
+      raw_content: '## Acme Cloud\n- Reduced API latency by 45% across 2M daily queries.',
+      already_imported: false,
       updated_at: '2026-11-22T12:00:00Z',
-    }))
+    })
     api.scanVaultWeakMetrics.mockResolvedValue({
       weak_bullets: [],
       total_bullets_scanned: 0,
@@ -115,6 +109,19 @@ describe('HomePage', () => {
     await waitFor(() => expect(api.getOwnedReports).toHaveBeenCalledOnce())
   })
 
+  it('offers a retry when Vault notes cannot be loaded and restores the saved notes', async () => {
+    auth.user = { id: 'user-1' }
+    api.getCareerVault.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({
+      raw_content: 'Existing career notes', updated_at: null,
+    })
+    renderPage()
+    const retry = await screen.findByRole('button', { name: 'Retry loading Vault' })
+    expect(screen.queryByText(/Career Vault Empty/)).toBeNull()
+    expect(screen.queryByLabelText('Import resume file into Career Vault')).toBeNull()
+    fireEvent.click(retry)
+    expect(await screen.findByText(/Career Vault · 3 words/)).toBeInTheDocument()
+  })
+
   it('imports a dropped PDF file into Career Vault and activates the pedestal Brain dock', async () => {
     auth.user = { id: 'user-1', display_name: 'Jane Doe' }
     renderPage()
@@ -123,11 +130,20 @@ describe('HomePage', () => {
     const pdfFile = new File(['dummy pdf bytes'], 'old-resume.pdf', { type: 'application/pdf' })
     fireEvent.change(fileInput, { target: { files: [pdfFile] } })
 
-    await waitFor(() => expect(api.importVaultDocument).toHaveBeenCalledWith(pdfFile))
-    await waitFor(() => expect(api.updateCareerVault).toHaveBeenCalledOnce())
+    await waitFor(() => expect(api.appendVaultDocument).toHaveBeenCalledWith(pdfFile))
     expect(await screen.findByText(/Career Vault · 13 words · 1 section/)).toBeInTheDocument()
     expect(screen.getByText(/Welcome back, Jane · Career Vault AI Active/)).toBeInTheDocument()
     expect(screen.getByText(/Imported "old-resume\.pdf"/)).toBeInTheDocument()
+  })
+
+  it('explains a repeated import even when the user has since cleared the notes', async () => {
+    auth.user = { id: 'user-1' }
+    api.appendVaultDocument.mockResolvedValueOnce({ raw_content: '', updated_at: null, already_imported: true })
+    renderPage()
+    const input = await screen.findByLabelText('Import resume file into Career Vault')
+    fireEvent.change(input, { target: { files: [new File(['file'], 'resume.pdf', { type: 'application/pdf' })] } })
+    expect(await screen.findByText(/"resume.pdf" was already imported/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Feed Career Vault' })).toBeInTheDocument()
   })
 
   it('highlights active floating pods on hover/focus without rendering the Vault Brain signal bar and opens Career Vault modal', async () => {

@@ -2,17 +2,20 @@
 from __future__ import annotations
 
 from difflib import SequenceMatcher
+from hashlib import sha256
 import logging
 import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.ai import get_provider
 from app.ai.provider import LLMProvider
-from app.models.career_vault import CareerVault
+from app.models.career_vault import CareerVault, VaultDocumentImport
 from app.schemas.resume import ResumeLink, StructuredResume
 from app.schemas.vault import (
     BulletUpgrade,
@@ -32,7 +35,9 @@ from app.schemas.vault import (
     SuggestedVaultSkill,
     TrimBulletsResponse,
     TrimmedBulletProposal,
+    VAULT_CONTENT_LIMIT,
     VaultAddition,
+    VaultDocumentAppendResponse,
     VaultAppendItem,
     VaultAppendResponse,
     VaultGenerateResumeResponse,
@@ -165,8 +170,10 @@ def build_career_vault_response(vault: CareerVault | None) -> CareerVaultRespons
     else:
         topic_mastery = compute_topic_mastery(accounts, records)
 
+    raw_content = vault.raw_content if vault else ""
     return CareerVaultResponse(
-        raw_content=(vault.raw_content if vault else "") or "",
+        revision=_notes_revision(raw_content),
+        raw_content=raw_content,
         updated_at=vault.updated_at if vault else None,
         records=records,
         accounts=accounts,
@@ -448,27 +455,64 @@ def disconnect_vault_platform(
     return build_career_vault_response(vault)
 
 
-def save_user_vault(db: Session, user_id: str, raw_content: str) -> CareerVault:
-    """Create or update the user's Career Vault."""
-    vault = get_user_vault(db, user_id)
-    if vault is None:
-        vault = CareerVault(
-            id=uuid.uuid4().hex,
-            user_id=user_id,
-            raw_content=raw_content,
-        )
-        db.add(vault)
-    else:
-        vault.raw_content = raw_content
+def _notes_revision(notes: str) -> str:
+    return sha256(notes.encode("utf-8")).hexdigest()
 
-    db.commit()
-    db.refresh(vault)
-    logger.info(
-        "Career vault saved: user_id=%s length=%d",
-        user_id,
-        len(raw_content),
+
+class VaultRevisionConflict(Exception):
+    def __init__(self, vault: CareerVault):
+        self.raw_content = vault.raw_content
+        self.revision = _notes_revision(vault.raw_content)
+        super().__init__("Your saved Career Vault notes have changed.")
+
+
+def _lock_notes(db: Session, user_id: str) -> CareerVault:
+    # The upsert also serializes SQLite writers, where FOR UPDATE has no effect.
+    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
+    db.execute(
+        insert(CareerVault)
+        .values(id=uuid.uuid4().hex, user_id=user_id, raw_content="")
+        .on_conflict_do_nothing(index_elements=[CareerVault.user_id])
     )
-    return vault
+    return db.query(CareerVault).filter_by(user_id=user_id).populate_existing().with_for_update().one()
+
+
+def save_user_vault(
+    db: Session, user_id: str, raw_content: str, expected_revision: str | None,
+) -> CareerVaultResponse:
+    vault = _lock_notes(db, user_id)
+    if vault.raw_content != raw_content:
+        # Older clients can still initialize an empty Vault.
+        if (expected_revision or _notes_revision("")) != _notes_revision(vault.raw_content):
+            raise VaultRevisionConflict(vault)
+        vault.raw_content = raw_content
+    db.flush()
+    db.refresh(vault, attribute_names=["updated_at"])
+    response = build_career_vault_response(vault)
+    db.commit()
+    return response
+
+
+def append_vault_document(
+    db: Session, user_id: str, document: VaultImportResponse, document_hash: str,
+) -> VaultDocumentAppendResponse:
+    vault = _lock_notes(db, user_id)
+    already_imported = db.get(VaultDocumentImport, (vault.id, document_hash)) is not None
+    if not already_imported:
+        text = document.extracted_text
+        if vault.raw_content:
+            text = f"{vault.raw_content}\n\n---\n\n## Imported from {document.filename}\n\n{text}"
+        if len(text) > VAULT_CONTENT_LIMIT:
+            raise ValueError(f"This import would exceed the {VAULT_CONTENT_LIMIT:,}-character Vault limit.")
+        vault.raw_content = text
+        db.add(VaultDocumentImport(vault_id=vault.id, document_hash=document_hash))
+    db.flush()
+    db.refresh(vault, attribute_names=["updated_at"])
+    response = VaultDocumentAppendResponse(
+        raw_content=vault.raw_content, updated_at=vault.updated_at, already_imported=already_imported,
+    )
+    db.commit()
+    return response
 
 
 async def run_vault_upgrade(
@@ -1532,8 +1576,8 @@ def append_bullets_to_vault(
     items: list[VaultAppendItem],
 ) -> VaultAppendResponse:
     """Append newly authored resume bullets into the user's Career Vault without overwriting existing notes."""
-    vault = get_user_vault(db, user_id)
-    current_content = (vault.raw_content if vault else "") or ""
+    vault = _lock_notes(db, user_id)
+    current_content = vault.raw_content
 
     existing_normalized_lines = {
         _normalize_vault_bullet(line)
@@ -1599,13 +1643,14 @@ def append_bullets_to_vault(
             new_section = f"## {heading_title} [Added: {date_tag}]\n{bullet_block}"
             updated = f"{updated}\n\n{new_section}" if updated else new_section
 
-    saved = save_user_vault(db, user_id, updated.strip() + "\n")
+    vault.raw_content = updated.strip() + "\n"
+    db.commit()
     logger.info("Career vault append: user_id=%s added=%d skipped=%d", user_id, added, skipped)
     return VaultAppendResponse(
-        raw_content=saved.raw_content,
+        raw_content=vault.raw_content,
         added_count=added,
         skipped_duplicates=skipped,
-        updated_at=saved.updated_at,
+        updated_at=vault.updated_at,
     )
 
 

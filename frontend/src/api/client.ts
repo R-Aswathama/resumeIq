@@ -743,11 +743,23 @@ export async function getCareerVault(): Promise<CareerVaultResponse> {
   }
 }
 
-export async function updateCareerVault(rawContent: string): Promise<CareerVaultResponse> {
+export class VaultConflictError extends Error {
+  constructor(readonly savedNotes: string, readonly revision: string) {
+    super('Your saved Career Vault notes have changed. Review the latest notes before saving again.')
+  }
+}
+
+export async function updateCareerVault(rawContent: string, expectedRevision: string | undefined): Promise<CareerVaultResponse> {
   try {
-    const { data } = await api.put<CareerVaultResponse>('/vault', { raw_content: rawContent })
+    const { data } = await api.put<CareerVaultResponse>('/vault', { raw_content: rawContent, expected_revision: expectedRevision })
     return data
   } catch (err) {
+    if (axios.isAxiosError(err) && err.response?.status === 409) {
+      const conflict = err.response.data?.detail
+      if (typeof conflict?.raw_content === 'string' && typeof conflict.revision === 'string') {
+        throw new VaultConflictError(conflict.raw_content, conflict.revision)
+      }
+    }
     throw buildApiError(err, 'Could not save Career Vault.')
   }
 }
@@ -861,11 +873,11 @@ export async function polishCareerVault(rawContent?: string): Promise<VaultPolis
   }
 }
 
-export async function importVaultDocument(file: File): Promise<VaultImportResponse> {
+async function uploadVaultDocument<T>(path: string, file: File): Promise<T> {
   try {
     const formData = new FormData()
     formData.append('file', file)
-    const { data } = await api.post<VaultImportResponse>('/vault/import-document', formData, {
+    const { data } = await api.post<T>(path, formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
@@ -874,6 +886,16 @@ export async function importVaultDocument(file: File): Promise<VaultImportRespon
   } catch (err) {
     throw buildApiError(err, 'Could not import document.')
   }
+}
+
+export function importVaultDocument(file: File) {
+  return uploadVaultDocument<VaultImportResponse>('/vault/import-document', file)
+}
+
+export function appendVaultDocument(file: File) {
+  return uploadVaultDocument<Pick<CareerVaultResponse, 'raw_content' | 'updated_at'> & { already_imported: boolean }>(
+    '/vault/import-document/append', file,
+  )
 }
 
 export async function parseJobUrl(url: string): Promise<ParsedJobDetails> {

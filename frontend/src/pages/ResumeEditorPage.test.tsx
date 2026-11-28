@@ -2383,7 +2383,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
   it('displays the Career Vault gap banner with missing fields and syncs updates back to vault', async () => {
     mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1' }))
     mocks.previewManualResumePdf.mockResolvedValue({ blob: new Blob(['pdf']), notModified: false, pageCount: 1, warning: null })
-    mocks.getCareerVault.mockResolvedValue({ raw_content: 'Candidate: Jane Doe\nExisting notes', updated_at: '2026-01-01' })
+    mocks.getCareerVault.mockResolvedValue({ revision: 'first', raw_content: 'Candidate: Jane Doe\nExisting notes', updated_at: '2026-01-01' })
     mocks.updateCareerVault.mockResolvedValue({ raw_content: 'Updated', updated_at: '2026-01-01' })
 
     sessionStorage.setItem(
@@ -2409,7 +2409,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
       expect(mocks.getCareerVault).toHaveBeenCalled()
       expect(mocks.updateCareerVault).toHaveBeenCalled()
       expect(mocks.updateCareerVault).toHaveBeenCalledWith(
-        expect.not.stringContaining('### Updated Profile Details')
+        expect.not.stringContaining('### Updated Profile Details'), 'first'
       )
       expect(screen.getByText('Saved to Career Vault!')).toBeInTheDocument()
     })

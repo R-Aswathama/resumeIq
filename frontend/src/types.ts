@@ -578,6 +578,7 @@ export interface PlatformSyncResponse {
 }
 
 export interface CareerVaultResponse {
+  revision?: string
   raw_content: string
   updated_at: string | null
   records?: VaultRecord[]
