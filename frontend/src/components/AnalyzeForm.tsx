@@ -4,17 +4,23 @@ import { FileText, LoaderCircle, Sparkles, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import AnalysisProgress from './AnalysisProgress'
 import { useAuth } from '../auth/AuthContext'
-import { analyze } from '../api/client'
+import type { ManualResumeSummary } from '../types'
+import { analyze, getManualResumes, type AnalyzeParams } from '../api/client'
 import { clearFlow, startFlow } from '../api/tracing'
 import { clearTransientReview, saveTransientReview } from '../transientReview'
 import { saveAnalysisJdContext } from '../analysisJdStorage'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
-import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
+import { extractJobUrlHints, resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
 import JdUrlFallbackBanner from './JdUrlFallbackBanner'
 
 // Match the analysis API's minimum after trimming whitespace.
 const MIN_JD_CHARACTERS = 30
-const MIN_RESUME_TEXT_CHARACTERS = 20
+const MIN_RESUME_TEXT_CHARACTERS = 30
+const RESUME_METHODS = [
+  { id: 'file', label: 'Upload file' },
+  { id: 'text', label: 'Paste resume' },
+  { id: 'saved', label: 'Saved resume' },
+] as const
 
 const SAMPLE_RESUME_TEXT = `Arjun Mehta — Computer Science Student & Backend Engineering Intern
 Email: arjun.mehta@example.edu | GitHub: github.com/arjun-dev
@@ -66,9 +72,9 @@ function getPastedResumeError(text: string): string | null {
   return null
 }
 
-export default function AnalyzeForm() {
+export default function AnalyzeForm({ initialResumeId = null }: { initialResumeId?: string | null }) {
   const navigate = useNavigate()
-  const { user, loading: authLoading } = useAuth()
+  const { user, status, loading: authLoading } = useAuth()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const uploadButtonRef = useRef<HTMLButtonElement>(null)
   const resumeTextRef = useRef<HTMLTextAreaElement>(null)
@@ -78,7 +84,24 @@ export default function AnalyzeForm() {
 
   useEffect(() => () => { submissionInFlight.current = false }, [user?.id])
 
-  const [resumeMode, setResumeMode] = useState<'file' | 'text'>('file')
+  const savedAvailable = Boolean(status?.resume_editor_available)
+  const [resumeMode, setResumeMode] = useState<'saved' | 'file' | 'text'>(initialResumeId && savedAvailable ? 'saved' : 'file')
+  const [savedId, setSavedId] = useState(initialResumeId ?? '')
+  const [drafts, setDrafts] = useState<ManualResumeSummary[] | null>(null)
+  const [draftsError, setDraftsError] = useState('')
+  const [draftsAttempt, setDraftsAttempt] = useState(0)
+  const savedDraft = drafts?.find(draft => draft.id === savedId)
+  useEffect(() => {
+    if (resumeMode !== 'saved' || drafts || !savedAvailable) return
+    let active = true
+    setDraftsError('')
+    getManualResumes().then(list => {
+      if (active) setDrafts(list)
+    }).catch(() => {
+      if (active) setDraftsError('Could not load your saved resumes.')
+    })
+    return () => { active = false }
+  }, [resumeMode, drafts, draftsAttempt, savedAvailable])
   const [file, setFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [resumeText, setResumeText] = useState('')
@@ -95,22 +118,24 @@ export default function AnalyzeForm() {
   const [sampleNotice, setSampleNotice] = useState(false)
 
   const pastedResumeError = resumeMode === 'text' ? getPastedResumeError(resumeText) : null
-  const hasResume = resumeMode === 'file' ? Boolean(file && !fileError) : Boolean(!pastedResumeError)
+  const missingResume = {
+    file: fileError ? 'Choose a valid resume file to continue.' : file ? null : 'Choose a resume file to continue.',
+    saved: savedAvailable && savedDraft ? null : 'Choose a saved resume to continue.',
+    text: pastedResumeError,
+  }[resumeMode]
   const jdError = getJobDescriptionError(jdMode, jdText, jdUrl)
-  const canSubmit = hasResume && !jdError && !loading && !authLoading
+  const canSubmit = !missingResume && !jdError && !loading && !authLoading
   const jdEmpty = !(jdMode === 'text' ? jdText : jdUrl).trim()
+  const sourceLabel = { saved: savedDraft?.display_name, file: file?.name, text: 'Pasted resume' }[resumeMode]
+  const jobLabel = jdMode === 'url'
+    ? extractJobUrlHints(jdUrl).role || jdUrl.trim()
+    : urlFallback?.role || jdText.trim().split('\n', 1)[0]
 
   const requirements = authLoading
     ? 'Checking your account before starting the analysis...'
-    : resumeMode === 'file' && fileError
-      ? 'Choose a valid resume file to continue.'
-      : !hasResume && jdEmpty
-        ? 'Add a resume and job description to continue.'
-        : !hasResume
-          ? resumeMode === 'file'
-            ? 'Choose a resume file to continue.'
-            : pastedResumeError ?? 'Paste your resume text to continue.'
-          : jdError ?? 'Ready to analyze your resume against this job.'
+    : missingResume && jdEmpty && !(resumeMode === 'file' && fileError)
+      ? 'Add a resume and job description to continue.'
+      : missingResume || jdError
 
   const uploadDescription = [
     'resume-upload-help',
@@ -166,6 +191,7 @@ export default function AnalyzeForm() {
   function handleLoadSample() {
     if (submissionInFlight.current || loading) return
     const sampleFile = new File([SAMPLE_RESUME_TEXT], 'sample-backend-resume.txt', { type: 'text/plain' })
+    if (resumeMode === 'saved') setResumeMode('file')
     setFile(sampleFile)
     setFileError(null)
     setResumeText(SAMPLE_RESUME_TEXT)
@@ -181,8 +207,11 @@ export default function AnalyzeForm() {
     e.preventDefault()
     if (submissionInFlight.current || authLoading) return
 
-    let resumePayload: File
-    if (resumeMode === 'file') {
+    let source: AnalyzeParams
+    if (resumeMode === 'saved') {
+      if (!savedAvailable || !savedDraft) return
+      source = { resumeId: savedDraft.id }
+    } else if (resumeMode === 'file') {
       if (!file) {
         rejectFile(fileError ?? 'Please upload your resume first.')
         return
@@ -192,14 +221,14 @@ export default function AnalyzeForm() {
         rejectFile(issue)
         return
       }
-      resumePayload = file
+      source = { resume: file }
     } else {
       if (pastedResumeError) {
         setResumeTouched(true)
         resumeTextRef.current?.focus()
         return
       }
-      resumePayload = new File([resumeText.trim()], 'pasted-resume.txt', { type: 'text/plain' })
+      source = { resume: new File([resumeText.trim()], 'pasted-resume.txt', { type: 'text/plain' }) }
     }
 
     if (jdError) {
@@ -218,7 +247,7 @@ export default function AnalyzeForm() {
       const jdTextVal = jdMode === 'text' ? jdText.trim() : undefined
       const jdUrlVal = jdMode === 'url' ? jdUrl.trim() : undefined
       const res = await analyze({
-        resume: resumePayload,
+        ...source,
         jdText: jdTextVal,
         jdUrl: jdUrlVal,
         ...(jdMode === 'text' && urlFallback?.company ? { company: urlFallback.company } : {}),
@@ -289,7 +318,7 @@ export default function AnalyzeForm() {
         <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 flex flex-col gap-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
-              htmlFor={resumeMode === 'file' ? 'resume-upload' : 'resume-paste-text'}
+              htmlFor={resumeMode === 'saved' ? 'analysis-saved-resume' : resumeMode === 'file' ? 'resume-upload' : 'resume-paste-text'}
               className="text-sm font-semibold text-slate-900 dark:text-white"
             >
               Your resume
@@ -299,40 +328,44 @@ export default function AnalyzeForm() {
               role="group"
               aria-label="Resume input method"
             >
-              <button
-                type="button"
-                aria-pressed={resumeMode === 'file'}
-                onClick={() => {
-                  setResumeMode('file')
-                  setError(null)
-                }}
-                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                  resumeMode === 'file'
+              {RESUME_METHODS.filter(method => method.id !== 'saved' || savedAvailable).map(({ id: mode, label }) => (
+                <button key={mode} type="button" aria-pressed={resumeMode === mode}
+                  onClick={() => {
+                    setResumeMode(mode)
+                    setError(null)
+                    setSampleNotice(false)
+                  }}
+                  className={`rounded-md px-2.5 py-1 font-medium transition-colors ${resumeMode === mode
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-950 dark:text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200'
-                }`}
-              >
-                Upload file
-              </button>
-              <button
-                type="button"
-                aria-pressed={resumeMode === 'text'}
-                onClick={() => {
-                  setResumeMode('text')
-                  setError(null)
-                }}
-                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                  resumeMode === 'text'
-                    ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-950 dark:text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200'
-                }`}
-              >
-                Paste resume
-              </button>
+                    : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200'}`}>
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {resumeMode === 'file' ? (
+          {resumeMode === 'saved' ? (
+            <div className="space-y-2">
+              <select id="analysis-saved-resume" value={savedDraft?.id ?? ''} disabled={!drafts?.length}
+                onChange={event => { setSavedId(event.target.value); setError(null) }}
+                className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
+                <option value="">Choose a saved resume</option>
+                {drafts?.map(draft => <option key={draft.id} value={draft.id}>{draft.display_name}</option>)}
+              </select>
+              {draftsError ? (
+                <div role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+                  {draftsError}{' '}
+                  <button type="button" className="font-semibold underline" onClick={() => setDraftsAttempt(n => n + 1)}>Retry loading resumes</button>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-600 dark:text-zinc-400">
+                  {!drafts ? 'Loading saved resumes…' : savedId && !savedDraft
+                    ? 'This resume is unavailable. Choose another resume or upload a file.'
+                    : drafts.length ? 'Analysis uses the latest saved version.' : 'Your workspace has no saved resumes yet.'}
+                </p>
+              )}
+            </div>
+          ) : resumeMode === 'file' ? (
             <div className="flex-1 flex flex-col justify-between gap-2">
               <input
                 id="resume-upload"
@@ -561,7 +594,7 @@ export default function AnalyzeForm() {
         >
           {loading ? (
             <>
-              <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
               <span>Analyzing...</span>
             </>
           ) : error ? (
@@ -574,12 +607,13 @@ export default function AnalyzeForm() {
         {!loading && (
           <p
             id="analysis-requirements"
-            aria-live="polite"
-            className={`text-xs sm:text-sm font-medium ${
-              canSubmit ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-zinc-400'
-            }`}
+            className="min-w-0 break-words text-xs font-medium text-slate-600 sm:text-sm dark:text-zinc-400"
           >
-            {requirements}
+            {requirements || (
+              <span className="block break-words text-slate-700 dark:text-zinc-300">
+                {sourceLabel} · {jobLabel.length > 90 ? jobLabel.slice(0, 89) + '…' : jobLabel}
+              </span>
+            )}
           </p>
         )}
       </div>

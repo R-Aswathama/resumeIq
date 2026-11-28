@@ -116,6 +116,7 @@ describe('ResumeEditorStartPage', () => {
     expect(await screen.findByRole('link', { name: 'Backend portfolio resume' })).toHaveAttribute('href', '/resume/resume-1')
     expect(mocks.getManualResume).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Details for Backend portfolio resume' }))
+    expect(screen.getByRole('link', { name: 'Analyze this saved resume' })).toHaveAttribute('href', '/analyze?resumeId=resume-1')
     expect(screen.getByRole('link', { name: 'Continue editing' })).toHaveAttribute('href', '/resume/resume-1')
   })
 

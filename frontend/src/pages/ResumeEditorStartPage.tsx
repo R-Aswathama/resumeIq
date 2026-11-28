@@ -1000,6 +1000,11 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
 
+            <Link to={`${ANALYZE_PATH}?resumeId=${encodeURIComponent(resume.id)}`}
+              className="flex min-h-11 items-center justify-center rounded-xl border border-slate-200 text-sm font-semibold text-brand-700 hover:underline dark:border-zinc-700 dark:text-brand-300">
+              Analyze this saved resume
+            </Link>
+
             <div className="grid grid-cols-4 gap-1.5 text-xs font-medium">
               <button
                 type="button"

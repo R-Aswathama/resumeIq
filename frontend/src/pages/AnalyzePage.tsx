@@ -7,6 +7,8 @@ export default function AnalyzePage() {
   const { user, loading: authLoading, signIn } = useAuth()
   const location = useLocation()
 
+  const resumeId = new URLSearchParams(location.search).get('resumeId')
+
   if (authLoading) {
     return (
       <div className="grid place-items-center py-24 text-slate-500">
@@ -140,7 +142,7 @@ export default function AnalyzePage() {
         </Link>
       </div>
 
-      <AnalyzeForm />
+      <AnalyzeForm key={resumeId} initialResumeId={resumeId} />
     </div>
   )
 }

@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import logging
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
 
+from app.api.resume_access import owned_resume_or_404, require_resume_editor_enabled
 from app.auth import CurrentAuthContext, require_csrf, require_current_auth_context
 from app.ai import ProviderContentFilterError, ProviderRateLimitError, ProviderUnavailableError
 from app.config import settings
@@ -17,7 +19,12 @@ from app.services.analysis_service import run_analysis_artifacts
 from app.services.jd_parser import JobDescriptionError, get_jd_text, job_description_http_exception
 from app.services.ratelimit import rate_limit_analyze
 from app.services.report_ttl import purge_expired
-from app.services.resume_document_service import new_resume_document_defaults
+from app.services.resume_document_service import (
+    ResumeSourceRequiredError,
+    editor_document_response,
+    new_resume_document_defaults,
+    saved_resume_analysis_text,
+)
 from app.services.resume_parser import UnsupportedResumeError, extract_text
 from app.services.vault_service import compose_vault_context, get_user_vault
 from app.services.user_analytics import (
@@ -34,7 +41,7 @@ router = APIRouter(tags=["analysis"])
 @router.post("/analyze", response_model=AnalysisResponse)
 async def analyze_resume(
     request: Request,
-    resume: UploadFile = File(...),
+    resume: Annotated[UploadFile | None, File()] = None,
     jd_text: str | None = Form(default=None),
     jd_url: str | None = Form(default=None),
     company: str | None = Form(default=None),
@@ -43,18 +50,36 @@ async def analyze_resume(
     auth_context: CurrentAuthContext = Depends(require_current_auth_context),
     _rate_limited: None = Depends(rate_limit_analyze),
     db: Session = Depends(get_db),
+    resume_id: Annotated[str | None, Form(max_length=64)] = None,
 ) -> AnalysisResponse:
     require_csrf(request, auth_context)
-    raw = await resume.read(settings.max_upload_mb * 1024 * 1024 + 1)
-    if not raw:
-        raise HTTPException(status_code=400, detail="The uploaded resume is empty.")
-    if len(raw) > settings.max_upload_mb * 1024 * 1024:
-        raise HTTPException(status_code=413, detail=f"Resume exceeds the {settings.max_upload_mb} MB limit.")
+    if resume is not None and resume_id is not None:
+        raise HTTPException(status_code=422, detail="Choose one resume source.")
+    if resume_id is not None:
+        require_resume_editor_enabled()
+        stored = owned_resume_or_404(db, resume_id, auth_context.user.id)
+        draft = editor_document_response(stored.analysis_id, stored)
+        if draft.document is None:
+            raise HTTPException(status_code=400, detail="This draft has no saved resume content.")
+        try:
+            resume_text = saved_resume_analysis_text(draft.document)
+        except ResumeSourceRequiredError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        resume_filename = draft.display_name or draft.document.contact.full_name or "Saved resume"
+    elif resume is not None:
+        resume_filename = resume.filename
+        raw = await resume.read(settings.max_upload_mb * 1024 * 1024 + 1)
+        if not raw:
+            raise HTTPException(status_code=400, detail="The uploaded resume is empty.")
+        if len(raw) > settings.max_upload_mb * 1024 * 1024:
+            raise HTTPException(status_code=413, detail=f"Resume exceeds the {settings.max_upload_mb} MB limit.")
 
-    try:
-        resume_text = extract_text(resume.filename or "resume", raw)
-    except UnsupportedResumeError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        try:
+            resume_text = extract_text(resume.filename or "resume", raw)
+        except UnsupportedResumeError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    else:
+        raise HTTPException(status_code=422, detail="Choose a saved resume or upload a file.")
 
     try:
         jd = get_jd_text(jd_text, jd_url)
@@ -111,7 +136,7 @@ async def analyze_resume(
         candidate_name=result.candidate_name,
         target_company=result.target_company,
         target_role=result.target_role,
-        resume_filename=resume.filename,
+        resume_filename=resume_filename,
         resume_text=resume_text,
         overall_match=result.overall_match,
         provider=provider,

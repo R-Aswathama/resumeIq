@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import axios, { AxiosHeaders } from 'axios'
-import { api, generateResumeFromVault, parseJobUrl } from './client'
+import { analyze, api, generateResumeFromVault, parseJobUrl } from './client'
 
 describe('parseJobUrl', () => {
   it('posts to /jobs/parse-url and returns parsed job details', async () => {
@@ -236,5 +236,17 @@ describe('correlation and session tracing', () => {
       role: 'Staff ML Engineer',
       board: 'Workday',
     })
+  })
+})
+
+describe('analyze', () => {
+  it('submits only the saved ID and shows the server retry time on a rate limit', async () => {
+    const post = vi.spyOn(api, 'post').mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 429, data: { detail: 'Too many requests.' }, headers: { 'retry-after': '120' } },
+    })
+    await expect(analyze({ resumeId: 'draft-1', jdText: 'A role' })).rejects.toThrow(/Too many requests.*Try again after/)
+    const form = post.mock.lastCall?.[1] as FormData
+    expect(Object.fromEntries(form)).toEqual({ resume_id: 'draft-1', jd_text: 'A role' })
   })
 })

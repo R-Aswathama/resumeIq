@@ -272,8 +272,8 @@ def test_parser_error_does_not_expose_document_contents(monkeypatch):
 def test_account_ai_errors_do_not_log_private_content(monkeypatch, caplog, handler_name, provider_name):
     marker = "private-account-resume-error-marker"
     monkeypatch.setattr(routes_resume, "require_csrf", Mock())
-    monkeypatch.setattr(routes_resume, "_any_resume_or_404", Mock())
-    monkeypatch.setattr(routes_resume, "_resume_text_for_analysis", Mock(return_value=RESUME_TEXT))
+    monkeypatch.setattr(routes_resume, "owned_resume_or_404", Mock())
+    monkeypatch.setattr(routes_resume, "resume_text_for_analysis", Mock(return_value=RESUME_TEXT))
     monkeypatch.setattr(routes_resume, provider_name, AsyncMock(side_effect=RuntimeError(marker)))
     monkeypatch.setattr(routes_resume.logger, "disabled", False)
     monkeypatch.setattr(routes_resume.logger, "propagate", True)
