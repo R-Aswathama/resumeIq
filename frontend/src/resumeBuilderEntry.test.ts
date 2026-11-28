@@ -20,6 +20,7 @@ describe('resume builder entry', () => {
   })
 
   it.each([
+    { search: '?start=vault', method: 'vault' },
     { search: '?start=scratch', method: 'scratch' },
     { search: '?start=upload', method: 'upload' },
     { search: '?campaign=home&start=scratch', method: 'scratch' },

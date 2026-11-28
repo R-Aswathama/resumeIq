@@ -1,4 +1,4 @@
-export type ResumeStartMethod = 'scratch' | 'upload'
+export type ResumeStartMethod = 'scratch' | 'upload' | 'vault'
 
 export const INVALID_RESUME_START_NOTICE = "That starting option isn't supported. Choose how you want to start."
 
@@ -13,7 +13,7 @@ export function parseResumeStartIntent(search: string): {
 } {
   const values = new URLSearchParams(search).getAll('start')
   const value = values.length === 1 ? values[0] : null
-  const method = value === 'scratch' || value === 'upload' ? value : null
+  const method = value === 'scratch' || value === 'upload' || value === 'vault' ? value : null
   return {
     method,
     invalid: values.length > 0 && method === null,

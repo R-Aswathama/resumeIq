@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
 import axios from 'axios'
-import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, FileText, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Trash2, Upload, X } from 'lucide-react'
-import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
+import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, FileText, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Trash2, X } from 'lucide-react'
+import { Link, Navigate, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
+import { getResumeBuilderStartPath, INVALID_RESUME_START_NOTICE, parseResumeStartIntent } from '../resumeBuilderEntry'
 import { useAuth } from '../auth/AuthContext'
 import {
   appendToCareerVault,
@@ -706,13 +707,6 @@ export default function ResumeEditorPage() {
     return () => { cancelled = true }
   }, [guestMode, handoffAttempt, location.pathname, navigate, user?.id])
 
-  // A signed-in user who lands directly on the guest route (no draft in progress) belongs on the account creation flow.
-  useEffect(() => {
-    if (guestMode && user && !editor && !hasPendingEditorHandoff(location.pathname)) {
-      navigate('/resume-editor/new', { replace: true })
-    }
-  }, [editor, guestMode, location.pathname, navigate, user])
-
   // Load the one-time guidance handoff from the current browser tab.
   useEffect(() => {
     if (!draft) return
@@ -1176,8 +1170,17 @@ export default function ResumeEditorPage() {
     )
   }
   if (guestMode && !editor) {
+    const intent = parseResumeStartIntent(location.search)
+    const accountMethod = intent.method === 'upload' || intent.method === 'vault'
+    const accountAvailable = Boolean(status?.sign_in_available && status.resume_editor_available)
+    if (user || (accountMethod && accountAvailable)) {
+      const destination = intent.method ? getResumeBuilderStartPath(true, intent.method) : '/resume-editor/new'
+      return <Navigate replace to={destination} />
+    }
     return (
       <GuestStartPanel
+        invalidStart={intent.invalid}
+        accountAvailable={accountAvailable}
         onReady={(created) => {
           const synchronized = synchronizeResumeSectionOrder(created.document)
           const presentation = created.presentation ?? null
@@ -4093,9 +4096,12 @@ function StatePanel({ title, body, children }: { title: string; body: string; ch
   return <section className="mx-auto max-w-lg py-16 text-center"><h1 className="text-2xl font-semibold text-slate-900 dark:text-white">{title}</h1><p className="mt-3 text-slate-600 dark:text-slate-300">{body}</p>{children}</section>
 }
 
-function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) => void }) {
+function GuestStartPanel({ onReady, invalidStart, accountAvailable }: {
+  onReady: (created: GuestResumeDocument) => void
+  invalidStart: boolean
+  accountAvailable: boolean
+}) {
   const { signIn } = useAuth()
-  const [method, setMethod] = useState<'vault' | 'upload' | 'scratch' | null>(null)
   const [fullName, setFullName] = useState('')
   const [working, setWorking] = useState(false)
   const [startError, setStartError] = useState<string | null>(null)
@@ -4115,165 +4121,48 @@ function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) 
   }
 
   return (
-    <div className="flex-1 flex flex-col justify-center py-4">
-      <section className="mx-auto w-full max-w-5xl">
-        <div>
-          <Link to="/resume-editor" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800 transition-colors dark:text-brand-400 dark:hover:text-brand-300">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My resumes
-          </Link>
-        </div>
+    <section aria-labelledby="guest-start-title" className="mx-auto w-full max-w-2xl py-4 sm:py-8">
+      <h1 id="guest-start-title" className="text-2xl font-bold tracking-tight text-content-primary sm:text-3xl">Build and download a resume</h1>
+      <p className="mt-2 text-base leading-relaxed text-content-secondary">
+        Start with your name, add your experience, and download a free PDF without signing in.
+      </p>
+      {invalidStart && <p className="mt-3 text-sm text-content-secondary">{INVALID_RESUME_START_NOTICE}</p>}
 
-        <header className="mt-2 mb-6">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Build and download a resume</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Begin with a guided blank resume and download the finished PDF for free without signing in.
-            Sign in to import an existing file with AI, save drafts, or generate from your Career Vault.
-          </p>
-        </header>
-
-        <div className="grid gap-4 sm:grid-cols-3" role="group" aria-label="Resume starting method">
-          <button
-            type="button"
-            aria-pressed={method === 'vault'}
-            onClick={() => { setMethod('vault'); setStartError(null) }}
-            className={`group min-h-32 rounded-2xl border p-5 text-left transition-colors shadow-xs ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 dark:border-brand-500 dark:bg-brand-950/40' : 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'vault' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
-                <Sparkles className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${method === 'vault' ? 'border-brand-200 bg-white/90 text-brand-700 dark:border-brand-800 dark:bg-slate-900 dark:text-brand-300' : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
-                <Lock className="h-3 w-3" aria-hidden="true" /> Sign in
-              </span>
-            </div>
-            <span className="mt-4 block text-base font-bold text-slate-900 dark:text-white">Generate from Career Vault</span>
-            <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Synthesize a tailored resume directly from your career notes and a job link.</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={method === 'upload'}
-            onClick={() => { setMethod('upload'); setStartError(null) }}
-            className={`group min-h-32 rounded-2xl border p-5 text-left transition-colors shadow-xs ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 dark:border-brand-500 dark:bg-brand-950/40' : 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'upload' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
-                <Upload className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${method === 'upload' ? 'border-brand-200 bg-white/90 text-brand-700 dark:border-brand-800 dark:bg-slate-900 dark:text-brand-300' : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
-                <Lock className="h-3 w-3" aria-hidden="true" /> Sign in
-              </span>
-            </div>
-            <span className="mt-4 block text-base font-bold text-slate-900 dark:text-white">Use an existing resume</span>
-            <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Sign in to import a PDF or DOCX with AI parsing and edit it in your workspace.</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={method === 'scratch'}
-            onClick={() => { setMethod('scratch'); setStartError(null) }}
-            className={`group min-h-32 rounded-2xl border p-5 text-left transition-colors shadow-xs ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 dark:border-brand-500 dark:bg-brand-950/40' : 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}
-          >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'scratch' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
-              <FileText className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <span className="mt-4 block text-base font-bold text-slate-900 dark:text-white">Start from scratch</span>
-            <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Enter your details and experience one section at a time.</span>
+      <form className="mt-6" onSubmit={event => { event.preventDefault(); void startFromScratch() }}>
+        <label htmlFor="guest-full-name" className="label">Full name</label>
+        <input id="guest-full-name" className="input min-h-11 w-full max-w-md"
+          value={fullName} maxLength={200} autoComplete="name" required readOnly={working}
+          onChange={event => { setFullName(event.target.value); setStartError(null) }} />
+        {startError && <p role="alert" className="mt-2 text-sm text-rose-700 dark:text-rose-300">{startError}</p>}
+        <div className="mt-4">
+          <button type="submit" disabled={!fullName.trim() || working} aria-busy={working} className="btn-primary min-h-11">
+            {working && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />}
+            {working ? 'Creating resume…' : 'Create resume and continue'}
           </button>
         </div>
+      </form>
 
-        {method === 'vault' && (
-          <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs">
-            <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400 text-xs font-bold uppercase tracking-wider mb-2">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>Career Vault Synthesis</span>
-            </div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Sign in to generate with Career Vault</h2>
-            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">
-              Career Vault securely stores your master career accomplishments and generates 1-click tailored resumes for any job link. Sign in to your account to access your Career Vault.
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => signIn('/resume-editor/new')}
-                className="journey-btn-primary"
-              >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Sign in to access Career Vault</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {method === 'upload' && (
-          <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs">
-            <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400 text-xs font-bold uppercase tracking-wider mb-2">
-              <Lock className="h-4 w-4" aria-hidden="true" />
-              <span>AI Resume Import</span>
-            </div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Sign in to import an existing resume</h2>
-            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">
-              Uploading a PDF or DOCX uses AI parsing to extract your sections accurately and saves your draft to your account. Sign in to import an existing resume, or start from scratch for free without an account.
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => signIn('/resume-editor/new')}
-                className="journey-btn-primary"
-              >
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                <span>Sign in to import resume</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setMethod('scratch'); setStartError(null) }}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-              >
-                <FileText className="h-4 w-4" aria-hidden="true" />
-                <span>Start from scratch instead</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {method === 'scratch' && (
-          <form 
-            className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs" 
-            onSubmit={(event) => { event.preventDefault(); void startFromScratch() }}
-          >
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Start with your name</h2>
-            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">Use the name you want employers to see. You will add the rest one section at a time.</p>
-            <label className="mt-4 block max-w-md">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">Full name</span>
-              <input
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                value={fullName}
-                maxLength={200}
-                autoComplete="name"
-                placeholder="E.g. Jane Doe"
-                required
-                onChange={(event) => setFullName(event.target.value)}
-              />
-            </label>
-            {startError && <p className="mt-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300" role="alert">{startError}</p>}
-            <button
-              type="submit"
-              disabled={!fullName.trim() || working}
-              aria-busy={working}
-              className="journey-btn-primary mt-4"
-            >
-              {working ? (
-                <>
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
-                  <span>Creating resume...</span>
-                </>
-              ) : (
-                <span>Create resume and continue</span>
-              )}
-            </button>
-          </form>
-        )}
+      <section aria-labelledby="guest-account-methods" className="mt-8 border-t border-border-theme pt-5">
+        <h2 id="guest-account-methods" className="text-base font-semibold text-content-primary">Start with saved material</h2>
+        <p id="guest-account-access" className="mt-1 text-sm text-content-secondary">
+          {accountAvailable ? 'Sign-in required for these options.' : 'Account options are temporarily unavailable.'}
+        </p>
+        <div className="mt-2 flex flex-wrap gap-x-6">
+          <button type="button" disabled={!accountAvailable || working} aria-describedby="guest-account-access"
+            onClick={() => signIn(getResumeBuilderStartPath(true, 'upload'))}
+            className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-brand-700 hover:underline disabled:opacity-60 dark:text-brand-300">
+            Import an existing resume
+          </button>
+          <button type="button" disabled={!accountAvailable || working} aria-describedby="guest-account-access"
+            onClick={() => signIn(getResumeBuilderStartPath(true, 'vault'))}
+            className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-brand-700 hover:underline disabled:opacity-60 dark:text-brand-300">
+            Start from Career Vault
+          </button>
+        </div>
       </section>
-    </div>
+      <Link to="/resume-editor" className="mt-4 inline-flex min-h-11 items-center text-sm text-content-secondary underline underline-offset-4">
+        Open saved resumes
+      </Link>
+    </section>
   )
 }

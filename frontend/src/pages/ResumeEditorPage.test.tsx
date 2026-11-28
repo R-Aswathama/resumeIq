@@ -521,7 +521,6 @@ describe('ResumeEditorPage', () => {
       mocks.saveManualResume.mockResolvedValue(editor({ resume_id: 'login-resume', version: 2, document: saved }))
       mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'login-resume', version: 2, document: saved }))
       renderPage('/resume-editor/guest')
-      fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
       fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
       fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
       await screen.findByRole('heading', { name: "Jane Doe's resume" })
@@ -2148,7 +2147,6 @@ describe('ResumeEditorPage guest mode', () => {
     mocks.createGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
     renderPage('/resume-editor/guest')
 
-    fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
 
@@ -2167,7 +2165,6 @@ describe('ResumeEditorPage guest mode', () => {
     mocks.createGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
     renderPage('/resume-editor/guest')
 
-    fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
     expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
@@ -2189,43 +2186,35 @@ describe('ResumeEditorPage guest mode', () => {
     expect(mocks.createGuestResume).not.toHaveBeenCalled()
   })
 
-  it('shows Career Vault card on guest route and routes to sign in when clicked', async () => {
+  it.each([
+    ['Import an existing resume', 'upload'],
+    ['Start from Career Vault', 'vault'],
+  ])('returns to the chosen method after selecting %s', (label, method) => {
     auth.user = null
     renderPage('/resume-editor/guest')
-
-    const vaultCard = screen.getByRole('button', { name: /Generate from Career Vault/ })
-    expect(vaultCard).toBeInTheDocument()
-
-    fireEvent.click(vaultCard)
-    expect(screen.getByText('Sign in to generate with Career Vault')).toBeInTheDocument()
-
-    const signInBtn = screen.getByRole('button', { name: /Sign in to access Career Vault/ })
-    fireEvent.click(signInBtn)
-    expect(auth.signIn).toHaveBeenCalledWith('/resume-editor/new')
-  })
-
-  it('requires sign-in when a guest chooses AI resume import and lets them switch to scratch for free', () => {
-    auth.user = null
-    renderPage('/resume-editor/guest')
-
-    const vaultCard = screen.getByRole('button', { name: /Generate from Career Vault/ })
-    const uploadCard = screen.getByRole('button', { name: /Use an existing resume/ })
-    const scratchCard = screen.getByRole('button', { name: /Start from scratch/ })
-
-    expect(vaultCard).toHaveTextContent('Sign in')
-    expect(uploadCard).toHaveTextContent('Sign in')
-    expect(scratchCard).not.toHaveTextContent('Sign in')
-
-    fireEvent.click(uploadCard)
-    expect(screen.getByText('Sign in to import an existing resume')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: /Sign in to import resume/ }))
-    expect(auth.signIn).toHaveBeenCalledWith('/resume-editor/new')
+    const action = screen.getByRole('button', { name: label })
+    expect(action).toHaveAccessibleDescription('Sign-in required for these options.')
+    fireEvent.click(action)
+    expect(auth.signIn).toHaveBeenCalledWith(`/resume-editor/new?start=${method}`)
+    expect(mocks.createGuestResume).not.toHaveBeenCalled()
     expect(mocks.importGuestResume).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('button', { name: /Start from scratch instead/ }))
-    expect(screen.getByLabelText('Full name')).toBeInTheDocument()
   })
+
+  it('keeps the name when a guest draft cannot be created and allows a retry', async () => {
+    auth.user = null
+    mocks.createGuestResume.mockRejectedValueOnce(new Error('Please try again.'))
+    renderPage('/resume-editor/guest')
+    const input = screen.getByRole('textbox', { name: 'Full name' })
+    const create = screen.getByRole('button', { name: 'Create resume and continue' })
+    expect(create).toBeDisabled()
+    fireEvent.change(input, { target: { value: '  Jane Doe  ' } })
+    fireEvent.click(create)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please try again.')
+    expect(input).toHaveValue('  Jane Doe  ')
+    expect(create).toBeEnabled()
+    expect(mocks.createGuestResume).toHaveBeenCalledWith('Jane Doe')
+  })
+
 })
 
 describe('ResumeEditorPage 1-click applied suggestions from report', () => {

@@ -29,9 +29,9 @@ vi.mock('../api/client', () => ({
   generateResumeFromVault: mocks.generateResumeFromVault,
 }))
 
-function renderPage() {
+function renderPage(path = '/resume-editor/new') {
   return render(
-    <MemoryRouter initialEntries={['/resume-editor/new']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/resume-editor/new" element={<ResumeEditorNewPage />} />
         <Route path="/resume/:id" element={<div>Resume editor</div>} />
@@ -75,12 +75,24 @@ describe('ResumeEditorNewPage', () => {
     expect(await screen.findByText('Resume editor')).toBeInTheDocument()
   })
 
-  it('preserves the creation destination through sign-in', () => {
+  it.each(['', '?start=upload', '?start=vault', '?start=scratch'])('carries the method through sign-in for %s', search => {
     auth.user = null
-    renderPage()
-
+    renderPage('/resume-editor/new' + search)
     fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
-    expect(mocks.signIn).toHaveBeenCalledWith('/resume-editor/new')
+    expect(mocks.signIn).toHaveBeenCalledWith('/resume-editor/new' + search)
+  })
+
+  it.each([
+    ['upload', 'Upload your current resume'],
+    ['vault', 'Synthesize Tailored Resume from Career Vault'],
+    ['scratch', 'Start with your name'],
+  ])('opens the %s form directly on return and lets the user change methods', async (method, heading) => {
+    renderPage('/resume-editor/new?start=' + method)
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Resume starting method' })).toBeNull()
+    if (method !== 'vault') expect(mocks.getCareerVault).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('link', { name: 'Choose another starting method' }))
+    expect(screen.getByRole('group', { name: 'Resume starting method' })).toBeVisible()
   })
 
   it.each([

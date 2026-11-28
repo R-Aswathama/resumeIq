@@ -12,7 +12,8 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { getResumeBuilderStartPath, INVALID_RESUME_START_NOTICE, parseResumeStartIntent, type ResumeStartMethod } from '../resumeBuilderEntry'
 import { ANALYZE_PATH } from '../routes'
 import {
   createManualResume,
@@ -26,13 +27,15 @@ import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
 import JdUrlFallbackBanner from '../components/JdUrlFallbackBanner'
 
-type StartMethod = 'vault' | 'upload' | 'scratch'
 type JobInputMode = 'url' | 'text'
 
 export default function ResumeEditorNewPage() {
   const { user, status, loading, signIn } = useAuth()
   const navigate = useNavigate()
-  const [method, setMethod] = useState<StartMethod | null>('vault')
+  const location = useLocation()
+  const intent = parseResumeStartIntent(location.search)
+  const [selectedMethod, setSelectedMethod] = useState<ResumeStartMethod>('vault')
+  const method = intent.method ?? selectedMethod
   const [fullName, setFullName] = useState('')
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [working, setWorking] = useState(false)
@@ -71,7 +74,7 @@ export default function ResumeEditorNewPage() {
   }, [fullName, user])
 
   useEffect(() => {
-    if (user && !vaultLoaded) {
+    if (user && method === 'vault' && !vaultLoaded) {
       getCareerVault()
         .then((data) => {
           const content = (data.raw_content || '').trim()
@@ -84,7 +87,7 @@ export default function ResumeEditorNewPage() {
           setVaultLoaded(true)
         })
     }
-  }, [user, vaultLoaded])
+  }, [user, method, vaultLoaded])
 
   if (loading) {
     return <div className="grid place-items-center py-24 text-slate-500 dark:text-slate-400">Checking your account...</div>
@@ -99,10 +102,13 @@ export default function ResumeEditorNewPage() {
   }
 
   if (!user) {
+    const destination = intent.method ? getResumeBuilderStartPath(true, intent.method) : '/resume-editor/new'
+    const title = intent.method === 'upload' ? 'Sign in to import an existing resume'
+      : intent.method === 'vault' ? 'Sign in to start from Career Vault' : 'Sign in to create a resume'
     return (
-      <StatePanel title="Sign in to create a resume" body="Resume drafts are private and saved to your account so you can continue later.">
-        <button type="button" className="btn-primary mt-6" onClick={() => signIn('/resume-editor/new')}>
-          Continue to sign in
+      <StatePanel title={title} body="Resume drafts are private and saved to your account so you can continue later.">
+        <button type="button" className="btn-primary mt-6" disabled={!status.sign_in_available} onClick={() => signIn(destination)}>
+          {status.sign_in_available ? 'Continue to sign in' : 'Sign-in unavailable'}
         </button>
         <p className="mt-4 text-sm text-slate-600 dark:text-slate-400">
           Just want a quick PDF?{' '}
@@ -212,8 +218,8 @@ export default function ResumeEditorNewPage() {
     }
   }
 
-  function chooseMethod(nextMethod: StartMethod) {
-    setMethod(nextMethod)
+  function chooseMethod(nextMethod: ResumeStartMethod) {
+    setSelectedMethod(nextMethod)
     setError(null)
   }
 
@@ -242,72 +248,79 @@ export default function ResumeEditorNewPage() {
           </Link>
         </motion.div>
 
-        <motion.header 
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-2 mb-6"
-        >
-          <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-1.5 dark:text-brand-400">CREATE RESUME</div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">Choose how to start</h1>
-          <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
-            Synthesize directly from your Career Vault, upload an existing PDF, or start from scratch.
-          </p>
-        </motion.header>
+        {intent.method ? (
+          <header className="mb-3 mt-2">
+            <h1 className="text-2xl font-bold tracking-tight text-content-primary">Create a resume</h1>
+            <Link to="/resume-editor/new" replace onClick={() => setError(null)} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+              Choose another starting method
+            </Link>
+          </header>
+        ) : (
+          <>
+            <motion.header
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-2 mb-6"
+            >
+              <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-1.5 dark:text-brand-400">CREATE RESUME</div>
+              <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">Choose how to start</h1>
+              <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
+                Synthesize directly from your Career Vault, upload an existing PDF, or start from scratch.
+              </p>
+            </motion.header>
 
-        <motion.div 
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label="Resume starting method"
-        >
-          {/* Card 1: Generate from Career Vault */}
-          <button
-            type="button"
-            aria-pressed={method === 'vault'}
-            onClick={() => chooseMethod('vault')}
-            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out shadow-xs hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 dark:border-zinc-500 dark:bg-zinc-800' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'}`}
-          >
-            <div className="flex items-center justify-between">
-              <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 ${method === 'vault' ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white dark:bg-zinc-800 dark:text-brand-400'}`}>
-                <Sparkles className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <span className="rounded-full bg-slate-900 dark:bg-white px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white dark:text-zinc-950 uppercase">
-                1-Click Tailored
-              </span>
-            </div>
-            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Generate from Career Vault</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">Auto-tailor a complete resume from your vault notes matched to any target job description or link.</span>
-          </button>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label="Resume starting method">
+              {/* Card 1: Generate from Career Vault */}
+              <button
+                type="button"
+                aria-pressed={method === 'vault'}
+                onClick={() => chooseMethod('vault')}
+                className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out shadow-xs hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 dark:border-zinc-500 dark:bg-zinc-800' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'}`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 ${method === 'vault' ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white dark:bg-zinc-800 dark:text-brand-400'}`}>
+                    <Sparkles className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <span className="rounded-full bg-slate-900 dark:bg-white px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white dark:text-zinc-950 uppercase">
+                    1-Click Tailored
+                  </span>
+                </div>
+                <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Generate from Career Vault</span>
+                <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">Auto-tailor a complete resume from your vault notes matched to any target job description or link.</span>
+              </button>
 
-          {/* Card 2: Upload existing */}
-          <button
-            type="button"
-            aria-pressed={method === 'upload'}
-            onClick={() => chooseMethod('upload')}
-            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out shadow-xs hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 dark:border-zinc-500 dark:bg-zinc-800' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'}`}
-          >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 ${method === 'upload' ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white dark:bg-zinc-800 dark:text-brand-400'}`}>
-              <Upload className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Use an existing resume</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">Upload a PDF or DOCX file, then review and update the information before saving.</span>
-          </button>
+              {/* Card 2: Upload existing */}
+              <button
+                type="button"
+                aria-pressed={method === 'upload'}
+                onClick={() => chooseMethod('upload')}
+                className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out shadow-xs hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 dark:border-zinc-500 dark:bg-zinc-800' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'}`}
+              >
+                <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 ${method === 'upload' ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white dark:bg-zinc-800 dark:text-brand-400'}`}>
+                  <Upload className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Use an existing resume</span>
+                <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">Upload a PDF or DOCX file, then review and update the information before saving.</span>
+              </button>
 
-          {/* Card 3: Scratch */}
-          <button
-            type="button"
-            aria-pressed={method === 'scratch'}
-            onClick={() => chooseMethod('scratch')}
-            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out shadow-xs hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 dark:border-zinc-500 dark:bg-zinc-800' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'}`}
-          >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 ${method === 'scratch' ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white dark:bg-zinc-800 dark:text-brand-400'}`}>
-              <FileText className="h-5 w-5" aria-hidden="true" />
+              {/* Card 3: Scratch */}
+              <button
+                type="button"
+                aria-pressed={method === 'scratch'}
+                onClick={() => chooseMethod('scratch')}
+                className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out shadow-xs hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 dark:border-zinc-500 dark:bg-zinc-800' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'}`}
+              >
+                <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 ${method === 'scratch' ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white dark:bg-zinc-800 dark:text-brand-400'}`}>
+                  <FileText className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Start from scratch</span>
+                <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">Enter your details, work history, and skills one section at a time.</span>
+              </button>
             </div>
-            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Start from scratch</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">Enter your details, work history, and skills one section at a time.</span>
-          </button>
-        </motion.div>
+            {intent.invalid && <p className="mt-2 text-sm text-content-secondary">{INVALID_RESUME_START_NOTICE}</p>}
+          </>
+        )}
 
         {/* Method 1: Vault Generator Form */}
         {method === 'vault' && (
