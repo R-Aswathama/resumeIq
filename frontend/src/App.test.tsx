@@ -135,7 +135,7 @@ describe('Shared report navigation', () => {
     render(<RouterProvider router={router} />)
 
     fireEvent.click(await screen.findByRole('link', { name: 'Explore TryResumeIQ' }))
-    expect(await screen.findByRole('heading', { name: 'Get past the ATS. Land the interview.' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Build a resume you can tailor to each job.' })).toBeInTheDocument()
     await act(() => router.navigate(-1))
     expect(await screen.findByRole('heading', { name: 'Shared report unavailable' })).toBeInTheDocument()
   })
