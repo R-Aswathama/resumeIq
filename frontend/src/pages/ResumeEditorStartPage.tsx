@@ -14,7 +14,6 @@ import {
   Lock,
   Mail,
   Pencil,
-  RefreshCw,
   Search,
   Send,
   ShieldCheck,
@@ -36,6 +35,7 @@ import {
   updateReportTags,
   updateResumeTags,
 } from '../api/client'
+import type { AuthenticatedUser } from '../api/client'
 import { clearFlow, startFlow } from '../api/tracing'
 import { useAuth } from '../auth/AuthContext'
 import WorkspaceInspector from '../components/Dashboard/WorkspaceInspector'
@@ -97,7 +97,7 @@ function formatDate(iso: string, short = false): string {
   )
 }
 
-function WorkspaceLoading() {
+function WorkspaceLoading({ label }: { label: string }) {
   return (
     <div
       className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white dark:border-zinc-800 dark:bg-zinc-900"
@@ -105,7 +105,7 @@ function WorkspaceLoading() {
       aria-live="polite"
       aria-busy="true"
     >
-      <span className="sr-only">Loading saved resumes and reports</span>
+      <span className="sr-only">{label}</span>
       <div className="min-h-[560px] animate-pulse">
         <div className="divide-y divide-slate-100 dark:divide-zinc-800">
           {[0, 1, 2, 3, 4].map((i) => (
@@ -126,6 +126,37 @@ function WorkspaceLoading() {
   )
 }
 
+function useWorkspaceList<T>(
+  read: (limit?: number, owner?: AuthenticatedUser | null) => Promise<T[]>,
+  owner: AuthenticatedUser | null,
+  limit?: number,
+) {
+  const [items, setItems] = useState<T[]>([])
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (!owner) {
+      setItems([])
+      setState('ready')
+      return
+    }
+    let active = true
+    setState('loading')
+    read(limit, owner).then(rows => {
+      if (active) {
+        setItems(rows)
+        setState('ready')
+      }
+    }).catch(() => {
+      if (active) setState('failed')
+    })
+    return () => { active = false }
+  }, [owner, limit, attempt, read])
+
+  return { items, setItems, state, retry: () => setAttempt(n => n + 1) }
+}
+
 const RECENT_LIMIT = 4
 const STREAM_PAGE_SIZE = 20
 const MAX_VISIBLE_FILTER_PILLS = 8
@@ -138,17 +169,31 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
   const initialView = searchParams.get('view')
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
-  const [reports, setReports] = useState<ReportSummary[]>([])
-  const [resumes, setResumes] = useState<ManualResumeSummary[]>([])
-  const [dataLoading, setDataLoading] = useState(true)
-  const [loadErrors, setLoadErrors] = useState({ reports: '', resumes: '' })
-  const [reloadToken, setReloadToken] = useState(0)
+  const owner = loading ? null : user
+  const limit = recentOnly ? RECENT_LIMIT : undefined
+  const reportList = useWorkspaceList(getOwnedReports, owner, limit)
+  const resumeList = useWorkspaceList(getManualResumes, canCreate ? owner : null, limit)
+  const { items: reports, setItems: setReports } = reportList
+  const { items: resumes, setItems: setResumes } = resumeList
 
   // Search, filter & selection state
   const [searchQuery, setSearchQuery] = useState('')
   const activeTab = initialView === 'reports' || initialView === 'resumes' ? initialView : 'all'
-  const loadError = [loadErrors.reports, loadErrors.resumes].filter(Boolean).join(' ') || null
-  const listUnavailable = activeTab === 'all' ? Boolean(loadError) : Boolean(loadErrors[activeTab])
+  const lists = [
+    { name: 'reports', state: reportList.state, retry: reportList.retry },
+    ...(canCreate ? [{ name: 'resumes', state: resumeList.state, retry: resumeList.retry }] : []),
+  ]
+  const relevantLists = lists.filter(list => activeTab === 'all' || list.name === activeTab)
+  const pendingNames = relevantLists.filter(list => list.state === 'loading').map(list => list.name)
+  const loadingLabel = pendingNames.length ? `Loading saved ${pendingNames.join(' and ')}…` : null
+  const failedLists = lists.filter(list => list.state === 'failed')
+  const listUnavailable = relevantLists.some(list => list.state === 'failed')
+  const errors = failedLists.length ? failedLists.map(list => (
+    <div key={list.name} role="alert" className="flex flex-wrap items-center gap-x-4 rounded-lg border border-amber-300 px-4 text-sm text-amber-900 dark:border-amber-800 dark:text-amber-200">
+      <span>Could not load saved {list.name}.</span>
+      <button type="button" onClick={list.retry} className="min-h-11 font-semibold underline">Retry {list.name}</button>
+    </div>
+  )) : null
   const activeTagFilter = searchParams.get('tag') || null
   const activeCompanyFilter = activeTagFilter ? null : searchParams.get('company') || null
   const [showAllFilterPills, setShowAllFilterPills] = useState(false)
@@ -231,21 +276,6 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
   useEffect(() => {
     if (!user || loading) return
     let active = true
-    setDataLoading(true)
-    setLoadErrors({ reports: '', resumes: '' })
-    const limit = recentOnly ? RECENT_LIMIT : undefined
-    Promise.allSettled([getOwnedReports(limit, user), canCreate ? getManualResumes(limit, user) : Promise.resolve([])])
-      .then(([reportResult, resumeResult]) => {
-        if (!active) return
-        if (reportResult.status === 'fulfilled') setReports(reportResult.value)
-        if (resumeResult.status === 'fulfilled') setResumes(resumeResult.value)
-        setLoadErrors({
-          reports: reportResult.status === 'rejected' ? 'Could not load saved reports.' : '',
-          resumes: resumeResult.status === 'rejected' ? 'Could not load saved resumes.' : '',
-        })
-        setDataLoading(false)
-      })
-
     if (!recentOnly && typeof getCareerVault === 'function') {
       getCareerVault()
         .then((vault) => {
@@ -260,7 +290,7 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
     return () => {
       active = false
     }
-  }, [reloadToken, recentOnly, canCreate, loading, user?.id])
+  }, [recentOnly, loading, user?.id])
 
   // Build unified stream of Resumes + Job Reports
   const allItems = useMemo<WorkspaceItem[]>(() => {
@@ -722,8 +752,8 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
   }
 
   if (recentOnly) {
-    return <RecentWork items={filteredItems.slice(0, RECENT_LIMIT)} loading={dataLoading} error={loadError}
-      retry={() => setReloadToken(n => n + 1)} canCreate={canCreate} canWriteLetter={Boolean(status?.cover_letter_available)} />
+    return <RecentWork items={filteredItems.slice(0, RECENT_LIMIT)} loadingLabel={loadingLabel} errors={errors}
+      canCreate={canCreate} canWriteLetter={Boolean(status?.cover_letter_available)} />
   }
 
   function renderInspectorBody(item: WorkspaceItem) {
@@ -1264,23 +1294,8 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
         </div>
       </header>
 
-      {/* Error State */}
-      {loadError && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200"
-        >
-          <span>{loadError}</span>
-          <button
-            type="button"
-            onClick={() => setReloadToken((n) => n + 1)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:bg-zinc-900 dark:text-rose-300"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Try again
-          </button>
-        </div>
-      )}
+      {errors}
+      {loadingLabel && filteredItems.length > 0 && <p role="status" className="text-sm text-slate-600 dark:text-zinc-300">{loadingLabel}</p>}
 
       {/* 2. Single-Line Filter Bar: Type + Clickable Tags/Companies + Sort */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -1389,8 +1404,8 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
       </div>
 
       {/* 3. Single Split Workspace Frame */}
-      {dataLoading ? (
-        <WorkspaceLoading />
+      {loadingLabel && !filteredItems.length ? (
+        <WorkspaceLoading label={loadingLabel} />
       ) : listUnavailable && !filteredItems.length ? null : (
         <section
           aria-label="Workspace list and preview"

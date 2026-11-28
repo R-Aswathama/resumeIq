@@ -196,6 +196,30 @@ customEvents
 | render timechart
 ```
 
+For analysis timings, the input measurements include worker queue time. The provider and verification timers measure their respective calls. The existing `report_analyzed` event measures elapsed time through report persistence. Each event carries the request correlation ID.
+
+```kusto
+let inputs = traces
+| where message startswith "analysis_inputs_ready ";
+union
+    (inputs | project phase="resume_input", ms=todouble(extract(@"resume_ms=([0-9.]+)", 1, message))),
+    (inputs | project phase="job_input", ms=todouble(extract(@"job_description_ms=([0-9.]+)", 1, message))),
+    (traces | where message startswith "analysis_phase " | project phase=extract(@"phase=(\w+)", 1, message), ms=todouble(extract(@"duration_ms=([0-9.]+)", 1, message))),
+    (traces | where message startswith "user_event event=report_analyzed " | project phase="persisted_total", ms=todouble(extract(@"execution_time_ms=([0-9.]+)", 1, message)))
+| summarize samples=count(), p50_ms=percentile(ms, 50), p95_ms=percentile(ms, 95) by phase
+```
+
+To compare failures by API surface, group request events by route and HTTP status. A 401 from `/api/auth/me` is an expected signed-out response.
+
+```kusto
+traces
+| where message startswith "request " or message startswith "request_failed "
+| extend surface=extract(@" path=([^ ]+)", 1, message),
+         status=iff(message startswith "request_failed ", 500, tolong(extract(@" status=(\d+)", 1, message)))
+| where surface in ("/api/analyze", "/api/auth/status", "/api/auth/me") and status >= 400
+| summarize requests=count() by surface, status
+```
+
 ---
 
 ### Option 2: ELK Stack (Elasticsearch, Logstash, Kibana)

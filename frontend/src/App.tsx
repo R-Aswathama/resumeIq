@@ -44,7 +44,7 @@ function ScrollToSection() {
 }
 
 function AppLayout() {
-  const { user, loading } = useAuth()
+  const { user, status, loading, sessionCheckFailed, refresh } = useAuth()
   // Keep guest work across client-side navigation within this signed-out session.
   const guestSession = useMemo(() => ({ current: null as GuestEditorSnapshot | null }), [user?.id])
   const location = useLocation()
@@ -55,6 +55,8 @@ function AppLayout() {
   const shareMatch = useMatch('/share/:token')
   const showcaseMatch = useMatch('/showcase/:token')
   const isSharedReportPage = shareMatch !== null || showcaseMatch !== null
+  const sessionUnknown = sessionCheckFailed && !status
+  const publicPage = isSharedReportPage || ['/privacy', '/resume-builder'].includes(location.pathname)
   const isReportResumeEditorPage = useMatch('/report/:id/resume') !== null
   const isStandaloneResumeEditorPage = useMatch('/resume/:id') !== null
   const isGuestResumeEditorPage = useMatch('/resume-editor/guest') !== null
@@ -82,7 +84,15 @@ function AppLayout() {
       <PageMetadata />
       <Nav feedbackInHelp={feedbackInHelp} />
       <main className={`mx-auto w-full flex-1 min-h-0 flex flex-col ${isResumeEditorPage ? 'editor-shell px-4 sm:px-6 lg:px-8 pt-2 sm:pt-2.5 pb-2 sm:pb-3' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-6 sm:py-8' : 'px-4 py-8'} ${isResumeEditorPage || isWidePage ? 'max-w-none' : 'max-w-6xl'}`}>
-        <ErrorBoundary resetKey={JSON.stringify([user?.id, location.key])} pageName={pageName}
+        {sessionCheckFailed && (
+          <div className="mx-auto my-4 w-full max-w-xl rounded-xl border border-amber-300 p-4 text-slate-900 dark:border-amber-800 dark:text-white">
+            <p role="alert">We couldn’t check your account. Try again to reconnect.</p>
+            <button type="button" className="mt-2 min-h-11 font-semibold underline" disabled={loading} onClick={refresh}>
+              {loading ? 'Checking your account…' : 'Retry account check'}
+            </button>
+          </div>
+        )}
+        {(!sessionUnknown || publicPage) && <ErrorBoundary resetKey={JSON.stringify([user?.id, location.key])} pageName={pageName}
           guestEditor={isGuestResumeEditorPage} signedIn={Boolean(user)} workspace={isDashboardPage}>
           <Suspense
             fallback={
@@ -126,7 +136,7 @@ function AppLayout() {
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
-        </ErrorBoundary>
+        </ErrorBoundary>}
       </main>
       {!isResumeEditorPage && (
         <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isSharedReportPage} />

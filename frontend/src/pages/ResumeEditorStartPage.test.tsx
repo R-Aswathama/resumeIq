@@ -41,11 +41,11 @@ vi.mock('../api/client', () => ({
   getCareerVault: mocks.getCareerVault,
 }))
 
-function renderPage(initialPath = '/') {
+function renderPage(initialPath = '/', recentOnly = false) {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
-        <Route path="/" element={<ResumeEditorStartPage />} />
+        <Route path="/" element={<ResumeEditorStartPage recentOnly={recentOnly} />} />
         <Route path="/resume-editor/new" element={<div>New resume methods</div>} />
       </Routes>
     </MemoryRouter>,
@@ -210,17 +210,41 @@ describe('ResumeEditorStartPage', () => {
     expect(mocks.signIn).toHaveBeenCalledWith('/resume-editor')
   })
 
-  it('retries after saved work fails to load', async () => {
-    mocks.getOwnedReports.mockRejectedValueOnce(new Error('Saved work unavailable.'))
-    renderPage()
+  it.each([false, true])('keeps drafts usable while reports load, fail and retry (recentOnly=%s)', async recentOnly => {
+    let fail!: (error: Error) => void
+    let recover!: (rows: unknown[]) => void
+    mocks.getOwnedReports
+      .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+      .mockImplementationOnce(() => new Promise(resolve => { recover = resolve }))
+    mocks.getManualResumes.mockResolvedValue([{ id: 'draft', display_name: 'Platform draft', updated_at: '2026-07-19' }])
+    renderPage('/', recentOnly)
 
+    const draft = await screen.findByRole('link', { name: /Platform draft/ })
+    expect(draft).toHaveAttribute('href', '/resume/draft')
+    expect(screen.getByText('Loading saved reports…')).toBeVisible()
+    await act(() => fail(new Error('Unavailable')))
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load saved reports.')
-    expect(screen.queryByText('No reports or resumes yet')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Create new resume' })).toBeInTheDocument()
-    mocks.getOwnedReports.mockResolvedValue([])
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(mocks.getOwnedReports).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Retry reports' }))
+    expect(screen.getByText('Loading saved reports…')).toBeVisible()
+    expect(draft).toBeVisible()
+    await act(() => recover([{ id: 'report', target_role: 'Platform engineer', created_at: '2026-07-20' }]))
+    expect(await screen.findByRole('link', { name: /Platform engineer/ })).toHaveAttribute('href', '/report/report')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(mocks.getOwnedReports).toHaveBeenCalledTimes(2)
+    expect(mocks.getManualResumes).toHaveBeenCalledTimes(1)
+    expect(mocks.getCareerVault).toHaveBeenCalledTimes(recentOnly ? 0 : 1)
+  })
+
+  it('retries resumes independently when both lists fail', async () => {
+    mocks.getManualResumes.mockRejectedValueOnce(new Error('Unavailable'))
+    mocks.getOwnedReports.mockRejectedValueOnce(new Error('Unavailable'))
+    renderPage('/?view=resumes')
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry resumes' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry resumes' })).toBeNull())
+    expect(screen.getByRole('button', { name: 'Retry reports' })).toBeVisible()
+    expect(mocks.getOwnedReports).toHaveBeenCalledTimes(1)
+    expect(mocks.getManualResumes).toHaveBeenCalledTimes(2)
+    expect(mocks.getCareerVault).toHaveBeenCalledTimes(1)
   })
 
   it('opens Career Vault modal from the workspace footer shortcut', async () => {

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ANALYZE_PATH } from '../../routes'
@@ -13,15 +14,14 @@ interface RecentItem {
 
 interface Props {
   items: RecentItem[]
-  loading: boolean
-  error: string | null
-  retry: () => void
+  loadingLabel: string | null
+  errors: ReactNode
   canCreate: boolean
   canWriteLetter: boolean
 }
 
-export default function RecentWork({ items, loading, error, retry, canCreate, canWriteLetter }: Props) {
-  const empty = !loading && !error && items.length === 0
+export default function RecentWork({ items, loadingLabel, errors, canCreate, canWriteLetter }: Props) {
+  const empty = !loadingLabel && !errors && items.length === 0
   const textLink = 'inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline-offset-4 hover:underline dark:text-brand-300'
 
   return (
@@ -31,10 +31,8 @@ export default function RecentWork({ items, loading, error, retry, canCreate, ca
         {canCreate && !empty && <Link to="/resume-editor/new" className={textLink}>New resume</Link>}
       </header>
 
-      {error && <div role="alert" className="flex flex-wrap items-center gap-x-4 rounded-lg border border-amber-300 px-4 text-sm text-amber-900 dark:border-amber-800 dark:text-amber-200">
-        {error}<button type="button" className={textLink} onClick={retry}>Try again</button>
-      </div>}
-      {loading && <p role="status" className="text-sm text-slate-600 dark:text-zinc-300">Loading recent work…</p>}
+      {errors}
+      {loadingLabel && <p role="status" className="text-sm text-slate-600 dark:text-zinc-300">{loadingLabel}</p>}
       {empty && <div className="border-y border-slate-200 py-6 dark:border-zinc-800">
         <h2 className="mb-4 text-xl font-semibold dark:text-white">{canCreate ? 'Create your first resume' : 'Start your first job analysis'}</h2>
         <Link className="btn-primary" to={canCreate ? '/resume-editor/new' : ANALYZE_PATH}>{canCreate ? 'Create a resume' : 'Analyze a resume'}</Link>

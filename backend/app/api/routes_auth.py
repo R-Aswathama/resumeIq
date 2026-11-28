@@ -70,10 +70,9 @@ def login(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Sign-in is not configured.") from exc
 
     logger.info(
-        "Hosted sign-in started: transaction_id=%s has_browser_binding=%s return_path=%s",
+        "Hosted sign-in started: transaction_id=%s has_browser_binding=%s",
         started.transaction_id,
         bool(browser_binding),
-        next or "/",
     )
 
     db.commit()
@@ -157,13 +156,10 @@ async def callback(request: Request, db: Session = Depends(get_db)) -> Response:
         )
     except (OidcConfigurationError, OidcAuthenticationError) as exc:
         reason = _auth_failure_reason(exc)
-        # The browser gets a generic failure while operators retain a safe
-        # category/message; never log auth_response because it contains a code.
         logger.warning(
-            "Hosted sign-in callback rejected: reason=%s has_transaction_cookie=%s message=%s",
+            "Hosted sign-in callback rejected: reason=%s has_transaction_cookie=%s",
             reason,
             bool(request.cookies.get(settings.auth_login_transaction_cookie_name)),
-            exc,
         )
         db.rollback()
         response = RedirectResponse(
@@ -213,7 +209,7 @@ def complete_browser_login(
         )
     except (OidcConfigurationError, OidcAuthenticationError) as exc:
         reason = _auth_failure_reason(exc)
-        logger.warning("Browser-bound hosted sign-in completion rejected: %s", exc)
+        logger.warning("Browser-bound hosted sign-in completion rejected: reason=%s", reason)
         db.rollback()
         response = JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,

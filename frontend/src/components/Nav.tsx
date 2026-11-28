@@ -7,7 +7,8 @@ import { requestFeedback } from './FeedbackWidget'
 import ThemeToggle from './ThemeToggle'
 
 export default function Nav({ feedbackInHelp = false }: { feedbackInHelp?: boolean }) {
-  const { user, status, loading, logout } = useAuth()
+  const { user, status, loading: checking, sessionCheckFailed, logout } = useAuth()
+  const loading = checking || (sessionCheckFailed && !status)
   const location = useLocation()
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)

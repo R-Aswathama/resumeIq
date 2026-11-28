@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 
 import pytest
 from fastapi.testclient import TestClient
@@ -580,6 +582,47 @@ def test_recent_workspace_summaries_are_ordered_limited_and_private(client, sess
         assert client.get(path, params={"limit": 0}).status_code == 422
     assert client.get("/api/resumes?limit=1").json()[0]["full_name"] == "Second"
     assert client.get("/api/reports?limit=1").json()[0]["id"] == "latest-report"
+
+
+@pytest.mark.parametrize("slow_input", ["extract_text", "job_url"])
+def test_health_and_save_finish_during_slow_analysis_input(client, session_factory, monkeypatch, slow_input):
+    from app.api import routes_analysis
+    from app.services import jd_parser
+
+    report_id, token, csrf = _create_owner_data(session_factory, "concurrent-input")
+    client.cookies.set(settings.auth_session_cookie_name, token)
+    headers = _csrf_headers(csrf)
+    entered, release = Event(), Event()
+    text = "Build reliable Python services for the engineering team."
+
+    def delayed_input(*args):
+        entered.set()
+        assert release.wait(timeout=10), "analysis input blocked other requests"
+        return text
+
+    if slow_input == "extract_text":
+        monkeypatch.setattr(routes_analysis, "extract_text", delayed_input)
+    else:
+        monkeypatch.setattr(jd_parser, "_fetch_url_text", delayed_input)
+
+    with ThreadPoolExecutor(max_workers=1) as callers:
+        analysis = callers.submit(
+            client.post, "/api/analyze",
+            files={"resume": ("resume.txt", text.encode(), "text/plain")},
+            data={"jd_url": "https://jobs.example.test/role"} if slow_input == "job_url" else {"jd_text": text},
+            headers=headers,
+        )
+        try:
+            assert entered.wait(timeout=5)
+            assert client.get("/api/health").status_code == 200
+            saved = client.put(f"/api/reports/{report_id}/resume", json=_save_payload(), headers=headers)
+            assert saved.status_code == 200, saved.text
+            assert not analysis.done()
+        finally:
+            release.set()
+        result = analysis.result(timeout=10)
+        assert result.status_code == 200, result.text
+        assert result.json()["persisted"] is True
 
 
 def test_analyze_saved_resume_uses_current_owner_draft_and_persists_a_separate_report(client, session_factory):

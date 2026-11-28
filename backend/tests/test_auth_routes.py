@@ -189,7 +189,8 @@ def test_logout_rejects_missing_or_invalid_csrf_token():
         assert get_active_session(db, session_token) is not None
 
 
-def test_login_fails_closed_when_hosted_identity_is_not_configured():
+def test_login_fails_closed_when_hosted_identity_is_not_configured(monkeypatch):
+    monkeypatch.setattr(settings, "auth_authority", None)
     with TestClient(app) as client:
         response = client.get("/api/auth/login", follow_redirects=False)
 
@@ -329,7 +330,6 @@ def test_callback_logs_safe_failure_without_authorization_code(monkeypatch):
     assert response.status_code == 303
     assert response.headers["location"] == "/login?auth_error=sign-in-failed&auth_reason=identity_token"
     assert warnings == [
-        "Hosted sign-in callback rejected: reason=identity_token has_transaction_cookie=True "
-        "message=Hosted identity token is expired."
+        "Hosted sign-in callback rejected: reason=identity_token has_transaction_cookie=True"
     ]
     assert "do-not-log-this" not in warnings[0]

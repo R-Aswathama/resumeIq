@@ -13,6 +13,7 @@ import type { AuthStatus, AuthenticatedUser } from '../api/client'
 interface AuthContextValue {
   user: AuthenticatedUser | null
   status: AuthStatus | null
+  sessionCheckFailed: boolean
   loading: boolean
   refresh: () => Promise<void>
   signIn: (nextPath: string) => void
@@ -25,12 +26,15 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthenticatedUser | null>(null)
   const [status, setStatus] = useState<AuthStatus | null>(null)
+  const [sessionCheckFailed, setSessionCheckFailed] = useState(false)
   const [loading, setLoading] = useState(true)
 
   const authGeneration = useRef(0)
 
   async function refresh() {
     const generation = ++authGeneration.current
+    if (!status) setLoading(true)
+    else setSessionCheckFailed(false)
     try {
       const nextStatus = await getAuthStatus()
       const nextUser = nextStatus.sign_in_available ? await getCurrentUser() : null
@@ -38,6 +42,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearOtherAccountsJobContexts(nextUser?.id)
       setStatus(nextStatus)
       setUser(nextUser)
+      setSessionCheckFailed(false)
+    } catch {
+      if (generation === authGeneration.current) setSessionCheckFailed(true)
     } finally {
       if (generation === authGeneration.current) setLoading(false)
     }
@@ -45,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh()
+    return () => { authGeneration.current++ }
   }, [])
 
   function signIn(nextPath: string) {
@@ -55,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authGeneration.current++
     clearOtherAccountsJobContexts(null)
     setUser(null)
+    setSessionCheckFailed(false)
     setLoading(false)
   }
 
@@ -69,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, status, loading, refresh, signIn, logout, deleteAccount: deleteCurrentAccount }}>
+    <AuthContext.Provider value={{ user, status, loading, sessionCheckFailed, refresh, signIn, logout, deleteAccount: deleteCurrentAccount }}>
       {children}
     </AuthContext.Provider>
   )
