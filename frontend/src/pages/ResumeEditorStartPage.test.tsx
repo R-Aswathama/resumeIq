@@ -87,6 +87,9 @@ describe('ResumeEditorStartPage', () => {
     expect(screen.getByRole('link', { name: 'Create new resume' })).toHaveAttribute('href', '/resume-editor/new')
     await waitFor(() => expect(screen.getAllByText('Backend Engineer').length).toBeGreaterThanOrEqual(1))
     expect(screen.getByRole('link', { name: 'Analyze for a job' })).toHaveAttribute('href', '/analyze')
+    expect(screen.getByRole('link', { name: 'Backend Engineer' })).toHaveAttribute('href', '/report/report-1')
+    expect(mocks.getReport).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Details for Backend Engineer' }))
     expect(await screen.findByRole('link', { name: 'Improve resume' })).toHaveAttribute('href', '/report/report-1/resume')
     expect(screen.getByRole('link', { name: 'View report' })).toHaveAttribute('href', '/report/report-1')
   })
@@ -110,7 +113,9 @@ describe('ResumeEditorStartPage', () => {
     ])
     renderPage()
 
-    await waitFor(() => expect(screen.getAllByText('Backend portfolio resume').length).toBeGreaterThanOrEqual(1))
+    expect(await screen.findByRole('link', { name: 'Backend portfolio resume' })).toHaveAttribute('href', '/resume/resume-1')
+    expect(mocks.getManualResume).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Details for Backend portfolio resume' }))
     expect(screen.getByRole('link', { name: 'Continue editing' })).toHaveAttribute('href', '/resume/resume-1')
   })
 
@@ -131,7 +136,8 @@ describe('ResumeEditorStartPage', () => {
     })
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Rename' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Details for / }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
     fireEvent.change(screen.getByLabelText('Resume name'), { target: { value: 'Java backend projects' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
 
@@ -167,7 +173,8 @@ describe('ResumeEditorStartPage', () => {
     )
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Rename' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Details for / }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
     fireEvent.change(screen.getByLabelText('Resume name'), { target: { value: 'Java backend projects' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
 
@@ -294,9 +301,17 @@ describe('ResumeEditorStartPage', () => {
 
     renderPage()
 
+    const details = await screen.findByRole('button', { name: 'Details for Lead Developer Resume' })
+    fireEvent.click(details)
     expect(await screen.findByText('Experienced distributed systems engineer.')).toBeInTheDocument()
     expect(screen.getByText('Architected real-time streaming pipeline processing 100k events/sec.')).toBeInTheDocument()
     expect(screen.getByText('Kubernetes')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close details' }))
+    expect(details).toHaveFocus()
+    expect(screen.queryByText('Kubernetes')).toBeNull()
+    fireEvent.click(details)
+    expect(screen.getByText('Kubernetes')).toBeInTheDocument()
+    expect(mocks.getManualResume).toHaveBeenCalledExactlyOnceWith('resume-1')
   })
 
   it('allows adding, removing, and filtering by custom workspace tags on resumes and reports', async () => {
@@ -329,7 +344,8 @@ describe('ResumeEditorStartPage', () => {
 
     renderPage()
 
-    // Add a custom tag to the first selected resume
+    fireEvent.click(await screen.findByRole('button', { name: 'Details for Microsoft Purview Resume' }))
+    // Add a custom tag to the selected resume
     const tagInput = await screen.findByLabelText('Add tag')
     fireEvent.change(tagInput, { target: { value: '#Applied' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
@@ -347,6 +363,26 @@ describe('ResumeEditorStartPage', () => {
     // Remove the tag and confirm persistence call
     fireEvent.click(screen.getByRole('button', { name: 'Remove tag applied' }))
     await waitFor(() => expect(mocks.updateResumeTags).toHaveBeenCalledWith('res-1', ['microsoft']))
+  })
+
+  it('lets keyboard users inspect adjacent rows and returns focus to the current row', async () => {
+    mocks.getOwnedReports.mockResolvedValue([
+      { id: 'r1', target_role: 'Engineer', created_at: '2026-10-10', tags: [] },
+      { id: 'r2', target_role: 'Architect', created_at: '2026-10-09', tags: [] },
+    ])
+    renderPage()
+    const first = await screen.findByRole('button', { name: 'Details for Engineer' })
+    const second = screen.getByRole('button', { name: 'Details for Architect' })
+    fireEvent.click(first)
+    const close = screen.getByRole('button', { name: 'Close details' })
+    expect(close).toHaveFocus()
+    fireEvent.keyDown(close, { key: 'ArrowDown' })
+    expect(second).toHaveFocus()
+    expect(second).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'View report' })).toHaveAttribute('href', '/report/r2')
+    fireEvent.keyDown(second, { key: 'Escape' })
+    expect(screen.queryByRole('complementary', { name: 'Selected item details' })).toBeNull()
+    expect(second).toHaveFocus()
   })
 
   it('searches across resumes, reports, companies, and #tags via one unified search bar', async () => {
@@ -423,7 +459,9 @@ describe('ResumeEditorStartPage', () => {
     })
     renderPage()
 
-    await waitFor(() => expect(screen.getAllByText('84%').length).toBeGreaterThanOrEqual(2))
+    expect(await screen.findByText('84%')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Details for Platform Engineer' }))
+    expect(screen.getAllByText('84%').length).toBeGreaterThanOrEqual(2)
     await waitFor(() => expect(screen.getByText('7 words')).toBeInTheDocument())
   })
 })

@@ -32,6 +32,7 @@ function AppLayout() {
   const location = useLocation()
   const documentKey = JSON.stringify([user?.id, location.pathname])
   const routeParams = new URLSearchParams(location.search)
+  const recentOnly = !['view', 'tag', 'company'].some(filter => routeParams.has(filter))
   const studioKey = JSON.stringify([user?.id, routeParams.get('reportId'), routeParams.get('resumeId')])
   const isReportPage = useMatch('/report/:id') !== null
   const shareMatch = useMatch('/share/:token')
@@ -88,7 +89,7 @@ function AppLayout() {
                   : user ? <Navigate replace to={{ pathname: '/dashboard', search: location.search }} />
                   : <HomePage />}
               />
-              <Route path="/dashboard" element={<ResumeEditorStartPage key={JSON.stringify([user?.id, location.search])} recentOnly={!routeParams.has('view')} />} />
+              <Route path="/dashboard" element={<ResumeEditorStartPage key={JSON.stringify([user?.id, recentOnly])} recentOnly={recentOnly} />} />
               <Route path="/vault" element={<CareerVaultPage key={user?.id} />} />
               <Route path={ANALYZE_PATH} element={<AnalyzePage key={user?.id} />} />
               <Route path="/resume-builder" element={<ResumeBuilderPage />} />

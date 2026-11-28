@@ -113,8 +113,8 @@ export default function AccountPage() {
                 <FileText className="h-5 w-5" aria-hidden="true" />
               </div>
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold text-slate-900 dark:text-white">My resumes</span>
-                <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Continue private drafts and downloads.</span>
+                <span className="block font-semibold text-slate-900 dark:text-white">Workspace</span>
+                <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Open your saved resumes and job reports.</span>
               </span>
               <ArrowRight className="h-4 w-4 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-brand-700 dark:group-hover:text-brand-400" aria-hidden="true" />
             </Link>

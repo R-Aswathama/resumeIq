@@ -435,7 +435,7 @@ export default function OutreachPage() {
               to="/"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Dashboard
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Workspace
             </Link>
             <span className="text-slate-300 dark:text-zinc-700">/</span>
             <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">

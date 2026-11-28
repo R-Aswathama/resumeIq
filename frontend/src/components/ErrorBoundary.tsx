@@ -68,7 +68,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/60 transition"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Go to Dashboard
+              Go to workspace
             </Link>
           </div>
         </section>

@@ -1202,7 +1202,7 @@ export default function ResumeEditorPage() {
     )
   }
   if (loadError || !editor) {
-    return <StatePanel title="Could not open the resume editor" body={loadError ?? 'This resume may not exist or may belong to another account.'}><Link className="btn-primary mt-6" to="/resume-editor">My resumes</Link></StatePanel>
+    return <StatePanel title="Could not open the resume editor" body={loadError ?? 'This resume may not exist or may belong to another account.'}><Link className="btn-primary mt-6" to="/resume-editor">Workspace</Link></StatePanel>
   }
   if (editor.status === 'source_required' || !draft) {
     return (

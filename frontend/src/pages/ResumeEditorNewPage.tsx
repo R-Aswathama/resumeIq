@@ -244,7 +244,7 @@ export default function ResumeEditorNewPage() {
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         >
           <Link to="/resume-editor" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800 transition-colors dark:text-brand-400 dark:hover:text-brand-300">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My resumes
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Workspace
           </Link>
         </motion.div>
 

@@ -82,6 +82,39 @@ describe('Signed-in workspace', () => {
     expect(drafts).toHaveBeenLastCalledWith(undefined)
   })
 
+  it('restores workspace filters with browser history and reuses the loaded list', async () => {
+    auth.user = { id: 'workspace-owner' }
+    const reports = vi.spyOn(api, 'getOwnedReports').mockResolvedValue([{
+      id: 'report-1', created_at: '2026-10-01', target_role: 'Engineering role', target_company: 'Example Corp', tags: ['applied'],
+    }])
+    const drafts = vi.spyOn(api, 'getManualResumes').mockResolvedValue([{
+      id: 'draft-1', full_name: 'Candidate', display_name: 'Engineering draft', updated_at: '2026-11-01',
+    }])
+    vi.spyOn(api, 'getCareerVault').mockResolvedValue({ raw_content: '', updated_at: null })
+    const router = createMemoryRouter([{ path: '*', element: <App /> }], {
+      initialEntries: ['/dashboard?tag=applied&source=email'],
+    })
+    render(<RouterProvider router={router} />)
+
+    await screen.findByRole('link', { name: 'Engineering role' })
+    expect(screen.queryByRole('link', { name: 'Engineering draft' })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Reports' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Example Corp' }))
+    const filters = () => new URLSearchParams(router.state.location.search)
+    expect(Object.fromEntries(filters())).toEqual({ view: 'reports', company: 'Example Corp', source: 'email' })
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }))
+    expect(await screen.findByRole('link', { name: 'Engineering draft' })).toBeInTheDocument()
+    await act(() => router.navigate(-1))
+    expect(screen.getByRole('tab', { name: 'Reports' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'Example Corp' })).toHaveAttribute('aria-pressed', 'true')
+    await act(() => router.navigate(-1))
+    expect(screen.getByRole('button', { name: '#applied' })).toHaveAttribute('aria-pressed', 'true')
+    await act(() => router.navigate(1))
+    expect(filters().get('company')).toBe('Example Corp')
+    expect(reports).toHaveBeenCalledTimes(1)
+    expect(drafts).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps owned reports reachable when resume creation is disabled', async () => {
     auth.user = { id: 'workspace-owner' }
     auth.status.resume_editor_available = false
