@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getResumeBuilderStartPath, INVALID_RESUME_START_NOTICE, parseResumeStartIntent, type ResumeStartMethod } from '../resumeBuilderEntry'
+import { summarizeVault } from '../vaultSummary'
+import type { CareerVaultResponse } from '../types'
 import { ANALYZE_PATH } from '../routes'
 import {
   createManualResume,
@@ -48,25 +50,20 @@ export default function ResumeEditorNewPage() {
   const [jobDescription, setJobDescription] = useState('')
   const [urlFallback, setUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
   const [targetRole, setTargetRole] = useState('')
-  const [vaultText, setVaultText] = useState('')
-  const [vaultLoaded, setVaultLoaded] = useState(false)
-  const [vaultWordCount, setVaultWordCount] = useState(0)
+  const [vault, setVault] = useState<CareerVaultResponse | null>(null)
+  const [vaultFailed, setVaultFailed] = useState(false)
+  const [vaultRefresh, setVaultRefresh] = useState(0)
+  const summary = vault && summarizeVault(vault)
+  const vaultText = vault?.raw_content?.trim() || ''
+  const selectedCount = summary?.selected ?? 0
+  const savedSources = [
+    vaultText && 'saved notes',
+    selectedCount > 0 && `${selectedCount} selected achievement${selectedCount === 1 ? '' : 's'}`,
+  ].filter(Boolean).join(' and ')
   const [showCustomVault, setShowCustomVault] = useState(false)
   const [customVaultText, setCustomVaultText] = useState('')
   const [synthesisStage, setSynthesisStage] = useState<string | null>(null)
   const [vaultModalOpen, setVaultModalOpen] = useState(false)
-
-  function handleVaultUpdated() {
-    getCareerVault()
-      .then((data) => {
-        const content = (data.raw_content || '').trim()
-        setVaultText(content)
-        const words = content ? content.split(/\s+/).filter(Boolean).length : 0
-        setVaultWordCount(words)
-        setVaultLoaded(true)
-      })
-      .catch(() => {})
-  }
 
   useEffect(() => {
     if (!user || fullName) return
@@ -74,20 +71,16 @@ export default function ResumeEditorNewPage() {
   }, [fullName, user])
 
   useEffect(() => {
-    if (user && method === 'vault' && !vaultLoaded) {
-      getCareerVault()
-        .then((data) => {
-          const content = (data.raw_content || '').trim()
-          setVaultText(content)
-          const words = content ? content.split(/\s+/).filter(Boolean).length : 0
-          setVaultWordCount(words)
-          setVaultLoaded(true)
-        })
-        .catch(() => {
-          setVaultLoaded(true)
-        })
-    }
-  }, [user, method, vaultLoaded])
+    if (!user || method !== 'vault') return
+    let active = true
+    setVaultFailed(false)
+    getCareerVault().then(data => {
+      if (active) setVault(data)
+    }).catch(() => {
+      if (active) { setVault(null); setVaultFailed(true) }
+    })
+    return () => { active = false }
+  }, [user?.id, method, vaultRefresh])
 
   if (loading) {
     return <div className="grid place-items-center py-24 text-slate-500 dark:text-slate-400">Checking your account...</div>
@@ -138,9 +131,8 @@ export default function ResumeEditorNewPage() {
     event.preventDefault()
     if (working) return
 
-    const effectiveVault = showCustomVault && customVaultText.trim() ? customVaultText.trim() : vaultText.trim()
-    if (!effectiveVault) {
-      setError('Your Career Vault is empty. Add your achievements or paste your career notes below.')
+    if (showCustomVault ? !customVaultText.trim() : !summary?.canBuild) {
+      setError('Select an achievement in Career Vault or enter career notes for this resume.')
       return
     }
 
@@ -338,21 +330,21 @@ export default function ResumeEditorNewPage() {
                   Synthesize Tailored Resume from Career Vault
                 </h2>
                 <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
-                  We match verified achievements from your Career Vault directly to the target role requirements.
+                  Build a draft from your saved notes and selected achievements for this job.
                 </p>
               </div>
 
               {/* Career Vault Quick Status */}
               <div className="shrink-0">
-                {vaultWordCount > 0 ? (
+                {summary?.hasContent ? (
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>{vaultWordCount.toLocaleString()} words in Vault</span>
+                    <span>{summary.label}</span>
                   </div>
                 ) : (
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
                     <AlertCircle className="h-3.5 w-3.5" />
-                    <span>Career Vault is empty</span>
+                    <span>{vaultFailed ? 'Vault unavailable' : summary ? 'Career Vault is empty' : 'Loading Career Vault…'}</span>
                   </div>
                 )}
               </div>
@@ -465,9 +457,9 @@ export default function ResumeEditorNewPage() {
             <div className="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="text-xs text-slate-600 dark:text-slate-300">
-                  {vaultWordCount > 0 ? (
+                  {showCustomVault ? 'Using the notes entered below for this resume.' : summary?.canBuild ? (
                     <span>
-                      Using your saved Career Vault notes as grounding source.{' '}
+                      Using {savedSources}.{' '}
                       <button
                         type="button"
                         onClick={() => setVaultModalOpen(true)}
@@ -478,14 +470,8 @@ export default function ResumeEditorNewPage() {
                     </span>
                   ) : (
                     <span className="text-amber-700 dark:text-amber-300 font-medium">
-                      Your Career Vault is empty. Paste your career notes below or{' '}
-                      <button
-                        type="button"
-                        onClick={() => setVaultModalOpen(true)}
-                        className="underline font-semibold cursor-pointer"
-                      >
-                        open Career Vault
-                      </button>.
+                      {vaultFailed ? <button type="button" className="underline" onClick={() => setVaultRefresh(n => n + 1)}>Retry loading Vault</button>
+                        : !summary ? 'Loading saved material…' : <>Select an achievement in <Link className="underline" to="/vault">Career Vault</Link> or paste your notes below.</>}
                     </span>
                   )}
                 </div>
@@ -500,7 +486,7 @@ export default function ResumeEditorNewPage() {
                   }}
                   className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 self-start sm:self-auto"
                 >
-                  {showCustomVault ? 'Use Default Vault' : vaultWordCount > 0 ? 'Tweak notes for this job' : 'Paste notes directly'}
+                  {showCustomVault ? 'Use saved Vault material' : vaultText ? 'Tweak notes for this job' : 'Paste notes directly'}
                 </button>
               </div>
 
@@ -518,7 +504,7 @@ export default function ResumeEditorNewPage() {
                     placeholder="Candidate: Jane Doe&#10;Acme Corp (2021-2024) - Senior Engineer&#10;- Scaled microservices handling 25M daily requests&#10;- Cut p99 latency by 45% using Redis caching"
                   />
                   <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    Notes entered here will only be used for this resume without modifying your permanent Career Vault.
+                    These notes replace the saved notes and selected achievements for this resume only.
                   </p>
                 </div>
               )}
@@ -726,7 +712,7 @@ export default function ResumeEditorNewPage() {
         <CareerVaultModal
           open={vaultModalOpen}
           onClose={() => setVaultModalOpen(false)}
-          onVaultUpdated={handleVaultUpdated}
+          onVaultUpdated={() => setVaultRefresh(n => n + 1)}
         />
       )}
     </div>

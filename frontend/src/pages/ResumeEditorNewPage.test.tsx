@@ -126,6 +126,9 @@ describe('ResumeEditorNewPage', () => {
       achievements: [],
       section_order: ['experience'],
     }
+    mocks.getCareerVault.mockResolvedValue({ raw_content: '', records: [
+      { bullet: 'Reduced p95 latency.', in_resume: true }, { bullet: 'Older work.', in_resume: false },
+    ] })
     mocks.generateResumeFromVault.mockResolvedValue({
       resume: mockResume,
       missing_fields: ['phone'],

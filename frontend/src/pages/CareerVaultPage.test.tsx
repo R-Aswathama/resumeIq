@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CareerVaultPage from './CareerVaultPage'
@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 const auth = vi.hoisted(() => ({
   user: null as { id: string; display_name?: string } | null,
+  status: { resume_editor_available: true },
   loading: false,
   signIn: mocks.signIn,
 }))
@@ -182,7 +183,7 @@ describe('CareerVaultPage', () => {
     renderVaultPage()
     await screen.findByText('Smart India Hackathon - Fraud Graph')
 
-    fireEvent.click(screen.getByRole('button', { name: /Add Vault record/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Add an achievement/i }))
     fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'Projects' } })
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'VaultSync Worker Queue' } })
     fireEvent.change(screen.getByLabelText('Source'), { target: { value: 'GitHub' } })
@@ -202,10 +203,41 @@ describe('CareerVaultPage', () => {
       }),
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Insert into Resume' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Include in resume', pressed: false }))
     await waitFor(() => {
       expect(mocks.updateVaultRecord).toHaveBeenCalledWith('v3', { in_resume: true })
     })
+  })
+
+  it('names the achievement before deletion and allows cancel or retry', async () => {
+    auth.user = { id: 'owner' }
+    mocks.deleteVaultRecord.mockRejectedValueOnce(new Error('Try again')).mockResolvedValueOnce(undefined)
+    renderVaultPage()
+    const title = sampleVaultResponse.records[0].title
+    const trigger = await screen.findByRole('button', { name: 'Delete ' + title })
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Delete “' + title + '”?' })
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(mocks.deleteVaultRecord).not.toHaveBeenCalled()
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete achievement' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try again')
+    expect(screen.getByText(title)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete achievement' }))
+    await waitFor(() => expect(screen.queryByText(title)).not.toBeInTheDocument())
+    expect(mocks.deleteVaultRecord).toHaveBeenLastCalledWith('v2')
+  })
+
+  it('identifies manually entered profile stats and the source of a missing date', async () => {
+    auth.user = { id: 'owner' }
+    mocks.getCareerVault.mockResolvedValue({ ...sampleVaultResponse, accounts: [{
+      ...sampleVaultResponse.accounts[0], status: 'Synced (Manual Snapshot)',
+    }] })
+    renderVaultPage()
+    expect(await screen.findByText('Manually entered')).toBeInTheDocument()
+    expect(screen.getByText('Last entered · Date unavailable')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Use in resume' })).toHaveAttribute('href', '/resume-editor/new?start=vault')
   })
 
   it('connects multiple accounts across dropdown platforms and supports per-account re-sync and disconnect', async () => {
@@ -376,7 +408,8 @@ describe('CareerVaultPage', () => {
     expect(await screen.findByText('distributed-limiter')).toBeInTheDocument()
     expect(screen.getByText('@arjun-gh')).toBeInTheDocument()
     expect(screen.getByText('48★')).toBeInTheDocument()
-    expect(screen.getByText('14 GitHub repos')).toBeInTheDocument()
+    expect(screen.getByText('Public Repos')).toBeInTheDocument()
+    expect(screen.getByText('14')).toBeInTheDocument()
     expect(mocks.syncVaultPlatform).toHaveBeenCalledWith('github', {
       handle: 'arjun-gh',
       allow_resync: false,

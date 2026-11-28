@@ -435,7 +435,7 @@ def test_vault_generate_resume_empty_vault_error(client, session_factory):
         headers=_csrf_headers(csrf_token),
     )
     assert response.status_code == 400
-    assert "Your Career Vault is empty" in response.json()["detail"]
+    assert "select an achievement" in response.json()["detail"]
 
 
 def test_vault_generate_resume_with_stored_vault_success(client, session_factory):

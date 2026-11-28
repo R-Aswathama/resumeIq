@@ -1,3 +1,4 @@
+import { summarizeVault } from '../vaultSummary'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import {
   ArrowRight,
@@ -171,7 +172,7 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
 
   // Career Vault & async action feedback
   const [vaultModalOpen, setVaultModalOpen] = useState(false)
-  const [vaultWordCount, setVaultWordCount] = useState<number | null>(null)
+  const [vaultSummary, setVaultSummary] = useState<ReturnType<typeof summarizeVault> | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [cloningId, setCloningId] = useState<string | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
@@ -220,10 +221,9 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
     if (typeof getCareerVault !== 'function') return
     getCareerVault()
       .then((vault) => {
-        const trimmed = (vault?.raw_content ?? '').trim()
-        setVaultWordCount(trimmed ? trimmed.split(/\s+/).length : 0)
+        setVaultSummary(summarizeVault(vault))
       })
-      .catch(() => setVaultWordCount(null))
+      .catch(() => setVaultSummary(null))
   }
 
   useEffect(() => {
@@ -248,11 +248,10 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
       getCareerVault()
         .then((vault) => {
           if (!active) return
-          const trimmed = (vault?.raw_content ?? '').trim()
-          setVaultWordCount(trimmed ? trimmed.split(/\s+/).length : 0)
+          setVaultSummary(summarizeVault(vault))
         })
         .catch(() => {
-          if (active) setVaultWordCount(null)
+          if (active) setVaultSummary(null)
         })
     }
 
@@ -1543,16 +1542,12 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
                 <span
                   aria-hidden="true"
                   className={`h-1.5 w-1.5 rounded-full ${
-                    vaultWordCount && vaultWordCount > 0 ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-zinc-500'
+                    vaultSummary?.hasContent ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-zinc-500'
                   }`}
                 />
                 <span>Career Vault</span>
                 <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-500 border border-slate-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
-                  {vaultWordCount === null
-                    ? '--'
-                    : vaultWordCount > 0
-                      ? `${vaultWordCount.toLocaleString()} words`
-                      : 'Empty'}
+                  {vaultSummary?.label ?? 'Unavailable'}
                 </span>
               </button>
 

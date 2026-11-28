@@ -104,7 +104,7 @@ function AppLayout() {
               <Route path="/review" element={<TransientReviewPage />} />
               <Route path="/report/:id" element={<ReportPage key={documentKey} />} />
               <Route path="/resume-editor" element={<ResumeEditorStartPage key={user?.id} />} />
-              <Route path="/resume-editor/new" element={<ResumeEditorNewPage />} />
+              <Route path="/resume-editor/new" element={<ResumeEditorNewPage key={user?.id} />} />
               <Route path="/resume-editor/guest" element={<ResumeEditorPage guestSession={guestSession} />} />
               <Route path="/report/:id/resume" element={<ResumeEditorPage key={documentKey} />} />
               <Route path="/resume/:id" element={<ResumeEditorPage key={documentKey} />} />

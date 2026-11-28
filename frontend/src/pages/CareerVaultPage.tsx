@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowRight,
   Check,
@@ -7,7 +7,6 @@ import {
   Database,
   ExternalLink,
   FileText,
-  GitBranch,
   LoaderCircle,
   Lock,
   Plus,
@@ -29,12 +28,13 @@ import {
   syncVaultPlatform,
   updateVaultRecord,
 } from '../api/client'
+import { connectedVaultProfiles, summarizeVault } from '../vaultSummary'
+import { getResumeBuilderStartPath } from '../resumeBuilderEntry'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import { useAuth } from '../auth/AuthContext'
 import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import { extractVaultSnippets } from '../components/ResumeEditor/vaultOutline'
 import type {
-  CareerVaultResponse,
   PlatformKey,
   PlatformProfileStats,
   PlatformSyncRequest,
@@ -189,32 +189,10 @@ function slugifyHandle(handle: string): string {
     .slice(0, 32) || 'repo'
 }
 
-function extractConnectedAccounts(data: CareerVaultResponse): PlatformProfileStats[] {
-  if (Array.isArray(data.accounts)) {
-    return data.accounts
-      .filter((acc) => acc && acc.connected && acc.handle?.trim())
-      .map((acc) => ({
-        ...acc,
-        account_id: acc.account_id || makeClientAccountId(acc.platform, acc.handle),
-      }))
-  }
-  const fallback: PlatformProfileStats[] = []
-  for (const key of PLATFORM_ORDER) {
-    const item = data.platforms?.[key]
-    if (item && item.connected && item.handle?.trim()) {
-      fallback.push({
-        ...item,
-        account_id: item.account_id || makeClientAccountId(item.platform, item.handle),
-      })
-    }
-  }
-  return fallback
-}
-
 function formatSyncTimestamp(iso: string | null | undefined): string {
-  if (!iso) return 'Synced'
+  if (!iso) return 'Date unavailable'
   const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return 'Recently synced'
+  if (Number.isNaN(date.getTime())) return 'Date unavailable'
   const diffMs = Date.now() - date.getTime()
   const diffMin = Math.floor(diffMs / 60_000)
   if (diffMin < 1) return 'Just now'
@@ -243,7 +221,7 @@ interface ToastState {
 }
 
 export default function CareerVaultPage() {
-  const { user, loading: authLoading, signIn } = useAuth()
+  const { user, loading: authLoading, signIn, status } = useAuth()
   const location = useLocation()
 
   const [loading, setLoading] = useState(true)
@@ -265,6 +243,10 @@ export default function CareerVaultPage() {
   const [categoryFilter, setCategoryFilter] = useState<'all' | VaultRecordCategory>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [addModalOpen, setAddModalOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<VaultRecord | null>(null)
+  const [deleteError, setDeleteError] = useState('')
+  const [createError, setCreateError] = useState('')
+  const addButton = useRef<HTMLButtonElement>(null)
   const [rawModalOpen, setRawModalOpen] = useState(false)
   const [submittingRecord, setSubmittingRecord] = useState(false)
   const [busyRecordId, setBusyRecordId] = useState<string | null>(null)
@@ -272,7 +254,7 @@ export default function CareerVaultPage() {
   const [toast, setToast] = useState<ToastState | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
-  const [newCategory, setNewCategory] = useState<VaultRecordCategory>('Hackathons')
+  const [newCategory, setNewCategory] = useState<VaultRecordCategory>('Experience')
   const [newTitle, setNewTitle] = useState('')
   const [newSource, setNewSource] = useState('')
   const [newMetric, setNewMetric] = useState('')
@@ -294,7 +276,7 @@ export default function CareerVaultPage() {
       const data = await getCareerVault()
       const nextRaw = data.raw_content || ''
       const nextRecords = data.records || []
-      const nextAccounts = extractConnectedAccounts(data)
+      const nextAccounts = connectedVaultProfiles(data)
       setRawContent(nextRaw)
       setRecords(nextRecords)
       setAccounts(nextAccounts)
@@ -315,15 +297,6 @@ export default function CareerVaultPage() {
       setLoading(false)
     }
   }, [authLoading, user, loadVault])
-
-  useEffect(() => {
-    if (!addModalOpen) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setAddModalOpen(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [addModalOpen])
 
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -357,26 +330,6 @@ export default function CareerVaultPage() {
     const totalCount = entries.reduce((sum, e) => sum + e.count, 0)
     return { entries, maxCount, totalCount }
   }, [topicMastery])
-
-  const totalSolvedAcrossPlatforms = useMemo(
-    () =>
-      accounts.reduce(
-        (sum, acc) =>
-          sum + (acc.connected && acc.platform !== 'github' ? Math.max(0, acc.solved_count || 0) : 0),
-        0,
-      ),
-    [accounts],
-  )
-
-  const totalGithubRepos = useMemo(
-    () =>
-      accounts.reduce(
-        (sum, acc) =>
-          sum + (acc.connected && acc.platform === 'github' ? Math.max(0, acc.public_repos || 0) : 0),
-        0,
-      ),
-    [accounts],
-  )
 
   function applySyncResponse(key: PlatformKey, res: Awaited<ReturnType<typeof syncVaultPlatform>>) {
     const syncedProfile: PlatformProfileStats = {
@@ -515,7 +468,7 @@ export default function CareerVaultPage() {
     setBusyAccountId(accKey)
     try {
       const updated = await disconnectVaultPlatform(account.platform, account.handle)
-      const nextAccounts = extractConnectedAccounts(updated)
+      const nextAccounts = connectedVaultProfiles(updated)
       setAccounts(nextAccounts)
       setRecords(updated.records || [])
       setTopicMastery(updated.topic_mastery || {})
@@ -541,6 +494,7 @@ export default function CareerVaultPage() {
     event.preventDefault()
     if (!newTitle.trim() || !newBullet.trim() || submittingRecord) return
     setSubmittingRecord(true)
+    setCreateError('')
     try {
       const tags = newTags
         .split(',')
@@ -569,7 +523,7 @@ export default function CareerVaultPage() {
       showToast('New record saved to Career Vault', 'success')
       void getCareerVault().then((v) => setTopicMastery(v.topic_mastery || {})).catch(() => {})
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not save record.', 'warning')
+      setCreateError(caught instanceof Error ? caught.message : 'Could not save this achievement.')
     } finally {
       setSubmittingRecord(false)
     }
@@ -578,7 +532,7 @@ export default function CareerVaultPage() {
   async function handleToggleInResume(record: VaultRecord) {
     setBusyRecordId(record.id)
     try {
-      const updated = await updateVaultRecord(record.id, { in_resume: !record.in_resume })
+      const updated = await updateVaultRecord(record.id, { in_resume: record.in_resume === false })
       setRecords((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
       showToast(
         updated.in_resume ? 'Marked for Resume Builder' : 'Removed from active resume list',
@@ -591,7 +545,10 @@ export default function CareerVaultPage() {
     }
   }
 
-  async function handleDeleteRecord(recordId: string) {
+  async function handleDeleteRecord() {
+    if (!deleteTarget || busyRecordId === deleteTarget.id) return
+    const recordId = deleteTarget.id
+    setDeleteError('')
     setBusyRecordId(recordId)
     try {
       await deleteVaultRecord(recordId)
@@ -600,9 +557,11 @@ export default function CareerVaultPage() {
         emitVaultUpdated(rawContent.trim().length > 0 || next.length > 0 || accounts.length > 0)
         return next
       })
-      showToast('Record removed from Career Vault', 'info')
+      setDeleteTarget(null)
+      requestAnimationFrame(() => addButton.current?.focus())
+      showToast('Achievement deleted', 'info')
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not delete record.', 'warning')
+      setDeleteError(caught instanceof Error ? caught.message : 'Could not delete this achievement.')
     } finally {
       setBusyRecordId(null)
     }
@@ -752,34 +711,38 @@ export default function CareerVaultPage() {
     )
   }
 
+  const summary = summarizeVault({ raw_content: rawContent, records, accounts })
   const currentPlatformMeta = PLATFORM_UI_META[selectedPlatform]
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-8">
+    <div className="mx-auto w-full max-w-5xl space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Career Vault</h1>
-            {totalSolvedAcrossPlatforms > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                {totalSolvedAcrossPlatforms}+ synced problems
-              </span>
-            )}
-            {totalGithubRepos > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-                <GitBranch className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-                {totalGithubRepos} GitHub repos
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
-            Sync your coding and GitHub profiles, and organize hackathons, system design labs, projects, and impact records in one place.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-content-primary">Career Vault</h1>
+          {!loading && !loadError && <p className="mt-1 text-sm text-content-secondary">
+            {summary.hasContent ? summary.label : 'Save achievements and notes to reuse in your resume.'}
+          </p>}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            ref={addButton}
+            disabled={loading || Boolean(loadError)}
+            onClick={() => { setCreateError(''); setAddModalOpen(true) }}
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-brand-700 transition-colors"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Add an achievement</span>
+          </button>
+          {status?.resume_editor_available && summary.canBuild && !loadError && !loading && (
+            <Link to={getResumeBuilderStartPath(true, 'vault')} aria-disabled={Boolean(busyRecordId)} onClick={event => { if (busyRecordId) event.preventDefault() }}
+              className="journey-btn-secondary aria-disabled:opacity-50">
+              Use in resume <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          )}
+          <a href="#coding-profiles" className="journey-btn-quiet">Connect profile</a>
           <input hidden ref={fileInput} type="file" accept={RESUME_FILE_ACCEPT} aria-label="Import resume file into Career Vault"
             onChange={event => {
               const file = event.currentTarget.files?.[0]
@@ -799,15 +762,7 @@ export default function CareerVaultPage() {
             className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 transition-colors"
           >
             <FileText className="h-4 w-4 text-slate-500 dark:text-zinc-400" aria-hidden="true" />
-            <span>Raw Notes &amp; AI Polish</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setAddModalOpen(true)}
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-brand-700 transition-colors"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Add Vault record</span>
+            <span>Edit notes</span>
           </button>
         </div>
       </div>
@@ -818,13 +773,207 @@ export default function CareerVaultPage() {
         </div>
       )}
 
+      <section aria-labelledby="vault-achievements-title" className="space-y-4">
+        <h2 id="vault-achievements-title" className="text-lg font-semibold text-content-primary">Achievements</h2>
+        {records.length > 0 && <p className="text-sm text-content-secondary">
+          Select the achievements to use with your notes in a new resume.
+        </p>}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter records by category">
+            {RECORD_CATEGORIES.map((cat) => {
+              const active = categoryFilter === cat
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                    active
+                      ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-zinc-950'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  {cat === 'all' ? 'All records' : cat}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="relative sm:w-60">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <label htmlFor="vault-record-search" className="sr-only">Filter Career Vault records</label>
+            <input
+              id="vault-record-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter by skill, title, or tag..."
+              className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder:text-zinc-500"
+            />
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-12 text-sm text-slate-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+            <LoaderCircle className="mr-2 h-4 w-4 animate-spin text-brand-600" aria-hidden="true" />
+            Loading your Career Vault...
+          </div>
+        ) : loadError ? null : filteredRecords.length === 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
+            <p className="text-sm font-medium text-slate-800 dark:text-zinc-200">
+              {records.length === 0
+                ? 'Your first achievement goes here.'
+                : 'No Career Vault records match that filter.'}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto">
+              {records.length === 0
+                ? 'Add a project, a work result, or a milestone you want to reuse.'
+                : 'Clear your search query or switch back to All records.'}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {filteredRecords.map((item) => (
+              <article
+                key={item.id}
+                className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-zinc-900"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
+                        {item.category}
+                      </span>
+                      <span className="text-xs text-slate-500 dark:text-zinc-400">{item.source}</span>
+                      {item.verified && (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Verified
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-1.5 text-base font-semibold text-slate-900 dark:text-white">
+                      {item.title}
+                    </h3>
+                  </div>
+                  {item.metric && (
+                    <span className="shrink-0 self-start rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+                      {item.metric}
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-sm leading-relaxed text-slate-700 dark:text-zinc-300">{item.bullet}</p>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-2.5 dark:border-zinc-800">
+                  <div className="flex flex-wrap gap-1.5">
+                    {item.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={item.in_resume !== false}
+                      disabled={Boolean(busyRecordId)}
+                      onClick={() => void handleToggleInResume(item)}
+                      className={`inline-flex min-h-10 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                        item.in_resume !== false
+                          ? 'border-brand-200 bg-brand-50 text-brand-900 dark:border-brand-800/70 dark:bg-brand-950/40 dark:text-brand-200'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700'
+                      }`}
+                    >
+                      {item.in_resume !== false && <Check aria-hidden="true" className="h-3.5 w-3.5" />}
+                      Include in resume
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Copy bullet for ${item.title}`}
+                      onClick={() => void handleCopyBullet(item.id, item.bullet)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition-colors"
+                      title="Copy resume bullet"
+                    >
+                      {copiedId === item.id ? (
+                        <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      ) : (
+                        <Copy className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${item.title}`}
+                      disabled={Boolean(busyRecordId)}
+                      onClick={() => { setDeleteError(''); setDeleteTarget(item) }}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
+                      title="Delete record"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {rawSnippets.length > 0 && (
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Highlights detected in your Raw Brag Sheet Notes
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Promote any saved note bullet into a structured Career Vault card.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRawModalOpen(true)}
+                className="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400"
+              >
+                Edit full notes
+              </button>
+            </div>
+            <div className="divide-y divide-slate-100 dark:divide-zinc-800">
+              {rawSnippets.map((snippet) => (
+                <div key={snippet.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                      {snippet.sectionTitle}
+                    </span>
+                    <p className="text-sm text-slate-700 dark:text-zinc-300">{snippet.text}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={submittingRecord}
+                    onClick={() => void handlePromoteSnippet(snippet.text, snippet.sectionTitle, snippet.metrics)}
+                    className="shrink-0 self-start sm:self-center inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+                  >
+                    <Sparkles className="h-3 w-3 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                    <span>Promote to card</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
       {/* Multi-Account Platform Connect Bar + Clean Connected Profile Cards */}
-      <section aria-label="Coding platform sync" className="space-y-4">
+      <section id="coding-profiles" tabIndex={-1} aria-labelledby="coding-profiles-title" className="scroll-mt-20 space-y-4">
         <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Connect coding &amp; GitHub profiles
+              <h2 id="coding-profiles-title" className="text-base font-semibold text-slate-900 dark:text-white">
+                Coding profiles
               </h2>
               <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
                 Select a platform and enter your public handle. You can connect multiple accounts per platform.
@@ -1029,6 +1178,8 @@ export default function CareerVaultPage() {
               const accKey = getAccountKey(account)
               const meta = PLATFORM_UI_META[account.platform] ?? PLATFORM_UI_META.codeforces
               const stats = meta.stats(account)
+              const manual = /manual/i.test(account.status || '')
+              const source = manual ? 'Manually entered' : /sync/i.test(account.status || '') ? 'From public profile' : 'Source unavailable'
               const isBusy = busyAccountId === accKey
 
               return (
@@ -1057,12 +1208,13 @@ export default function CareerVaultPage() {
                           @{account.handle}
                         </p>
                       )}
+                      <p className="mt-1 text-xs text-content-secondary">{source}</p>
+                      <p className="text-xs text-content-secondary">
+                        {manual ? 'Last entered' : 'Last sync'} · {formatSyncTimestamp(account.last_synced_at)}
+                      </p>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
-                      <span className="text-[11px] text-slate-400 dark:text-zinc-500 mr-1">
-                        {formatSyncTimestamp(account.last_synced_at)}
-                      </span>
                       <button
                         type="button"
                         aria-label={`Re-sync ${account.name || meta.name} ${account.handle}`}
@@ -1106,383 +1258,190 @@ export default function CareerVaultPage() {
         )}
       </section>
 
-      {/* Topic Mastery Chart + Unified Career Vault Records */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section
-          aria-labelledby="topic-mastery-heading"
-          className="lg:col-span-4 rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-zinc-900"
-        >
-          <div>
-            <h2 id="topic-mastery-heading" className="text-base font-semibold text-slate-900 dark:text-white">
-              Topic mastery across platforms
-            </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-              Aggregated from synced coding handles and tagged Career Vault records.
-            </p>
-          </div>
+      <section
+        aria-labelledby="topic-mastery-heading"
+        className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-zinc-900"
+      >
+        <div>
+          <h2 id="topic-mastery-heading" className="text-base font-semibold text-slate-900 dark:text-white">
+            Topic mastery across platforms
+          </h2>
+          <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+            Aggregated from synced coding handles and tagged Career Vault records.
+          </p>
+        </div>
 
-          <div className="space-y-3.5" role="list" aria-label="Topic mastery counts">
-            {topicRows.entries.map(({ topic, count }) => {
-              const pct = topicRows.totalCount > 0 ? Math.max(count > 0 ? 6 : 0, Math.round((count / topicRows.maxCount) * 100)) : 0
-              return (
-                <div key={topic} role="listitem" className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-700 dark:text-zinc-300">{topic}</span>
-                    <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{count}</span>
-                  </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
-                    <div
-                      className="h-full rounded-full bg-brand-500 transition-[width] duration-300 ease-out motion-reduce:transition-none"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
+        <div className="space-y-3.5" role="list" aria-label="Topic mastery counts">
+          {topicRows.entries.map(({ topic, count }) => {
+            const pct = topicRows.totalCount > 0 ? Math.max(count > 0 ? 6 : 0, Math.round((count / topicRows.maxCount) * 100)) : 0
+            return (
+              <div key={topic} role="listitem" className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-slate-700 dark:text-zinc-300">{topic}</span>
+                  <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{count}</span>
                 </div>
-              )
-            })}
-          </div>
-
-          {topicRows.totalCount === 0 && (
-            <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/50 dark:text-zinc-400">
-              Sync a coding handle above or tag your Vault records (Graphs, DP, System Design) to visualize topic depth.
-            </p>
-          )}
-        </section>
-
-        <section aria-label="Career Vault records" className="lg:col-span-8 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter records by category">
-              {RECORD_CATEGORIES.map((cat) => {
-                const active = categoryFilter === cat
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setCategoryFilter(cat)}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                      active
-                        ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-zinc-950'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    {cat === 'all' ? 'All records' : cat}
-                  </button>
-                )
-              })}
-            </div>
-
-            <div className="relative sm:w-60">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-              <label htmlFor="vault-record-search" className="sr-only">Filter Career Vault records</label>
-              <input
-                id="vault-record-search"
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter by skill, title, or tag..."
-                className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder:text-zinc-500"
-              />
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-12 text-sm text-slate-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-              <LoaderCircle className="mr-2 h-4 w-4 animate-spin text-brand-600" aria-hidden="true" />
-              Loading your Career Vault...
-            </div>
-          ) : filteredRecords.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
-              <p className="text-sm font-medium text-slate-800 dark:text-zinc-200">
-                {records.length === 0
-                  ? 'No structured Career Vault records yet.'
-                  : 'No Career Vault records match that filter.'}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto">
-                {records.length === 0
-                  ? 'Add a hackathon, system design lab, project, or internship highlight, or sync your coding and GitHub handles above.'
-                  : 'Clear your search query or switch back to All records.'}
-              </p>
-              {records.length === 0 && (
-                <button
-                  type="button"
-                  onClick={() => setAddModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-700 transition-colors"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Add your first record</span>
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {filteredRecords.map((item) => (
-                <article
-                  key={item.id}
-                  className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-zinc-900"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
-                          {item.category}
-                        </span>
-                        <span className="text-xs text-slate-500 dark:text-zinc-400">{item.source}</span>
-                        {item.verified && (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Verified
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-1.5 text-base font-semibold text-slate-900 dark:text-white">
-                        {item.title}
-                      </h3>
-                    </div>
-                    {item.metric && (
-                      <span className="shrink-0 self-start rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
-                        {item.metric}
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="text-sm leading-relaxed text-slate-700 dark:text-zinc-300">{item.bullet}</p>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-2.5 dark:border-zinc-800">
-                    <div className="flex flex-wrap gap-1.5">
-                      {item.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={busyRecordId === item.id}
-                        onClick={() => void handleToggleInResume(item)}
-                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
-                          item.in_resume
-                            ? 'border-brand-200 bg-brand-50 text-brand-900 dark:border-brand-800/70 dark:bg-brand-950/40 dark:text-brand-200'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700'
-                        }`}
-                      >
-                        {item.in_resume ? 'Included in Resume' : 'Insert into Resume'}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Copy bullet for ${item.title}`}
-                        onClick={() => void handleCopyBullet(item.id, item.bullet)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition-colors"
-                        title="Copy resume bullet"
-                      >
-                        {copiedId === item.id ? (
-                          <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                        ) : (
-                          <Copy className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${item.title}`}
-                        disabled={busyRecordId === item.id}
-                        onClick={() => void handleDeleteRecord(item.id)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
-                        title="Delete record"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-
-          {rawSnippets.length > 0 && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Highlights detected in your Raw Brag Sheet Notes
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400">
-                    Promote any saved note bullet into a structured Career Vault card.
-                  </p>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                  <div
+                    className="h-full rounded-full bg-brand-500 transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                    style={{ width: `${pct}%` }}
+                  />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setRawModalOpen(true)}
-                  className="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400"
-                >
-                  Edit full notes
-                </button>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-zinc-800">
-                {rawSnippets.map((snippet) => (
-                  <div key={snippet.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2.5">
-                    <div className="min-w-0">
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
-                        {snippet.sectionTitle}
-                      </span>
-                      <p className="text-sm text-slate-700 dark:text-zinc-300">{snippet.text}</p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={submittingRecord}
-                      onClick={() => void handlePromoteSnippet(snippet.text, snippet.sectionTitle, snippet.metrics)}
-                      className="shrink-0 self-start sm:self-center inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 transition-colors"
-                    >
-                      <Sparkles className="h-3 w-3 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-                      <span>Promote to card</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-      </div>
+            )
+          })}
+        </div>
+
+        {topicRows.totalCount === 0 && (
+          <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/50 dark:text-zinc-400">
+            Sync a coding handle above or tag your Vault records (Graphs, DP, System Design) to visualize topic depth.
+          </p>
+        )}
+      </section>
 
       {/* Add Vault Record Modal */}
       {addModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="add-vault-record-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setAddModalOpen(false)
-          }}
-        >
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex items-center justify-between mb-4">
-              <h2 id="add-vault-record-title" className="text-lg font-semibold text-slate-900 dark:text-white">
-                Add record to Career Vault
-              </h2>
-              <button
-                type="button"
-                aria-label="Close add record modal"
-                onClick={() => setAddModalOpen(false)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+        <VaultDialog titleId="add-vault-record-title" busy={submittingRecord} onClose={() => setAddModalOpen(false)}>
+          <div className="flex items-center justify-between mb-4">
+            <h2 id="add-vault-record-title" className="text-lg font-semibold text-slate-900 dark:text-white">
+              Add an achievement
+            </h2>
+            <button
+              type="button"
+              aria-label="Close add achievement" disabled={submittingRecord}
+              onClick={() => setAddModalOpen(false)}
+              className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <form onSubmit={handleCreateRecord} className="space-y-4">
+            <div>
+              <label htmlFor="new-vault-cat" className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                Category
+              </label>
+              <select
+                id="new-vault-cat"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value as VaultRecordCategory)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
               >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
+                <option value="DSA & Coding">DSA &amp; Coding</option>
+                <option value="Hackathons">Hackathons</option>
+                <option value="System Design">System Design</option>
+                <option value="Projects">Projects</option>
+                <option value="Experience">Experience</option>
+                <option value="General">General</option>
+              </select>
             </div>
 
-            <form onSubmit={handleCreateRecord} className="space-y-4">
-              <div>
-                <label htmlFor="new-vault-cat" className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Category
-                </label>
-                <select
-                  id="new-vault-cat"
-                  value={newCategory}
-                  onChange={(e) => setNewCategory(e.target.value as VaultRecordCategory)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
-                >
-                  <option value="DSA & Coding">DSA &amp; Coding</option>
-                  <option value="Hackathons">Hackathons</option>
-                  <option value="System Design">System Design</option>
-                  <option value="Projects">Projects</option>
-                  <option value="Experience">Experience</option>
-                  <option value="General">General</option>
-                </select>
-              </div>
+            <div>
+              <label htmlFor="new-vault-title" className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                Title
+              </label>
+              <input
+                id="new-vault-title" data-initial-focus
+                required
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="e.g. Smart India Hackathon, Distributed Rate Limiter"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
+              />
+            </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="new-vault-title" className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Title
+                <label htmlFor="new-vault-source" className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Source
                 </label>
                 <input
-                  id="new-vault-title"
+                  id="new-vault-source"
                   required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Smart India Hackathon, Distributed Rate Limiter"
+                  value={newSource}
+                  onChange={(e) => setNewSource(e.target.value)}
+                  placeholder="e.g. Hackathon / GitHub / Internship"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
                 />
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="new-vault-source" className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                    Source
-                  </label>
-                  <input
-                    id="new-vault-source"
-                    required
-                    value={newSource}
-                    onChange={(e) => setNewSource(e.target.value)}
-                    placeholder="e.g. Hackathon / GitHub / Internship"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="new-vault-metric" className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                    Key metric
-                  </label>
-                  <input
-                    id="new-vault-metric"
-                    value={newMetric}
-                    onChange={(e) => setNewMetric(e.target.value)}
-                    placeholder="e.g. Top 5 / 240 teams, -38% p95"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
-                  />
-                </div>
-              </div>
-
               <div>
-                <label htmlFor="new-vault-bullet" className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Resume-ready bullet
-                </label>
-                <textarea
-                  id="new-vault-bullet"
-                  rows={3}
-                  required
-                  value={newBullet}
-                  onChange={(e) => setNewBullet(e.target.value)}
-                  placeholder="Accomplished [X] as measured by [Y], by building [Z]..."
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="new-vault-tags" className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Tags (comma-separated)
+                <label htmlFor="new-vault-metric" className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Key metric
                 </label>
                 <input
-                  id="new-vault-tags"
-                  value={newTags}
-                  onChange={(e) => setNewTags(e.target.value)}
-                  placeholder="FastAPI, Graphs, PostgreSQL, Redis"
+                  id="new-vault-metric"
+                  value={newMetric}
+                  onChange={(e) => setNewMetric(e.target.value)}
+                  placeholder="e.g. Top 5 / 240 teams, -38% p95"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
                 />
               </div>
+            </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setAddModalOpen(false)}
-                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingRecord}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50 transition-colors"
-                >
-                  {submittingRecord && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  <span>Save to Career Vault</span>
-                </button>
-              </div>
-            </form>
+            <div>
+              <label htmlFor="new-vault-bullet" className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                Resume-ready bullet
+              </label>
+              <textarea
+                id="new-vault-bullet"
+                rows={3}
+                required
+                value={newBullet}
+                onChange={(e) => setNewBullet(e.target.value)}
+                placeholder="Accomplished [X] as measured by [Y], by building [Z]..."
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="new-vault-tags" className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                Tags (comma-separated)
+              </label>
+              <input
+                id="new-vault-tags"
+                value={newTags}
+                onChange={(e) => setNewTags(e.target.value)}
+                placeholder="FastAPI, Graphs, PostgreSQL, Redis"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
+              />
+            </div>
+
+            {createError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{createError}</p>}
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={submittingRecord}
+                onClick={() => setAddModalOpen(false)}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submittingRecord}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50 transition-colors"
+              >
+                {submittingRecord && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                <span>Save to Career Vault</span>
+              </button>
+            </div>
+          </form>
+        </VaultDialog>
+      )}
+
+      {deleteTarget && (
+        <VaultDialog titleId="delete-vault-title" busy={busyRecordId === deleteTarget.id} onClose={() => setDeleteTarget(null)}>
+          <h2 id="delete-vault-title" className="break-words text-lg font-semibold text-content-primary">Delete “{deleteTarget.title}”?</h2>
+          <p className="mt-2 text-sm text-content-secondary">This removes the saved achievement from your Career Vault.</p>
+          {deleteError && <p role="alert" className="mt-2 text-sm text-rose-700 dark:text-rose-300">{deleteError}</p>}
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <button type="button" data-initial-focus disabled={busyRecordId === deleteTarget.id}
+              onClick={() => setDeleteTarget(null)} className="journey-btn-secondary">Cancel</button>
+            <button type="button" disabled={busyRecordId === deleteTarget.id} onClick={() => void handleDeleteRecord()}
+              className="min-h-11 rounded-lg bg-rose-700 px-3 text-sm font-semibold text-white disabled:opacity-50 dark:bg-rose-800">
+              {busyRecordId === deleteTarget.id ? 'Deleting…' : 'Delete achievement'}
+            </button>
           </div>
-        </div>
+        </VaultDialog>
       )}
 
       {rawModalOpen && (
@@ -1512,5 +1471,33 @@ export default function CareerVaultPage() {
         </div>
       )}
     </div>
+  )
+}
+
+function VaultDialog({ titleId, busy, onClose, children }: {
+  titleId: string
+  busy: boolean
+  onClose: () => void
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return
+    const trigger = document.activeElement
+    if (typeof dialog.showModal === 'function') dialog.showModal()
+    else dialog.setAttribute('open', '')
+    dialog.querySelector<HTMLElement>('[data-initial-focus]')?.focus()
+    return () => {
+      dialog.close?.()
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
+    }
+  }, [])
+  return (
+    <dialog ref={ref} aria-labelledby={titleId}
+      onCancel={event => { event.preventDefault(); if (!busy) onClose() }}
+      className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-border-theme bg-white p-6 text-content-primary shadow-xl backdrop:bg-slate-950/50 dark:bg-zinc-900">
+      {children}
+    </dialog>
   )
 }

@@ -182,7 +182,7 @@ def build_career_vault_response(vault: CareerVault | None) -> CareerVaultRespons
     )
 
 
-def compose_vault_context(vault: CareerVault | None) -> str:
+def compose_vault_context(vault: CareerVault | None, *, resume_selected_only: bool = False) -> str:
     """Combine Markdown vault notes with structured Career Vault records for AI prompts."""
     if vault is None:
         return ""
@@ -192,6 +192,8 @@ def compose_vault_context(vault: CareerVault | None) -> str:
     raw_lower = raw.lower()
     for item in raw_records:
         if not isinstance(item, dict):
+            continue
+        if resume_selected_only and item.get("in_resume") is False:
             continue
         bullet = str(item.get("bullet") or "").strip()
         if not bullet or bullet.lower() in raw_lower:
@@ -203,7 +205,7 @@ def compose_vault_context(vault: CareerVault | None) -> str:
         extra_lines.append(f"• {title} ({meta}):\n  - {bullet}")
     if not extra_lines:
         return raw
-    structured_block = "## Verified Career Vault Records\n" + "\n".join(extra_lines)
+    structured_block = "## Career Vault Records\n" + "\n".join(extra_lines)
     return f"{raw}\n\n{structured_block}".strip() if raw else structured_block
 
 
@@ -964,9 +966,9 @@ async def run_vault_generate_resume(
     content = (vault_text or "").strip()
     if not content:
         vault = get_user_vault(db, user_id)
-        content = compose_vault_context(vault)
+        content = compose_vault_context(vault, resume_selected_only=True)
     if not content:
-        raise ValueError("Your Career Vault is empty. Please add your career notes and accomplishments first.")
+        raise ValueError("Add career notes or select an achievement in your Career Vault first.")
 
     injection_flags = scan_for_injection(content)
     if injection_flags:

@@ -133,8 +133,18 @@ def test_vault_record_crud_and_context_composition(client, session_factory):
     with session_factory() as db:
         vault = get_user_vault(db, user_id)
         composed = compose_vault_context(vault)
+        assert created["bullet"] not in compose_vault_context(vault, resume_selected_only=True)
         assert "Smart India Hackathon - Fraud Graph" in composed
         assert "Graph BFS and FastAPI" in composed
+
+    # The builder must honor the selection even when invoked directly.
+    generate = client.post(
+        "/api/vault/generate-resume",
+        headers=_csrf_headers(csrf_token),
+        json={"target_role": "Platform Engineer", "job_description": "Build reliable services with Python."},
+    )
+    assert generate.status_code == 400
+    assert "select an achievement" in generate.json()["detail"]
 
     # Verify Topic Mastery updated from Graph tag
     get_resp = client.get("/api/vault")
