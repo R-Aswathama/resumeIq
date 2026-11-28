@@ -589,7 +589,7 @@ export default function ResumeEditorPage({ guestSession }: {
   useEffect(() => {
     if (editor?.status !== 'source_required' || !user || standalone || guestMode) return
     let active = true
-    getManualResumes()
+    getManualResumes(undefined, user)
       .then((data) => {
         if (!active) return
         setSavedResumes(data)

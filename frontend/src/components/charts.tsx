@@ -1,7 +1,4 @@
 import {
-  Cell,
-  Pie,
-  PieChart,
   PolarAngleAxis,
   PolarGrid,
   PolarRadiusAxis,
@@ -9,7 +6,7 @@ import {
   RadarChart,
   ResponsiveContainer,
 } from 'recharts'
-import type { AnalysisResult, RequirementEvidence, RoadmapItem } from '../types'
+import type { AnalysisResult, RoadmapItem } from '../types'
 
 function rounded(value: number): number {
   return Math.round(Math.max(0, Math.min(100, value)))
@@ -36,58 +33,6 @@ export function ScoreRadar({ result }: { result: AnalysisResult }) {
             <Radar dataKey="value" stroke="#007ba7" fill="#007ba7" fillOpacity={0.35} />
           </RadarChart>
         </ResponsiveContainer>
-      </div>
-    </div>
-  )
-}
-
-export function RequirementCoverage({ requirements }: { requirements: RequirementEvidence[] }) {
-  const total = requirements.length
-  if (!total) return null
-  const supported = requirements.filter((item) => item.match_status === 'potential_support').length
-  const unclear = requirements.filter((item) => item.match_status === 'needs_clarification').length
-  const notFound = requirements.filter((item) => item.match_status === 'not_found').length
-  const data = [
-    { name: 'Possible support', value: supported, color: '#007ba7' },
-    { name: 'Needs clarification', value: unclear, color: '#b45309' },
-    { name: 'No evidence found', value: notFound, color: '#64748b' },
-  ]
-  return (
-    <div className="w-full" role="img" aria-label={`Possible resume support for ${supported} of ${total} reviewed requirements. Needs clarification (${unclear}). No evidence found (${notFound}).`}>
-      <div aria-hidden="true">
-        <div className="relative h-48 w-full">
-          <ResponsiveContainer>
-            <PieChart>
-              <Pie
-                data={data}
-                dataKey="value"
-                innerRadius="64%"
-                outerRadius="86%"
-                startAngle={90}
-                endAngle={-270}
-                paddingAngle={2}
-                stroke="none"
-              >
-                {data.map((d) => (
-                  <Cell key={d.name} fill={d.color} />
-                ))}
-              </Pie>
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-3xl font-bold text-slate-900 dark:text-white">
-              {supported}/{total}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">with possible support</span>
-          </div>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-          {data.map((item) => (
-            <span key={item.name} className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: item.color }} /> {item.name} {item.value}
-            </span>
-          ))}
-        </div>
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -39,8 +39,9 @@ afterEach(() => {
 })
 
 describe('Public anchor navigation', () => {
-  it('returns to a builder section when the same hash link is chosen again', () => {
+  it('returns to a builder section when the same hash link is chosen again', async () => {
     render(<MemoryRouter initialEntries={['/resume-builder']}><App /></MemoryRouter>)
+    await screen.findByRole('link', { name: 'Need a cover letter?' })
     expect(scrollIntoView).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('link', { name: 'Need a cover letter?' }))
     expect(scrollIntoView).toHaveBeenCalledTimes(1)
@@ -49,10 +50,10 @@ describe('Public anchor navigation', () => {
     expect(scrollIntoView).toHaveBeenLastCalledWith({ behavior: 'smooth', block: 'start' })
   })
 
-  it('honors reduced motion when opening a linked section', () => {
+  it('honors reduced motion when opening a linked section', async () => {
     reducedMotion = true
     render(<MemoryRouter initialEntries={['/resume-builder#cover-letter']}><App /></MemoryRouter>)
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' }))
   })
 })
 
@@ -72,14 +73,14 @@ describe('Signed-in workspace', () => {
 
     expect(await screen.findByRole('link', { name: /Engineering draft.*Open draft/ })).toHaveAttribute('href', '/resume/draft-1')
     expect(router.state.location.pathname).toBe('/dashboard')
-    expect(reports.mock.calls).toEqual([[4]])
-    expect(drafts.mock.calls).toEqual([[4]])
+    expect(reports.mock.calls).toEqual([[4, auth.user]])
+    expect(drafts.mock.calls).toEqual([[4, auth.user]])
     expect(vault).not.toHaveBeenCalled()
     expect(detail).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('link', { name: 'Browse all saved work' }))
     await screen.findByRole('textbox', { name: /Search resumes/ })
-    expect(reports).toHaveBeenLastCalledWith(undefined)
-    expect(drafts).toHaveBeenLastCalledWith(undefined)
+    expect(reports).toHaveBeenLastCalledWith(undefined, auth.user)
+    expect(drafts).toHaveBeenLastCalledWith(undefined, auth.user)
   })
 
   it('restores workspace filters with browser history and reuses the loaded list', async () => {

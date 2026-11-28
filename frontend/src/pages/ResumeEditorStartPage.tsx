@@ -234,7 +234,7 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
     setDataLoading(true)
     setLoadErrors({ reports: '', resumes: '' })
     const limit = recentOnly ? RECENT_LIMIT : undefined
-    Promise.allSettled([getOwnedReports(limit), canCreate ? getManualResumes(limit) : Promise.resolve([])])
+    Promise.allSettled([getOwnedReports(limit, user), canCreate ? getManualResumes(limit, user) : Promise.resolve([])])
       .then(([reportResult, resumeResult]) => {
         if (!active) return
         if (reportResult.status === 'fulfilled') setReports(reportResult.value)
@@ -581,7 +581,7 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
       if (created.resume_id) {
         await renameManualResume(created.resume_id, copyName)
       }
-      const updatedList = await getManualResumes()
+      const updatedList = await getManualResumes(undefined, user)
       setResumes(updatedList)
       if (created.resume_id) setSelectedKey(`resume:${created.resume_id}`)
       showToast(`Duplicated as "${copyName}"`)

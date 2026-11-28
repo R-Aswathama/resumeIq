@@ -41,7 +41,7 @@ export default function ReportsPage() {
     let active = true
     setReportsLoading(true)
     setError(null)
-    getOwnedReports()
+    getOwnedReports(undefined, user)
       .then((data) => { if (active) setReports(data) })
       .catch((err: Error) => { if (active) setError(err.message || 'Could not load your reports.') })
       .finally(() => { if (active) setReportsLoading(false) })

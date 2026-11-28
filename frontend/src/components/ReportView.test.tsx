@@ -1368,7 +1368,11 @@ describe('ReportView shared candidate showcase', () => {
     render(<MemoryRouter><ReportView report={{ ...report, result: {
       ...report.result, strengths: ['Python', 'Python', 'Leadership', 'Leadership'], missing_skills: [], requirement_evidence: mapping,
     } }} /></MemoryRouter>)
-    expect(screen.getByRole('img', { name: 'Possible resume support for 1 of 3 reviewed requirements. Needs clarification (1). No evidence found (1).' })).toBeVisible()
+    expect(screen.getByText('3 job requirements reviewed')).toBeVisible()
+    const counts = within(screen.getByLabelText('Resume evidence by requirement status'))
+    for (const label of ['Possible support', 'Needs clarification', 'No evidence found']) {
+      expect(counts.getByText(label).nextElementSibling).toHaveTextContent(/^1$/)
+    }
     expect(screen.getByText(/Only part of the source material was reviewed/)).toBeVisible()
   })
 

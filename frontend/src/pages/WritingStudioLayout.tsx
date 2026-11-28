@@ -30,7 +30,7 @@ export default function WritingStudioLayout() {
     let active = true
     setLoading(true)
     setError(null)
-    getManualResumes().then(items => {
+    getManualResumes(undefined, user).then(items => {
       if (active) setResumes(items)
     }).catch(() => {
       if (active) setError('Could not load your saved resumes.')

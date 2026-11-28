@@ -26,7 +26,6 @@ import { clearFlow, startFlow } from '../api/tracing'
 import { useWritingStudio } from './WritingStudioLayout'
 import WritingSourcePicker from '../components/WritingSourcePicker'
 import { ManualCopy, useStudioClipboard } from '../components/StudioClipboard'
-import { coverLetterDocxBlob } from '../components/ResumeEditor/coverLetterDocx'
 
 export default function CoverLetterPage() {
   const { user, loading: authLoading, signIn } = useAuth()
@@ -88,6 +87,7 @@ export default function CoverLetterPage() {
 
   async function handleDownloadDocx() {
     if (!generatedLetter) return
+    const { coverLetterDocxBlob } = await import('../components/ResumeEditor/coverLetterDocx')
     const blob = await coverLetterDocxBlob(generatedLetter.body)
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')

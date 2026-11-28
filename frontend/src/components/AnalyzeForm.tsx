@@ -95,7 +95,7 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
     if (resumeMode !== 'saved' || drafts || !savedAvailable) return
     let active = true
     setDraftsError('')
-    getManualResumes().then(list => {
+    getManualResumes(undefined, user).then(list => {
       if (active) setDrafts(list)
     }).catch(() => {
       if (active) setDraftsError('Could not load your saved resumes.')

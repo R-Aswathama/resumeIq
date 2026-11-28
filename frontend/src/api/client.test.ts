@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import axios, { AxiosHeaders } from 'axios'
-import { analyze, api, generateResumeFromVault, parseJobUrl } from './client'
+import { analyze, api, generateResumeFromVault, getManualResumes, getOwnedReports, parseJobUrl } from './client'
 
 describe('parseJobUrl', () => {
   it('posts to /jobs/parse-url and returns parsed job details', async () => {
@@ -248,5 +248,48 @@ describe('analyze', () => {
     await expect(analyze({ resumeId: 'draft-1', jdText: 'A role' })).rejects.toThrow(/Too many requests.*Try again after/)
     const form = post.mock.lastCall?.[1] as FormData
     expect(Object.fromEntries(form)).toEqual({ resume_id: 'draft-1', jd_text: 'A role' })
+  })
+})
+
+describe('workspace summary requests', () => {
+  const owner = { id: 'owner', email: null, display_name: null }
+
+  it('shares pending reads by session, resource and limit, then releases them', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: [] })
+    try {
+      const recent = getOwnedReports(4, owner)
+      expect(getOwnedReports(4, owner)).toBe(recent)
+      await Promise.all([
+        recent, getOwnedReports(undefined, owner), getManualResumes(4, owner),
+        getOwnedReports(4, { ...owner }), getOwnedReports(4, { ...owner, id: 'other' }),
+      ])
+      expect(get).toHaveBeenCalledTimes(5)
+      get.mockRejectedValueOnce(new Error('Offline'))
+      await expect(getOwnedReports(4, owner)).rejects.toThrow()
+      await expect(getOwnedReports(4, owner)).resolves.toEqual([])
+      expect(get).toHaveBeenCalledTimes(7)
+    } finally {
+      get.mockRestore()
+    }
+  })
+
+  it('starts a fresh read after a write while an earlier read is still pending', async () => {
+    let finish!: (value: { data: unknown[] }) => void
+    const get = vi.spyOn(api, 'get')
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      .mockResolvedValue({ data: [{ id: 'new' }] })
+    try {
+      const earlier = getManualResumes(undefined, owner)
+      await api.post('/resumes', {}, { adapter: async config => ({
+        data: {}, status: 201, statusText: 'Created', headers: {}, config,
+      }) })
+      const later = getManualResumes(undefined, owner)
+      expect(later).not.toBe(earlier)
+      finish({ data: [] })
+      await expect(earlier).resolves.toEqual([])
+      await expect(later).resolves.toEqual([{ id: 'new' }])
+    } finally {
+      get.mockRestore()
+    }
   })
 })

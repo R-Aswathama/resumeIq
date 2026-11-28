@@ -315,14 +315,41 @@ export async function submitSuggestionFeedback(
   }
 }
 
-export async function getOwnedReports(limit?: number): Promise<ReportSummary[]> {
-  try {
-    const { data } = await api.get<ReportSummary[]>('/reports', { params: { limit } })
-    return data
-  } catch (err) {
-    throw buildApiError(err, 'Could not load your reports.')
+// Share only overlapping reads from the same AuthProvider user object.
+// A fresh login (even to the same account) gets a separate request scope.
+function summaryReader<T>(path: string, errorMessage: string) {
+  let pending = new WeakMap<AuthenticatedUser, Map<number | undefined, Promise<T[]>>>()
+
+  async function fetchList(limit?: number): Promise<T[]> {
+    try {
+      const { data } = await api.get<T[]>(path, { params: { limit } })
+      return data
+    } catch (err) {
+      throw buildApiError(err, errorMessage)
+    }
+  }
+
+  api.interceptors.response.use(response => {
+    // A read started before a successful write may describe the old list.
+    if (response.config.method && !['get', 'head', 'options'].includes(response.config.method)) {
+      pending = new WeakMap()
+    }
+    return response
+  })
+
+  return (limit?: number, owner?: AuthenticatedUser | null): Promise<T[]> => {
+    if (!owner) return fetchList(limit)
+    const requests = pending.get(owner) ?? new Map<number | undefined, Promise<T[]>>()
+    const existing = requests.get(limit)
+    if (existing) return existing
+    pending.set(owner, requests)
+    const request = fetchList(limit).finally(() => requests.delete(limit))
+    requests.set(limit, request)
+    return request
   }
 }
+
+export const getOwnedReports = summaryReader<ReportSummary>('/reports', 'Could not load your reports.')
 
 export async function claimTransientReport(report: AnalysisResponse): Promise<AnalysisResponse> {
   try {
@@ -387,14 +414,7 @@ export async function getResumeDocument(reportId: string): Promise<ResumeEditorD
   }
 }
 
-export async function getManualResumes(limit?: number): Promise<ManualResumeSummary[]> {
-  try {
-    const { data } = await api.get<ManualResumeSummary[]>('/resumes', { params: { limit } })
-    return data
-  } catch (err) {
-    throw buildApiError(err, 'Could not load your resumes.')
-  }
-}
+export const getManualResumes = summaryReader<ManualResumeSummary>('/resumes', 'Could not load your resumes.')
 
 export async function renameManualResume(resumeId: string, displayName: string): Promise<Pick<ManualResumeSummary, 'id' | 'display_name' | 'updated_at'>> {
   try {

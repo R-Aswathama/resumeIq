@@ -10,13 +10,13 @@ import Footer from './components/Footer'
 import FeedbackWidget from './components/FeedbackWidget'
 import PageMetadata from './components/PageMetadata'
 import HomePage from './pages/HomePage'
-import AnalyzePage from './pages/AnalyzePage'
-import ResumeBuilderPage from './pages/ResumeBuilderPage'
-import LoginPage from './pages/LoginPage'
-import AccountPage from './pages/AccountPage'
 import ErrorBoundary from './components/ErrorBoundary'
 import NotFoundPage from './pages/NotFoundPage'
 
+const AnalyzePage = lazy(() => import('./pages/AnalyzePage'))
+const ResumeBuilderPage = lazy(() => import('./pages/ResumeBuilderPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const AccountPage = lazy(() => import('./pages/AccountPage'))
 const ReportPage = lazy(() => import('./pages/ReportPage'))
 const ResumeEditorStartPage = lazy(() => import('./pages/ResumeEditorStartPage'))
 const ResumeEditorNewPage = lazy(() => import('./pages/ResumeEditorNewPage'))
@@ -28,6 +28,20 @@ const WritingStudioLayout = lazy(() => import('./pages/WritingStudioLayout'))
 const CoverLetterPage = lazy(() => import('./pages/CoverLetterPage'))
 const OutreachPage = lazy(() => import('./pages/OutreachPage'))
 const CareerVaultPage = lazy(() => import('./pages/CareerVaultPage'))
+
+function ScrollToSection() {
+  const location = useLocation()
+  useEffect(() => {
+    if (!location.hash) return
+    const id = decodeURIComponent(location.hash.slice(1))
+    const frame = window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [location.hash, location.pathname, location.key])
+  return null
+}
 
 function AppLayout() {
   const { user, loading } = useAuth()
@@ -47,16 +61,6 @@ function AppLayout() {
   const isResumeEditorPage = isReportResumeEditorPage || isStandaloneResumeEditorPage || isGuestResumeEditorPage
   const isFocusedUtilityPage = ['/login', '/review', '/reports', '/account'].includes(location.pathname)
     || location.pathname.startsWith('/resume-editor')
-
-  useEffect(() => {
-    if (!location.hash) return
-    const id = decodeURIComponent(location.hash.slice(1))
-    const frame = window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      block: 'start',
-    }))
-    return () => window.cancelAnimationFrame(frame)
-  }, [location.hash, location.pathname, location.key])
 
   const isDashboardPage = location.pathname === '/dashboard' || location.pathname === '/resume-editor' || location.pathname === '/reports'
   const feedbackInHelp = isDashboardPage || isResumeEditorPage || location.pathname === '/resume-editor/new'
@@ -82,11 +86,12 @@ function AppLayout() {
           guestEditor={isGuestResumeEditorPage} signedIn={Boolean(user)} workspace={isDashboardPage}>
           <Suspense
             fallback={
-              <div className="grid place-items-center py-24">
+              <div role="status" aria-label="Loading page" className="grid place-items-center py-24">
                 <div className="h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-brand-500" />
               </div>
             }
           >
+            <ScrollToSection />
             <Routes>
               <Route
                 path="/"

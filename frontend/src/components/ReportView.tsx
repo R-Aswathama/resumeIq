@@ -10,7 +10,7 @@ import type { AnalysisResponse, AnalysisResult, ApplicationReadinessStatus, Bull
 import { applyAdditionToResume, applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
 import { applyVaultAdditionToResume } from './ResumeEditor/vaultUpgradeApply'
 import { Pill, ScoreRing, Section, scoreTone } from './ui'
-import { RequirementCoverage } from './charts'
+import RequirementCoverage from './RequirementCoverage'
 import OwnerReportChanges from './OwnerReportChanges'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
 import AtsScoreGuide from './AtsScoreGuide'
@@ -1338,7 +1338,7 @@ export default function ReportView({
 
             <div className="grid gap-6">
               {hasCoverage && (
-                <Section title="Requirement coverage" subtitle="Possible resume support for the extracted job requirements">
+                <Section title="Requirement coverage" subtitle={`${requirements.length} job ${requirements.length === 1 ? 'requirement' : 'requirements'} reviewed`}>
                   <RequirementCoverage requirements={requirements} />
                   {(mapping?.resume_truncated || mapping?.job_description_truncated || mapping?.requirements_truncated) && (
                     <p className="journey-copy mt-2">Only part of the source material was reviewed. These counts cover that portion.</p>
