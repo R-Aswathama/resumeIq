@@ -66,13 +66,6 @@ vi.mock('../api/client', () => ({
   getSharedReport: (token: string) => mockGetSharedReport(token),
 }))
 
-vi.mock('../components/charts', () => ({
-  CompanyRadar: () => <div>Company radar</div>,
-  MatchClimb: () => <div>Match climb</div>,
-  ScoreRadar: () => <div>Score radar</div>,
-  SkillsCoverage: () => <div>Skills coverage</div>,
-}))
-
 describe('SharedReportPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import ResumeToolkit from '../components/ResumeToolkit'
 import {
   CoverLetterFeature,
@@ -29,7 +30,7 @@ export default function ResumeBuilderPage() {
             Review the extracted details and any suggestions before using them.
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Link to="/#analyze" className="journey-btn-secondary">Check against a job</Link>
+            <Link to={ANALYZE_PATH} className="journey-btn-secondary">Check against a job</Link>
             <ResumeImportLink />
           </div>
         </div>

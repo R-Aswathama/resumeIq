@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
+import { ANALYZE_PATH } from './routes'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/AuthContext'
 import { ThemeProvider } from './theme/ThemeContext'
@@ -29,6 +30,9 @@ const CareerVaultPage = lazy(() => import('./pages/CareerVaultPage'))
 function AppLayout() {
   const { user } = useAuth()
   const location = useLocation()
+  const documentKey = JSON.stringify([user?.id, location.pathname])
+  const studioParams = new URLSearchParams(location.search)
+  const studioKey = JSON.stringify([user?.id, studioParams.get('reportId'), studioParams.get('resumeId')])
   const isReportPage = useMatch('/report/:id') !== null
   const shareMatch = useMatch('/share/:token')
   const showcaseMatch = useMatch('/showcase/:token')
@@ -56,7 +60,7 @@ function AppLayout() {
     isReportPage ||
     isSharedReportPage ||
     location.pathname === '/vault' ||
-    location.pathname === '/analyze' ||
+    location.pathname === ANALYZE_PATH ||
     location.pathname === '/review' ||
     location.pathname === '/' ||
     location.pathname === '/outreach' ||
@@ -76,10 +80,15 @@ function AppLayout() {
             }
           >
             <Routes>
-              <Route path="/" element={<HomePage />} />
+              <Route
+                path="/"
+                element={location.hash === '#analyze'
+                  ? <Navigate replace to={{ pathname: ANALYZE_PATH, search: location.search }} state={location.state} />
+                  : <HomePage />}
+              />
               <Route path="/dashboard" element={<ResumeEditorStartPage />} />
               <Route path="/vault" element={<CareerVaultPage />} />
-              <Route path="/analyze" element={<AnalyzePage />} />
+              <Route path={ANALYZE_PATH} element={<AnalyzePage key={user?.id} />} />
               <Route path="/resume-builder" element={<ResumeBuilderPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/reports" element={<Navigate to="/dashboard?view=reports" replace />} />
@@ -87,14 +96,14 @@ function AppLayout() {
               <Route path="/settings" element={<AccountPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/review" element={<TransientReviewPage />} />
-              <Route path="/report/:id" element={<ReportPage />} />
+              <Route path="/report/:id" element={<ReportPage key={documentKey} />} />
               <Route path="/resume-editor" element={<ResumeEditorStartPage />} />
               <Route path="/resume-editor/new" element={<ResumeEditorNewPage />} />
               <Route path="/resume-editor/guest" element={<ResumeEditorPage />} />
-              <Route path="/report/:id/resume" element={<ResumeEditorPage />} />
-              <Route path="/resume/:id" element={<ResumeEditorPage />} />
-              <Route path="/cover-letter" element={<CoverLetterPage />} />
-              <Route path="/outreach" element={<OutreachPage />} />
+              <Route path="/report/:id/resume" element={<ResumeEditorPage key={documentKey} />} />
+              <Route path="/resume/:id" element={<ResumeEditorPage key={documentKey} />} />
+              <Route path="/cover-letter" element={<CoverLetterPage key={studioKey} />} />
+              <Route path="/outreach" element={<OutreachPage key={studioKey} />} />
               <Route path="/showcase/:token" element={<SharedReportPage />} />
               <Route path="/share/:token" element={<SharedReportPage />} />
               <Route path="*" element={<NotFoundPage />} />

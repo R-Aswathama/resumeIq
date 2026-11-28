@@ -9,7 +9,7 @@ import {
   RadarChart,
   ResponsiveContainer,
 } from 'recharts'
-import type { AnalysisResult, RoadmapItem } from '../types'
+import type { AnalysisResult, RequirementEvidence, RoadmapItem } from '../types'
 
 function rounded(value: number): number {
   return Math.round(Math.max(0, Math.min(100, value)))
@@ -41,22 +41,19 @@ export function ScoreRadar({ result }: { result: AnalysisResult }) {
   )
 }
 
-/** Donut of matched vs missing skills with a big count in the middle. */
-export function SkillsCoverage({ matched, missing }: { matched: number; missing: number }) {
-  const total = matched + missing
-  if (total === 0) {
-    return (
-      <div className="grid h-56 place-items-center text-sm text-slate-500">
-        No skills detected in the job description.
-      </div>
-    )
-  }
+export function RequirementCoverage({ requirements }: { requirements: RequirementEvidence[] }) {
+  const total = requirements.length
+  if (!total) return null
+  const supported = requirements.filter((item) => item.match_status === 'potential_support').length
+  const unclear = requirements.filter((item) => item.match_status === 'needs_clarification').length
+  const notFound = requirements.filter((item) => item.match_status === 'not_found').length
   const data = [
-    { name: 'Matched', value: matched, color: '#007ba7' },
-    { name: 'Missing', value: missing, color: '#e11d48' },
+    { name: 'Possible support', value: supported, color: '#007ba7' },
+    { name: 'Needs clarification', value: unclear, color: '#b45309' },
+    { name: 'No evidence found', value: notFound, color: '#64748b' },
   ]
   return (
-    <div className="w-full" role="img" aria-label={`Skills coverage: ${matched} matched and ${missing} missing out of ${total} identified skills.`}>
+    <div className="w-full" role="img" aria-label={`Possible resume support for ${supported} of ${total} reviewed requirements. Needs clarification (${unclear}). No evidence found (${notFound}).`}>
       <div aria-hidden="true">
         <div className="relative h-48 w-full">
           <ResponsiveContainer>
@@ -79,18 +76,17 @@ export function SkillsCoverage({ matched, missing }: { matched: number; missing:
           </ResponsiveContainer>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
             <span className="text-3xl font-bold text-slate-900 dark:text-white">
-              {matched}/{total}
+              {supported}/{total}
             </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">skills matched</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">with possible support</span>
           </div>
         </div>
-        <div className="mt-2 flex items-center justify-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ background: '#007ba7' }} /> Matched {matched}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ background: '#e11d48' }} /> Missing {missing}
-          </span>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+          {data.map((item) => (
+            <span key={item.name} className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full" style={{ background: item.color }} /> {item.name} {item.value}
+            </span>
+          ))}
         </div>
       </div>
     </div>

@@ -43,7 +43,7 @@ describe.each(['grid', 'path'] as const)('Existing tool availability (%s layout)
     renderToolkit()
     expect(screen.getByRole('region', { name: 'Your resume toolkit' })).toHaveAttribute('id', 'resume-toolkit')
     const actions = [
-      ['Job-fit analysis', 'Analyze a resume', '/#analyze'],
+      ['Job-fit analysis', 'Analyze a resume', '/analyze'],
       ['Guided resume builder', 'Start building', '/resume-editor/guest'],
       ['Tailor to a job', 'Tailor a resume', '/login?next=%2Fresume-editor'],
       ['Review my resume', 'Review a resume', '/login?next=%2Fresume-editor'],
@@ -95,7 +95,7 @@ describe.each(['grid', 'path'] as const)('Existing tool availability (%s layout)
     }
     renderToolkit()
     expect(screen.getAllByRole('article')).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Analyze a resume' })).toHaveAttribute('href', '/#analyze')
+    expect(screen.getByRole('link', { name: 'Analyze a resume' })).toHaveAttribute('href', '/analyze')
   })
 
   it('explains sign-in unavailability but keeps guest building and checking usable', () => {

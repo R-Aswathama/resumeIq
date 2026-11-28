@@ -77,7 +77,7 @@ describe('TransientReviewPage', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: 'Review unavailable' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Start a new analysis' })).toHaveAttribute('href', '/#analyze')
+    expect(screen.getByRole('link', { name: 'Start a new analysis' })).toHaveAttribute('href', '/analyze')
   })
 
   it('shows sign-in prompt in the banner when signed out', () => {
@@ -90,6 +90,6 @@ describe('TransientReviewPage', () => {
     authMock.user = { id: 'user-1', email: 'user@example.com' }
     renderPage({ report })
     expect(screen.queryByRole('button', { name: /Sign in, then run a private analysis/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Run a private analysis to save and track your reports.' })).toHaveAttribute('href', '/#analyze')
+    expect(screen.getByRole('link', { name: 'Run a private analysis to save and track your reports.' })).toHaveAttribute('href', '/analyze')
   })
 })

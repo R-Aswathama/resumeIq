@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import { getCareerVault } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import BrandLogo from './BrandLogo'
@@ -70,7 +71,7 @@ export default function Nav() {
     || location.pathname === '/reports'
     || /^\/report\/[^/]+\/resume$/.test(location.pathname)
   const vaultActive = location.pathname === '/vault'
-  const analyzeActive = location.pathname === '/analyze'
+  const analyzeActive = location.pathname === ANALYZE_PATH
     || (location.pathname.startsWith('/report/') && !/^\/report\/[^/]+\/resume$/.test(location.pathname))
   const accountActive = location.pathname === '/account' || location.pathname === '/settings'
 
@@ -81,7 +82,7 @@ export default function Nav() {
 
   const destinations = [
     ...(!user ? [{ to: '/vault', label: 'Career Vault', active: vaultActive }] : []),
-    { to: '/analyze', label: 'Analyze Resume', active: analyzeActive },
+    { to: ANALYZE_PATH, label: 'Analyze Resume', active: analyzeActive },
     {
       to: user ? '/dashboard' : '/resume-editor/guest',
       label: user ? 'Dashboard' : 'Create resume',

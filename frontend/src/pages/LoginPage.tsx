@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import {
   ArrowRight,
   BarChart3,
@@ -102,7 +103,7 @@ export default function LoginPage() {
       <section className="mx-auto max-w-lg py-12 text-center">
         <h1 className="text-2xl font-semibold text-slate-900">Account sign-in is not configured yet</h1>
         <p className="mt-3 text-slate-600">TryResumeIQ will require a private account before it stores new career reports.</p>
-        <Link to="/" className="btn-primary mt-7 inline-flex">Back to analysis</Link>
+        <Link to={ANALYZE_PATH} className="btn-primary mt-7 inline-flex">Back to analysis</Link>
       </section>
     )
   }

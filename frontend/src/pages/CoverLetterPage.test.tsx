@@ -1,3 +1,4 @@
+import { saveAnalysisJdContext } from '../analysisJdStorage'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -51,6 +52,7 @@ const mockDoc = {
 
 describe('CoverLetterPage', () => {
   beforeEach(() => {
+    sessionStorage.clear()
     vi.clearAllMocks()
     auth.user = { id: 'user-1', display_name: 'Jane Doe' }
     mocks.getManualResumes.mockResolvedValue([
@@ -254,6 +256,21 @@ describe('CoverLetterPage', () => {
         length: 'medium',
       }),
     )
+  })
+
+  it('opens an older report with only its own job description', async () => {
+    saveAnalysisJdContext('user-1', 'report', 'older', { jdText: 'Earlier vacancy' })
+    saveAnalysisJdContext('user-1', 'report', 'newer', { jdText: 'Later vacancy' })
+    saveAnalysisJdContext('another-user', 'report', 'older', { jdText: 'Private vacancy' })
+    renderPage('/cover-letter?reportId=older')
+    expect(await screen.findByPlaceholderText(/Paste the full job description/i)).toHaveValue('Earlier vacancy')
+  })
+
+  it('removes legacy job text before sending a signed-out visitor to login', async () => {
+    auth.user = null
+    renderPage('/cover-letter?reportId=r1&jdText=Private')
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue to sign in' }))
+    expect(mocks.signIn).toHaveBeenCalledWith('/cover-letter?reportId=r1')
   })
 
   it('loads pre-filled JD text from query params and automatically selects text mode', async () => {

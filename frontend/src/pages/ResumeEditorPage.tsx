@@ -46,7 +46,7 @@ import AiToolsMenu from '../components/ResumeEditor/AiToolsMenu'
 import type { BulletAiRewriteParams } from '../components/ResumeEditor/BulletAiPopover'
 import type { VaultSnippet } from '../components/ResumeEditor/vaultOutline'
 import { applyVaultAdditionToResume } from '../components/ResumeEditor/vaultUpgradeApply'
-import { getAnalysisJdContext } from '../analysisJdStorage'
+import { editorHandoffStorage, clearAnalysisJdContext, getAnalysisJdContext, saveAnalysisJdContext } from '../analysisJdStorage'
 import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import {
@@ -195,6 +195,10 @@ export default function ResumeEditorPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, status, loading: authLoading, signIn } = useAuth()
+  const handoffStorage = useMemo(
+    () => editorHandoffStorage(user?.id, standalone ? 'resume' : 'report', id),
+    [user?.id, standalone, id],
+  )
   const [editor, setEditor] = useState<ResumeEditorDocument | null>(null)
   const [draft, setDraft] = useState<StructuredResume | null>(null)
   const [decisions, setDecisions] = useState<ResumeProposalDecision[]>([])
@@ -202,14 +206,14 @@ export default function ResumeEditorPage() {
   const [previousPresentation, setPreviousPresentation] = useState<ResumePresentation | null>(null)
   const [highlightTarget, setHighlightTarget] = useState<HighlightTarget | null>(() => {
     try {
-      const stored = sessionStorage.getItem('resumeEditor_highlightTarget')
+      const stored = handoffStorage.getItem('highlight')
       if (stored) return JSON.parse(stored)
     } catch {}
     return null
   })
   const [activeTab, setActiveTab] = useState<EditorTab>(() => {
     try {
-      const stored = sessionStorage.getItem('resumeEditor_highlightTarget')
+      const stored = handoffStorage.getItem('highlight')
       if (stored) {
         const parsed = JSON.parse(stored)
         const validTabs: EditorTab[] = ['contact', 'summary', 'experience', 'education', 'projects', 'skills', 'achievements', 'sections']
@@ -471,15 +475,9 @@ export default function ResumeEditorPage() {
     setReportJdCleared(false)
     setKeywordBarDismissed(false)
     const navState = location.state as {
-      preservedJdSource?: {
-        jdText?: string
-        jdUrl?: string
-        targetRole?: string | null
-        targetCompany?: string | null
-      } | null
       tailoredCopyNotice?: string | null
     } | null
-    setActiveJdSource(navState?.preservedJdSource ?? null)
+    setActiveJdSource(null)
     if (navState?.tailoredCopyNotice) {
       setVaultBannerNotice(navState.tailoredCopyNotice)
     }
@@ -539,7 +537,7 @@ export default function ResumeEditorPage() {
             if (!(caught instanceof DOMException)) clearPendingEditorHandoff()
           }
           try {
-            const appliedRaw = sessionStorage.getItem('resumeEditor_appliedDraft')
+            const appliedRaw = handoffStorage.getItem('appliedDraft')
             if (appliedRaw) {
               const applied = JSON.parse(appliedRaw)
               if (applied.document && (!applied.reportId || applied.reportId === id)) {
@@ -719,26 +717,25 @@ export default function ResumeEditorPage() {
   useEffect(() => {
     if (!draft) return
     try {
-      const stored = sessionStorage.getItem('resumeEditor_preloadedGuidance')
+      const stored = handoffStorage.getItem('guidance')
       if (stored) {
         const preloadedGuidance = JSON.parse(stored) as AnalysisResult
         setGuidance(preloadedGuidance)
         setKeywordBarDismissed(false)
         setGuidanceSignature(documentSignature(draft))
         // Don't auto-open modal - suggestions will be shown inline in sections
-        sessionStorage.removeItem('resumeEditor_preloadedGuidance')
+        handoffStorage.removeItem('guidance')
       }
-    } catch (e) {
-      // Silently fail if browser storage is corrupted or not available.
-      console.warn('Could not load pre-loaded guidance:', e)
+    } catch {
+      // Ignore invalid handoffs.
     }
-  }, [draft])
+  }, [draft, handoffStorage])
 
   // Resolve snippet-based ReportView deep links to the exact tab, entry, and bullet once draft loads.
   useEffect(() => {
     if (!draft || !highlightTarget) return
     try {
-      sessionStorage.removeItem('resumeEditor_highlightTarget')
+      handoffStorage.removeItem('highlight')
     } catch {}
     if (highlightTarget.snippet && !highlightTarget.bulletId) {
       const resolved = findBulletLocationBySnippet(draft, highlightTarget.snippet)
@@ -870,21 +867,18 @@ export default function ResumeEditorPage() {
   const pendingBulletFixes = canvasAiHighlights
     ? Array.from(canvasAiHighlights.byBulletId.values())
     : []
-  const storedReportJd = !reportJdCleared ? getAnalysisJdContext(editor?.report_id) : null
+  const storedReportJd = !reportJdCleared ? getAnalysisJdContext(user?.id, standalone ? 'resume' : 'report', guestMode ? null : id) : null
+  const currentJob = activeJdSource ?? storedReportJd
   const activeTargetRole =
     guidance?.target_role?.trim()
-    || activeJdSource?.targetRole?.trim()
-    || storedReportJd?.targetRole?.trim()
+    || currentJob?.targetRole?.trim()
     || null
   const activeTargetCompany =
     guidance?.target_company?.trim()
-    || activeJdSource?.targetCompany?.trim()
+    || currentJob?.targetCompany?.trim()
     || null
-  const activeJobDescription =
-    activeJdSource?.jdText?.trim()
-    || storedReportJd?.jdText?.trim()
-    || null
-  const activeJobUrl = activeJdSource?.jdUrl?.trim() || null
+  const activeJobDescription = currentJob?.jdText?.trim() || null
+  const activeJobUrl = currentJob?.jdUrl?.trim() || null
   const activeTargetLabel = [activeTargetRole, activeTargetCompany].filter(Boolean).join(' · ') || null
   const hasActiveTargetJob = Boolean(activeTargetLabel || activeJobDescription || activeJobUrl)
   const liveKeywords = useMemo(
@@ -1398,15 +1392,16 @@ export default function ResumeEditorPage() {
         throw new Error('Could not save your tailored copy right now.')
       }
       await Promise.resolve(renameManualResume(created.resume_id, copyName)).catch(() => {})
+      if (saveRequest.current !== request) return
       if (recoveryScopeId) clearLocalDraftBackup(recoveryScopeId)
       setPendingRecoveryBackup(null)
       setSaveStatus('saved')
       const notice = `Saved tailored copy "${copyName}". Your original resume is unchanged.`
       setVaultBannerNotice(notice)
+      if (currentJob) saveAnalysisJdContext(user?.id, 'resume', created.resume_id, currentJob)
       navigate(`/resume/${created.resume_id}`, {
         replace: true,
         state: {
-          preservedJdSource: activeJdSource,
           tailoredCopyNotice: notice,
         },
       })
@@ -1502,7 +1497,7 @@ export default function ResumeEditorPage() {
         })
       }
       try {
-        sessionStorage.removeItem('resumeEditor_appliedDraft')
+        handoffStorage.removeItem('appliedDraft')
       } catch {}
     } catch (caught) {
       if (saveRequest.current !== request) return
@@ -1626,6 +1621,7 @@ export default function ResumeEditorPage() {
   }
 
   function handleClearActiveJob() {
+    clearAnalysisJdContext(user?.id, standalone ? 'resume' : 'report', id)
     setActiveJdSource(null)
     setGuidance(null)
     setReportJdCleared(true)
@@ -3947,7 +3943,7 @@ export default function ResumeEditorPage() {
                 onClearHighlight={() => {
                   setHighlightTarget(null)
                   try {
-                    sessionStorage.removeItem('resumeEditor_highlightTarget')
+                    handoffStorage.removeItem('highlight')
                   } catch {}
                 }}
               />
@@ -3976,7 +3972,7 @@ export default function ResumeEditorPage() {
                 onClearHighlight={() => {
                   setHighlightTarget(null)
                   try {
-                    sessionStorage.removeItem('resumeEditor_highlightTarget')
+                    handoffStorage.removeItem('highlight')
                   } catch {}
                 }}
               />

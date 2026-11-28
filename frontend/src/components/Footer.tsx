@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 
 const LINKS = {
   linkedin: 'https://www.linkedin.com/in/rasharma5076/',
@@ -30,7 +31,7 @@ export default function Footer({ compact = false }: { compact?: boolean }) {
         <nav className="flex flex-wrap items-center gap-4 font-medium text-slate-600 dark:text-zinc-400" aria-label="Footer product links">
           <Link to="/vault" className="hover:text-brand-600 dark:hover:text-white transition-colors">Career Vault</Link>
           <Link to="/resume-editor/guest" className="hover:text-brand-600 dark:hover:text-white transition-colors">Resume builder</Link>
-          <Link to="/analyze" className="hover:text-brand-600 dark:hover:text-white transition-colors">Resume checker</Link>
+          <Link to={ANALYZE_PATH} className="hover:text-brand-600 dark:hover:text-white transition-colors">Resume checker</Link>
           <Link to="/" className="hover:text-brand-600 dark:hover:text-white transition-colors">All tools</Link>
           <Link to="/settings" className="hover:text-brand-600 dark:hover:text-white transition-colors">Settings</Link>
           <Link to="/privacy" className="hover:text-brand-600 dark:hover:text-white transition-colors">Privacy</Link>

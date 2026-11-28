@@ -209,7 +209,7 @@ describe('Job requirement evidence map', () => {
     expect(chevron).toBeInTheDocument()
   })
 
-  it('filters out redundant duplicate requirements by merging same-topic items', () => {
+  it('merges repeated copies of the same extracted requirement', () => {
     const duplicateMapping: RequirementEvidenceReport = {
       ...mapping,
       requirements: [
@@ -256,7 +256,7 @@ describe('Job requirement evidence map', () => {
           requirement: {
             ...job,
             passage_id: 'job-obs-2',
-            text: 'Role requires deep observability tooling knowledge.',
+            text: 'Experience with observability systems.',
           },
           resume_evidence: [
             {

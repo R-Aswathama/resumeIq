@@ -86,7 +86,8 @@ describe('ResumeEditorStartPage', () => {
     expect(await screen.findByRole('heading', { name: 'My resumes' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Create new resume' })).toHaveAttribute('href', '/resume-editor/new')
     await waitFor(() => expect(screen.getAllByText('Backend Engineer').length).toBeGreaterThanOrEqual(1))
-    expect(screen.getByRole('link', { name: 'Improve resume' })).toHaveAttribute('href', '/report/report-1/resume')
+    expect(screen.getByRole('link', { name: 'Analyze for a job' })).toHaveAttribute('href', '/analyze')
+    expect(await screen.findByRole('link', { name: 'Improve resume' })).toHaveAttribute('href', '/report/report-1/resume')
     expect(screen.getByRole('link', { name: 'View report' })).toHaveAttribute('href', '/report/report-1')
   })
 

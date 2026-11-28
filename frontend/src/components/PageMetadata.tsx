@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 
 const HOME_METADATA = {
   title: 'TryResumeIQ | Resume Builder & Job-Specific Feedback',
@@ -28,7 +29,7 @@ export default function PageMetadata() {
       ? BUILDER_METADATA
       : publicPath === '/vault'
         ? VAULT_METADATA
-        : publicPath === '/analyze'
+        : publicPath === ANALYZE_PATH
           ? ANALYZE_METADATA
           : HOME_METADATA
     document.title = metadata.title

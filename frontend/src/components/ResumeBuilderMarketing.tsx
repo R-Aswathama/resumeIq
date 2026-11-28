@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight, Check, FileText, GraduationCap, Mail, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import { useAuth } from '../auth/AuthContext'
 import { getResumeBuilderStartPath } from '../resumeBuilderEntry'
 import { RESUME_DESIGN_PRESETS } from './ResumeEditor/resumeDesignPresets'
@@ -148,7 +149,7 @@ export function ResumeBuilderHero({ landing = false }: { landing?: boolean }) {
         </p>
         <div className="mt-7 grid items-start gap-3 sm:flex sm:flex-wrap">
           <BuildResumeAction />
-          <Link to="/#analyze" className="journey-btn-secondary marketing-check-action">Check against a job</Link>
+          <Link to={ANALYZE_PATH} className="journey-btn-secondary marketing-check-action">Check against a job</Link>
         </div>
         <p className="mt-4 max-w-lg text-sm leading-6 text-slate-600">
           No resume or job description needed to build. Free PDF download; sign in to save your work.

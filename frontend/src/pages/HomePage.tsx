@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowRight, BarChart3, FilePlus2, Loader2, Lock, Mail, Plus, RefreshCw, ScanSearch, Send, Upload } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import { useAuth } from '../auth/AuthContext'
 import { getCareerVault, getManualResumes, getOwnedReports, appendVaultDocument } from '../api/client'
 import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
@@ -203,7 +204,7 @@ const GUEST_TOOL_CARDS: GuestToolCardConfig[] = [
   },
   {
     id: 'analyzer',
-    to: '/analyze',
+    to: ANALYZE_PATH,
     title: 'Analyze Resume',
     description: 'Compare your resume against a job description to spot missing skills and ATS gaps.',
     buttonText: 'Start Analysis',
@@ -455,7 +456,7 @@ export default function HomePage() {
       title: 'Resume Analysis',
       subtitle: 'Check job fit, blockers, and 1-click Vault fixes.',
       loadingText: 'Opening Analyzer...',
-      to: '/analyze',
+      to: ANALYZE_PATH,
       tone: 'brand',
       Icon: BarChart3,
     })
@@ -693,7 +694,7 @@ export default function HomePage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate('/analyze')}
+                    onClick={() => navigate(ANALYZE_PATH)}
                     className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 shadow-xs transition-colors duration-150 hover:border-slate-400 hover:bg-slate-50 active:scale-[0.99] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
                   >
                     <span>Analyze against a job</span>
@@ -1523,7 +1524,7 @@ export default function HomePage() {
                           No job checks yet. Compare your resume against any job description to spot blockers and 1-click Vault fixes.
                         </p>
                         <Link
-                          to="/analyze"
+                          to={ANALYZE_PATH}
                           className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400"
                         >
                           <span>Analyze your first job</span>

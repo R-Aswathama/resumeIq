@@ -68,13 +68,15 @@ function getPastedResumeError(text: string): string | null {
 
 export default function AnalyzeForm() {
   const navigate = useNavigate()
-  const { loading: authLoading } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const uploadButtonRef = useRef<HTMLButtonElement>(null)
   const resumeTextRef = useRef<HTMLTextAreaElement>(null)
   const jdTextRef = useRef<HTMLTextAreaElement>(null)
   const jdUrlRef = useRef<HTMLInputElement>(null)
   const submissionInFlight = useRef(false)
+
+  useEffect(() => () => { submissionInFlight.current = false }, [user?.id])
 
   const [resumeMode, setResumeMode] = useState<'file' | 'text'>('file')
   const [file, setFile] = useState<File | null>(null)
@@ -223,21 +225,20 @@ export default function AnalyzeForm() {
         ...(jdMode === 'text' && urlFallback?.role ? { role: urlFallback.role } : {}),
       })
       const activeJd = {
-        reportId: res.id ?? null,
         jdText: jdTextVal,
         jdUrl: jdUrlVal ?? urlFallback?.sourceUrl,
         targetCompany: res.result.target_company ?? urlFallback?.company ?? undefined,
         targetRole: res.result.target_role ?? urlFallback?.role ?? undefined,
       }
-      saveAnalysisJdContext(activeJd)
-      if (res.persisted) clearTransientReview()
-      else saveTransientReview(res)
-      navigate(res.persisted && res.id ? `/report/${res.id}` : '/review', {
-        state: {
-          report: res,
-          ...activeJd,
-        },
-      })
+      if (!submissionInFlight.current) return
+      saveAnalysisJdContext(user?.id, 'report', res.id, activeJd)
+      if (res.persisted && res.id) {
+        clearTransientReview()
+        navigate(`/report/${res.id}`)
+      } else {
+        saveTransientReview(res)
+        navigate('/review', { state: { report: res } })
+      }
     } catch (err) {
       if (jdMode === 'url') {
         const fallback = resolveJdUrlFallback(err, jdUrl)

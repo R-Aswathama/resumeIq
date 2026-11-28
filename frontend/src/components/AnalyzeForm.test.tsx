@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AnalysisResponse } from '../types'
+import { getAnalysisJdContext } from '../analysisJdStorage'
 import { MAX_RESUME_BYTES } from '../resumeUpload'
 
 import AnalyzeForm from './AnalyzeForm'
@@ -13,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   saveTransientReview: vi.fn(),
 }))
 
-vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ loading: mocks.authLoading }) }))
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ loading: mocks.authLoading, user: { id: 'user-1' } }) }))
 vi.mock('../api/client', () => ({ analyze: mocks.analyze }))
 vi.mock('../transientReview', () => ({
   clearTransientReview: mocks.clearTransientReview,
@@ -36,7 +37,7 @@ const report: AnalysisResponse = {
 
 function Destination() {
   const location = useLocation()
-  return <div data-testid="destination">{location.pathname}</div>
+  return <div data-testid="destination" data-has-state={Boolean(location.state)}>{location.pathname}</div>
 }
 
 function renderForm() {
@@ -75,6 +76,7 @@ function pendingAnalysis() {
 }
 
 beforeEach(() => {
+  sessionStorage.clear()
   mocks.authLoading = false
   mocks.analyze.mockReset()
   mocks.clearTransientReview.mockReset()
@@ -392,6 +394,8 @@ describe('AnalyzeForm', () => {
       expect(mocks.saveTransientReview).toHaveBeenCalledWith(response)
       expect(mocks.clearTransientReview).not.toHaveBeenCalled()
     } else {
+      expect(getAnalysisJdContext('user-1', 'report', response.id)?.jdText).toBe(jobDescription)
+      expect(screen.getByTestId('destination')).toHaveAttribute('data-has-state', 'false')
       expect(mocks.clearTransientReview).toHaveBeenCalledOnce()
       expect(mocks.saveTransientReview).not.toHaveBeenCalled()
     }

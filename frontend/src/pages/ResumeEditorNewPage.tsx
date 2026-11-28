@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import {
   createManualResume,
   generateResumeFromVault,
@@ -92,7 +93,7 @@ export default function ResumeEditorNewPage() {
   if (!status?.resume_editor_available) {
     return (
       <StatePanel title="Resume Builder is temporarily unavailable" body="Please try again later.">
-        <Link to="/" className="btn-primary mt-6">Back to analysis</Link>
+        <Link to={ANALYZE_PATH} className="btn-primary mt-6">Back to analysis</Link>
       </StatePanel>
     )
   }

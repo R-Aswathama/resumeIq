@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import { useAuth } from '../auth/AuthContext'
 import { BrandMark } from '../components/BrandLogo'
 
@@ -36,7 +37,7 @@ export default function NotFoundPage() {
           <Link to={user ? '/resume-editor' : '/'} className="w-full sm:w-auto btn-primary px-6 py-3 text-sm font-bold">
             {user ? 'Go to my resumes' : 'Go to homepage'}
           </Link>
-          <Link to="/#analyze" className="w-full sm:w-auto btn-outline px-6 py-3 text-sm font-semibold">
+          <Link to={ANALYZE_PATH} className="w-full sm:w-auto btn-outline px-6 py-3 text-sm font-semibold">
             Analyze a resume
           </Link>
         </div>

@@ -39,14 +39,13 @@ import {
   importManualResume,
 } from '../api/client'
 import { clearFlow, startFlow } from '../api/tracing'
-import { getAnalysisJdContext } from '../analysisJdStorage'
+import { useStudioJobInput } from '../useStudioJobInput'
 import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
 import JdUrlFallbackBanner from '../components/JdUrlFallbackBanner'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import type { ManualResumeSummary, OutreachKit, ResumeEditorDocument } from '../types'
 
 type ResumeSourceMode = 'report' | 'existing' | 'upload'
-type JobInputMode = 'url' | 'text'
 type RecipientPersona = 'recruiter' | 'hiring_manager' | 'alumni_peer'
 type ActiveTab = 'linkedin_note' | 'linkedin_inmail' | 'cold_email' | 'follow_up'
 
@@ -86,16 +85,16 @@ export default function OutreachPage() {
   const location = useLocation()
   const [searchParams] = useSearchParams()
 
-  const locationState = location.state as {
+  const handoff = location.state as {
+    ownerId?: string
     reportId?: string | null
     targetCompany?: string | null
     targetRole?: string | null
     candidateName?: string | null
-    jdText?: string
-    jdUrl?: string
   } | null
 
-  const reportId = locationState?.reportId || searchParams.get('reportId') || null
+  const reportId = searchParams.get('reportId')
+  const locationState = user && handoff?.ownerId === user.id && handoff.reportId === reportId ? handoff : null
   const initialCompany =
     locationState?.targetCompany ||
     searchParams.get('company') ||
@@ -123,9 +122,9 @@ export default function OutreachPage() {
   const jobTextRef = useRef<HTMLTextAreaElement>(null)
   const [company, setCompany] = useState(initialCompany)
   const [role, setRole] = useState(initialRole)
-  const [jobMode, setJobMode] = useState<JobInputMode>('url')
-  const [jobUrl, setJobUrl] = useState('')
-  const [jobText, setJobText] = useState('')
+  const { documentSearch, jobMode, setJobMode, jobUrl, setJobUrl, jobText, setJobText } = useStudioJobInput(
+    user?.id, reportId, reportId ? Boolean(reportResumeDoc) : resumes.some((r) => r.id === searchParams.get('resumeId')), authLoading,
+  )
   const [urlFallback, setUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
   const [recipientRole, setRecipientRole] = useState<RecipientPersona>('recruiter')
   const [useVault, setUseVault] = useState(true)
@@ -146,21 +145,6 @@ export default function OutreachPage() {
 
   // Copy state
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
-
-  // Prepopulate job details from route state, search params, or storage
-  useEffect(() => {
-    const stored = reportId ? getAnalysisJdContext(reportId) : getAnalysisJdContext()
-    const initialUrl = locationState?.jdUrl || searchParams.get('jdUrl') || stored?.jdUrl
-    const initialText = locationState?.jdText || searchParams.get('jdText') || stored?.jdText
-
-    if (initialUrl && initialUrl.trim().length > 5) {
-      setJobMode('url')
-      setJobUrl(initialUrl.trim())
-    } else if (initialText && initialText.trim().length > 0) {
-      setJobMode('text')
-      setJobText(initialText.trim())
-    }
-  }, [locationState, reportId, searchParams])
 
   // Load report's linked resume document if reportId is provided
   useEffect(() => {
@@ -460,7 +444,7 @@ export default function OutreachPage() {
             </div>
           </div>
           <Link
-            to={reportId ? `/cover-letter?reportId=${reportId}` : '/cover-letter'}
+            to={`/cover-letter${documentSearch}`}
             state={locationState}
             className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-zinc-700 bg-rose-50/70 dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-rose-800 dark:text-zinc-200 hover:bg-rose-100 dark:hover:bg-zinc-800 transition-colors"
           >

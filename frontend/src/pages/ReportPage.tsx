@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import { FileSearch } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import ReportView from '../components/ReportView'
@@ -8,8 +9,6 @@ import type { AnalysisResponse } from '../types'
 
 export default function ReportPage() {
   const { id } = useParams<{ id: string }>()
-  const location = useLocation()
-  const initial = (location.state as { report?: AnalysisResponse } | null)?.report ?? null
   const { status, user, loading: authLoading } = useAuth()
 
   const [report, setReport] = useState<AnalysisResponse | null>(null)
@@ -24,18 +23,15 @@ export default function ReportPage() {
       setLoading(false)
       return
     }
-    if (initial && initial.persisted && status?.enforcement_mode !== 'required' && (!user || initial.is_owner)) {
-      setReport(initial)
-      setLoading(false)
-      return
-    }
     setLoading(true)
     setError(null)
+    let active = true
     getReport(id)
-      .then(setReport)
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false))
-  }, [authLoading, id, initial, status?.enforcement_mode, user])
+      .then(result => { if (active) setReport(result) })
+      .catch((e: Error) => { if (active) setError(e.message) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [authLoading, id, status?.enforcement_mode, user])
 
   if (authLoading || loading) {
     return (
@@ -85,7 +81,7 @@ export default function ReportPage() {
             Sign in
           </Link>
         ) : (
-          <Link to="/" className="btn-primary mt-6">
+          <Link to={ANALYZE_PATH} className="btn-primary mt-6">
             Start a new analysis
           </Link>
         )}

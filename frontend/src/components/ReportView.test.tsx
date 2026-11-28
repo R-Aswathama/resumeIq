@@ -1,7 +1,8 @@
+import { editorHandoffStorage } from '../analysisJdStorage'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AnalysisResponse, EvaluatedSuggestion } from '../types'
+import type { AnalysisResponse, EvaluatedSuggestion, RequirementEvidenceReport, SourcePassage } from '../types'
 import ReportView from './ReportView'
 
 const mocks = vi.hoisted(() => ({
@@ -38,13 +39,6 @@ vi.mock('../api/client', () => ({
   claimTransientReport: mocks.claimTransientReport,
   submitSuggestionFeedback: mocks.submitSuggestionFeedback,
   getResumeDocument: mocks.getResumeDocument,
-}))
-
-vi.mock('./charts', () => ({
-  CompanyRadar: () => <div>Company radar</div>,
-  MatchClimb: () => <div>Match climb</div>,
-  ScoreRadar: () => <div>Score radar</div>,
-  SkillsCoverage: () => <div>Skills coverage</div>,
 }))
 
 const report: AnalysisResponse = {
@@ -141,9 +135,23 @@ const priorityReport: AnalysisResponse = {
   },
 }
 
+const jobPassage: SourcePassage = {
+  source: 'job_description', document_version: 'b'.repeat(64), passage_id: 'job-1',
+  start: 0, end: 20, line_start: 1, line_end: 1, locator: 'Requirements', text: 'Kubernetes required.',
+}
+const jobMapping: RequirementEvidenceReport = {
+  method: 'lexical_alias_v1', resume_version: 'a'.repeat(64), job_description_version: jobPassage.document_version,
+  resume_truncated: false, job_description_truncated: false, requirements_truncated: false,
+  requirements: [{
+    id: 'required-k8s', topic: 'Kubernetes', importance: 'required', match_status: 'not_found', resume_evidence: [],
+    requirement: jobPassage,
+  }],
+}
+
 const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
 
 beforeAll(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   Object.defineProperty(Element.prototype, 'scrollIntoView', {
     configurable: true,
     writable: true,
@@ -152,6 +160,7 @@ beforeAll(() => {
 })
 
 afterAll(() => {
+  vi.unstubAllGlobals()
   if (originalScrollIntoView) Object.defineProperty(Element.prototype, 'scrollIntoView', originalScrollIntoView)
   else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
 })
@@ -190,7 +199,7 @@ describe('ReportView tabs', () => {
     expect(screen.getByRole('note')).toHaveTextContent('No ATS number guarantees an interview')
     fireEvent.click(screen.getByRole('button', { name: 'Close ATS score guide' }))
     expect(screen.queryByRole('heading', { name: 'Strengths' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'New analysis' })).toHaveAttribute('href', '/#analyze')
+    expect(screen.getByRole('link', { name: 'New analysis' })).toHaveAttribute('href', '/analyze')
 
     fireEvent.click(screen.getByRole('tab', { name: 'Fit & gaps' }))
 
@@ -353,7 +362,7 @@ describe('ReportView tabs', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Edit and improve resume' }))
 
-    expect(JSON.parse(sessionStorage.getItem('resumeEditor_preloadedGuidance') ?? 'null')).toMatchObject({
+    expect(JSON.parse(editorHandoffStorage('user-1', 'report', 'report-1').getItem('guidance') ?? 'null')).toMatchObject({
       suggestion_quality: unverifiedReport.result.suggestion_quality,
       evaluated_suggestions: unverifiedReport.result.evaluated_suggestions,
       resume_additions: unverifiedReport.result.resume_additions,
@@ -376,7 +385,7 @@ describe('ReportView tabs', () => {
     expect(screen.queryByRole('note', { name: 'Recommendation verification status' })).not.toBeInTheDocument()
   })
 
-  it('puts prioritized actions before the scores while retaining all overview charts', () => {
+  it('puts prioritized actions before the scores and omits unsupported legacy coverage', () => {
     render(<MemoryRouter><ReportView report={priorityReport} readOnly /></MemoryRouter>)
 
     const priorities = screen.getByRole('region', { name: 'Your next improvements' })
@@ -392,7 +401,7 @@ describe('ReportView tabs', () => {
     expect(within(priorities).getByText(/No changes are applied automatically/)).toBeInTheDocument()
     const score = screen.getByRole('img', { name: 'Overall match: 69 out of 100' })
     expect(priorities.compareDocumentPosition(score) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getAllByText('Skills coverage')).toHaveLength(2)
+    expect(screen.queryByRole('heading', { name: 'Requirement coverage' })).not.toBeInTheDocument()
   })
 
   it('opens and focuses the exact recommendation, including IDs requiring escaping', async () => {
@@ -561,14 +570,7 @@ describe('ReportView tabs', () => {
       ...report,
       result: {
         ...report.result,
-        requirement_evidence: {
-          method: 'lexical_alias_v1', resume_version: 'a'.repeat(64), job_description_version: 'b'.repeat(64),
-          resume_truncated: false, job_description_truncated: false, requirements_truncated: false,
-          requirements: [{
-            id: 'required-k8s', topic: 'Kubernetes', importance: 'required', match_status: 'not_found', resume_evidence: [],
-            requirement: { source: 'job_description', passage_id: 'job-1', document_version: 'b'.repeat(64), start: 0, end: 20, line_start: 1, line_end: 1, locator: 'Requirements', text: 'Kubernetes required.' },
-          }],
-        },
+        requirement_evidence: jobMapping,
       },
     }
     render(<MemoryRouter><ReportView report={citedReport} readOnly /></MemoryRouter>)
@@ -852,7 +854,7 @@ describe('ReportView tabs', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Sign in →/i }))
     expect(mocks.signIn).toHaveBeenCalled()
-    expect(sessionStorage.getItem('resumeEditor_preloadedGuidance')).not.toBeNull()
+    expect(sessionStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
   })
 
   it('lazily fetches resume document on-demand when applying a bullet if not preloaded', async () => {
@@ -995,7 +997,7 @@ describe('ReportView tabs', () => {
 
     const banner = screen.getByTestId('mock-provider-warning')
     expect(banner).toHaveTextContent(/Generated in offline demo mode without AI/i)
-    expect(within(banner).getByRole('link', { name: /Re-run with AI/i })).toHaveAttribute('href', '/#analyze')
+    expect(within(banner).getByRole('link', { name: /Re-run with AI/i })).toHaveAttribute('href', '/analyze')
 
     rerender(<MemoryRouter><ReportView report={{ ...report, provider: 'azure_openai' }} /></MemoryRouter>)
     expect(screen.queryByTestId('mock-provider-warning')).not.toBeInTheDocument()
@@ -1059,7 +1061,7 @@ describe('ReportView tabs', () => {
     expect(screen.getByText('68%')).toBeInTheDocument()
     expect(screen.queryByText('76%')).not.toBeInTheDocument()
 
-    const savedDraftRaw = sessionStorage.getItem('resumeEditor_appliedDraft')
+    const savedDraftRaw = editorHandoffStorage('user-1', 'report', 'rep-vault-162').getItem('appliedDraft')
     expect(savedDraftRaw).toBeTruthy()
     expect(savedDraftRaw).toContain('Deployed multi-region microservices on Kubernetes')
     expect(savedDraftRaw).toContain('Kubernetes')
@@ -1275,7 +1277,7 @@ describe('ReportView shared candidate showcase', () => {
     const fixBlockerLink = screen.getByRole('link', { name: /Fix in Editor/i })
     expect(fixBlockerLink).toHaveAttribute('href', '/report/report-deep-1/resume')
     fireEvent.click(fixBlockerLink)
-    expect(JSON.parse(sessionStorage.getItem('resumeEditor_highlightTarget') ?? 'null')).toMatchObject({
+    expect(JSON.parse(editorHandoffStorage('user-1', 'report', 'report-deep-1').getItem('highlight') ?? 'null')).toMatchObject({
       section: 'skills',
     })
 
@@ -1294,13 +1296,92 @@ describe('ReportView shared candidate showcase', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Improve resume' }))
     const editBulletLink = screen.getByRole('link', { name: /Edit in Editor/i })
     fireEvent.click(editBulletLink)
-    expect(JSON.parse(sessionStorage.getItem('resumeEditor_highlightTarget') ?? 'null')).toMatchObject({
+    expect(JSON.parse(editorHandoffStorage('user-1', 'report', 'report-deep-1').getItem('highlight') ?? 'null')).toMatchObject({
       section: 'experience',
       snippet: 'Built backend APIs.',
     })
   })
 
-  it('renders Top High-Impact Fixes cards with JD quote, before/after diff, and Accept/Dismiss controls', async () => {
+  it('counts distinct reviewed requirements by evidence status independently of repeated strengths', () => {
+    const base = jobMapping.requirements[0]
+    const related = { ...jobPassage, passage_id: 'job-2', text: 'Operate production Kubernetes clusters.' }
+    const resumePassage = { ...jobPassage, source: 'resume' as const, passage_id: 'resume-1',
+      document_version: jobMapping.resume_version, text: 'Operated production clusters.' }
+    const mapping: RequirementEvidenceReport = {
+      ...jobMapping, requirements_truncated: true,
+      requirements: [
+        base, { ...base, id: 'duplicate-k8s' },
+        { ...base, id: 'production-k8s', requirement: related, match_status: 'potential_support', resume_evidence: [resumePassage] },
+        { ...base, id: 'python', topic: 'Python', match_status: 'needs_clarification', resume_evidence: [resumePassage],
+          requirement: { ...jobPassage, passage_id: 'job-3', text: 'Develop Python services.' } },
+      ],
+    }
+    render(<MemoryRouter><ReportView report={{ ...report, result: {
+      ...report.result, strengths: ['Python', 'Python', 'Leadership', 'Leadership'], missing_skills: [], requirement_evidence: mapping,
+    } }} /></MemoryRouter>)
+    expect(screen.getByRole('img', { name: 'Possible resume support for 1 of 3 reviewed requirements. Needs clarification (1). No evidence found (1).' })).toBeVisible()
+    expect(screen.getByText(/Only part of the source material was reviewed/)).toBeVisible()
+  })
+
+  it('omits coverage when a support status has no cited resume passage', () => {
+    render(<MemoryRouter><ReportView report={{ ...report, result: {
+      ...report.result,
+      requirement_evidence: { ...jobMapping, requirements: [{ ...jobMapping.requirements[0], match_status: 'potential_support' }] },
+    } }} /></MemoryRouter>)
+    expect(screen.queryByRole('heading', { name: 'Requirement coverage' })).toBeNull()
+    expect(screen.getByText('Overall match')).toBeVisible()
+  })
+
+  it('uses an exact requirement topic for Vault quotes and skips ambiguous matches', () => {
+    const base = jobMapping.requirements[0]
+    const vault = {
+      missing_skill: 'Go', section: 'skills', entry_title: 'API project', bullet: 'Built a service in Go.',
+      vault_excerpt: 'service in Go', reason: 'Surface the service implementation.',
+    }
+    const result = { ...report.result, vault_remediations: [vault] }
+    const requirements = [
+      { ...base, id: 'mongo', topic: 'MongoDB', requirement: { ...jobPassage, text: 'Experience with MongoDB.' } },
+      { ...base, id: 'go', topic: 'Go', requirement: { ...jobPassage, text: 'Experience with Go.' } },
+    ]
+    const show = (extra = false) => <MemoryRouter><ReportView report={{ ...report, result: {
+      ...result, requirement_evidence: { ...jobMapping, requirements: extra ? [...requirements,
+        { ...base, id: 'go-tools', topic: 'Go', requirement: { ...jobPassage, text: 'Maintain Go build tools.' } },
+      ] : requirements },
+    } }} /></MemoryRouter>
+    const view = render(show())
+    const fixes = screen.getByRole('region', { name: 'Suggested resume changes' })
+    expect(within(fixes).getByText('Experience with Go.').tagName).toBe('BLOCKQUOTE')
+    expect(within(fixes).queryByText('Experience with MongoDB.')).toBeNull()
+    view.rerender(show(true))
+    expect(fixes.querySelector('blockquote')).toBeNull()
+    expect(within(fixes).getByText(vault.reason)).toBeVisible()
+  })
+
+  it('quotes the linked job passage on a fix and withholds an excerpt without a citation', () => {
+    const evaluated: EvaluatedSuggestion = {
+      ...skillSuggestion,
+      suggestion: {
+        ...skillSuggestion.suggestion, category: 'keyword', text: report.result.resume_additions[0].add,
+        evidence: [{ source: 'job_description', locator: jobPassage.locator, excerpt: jobPassage.text, citation: jobPassage }],
+      },
+    }
+    const result = { ...report.result, requirement_evidence: jobMapping, evaluated_suggestions: [evaluated] }
+    const view = render(<MemoryRouter><ReportView report={{ ...report, result }} /></MemoryRouter>)
+    const fixes = screen.getByRole('region', { name: 'Suggested resume changes' })
+    expect(within(fixes).getByText(jobPassage.text).tagName).toBe('BLOCKQUOTE')
+    expect(within(fixes).getByText(/Extracted text line 1/)).toBeVisible()
+    expect(within(fixes).getByText(report.result.resume_additions[0].reason).tagName).toBe('P')
+
+    view.rerender(<MemoryRouter><ReportView report={{ ...report, result: {
+      ...result, evaluated_suggestions: [{ ...evaluated, suggestion: {
+        ...evaluated.suggestion, evidence: [{ source: 'job_description', locator: 'Requirements', excerpt: 'Uncited claim' }],
+      } }],
+    } }} /></MemoryRouter>)
+    expect(fixes.querySelector('blockquote')).toBeNull()
+    expect(within(fixes).queryByText('Uncited claim')).toBeNull()
+  })
+
+  it('keeps uncited reasons separate from quotations and supports accepting and dismissing fixes', async () => {
     mocks.signedIn = true
     const vaultFixReport: AnalysisResponse = {
       ...report,
@@ -1336,9 +1417,14 @@ describe('ReportView shared candidate showcase', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('heading', { name: /Evidence-backed upgrades from your Career Vault/i })).toBeInTheDocument()
-    expect(screen.getByText(/Surface verified Redis proof from Career Vault/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Suggested resume changes' })).toBeInTheDocument()
+    expect(screen.getByText(/Add Redis experience from Career Vault/i)).toBeInTheDocument()
     expect(screen.getByText(/Practiced DSA on LeetCode\./)).toBeInTheDocument()
+
+    const fixes = screen.getByRole('region', { name: 'Suggested resume changes' })
+    expect(within(fixes).getAllByText('Reason for this change')).toHaveLength(3)
+    expect(fixes.querySelector('blockquote')).toBeNull()
+    expect(within(fixes).getByText('Job description requests Redis caching and rate limiting.')).toBeVisible()
 
     // Dismiss second card and verify Undo works
     const dismissButtons = screen.getAllByRole('button', { name: 'Dismiss' })

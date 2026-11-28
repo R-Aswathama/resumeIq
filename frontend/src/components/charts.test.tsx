@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisResult } from '../types'
-import { CompanyRadar, MatchClimb, ScoreRadar, SkillsCoverage } from './charts'
+import { CompanyRadar, MatchClimb, ScoreRadar } from './charts'
 
 class ResizeObserverMock {
   observe() {}
@@ -25,12 +25,6 @@ describe('report charts', () => {
     render(<ScoreRadar result={result} />)
 
     expect(screen.getByRole('img', { name: /overall match 69 out of 100.*ATS alignment 68.*interview readiness 64/i })).toBeInTheDocument()
-  })
-
-  it('describes skills coverage without relying on chart color', () => {
-    render(<SkillsCoverage matched={7} missing={3} />)
-
-    expect(screen.getByRole('img', { name: 'Skills coverage: 7 matched and 3 missing out of 10 identified skills.' })).toBeInTheDocument()
   })
 
   it('describes roadmap projections and contributions', () => {

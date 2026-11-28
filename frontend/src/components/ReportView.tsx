@@ -1,19 +1,20 @@
+import { editorHandoffStorage } from '../analysisJdStorage'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import { AlertTriangle, Archive, ArrowRight, Check, CheckCircle2, Loader2, LoaderCircle, Lock, Mail, Send, Sparkles, Target, TrendingUp, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { claimTransientReport, createReportShareLink, getReportShareLinks, getResumeDocument, revokeReportShareLink } from '../api/client'
 import { clearTransientReview } from '../transientReview'
-import { getAnalysisJdContext } from '../analysisJdStorage'
-import type { AnalysisResponse, AnalysisResult, ApplicationReadinessStatus, BulletImprovement, EvaluatedSuggestion, ReportShareLink, ResumeAddition, StructuredResume, VaultRemediation } from '../types'
+import type { AnalysisResponse, AnalysisResult, ApplicationReadinessStatus, BulletImprovement, EvaluatedSuggestion, ReportShareLink, ResumeAddition, StructuredResume, SuggestionEvidence, VaultRemediation } from '../types'
 import { applyAdditionToResume, applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
 import { applyVaultAdditionToResume } from './ResumeEditor/vaultUpgradeApply'
 import { Pill, ScoreRing, Section, scoreTone } from './ui'
-import { SkillsCoverage } from './charts'
+import { RequirementCoverage } from './charts'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
 import AtsScoreGuide from './AtsScoreGuide'
-import { getNextImprovements, getSourceEvidence, isBogusEvaluatedSuggestion } from './reportSuggestions'
-import RecommendationEvidence, { RequirementEvidenceView, isMeaningfulRequirement } from './RecommendationEvidence'
+import { getFixJobEvidence, getNextImprovements, getSourceEvidence, isBogusEvaluatedSuggestion } from './reportSuggestions'
+import RecommendationEvidence, { RequirementEvidenceView, SourceQuotation, passageEvidence, reviewedRequirements } from './RecommendationEvidence'
 import { buildShowcaseUrl } from '../showcaseUrl'
 
 const LEVEL_FIT_META: Record<string, { wrap: string; label: string; icon: ReactNode; title: string }> = {
@@ -399,6 +400,7 @@ export default function ReportView({
 }) {
   const { result } = report
   const { status, user, signIn } = useAuth()
+  const handoffStorage = editorHandoffStorage(user?.id, 'report', report.id)
   const location = useLocation()
   const [copied, setCopied] = useState(false)
   const [shareLinks, setShareLinks] = useState<ReportShareLink[]>([])
@@ -411,7 +413,7 @@ export default function ReportView({
   const [activeDraft, setActiveDraft] = useState<StructuredResume | null>(() => {
     if (report.structured_resume) return report.structured_resume
     try {
-      const stored = sessionStorage.getItem('resumeEditor_appliedDraft')
+      const stored = handoffStorage.getItem('appliedDraft')
       if (stored) {
         const parsed = JSON.parse(stored)
         if (parsed.document && (!parsed.reportId || parsed.reportId === report.id)) {
@@ -514,16 +516,16 @@ export default function ReportView({
     setAppliedKeys((prev) => new Set(prev).add(key))
 
     try {
-      sessionStorage.setItem(
-        'resumeEditor_appliedDraft',
+      handoffStorage.setItem(
+        'appliedDraft',
         JSON.stringify({
           reportId: report.id ?? null,
           document: appliedResult.updated,
           updatedAt: Date.now(),
         }),
       )
-      sessionStorage.setItem(
-        'resumeEditor_highlightTarget',
+      handoffStorage.setItem(
+        'highlight',
         JSON.stringify({
           section: appliedResult.section,
           bulletId: appliedResult.bulletId,
@@ -582,16 +584,16 @@ export default function ReportView({
 
     const targetSection = remediation.section === 'projects' ? 'projects' : 'experience'
     try {
-      sessionStorage.setItem(
-        'resumeEditor_appliedDraft',
+      handoffStorage.setItem(
+        'appliedDraft',
         JSON.stringify({
           reportId: report.id ?? null,
           document: updatedDraft,
           updatedAt: Date.now(),
         }),
       )
-      sessionStorage.setItem(
-        'resumeEditor_highlightTarget',
+      handoffStorage.setItem(
+        'highlight',
         JSON.stringify({
           section: targetSection,
           snippet: remediation.bullet,
@@ -632,16 +634,16 @@ export default function ReportView({
     setAppliedKeys((prev) => new Set(prev).add(key))
 
     try {
-      sessionStorage.setItem(
-        'resumeEditor_appliedDraft',
+      handoffStorage.setItem(
+        'appliedDraft',
         JSON.stringify({
           reportId: report.id ?? null,
           document: appliedResult.updated,
           updatedAt: Date.now(),
         }),
       )
-      sessionStorage.setItem(
-        'resumeEditor_highlightTarget',
+      handoffStorage.setItem(
+        'highlight',
         JSON.stringify({
           section: appliedResult.section,
           snippet: appliedResult.snippet,
@@ -665,14 +667,12 @@ export default function ReportView({
   const canManageSharing = !readOnly && Boolean(user && isReportAccessible && status?.enforcement_mode !== 'disabled')
   const canEditResume = !readOnly && Boolean(user && isEditorAvailable && isReportAccessible)
   const canWriteCoverLetter = !readOnly && Boolean(status?.cover_letter_available !== false)
-  const storedJdContext = report.id ? getAnalysisJdContext(report.id) : getAnalysisJdContext()
   const coverLetterState = {
+    ownerId: user?.id,
     reportId: report.id ?? null,
     targetCompany: result.target_company ?? null,
     targetRole: result.target_role ?? null,
     candidateName: result.candidate_name ?? null,
-    jdText: storedJdContext?.jdText,
-    jdUrl: storedJdContext?.jdUrl,
   }
   const coverLetterUrl = report.id ? `/cover-letter?reportId=${report.id}` : '/cover-letter'
   const outreachUrl = report.id ? `/outreach?reportId=${report.id}` : '/outreach'
@@ -686,7 +686,8 @@ export default function ReportView({
     kind: 'vault' | 'bullet' | 'addition'
     title: string
     sourceLabel: string
-    jdQuote: string
+    jobEvidence?: SuggestionEvidence
+    reason?: string | null
     before: string
     after: string
     fromVault: boolean
@@ -694,29 +695,27 @@ export default function ReportView({
     isApplying: boolean
   }
 
-  const findJdQuote = (needle: string): string | null => {
-    const reqs = result.requirement_evidence?.requirements ?? []
-    const lowerNeedle = needle.trim().toLowerCase()
-    if (!lowerNeedle) return null
-    const match = reqs.find(
-      (req) =>
-        req.topic.toLowerCase().includes(lowerNeedle) ||
-        req.requirement.text.toLowerCase().includes(lowerNeedle),
-    )
-    return match?.requirement.text ?? null
-  }
+  const mapping = result.requirement_evidence
+  const requirements = reviewedRequirements(mapping)
+  const hasCoverage = requirements.length > 0 && requirements.every((item) =>
+    item.match_status === 'not_found' || item.resume_evidence.some((passage) =>
+      passage.source === 'resume' && passage.passage_id && passage.text.trim() && passage.document_version === mapping?.resume_version,
+    ),
+  )
 
   const topHighImpactFixes: HighImpactFixCard[] = []
   if (!isSharedView) {
     vaultRemediations.forEach((item, idx) => {
       if (topHighImpactFixes.length >= 3) return
       const key = `vault-rem-${idx}`
+      const matchingRequirements = requirements.filter((req) => req.topic.trim().toLowerCase() === item.missing_skill.trim().toLowerCase())
       topHighImpactFixes.push({
         key,
         kind: 'vault',
-        title: `Surface verified ${item.missing_skill} proof from Career Vault`,
+        title: `Add ${item.missing_skill} experience from Career Vault`,
         sourceLabel: `Career Vault · ${item.entry_title}`,
-        jdQuote: findJdQuote(item.missing_skill) || item.reason || `Job description requests ${item.missing_skill}.`,
+        jobEvidence: matchingRequirements.length === 1 ? passageEvidence(matchingRequirements[0].requirement) : undefined,
+        reason: item.reason,
         before: '(Missing from current resume)',
         after: item.bullet,
         fromVault: true,
@@ -732,7 +731,8 @@ export default function ReportView({
         kind: 'bullet',
         title: 'Upgrade bullet with stronger role alignment and measurable scope',
         sourceLabel: 'Resume Bullet Rewrite',
-        jdQuote: bullet.reason || 'Strengthens alignment with target job requirements and ATS phrasing.',
+        jobEvidence: getFixJobEvidence(result, 'resume_bullet', bullet.improved),
+        reason: bullet.reason,
         before: bullet.original,
         after: bullet.improved,
         fromVault: false,
@@ -746,9 +746,10 @@ export default function ReportView({
       topHighImpactFixes.push({
         key,
         kind: 'addition',
-        title: `Add missing requirement to ${addition.section}`,
+        title: `Suggested addition to ${addition.section}`,
         sourceLabel: `Resume Addition · ${addition.section}`,
-        jdQuote: addition.reason || 'Requested in the target job description.',
+        jobEvidence: getFixJobEvidence(result, addition.section.toLowerCase() === 'summary' ? 'summary' : 'keyword', addition.add),
+        reason: addition.reason,
         before: '(Missing from current resume)',
         after: addition.add,
         fromVault: false,
@@ -895,10 +896,10 @@ export default function ReportView({
       requirement_evidence: result.requirement_evidence ?? null,
       application_readiness: result.application_readiness ?? null,
     }
-    sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+    handoffStorage.setItem('guidance', JSON.stringify(guidanceData))
     if (target) {
-      sessionStorage.setItem(
-        'resumeEditor_highlightTarget',
+      handoffStorage.setItem(
+        'highlight',
         JSON.stringify({
           section: target.section,
           bulletId: target.bulletId,
@@ -949,21 +950,7 @@ export default function ReportView({
               className={`${REPORT_PRIMARY_BTN} ${activeAction === 'edit' ? 'bg-brand-700 ring-2 ring-brand-400/50' : ''}`}
               onClick={() => {
                 setActiveAction('edit')
-                // Keep the one-time handoff in this browser tab only.
-                const guidanceData = {
-                  ats_score: result.ats_score,
-                  vault_remediations: result.vault_remediations ?? [],
-                  resume_additions: result.resume_additions || [],
-                  bullet_improvements: result.bullet_improvements || [],
-                  missing_skills: result.missing_skills || [],
-                  missing_projects: result.missing_projects || [],
-                  strengths: result.strengths || [],
-                  target_role: result.target_role,
-                  target_company: result.target_company,
-                  suggestion_quality: result.suggestion_quality,
-                  evaluated_suggestions: result.evaluated_suggestions ?? [],
-                }
-                sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+                prepareEditorHandoff()
               }}
             >
               {activeAction === 'edit' ? (
@@ -978,20 +965,7 @@ export default function ReportView({
               type="button"
               onClick={() => {
                 setActiveAction('edit-signin')
-                const guidanceData = {
-                  ats_score: result.ats_score,
-                  vault_remediations: result.vault_remediations ?? [],
-                  resume_additions: result.resume_additions || [],
-                  bullet_improvements: result.bullet_improvements || [],
-                  missing_skills: result.missing_skills || [],
-                  missing_projects: result.missing_projects || [],
-                  strengths: result.strengths || [],
-                  target_role: result.target_role,
-                  target_company: result.target_company,
-                  suggestion_quality: result.suggestion_quality,
-                  evaluated_suggestions: result.evaluated_suggestions ?? [],
-                }
-                sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
+
                 signIn(location.pathname + location.search)
               }}
               className={`${REPORT_PRIMARY_BTN} ${activeAction === 'edit-signin' ? 'bg-brand-700 ring-2 ring-brand-400/50' : ''}`}
@@ -1123,7 +1097,7 @@ export default function ReportView({
           )}
 
           <Link
-            to="/#analyze"
+            to={ANALYZE_PATH}
             onClick={() => setActiveAction('new-analysis')}
             className={REPORT_SECONDARY_BTN}
           >
@@ -1150,7 +1124,7 @@ export default function ReportView({
           </div>
           {!isSharedView && !readOnly && (
             <Link
-              to="/#analyze"
+              to={ANALYZE_PATH}
               className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-400/80 bg-white/90 px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-zinc-900 dark:text-amber-200 dark:hover:bg-amber-950/70 transition-colors"
             >
               <span>Re-run with AI</span>
@@ -1316,7 +1290,7 @@ export default function ReportView({
                     Top {topHighImpactFixes.length} High-Impact {topHighImpactFixes.length === 1 ? 'Fix' : 'Fixes'}
                   </div>
                   <h2 id="top-high-impact-fixes-heading" className="mt-0.5 text-lg font-semibold text-slate-900 dark:text-white">
-                    Evidence-backed upgrades from your Career Vault &amp; resume
+                    Suggested resume changes
                   </h2>
                 </div>
                 <div className="flex items-center gap-4 shrink-0">
@@ -1353,10 +1327,13 @@ export default function ReportView({
                       </span>
                     </div>
 
-                    <div className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-3 text-xs text-slate-700 dark:text-zinc-300">
-                      <span className="font-semibold text-slate-900 dark:text-white">JD requirement:</span>{' '}
-                      "{fix.jdQuote}"
-                    </div>
+                    {fix.jobEvidence && <SourceQuotation evidence={fix.jobEvidence} />}
+                    {fix.reason?.trim() && (
+                      <div className="text-sm text-slate-700 dark:text-zinc-300">
+                        <p className="font-semibold text-slate-900 dark:text-white">Reason for this change</p>
+                        <p>{fix.reason}</p>
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/40 p-3.5">
@@ -1595,9 +1572,12 @@ export default function ReportView({
                     )}
                   </div>
                 </Section>
-              ) : (
-                <Section title="Skills coverage" subtitle="Matched vs missing">
-                  <SkillsCoverage matched={result.strengths.length} missing={result.missing_skills.length} />
+              ) : hasCoverage && (
+                <Section title="Requirement coverage" subtitle="Possible resume support for the extracted job requirements">
+                  <RequirementCoverage requirements={requirements} />
+                  {(mapping?.resume_truncated || mapping?.job_description_truncated || mapping?.requirements_truncated) && (
+                    <p className="journey-copy mt-2">Only part of the source material was reviewed. These counts cover that portion.</p>
+                  )}
                 </Section>
               )}
             </div>
@@ -1608,7 +1588,7 @@ export default function ReportView({
 
         {activeSection === 'fit-and-gaps' && (
         <div id="report-panel-fit-and-gaps" role="tabpanel" aria-labelledby="report-tab-fit-and-gaps" className="grid gap-6 animate-in fade-in duration-150">
-          {result.requirement_evidence && result.requirement_evidence.requirements.some(isMeaningfulRequirement) && (
+          {result.requirement_evidence && requirements.length > 0 && (
             <RequirementEvidenceView mapping={result.requirement_evidence} onlySupported={isSharedView} />
           )}
           <div className={`grid gap-6 ${isSharedView ? 'grid-cols-1' : 'md:grid-cols-2'}`}>
@@ -1703,22 +1683,7 @@ export default function ReportView({
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          const guidanceData = {
-                            ats_score: result.ats_score,
-                            resume_additions: result.resume_additions || [],
-                            bullet_improvements: result.bullet_improvements || [],
-                            missing_skills: result.missing_skills || [],
-                            missing_projects: result.missing_projects || [],
-                            strengths: result.strengths || [],
-                            target_role: result.target_role,
-                            target_company: result.target_company,
-                            suggestion_quality: result.suggestion_quality,
-                            evaluated_suggestions: result.evaluated_suggestions ?? [],
-                          }
-                          sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
-                          signIn(location.pathname + location.search)
-                        }}
+                        onClick={() => signIn(location.pathname + location.search)}
                         className="inline-flex shrink-0 items-center font-semibold text-brand-700 hover:text-brand-800 underline underline-offset-2 dark:text-brand-300 dark:hover:text-brand-200"
                       >
                         Sign in →
@@ -1908,25 +1873,7 @@ export default function ReportView({
               <div className="mt-2.5 flex items-center gap-3">
                 <Link
                   to={report.id ? `/report/${report.id}/resume` : '/resume-editor/new'}
-                  onClick={() => {
-                    const guidanceData = {
-                      ats_score: result.ats_score,
-                      resume_additions: result.resume_additions || [],
-                      bullet_improvements: result.bullet_improvements || [],
-                      missing_skills: result.missing_skills || [],
-                      missing_projects: result.missing_projects || [],
-                      strengths: result.strengths || [],
-                      target_role: result.target_role,
-                      target_company: result.target_company,
-                      suggestion_quality: result.suggestion_quality,
-                      evaluated_suggestions: result.evaluated_suggestions ?? [],
-                    }
-                    sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify(guidanceData))
-                    sessionStorage.setItem(
-                      'resumeEditor_highlightTarget',
-                      JSON.stringify({ section: toast.section, bulletId: toast.bulletId, snippet: toast.snippet }),
-                    )
-                  }}
+                  onClick={() => prepareEditorHandoff(toast)}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline active:scale-[0.97] transition-transform duration-150 ease-out"
                 >
                   Open in Editor <ArrowRight className="h-3 w-3" aria-hidden="true" />

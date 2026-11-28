@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import { useAuth } from '../auth/AuthContext'
 import ReportView from '../components/ReportView'
 import { clearTransientReview, loadTransientReview, saveTransientReview } from '../transientReview'
@@ -24,7 +25,7 @@ export default function TransientReviewPage() {
       claimTransientReport(report)
         .then((persisted) => {
           clearTransientReview()
-          navigate(`/report/${persisted.id}`, { replace: true, state: { report: persisted } })
+          navigate(`/report/${persisted.id}`, { replace: true })
         })
         .catch(() => {
           claimingRef.current = false
@@ -37,7 +38,7 @@ export default function TransientReviewPage() {
       <div className="card mx-auto max-w-md p-8 text-center">
         <h1 className="text-xl font-semibold text-slate-900 dark:text-white">Review unavailable</h1>
         <p className="mt-2 text-slate-600 dark:text-slate-300">This browser tab no longer has a guest review. Run a new analysis to continue.</p>
-        <Link to="/#analyze" onClick={clearTransientReview} className="btn-primary mt-6 inline-flex">Start a new analysis</Link>
+        <Link to={ANALYZE_PATH} onClick={clearTransientReview} className="btn-primary mt-6 inline-flex">Start a new analysis</Link>
       </div>
     )
   }
@@ -56,7 +57,7 @@ export default function TransientReviewPage() {
             )}
           </>
         ) : user ? (
-          <Link to="/#analyze" className="font-semibold text-brand-800 underline underline-offset-2 dark:text-brand-300">
+          <Link to={ANALYZE_PATH} className="font-semibold text-brand-800 underline underline-offset-2 dark:text-brand-300">
             Run a private analysis to save and track your reports.
           </Link>
         ) : null}

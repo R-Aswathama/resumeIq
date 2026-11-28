@@ -1,4 +1,4 @@
-import type { EvaluatedSuggestion, QualitySuggestion, SuggestionEvidence } from '../types'
+import type { AnalysisResult, EvaluatedSuggestion, QualitySuggestion, SuggestionEvidence } from '../types'
 
 const PRIORITY_ORDER: Record<QualitySuggestion['priority'], number> = {
   high: 0,
@@ -35,13 +35,26 @@ export function evidenceCopy(source: SuggestionEvidence['source'], excerpt?: str
   return excerpt
 }
 
+export function isSourceExcerpt(source: SuggestionEvidence['source'], excerpt?: string | null) {
+  return source !== 'inference' && Boolean(excerpt?.trim()) &&
+    !isJobPageConfiguration(source, excerpt ?? '') && !isBogusJobExcerpt(source, excerpt)
+}
+
 export function getSourceEvidence(suggestion: QualitySuggestion): SuggestionEvidence[] {
-  return suggestion.evidence.filter((evidence) => (
-    evidence.source !== 'inference'
-    && Boolean(evidence.excerpt?.trim())
-    && !isJobPageConfiguration(evidence.source, evidence.excerpt ?? '')
-    && !isBogusJobExcerpt(evidence.source, evidence.excerpt)
-  ))
+  return suggestion.evidence.filter(({ source, excerpt }) => isSourceExcerpt(source, excerpt))
+}
+
+// Rejected suggestions can be removed from the legacy fix lists, so their array indexes can diverge.
+export function getFixJobEvidence(result: AnalysisResult, category: QualitySuggestion['category'], text: string) {
+  const candidates = result.evaluated_suggestions?.filter(({ suggestion, verification_status }) =>
+    verification_status !== 'rejected' && suggestion.category === category && suggestion.text === text,
+  )
+  if (candidates?.length !== 1) return undefined
+  const version = result.requirement_evidence?.job_description_version
+  return getSourceEvidence(candidates[0].suggestion).find(({ source, citation }) =>
+    source === 'job_description' && citation?.passage_id && citation.document_version &&
+    (!version || citation.document_version === version),
+  )
 }
 
 const PLACEHOLDER_RE = /(?:<\s*[A-Za-z0-9_ ]{1,16}\s*>|\[\s*(?:x|y|z|n|metric|number|percentage|percent|scale|company|role)\s*\]|\b(?:x|y|n)\s*%)/i

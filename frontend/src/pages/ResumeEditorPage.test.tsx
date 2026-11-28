@@ -1,3 +1,4 @@
+import { editorHandoffStorage } from '../analysisJdStorage'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -216,7 +217,7 @@ beforeEach(() => {
 describe('ResumeEditorPage', () => {
   it('consumes report guidance from tab-scoped storage once', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
-    window.sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+    editorHandoffStorage('user-1', 'report', 'report-1').setItem('guidance', JSON.stringify({
       ats_score: 82,
       resume_additions: [],
       bullet_improvements: [],
@@ -230,7 +231,7 @@ describe('ResumeEditorPage', () => {
     renderPage()
 
     await waitFor(() => expect(mocks.getResumeDocument).toHaveBeenCalledWith('report-1'))
-    await waitFor(() => expect(window.sessionStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull())
+    await waitFor(() => expect(editorHandoffStorage('user-1', 'report', 'report-1').getItem('guidance')).toBeNull())
     expect(window.localStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
   })
 
@@ -1751,7 +1752,7 @@ describe('ResumeEditorPage', () => {
       warning: null,
     })
 
-    sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+    editorHandoffStorage('user-1', 'resume', 'resume-1').setItem('guidance', JSON.stringify({
       candidate_name: 'Jane Doe',
       target_role: 'Backend Engineer',
       resume_score: 72,
@@ -1820,7 +1821,7 @@ describe('ResumeEditorPage', () => {
       expect(lastDoc?.skills?.[0]?.skills).toContain('Kubernetes')
     }, { timeout: 2000 })
 
-    sessionStorage.removeItem('resumeEditor_preloadedGuidance')
+    editorHandoffStorage('user-1', 'resume', 'resume-1').removeItem('guidance')
   })
 
   it('applies typography and accent updates from the right-edge design icon rail while keeping the content editor open', async () => {
@@ -2109,7 +2110,7 @@ describe('ResumeEditorPage', () => {
       proposals: [],
       decisions: [{ proposal_id: 'prop-1', state: 'applied' }],
     })
-    sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+    editorHandoffStorage('user-1', 'resume', 'resume-1').setItem('guidance', JSON.stringify({
       candidate_name: 'Jane Doe',
       target_role: 'Backend Engineer',
       resume_score: 70,
@@ -2137,7 +2138,7 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByText('ATS fit: 69%')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Re-analyze' })).toBeInTheDocument()
     expect(screen.queryByText(/69% → 74%/)).not.toBeInTheDocument()
-    sessionStorage.removeItem('resumeEditor_preloadedGuidance')
+    editorHandoffStorage('user-1', 'resume', 'resume-1').removeItem('guidance')
   })
 })
 
@@ -2248,12 +2249,12 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     const updatedResume = structuredClone(baseResume)
     updatedResume.experience[0].bullets[0].text = 'Owned end-to-end implementation of distributed caching.'
 
-    window.sessionStorage.setItem('resumeEditor_appliedDraft', JSON.stringify({
+    editorHandoffStorage('user-1', 'report', 'report-1').setItem('appliedDraft', JSON.stringify({
       reportId: 'report-1',
       document: updatedResume,
       updatedAt: Date.now(),
     }))
-    window.sessionStorage.setItem('resumeEditor_highlightTarget', JSON.stringify({
+    editorHandoffStorage('user-1', 'report', 'report-1').setItem('highlight', JSON.stringify({
       section: 'experience',
       bulletId: 'bullet-1',
       snippet: 'Owned end-to-end implementation of distributed caching.',
@@ -2281,7 +2282,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
 
     await waitFor(() => {
       expect(mocks.saveResumeDocument).toHaveBeenCalled()
-      expect(window.sessionStorage.getItem('resumeEditor_appliedDraft')).toBeNull()
+      expect(editorHandoffStorage('user-1', 'report', 'report-1').getItem('appliedDraft')).toBeNull()
     })
   })
 
@@ -2923,7 +2924,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
       ],
     }
     mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithTwoBullets }))
-    window.sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+    editorHandoffStorage('user-1', 'report', 'report-1').setItem('guidance', JSON.stringify({
       candidate_name: 'Jane Doe',
       target_role: 'Backend Engineer',
       resume_score: 70,
@@ -3199,8 +3200,8 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
       ],
     }
     mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithProject }))
-    sessionStorage.setItem(
-      'resumeEditor_preloadedGuidance',
+    editorHandoffStorage('user-1', 'report', 'report-1').setItem(
+      'guidance',
       JSON.stringify({
         ats_score: 70,
         strengths: ['Python'],
@@ -3211,8 +3212,8 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
         target_role: 'Backend Engineer',
       }),
     )
-    sessionStorage.setItem(
-      'resumeEditor_highlightTarget',
+    editorHandoffStorage('user-1', 'report', 'report-1').setItem(
+      'highlight',
       JSON.stringify({
         section: 'experience',
         snippet: 'Built internal search indexing pipeline.',

@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { clearOtherAccountsJobContexts } from '../analysisJdStorage'
 import type { ReactNode } from 'react'
 import {
   beginSignIn,
@@ -26,14 +27,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus | null>(null)
   const [loading, setLoading] = useState(true)
 
+  const authGeneration = useRef(0)
+
   async function refresh() {
+    const generation = ++authGeneration.current
     try {
       const nextStatus = await getAuthStatus()
       const nextUser = nextStatus.sign_in_available ? await getCurrentUser() : null
+      if (generation !== authGeneration.current) return
+      clearOtherAccountsJobContexts(nextUser?.id)
       setStatus(nextStatus)
       setUser(nextUser)
     } finally {
-      setLoading(false)
+      if (generation === authGeneration.current) setLoading(false)
     }
   }
 
@@ -45,14 +51,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     beginSignIn(nextPath)
   }
 
+  function clearSession() {
+    authGeneration.current++
+    clearOtherAccountsJobContexts(null)
+    setUser(null)
+    setLoading(false)
+  }
+
   async function logout() {
     await signOut()
-    setUser(null)
+    clearSession()
   }
 
   async function deleteCurrentAccount() {
     await deleteAccount()
-    setUser(null)
+    clearSession()
   }
 
   return (

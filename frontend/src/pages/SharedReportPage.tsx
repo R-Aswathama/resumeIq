@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import ReportView from '../components/ReportView'
 import { getSharedReport } from '../api/client'
 import { BrandMark } from '../components/BrandLogo'
@@ -68,7 +69,7 @@ export default function SharedReportPage() {
             <Link to="/" className="w-full sm:w-auto btn-primary px-6 py-3 text-sm font-bold">
               Explore TryResumeIQ
             </Link>
-            <Link to="/analyze" className="w-full sm:w-auto btn-outline px-6 py-3 text-sm font-semibold">
+            <Link to={ANALYZE_PATH} className="w-full sm:w-auto btn-outline px-6 py-3 text-sm font-semibold">
               Analyze a resume
             </Link>
           </div>

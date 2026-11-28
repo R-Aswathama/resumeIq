@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import {
   createManualResume,
   downloadManualResumePdf,
@@ -642,7 +643,7 @@ export default function ResumeEditorStartPage() {
       <section className="mx-auto max-w-lg py-16 text-center">
         <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Resume Builder is temporarily unavailable</h1>
         <p className="mt-3 text-slate-600 dark:text-zinc-300">Please try again later.</p>
-        <Link to="/" className="btn-primary mt-7">
+        <Link to={ANALYZE_PATH} className="btn-primary mt-7">
           Back to analysis
         </Link>
       </section>
@@ -1251,7 +1252,7 @@ export default function ResumeEditorStartPage() {
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
-            to="/analyze"
+            to={ANALYZE_PATH}
             className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-300/90 bg-white px-3.5 text-[13px] font-medium text-slate-800 shadow-xs transition-colors hover:border-slate-400 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
           >
             <Target className="h-4 w-4 text-brand-600 dark:text-brand-400" aria-hidden="true" />
@@ -1460,7 +1461,7 @@ export default function ResumeEditorStartPage() {
                       Create first resume
                     </Link>
                     <Link
-                      to="/analyze"
+                      to={ANALYZE_PATH}
                       className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                     >
                       Analyze a job description
