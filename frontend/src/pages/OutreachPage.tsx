@@ -1,3 +1,4 @@
+import SignInPanel from '../components/SignInPanel'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -5,7 +6,6 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
   Check,
   ChevronDown,
   Copy,
@@ -13,13 +13,11 @@ import {
   ExternalLink,
   Eye,
   Lightbulb,
-  Lock,
   Mail,
   RefreshCw,
   Scissors,
   Search,
   Send,
-  ShieldCheck,
   Sparkles,
   User,
   UserCheck,
@@ -67,7 +65,7 @@ function autoTrimToLimit(text: string, limit = 300): string {
 }
 
 export default function OutreachPage() {
-  const { user, loading: authLoading, signIn } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const location = useLocation()
   const studio = useWritingStudio()
   const { documentSearch, isReadyToGenerate } = studio
@@ -154,46 +152,7 @@ export default function OutreachPage() {
   }
 
   if (!user) {
-    return (
-      <div className="relative min-h-[calc(100dvh-10rem)] flex items-center justify-center px-4 py-8">
-        <section className="w-full max-w-lg rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-7 sm:p-9 text-center shadow-sm dark:shadow-none">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-zinc-800 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-zinc-700">
-            <Send className="h-7 w-7" aria-hidden="true" />
-          </div>
-
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 dark:bg-zinc-800 border border-brand-200/60 dark:border-zinc-700 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-700 dark:text-zinc-300 mb-3">
-            <Lock className="h-3 w-3 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-            Recruiter Outreach Studio
-          </span>
-
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            Sign in for Recruiter Outreach
-          </h1>
-          <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-zinc-400 max-w-sm mx-auto">
-            Draft a LinkedIn note, InMail or email using your resume and the job description.
-          </p>
-
-          <div className="mt-6 rounded-2xl border border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 p-5 text-left">
-            <h2 className="text-xs font-bold text-slate-600 dark:text-zinc-400">Example LinkedIn note</h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-800 dark:text-zinc-200">Hi Maya, I saw the platform engineer opening on your payments team. I recently cut a nightly billing check from 40 minutes to 12. Would you be open to a quick chat about the role?</p>
-          </div>
-
-          <button
-            type="button"
-            className="mt-6 w-full min-h-12 rounded-2xl bg-slate-900 hover:bg-brand-600 text-white font-bold text-sm shadow-xs transition-colors flex items-center justify-center gap-2 active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-            onClick={() => signIn(location.pathname + location.search)}
-          >
-            <span>Continue to sign in</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-
-          <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-zinc-500">
-            <ShieldCheck className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" aria-hidden="true" />
-            <span>Private & encrypted career workspace</span>
-          </div>
-        </section>
-      </div>
-    )
+    return <SignInPanel nextPath={location.pathname + location.search + location.hash} />
   }
 
   const personaLabel =

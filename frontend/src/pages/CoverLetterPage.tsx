@@ -1,3 +1,4 @@
+import SignInPanel from '../components/SignInPanel'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -5,16 +6,13 @@ import { motion } from 'framer-motion'
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
   Check,
   Copy,
   Download,
   Lightbulb,
-  Lock,
   Mail,
   RefreshCw,
   Send,
-  ShieldCheck,
   Sparkles,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
@@ -28,7 +26,7 @@ import WritingSourcePicker from '../components/WritingSourcePicker'
 import { ManualCopy, useStudioClipboard } from '../components/StudioClipboard'
 
 export default function CoverLetterPage() {
-  const { user, loading: authLoading, signIn } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const location = useLocation()
   const studio = useWritingStudio()
   const { documentSearch, isReadyToGenerate } = studio
@@ -106,44 +104,7 @@ export default function CoverLetterPage() {
   }
 
   if (!user) {
-    return (
-      <div className="relative min-h-[calc(100dvh-10rem)] flex items-center justify-center px-4 py-8">
-        <section className="w-full max-w-lg rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-7 sm:p-9 text-center shadow-sm dark:shadow-none">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 dark:bg-zinc-800 text-rose-600 dark:text-rose-400 border border-rose-200/70 dark:border-zinc-700">
-            <Mail className="h-7 w-7" aria-hidden="true" />
-          </div>
-
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 dark:bg-zinc-800 border border-rose-200/70 dark:border-zinc-700 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-zinc-300 mb-3">
-            <Lock className="h-3 w-3 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-            AI Cover Letter Studio
-          </span>
-
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Sign in to write a cover letter</h1>
-          <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-zinc-400 max-w-sm mx-auto">
-            We tailor each cover letter to your real experience, skills, and the exact job description you are applying for.
-          </p>
-
-          <div className="mt-6 rounded-2xl border border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 p-5 text-left">
-            <h2 className="text-xs font-bold text-slate-600 dark:text-zinc-400">Example cover letter excerpt</h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-800 dark:text-zinc-200">In my last internship, I cut the nightly billing check from 40 minutes to 12 by batching database queries. I’d bring that same approach to the payment tools your platform team maintains.</p>
-          </div>
-
-          <button
-            type="button"
-            className="mt-6 w-full min-h-12 rounded-2xl bg-slate-900 hover:bg-brand-600 active:bg-brand-700 text-white font-bold text-sm shadow-xs transition-colors duration-150 ease-out flex items-center justify-center gap-2 active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-            onClick={() => signIn(location.pathname + location.search)}
-          >
-            <span>Continue to sign in</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-
-          <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-zinc-500">
-            <ShieldCheck className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" aria-hidden="true" />
-            <span>Private & encrypted career workspace</span>
-          </div>
-        </section>
-      </div>
-    )
+    return <SignInPanel nextPath={location.pathname + location.search + location.hash} />
   }
 
   return (
