@@ -1153,6 +1153,7 @@ async def _render_or_http_error(
             presentation=validated.presentation,
         )
     except RendererClientError as exc:
+        logger.warning("pdf_client_failure code=%s status=%d", exc.code, exc.status_code)
         raise HTTPException(
             status_code=exc.status_code,
             detail={"code": exc.code, "message": str(exc)},

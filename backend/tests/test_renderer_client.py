@@ -134,7 +134,7 @@ def test_renderer_client_rejects_template_mismatch(monkeypatch):
         )
 
 
-def test_renderer_client_maps_safe_overflow_error(monkeypatch):
+def test_renderer_client_maps_safe_overflow_error(monkeypatch, caplog):
     monkeypatch.setattr(settings, "resume_renderer_url", "http://renderer.internal")
 
     async def handler(_request: httpx.Request) -> httpx.Response:
@@ -161,6 +161,7 @@ def test_renderer_client_maps_safe_overflow_error(monkeypatch):
     assert raised.value.code == "too_many_pages"
     assert raised.value.status_code == 422
     assert "compiler details" not in str(raised.value)
+    assert "compiler details" not in caplog.text
 
 
 def test_renderer_client_rejects_non_pdf_response(monkeypatch):

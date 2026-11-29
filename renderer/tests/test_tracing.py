@@ -136,6 +136,7 @@ def test_tectonic_compilation_failures_log_correlation_and_request_ids(monkeypat
     messages = "\n".join(r.getMessage() for r in caplog.records if r.name == "resumeiq.renderer.compiler")
     assert "correlation_id=flow-tec-1" in messages
     assert "request_id=req-tec-2" in messages
+    assert "Undefined control sequence" not in messages
 
 
 def test_tectonic_async_compilation_failures_log_correlation_and_request_ids(monkeypatch, caplog):
@@ -166,3 +167,4 @@ def test_tectonic_async_compilation_failures_log_correlation_and_request_ids(mon
     messages = "\n".join(r.getMessage() for r in caplog.records if r.name == "resumeiq.renderer.compiler")
     assert "correlation_id=flow-async-1" in messages
     assert "request_id=req-async-2" in messages
+    assert "LaTeX Error" not in messages

@@ -1,6 +1,10 @@
 """Internal renderer HTTP boundary tests without invoking a local TeX engine."""
 from __future__ import annotations
 
+import asyncio
+import logging
+
+import httpx
 from fastapi.testclient import TestClient
 import pytest
 
@@ -193,3 +197,47 @@ def test_render_reuses_cached_pdf_without_recompiling(monkeypatch):
     assert len(calls) == 1
 
     clear_pdf_cache()
+def test_render_metrics_count_each_request_once_including_waiters(monkeypatch, caplog):
+    async def run():
+        entered, release = asyncio.Event(), asyncio.Event()
+        calls = 0
+
+        async def compile_fixture(*args):
+            nonlocal calls
+            calls += 1
+            entered.set()
+            await release.wait()
+            return RenderedPdf(content=b"%PDF-fixture", page_count=1, duration_ms=1)
+
+        queued = asyncio.Event()
+        class ObservedSlot(asyncio.Semaphore):
+            async def acquire(self):
+                if self.locked():
+                    queued.set()
+                return await super().acquire()
+
+        monkeypatch.setattr(renderer_main, "_compile_slot", ObservedSlot(1))
+        monkeypatch.setattr(renderer_main, "render_pdf", compile_fixture)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as http:
+            first = asyncio.create_task(http.post("/render", json=_payload()))
+            await asyncio.wait_for(entered.wait(), 5)
+            second = asyncio.create_task(http.post("/render", json=_payload()))
+            try:
+                await asyncio.wait_for(queued.wait(), 5)
+            finally:
+                release.set()
+            a, b = await asyncio.gather(first, second)
+            assert a.status_code == b.status_code == 200
+            assert calls == 1
+            headers = {"If-None-Match": a.headers["ETag"]}
+            assert (await http.post("/render", json=_payload(), headers=headers)).status_code == 304
+            assert (await http.post("/render", json={"document": "private marker"})).status_code == 422
+
+    with caplog.at_level(logging.INFO, logger="resumeiq.renderer"):
+        asyncio.run(run())
+    events = [r.getMessage() for r in caplog.records if r.getMessage().startswith("pdf_render ")]
+    assert len(events) == 4
+    for expected in ["cache=miss status=200", "cache=hit_after_wait status=200",
+                     "cache=hit status=304 queue_ms=none", "cache=unchecked status=422 queue_ms=none failure=invalid_request"]:
+        assert any(expected in event for event in events)
+    assert "private marker" not in caplog.text

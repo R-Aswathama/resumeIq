@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
-import re
+from time import perf_counter
 import uuid
 
 from fastapi import FastAPI, HTTPException, Request
@@ -33,11 +33,11 @@ from .tracing import (
     set_trace_context,
 )
 
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("resumeiq.renderer")
 install_renderer_trace_filter()
 app = FastAPI(title="ResumeIQ Renderer", docs_url=None, redoc_url=None, openapi_url=None)
 _compile_slot = asyncio.Semaphore(1)
-_request_id_pattern = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _max_request_bytes = 512 * 1024
 
 # Default rendering engine (can be monkeypatched by tests as sync or async)
@@ -95,6 +95,25 @@ def _build_render_response(
     return Response(content=rendered.content, media_type="application/pdf", headers=headers)
 
 
+def _cached_response(cached: RenderedPdf, payload: RenderRequest, request_id: str, client_etag: str | None) -> Response:
+    etag = hashlib.sha256(cached.content).hexdigest()
+    if client_etag and client_etag.strip() in {f'W/"{etag}"', f'"{etag}"', etag}:
+        headers = {
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Resume-Page-Count": str(cached.page_count),
+            "X-Resume-Template-Version": payload.template_version,
+            "X-Request-ID": request_id,
+            "ETag": f'W/"{etag}"',
+        }
+        if payload.presentation is not None:
+            headers["X-Resume-Template-ID"] = payload.presentation.template_id
+        if cached.warning:
+            headers["X-Resume-Warning"] = cached.warning
+        return Response(status_code=304, headers=headers)
+    return _build_render_response(cached, payload, request_id)
+
+
 @app.post("/render")
 async def render(payload: RenderRequest, request: Request) -> Response:
     request_id = getattr(request.state, "request_id", None) or _safe_request_id(request.headers.get("x-request-id"))
@@ -106,24 +125,8 @@ async def render(payload: RenderRequest, request: Request) -> Response:
         latex = build_latex(payload.document, payload.template_version, payload.presentation)
         cached = get_cached_pdf(latex)
         if cached is not None:
-            logger.info("Resume render cache hit request_id=%s pages=%s", request_id, cached.page_count)
-            client_etag = request.headers.get("if-none-match")
-            etag = hashlib.sha256(cached.content).hexdigest()
-            if client_etag and client_etag.strip() in {f'W/"{etag}"', f'"{etag}"', etag}:
-                headers = {
-                    "Cache-Control": "no-store",
-                    "X-Content-Type-Options": "nosniff",
-                    "X-Resume-Page-Count": str(cached.page_count),
-                    "X-Resume-Template-Version": payload.template_version,
-                    "X-Request-ID": request_id,
-                    "ETag": f'W/"{etag}"',
-                }
-                if payload.presentation is not None:
-                    headers["X-Resume-Template-ID"] = payload.presentation.template_id
-                if cached.warning:
-                    headers["X-Resume-Warning"] = cached.warning
-                return Response(status_code=304, headers=headers)
-            return _build_render_response(cached, payload, request_id)
+            request.state.pdf_cache = "hit"
+            return _cached_response(cached, payload, request_id, request.headers.get("if-none-match"))
     except Exception:
         latex = None
 
@@ -131,11 +134,20 @@ async def render(payload: RenderRequest, request: Request) -> Response:
         logger.info("Client disconnected before render request_id=%s", request_id)
         return Response(status_code=499)
 
+    request.state.pdf_cache = "miss"
+    queued = perf_counter()
     try:
         async with _compile_slot:
+            request.state.queue_ms = (perf_counter() - queued) * 1000
             if await request.is_disconnected():
                 logger.info("Client disconnected while waiting for compile slot request_id=%s", request_id)
                 return Response(status_code=499)
+
+            # Another request may have compiled this document while we waited.
+            cached = get_cached_pdf(latex) if latex is not None else None
+            if cached is not None:
+                request.state.pdf_cache = "hit_after_wait"
+                return _cached_response(cached, payload, request_id, request.headers.get("if-none-match"))
 
             if asyncio.iscoroutinefunction(render_pdf):
                 rendered = await render_pdf(
@@ -150,18 +162,18 @@ async def render(payload: RenderRequest, request: Request) -> Response:
                     payload.template_version,
                     payload.presentation,
                 )
+            if latex is not None:
+                try:
+                    store_cached_pdf(latex, rendered)
+                except Exception:
+                    pass
     except RendererError as exc:
+        request.state.failure_code = exc.code
         logger.warning("Resume render failed request_id=%s code=%s", request_id, exc.code)
         raise HTTPException(
             status_code=exc.status_code,
             detail={"code": exc.code, "message": str(exc)},
         ) from exc
-
-    if latex is not None:
-        try:
-            store_cached_pdf(latex, rendered)
-        except Exception:
-            pass
 
     logger.info(
         "Resume render completed request_id=%s pages=%s bytes=%s duration_ms=%s",
@@ -182,12 +194,27 @@ class RendererTraceMiddleware(BaseHTTPMiddleware):
         request.state.request_id = request_id
         request.state.correlation_id = correlation_id
         tokens = set_trace_context(correlation_id, request_id)
+        status = 500
         try:
             response = await call_next(request)
+            status = response.status_code
             response.headers["X-Request-ID"] = request_id
             response.headers["X-Correlation-ID"] = correlation_id
             return response
+        except asyncio.CancelledError:
+            status = 499
+            raise
         finally:
+            if request.method == "POST" and request.url.path == "/render":
+                fallback_code = {413: "request_too_large", 422: "invalid_request", 499: "client_closed"}.get(status)
+                if status >= 500:
+                    fallback_code = "internal_error"
+                logger.info(
+                    "pdf_render cache=%s status=%s queue_ms=%s failure=%s",
+                    getattr(request.state, "pdf_cache", "unchecked"), status,
+                    round(request.state.queue_ms, 3) if hasattr(request.state, "queue_ms") else "none",
+                    getattr(request.state, "failure_code", fallback_code or "none"),
+                )
             reset_trace_context(tokens)
 
 

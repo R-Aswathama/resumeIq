@@ -1,18 +1,22 @@
+import GuestStartPanel from '../components/ResumeEditor/GuestStartPanel'
+import ExportFormats from '../components/ResumeEditor/ExportFormats'
+import { useResumePreview } from '../components/ResumeEditor/useResumePreview'
+import { useResumeExports } from '../components/ResumeEditor/useResumeExports'
+import { useDraftBackup } from '../components/ResumeEditor/useDraftBackup'
+import {
+  canonicalize, clearPendingEditorHandoff, documentSignature, hasPendingEditorHandoff, pendingHandoffMatches,
+  readPendingEditorDraft, restoreEditorSession, signature,
+} from '../components/ResumeEditor/editorSession'
 import { requestFeedback } from '../components/FeedbackWidget'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
-import axios from 'axios'
 import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Trash2, X } from 'lucide-react'
 import { Link, Navigate, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
-import { getResumeBuilderStartPath, INVALID_RESUME_START_NOTICE, parseResumeStartIntent } from '../resumeBuilderEntry'
+import { getResumeBuilderStartPath, parseResumeStartIntent } from '../resumeBuilderEntry'
 import { useAuth } from '../auth/AuthContext'
 import {
   appendToCareerVault,
-  createGuestResume,
   createManualResume,
-  downloadGuestResumePdf,
-  downloadResumePdf,
-  downloadManualResumePdf,
   draftSummaryInline,
   generateCoverLetter,
   getCareerVault,
@@ -21,10 +25,6 @@ import {
   getManualResumeJobGuidance,
   getResumeDocument,
   linkSavedResumeToReport,
-  previewGuestResumePdf,
-  previewManualResumePdf,
-  previewResumePdf,
-  recordReportReviewEvent,
   renameManualResume,
   reviewManualResume,
   rewriteBulletInline,
@@ -63,12 +63,11 @@ import { updateResumeStyle } from '../components/ResumeEditor/resumeStyleState'
 import ResumeSectionEditor, { type HighlightTarget } from '../components/ResumeEditor/ResumeSectionEditor'
 import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuidance'
 import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/types'
-import { isSectionComplete, safeLocalFilename } from '../components/ResumeEditor/editorUtils'
+import { isSectionComplete } from '../components/ResumeEditor/editorUtils'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import {
   applyAdditionToResume,
   defaultSectionTitle,
-  prepareResumeForPreview,
   prepareResumeForSubmission,
   synchronizeResumeSectionOrder,
 } from '../components/ResumeEditor/resumeDraft'
@@ -96,15 +95,12 @@ import {
 import {
   clearLocalDraftBackup,
   formatBackupAge,
-  readLocalDraftBackup,
-  saveLocalDraftBackup,
   type LocalDraftBackup,
 } from '../components/ResumeEditor/draftRecovery'
 import type {
   AnalysisResult,
   CoverLetter,
   DuplicateBulletProposal,
-  GuestResumeDocument,
   InlineBulletRewriteResponse,
   InlineSummaryDraftResponse,
   InlineSummaryTone,
@@ -269,15 +265,6 @@ export default function ResumeEditorPage({ guestSession }: {
   const [saveModalError, setSaveModalError] = useState<string | null>(null)
   const [inlineRenaming, setInlineRenaming] = useState(false)
   const [inlineNameDraft, setInlineNameDraft] = useState('')
-  const [downloaded, setDownloaded] = useState<'current' | 'earlier' | null>(null)
-  const [downloading, setDownloading] = useState(false)
-  const [downloadingDocx, setDownloadingDocx] = useState(false)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [previewStatus, setPreviewStatus] = useState<'idle' | 'updating' | 'current' | 'error'>('idle')
-  const [previewError, setPreviewError] = useState<string | null>(null)
-  const [pageCount, setPageCount] = useState<1 | 2 | null>(null)
-  const [previewWarning, setPreviewWarning] = useState<string | null>(null)
-  const [previewNonce, setPreviewNonce] = useState(0)
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [sourceLoading, setSourceLoading] = useState(false)
   const [sourceError, setSourceError] = useState<string | null>(null)
@@ -472,10 +459,10 @@ export default function ResumeEditorPage({ guestSession }: {
 
   const editRevision = useRef(0)
   const saveRequest = useRef<symbol | null>(null)
-  const downloadRequest = useRef<symbol | null>(null)
-  const renderedSignatureRef = useRef<string>('')
-  const renderedNonceRef = useRef<number>(-1)
-  const lastEtagRef = useRef<string | null>(null)
+  const { download, downloadDocx, downloaded, downloading, downloadingDocx, clearDownloaded, resetExports, cancelExports } = useResumeExports({
+    draft, decisions, presentation: editor?.presentation, resumeDisplayName, id, guestMode, standalone,
+    signedIn: Boolean(user), editRevision, setError, showDraftIssue,
+  })
   const [handoffError, setHandoffError] = useState<string | null>(null)
   const [handoffAttempt, setHandoffAttempt] = useState(0)
   const guestPromotion = useRef<{
@@ -504,7 +491,7 @@ export default function ResumeEditorPage({ guestSession }: {
     const deactivate = () => {
       active = false
       saveRequest.current = null
-      downloadRequest.current = null
+      cancelExports()
     }
     if (guestMode) {
       setLoading(false)
@@ -525,9 +512,7 @@ export default function ResumeEditorPage({ guestSession }: {
     setLoadError(null)
     setError(null)
     setSaveStatus('idle')
-    setDownloading(false)
-    setDownloaded(null)
-    lastEtagRef.current = null
+    resetExports()
     const loadDocument = standalone ? getManualResume : getResumeDocument
     loadDocument(id)
       .then((loaded) => {
@@ -538,47 +523,12 @@ export default function ResumeEditorPage({ guestSession }: {
         }
         setCoverLetter(loaded.cover_letter ? { body: loaded.cover_letter } : null)
         if (loaded.document) {
-          const synchronized = synchronizeResumeSectionOrder(loaded.document)
-          let initialDoc = synchronized
-          setDraft(synchronized)
-          setDecisions(loaded.decisions)
-          setSavedSignature(signature(synchronized, loaded.decisions, loaded.presentation))
-          try {
-            const pending = readPendingEditorDraft(location.pathname)
-            if (pending) {
-              initialDoc = pending.document
-              setDraft(pending.document)
-              setDecisions(pending.decisions)
-            }
-          } catch (caught) {
-            if (!(caught instanceof SyntaxError || caught instanceof TypeError || caught instanceof DOMException)) throw caught
-            setError('The draft from sign-in could not be restored. Your saved resume is unchanged.')
-            if (!(caught instanceof DOMException)) clearPendingEditorHandoff()
-          }
-          try {
-            const appliedRaw = handoffStorage.getItem('appliedDraft')
-            if (appliedRaw) {
-              const applied = JSON.parse(appliedRaw)
-              if (applied.document && (!applied.reportId || applied.reportId === id)) {
-                initialDoc = synchronizeResumeSectionOrder(applied.document)
-                setDraft(initialDoc)
-              }
-            }
-          } catch {}
-
-          const scopeId = loaded.resume_id || loaded.report_id || id
-          if (scopeId) {
-            const backup = readLocalDraftBackup(scopeId)
-            if (
-              backup
-              && documentSignature(synchronizeResumeSectionOrder(backup.document)) !== documentSignature(initialDoc)
-            ) {
-              setPendingRecoveryBackup(backup)
-            } else {
-              if (backup) clearLocalDraftBackup(scopeId)
-              setPendingRecoveryBackup(null)
-            }
-          }
+          const session = restoreEditorSession(loaded.document, loaded, id, location.pathname, handoffStorage)
+          setDraft(session.draft)
+          setDecisions(session.decisions)
+          setSavedSignature(session.savedSignature)
+          setPendingRecoveryBackup(session.backup)
+          if (session.error) setError(session.error)
         }
       })
       .catch((caught: Error) => { if (active) setLoadError(caught.message) })
@@ -765,77 +715,13 @@ export default function ResumeEditorPage({ guestSession }: {
     }
   }, [draft, highlightTarget?.snippet, highlightTarget?.bulletId])
 
-  useEffect(() => {
-    if (!draft || !editor || editor.status !== 'ready') return
-    if (!guestMode && !id) return
-    const previewDocument = prepareResumeForPreview(draft)
-    if (!previewDocument) {
-      setPreviewStatus('idle')
-      setPreviewError(null)
-      return
-    }
-    const currentDraftSignature = signature(draft, decisions, editor.presentation)
-    const isRetry = previewNonce !== renderedNonceRef.current && previewNonce > 0
-    if (!isRetry && currentDraftSignature === renderedSignatureRef.current && previewUrl && previewStatus === 'current') {
-      return
-    }
-    const controller = new AbortController()
-    setPreviewStatus('updating')
-    setPreviewError(null)
-    const delay = isRetry ? 0 : 750
-    const timeout = window.setTimeout(() => {
-      const etag = lastEtagRef.current
-      const request = guestMode
-        ? previewGuestResumePdf(previewDocument, editor.presentation, controller.signal, ...(etag ? [etag] : []))
-        : (standalone ? previewManualResumePdf : previewResumePdf)(
-            id as string,
-            previewDocument,
-            decisions,
-            editor.presentation,
-            controller.signal,
-            ...(etag ? [etag] : []),
-          )
-      request
-        .then((result) => {
-          if (controller.signal.aborted) return
-          renderedSignatureRef.current = currentDraftSignature
-          renderedNonceRef.current = previewNonce
-          if (result.etag) {
-            lastEtagRef.current = result.etag
-          }
-          if (!result.notModified && result.blob) {
-            const nextUrl = URL.createObjectURL(result.blob)
-            setPreviewUrl(nextUrl)
-          }
-          setPageCount(result.pageCount)
-          setPreviewWarning(result.warning ?? null)
-          setPreviewStatus('current')
-        })
-        .catch((caught: unknown) => {
-          if (controller.signal.aborted || axios.isCancel(caught)) return
-          const message = axios.isAxiosError(caught)
-            ? caught.response?.data?.detail?.message ||
-              (typeof caught.response?.data?.detail === 'string' ? caught.response.data.detail : null) ||
-              caught.response?.data?.message ||
-              caught.message
-            : caught instanceof Error
-              ? caught.message
-              : 'Could not update the preview.'
-          setPreviewError(message)
-          setPreviewStatus('error')
-        })
-    }, delay)
-    return () => {
-      window.clearTimeout(timeout)
-      controller.abort()
-    }
-  }, [decisions, draft, editor, guestMode, id, previewNonce, standalone])
-
-  useEffect(() => () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl)
-  }, [previewUrl])
-
-  const currentSignature = draft ? signature(draft, decisions, editor?.presentation) : ''
+  const currentSignature = useMemo(
+    () => draft ? signature(draft, decisions, editor?.presentation) : '',
+    [draft, decisions, editor?.presentation],
+  )
+  const { previewUrl, previewStatus, previewError, pageCount, previewWarning, retryPreview } = useResumePreview({
+    draft, editor, decisions, guestMode, standalone, id, currentDraftSignature: currentSignature,
+  })
   const dirty = guestMode ? Boolean(draft) : Boolean(draft && currentSignature !== savedSignature)
   const flexibleControlsEnabled = true
   const templateGalleryEnabled = Boolean(
@@ -939,6 +825,7 @@ export default function ResumeEditorPage({ guestSession }: {
   const recoveryScopeId = !guestMode
     ? (editor?.resume_id || editor?.report_id || id || null)
     : null
+  useDraftBackup(recoveryScopeId, draft, editor, pendingRecoveryBackup, dirty, savedSignature)
   const sectionSuggestionCounts = draft && (guidance || review || vaultUpgrade || trimResult)
     ? Object.fromEntries(
         BASE_TABS.map((tab) => [
@@ -1098,25 +985,6 @@ export default function ResumeEditorPage({ guestSession }: {
       active = false
     }
   }, [user?.id, guestMode])
-
-  // Crash-safe local draft backup scoped per resume/report while there are unsaved changes
-  useEffect(() => {
-    if (guestMode || !recoveryScopeId || !draft || !editor || editor.status !== 'ready') return
-    if (pendingRecoveryBackup) return
-    if (!dirty) {
-      clearLocalDraftBackup(recoveryScopeId)
-      return
-    }
-    const timeout = window.setTimeout(() => {
-      saveLocalDraftBackup(recoveryScopeId, {
-        savedAt: Date.now(),
-        baseSignature: savedSignature,
-        document: draft,
-        presentation: editor.presentation ?? null,
-      })
-    }, 1200)
-    return () => window.clearTimeout(timeout)
-  }, [dirty, draft, editor, guestMode, pendingRecoveryBackup, recoveryScopeId, savedSignature])
 
   useEffect(() => {
     function handleGlobalEditorKeys(e: KeyboardEvent) {
@@ -1526,7 +1394,7 @@ export default function ResumeEditorPage({ guestSession }: {
       if (recoveryScopeId) clearLocalDraftBackup(recoveryScopeId)
       setPendingRecoveryBackup(null)
       setSaveStatus('saved')
-      setDownloaded(null)
+      clearDownloaded()
       if (user && !guestMode && vaultRawContent !== null) {
         const unsynced = findUnsyncedQuantifiedBullets(saved.document, vaultRawContent)
         setPendingVaultSyncBullets(unsynced)
@@ -1548,76 +1416,6 @@ export default function ResumeEditorPage({ guestSession }: {
       setSaveStatus('error')
     } finally {
       if (saveRequest.current === request) saveRequest.current = null
-      clearFlow(flowId)
-    }
-  }
-
-  async function download() {
-    if (!draft || downloadRequest.current) return
-    if (!guestMode && !id) return
-    const prepared = prepareResumeForSubmission(draft)
-    if (!prepared.document) {
-      showDraftIssue(prepared.issue)
-      return
-    }
-    const request = Symbol('download')
-    const revision = editRevision.current
-    downloadRequest.current = request
-    setError(null)
-    setDownloading(true)
-    const flowId = startFlow('export_pdf')
-    try {
-      const result = guestMode
-        ? await downloadGuestResumePdf(prepared.document, editor?.presentation)
-        : await (standalone ? downloadManualResumePdf : downloadResumePdf)(id as string, prepared.document, decisions, editor?.presentation)
-      if (downloadRequest.current !== request) return
-      if (!result.blob) {
-        throw new Error('PDF download payload was empty.')
-      }
-      const url = URL.createObjectURL(result.blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = result.filename ?? safeLocalFilename(resumeDisplayName || prepared.document.contact.full_name)
-      anchor.click()
-      if (id && user && !standalone && !guestMode) void recordReportReviewEvent(id, 'pdf_export')
-      window.setTimeout(() => URL.revokeObjectURL(url), 0)
-      setDownloaded(editRevision.current === revision ? 'current' : 'earlier')
-    } catch (caught) {
-      if (downloadRequest.current !== request) return
-      setError(caught instanceof Error ? caught.message : 'Could not download the PDF.')
-    } finally {
-      if (downloadRequest.current === request) {
-        downloadRequest.current = null
-        setDownloading(false)
-      }
-      clearFlow(flowId)
-    }
-  }
-
-  async function downloadDocx() {
-    if (!draft || downloadingDocx) return
-    const prepared = prepareResumeForSubmission(draft)
-    if (!prepared.document) {
-      showDraftIssue(prepared.issue)
-      return
-    }
-    setError(null)
-    setDownloadingDocx(true)
-    const flowId = startFlow('export_docx')
-    try {
-      const { resumeDocxBlob } = await import('../components/ResumeEditor/resumeDocx')
-      const blob = await resumeDocxBlob(prepared.document, editor?.presentation)
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = safeLocalFilename(resumeDisplayName || prepared.document.contact.full_name, 'docx')
-      anchor.click()
-      if (id && user && !standalone && !guestMode) void recordReportReviewEvent(id, 'docx_export')
-      window.setTimeout(() => URL.revokeObjectURL(url), 0)
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not download the Word (.docx) file.')
-    } finally {
-      setDownloadingDocx(false)
       clearFlow(flowId)
     }
   }
@@ -1839,7 +1637,7 @@ export default function ResumeEditorPage({ guestSession }: {
     setDraft(syncedNext)
     setError(null)
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
-    setDownloaded(null)
+    clearDownloaded()
   }
 
   function selectSection(section: EditorTab) {
@@ -1957,7 +1755,7 @@ export default function ResumeEditorPage({ guestSession }: {
     setEditor((current) => current ? { ...current, presentation } : current)
     setError(null)
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
-    setDownloaded(null)
+    clearDownloaded()
   }
 
   function undoDesignChange() {
@@ -3604,7 +3402,7 @@ export default function ResumeEditorPage({ guestSession }: {
             pageCount={pageCount}
             warning={previewWarning}
             error={previewError}
-            onRetry={() => setPreviewNonce((value) => value + 1)}
+            onRetry={retryPreview}
             document={draft}
             presentation={editor.presentation}
             canvasActions={canvasActions}
@@ -4056,174 +3854,6 @@ export default function ResumeEditorPage({ guestSession }: {
   )
 }
 
-function pendingHandoffMatches(pathname: string): boolean {
-  const storedPath = sessionStorage.getItem('resumeEditor_pendingPath')
-  return !storedPath || storedPath === pathname
-}
-
-function readPendingEditorDraft(pathname: string) {
-  if (!hasPendingEditorHandoff(pathname)) return null
-  const value = sessionStorage.getItem('resumeEditor_pendingDraft')
-  if (!value) return null
-  const restored = synchronizeResumeSectionOrder(JSON.parse(value) as StructuredResume)
-  prepareResumeForPreview(restored)
-  const decisionsValue = sessionStorage.getItem('resumeEditor_pendingDecisions')
-  const restoredDecisions = decisionsValue ? JSON.parse(decisionsValue) as ResumeProposalDecision[] : []
-  if (!Array.isArray(restoredDecisions)) throw new TypeError('Invalid resume decisions.')
-  return { document: restored, decisions: restoredDecisions }
-}
-
-function hasPendingEditorHandoff(pathname: string): boolean {
-  return pendingHandoffMatches(pathname)
-    && Boolean(sessionStorage.getItem('resumeEditor_pendingAction'))
-    && Boolean(sessionStorage.getItem('resumeEditor_pendingDraft'))
-}
-
-function clearPendingEditorHandoff() {
-  for (const key of ['resumeEditor_pendingDraft', 'resumeEditor_pendingDecisions', 'resumeEditor_pendingAction', 'resumeEditor_pendingPath']) {
-    sessionStorage.removeItem(key)
-  }
-}
-
-function signature(
-  document: StructuredResume,
-  decisions: ResumeProposalDecision[],
-  presentation?: ResumePresentation | null,
-): string {
-  return JSON.stringify(canonicalize({ document, decisions, presentation: presentation ?? null }))
-}
-
-function documentSignature(document: StructuredResume): string {
-  return JSON.stringify(canonicalize(document))
-}
-
-function canonicalize(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonicalize)
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>)
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([key, item]) => [key, canonicalize(item)]),
-    )
-  }
-  return value
-}
-
-function ExportFormats({ downloading, onDownload }: { downloading: boolean; onDownload: () => void }) {
-  const [open, setOpen] = useState(false)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const container = useRef<HTMLDivElement>(null)
-  const id = useId()
-
-  useEffect(() => {
-    if (!open) return
-    const dismiss = (event: PointerEvent) => {
-      if (!container.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', dismiss)
-    return () => document.removeEventListener('pointerdown', dismiss)
-  }, [open])
-
-  return (
-    <div ref={container} className="relative" onBlur={event => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
-    }} onKeyDown={event => {
-      if (event.key === 'Escape' && open) {
-        event.stopPropagation()
-        setOpen(false)
-        trigger.current?.focus()
-      }
-    }}>
-      <button ref={trigger} type="button" aria-label="More export formats" title="More export formats"
-        aria-expanded={open} aria-controls={id} aria-busy={downloading} onClick={() => setOpen(!open)}
-        className="journey-btn-secondary !min-h-11 min-w-11 !p-2">
-        {downloading ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
-          : <ChevronDown aria-hidden="true" className="h-4 w-4" />}
-      </button>
-      <div id={id} hidden={!open} className="absolute right-0 top-full mt-1 w-max rounded-lg border border-border-theme bg-surface p-1 shadow-lg">
-        <button type="button" disabled={downloading} onClick={() => {
-          setOpen(false)
-          trigger.current?.focus()
-          onDownload()
-        }} className="min-h-11 rounded-md px-3 text-sm text-content-primary hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-brand-600">
-          Download Word (.docx)
-        </button>
-      </div>
-    </div>
-  )
-}
-
 function StatePanel({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   return <section className="mx-auto max-w-lg py-16 text-center"><h1 className="text-2xl font-semibold text-slate-900 dark:text-white">{title}</h1><p className="mt-3 text-slate-600 dark:text-slate-300">{body}</p>{children}</section>
-}
-
-function GuestStartPanel({ onReady, invalidStart, accountAvailable }: {
-  onReady: (created: GuestResumeDocument) => void
-  invalidStart: boolean
-  accountAvailable: boolean
-}) {
-  const { signIn } = useAuth()
-  const [fullName, setFullName] = useState('')
-  const [working, setWorking] = useState(false)
-  const [startError, setStartError] = useState<string | null>(null)
-
-  async function startFromScratch() {
-    const candidateName = fullName.trim()
-    if (!candidateName || working) return
-    setWorking(true)
-    setStartError(null)
-    try {
-      onReady(await createGuestResume(candidateName))
-    } catch (caught) {
-      setStartError(caught instanceof Error ? caught.message : 'Could not create this resume.')
-    } finally {
-      setWorking(false)
-    }
-  }
-
-  return (
-    <section aria-labelledby="guest-start-title" className="mx-auto w-full max-w-2xl py-4 sm:py-8">
-      <h1 id="guest-start-title" className="text-2xl font-bold tracking-tight text-content-primary sm:text-3xl">Build and download a resume</h1>
-      <p className="mt-2 text-base leading-relaxed text-content-secondary">
-        Start with your name, add your experience, and download a free PDF without signing in.
-      </p>
-      {invalidStart && <p className="mt-3 text-sm text-content-secondary">{INVALID_RESUME_START_NOTICE}</p>}
-
-      <form className="mt-6" onSubmit={event => { event.preventDefault(); void startFromScratch() }}>
-        <label htmlFor="guest-full-name" className="label">Full name</label>
-        <input id="guest-full-name" className="input min-h-11 w-full max-w-md"
-          value={fullName} maxLength={200} autoComplete="name" required readOnly={working}
-          onChange={event => { setFullName(event.target.value); setStartError(null) }} />
-        {startError && <p role="alert" className="mt-2 text-sm text-rose-700 dark:text-rose-300">{startError}</p>}
-        <div className="mt-4">
-          <button type="submit" disabled={!fullName.trim() || working} aria-busy={working} className="btn-primary min-h-11">
-            {working && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />}
-            {working ? 'Creating resume…' : 'Create resume and continue'}
-          </button>
-        </div>
-      </form>
-
-      <section aria-labelledby="guest-account-methods" className="mt-8 border-t border-border-theme pt-5">
-        <h2 id="guest-account-methods" className="text-base font-semibold text-content-primary">Start with saved material</h2>
-        <p id="guest-account-access" className="mt-1 text-sm text-content-secondary">
-          {accountAvailable ? 'Sign-in required for these options.' : 'Account options are temporarily unavailable.'}
-        </p>
-        <div className="mt-2 flex flex-wrap gap-x-6">
-          <button type="button" disabled={!accountAvailable || working} aria-describedby="guest-account-access"
-            onClick={() => signIn(getResumeBuilderStartPath(true, 'upload'))}
-            className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-brand-700 hover:underline disabled:opacity-60 dark:text-brand-300">
-            Import an existing resume
-          </button>
-          <button type="button" disabled={!accountAvailable || working} aria-describedby="guest-account-access"
-            onClick={() => signIn(getResumeBuilderStartPath(true, 'vault'))}
-            className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-brand-700 hover:underline disabled:opacity-60 dark:text-brand-300">
-            Start from Career Vault
-          </button>
-        </div>
-      </section>
-      <Link to="/resume-editor" className="mt-4 inline-flex min-h-11 items-center text-sm text-content-secondary underline underline-offset-4">
-        Open saved resumes
-      </Link>
-    </section>
-  )
 }

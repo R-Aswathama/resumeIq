@@ -2992,6 +2992,26 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     expect(screen.getByRole('button', { name: 'Apply all (2)' })).toBeInTheDocument()
   })
 
+  it('ignores a Word export that finishes after leaving the document', async () => {
+    const exporter = await import('../components/ResumeEditor/resumeDocx')
+    const pending = deferred<Blob>()
+    const pack = vi.spyOn(exporter, 'resumeDocxBlob').mockReturnValueOnce(pending.promise)
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      const page = renderPage()
+      fireEvent.click(await screen.findByRole('button', { name: 'More export formats' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Download Word (.docx)' }))
+      await waitFor(() => expect(pack).toHaveBeenCalledOnce())
+      page.unmount()
+      await act(async () => pending.resolve(new Blob(['fixture'])))
+      expect(click).not.toHaveBeenCalled()
+    } finally {
+      pack.mockRestore()
+      click.mockRestore()
+    }
+  })
+
   it('exports the active resume draft as a formatted Word (.docx) file from the export formats disclosure', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor({ display_name: 'Jane Doe Backend' }))
     const createObjectURL = vi.fn(() => 'blob:resume-docx')
