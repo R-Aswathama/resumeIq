@@ -65,7 +65,6 @@ function AppLayout() {
     || location.pathname.startsWith('/resume-editor')
 
   const isDashboardPage = location.pathname === '/dashboard' || location.pathname === '/resume-editor' || location.pathname === '/reports'
-  const feedbackInHelp = isDashboardPage || isResumeEditorPage || location.pathname === '/resume-editor/new'
   const pageName = isResumeEditorPage ? 'resume editor' : isDashboardPage ? 'workspace' : isSharedReportPage ? 'shared report'
     : isReportPage ? 'report' : location.pathname === ANALYZE_PATH ? 'analyzer' : 'page'
   const isWidePage =
@@ -92,8 +91,8 @@ function AppLayout() {
       >
         Skip to main content
       </a>
-      <Nav feedbackInHelp={feedbackInHelp} />
-      <main ref={mainRef} id="main-content" tabIndex={-1} className={`scroll-mt-20 mx-auto w-full flex-1 min-h-0 flex flex-col ${isResumeEditorPage ? 'editor-shell px-4 sm:px-6 lg:px-8 pt-2 sm:pt-2.5 pb-2 sm:pb-3' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-6 sm:py-8' : 'px-4 py-8'} ${isResumeEditorPage || isWidePage ? 'max-w-none' : 'max-w-6xl'}`}>
+      <Nav />
+      <main ref={mainRef} id="main-content" tabIndex={-1} className={`scroll-mt-20 mx-auto w-full flex-1 min-h-0 flex flex-col ${isResumeEditorPage ? 'editor-shell px-4 sm:px-6 lg:px-8 pt-2 sm:pt-2.5' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-6 sm:py-8' : 'px-4 py-8'} ${isResumeEditorPage || isWidePage ? 'max-w-none' : 'max-w-6xl'}`}>
         {sessionCheckFailed && (
           <div className="mx-auto my-4 w-full max-w-xl rounded-xl border border-amber-300 p-4 text-slate-900 dark:border-amber-800 dark:text-white">
             <p role="alert">We couldn’t check your account. Try again to reconnect.</p>
@@ -151,7 +150,7 @@ function AppLayout() {
       {!isResumeEditorPage && (
         <Footer compact={Boolean(user) || isFocusedUtilityPage || isReportPage || isSharedReportPage} />
       )}
-      <FeedbackWidget floating={!feedbackInHelp} />
+      <FeedbackWidget />
     </div>
   )
 }

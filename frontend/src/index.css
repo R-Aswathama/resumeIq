@@ -350,6 +350,8 @@ body {
 
   .editor-shell {
     container: editor-shell / inline-size;
+    /* Leave the final editor controls clear of the fixed Help launcher. */
+    padding-bottom: calc(3.25rem + max(1rem, env(safe-area-inset-bottom)));
   }
   /* Only the active two-pane editor needs a bounded work area. */
   .dark .editor-shell .journey-tab[aria-current='step'] {
@@ -368,7 +370,7 @@ body {
   @container editor-shell (min-width: 65.25em) {
     .editor-workspace {
       flex: none;
-      height: max(32rem, calc(100dvh - 5.5rem));
+      height: max(32rem, calc(100dvh - 8.75rem - max(1rem, env(safe-area-inset-bottom))));
     }
   }
   .editor-workspace {

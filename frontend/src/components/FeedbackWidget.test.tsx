@@ -47,7 +47,7 @@ afterEach(() => vi.restoreAllMocks())
 describe('FeedbackWidget', () => {
   it('opens feedback from Help on a focused screen and returns keyboard focus on Escape', async () => {
     render(<MemoryRouter initialEntries={['/resume-editor/guest']}>
-      <Nav feedbackInHelp /><FeedbackWidget floating={false} />
+      <Nav /><FeedbackWidget />
     </MemoryRouter>)
     expect(screen.queryByRole('button', { name: 'Send feedback' })).not.toBeInTheDocument()
     const help = screen.getByRole('button', { name: 'Help and feedback' })
@@ -91,7 +91,7 @@ describe('FeedbackWidget', () => {
     mocks.user = { email: 'member@example.com' }
     renderWidget('/report/private-report-id/resume?tab=skills')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Help and feedback' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Problem' }))
     fireEvent.change(screen.getByLabelText('Your feedback'), {
       target: { value: 'The saved reports page is difficult to scan.' },
@@ -111,7 +111,7 @@ describe('FeedbackWidget', () => {
     let finish!: () => void
     mocks.submitFeedback.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
     renderWidget()
-    const trigger = screen.getByRole('button', { name: 'Send feedback' })
+    const trigger = screen.getByRole('button', { name: 'Help and feedback' })
     fireEvent.click(trigger)
     fireEvent.change(screen.getByLabelText('Your feedback'), { target: { value: 'My feedback for this page.' } })
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send feedback' }))
@@ -127,7 +127,7 @@ describe('FeedbackWidget', () => {
     mocks.submitFeedback.mockRejectedValueOnce(new Error('Feedback service is unavailable.'))
     renderWidget('/resume/example')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Help and feedback' }))
     const message = screen.getByLabelText('Your feedback')
     fireEvent.change(message, { target: { value: 'Please support another resume layout.' } })
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send feedback' }))
@@ -153,7 +153,7 @@ describe('FeedbackWidget', () => {
       </MemoryRouter>,
     )
 
-    const trigger = screen.getByRole('button', { name: 'Send feedback' })
+    const trigger = screen.getByRole('button', { name: 'Help and feedback' })
     await waitFor(() => expect(trigger).toHaveClass('hidden'))
 
     analysisBounds = { top: -700, bottom: -100 }

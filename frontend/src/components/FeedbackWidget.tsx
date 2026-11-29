@@ -34,7 +34,7 @@ function feedbackPagePath(pathname: string): string {
   return pathname
 }
 
-export default function FeedbackWidget({ floating = true }: { floating?: boolean }) {
+export default function FeedbackWidget() {
   const { user } = useAuth()
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -166,18 +166,18 @@ export default function FeedbackWidget({ floating = true }: { floating?: boolean
 
   return (
     <>
-      {floating && <button
+      <button
         ref={triggerRef}
         type="button"
         onClick={() => { opener.current = triggerRef.current; setOpen(true) }}
-        className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-30 h-11 w-11 place-items-center rounded-xl border border-border-theme bg-surface text-sm font-semibold text-brand-600 dark:text-brand-400 shadow-lg transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out hover:bg-surface-hover active:scale-[0.95] focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 sm:flex sm:w-auto sm:px-4 ${primaryFlowVisible ? 'hidden sm:flex' : 'grid'}`}
+        className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-30 h-11 w-11 items-center justify-center gap-2 rounded-full border border-border-theme bg-surface text-sm font-semibold text-content-secondary shadow-sm transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out hover:bg-surface-hover active:scale-[0.95] focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 sm:w-auto sm:px-4 ${open ? 'invisible' : ''} ${primaryFlowVisible ? 'hidden sm:flex' : 'flex'}`}
         aria-haspopup="dialog"
-        aria-label="Send feedback"
-        title="Send feedback"
+        aria-label="Help and feedback"
+        title="Help and feedback"
       >
         <MessageSquare className="h-4 w-4" aria-hidden="true" />
-        <span className="hidden sm:inline">Send feedback</span>
-      </button>}
+        <span className="hidden sm:inline">Help</span>
+      </button>
 
       {open && (
         <dialog
@@ -222,7 +222,7 @@ export default function FeedbackWidget({ floating = true }: { floating?: boolean
                     type="button"
                     onClick={closeFeedback}
                     aria-label={privacyContext ? 'Close privacy question' : 'Close feedback'}
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl leading-none text-content-muted hover:bg-surface-hover hover:text-content-primary transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.93] focus:outline-none focus:ring-2 focus:ring-brand-400"
+                    className="grid h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-full text-xl leading-none text-content-muted hover:bg-surface-hover hover:text-content-primary transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.93] focus:outline-none focus:ring-2 focus:ring-brand-400"
                   >
                     ×
                   </button>
@@ -243,7 +243,7 @@ export default function FeedbackWidget({ floating = true }: { floating?: boolean
                               onChange={() => setCategory(option.value)}
                               className="peer sr-only"
                             />
-                            <span className={`peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600 dark:peer-focus-visible:outline-brand-300 grid min-h-11 place-items-center rounded-xl border px-2 text-sm font-semibold transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.97] ${category === option.value ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-500 dark:bg-brand-950/60 dark:text-brand-300' : 'border-border-theme-strong bg-surface text-content-secondary hover:border-brand-300 hover:bg-surface-hover'}`}>
+                            <span className={`peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600 dark:peer-focus-visible:outline-brand-300 grid min-h-11 items-center justify-center gap-2 rounded-full border px-2 text-sm font-semibold transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.97] ${category === option.value ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-500 dark:bg-brand-950/60 dark:text-brand-300' : 'border-border-theme-strong bg-surface text-content-secondary hover:border-brand-300 hover:bg-surface-hover'}`}>
                               {option.label}
                             </span>
                           </label>

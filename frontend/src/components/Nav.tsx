@@ -3,10 +3,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ANALYZE_PATH, isFullWorkspaceView, writingTools } from '../routes'
 import { useAuth } from '../auth/AuthContext'
 import BrandLogo from './BrandLogo'
-import { requestFeedback } from './FeedbackWidget'
 import ThemeToggle from './ThemeToggle'
 
-export default function Nav({ feedbackInHelp = false }: { feedbackInHelp?: boolean }) {
+export default function Nav() {
   const { user, status, loading: checking, sessionCheckFailed, logout } = useAuth()
   const loading = checking || (sessionCheckFailed && !status)
   const location = useLocation()
@@ -156,14 +155,6 @@ export default function Nav({ feedbackInHelp = false }: { feedbackInHelp?: boole
             )}
             {!loading && user && <Link to="/account" aria-current={accountActive ? 'page' : undefined}
               className={`flex min-h-11 items-center rounded-md px-3 py-1.5 text-sm font-medium lg:min-h-0 ${accountActive ? activeNavClass : idleNavClass}`}>Account</Link>}
-            {feedbackInHelp && <button type="button" aria-haspopup="dialog" title="Help and feedback"
-              className={`min-h-11 rounded-lg px-3 text-left text-sm lg:min-h-0 ${idleNavClass}`}
-              onClick={event => {
-                const trigger = menuOpen ? menuButtonRef.current : event.currentTarget
-                setMenuOpen(false)
-                trigger?.focus()
-                requestFeedback('problem')
-              }}>Help and feedback</button>}
             <ThemeToggle className="min-h-11 lg:min-h-0" showLabel />
             {!loading && user && (
               <button
