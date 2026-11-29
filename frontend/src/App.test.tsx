@@ -39,6 +39,20 @@ afterEach(() => {
 })
 
 describe('Public anchor navigation', () => {
+  it('skips the header while preserving the current deep link and history entry', async () => {
+    const router = createMemoryRouter([{ path: '*', element: <App /> }], {
+      initialEntries: ['/resume-builder?source=test#cover-letter'],
+    })
+    render(<RouterProvider router={router} />)
+    await screen.findByRole('link', { name: 'Need a cover letter?' })
+    const location = router.state.location
+    const skip = screen.getByRole('link', { name: 'Skip to main content' })
+    expect(screen.getAllByRole('link')[0]).toBe(skip)
+    fireEvent.click(skip)
+    expect(screen.getByRole('main')).toHaveFocus()
+    expect(router.state.location).toEqual(location)
+  })
+
   it('returns to a builder section when the same hash link is chosen again', async () => {
     render(<MemoryRouter initialEntries={['/resume-builder']}><App /></MemoryRouter>)
     await screen.findByRole('link', { name: 'Need a cover letter?' })

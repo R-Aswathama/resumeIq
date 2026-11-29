@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { MessageSquare } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
@@ -47,9 +47,10 @@ export default function FeedbackWidget({ floating = true }: { floating?: boolean
   const [error, setError] = useState<string | null>(null)
   const [primaryFlowVisible, setPrimaryFlowVisible] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
-  const dialogRef = useRef<HTMLElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const messageRef = useRef<HTMLTextAreaElement>(null)
   const successButtonRef = useRef<HTMLButtonElement>(null)
+  const submission = useRef<symbol | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -96,33 +97,27 @@ export default function FeedbackWidget({ floating = true }: { floating?: boolean
     }
   }, [location.pathname])
 
-  useEffect(() => {
-    if (!open) return
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (!open || !dialog) return
+    const returnFocus = opener.current ?? triggerRef.current
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeFeedback()
-      if (event.key === 'Tab') {
-        const controls = dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), textarea, input, select, a[href]')
-        if (!controls?.length) return
-        const first = controls[0]
-        const last = controls[controls.length - 1]
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
-        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    window.requestAnimationFrame(() => {
-      if (submitted) successButtonRef.current?.focus()
-      else messageRef.current?.focus()
-    })
+    dialog.showModal()
+    messageRef.current?.focus()
     return () => {
+      dialog.close()
       document.body.style.overflow = previousOverflow
-      document.removeEventListener('keydown', handleKeyDown)
+      if (returnFocus?.isConnected) returnFocus.focus()
     }
-  }, [open, submitted])
+  }, [open])
+
+  useLayoutEffect(() => {
+    if (submitted) successButtonRef.current?.focus()
+  }, [submitted])
 
   function closeFeedback() {
+    submission.current = null
     setOpen(false)
     setError(null)
     setSubmitting(false)
@@ -133,12 +128,13 @@ export default function FeedbackWidget({ floating = true }: { floating?: boolean
       setSubmitted(false)
     }
     setContext('product')
-    window.requestAnimationFrame(() => (opener.current ?? triggerRef.current)?.focus())
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting || message.trim().length < 10) return
+    if (submission.current || message.trim().length < 10) return
+    const request = Symbol()
+    submission.current = request
     setSubmitting(true)
     setError(null)
     try {
@@ -148,8 +144,9 @@ export default function FeedbackWidget({ floating = true }: { floating?: boolean
         contact_email: contactEmail.trim() || undefined,
         page_path: feedbackPagePath(location.pathname),
       })
-      setSubmitted(true)
+      if (submission.current === request) setSubmitted(true)
     } catch (caught) {
+      if (submission.current !== request) return
       const defaultError = context === 'privacy'
         ? 'Could not send your privacy question. Please try again.'
         : 'Could not send your feedback. Please try again.'
@@ -158,7 +155,10 @@ export default function FeedbackWidget({ floating = true }: { floating?: boolean
         ? defaultError
         : caughtMessage || defaultError)
     } finally {
-      setSubmitting(false)
+      if (submission.current === request) {
+        submission.current = null
+        setSubmitting(false)
+      }
     }
   }
 
@@ -180,19 +180,18 @@ export default function FeedbackWidget({ floating = true }: { floating?: boolean
       </button>}
 
       {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-end bg-slate-950/40 backdrop-blur-xs sm:items-center sm:justify-center sm:p-4"
+        <dialog
+          ref={dialogRef}
+          aria-labelledby="feedback-title"
+          aria-modal="true"
+          className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none items-end border-0 bg-transparent p-0 text-content-primary open:flex backdrop:bg-slate-950/40 backdrop:backdrop-blur-xs sm:items-center sm:justify-center sm:p-4"
+          onCancel={event => { event.preventDefault(); closeFeedback() }}
+          onKeyDown={event => event.stopPropagation()}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeFeedback()
           }}
         >
-          <section
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="feedback-title"
-            className="modal-dialog animate-modal-in sm:max-w-lg"
-          >
+          <div className="modal-dialog animate-modal-in sm:max-w-lg">
             {submitted ? (
               <div className="px-6 py-10 text-center">
                 <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-xl font-bold text-emerald-700 dark:text-emerald-300" aria-hidden="true">✓</div>
@@ -242,9 +241,9 @@ export default function FeedbackWidget({ floating = true }: { floating?: boolean
                               value={option.value}
                               checked={category === option.value}
                               onChange={() => setCategory(option.value)}
-                              className="sr-only"
+                              className="peer sr-only"
                             />
-                            <span className={`grid min-h-11 place-items-center rounded-xl border px-2 text-sm font-semibold transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.97] ${category === option.value ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-500 dark:bg-brand-950/60 dark:text-brand-300' : 'border-border-theme-strong bg-surface text-content-secondary hover:border-brand-300 hover:bg-surface-hover'}`}>
+                            <span className={`peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600 dark:peer-focus-visible:outline-brand-300 grid min-h-11 place-items-center rounded-xl border px-2 text-sm font-semibold transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.97] ${category === option.value ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-500 dark:bg-brand-950/60 dark:text-brand-300' : 'border-border-theme-strong bg-surface text-content-secondary hover:border-brand-300 hover:bg-surface-hover'}`}>
                               {option.label}
                             </span>
                           </label>
@@ -278,7 +277,7 @@ export default function FeedbackWidget({ floating = true }: { floating?: boolean
 
                   <div>
                     <label htmlFor="feedback-email" className="label">
-                      {privacyContext ? 'Email for a reply' : 'Reply email'} <span className="font-normal text-content-faint">(optional)</span>
+                      {privacyContext ? 'Email for a reply' : 'Reply email'} <span className="font-normal text-content-muted">(optional)</span>
                     </label>
                     <input
                       id="feedback-email"
@@ -309,8 +308,8 @@ export default function FeedbackWidget({ floating = true }: { floating?: boolean
                 </div>
               </form>
             )}
-          </section>
-        </div>
+          </div>
+        </dialog>
       )}
     </>
   )

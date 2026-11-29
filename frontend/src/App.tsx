@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import type { GuestEditorSnapshot } from './pages/ResumeEditorPage'
 import { ANALYZE_PATH, writingTools } from './routes'
@@ -48,6 +48,7 @@ function AppLayout() {
   // Keep guest work across client-side navigation within this signed-out session.
   const guestSession = useMemo(() => ({ current: null as GuestEditorSnapshot | null }), [user?.id])
   const location = useLocation()
+  const mainRef = useRef<HTMLElement>(null)
   const documentKey = JSON.stringify([user?.id, location.pathname])
   const routeParams = new URLSearchParams(location.search)
   const recentOnly = !['view', 'tag', 'company'].some(filter => routeParams.has(filter))
@@ -82,8 +83,18 @@ function AppLayout() {
   return (
     <div className={`flex min-h-[100dvh] ${isResumeEditorPage ? 'overflow-x-clip' : 'overflow-hidden'} flex-col`}>
       <PageMetadata />
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold focus:text-content-primary focus:outline focus:outline-2 focus:outline-brand-600 dark:focus:outline-brand-300"
+        onClick={event => {
+          event.preventDefault()
+          mainRef.current?.focus()
+        }}
+      >
+        Skip to main content
+      </a>
       <Nav feedbackInHelp={feedbackInHelp} />
-      <main className={`mx-auto w-full flex-1 min-h-0 flex flex-col ${isResumeEditorPage ? 'editor-shell px-4 sm:px-6 lg:px-8 pt-2 sm:pt-2.5 pb-2 sm:pb-3' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-6 sm:py-8' : 'px-4 py-8'} ${isResumeEditorPage || isWidePage ? 'max-w-none' : 'max-w-6xl'}`}>
+      <main ref={mainRef} id="main-content" tabIndex={-1} className={`scroll-mt-20 mx-auto w-full flex-1 min-h-0 flex flex-col ${isResumeEditorPage ? 'editor-shell px-4 sm:px-6 lg:px-8 pt-2 sm:pt-2.5 pb-2 sm:pb-3' : isWidePage ? 'px-4 sm:px-6 lg:px-8 py-6 sm:py-8' : 'px-4 py-8'} ${isResumeEditorPage || isWidePage ? 'max-w-none' : 'max-w-6xl'}`}>
         {sessionCheckFailed && (
           <div className="mx-auto my-4 w-full max-w-xl rounded-xl border border-amber-300 p-4 text-slate-900 dark:border-amber-800 dark:text-white">
             <p role="alert">We couldn’t check your account. Try again to reconnect.</p>
