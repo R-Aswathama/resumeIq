@@ -451,16 +451,12 @@ describe('AnalyzeForm', () => {
     expect(screen.getByRole('button', { name: /Analyze my readiness/ })).toBeEnabled()
   })
 
-  it('loads a sample resume + JD preset in one click and supports pasted resume text', async () => {
+  it('submits a pasted resume with the user’s job description', async () => {
     mocks.analyze.mockResolvedValue(report)
     renderForm()
 
-    fireEvent.click(screen.getByRole('button', { name: /Try a sample resume \+ JD/i }))
-    expect(screen.getByText('sample-backend-resume.txt')).toBeInTheDocument()
-    expect((screen.getByLabelText('Job description') as HTMLTextAreaElement).value).toContain('Backend Software Engineer')
-    expect(screen.getByRole('button', { name: 'Analyze my readiness →' })).toBeEnabled()
-
-    // Switch to Paste resume mode and submit pasted text cleanly as a File payload
+    expect(screen.getByLabelText('Job description')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('Job description'), { target: { value: jobDescription } })
     fireEvent.click(screen.getByRole('button', { name: 'Paste resume' }))
     fireEvent.change(screen.getByLabelText('Your resume'), {
       target: { value: 'Arjun Mehta - Backend Engineer with FastAPI, Redis, and PostgreSQL experience.' },

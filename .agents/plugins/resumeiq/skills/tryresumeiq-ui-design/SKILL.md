@@ -39,7 +39,7 @@ TryResumeIQ's features are AI workflows ("verbs"), so clarity, verifiability, an
 
 #### Resume Analyzer (/analyze)
 
-- **Remove blank-canvas friction:** Alongside the drag-and-drop resume zone (PDF, DOCX, TXT, MD up to 10 MB) and JD input (paste text or job link), offer a one-click "Try a sample resume + JD" preset so first-time visitors can experience an analysis in seconds.
+- **Start with the user’s inputs:** Let users upload, paste, or choose a saved resume and provide the job description as text or a link.
 - **Make analysis latency transparent:** Replace generic spinners or cute filler jokes with a single focused progress stepper showing real stages (for example: Extracting resume text -> Parsing job requirements -> Comparing skills and ATS fit -> Drafting evidence-based suggestions).
 - **Attach inline evidence to every suggestion:** Pair every missing skill, ATS flag, or bullet rewrite with the exact phrase from the job description and the corresponding line from the user's resume. Verification builds trust and prevents hallucination anxiety.
 - **Support scoped, human-in-the-loop edits:** Let users accept, dismiss, or tweak individual suggestions one by one with clear before/after diffs rather than regenerating the entire resume.

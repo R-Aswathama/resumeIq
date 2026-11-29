@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
-import { FileText, LoaderCircle, Sparkles, Upload } from 'lucide-react'
+import { FileText, LoaderCircle, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import AnalysisProgress from './AnalysisProgress'
 import { useAuth } from '../auth/AuthContext'
@@ -21,28 +21,6 @@ const RESUME_METHODS = [
   { id: 'text', label: 'Paste resume' },
   { id: 'saved', label: 'Saved resume' },
 ] as const
-
-const SAMPLE_RESUME_TEXT = `Arjun Mehta — Computer Science Student & Backend Engineering Intern
-Email: arjun.mehta@example.edu | GitHub: github.com/arjun-dev
-
-Experience
-Backend Engineering Intern, FinStack Labs (Summer 2026)
-- Worked on database queries and API endpoints for ledger services.
-- Helped deploy containerized services and monitored latency.
-
-Projects & Hackathons
-- Built a fraud detection project during a hackathon using Python and FastAPI.
-- Practiced DSA on LeetCode and Codeforces.
-
-Skills
-Python, FastAPI, PostgreSQL, Docker, Git`
-
-const SAMPLE_JD_TEXT = `Backend Software Engineer (New Grad)
-Requirements:
-- Strong foundation in Data Structures & Algorithms (Graphs, Dynamic Programming, Trees).
-- Experience building REST APIs with Python/FastAPI or Node.js and PostgreSQL.
-- Familiarity with Redis caching, rate limiting, and distributed systems performance tuning.
-- Track record of shipping projects or hackathon prototypes with measurable impact.`
 
 function getJobDescriptionError(mode: 'text' | 'url', text: string, url: string): string | null {
   if (mode === 'text') {
@@ -115,7 +93,6 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
   const [longWait, setLongWait] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [urlFallback, setUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
-  const [sampleNotice, setSampleNotice] = useState(false)
 
   const pastedResumeError = resumeMode === 'text' ? getPastedResumeError(resumeText) : null
   const missingResume = {
@@ -167,7 +144,6 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
     setFile(nextFile)
     setFileError(null)
     setError(null)
-    setSampleNotice(false)
   }
 
   function onDrop(e: DragEvent<HTMLButtonElement>) {
@@ -186,21 +162,6 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
     setJdTouched(false)
     setError(null)
     if (mode === 'url') setUrlFallback(null)
-  }
-
-  function handleLoadSample() {
-    if (submissionInFlight.current || loading) return
-    const sampleFile = new File([SAMPLE_RESUME_TEXT], 'sample-backend-resume.txt', { type: 'text/plain' })
-    if (resumeMode === 'saved') setResumeMode('file')
-    setFile(sampleFile)
-    setFileError(null)
-    setResumeText(SAMPLE_RESUME_TEXT)
-    setJdMode('text')
-    setJdText(SAMPLE_JD_TEXT)
-    setJdTouched(false)
-    setUrlFallback(null)
-    setError(null)
-    setSampleNotice(true)
   }
 
   async function onSubmit(e: FormEvent) {
@@ -290,27 +251,9 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
 
   return (
     <form onSubmit={onSubmit} noValidate aria-label="Resume readiness analysis" className="grid min-w-0 gap-5">
-      {/* Top quick-action bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-slate-500 dark:text-zinc-400">
-          Your saved Career Vault records and synced coding stats are checked automatically during analysis.
-        </p>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={handleLoadSample}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:opacity-50 transition-colors"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />
-          <span>Try a sample resume + JD</span>
-        </button>
-      </div>
-
-      {sampleNotice && (
-        <div className="rounded-lg border border-brand-200 dark:border-brand-800/70 bg-brand-50/70 dark:bg-brand-950/30 px-3.5 py-2 text-xs font-medium text-brand-900 dark:text-brand-200">
-          Sample backend engineer resume and job description loaded. Click Analyze my readiness to preview a full report.
-        </div>
-      )}
+      <p className="text-xs text-slate-500 dark:text-zinc-400">
+        Your saved Career Vault records and synced coding stats are checked automatically during analysis.
+      </p>
 
       {/* Side-by-side 2-column Input Grid */}
       <fieldset disabled={loading} aria-busy={loading} className="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">
@@ -333,7 +276,6 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
                   onClick={() => {
                     setResumeMode(mode)
                     setError(null)
-                    setSampleNotice(false)
                   }}
                   className={`rounded-md px-2.5 py-1 font-medium transition-colors ${resumeMode === mode
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-950 dark:text-white'
