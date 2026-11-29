@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ANALYZE_PATH, writingTools } from '../routes'
+import { ANALYZE_PATH, isFullWorkspaceView, writingTools } from '../routes'
 import { useAuth } from '../auth/AuthContext'
 import BrandLogo from './BrandLogo'
 import { requestFeedback } from './FeedbackWidget'
@@ -38,11 +38,8 @@ export default function Nav({ feedbackInHelp = false }: { feedbackInHelp?: boole
 
   const onLoginPage = location.pathname === '/login'
   const nextPath = onLoginPage ? '/' : `${location.pathname}${location.search}`
-  const dashboardActive = location.pathname === '/dashboard'
-    || location.pathname.startsWith('/resume-editor')
-    || location.pathname.startsWith('/resume/')
-    || location.pathname === '/reports'
-    || /^\/report\/[^/]+\/resume$/.test(location.pathname)
+  const dashboardActive = (location.pathname === '/dashboard' && isFullWorkspaceView(location.search))
+    || location.pathname === '/resume-editor' || location.pathname === '/reports'
   const vaultActive = location.pathname === '/vault'
   const analyzeActive = location.pathname === ANALYZE_PATH
     || (location.pathname.startsWith('/report/') && !/^\/report\/[^/]+\/resume$/.test(location.pathname))
@@ -65,7 +62,7 @@ export default function Nav({ feedbackInHelp = false }: { feedbackInHelp?: boole
 
   const destinations = [
     {
-      to: user ? '/dashboard' : '/resume-editor/guest',
+      to: user ? '/dashboard?view=all' : '/resume-editor/guest',
       label: user ? 'Workspace' : 'Create resume',
       active: user ? dashboardActive : location.pathname === '/resume-editor/guest',
     },

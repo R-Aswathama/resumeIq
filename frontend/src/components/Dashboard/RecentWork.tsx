@@ -27,7 +27,7 @@ export default function RecentWork({ items, loadingLabel, errors, canCreate, can
   return (
     <section aria-labelledby="workspace-heading" className="mx-auto w-full max-w-5xl space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id="workspace-heading" className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">Workspace</h1>
+        <h1 id="workspace-heading" className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">Recent work</h1>
         {canCreate && !empty && <Link to="/resume-editor/new" className={textLink}>New resume</Link>}
       </header>
 
@@ -37,8 +37,7 @@ export default function RecentWork({ items, loadingLabel, errors, canCreate, can
         <h2 className="mb-4 text-xl font-semibold dark:text-white">{canCreate ? 'Create your first resume' : 'Start your first job analysis'}</h2>
         <Link className="btn-primary" to={canCreate ? '/resume-editor/new' : ANALYZE_PATH}>{canCreate ? 'Create a resume' : 'Analyze a resume'}</Link>
       </div>}
-      {items.length > 0 && <section aria-labelledby="recent-work-heading">
-        <h2 id="recent-work-heading" className="mb-2 text-lg font-semibold dark:text-white">Recent work</h2>
+      {items.length > 0 && (
         <ol className="divide-y divide-slate-200 border-y border-slate-200 dark:divide-zinc-800 dark:border-zinc-800">
           {items.map((item, index) => {
             const draft = item.kind === 'resume'
@@ -59,7 +58,7 @@ export default function RecentWork({ items, loadingLabel, errors, canCreate, can
             </li>
           })}
         </ol>
-      </section>}
+      )}
       <div className="flex flex-wrap gap-x-6">
         {!empty && <Link className={textLink} to="/dashboard?view=all">Browse all saved work</Link>}
         {(!empty || canCreate) && <Link className={textLink} to={ANALYZE_PATH}>Analyze a resume</Link>}

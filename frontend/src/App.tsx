@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import type { GuestEditorSnapshot } from './pages/ResumeEditorPage'
-import { ANALYZE_PATH, writingTools } from './routes'
+import { ANALYZE_PATH, isFullWorkspaceView, writingTools } from './routes'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/AuthContext'
 import { ThemeProvider } from './theme/ThemeContext'
@@ -50,8 +50,7 @@ function AppLayout() {
   const location = useLocation()
   const mainRef = useRef<HTMLElement>(null)
   const documentKey = JSON.stringify([user?.id, location.pathname])
-  const routeParams = new URLSearchParams(location.search)
-  const recentOnly = !['view', 'tag', 'company'].some(filter => routeParams.has(filter))
+  const recentOnly = !isFullWorkspaceView(location.search)
   const isReportPage = useMatch('/report/:id') !== null
   const shareMatch = useMatch('/share/:token')
   const showcaseMatch = useMatch('/showcase/:token')

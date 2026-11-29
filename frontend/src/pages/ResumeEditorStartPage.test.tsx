@@ -87,11 +87,9 @@ describe('ResumeEditorStartPage', () => {
     expect(screen.getByRole('link', { name: 'Create new resume' })).toHaveAttribute('href', '/resume-editor/new')
     await waitFor(() => expect(screen.getAllByText('Backend Engineer').length).toBeGreaterThanOrEqual(1))
     expect(screen.getByRole('link', { name: 'Analyze for a job' })).toHaveAttribute('href', '/analyze')
-    expect(screen.getByRole('link', { name: 'Backend Engineer' })).toHaveAttribute('href', '/report/report-1')
-    expect(mocks.getReport).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Details for Backend Engineer' }))
+    expect(screen.getByRole('button', { name: 'Details for Backend Engineer' })).toHaveAttribute('aria-expanded', 'true')
     expect(await screen.findByRole('link', { name: 'Improve resume' })).toHaveAttribute('href', '/report/report-1/resume')
-    expect(screen.getByRole('link', { name: 'View report' })).toHaveAttribute('href', '/report/report-1')
+    expect(screen.getByRole('link', { name: 'Open report' })).toHaveAttribute('href', '/report/report-1')
   })
 
   it('opens the dedicated new resume flow from the primary action', async () => {
@@ -101,7 +99,7 @@ describe('ResumeEditorStartPage', () => {
     expect(await screen.findByText('New resume methods')).toBeInTheDocument()
   })
 
-  it('lists saved manual resumes and exposes Continue editing in the live inspector', async () => {
+  it('lists saved manual resumes and exposes Edit resume in the live inspector', async () => {
     mocks.getManualResumes.mockResolvedValue([
       {
         id: 'resume-1',
@@ -113,11 +111,9 @@ describe('ResumeEditorStartPage', () => {
     ])
     renderPage()
 
-    expect(await screen.findByRole('link', { name: 'Backend portfolio resume' })).toHaveAttribute('href', '/resume/resume-1')
-    expect(mocks.getManualResume).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Details for Backend portfolio resume' }))
+    expect(await screen.findByRole('button', { name: 'Details for Backend portfolio resume' })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('link', { name: 'Analyze this saved resume' })).toHaveAttribute('href', '/analyze?resumeId=resume-1')
-    expect(screen.getByRole('link', { name: 'Continue editing' })).toHaveAttribute('href', '/resume/resume-1')
+    expect(screen.getByRole('link', { name: 'Edit resume' })).toHaveAttribute('href', '/resume/resume-1')
   })
 
   it('renames the selected resume inline without changing its editing link', async () => {
@@ -144,7 +140,7 @@ describe('ResumeEditorStartPage', () => {
 
     await waitFor(() => expect(mocks.renameManualResume).toHaveBeenCalledWith('resume-1', 'Java backend projects'))
     await waitFor(() => expect(screen.getAllByText('Java backend projects').length).toBeGreaterThanOrEqual(1))
-    expect(screen.getByRole('link', { name: 'Continue editing' })).toHaveAttribute('href', '/resume/resume-1')
+    expect(screen.getByRole('link', { name: 'Edit resume' })).toHaveAttribute('href', '/resume/resume-1')
   })
 
   it.each(['success', 'failure'])('locks rename controls while saving and unlocks them after %s', async (outcome) => {
@@ -219,8 +215,8 @@ describe('ResumeEditorStartPage', () => {
     mocks.getManualResumes.mockResolvedValue([{ id: 'draft', display_name: 'Platform draft', updated_at: '2026-07-19' }])
     renderPage('/', recentOnly)
 
-    const draft = await screen.findByRole('link', { name: /Platform draft/ })
-    expect(draft).toHaveAttribute('href', '/resume/draft')
+    const draft = await screen.findByRole(recentOnly ? 'link' : 'button', { name: /Platform draft/ })
+    if (recentOnly) expect(draft).toHaveAttribute('href', '/resume/draft')
     expect(screen.getByText('Loading saved reports…')).toBeVisible()
     await act(() => fail(new Error('Unavailable')))
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load saved reports.')
@@ -228,7 +224,7 @@ describe('ResumeEditorStartPage', () => {
     expect(screen.getByText('Loading saved reports…')).toBeVisible()
     expect(draft).toBeVisible()
     await act(() => recover([{ id: 'report', target_role: 'Platform engineer', created_at: '2026-07-20' }]))
-    expect(await screen.findByRole('link', { name: /Platform engineer/ })).toHaveAttribute('href', '/report/report')
+    expect(await screen.findByRole(recentOnly ? 'link' : 'button', { name: /Platform engineer/ })).toBeVisible()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(mocks.getOwnedReports).toHaveBeenCalledTimes(2)
     expect(mocks.getManualResumes).toHaveBeenCalledTimes(1)
@@ -332,11 +328,6 @@ describe('ResumeEditorStartPage', () => {
     expect(await screen.findByText('Experienced distributed systems engineer.')).toBeInTheDocument()
     expect(screen.getByText('Architected real-time streaming pipeline processing 100k events/sec.')).toBeInTheDocument()
     expect(screen.getByText('Kubernetes')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Close details' }))
-    expect(details).toHaveFocus()
-    expect(screen.queryByText('Kubernetes')).toBeNull()
-    fireEvent.click(details)
-    expect(screen.getByText('Kubernetes')).toBeInTheDocument()
     expect(mocks.getManualResume).toHaveBeenCalledExactlyOnceWith('resume-1')
   })
 
@@ -391,7 +382,7 @@ describe('ResumeEditorStartPage', () => {
     await waitFor(() => expect(mocks.updateResumeTags).toHaveBeenCalledWith('res-1', ['microsoft']))
   })
 
-  it('lets keyboard users inspect adjacent rows and returns focus to the current row', async () => {
+  it('lets keyboard users inspect adjacent rows and selects the first remaining search result', async () => {
     mocks.getOwnedReports.mockResolvedValue([
       { id: 'r1', target_role: 'Engineer', created_at: '2026-10-10', tags: [] },
       { id: 'r2', target_role: 'Architect', created_at: '2026-10-09', tags: [] },
@@ -399,16 +390,15 @@ describe('ResumeEditorStartPage', () => {
     renderPage()
     const first = await screen.findByRole('button', { name: 'Details for Engineer' })
     const second = screen.getByRole('button', { name: 'Details for Architect' })
-    fireEvent.click(first)
-    const close = screen.getByRole('button', { name: 'Close details' })
-    expect(close).toHaveFocus()
-    fireEvent.keyDown(close, { key: 'ArrowDown' })
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+    first.focus()
+    fireEvent.keyDown(first, { key: 'ArrowDown' })
     expect(second).toHaveFocus()
     expect(second).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('link', { name: 'View report' })).toHaveAttribute('href', '/report/r2')
-    fireEvent.keyDown(second, { key: 'Escape' })
-    expect(screen.queryByRole('complementary', { name: 'Selected item details' })).toBeNull()
-    expect(second).toHaveFocus()
+    expect(screen.getByRole('link', { name: 'Open report' })).toHaveAttribute('href', '/report/r2')
+    fireEvent.change(screen.getByRole('textbox', { name: /Search resumes/ }), { target: { value: 'Engineer' } })
+    await waitFor(() => expect(first).toHaveAttribute('aria-expanded', 'true'))
+    expect(screen.getByRole('link', { name: 'Open report' })).toHaveAttribute('href', '/report/r1')
   })
 
   it('searches across resumes, reports, companies, and #tags via one unified search bar', async () => {
@@ -448,7 +438,7 @@ describe('ResumeEditorStartPage', () => {
     expect(screen.queryByText('Amazon Infra Resume')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }))
-    expect(screen.getByText('Amazon Infra Resume')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Details for Amazon Infra Resume' })).toBeInTheDocument()
   })
 
   it('shows honest empty states with no fake scores or hardcoded checkmarks', async () => {
@@ -485,7 +475,7 @@ describe('ResumeEditorStartPage', () => {
     })
     renderPage()
 
-    expect(await screen.findByText('84%')).toBeInTheDocument()
+    await screen.findByRole('button', { name: 'Details for Platform Engineer' })
     fireEvent.click(screen.getByRole('button', { name: 'Details for Platform Engineer' }))
     expect(screen.getAllByText('84%').length).toBeGreaterThanOrEqual(2)
     await waitFor(() => expect(screen.getByText('7 words')).toBeInTheDocument())

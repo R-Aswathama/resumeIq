@@ -199,6 +199,15 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
   const [showAllFilterPills, setShowAllFilterPills] = useState(false)
   const [sortBy, setSortBy] = useState<'recent' | 'match_desc' | 'name_asc'>('recent')
   const [currentPage, setCurrentPage] = useState(1)
+  const [inlineDetails, setInlineDetails] = useState(() => window.matchMedia?.('(max-width: 1023.98px)').matches ?? false)
+  useEffect(() => {
+    const media = window.matchMedia?.('(max-width: 1023.98px)')
+    if (!media) return
+    const update = () => setInlineDetails(media.matches)
+    update()
+    media.addEventListener?.('change', update)
+    return () => media.removeEventListener?.('change', update)
+  }, [])
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
 
   // Inspector inline rename state
@@ -238,23 +247,16 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
     if (next.toString() !== searchParams.toString()) setSearchParams(next)
   }
 
-  function closeDetails() {
-    setSelectedKey(null)
-    const trigger = document.getElementById(`workspace-details-${selectedKey}`)
-    if (trigger) trigger.focus()
-    else searchInputRef.current?.focus()
-  }
-
   function browseItems(event: ReactKeyboardEvent<HTMLElement>) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-    const row = event.currentTarget.closest('li') ?? document.getElementById(`workspace-details-${selectedKey}`)?.closest('li')
+    const row = event.currentTarget.closest('li')
     if (!row) return
     event.preventDefault()
     const next = event.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling
     const button = next?.querySelector('button')
     if (!button?.dataset.itemKey) return
     button.focus()
-    if (selectedKey) setSelectedKey(button.dataset.itemKey)
+    setSelectedKey(button.dataset.itemKey)
   }
 
   function showToast(msg: string) {
@@ -406,10 +408,10 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
     return filteredItems.slice(start, start + STREAM_PAGE_SIZE)
   }, [filteredItems, safePage])
 
-  const selectedItem = paginatedItems.find(item => item.key === selectedKey) ?? null
+  const selectedItem = recentOnly ? null : paginatedItems.find(item => item.key === selectedKey) ?? paginatedItems[0] ?? null
   useEffect(() => {
-    if (selectedKey && !selectedItem) setSelectedKey(null)
-  }, [selectedKey, selectedItem])
+    if (!loadingLabel && selectedKey !== (selectedItem?.key ?? null)) setSelectedKey(selectedItem?.key ?? null)
+  }, [selectedKey, selectedItem, loadingLabel])
 
   // Reset inline rename / tag draft when switching selection
   useEffect(() => {
@@ -420,7 +422,7 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
         setRenameError(null)
       }
     }
-  }, [selectedKey])
+  }, [selectedItem?.key])
 
   // Lazy-fetch selected resume snapshot (cached locally for instant switching)
   useEffect(() => {
@@ -477,9 +479,7 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
 
       if (vaultModalOpen || document.querySelector('dialog[open]')) return
       if (e.key === 'Escape') {
-        if (selectedKey && !inEditable && target?.closest('[aria-label="Saved work"], #workspace-inspector')) {
-          closeDetails()
-        } else if (document.activeElement === searchInputRef.current) {
+        if (document.activeElement === searchInputRef.current) {
           searchInputRef.current?.blur()
         }
         return
@@ -501,7 +501,7 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [recentOnly, vaultModalOpen, selectedKey])
+  }, [recentOnly, vaultModalOpen])
 
   function beginRename(resume: ManualResumeSummary) {
     setRenamingId(resume.id)
@@ -1027,7 +1027,7 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
               to={`/resume/${resume.id}`}
               className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 text-[13px] font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
-              <span>Continue editing</span>
+              <span>Edit resume</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
 
@@ -1184,7 +1184,7 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
               to={`/report/${report.id}`}
               className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 text-slate-700 transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
-              View report
+              Open report
             </Link>
             <Link
               to="/cover-letter"
@@ -1468,29 +1468,21 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
             ) : (
               <ul aria-label="Saved work" className="flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-zinc-800 lg:max-h-[calc(100dvh-18rem)]">
                 {paginatedItems.map((item) => {
-                  const isSelected = item.key === selectedKey
+                  const isSelected = item.key === selectedItem?.key
                   const visibleTags = item.tags.slice(0, 3)
                   const extraTags = item.tags.length - visibleTags.length
                   const scoreStyles = item.kind === 'report' ? getScoreStyles(item.match) : null
 
                   return (
-                    <li key={item.key}
-                      onKeyDown={browseItems}
-                      className={`relative flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors ${
-                        isSelected
-                          ? 'bg-sky-50/80 dark:bg-sky-950/25'
-                          : 'hover:bg-slate-50/80 dark:hover:bg-zinc-800/40'
-                      }`}
-                    >
-                      {isSelected && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r bg-brand-600 dark:bg-brand-400"
-                        />
-                      )}
-
-                      <Link to={`/${item.kind}/${encodeURIComponent(item.id)}`} aria-label={item.title}
-                        className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded focus-visible:outline-brand-600">
+                    <li key={item.key}>
+                      <button type="button" data-item-key={item.key}
+                        aria-label={`Details for ${item.title}`} aria-expanded={isSelected}
+                        aria-controls={isSelected ? 'workspace-inspector' : undefined}
+                        onKeyDown={browseItems} onClick={() => setSelectedKey(item.key)}
+                        className={`group flex min-h-14 w-full items-center gap-3 border-l-[3px] px-4 py-3 text-left focus-visible:outline-brand-600 ${
+                          isSelected ? 'border-brand-600 bg-slate-100 dark:border-zinc-400 dark:bg-zinc-800'
+                            : 'border-transparent hover:bg-slate-50 dark:hover:bg-zinc-800/60'
+                        }`}>
                         {item.kind === 'resume' ? (
                           <span className="grid h-8 w-11 shrink-0 place-items-center rounded-lg border border-slate-200 bg-slate-100/90 text-slate-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                             <FileText className="h-4 w-4" aria-hidden="true" />
@@ -1505,11 +1497,11 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
                           </span>
                         )}
 
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-[13.5px] font-semibold text-slate-900 group-hover:underline dark:text-white">
+                        <span className="block min-w-0 flex-1">
+                          <span className="block truncate text-[13.5px] font-semibold text-slate-900 group-hover:underline dark:text-white">
                             <HighlightText text={item.title} query={searchQuery} />
-                          </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500 dark:text-zinc-400">
+                          </span>
+                          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500 dark:text-zinc-400">
                             <span className="truncate max-w-[240px]">
                               <HighlightText text={item.subtitle} query={searchQuery} />
                             </span>
@@ -1527,23 +1519,17 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
                                 +{extraTags}
                               </span>
                             )}
-                          </div>
-                        </div>
-                      </Link>
+                          </span>
+                        </span>
 
-                      <span className="hidden shrink-0 font-mono text-[11.5px] text-slate-500 sm:inline dark:text-zinc-400">
-                        {formatDate(item.dateIso, true)}
-                      </span>
-                      <button type="button" aria-label={`Details for ${item.title}`} aria-expanded={isSelected}
-                        id={`workspace-details-${item.key}`} data-item-key={item.key}
-                        aria-controls={isSelected ? 'workspace-inspector' : undefined}
-                        onClick={() => {
-                          setSelectedKey(item.key)
-                          document.getElementById('close-workspace-details')?.focus()
-                        }}
-                        className="min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-brand-700 hover:underline focus-visible:outline-brand-600 dark:text-brand-300">
-                        Details
+                        <span className="hidden shrink-0 font-mono text-[11.5px] text-slate-500 sm:inline dark:text-zinc-400">
+                          {formatDate(item.dateIso, true)}
+                        </span>
+                        <ChevronRight aria-hidden="true" className={`size-4 shrink-0 text-content-muted ${isSelected ? 'rotate-90 lg:rotate-0' : ''}`} />
                       </button>
+                      {inlineDetails && isSelected && (
+                        <WorkspaceInspector>{renderInspectorBody(item)}</WorkspaceInspector>
+                      )}
                     </li>
                   )
                 })}
@@ -1598,8 +1584,8 @@ export default function ResumeEditorStartPage({ recentOnly = false }: { recentOn
             </div>
           </div>
 
-          {selectedItem && (
-            <WorkspaceInspector onClose={closeDetails} onBrowse={browseItems}>
+          {!inlineDetails && selectedItem && (
+            <WorkspaceInspector>
               {renderInspectorBody(selectedItem)}
             </WorkspaceInspector>
           )}

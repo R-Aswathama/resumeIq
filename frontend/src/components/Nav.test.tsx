@@ -146,7 +146,9 @@ describe('Nav', () => {
 
   it('opens the signed-in workspace directly from the brand link', () => {
     auth.user = { id: 'owner' }
-    renderNav('/reports')
+    renderNav('/dashboard')
+    expect(screen.getByRole('link', { name: 'Workspace' })).toHaveAttribute('href', '/dashboard?view=all')
+    expect(screen.getByRole('link', { name: 'Workspace' })).not.toHaveAttribute('aria-current')
     expect(screen.getByRole('link', { name: 'TryResumeIQ Home' })).toHaveAttribute('href', '/dashboard')
   })
 })
