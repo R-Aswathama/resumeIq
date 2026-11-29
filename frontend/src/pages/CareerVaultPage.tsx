@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Database,
   ExternalLink,
@@ -234,6 +235,8 @@ export default function CareerVaultPage() {
 
   const [selectedPlatform, setSelectedPlatform] = useState<PlatformKey>('codeforces')
   const [handleInput, setHandleInput] = useState('')
+  const [connectOpen, setConnectOpen] = useState(false)
+  const [profilesOpen, setProfilesOpen] = useState(false)
   const [connectingNew, setConnectingNew] = useState(false)
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null)
   const [connectError, setConnectError] = useState<string | null>(null)
@@ -421,6 +424,8 @@ export default function CareerVaultPage() {
     try {
       const res = await syncVaultPlatform(selectedPlatform, payload)
       applySyncResponse(selectedPlatform, res)
+      setConnectOpen(false)
+      setProfilesOpen(true)
       setHandleInput('')
       setManualOpen(false)
       setManualDraft({ ...EMPTY_MANUAL })
@@ -715,7 +720,7 @@ export default function CareerVaultPage() {
   const currentPlatformMeta = PLATFORM_UI_META[selectedPlatform]
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-8">
+    <div className="mx-auto w-full max-w-[1200px] space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -742,7 +747,6 @@ export default function CareerVaultPage() {
               Use in resume <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           )}
-          <a href="#coding-profiles" className="journey-btn-quiet">Connect profile</a>
           <input hidden ref={fileInput} type="file" accept={RESUME_FILE_ACCEPT} aria-label="Import resume file into Career Vault"
             onChange={event => {
               const file = event.currentTarget.files?.[0]
@@ -773,530 +777,512 @@ export default function CareerVaultPage() {
         </div>
       )}
 
-      <section aria-labelledby="vault-achievements-title" className="space-y-4">
-        <h2 id="vault-achievements-title" className="text-lg font-semibold text-content-primary">Achievements</h2>
-        {records.length > 0 && <p className="text-sm text-content-secondary">
-          Select the achievements to use with your notes in a new resume.
-        </p>}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter records by category">
-            {RECORD_CATEGORIES.map((cat) => {
-              const active = categoryFilter === cat
+      <div className="grid items-start gap-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-8">
+        <aside id="coding-profiles" aria-label="Coding profiles"
+          className="min-w-0 rounded-xl border border-border-theme bg-white p-4 dark:bg-zinc-900">
+          <h2 className="hidden text-base font-semibold text-content-primary lg:block">Coding profiles</h2>
+          {accounts.length > 0 && (
+            <button type="button" aria-expanded={profilesOpen} aria-controls="vault-profile-list"
+              onClick={() => setProfilesOpen(open => !open)}
+              className="flex min-h-11 w-full items-center justify-between font-semibold text-content-primary lg:hidden">
+              Coding profiles ({accounts.length})
+              <ChevronDown size={16} className={profilesOpen ? 'rotate-180' : ''} aria-hidden="true" />
+            </button>
+          )}
+          <div id="vault-profile-list" className={accounts.length > 0 && !profilesOpen ? 'hidden lg:block' : 'block'}>
+            {accounts.map(account => {
+              const accountKey = getAccountKey(account)
+              const meta = PLATFORM_UI_META[account.platform] ?? PLATFORM_UI_META.codeforces
+              const manual = /manual/i.test(account.status || '')
+              const synced = /sync/i.test(account.status || '')
+              const name = account.name || meta.name
+              const busy = busyAccountId !== null
               return (
-                <button
-                  key={cat}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-zinc-950'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
-                  }`}
-                >
-                  {cat === 'all' ? 'All records' : cat}
-                </button>
+                <details key={accountKey} className="group border-b border-border-theme py-1">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded py-2 text-sm [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0">
+                      <strong className="block font-semibold text-content-primary">{name}</strong>
+                      <span className="block break-all text-content-secondary">@{account.handle}</span>
+                      <span className="text-xs text-content-secondary">{manual ? 'Manually entered' : synced ? 'From public profile' : 'Source unavailable'}</span>
+                    </span>
+                    <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-content-secondary group-open:rotate-180" />
+                  </summary>
+                  <div className="space-y-2 pb-2 text-sm">
+                    <p className="text-xs text-content-secondary">{manual ? 'Last entered' : 'Last sync'} · {formatSyncTimestamp(account.last_synced_at)}</p>
+                    <dl className="space-y-1 rounded-lg bg-slate-50 p-2 dark:bg-zinc-950">
+                      {meta.stats(account).map(stat => (
+                        <div key={stat.label} className="flex justify-between gap-2 text-xs">
+                          <dt className="text-content-secondary">{stat.label}</dt>
+                          <dd className="break-words text-right font-medium tabular-nums">{stat.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {account.profile_url && <a href={account.profile_url} target="_blank" rel="noopener noreferrer"
+                      aria-label={`Open ${name} profile for ${account.handle}`}
+                      className="inline-flex min-h-10 items-center gap-1 text-brand-700 underline dark:text-brand-400">Visit profile <ExternalLink size={13} /></a>}
+                    <div className="flex flex-wrap gap-3">
+                      <button type="button" disabled={busy} aria-label={`Re-sync ${name} ${account.handle}`}
+                        className="inline-flex min-h-10 items-center gap-1 disabled:opacity-50" onClick={() => void handleResyncAccount(account)}>
+                        <RefreshCw size={13} /> Refresh
+                      </button>
+                      <button type="button" disabled={busy} aria-label={`Disconnect ${name} ${account.handle}`}
+                        className="inline-flex min-h-10 items-center gap-1 text-rose-700 disabled:opacity-50 dark:text-rose-400" onClick={() => void handleDisconnectAccount(account)}>
+                        <Unlink size={13} /> Disconnect
+                      </button>
+                    </div>
+                  </div>
+                </details>
               )
             })}
+            {!loading && !loadError && !accounts.length && <p className="mt-2 hidden text-sm text-content-secondary lg:block">Bring your coding activity into your Vault.</p>}
+            <button type="button" disabled={loading || Boolean(loadError)}
+              className="journey-btn-secondary w-full lg:mt-3" onClick={() => { setConnectError(null); setConnectOpen(true) }}>
+              <Plus size={16} aria-hidden="true" /> Connect a coding profile
+            </button>
           </div>
+        </aside>
+        <div className="min-w-0 space-y-8">
+          <section aria-labelledby="vault-achievements-title" className="space-y-4">
+            <h2 id="vault-achievements-title" className="text-lg font-semibold text-content-primary">Achievements</h2>
+            {records.length > 0 && <p className="text-sm text-content-secondary">
+              Select the achievements to use with your notes in a new resume.
+            </p>}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter records by category">
+                {RECORD_CATEGORIES.map((cat) => {
+                  const active = categoryFilter === cat
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setCategoryFilter(cat)}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        active
+                          ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-zinc-950'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      {cat === 'all' ? 'All records' : cat}
+                    </button>
+                  )
+                })}
+              </div>
 
-          <div className="relative sm:w-60">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-            <label htmlFor="vault-record-search" className="sr-only">Filter Career Vault records</label>
-            <input
-              id="vault-record-search"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter by skill, title, or tag..."
-              className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder:text-zinc-500"
-            />
-          </div>
-        </div>
+              <div className="relative sm:w-60">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <label htmlFor="vault-record-search" className="sr-only">Filter Career Vault records</label>
+                <input
+                  id="vault-record-search"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter by skill, title, or tag..."
+                  className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder:text-zinc-500"
+                />
+              </div>
+            </div>
 
-        {loading ? (
-          <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-12 text-sm text-slate-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-            <LoaderCircle className="mr-2 h-4 w-4 animate-spin text-brand-600" aria-hidden="true" />
-            Loading your Career Vault...
-          </div>
-        ) : loadError ? null : filteredRecords.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
-            <p className="text-sm font-medium text-slate-800 dark:text-zinc-200">
-              {records.length === 0
-                ? 'Your first achievement goes here.'
-                : 'No Career Vault records match that filter.'}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto">
-              {records.length === 0
-                ? 'Add a project, a work result, or a milestone you want to reuse.'
-                : 'Clear your search query or switch back to All records.'}
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {filteredRecords.map((item) => (
-              <article
-                key={item.id}
-                className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-zinc-900"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
-                        {item.category}
-                      </span>
-                      <span className="text-xs text-slate-500 dark:text-zinc-400">{item.source}</span>
-                      {item.verified && (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Verified
+            {loading ? (
+              <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-12 text-sm text-slate-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                <LoaderCircle className="mr-2 h-4 w-4 animate-spin text-brand-600" aria-hidden="true" />
+                Loading your Career Vault...
+              </div>
+            ) : loadError ? null : filteredRecords.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
+                <p className="text-sm font-medium text-slate-800 dark:text-zinc-200">
+                  {records.length === 0
+                    ? 'Your first achievement goes here.'
+                    : 'No Career Vault records match that filter.'}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto">
+                  {records.length === 0
+                    ? 'Add a project, a work result, or a milestone you want to reuse.'
+                    : 'Clear your search query or switch back to All records.'}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredRecords.map((item) => (
+                  <article
+                    key={item.id}
+                    className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-zinc-900"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
+                            {item.category}
+                          </span>
+                          <span className="text-xs text-slate-500 dark:text-zinc-400">{item.source}</span>
+                          {item.verified && (
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Verified
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-1.5 text-base font-semibold text-slate-900 dark:text-white">
+                          {item.title}
+                        </h3>
+                      </div>
+                      {item.metric && (
+                        <span className="shrink-0 self-start rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+                          {item.metric}
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-1.5 text-base font-semibold text-slate-900 dark:text-white">
-                      {item.title}
-                    </h3>
-                  </div>
-                  {item.metric && (
-                    <span className="shrink-0 self-start rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
-                      {item.metric}
-                    </span>
-                  )}
-                </div>
 
-                <p className="text-sm leading-relaxed text-slate-700 dark:text-zinc-300">{item.bullet}</p>
+                    <p className="text-sm leading-relaxed text-slate-700 dark:text-zinc-300">{item.bullet}</p>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-2.5 dark:border-zinc-800">
-                  <div className="flex flex-wrap gap-1.5">
-                    {item.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-2.5 dark:border-zinc-800">
+                      <div className="flex flex-wrap gap-1.5">
+                        {item.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      aria-pressed={item.in_resume !== false}
-                      disabled={Boolean(busyRecordId)}
-                      onClick={() => void handleToggleInResume(item)}
-                      className={`inline-flex min-h-10 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
-                        item.in_resume !== false
-                          ? 'border-brand-200 bg-brand-50 text-brand-900 dark:border-brand-800/70 dark:bg-brand-950/40 dark:text-brand-200'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700'
-                      }`}
-                    >
-                      {item.in_resume !== false && <Check aria-hidden="true" className="h-3.5 w-3.5" />}
-                      Include in resume
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Copy bullet for ${item.title}`}
-                      onClick={() => void handleCopyBullet(item.id, item.bullet)}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition-colors"
-                      title="Copy resume bullet"
-                    >
-                      {copiedId === item.id ? (
-                        <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                      ) : (
-                        <Copy className="h-4 w-4" aria-hidden="true" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${item.title}`}
-                      disabled={Boolean(busyRecordId)}
-                      onClick={() => { setDeleteError(''); setDeleteTarget(item) }}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
-                      title="Delete record"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-
-        {rawSnippets.length > 0 && (
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Highlights detected in your Raw Brag Sheet Notes
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-zinc-400">
-                  Promote any saved note bullet into a structured Career Vault card.
-                </p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-pressed={item.in_resume !== false}
+                          disabled={Boolean(busyRecordId)}
+                          onClick={() => void handleToggleInResume(item)}
+                          className={`inline-flex min-h-10 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                            item.in_resume !== false
+                              ? 'border-brand-200 bg-brand-50 text-brand-900 dark:border-brand-800/70 dark:bg-brand-950/40 dark:text-brand-200'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700'
+                          }`}
+                        >
+                          {item.in_resume !== false && <Check aria-hidden="true" className="h-3.5 w-3.5" />}
+                          Include in resume
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Copy bullet for ${item.title}`}
+                          onClick={() => void handleCopyBullet(item.id, item.bullet)}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition-colors"
+                          title="Copy resume bullet"
+                        >
+                          {copiedId === item.id ? (
+                            <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                          ) : (
+                            <Copy className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${item.title}`}
+                          disabled={Boolean(busyRecordId)}
+                          onClick={() => { setDeleteError(''); setDeleteTarget(item) }}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
+                          title="Delete record"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
               </div>
-              <button
-                type="button"
-                onClick={() => setRawModalOpen(true)}
-                className="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400"
-              >
-                Edit full notes
-              </button>
-            </div>
-            <div className="divide-y divide-slate-100 dark:divide-zinc-800">
-              {rawSnippets.map((snippet) => (
-                <div key={snippet.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
-                      {snippet.sectionTitle}
-                    </span>
-                    <p className="text-sm text-slate-700 dark:text-zinc-300">{snippet.text}</p>
+            )}
+
+            {rawSnippets.length > 0 && (
+              <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      Highlights detected in your Raw Brag Sheet Notes
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                      Promote any saved note bullet into a structured Career Vault card.
+                    </p>
                   </div>
                   <button
                     type="button"
-                    disabled={submittingRecord}
-                    onClick={() => void handlePromoteSnippet(snippet.text, snippet.sectionTitle, snippet.metrics)}
-                    className="shrink-0 self-start sm:self-center inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+                    onClick={() => setRawModalOpen(true)}
+                    className="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400"
                   >
-                    <Sparkles className="h-3 w-3 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-                    <span>Promote to card</span>
+                    Edit full notes
                   </button>
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
+                <div className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  {rawSnippets.map((snippet) => (
+                    <div key={snippet.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2.5">
+                      <div className="min-w-0">
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                          {snippet.sectionTitle}
+                        </span>
+                        <p className="text-sm text-slate-700 dark:text-zinc-300">{snippet.text}</p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={submittingRecord}
+                        onClick={() => void handlePromoteSnippet(snippet.text, snippet.sectionTitle, snippet.metrics)}
+                        className="shrink-0 self-start sm:self-center inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+                      >
+                        <Sparkles className="h-3 w-3 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                        <span>Promote to card</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
 
-      {/* Multi-Account Platform Connect Bar + Clean Connected Profile Cards */}
-      <section id="coding-profiles" tabIndex={-1} aria-labelledby="coding-profiles-title" className="scroll-mt-20 space-y-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <section
+            aria-labelledby="topic-mastery-heading"
+            className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-zinc-900"
+          >
             <div>
-              <h2 id="coding-profiles-title" className="text-base font-semibold text-slate-900 dark:text-white">
-                Coding profiles
+              <h2 id="topic-mastery-heading" className="text-base font-semibold text-slate-900 dark:text-white">
+                Topic mastery across platforms
               </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                Select a platform and enter your public handle. You can connect multiple accounts per platform.
+              <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+                Aggregated from synced coding handles and tagged Career Vault records.
               </p>
             </div>
-            {currentPlatformMeta.supportsManual && !manualOpen && (
-              <button
-                type="button"
-                onClick={() => setManualOpen(true)}
-                className="text-xs font-medium text-brand-700 hover:underline dark:text-brand-400"
-              >
-                Manual stats fallback
-              </button>
+
+            <div className="space-y-3.5" role="list" aria-label="Topic mastery counts">
+              {topicRows.entries.map(({ topic, count }) => {
+                const pct = topicRows.totalCount > 0 ? Math.max(count > 0 ? 6 : 0, Math.round((count / topicRows.maxCount) * 100)) : 0
+                return (
+                  <div key={topic} role="listitem" className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-700 dark:text-zinc-300">{topic}</span>
+                      <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{count}</span>
+                    </div>
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                      <div
+                        className="h-full rounded-full bg-brand-500 transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            {topicRows.totalCount === 0 && (
+              <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/50 dark:text-zinc-400">
+                Sync a coding handle or tag your Vault records (Graphs, DP, System Design) to visualize topic depth.
+              </p>
             )}
-          </div>
+          </section>
 
-          <form onSubmit={handleConnectAccount} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <div className="sm:w-52 shrink-0">
-              <label htmlFor="vault-platform-select" className="sr-only">
-                Select platform
-              </label>
-              <select
-                id="vault-platform-select"
-                value={selectedPlatform}
-                onChange={(e) => handleSelectPlatform(e.target.value as PlatformKey)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
-              >
-                {PLATFORM_ORDER.map((key) => (
-                  <option key={key} value={key}>
-                    {PLATFORM_UI_META[key].name}
-                  </option>
-                ))}
-              </select>
+        </div>
+      </div>
+
+      {connectOpen && (
+        <VaultDialog titleId="connect-profile-title" busy={connectingNew} onClose={() => setConnectOpen(false)}>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="connect-profile-title" className="text-lg font-semibold">Connect a coding profile</h2>
+              <button type="button" aria-label="Close connect profile" disabled={connectingNew}
+                className="journey-btn-quiet" onClick={() => setConnectOpen(false)}><X size={18} /></button>
             </div>
-
-            <div className="flex-1 min-w-0">
-              <label htmlFor="vault-platform-handle" className="sr-only">
-                Platform handle
-              </label>
-              <input
-                id="vault-platform-handle"
-                value={handleInput}
-                onChange={(e) => {
-                  setHandleInput(e.target.value)
-                  if (connectError) setConnectError(null)
-                }}
-                placeholder={currentPlatformMeta.placeholder}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={connectingNew}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-brand-700 disabled:opacity-50 transition-colors"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${connectingNew ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span>Connect &amp; Sync</span>
-            </button>
-          </form>
-
-          {currentPlatformMeta.supportsManual && manualOpen && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 dark:border-amber-800/60 dark:bg-amber-950/25">
-              <div className="flex items-center justify-between text-xs font-medium text-amber-900 dark:text-amber-200">
-                <span>Manual {currentPlatformMeta.name} Snapshot</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-content-secondary">Enter a public handle. You can add multiple accounts per platform.</p>
+              {currentPlatformMeta.supportsManual && !manualOpen && (
                 <button
                   type="button"
-                  onClick={() => setManualOpen(false)}
-                  className="text-amber-700 hover:underline dark:text-amber-300"
+                  onClick={() => setManualOpen(true)}
+                  className="text-xs font-medium text-brand-700 hover:underline dark:text-brand-400"
                 >
-                  Hide
+                  Manual stats fallback
                 </button>
-              </div>
-              {selectedPlatform === 'codechef' && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    value={manualDraft.rating}
-                    onChange={(e) => setManualDraft((prev) => ({ ...prev, rating: e.target.value }))}
-                    placeholder="Rating"
-                    aria-label="Manual CodeChef rating"
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                  <input
-                    type="text"
-                    maxLength={8}
-                    value={manualDraft.stars}
-                    onChange={(e) => setManualDraft((prev) => ({ ...prev, stars: e.target.value }))}
-                    placeholder="e.g. 5★"
-                    aria-label="Manual CodeChef stars"
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    value={manualDraft.solved}
-                    onChange={(e) => setManualDraft((prev) => ({ ...prev, solved: e.target.value }))}
-                    placeholder="Problems solved"
-                    aria-label="Manual CodeChef problems solved"
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                </div>
-              )}
-              {selectedPlatform === 'hackerrank' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    maxLength={24}
-                    value={manualDraft.stars}
-                    onChange={(e) => setManualDraft((prev) => ({ ...prev, stars: e.target.value }))}
-                    placeholder="e.g. 5★ Problem Solving"
-                    aria-label="Manual HackerRank badge"
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    value={manualDraft.solved}
-                    onChange={(e) => setManualDraft((prev) => ({ ...prev, solved: e.target.value }))}
-                    placeholder="Problems solved"
-                    aria-label="Manual HackerRank problems solved"
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                </div>
-              )}
-              {selectedPlatform === 'hackerearth' && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    value={manualDraft.rating}
-                    onChange={(e) => setManualDraft((prev) => ({ ...prev, rating: e.target.value }))}
-                    placeholder="Rating"
-                    aria-label="Manual HackerEarth rating"
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                  <input
-                    type="text"
-                    maxLength={20}
-                    value={manualDraft.stars}
-                    onChange={(e) => setManualDraft((prev) => ({ ...prev, stars: e.target.value }))}
-                    placeholder="Tier / Rank"
-                    aria-label="Manual HackerEarth tier"
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    value={manualDraft.solved}
-                    onChange={(e) => setManualDraft((prev) => ({ ...prev, solved: e.target.value }))}
-                    placeholder="Problems solved"
-                    aria-label="Manual HackerEarth problems solved"
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                </div>
-              )}
-              {selectedPlatform === 'gfg' && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    value={manualDraft.solved}
-                    onChange={(e) => setManualDraft((prev) => ({ ...prev, solved: e.target.value }))}
-                    placeholder="Problems solved"
-                    aria-label="Manual GFG problems solved"
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    value={manualDraft.score}
-                    onChange={(e) => setManualDraft((prev) => ({ ...prev, score: e.target.value }))}
-                    placeholder="Coding score"
-                    aria-label="Manual GFG coding score"
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    value={manualDraft.rank}
-                    onChange={(e) => setManualDraft((prev) => ({ ...prev, rank: e.target.value }))}
-                    placeholder="Institute rank #"
-                    aria-label="Manual GFG institute rank"
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                  />
-                </div>
               )}
             </div>
-          )}
 
-          {connectError && (
-            <p role="alert" className="text-xs font-medium text-rose-700 dark:text-rose-400">
-              {connectError}
-            </p>
-          )}
-        </div>
-
-        {accounts.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Connected accounts">
-            {accounts.map((account) => {
-              const accKey = getAccountKey(account)
-              const meta = PLATFORM_UI_META[account.platform] ?? PLATFORM_UI_META.codeforces
-              const stats = meta.stats(account)
-              const manual = /manual/i.test(account.status || '')
-              const source = manual ? 'Manually entered' : /sync/i.test(account.status || '') ? 'From public profile' : 'Source unavailable'
-              const isBusy = busyAccountId === accKey
-
-              return (
-                <article
-                  key={accKey}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 gap-3.5 dark:border-zinc-800 dark:bg-zinc-900"
+            <form onSubmit={handleConnectAccount} className="space-y-3">
+              <div className="min-w-0">
+                <label htmlFor="vault-platform-select" className="mb-1 block text-sm font-medium">
+                  Select platform
+                </label>
+                <select
+                  id="vault-platform-select" data-initial-focus
+                  value={selectedPlatform}
+                  onChange={(e) => handleSelectPlatform(e.target.value as PlatformKey)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                        {account.name || meta.name}
-                      </h3>
-                      {account.profile_url ? (
-                        <a
-                          href={account.profile_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Open ${account.name || meta.name} profile for ${account.handle}`}
-                          className="mt-0.5 inline-flex max-w-full items-center gap-1 text-xs font-medium text-slate-600 hover:text-brand-600 dark:text-zinc-400 dark:hover:text-brand-400"
-                        >
-                          <span className="truncate">@{account.handle}</span>
-                          <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        </a>
-                      ) : (
-                        <p className="mt-0.5 text-xs font-medium text-slate-600 dark:text-zinc-400 truncate">
-                          @{account.handle}
-                        </p>
-                      )}
-                      <p className="mt-1 text-xs text-content-secondary">{source}</p>
-                      <p className="text-xs text-content-secondary">
-                        {manual ? 'Last entered' : 'Last sync'} · {formatSyncTimestamp(account.last_synced_at)}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        aria-label={`Re-sync ${account.name || meta.name} ${account.handle}`}
-                        disabled={isBusy}
-                        onClick={() => void handleResyncAccount(account)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition-colors"
-                        title="Refresh stats"
-                      >
-                        <RefreshCw className={`h-3.5 w-3.5 ${isBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Disconnect ${account.name || meta.name} ${account.handle}`}
-                        disabled={isBusy}
-                        onClick={() => void handleDisconnectAccount(account)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
-                        title="Disconnect account"
-                      >
-                        <Unlink className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-                    {stats.map((stat) => (
-                      <div key={stat.label} className="min-w-0">
-                        <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">{stat.label}</div>
-                        <div
-                          className="text-sm font-semibold tabular-nums truncate text-slate-900 dark:text-white"
-                          title={stat.value}
-                        >
-                          {stat.value}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </article>
-              )
-            })}
-          </div>
-        )}
-      </section>
-
-      <section
-        aria-labelledby="topic-mastery-heading"
-        className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <div>
-          <h2 id="topic-mastery-heading" className="text-base font-semibold text-slate-900 dark:text-white">
-            Topic mastery across platforms
-          </h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-            Aggregated from synced coding handles and tagged Career Vault records.
-          </p>
-        </div>
-
-        <div className="space-y-3.5" role="list" aria-label="Topic mastery counts">
-          {topicRows.entries.map(({ topic, count }) => {
-            const pct = topicRows.totalCount > 0 ? Math.max(count > 0 ? 6 : 0, Math.round((count / topicRows.maxCount) * 100)) : 0
-            return (
-              <div key={topic} role="listitem" className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-700 dark:text-zinc-300">{topic}</span>
-                  <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{count}</span>
-                </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
-                  <div
-                    className="h-full rounded-full bg-brand-500 transition-[width] duration-300 ease-out motion-reduce:transition-none"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
+                  {PLATFORM_ORDER.map((key) => (
+                    <option key={key} value={key}>
+                      {PLATFORM_UI_META[key].name}
+                    </option>
+                  ))}
+                </select>
               </div>
-            )
-          })}
-        </div>
 
-        {topicRows.totalCount === 0 && (
-          <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/50 dark:text-zinc-400">
-            Sync a coding handle above or tag your Vault records (Graphs, DP, System Design) to visualize topic depth.
-          </p>
-        )}
-      </section>
+              <div className="flex-1 min-w-0">
+                <label htmlFor="vault-platform-handle" className="mb-1 block text-sm font-medium">
+                  Platform handle
+                </label>
+                <input
+                  id="vault-platform-handle"
+                  value={handleInput}
+                  onChange={(e) => {
+                    setHandleInput(e.target.value)
+                    if (connectError) setConnectError(null)
+                  }}
+                  placeholder={currentPlatformMeta.placeholder}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500"
+                />
+              </div>
+
+
+              {currentPlatformMeta.supportsManual && manualOpen && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 dark:border-amber-800/60 dark:bg-amber-950/25">
+                  <div className="flex items-center justify-between text-xs font-medium text-amber-900 dark:text-amber-200">
+                    <span>Manual {currentPlatformMeta.name} Snapshot</span>
+                    <button
+                      type="button"
+                      onClick={() => setManualOpen(false)}
+                      className="text-amber-700 hover:underline dark:text-amber-300"
+                    >
+                      Hide
+                    </button>
+                  </div>
+                  {selectedPlatform === 'codechef' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        value={manualDraft.rating}
+                        onChange={(e) => setManualDraft((prev) => ({ ...prev, rating: e.target.value }))}
+                        placeholder="Rating"
+                        aria-label="Manual CodeChef rating"
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                      />
+                      <input
+                        type="text"
+                        maxLength={8}
+                        value={manualDraft.stars}
+                        onChange={(e) => setManualDraft((prev) => ({ ...prev, stars: e.target.value }))}
+                        placeholder="e.g. 5★"
+                        aria-label="Manual CodeChef stars"
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={manualDraft.solved}
+                        onChange={(e) => setManualDraft((prev) => ({ ...prev, solved: e.target.value }))}
+                        placeholder="Problems solved"
+                        aria-label="Manual CodeChef problems solved"
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                      />
+                    </div>
+                  )}
+                  {selectedPlatform === 'hackerrank' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        maxLength={24}
+                        value={manualDraft.stars}
+                        onChange={(e) => setManualDraft((prev) => ({ ...prev, stars: e.target.value }))}
+                        placeholder="e.g. 5★ Problem Solving"
+                        aria-label="Manual HackerRank badge"
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={manualDraft.solved}
+                        onChange={(e) => setManualDraft((prev) => ({ ...prev, solved: e.target.value }))}
+                        placeholder="Problems solved"
+                        aria-label="Manual HackerRank problems solved"
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                      />
+                    </div>
+                  )}
+                  {selectedPlatform === 'hackerearth' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        value={manualDraft.rating}
+                        onChange={(e) => setManualDraft((prev) => ({ ...prev, rating: e.target.value }))}
+                        placeholder="Rating"
+                        aria-label="Manual HackerEarth rating"
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                      />
+                      <input
+                        type="text"
+                        maxLength={20}
+                        value={manualDraft.stars}
+                        onChange={(e) => setManualDraft((prev) => ({ ...prev, stars: e.target.value }))}
+                        placeholder="Tier / Rank"
+                        aria-label="Manual HackerEarth tier"
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={manualDraft.solved}
+                        onChange={(e) => setManualDraft((prev) => ({ ...prev, solved: e.target.value }))}
+                        placeholder="Problems solved"
+                        aria-label="Manual HackerEarth problems solved"
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                      />
+                    </div>
+                  )}
+                  {selectedPlatform === 'gfg' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        value={manualDraft.solved}
+                        onChange={(e) => setManualDraft((prev) => ({ ...prev, solved: e.target.value }))}
+                        placeholder="Problems solved"
+                        aria-label="Manual GFG problems solved"
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={manualDraft.score}
+                        onChange={(e) => setManualDraft((prev) => ({ ...prev, score: e.target.value }))}
+                        placeholder="Coding score"
+                        aria-label="Manual GFG coding score"
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        value={manualDraft.rank}
+                        onChange={(e) => setManualDraft((prev) => ({ ...prev, rank: e.target.value }))}
+                        placeholder="Institute rank #"
+                        aria-label="Manual GFG institute rank"
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {connectError && (
+                <p role="alert" className="text-xs font-medium text-rose-700 dark:text-rose-400">
+                  {connectError}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={connectingNew}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-brand-700 disabled:opacity-50 transition-colors"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${connectingNew ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>{connectingNew ? 'Connecting…' : 'Connect & Sync'}</span>
+              </button>
+            </form>
+          </div>
+        </VaultDialog>
+      )}
 
       {/* Add Vault Record Modal */}
       {addModalOpen && (

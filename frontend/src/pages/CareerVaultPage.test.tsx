@@ -313,6 +313,8 @@ describe('CareerVaultPage', () => {
     renderVaultPage()
     await screen.findByText('Smart India Hackathon - Fraud Graph')
 
+    fireEvent.click(screen.getByRole('button', { name: 'Coding profiles (1)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a coding profile' }))
     // Select LeetCode from dropdown and connect first LeetCode account
     fireEvent.change(screen.getByLabelText('Select platform'), { target: { value: 'leetcode' } })
     fireEvent.change(screen.getByLabelText('Platform handle'), { target: { value: 'arjun_dev' } })
@@ -326,6 +328,7 @@ describe('CareerVaultPage', () => {
     })
 
     // Connect a second LeetCode account and verify both stay visible
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a coding profile' }))
     fireEvent.change(screen.getByLabelText('Platform handle'), { target: { value: 'arjun_contest' } })
     fireEvent.click(screen.getByRole('button', { name: /Connect & Sync/i }))
 
@@ -334,6 +337,7 @@ describe('CareerVaultPage', () => {
     expect(screen.getByText('1920')).toBeInTheDocument()
 
     // Re-sync existing Codeforces account
+    fireEvent.click(screen.getByText('@arjun_cf'))
     fireEvent.click(screen.getByRole('button', { name: 'Re-sync Codeforces arjun_cf' }))
     await waitFor(() => {
       expect(mocks.syncVaultPlatform).toHaveBeenCalledWith('codeforces', {
@@ -388,6 +392,8 @@ describe('CareerVaultPage', () => {
     renderVaultPage()
     await screen.findByText('Smart India Hackathon - Fraud Graph')
 
+    fireEvent.click(screen.getByRole('button', { name: 'Coding profiles (1)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a coding profile' }))
     const select = screen.getByLabelText('Select platform') as HTMLSelectElement
     const optionValues = Array.from(select.options).map((o) => o.value)
     expect(optionValues).toEqual([
