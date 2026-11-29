@@ -77,17 +77,17 @@ export default function ResumePreview({
 
   return (
     <section aria-label="Resume preview" className="card flex min-w-0 flex-col overflow-hidden h-full">
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-1.5 shrink-0">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 py-1.5 shrink-0">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+          <h2 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-zinc-100 whitespace-nowrap">
             {activeMode === 'interactive' ? 'Live preview' : 'Exact PDF preview'}
           </h2>
-          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+          <span className="text-slate-300 dark:text-zinc-700" aria-hidden="true">·</span>
           <p
             className={`inline-flex items-center gap-1.5 text-xs font-medium truncate ${
               status === 'error'
                 ? 'text-rose-700 dark:text-rose-400'
-                : 'text-slate-500 dark:text-slate-400'
+                : 'text-slate-500 dark:text-zinc-400'
             }`}
             role="status"
             aria-label="PDF preview status"
@@ -114,7 +114,7 @@ export default function ResumePreview({
             <div
               role="group"
               aria-label="Preview mode"
-              className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/90 p-0.5"
+              className="inline-flex items-center rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-100/90 dark:bg-zinc-800/90 p-0.5"
             >
               <button
                 type="button"
@@ -122,8 +122,8 @@ export default function ResumePreview({
                 onClick={() => setSelectedMode('interactive')}
                 className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                   activeMode === 'interactive'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                    ? 'bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-50 shadow-xs'
+                    : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100'
                 }`}
               >
                 <LayoutTemplate className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -135,8 +135,8 @@ export default function ResumePreview({
                 onClick={() => setSelectedMode('pdf')}
                 className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                   activeMode === 'pdf'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                    ? 'bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-50 shadow-xs'
+                    : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100'
                 }`}
               >
                 <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -153,11 +153,11 @@ export default function ResumePreview({
               onClick={() => setShowAiHighlights((current) => !current)}
               className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 showAiHighlights
-                  ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200'
-                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                  ? 'border-amber-300 dark:border-zinc-700 bg-amber-50 dark:bg-zinc-900 text-amber-900 dark:text-zinc-100'
+                  : 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100'
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-zinc-300" aria-hidden="true" />
               <span>AI tips ({actionableAiCount})</span>
             </button>
           )}
@@ -169,7 +169,7 @@ export default function ResumePreview({
                     ? 'One page is preferred, but two pages are allowed.'
                     : undefined
                 }
-                className={`inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-semibold ${pageCount === 2 ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}`}
+                className={`inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-semibold ${pageCount === 2 ? 'border-amber-200 dark:border-zinc-700 bg-amber-50 dark:bg-zinc-900 text-amber-800 dark:text-zinc-100' : 'border-emerald-200 dark:border-zinc-700 bg-emerald-50 dark:bg-zinc-900 text-emerald-700 dark:text-zinc-300'}`}
               >
                 {pageCount} {pageCount === 1 ? 'page' : 'pages'}
               </span>
@@ -178,7 +178,7 @@ export default function ResumePreview({
                   type="button"
                   onClick={handleApplyCompactLayout}
                   title="Switch to Condensed layout, 9.5pt text, tight spacing, and 0.40in margins to fit on 1 page"
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-300 dark:border-amber-700 bg-amber-100/80 dark:bg-amber-950/70 px-2.5 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-200/80 dark:hover:bg-amber-900/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-300 dark:border-zinc-700 bg-amber-100/80 dark:bg-zinc-900 px-2.5 text-xs font-semibold text-amber-900 dark:text-zinc-100 hover:bg-amber-200/80 dark:hover:bg-zinc-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
                 >
                   <Minimize2 className="h-3 w-3" aria-hidden="true" />
                   <span>Fit to 1 page</span>
@@ -189,7 +189,7 @@ export default function ResumePreview({
                   disabled
                   aria-busy="true"
                   title="Re-checking page count with compact layout"
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 px-2.5 text-xs font-semibold text-amber-900 dark:text-amber-200 opacity-80"
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-300 dark:border-zinc-700 bg-amber-50 dark:bg-zinc-900 px-2.5 text-xs font-semibold text-amber-900 dark:text-zinc-100 opacity-80"
                 >
                   <LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   <span>Checking fit...</span>
@@ -200,7 +200,7 @@ export default function ResumePreview({
                   disabled={aiTrimLoading}
                   onClick={onAiTrimOnePage}
                   title="Compact layout is already applied. Trim filler words from long bullets while keeping all metrics"
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-300 dark:border-amber-700 bg-amber-100/80 dark:bg-amber-950/70 px-2.5 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-200/80 dark:hover:bg-amber-900/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer disabled:opacity-50"
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-300 dark:border-zinc-700 bg-amber-100/80 dark:bg-zinc-900 px-2.5 text-xs font-semibold text-amber-900 dark:text-zinc-100 hover:bg-amber-200/80 dark:hover:bg-zinc-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer disabled:opacity-50"
                 >
                   {aiTrimLoading ? (
                     <LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -216,7 +216,7 @@ export default function ResumePreview({
       </div>
       {trimBanner}
       {showingEarlierPreview && (
-        <p className="journey-copy border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-5 py-3 shrink-0" role="note">
+        <p className="journey-copy border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 px-5 py-3 shrink-0" role="note">
           Showing the last successful preview. It may not include your latest edits.
         </p>
       )}
@@ -228,7 +228,7 @@ export default function ResumePreview({
       )}
       <div className="relative flex flex-1 min-h-0 flex-col sm:flex-row">
         {activeMode === 'interactive' && document ? (
-          <div className="bg-slate-100 dark:bg-slate-950 px-3 pb-5 pt-8 sm:px-5 sm:pt-9 transition-colors flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain">
+          <div className="bg-slate-100 dark:bg-zinc-950 px-3 pb-5 pt-8 sm:px-5 sm:pt-9 transition-colors flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain">
             <InteractiveResumeCanvas
               document={document}
               presentation={presentation}
@@ -245,15 +245,15 @@ export default function ResumePreview({
             />
           </div>
         ) : url ? (
-          <div className="bg-slate-100 dark:bg-slate-950 p-3 sm:p-4 transition-colors flex-1 min-w-0 min-h-0 flex flex-col">
+          <div className="bg-slate-100 dark:bg-zinc-950 p-3 sm:p-4 transition-colors flex-1 min-w-0 min-h-0 flex flex-col">
             <iframe
               title="Resume PDF preview"
               src={`${url}#toolbar=0&navpanes=0`}
-              className="w-full flex-1 min-h-0 border border-slate-300 dark:border-slate-800 bg-white shadow-sm"
+              className="w-full flex-1 min-h-0 border border-slate-300 dark:border-zinc-800 bg-white shadow-sm"
             />
           </div>
         ) : (
-          <div className="journey-copy grid flex-1 min-w-0 min-h-[26rem] place-items-center bg-slate-50 dark:bg-slate-950 px-6 text-center">
+          <div className="journey-copy grid flex-1 min-w-0 min-h-[26rem] place-items-center bg-slate-50 dark:bg-zinc-950 px-6 text-center">
             {status === 'error'
               ? 'The preview is unavailable. Your edits are still in the editor.'
               : status === 'idle'
@@ -264,7 +264,7 @@ export default function ResumePreview({
         {designRail && <ResumeDesignRail {...designRail} checkingFit={designRail.checkingFit ?? checkingFit} />}
       </div>
       {activeMode === 'interactive' ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-xs text-slate-500 dark:text-slate-400 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2 text-xs text-slate-500 dark:text-zinc-400 shrink-0">
           <span>
             {canvasActions
               ? 'Click a section to adjust · Drag handle to reorder · Double-click any item to edit'
@@ -277,7 +277,7 @@ export default function ResumePreview({
           )}
         </div>
       ) : url ? (
-        <div className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-center shrink-0">
+        <div className="border-t border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-center shrink-0">
           <a href={url} target="_blank" rel="noreferrer" className="journey-btn-quiet">
             {status === 'current' ? 'Open preview in a new tab' : 'Open last preview in a new tab'}
           </a>

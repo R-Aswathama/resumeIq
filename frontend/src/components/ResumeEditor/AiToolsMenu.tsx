@@ -102,17 +102,17 @@ export default function AiToolsMenu({
       <div
         role="group"
         aria-label="AI resume tools"
-        className="hidden xl:inline-flex items-center gap-0.5 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/60 p-0.5"
+        className="hidden xl:inline-flex items-center gap-0.5 rounded-xl border border-slate-200/90 dark:border-zinc-700/80 bg-slate-50/90 dark:bg-zinc-800/60 p-0.5"
       >
         {items.map((item) => {
           const Icon = item.icon
           const buttonStyle = item.saved
-            ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs font-semibold'
+            ? 'bg-white dark:bg-zinc-900 text-emerald-700 dark:text-zinc-300 shadow-xs font-semibold'
             : item.active
-              ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-sky-300 shadow-xs font-semibold'
+              ? 'bg-white dark:bg-zinc-900 text-brand-700 dark:text-zinc-300 shadow-xs font-semibold'
               : item.highlight
-                ? 'text-brand-700 dark:text-sky-300 hover:bg-white dark:hover:bg-slate-900 hover:shadow-xs font-semibold'
-                : 'text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-900 hover:text-slate-950 dark:hover:text-white font-medium'
+                ? 'text-brand-700 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-900 hover:shadow-xs font-semibold'
+                : 'text-slate-700 dark:text-zinc-200 hover:bg-white dark:hover:bg-zinc-900 hover:text-slate-950 dark:hover:text-white font-medium'
 
           return (
             <button
@@ -127,10 +127,10 @@ export default function AiToolsMenu({
               <Icon
                 className={`h-3.5 w-3.5 shrink-0 ${
                   item.saved
-                    ? 'text-emerald-600 dark:text-emerald-400'
+                    ? 'text-emerald-600 dark:text-zinc-300'
                     : item.highlight || item.active
-                      ? 'text-brand-600 dark:text-sky-400'
-                      : 'text-slate-500 dark:text-slate-400'
+                      ? 'text-brand-600 dark:text-zinc-300'
+                      : 'text-slate-500 dark:text-zinc-400'
                 }`}
                 aria-hidden="true"
               />
@@ -154,13 +154,13 @@ export default function AiToolsMenu({
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen((prev) => !prev)}
-          className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline inline-flex items-center gap-1.5 !font-semibold text-slate-700 dark:text-slate-200 hover:text-brand-600 dark:hover:text-brand-400 transition-[transform,color] duration-150 ease-out active:scale-[0.96]"
+          className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline inline-flex items-center gap-1.5 !font-semibold text-slate-700 dark:text-zinc-200 hover:text-brand-600 dark:hover:text-zinc-300 transition-[transform,color] duration-150 ease-out active:scale-[0.96]"
         >
-          <Sparkles className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />
+          <Sparkles className="h-3.5 w-3.5 text-brand-500 dark:text-zinc-300" aria-hidden="true" />
           <span>AI Tools</span>
           {hasAnyActive && (
             <span
-              className="h-2 w-2 rounded-full bg-brand-500 ring-2 ring-white dark:ring-slate-900"
+              className="h-2 w-2 rounded-full bg-brand-500 dark:bg-zinc-400 ring-2 ring-white dark:ring-zinc-900"
               title="Active AI enhancements available"
             />
           )}
@@ -176,10 +176,10 @@ export default function AiToolsMenu({
           <div
             role="menu"
             aria-label="AI resume tools"
-            className="absolute right-0 top-full z-50 mt-1.5 w-80 sm:w-96 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150"
+            className="absolute right-0 top-full z-50 mt-1.5 w-80 sm:w-96 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150"
           >
-            <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800/80 mb-1">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <div className="px-3 py-2 border-b border-slate-100 dark:border-zinc-800/80 mb-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
                 AI Assistants
               </p>
             </div>
@@ -195,15 +195,15 @@ export default function AiToolsMenu({
                     onClick={item.onClick}
                     className={`w-full flex items-start gap-3 rounded-xl p-2.5 text-left transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] cursor-pointer group ${
                       item.highlight
-                        ? 'bg-brand-50/60 dark:bg-brand-950/30 hover:bg-brand-100/70 dark:hover:bg-brand-900/40'
-                        : 'hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                        ? 'bg-brand-50/60 dark:bg-zinc-900 hover:bg-brand-100/70 dark:hover:bg-zinc-700'
+                        : 'hover:bg-slate-100 dark:hover:bg-zinc-800/60'
                     }`}
                   >
                     <div
                       className={`rounded-lg p-2 shrink-0 transition-colors ${
                         item.highlight
-                          ? 'bg-brand-100 text-brand-600 dark:bg-brand-900/50 dark:text-brand-400'
-                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 group-hover:bg-white dark:group-hover:bg-slate-700'
+                          ? 'bg-brand-100 text-brand-600 dark:bg-zinc-800 dark:text-zinc-300'
+                          : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300 group-hover:bg-white dark:group-hover:bg-zinc-700'
                       }`}
                     >
                       <Icon className="h-4 w-4" aria-hidden="true" />
@@ -215,13 +215,13 @@ export default function AiToolsMenu({
                           {item.title}
                         </span>
                         {item.badge && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-zinc-900 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-zinc-300">
                             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                             {item.badge}
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
                         {item.description}
                       </p>
                     </div>

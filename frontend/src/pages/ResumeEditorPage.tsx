@@ -2490,10 +2490,10 @@ export default function ResumeEditorPage({ guestSession }: {
               <div className="inline-flex flex-wrap items-center gap-1.5">
                 <span
                   data-testid="live-ats-score-badge"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 px-2.5 py-0.5 text-xs font-bold tabular-nums text-brand-700 dark:text-brand-300"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 dark:border-zinc-700 bg-brand-50 dark:bg-zinc-900 px-2.5 py-0.5 text-xs font-bold tabular-nums text-brand-700 dark:text-zinc-300"
                   title="Last AI-analyzed ATS alignment score. Re-analyze after edits for an updated AI score."
                 >
-                  <Target className="h-3 w-3 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                  <Target className="h-3 w-3 text-brand-600 dark:text-zinc-300" aria-hidden="true" />
                   <span>ATS fit: {liveJdProgress.analyzedAtsScore}%</span>
                 </span>
                 {coverageLabel && (
@@ -2501,7 +2501,7 @@ export default function ResumeEditorPage({ guestSession }: {
                     data-testid="live-keyword-count-badge"
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
                       addedCount > 0
-                        ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                        ? 'border-emerald-200 dark:border-zinc-700 bg-emerald-50 dark:bg-zinc-900 text-emerald-700 dark:text-zinc-300'
                         : 'border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/80 text-slate-700 dark:text-zinc-300'
                     }`}
                     title={
@@ -2517,7 +2517,7 @@ export default function ResumeEditorPage({ guestSession }: {
                   <button
                     type="button"
                     onClick={() => setTailoringOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 dark:border-zinc-700 bg-amber-50 dark:bg-zinc-900 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-zinc-100 hover:bg-amber-100 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
                   >
                     Re-analyze
                   </button>
@@ -2528,7 +2528,7 @@ export default function ResumeEditorPage({ guestSession }: {
           {hasActiveTargetJob && (
             <span
               data-testid="active-target-job-chip"
-              className="inline-flex items-center gap-1 rounded-full border border-sky-200 dark:border-sky-800/70 bg-sky-50/90 dark:bg-sky-950/40 pl-2.5 pr-1 py-0.5 text-xs font-medium text-sky-900 dark:text-sky-200 max-w-[16rem]"
+              className="inline-flex items-center gap-1 rounded-full border border-sky-200 dark:border-zinc-700 bg-sky-50/90 dark:bg-zinc-900 pl-2.5 pr-1 py-0.5 text-xs font-medium text-sky-900 dark:text-zinc-100 max-w-[16rem]"
               title={
                 activeTargetLabel
                   ? `Active target job: ${activeTargetLabel} (shared across AI tools)`
@@ -2543,7 +2543,7 @@ export default function ResumeEditorPage({ guestSession }: {
                 onClick={handleClearActiveJob}
                 aria-label="Clear target job"
                 title="Clear target job"
-                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-sky-700/80 hover:bg-sky-200/70 hover:text-sky-950 dark:text-sky-300 dark:hover:bg-sky-800/70 cursor-pointer"
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-sky-700/80 hover:bg-sky-200/70 hover:text-sky-950 dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -2559,7 +2559,7 @@ export default function ResumeEditorPage({ guestSession }: {
               className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline inline-flex items-center gap-1.5 font-medium"
             >
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-              <Archive className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+              <Archive className="h-3.5 w-3.5 text-brand-600 dark:text-zinc-300" aria-hidden="true" />
               <span>Career Vault</span>
             </button>
             <AiToolsMenu
@@ -2575,15 +2575,15 @@ export default function ResumeEditorPage({ guestSession }: {
               <div
                 role="group"
                 aria-label="Inline AI fixes"
-                className="inline-flex items-center overflow-hidden rounded-lg border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40"
+                className="inline-flex items-center overflow-hidden rounded-lg border border-amber-300/90 dark:border-zinc-700 bg-amber-50 dark:bg-zinc-900"
               >
                 <button
                   type="button"
                   onClick={handleJumpToNextAiSuggestion}
                   title="Jump to next inline AI suggestion"
-                  className="inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer"
+                  className="inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-zinc-100 hover:bg-amber-100 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  <Sparkles className="h-3.5 w-3.5 text-amber-600 dark:text-zinc-300" aria-hidden="true" />
                   <span>Next AI fix ({canvasAiHighlights.totalActionableCount})</span>
                 </button>
                 {pendingBulletFixes.length >= 2 && (
@@ -2591,7 +2591,7 @@ export default function ResumeEditorPage({ guestSession }: {
                     type="button"
                     onClick={handleApplyAllBulletFixes}
                     title={`Apply all ${pendingBulletFixes.length} inline bullet rewrites in one click`}
-                    className="inline-flex min-h-8 items-center gap-1 border-l border-amber-300/90 dark:border-amber-700/70 bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer"
+                    className="inline-flex min-h-8 items-center gap-1 border-l border-amber-300/90 dark:border-zinc-700 bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer"
                   >
                     <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Apply all ({pendingBulletFixes.length})</span>
@@ -2755,7 +2755,7 @@ export default function ResumeEditorPage({ guestSession }: {
         >
           <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
             <span className="inline-flex items-center gap-1.5 font-semibold text-content-primary shrink-0 mr-1">
-              <Target className="h-3.5 w-3.5 text-brand-600 dark:text-sky-400" aria-hidden="true" />
+              <Target className="h-3.5 w-3.5 text-brand-600 dark:text-zinc-300" aria-hidden="true" />
               <span>
                 JD keywords: <span className="tabular-nums">{liveKeywords.matchedCount}/{liveKeywords.totalCount}</span> ({liveKeywords.percent}%)
               </span>
@@ -2765,9 +2765,9 @@ export default function ResumeEditorPage({ guestSession }: {
                 <span
                   key={item.keyword}
                   data-keyword-state="matched"
-                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-emerald-200"
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200 dark:border-zinc-700 bg-emerald-50 dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-zinc-100"
                 >
-                  <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-zinc-300" aria-hidden="true" />
                   <span>{item.keyword}</span>
                 </span>
               ) : (
@@ -2777,9 +2777,9 @@ export default function ResumeEditorPage({ guestSession }: {
                   data-keyword-state="missing"
                   onClick={() => handleCanvasAddMissingSkill(item.keyword)}
                   title={`Add "${item.keyword}" to Skills`}
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 dark:border-zinc-700 bg-amber-50 dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-zinc-100 hover:bg-amber-100 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
                 >
-                  <Plus className="h-3 w-3 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                  <Plus className="h-3 w-3 shrink-0 text-amber-700 dark:text-zinc-300" aria-hidden="true" />
                   <span>{item.keyword}</span>
                 </button>
               ),
@@ -3682,13 +3682,13 @@ export default function ResumeEditorPage({ guestSession }: {
                           <span
                             data-testid={`section-complete-${tab.id}`}
                             aria-hidden="true"
-                            className="inline-flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0"
+                            className="inline-flex items-center justify-center text-emerald-600 dark:text-zinc-300 shrink-0"
                           >
                             <Check className="h-3 w-3 stroke-[2.5]" />
                           </span>
                         )}
                         {suggestionCount > 0 && (
-                          <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">{suggestionCount}</span>
+                          <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-zinc-800 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-zinc-100">{suggestionCount}</span>
                         )}
                       </button>
                     )
@@ -3697,7 +3697,7 @@ export default function ResumeEditorPage({ guestSession }: {
                     <button
                       type="button"
                       onClick={addCustomSection}
-                      className="journey-tab !min-h-8 !px-2.5 !py-1 !text-xs inline-flex items-center gap-1 text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium whitespace-nowrap cursor-pointer shrink-0"
+                      className="journey-tab !min-h-8 !px-2.5 !py-1 !text-xs inline-flex items-center gap-1 text-brand-600 dark:text-zinc-300 hover:text-brand-700 dark:hover:text-zinc-300 font-medium whitespace-nowrap cursor-pointer shrink-0"
                       title="Add a new custom section"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />

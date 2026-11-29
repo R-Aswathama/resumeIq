@@ -352,6 +352,19 @@ body {
     container: editor-shell / inline-size;
   }
   /* Only the active two-pane editor needs a bounded work area. */
+  .dark .editor-shell .journey-tab[aria-current='step'] {
+    @apply border-zinc-500 bg-zinc-700 text-white;
+  }
+  .dark .editor-shell .journey-btn-quiet {
+    @apply text-zinc-300 hover:text-white;
+  }
+  .dark .editor-shell .recommendation-quality-notice {
+    @apply border-zinc-700 border-l-zinc-400 bg-zinc-900 text-zinc-200;
+  }
+  .dark .editor-shell .recommendation-quality-notice p {
+    @apply text-zinc-200;
+  }
+
   @container editor-shell (min-width: 65.25em) {
     .editor-workspace {
       flex: none;
