@@ -33,7 +33,7 @@ describe('PrivacyPage', () => {
     expect(screen.queryByText(/response time/)).not.toBeInTheDocument()
     expect(screen.queryByText(/temporary handoffs/)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Manage account data/ })).toHaveAttribute('href', '/account')
-    expect(document.title).toBe('Privacy — TryResumeIQ')
+    expect(screen.getByText('On this page', { selector: 'summary' })).toBeInTheDocument()
   })
 
   it('opens the global feedback contact action', () => {

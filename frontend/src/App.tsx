@@ -33,7 +33,12 @@ function ScrollToSection() {
   const location = useLocation()
   useEffect(() => {
     if (!location.hash) return
-    const id = decodeURIComponent(location.hash.slice(1))
+    let id = location.hash.slice(1)
+    try {
+      id = decodeURIComponent(id)
+    } catch {
+      // A literal percent sign is valid in an element ID.
+    }
     const frame = window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       block: 'start',
@@ -50,6 +55,8 @@ function AppLayout() {
   const location = useLocation()
   const mainRef = useRef<HTMLElement>(null)
   const documentKey = JSON.stringify([user?.id, location.pathname])
+  const reportsSearch = new URLSearchParams(location.search)
+  reportsSearch.set('view', 'reports')
   const recentOnly = !isFullWorkspaceView(location.search)
   const isReportPage = useMatch('/report/:id') !== null
   const shareMatch = useMatch('/share/:token')
@@ -79,7 +86,7 @@ function AppLayout() {
     location.pathname === '/cover-letter'
 
   return (
-    <div className={`flex min-h-[100dvh] ${isResumeEditorPage ? 'overflow-x-clip' : 'overflow-hidden'} flex-col`}>
+    <div className="flex min-h-[100dvh] flex-col overflow-x-clip">
       <PageMetadata />
       <a
         href="#main-content"
@@ -125,7 +132,7 @@ function AppLayout() {
               <Route path={ANALYZE_PATH} element={<AnalyzePage key={user?.id} />} />
               <Route path="/resume-builder" element={<ResumeBuilderPage />} />
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/reports" element={<Navigate to="/dashboard?view=reports" replace />} />
+              <Route path="/reports" element={user ? <Navigate to={{ pathname: '/dashboard', search: reportsSearch.toString(), hash: location.hash }} replace /> : <ResumeEditorStartPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/settings" element={<AccountPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />

@@ -115,6 +115,7 @@ def _browser_binding_completion_page(auth_response: dict[str, str]) -> HTMLRespo
         }}
         const result = await response.json();
         sessionStorage.removeItem(storageKey);
+        sessionStorage.removeItem("resumeiq_oidc_destination");
         window.location.replace(result.return_path);
     }}).catch((error) => {{
         sessionStorage.removeItem(storageKey);

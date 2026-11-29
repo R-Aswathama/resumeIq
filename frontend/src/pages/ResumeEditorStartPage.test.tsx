@@ -45,7 +45,7 @@ function renderPage(initialPath = '/', recentOnly = false) {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
-        <Route path="/" element={<ResumeEditorStartPage recentOnly={recentOnly} />} />
+        <Route path="*" element={<ResumeEditorStartPage recentOnly={recentOnly} />} />
         <Route path="/resume-editor/new" element={<div>New resume methods</div>} />
       </Routes>
     </MemoryRouter>,
@@ -198,12 +198,11 @@ describe('ResumeEditorStartPage', () => {
 
   it('offers secure sign-in when opened without an account', () => {
     auth.user = null
-    renderPage()
+    renderPage('/dashboard?view=all#saved')
 
-    expect(screen.getByRole('heading', { name: 'Sign in to improve your resume' })).toBeInTheDocument()
-    expect(screen.getByText(/conventional single-column template/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sign in to open your saved work' })).toBeInTheDocument()
     screen.getByRole('button', { name: 'Continue to sign in' }).click()
-    expect(mocks.signIn).toHaveBeenCalledWith('/resume-editor')
+    expect(mocks.signIn).toHaveBeenCalledWith('/dashboard?view=all#saved')
   })
 
   it.each([false, true])('keeps drafts usable while reports load, fail and retry (recentOnly=%s)', async recentOnly => {

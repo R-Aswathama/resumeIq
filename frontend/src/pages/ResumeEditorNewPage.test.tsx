@@ -142,8 +142,7 @@ describe('ResumeEditorNewPage', () => {
     // Default method is 'vault'
     await waitFor(() => expect(mocks.getCareerVault).toHaveBeenCalled())
 
-    const roleInput = screen.getByLabelText(/Target role or title/)
-    fireEvent.change(roleInput, { target: { value: 'Staff Platform Engineer' } })
+    expect(screen.queryByLabelText(/Target role or title/)).not.toBeInTheDocument()
 
     const urlInput = screen.getByPlaceholderText(/https:\/\/jobs\.lever\.co/)
     fireEvent.change(urlInput, { target: { value: 'https://jobs.lever.co/example/staff-sre' } })
@@ -153,7 +152,6 @@ describe('ResumeEditorNewPage', () => {
 
     await waitFor(() => {
       expect(mocks.generateResumeFromVault).toHaveBeenCalledWith({
-        target_role: 'Staff Platform Engineer',
         job_description: null,
         job_url: 'https://jobs.lever.co/example/staff-sre',
         vault_text: null,
@@ -199,7 +197,6 @@ describe('ResumeEditorNewPage', () => {
 
     await waitFor(() => {
       expect(mocks.generateResumeFromVault).toHaveBeenCalledWith({
-        target_role: null,
         job_description: 'Seeking a senior software engineer with strong Go and Kubernetes background.',
         job_url: null,
         vault_text: null,

@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import {
@@ -62,13 +61,17 @@ function RetentionRow({ label, value }: { label: string; value: string }) {
   )
 }
 
-export default function PrivacyPage() {
-  useEffect(() => {
-    const previousTitle = document.title
-    document.title = 'Privacy — TryResumeIQ'
-    return () => { document.title = previousTitle }
-  }, [])
+function ContentsLinks() {
+  return (
+          <ul className="mt-3 grid gap-2 text-sm">
+            {NAV_ITEMS.map(([id, label]) => (
+              <li key={id}><a href={`#${id}`} className="inline-flex min-h-11 items-center lg:min-h-0 text-slate-600 hover:text-brand-700 dark:text-slate-400 dark:hover:text-brand-300">{label}</a></li>
+            ))}
+          </ul>
+  )
+}
 
+export default function PrivacyPage() {
   return (
     <article className="mx-auto max-w-5xl py-4">
       <header className="max-w-3xl">
@@ -80,7 +83,8 @@ export default function PrivacyPage() {
         <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Last updated {UPDATED_AT}</p>
       </header>
 
-      <section className="mt-9 grid gap-5 border-y border-slate-200 py-6 sm:grid-cols-3 dark:border-slate-800" aria-label="Privacy summary">
+      <details className="mt-4 border-y border-border-theme lg:hidden"><summary className="min-h-11 cursor-pointer py-3 font-semibold">On this page</summary><ContentsLinks /></details>
+      <section className="mt-4 grid gap-3 border-y border-slate-200 py-6 sm:grid-cols-3 dark:border-slate-800" aria-label="Privacy summary">
         <div>
           <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">Guest resume builder</div>
           <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">Build a resume from scratch and download a PDF while signed out. AI import and job analysis require sign-in.</p>
@@ -96,13 +100,9 @@ export default function PrivacyPage() {
       </section>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav className="self-start lg:sticky lg:top-24" aria-label="Privacy notice sections">
+        <nav className="hidden self-start lg:block lg:sticky lg:top-24" aria-label="Privacy notice sections">
           <div className="text-xs font-semibold uppercase text-slate-400 dark:text-slate-500">On this page</div>
-          <ul className="mt-3 grid gap-2 text-sm">
-            {NAV_ITEMS.map(([id, label]) => (
-              <li key={id}><a href={`#${id}`} className="text-slate-600 hover:text-brand-700 dark:text-slate-400 dark:hover:text-brand-300">{label}</a></li>
-            ))}
-          </ul>
+          <ContentsLinks />
         </nav>
 
         <div className="min-w-0">

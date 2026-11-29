@@ -1,3 +1,4 @@
+import { WORKSPACE_PATH, writingTools } from '../routes'
 import SignInPanel from '../components/SignInPanel'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -169,7 +170,7 @@ export default function OutreachPage() {
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
-              to="/"
+              to={WORKSPACE_PATH}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Workspace
@@ -177,7 +178,7 @@ export default function OutreachPage() {
             <span className="text-slate-300 dark:text-zinc-700">/</span>
             <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">
               <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
-              <span>Recruiter Outreach Studio</span>
+              <span>{writingTools.outreach.label}</span>
             </div>
           </div>
           <Link
@@ -186,14 +187,14 @@ export default function OutreachPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-zinc-700 bg-rose-50/70 dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-rose-800 dark:text-zinc-200 hover:bg-rose-100 dark:hover:bg-zinc-800 transition-colors"
           >
             <Mail className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
-            AI Cover Letter Studio →
+            {writingTools.coverLetter.label} →
           </Link>
         </header>
 
         {/* Compact Title Strip */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
               Write recruiter outreach
             </h1>
             <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
@@ -210,7 +211,7 @@ export default function OutreachPage() {
           <div className="lg:col-span-5 space-y-4">
             <WritingSourcePicker />
             {/* Recipient persona */}
-            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl shadow-sm space-y-4">
+            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-surface p-4 sm:p-5  space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   Recipient Persona
@@ -282,7 +283,7 @@ export default function OutreachPage() {
               <button
                 type="submit"
                 disabled={!isReadyToGenerate || generating}
-                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-slate-900 hover:bg-brand-600 px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-xs transition-colors duration-150 ease-out active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                className="btn-primary w-full justify-center gap-2 disabled:opacity-50"
               >
                 {generating ? (
                   <>
@@ -290,14 +291,15 @@ export default function OutreachPage() {
                   </>
                 ) : outreachKit ? (
                   <>
-                    <Sparkles className="h-4 w-4" /> Regenerate Outreach Suite
+                    <Sparkles className="h-4 w-4" /> Regenerate messages
                   </>
                 ) : (
                   <>
-                    <Sparkles className="h-4 w-4" /> Generate Recruiter Outreach Suite
+                    <Sparkles className="h-4 w-4" /> Generate messages
                   </>
                 )}
               </button>
+              {outreachKit && !generating && <a href="#studio-draft" className="journey-btn-quiet lg:hidden">Go to draft</a>}
 
               {generateError && (
                 <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-start gap-1.5" role="alert">
@@ -318,7 +320,8 @@ export default function OutreachPage() {
           {/* RIGHT PANEL: OUTREACH SUITE CANVAS (col-span-12 lg:col-span-7) */}
           {/* ======================================================== */}
           <div className="lg:col-span-7 space-y-4">
-            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 p-5 sm:p-7 backdrop-blur-xl shadow-lg shadow-slate-200/40 dark:shadow-slate-950/40 min-h-[580px] lg:min-h-[700px] flex flex-col justify-between">
+            <div id="studio-draft" tabIndex={-1} className={`scroll-mt-24 rounded-xl border border-border-theme bg-surface p-5 sm:p-7 ${outreachKit ? 'min-h-[580px] lg:min-h-[700px]' : 'min-h-0'}`}>
+              <p role="status" className="text-sm text-content-secondary">{generating ? 'Drafting your messages…' : outreachKit && !generateError ? 'Draft ready to edit' : ''}</p>
               {outreachKit ? (
                 <motion.div
                   initial={{ opacity: 0, y: 8 }}
@@ -329,7 +332,7 @@ export default function OutreachPage() {
                   <div>
                     {/* Presets Segmented Bar & Header */}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-                      <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-xs">
+                      <div className="inline-flex max-w-full flex-wrap rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-xs">
                         {[
                           { id: 'linkedin_note', label: 'LinkedIn Note (<300)' },
                           { id: 'linkedin_inmail', label: 'LinkedIn InMail' },
@@ -445,7 +448,7 @@ export default function OutreachPage() {
                             className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3.5 text-xs text-slate-900 dark:text-white focus:border-brand-500 focus:outline-none transition-all leading-relaxed"
                           />
                         ) : (
-                          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/80 p-4 shadow-inner">
+                          <div className="pt-2">
                             <div className="mb-2.5 flex items-center gap-2.5">
                               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0077b5] text-xs font-bold text-white shadow-sm">
                                 <User className="h-4 w-4" />
@@ -459,7 +462,7 @@ export default function OutreachPage() {
                                 </div>
                               </div>
                             </div>
-                            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 text-xs leading-relaxed text-slate-800 dark:text-slate-200 shadow-sm font-sans whitespace-pre-wrap">
+                            <div className="p-3.5 text-xs leading-relaxed text-slate-800 dark:text-slate-200 font-sans whitespace-pre-wrap">
                               {activeNote}
                             </div>
                           </div>
@@ -524,7 +527,7 @@ export default function OutreachPage() {
                             className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3.5 text-xs text-slate-900 dark:text-white focus:border-brand-500 focus:outline-none transition-all leading-relaxed"
                           />
                         ) : (
-                          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/80 p-4 shadow-inner">
+                          <div className="pt-2">
                             <div className="mb-2.5 flex items-center gap-2.5">
                               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white shadow-sm">
                                 <User className="h-4 w-4" />
@@ -533,7 +536,7 @@ export default function OutreachPage() {
                                 To: {personaLabel}
                               </div>
                             </div>
-                            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 text-xs leading-relaxed text-slate-800 dark:text-slate-200 shadow-sm font-sans whitespace-pre-wrap">
+                            <div className="p-3.5 text-xs leading-relaxed text-slate-800 dark:text-slate-200 font-sans whitespace-pre-wrap">
                               {activeInmail}
                             </div>
                           </div>
@@ -580,7 +583,7 @@ export default function OutreachPage() {
                     {/* Preset 3: Cold Email */}
                     {activeTab === 'cold_email' && (
                       <div className="space-y-3 pt-2">
-                        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                        <div className="min-w-0">
                           <div className="border-b border-slate-100 dark:border-slate-800/80 p-3 bg-slate-50/50 dark:bg-slate-800/60">
                             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
                               <span className="font-semibold text-slate-700 dark:text-slate-300">To:</span>
@@ -720,7 +723,7 @@ export default function OutreachPage() {
                     {/* Preset 4: Follow-up Email */}
                     {activeTab === 'follow_up' && (
                       <div className="space-y-3 pt-2">
-                        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                        <div className="min-w-0">
                           <div className="border-b border-slate-100 dark:border-slate-800/80 p-3 bg-slate-50/50 dark:bg-slate-800/60 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                             <span className="font-semibold text-slate-700 dark:text-slate-300">
                               Re: {activeSubject}
@@ -799,52 +802,8 @@ export default function OutreachPage() {
                     <span>Tip: Tuesday to Thursday between 8:00 AM to 11:00 AM local time has 3x higher response rate.</span>
                   </p>
                 </motion.div>
-              ) : (
-                /* Empty Canvas State */
-                <div className="flex flex-col items-center justify-center py-12 sm:py-20 text-center my-auto">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-brand-50 to-brand-100/60 dark:from-brand-950/80 dark:to-brand-900/40 border border-brand-200/60 dark:border-brand-800/60 text-brand-600 dark:text-brand-400 mb-4 shadow-lg shadow-brand-500/10">
-                    <Send className="h-8 w-8" />
-                  </div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">Your outreach suite will appear here</h3>
-                  <p className="mt-1.5 max-w-md text-xs sm:text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-                    Select your resume and enter the target role on the left, then click Generate to craft your 300-char LinkedIn note and cold emails.
-                  </p>
-
-                  {/* 4 Feature Previews Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg my-8 text-left">
-                    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-800/40 p-3.5">
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
-                        <span className="text-sky-600 dark:text-sky-400 font-mono">01</span>
-                        <span>LinkedIn Note (&lt;300)</span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Punchy hook that fits LinkedIn's invite limit.</p>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-800/40 p-3.5">
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
-                        <span className="text-indigo-600 dark:text-indigo-400 font-mono">02</span>
-                        <span>InMail / DM Pitch</span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">150-word direct message tailored to persona.</p>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-800/40 p-3.5">
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
-                        <span className="text-pink-600 dark:text-pink-400 font-mono">03</span>
-                        <span>Cold Email Template</span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">One-click launch directly in Gmail or Mail.</p>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-800/40 p-3.5">
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
-                        <span className="text-amber-600 dark:text-amber-400 font-mono">04</span>
-                        <span>Day 4 Follow-Up</span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Gentle bump that doubles your reply rate.</p>
-                    </div>
-                  </div>
-                </div>
+              ) : !generating && (
+                <p className="text-sm text-content-secondary">Your messages will appear here.</p>
               )}
             </div>
           </div>

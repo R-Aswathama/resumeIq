@@ -1,3 +1,4 @@
+import SignInPanel from '../components/SignInPanel'
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
@@ -32,7 +33,7 @@ import JdUrlFallbackBanner from '../components/JdUrlFallbackBanner'
 type JobInputMode = 'url' | 'text'
 
 export default function ResumeEditorNewPage() {
-  const { user, status, loading, signIn } = useAuth()
+  const { user, status, loading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const intent = parseResumeStartIntent(location.search)
@@ -49,7 +50,6 @@ export default function ResumeEditorNewPage() {
   const [jobUrl, setJobUrl] = useState('')
   const [jobDescription, setJobDescription] = useState('')
   const [urlFallback, setUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
-  const [targetRole, setTargetRole] = useState('')
   const [vault, setVault] = useState<CareerVaultResponse | null>(null)
   const [vaultFailed, setVaultFailed] = useState(false)
   const [vaultRefresh, setVaultRefresh] = useState(0)
@@ -95,22 +95,9 @@ export default function ResumeEditorNewPage() {
   }
 
   if (!user) {
-    const destination = intent.method ? getResumeBuilderStartPath(true, intent.method) : '/resume-editor/new'
     const title = intent.method === 'upload' ? 'Sign in to import an existing resume'
       : intent.method === 'vault' ? 'Sign in to start from Career Vault' : 'Sign in to create a resume'
-    return (
-      <StatePanel title={title} body="Resume drafts are private and saved to your account so you can continue later.">
-        <button type="button" className="btn-primary mt-6" disabled={!status.sign_in_available} onClick={() => signIn(destination)}>
-          {status.sign_in_available ? 'Continue to sign in' : 'Sign-in unavailable'}
-        </button>
-        <p className="mt-4 text-sm text-slate-600 dark:text-slate-400">
-          Just want a quick PDF?{' '}
-          <Link to="/resume-editor/guest" className="font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300">
-            Try it without an account
-          </Link>
-        </p>
-      </StatePanel>
-    )
+    return <SignInPanel nextPath={location.pathname + location.search + location.hash} heading={title} disabled={!status.sign_in_available} />
   }
 
   async function openCreatedResume(operation: () => ReturnType<typeof createManualResume>) {
@@ -157,7 +144,6 @@ export default function ResumeEditorNewPage() {
 
       setSynthesisStage('Matching achievements from your Career Vault...')
       const response = await generateResumeFromVault({
-        target_role: targetRole.trim() || null,
         job_description: jobMode === 'text' ? jobDescription.trim() : null,
         job_url: jobMode === 'url' ? jobUrl.trim() : null,
         vault_text: showCustomVault && customVaultText.trim() ? customVaultText.trim() : null,
@@ -194,9 +180,6 @@ export default function ResumeEditorNewPage() {
         if (fallback) {
           setUrlFallback(fallback)
           setJobMode('text')
-          if (!targetRole.trim() && fallback.role) {
-            setTargetRole(fallback.role)
-          }
           setError(null)
           setWorking(false)
           setSynthesisStage(null)
@@ -348,21 +331,6 @@ export default function ResumeEditorNewPage() {
                   </div>
                 )}
               </div>
-            </div>
-
-            {/* Target Role Field */}
-            <div className="mt-5">
-              <label htmlFor="target-role-input" className="block text-[13px] font-semibold text-slate-700 dark:text-slate-200">
-                Target role or title <span className="text-slate-400 font-normal">(optional)</span>
-              </label>
-              <input
-                id="target-role-input"
-                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white/80 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
-                value={targetRole}
-                onChange={(e) => setTargetRole(e.target.value)}
-                placeholder="E.g. Senior Backend Engineer / Staff Architect"
-                disabled={working}
-              />
             </div>
 
             {/* Target Job Input Mode Switcher */}

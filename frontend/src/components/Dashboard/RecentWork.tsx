@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { ANALYZE_PATH } from '../../routes'
+import { WORKSPACE_PATH, ANALYZE_PATH } from '../../routes'
 
 interface RecentItem {
   key: string
@@ -27,7 +27,7 @@ export default function RecentWork({ items, loadingLabel, errors, canCreate, can
   return (
     <section aria-labelledby="workspace-heading" className="mx-auto w-full max-w-5xl space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id="workspace-heading" className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">Recent work</h1>
+        <h1 id="workspace-heading" className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">Recent work</h1>
         {canCreate && !empty && <Link to="/resume-editor/new" className={textLink}>New resume</Link>}
       </header>
 
@@ -60,7 +60,7 @@ export default function RecentWork({ items, loadingLabel, errors, canCreate, can
         </ol>
       )}
       <div className="flex flex-wrap gap-x-6">
-        {!empty && <Link className={textLink} to="/dashboard?view=all">Browse all saved work</Link>}
+        {!empty && <Link className={textLink} to={WORKSPACE_PATH}>Browse all saved work</Link>}
         {(!empty || canCreate) && <Link className={textLink} to={ANALYZE_PATH}>Analyze a resume</Link>}
         <Link className={textLink} to="/vault">Career Vault</Link>
         {canWriteLetter && <Link className={textLink} to="/cover-letter">Cover letter</Link>}

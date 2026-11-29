@@ -1,3 +1,4 @@
+import { WORKSPACE_PATH, writingTools } from '../routes'
 import SignInPanel from '../components/SignInPanel'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -114,7 +115,7 @@ export default function CoverLetterPage() {
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
-              to="/"
+              to={WORKSPACE_PATH}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -123,7 +124,7 @@ export default function CoverLetterPage() {
             <span className="text-slate-300 dark:text-zinc-700">/</span>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
               <Sparkles className="h-3 w-3" />
-              AI Cover Letter Studio
+              {writingTools.coverLetter.label}
             </span>
           </div>
 
@@ -133,7 +134,7 @@ export default function CoverLetterPage() {
             className="inline-flex min-h-8 items-center gap-1.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors"
           >
             <Send className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Recruiter outreach kit →</span>
+            <span>{writingTools.outreach.label} →</span>
           </Link>
         </header>
 
@@ -209,7 +210,7 @@ export default function CoverLetterPage() {
               <button
                 type="submit"
                 disabled={!isReadyToGenerate || generating}
-                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-slate-900 hover:bg-brand-600 px-6 py-2.5 font-bold text-xs sm:text-sm text-white shadow-xs transition-colors duration-150 ease-out active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                className="btn-primary w-full justify-center gap-2 disabled:opacity-50"
               >
                 {generating ? (
                   <>
@@ -217,14 +218,15 @@ export default function CoverLetterPage() {
                   </>
                 ) : generatedLetter ? (
                   <>
-                    <Sparkles className="h-4 w-4" /> Regenerate Cover Letter
+                    <Sparkles className="h-4 w-4" /> Regenerate cover letter
                   </>
                 ) : (
                   <>
-                    <Sparkles className="h-4 w-4" /> Generate Cover Letter
+                    <Sparkles className="h-4 w-4" /> Generate cover letter
                   </>
                 )}
               </button>
+              {generatedLetter && !generating && <a href="#studio-draft" className="journey-btn-quiet lg:hidden">Go to draft</a>}
 
               {generateError && (
                 <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-start gap-2" role="alert">
@@ -237,7 +239,8 @@ export default function CoverLetterPage() {
 
           {/* RIGHT PANEL: Cover Letter Canvas (col-span-12 lg:col-span-7) */}
           <div className="lg:col-span-7 space-y-4">
-            <div className="rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-7 shadow-xs min-h-[580px] lg:min-h-[700px] flex flex-col justify-between">
+            <div id="studio-draft" tabIndex={-1} className={`scroll-mt-24 rounded-xl border border-border-theme bg-surface p-5 sm:p-7 ${generatedLetter ? 'min-h-[580px] lg:min-h-[700px]' : 'min-h-0'}`}>
+              <p role="status" className="text-sm text-content-secondary">{generating ? 'Drafting your letter…' : generatedLetter && !generateError ? 'Draft ready to edit' : ''}</p>
               {generatedLetter ? (
                 <motion.div
                   initial={{ opacity: 0, y: 8 }}
@@ -314,9 +317,13 @@ export default function CoverLetterPage() {
 
                     {manualCopy && <ManualCopy value={manualCopy} dismiss={dismiss} />}
                     {/* Letter Content Paper Area */}
-                    <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/80 p-5 sm:p-7 text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-zinc-200 whitespace-pre-wrap font-serif">
-                      {generatedLetter.body}
-                    </div>
+                    <textarea
+                      aria-label="Cover letter draft"
+                      className="w-full resize-y rounded-lg bg-surface p-2 font-serif text-sm leading-relaxed text-content-primary focus-visible:outline-brand-600"
+                      rows={18}
+                      value={generatedLetter.body}
+                      onChange={event => setGeneratedLetter({ ...generatedLetter, body: event.target.value })}
+                    />
                   </div>
 
                   <div className="mt-5 pt-3 border-t border-slate-200/60 dark:border-zinc-800">
@@ -326,31 +333,8 @@ export default function CoverLetterPage() {
                     </p>
                   </div>
                 </motion.div>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-12 sm:py-20 text-center my-auto">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-rose-50 dark:bg-zinc-800 border border-rose-200/70 dark:border-zinc-700 text-rose-600 dark:text-rose-400 mb-4">
-                    <Mail className="h-8 w-8" />
-                  </div>
-                  <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-zinc-200">Your cover letter will appear here</h3>
-                  <p className="mt-1.5 max-w-sm text-xs sm:text-sm leading-relaxed text-slate-500 dark:text-zinc-400">
-                    Select your resume and enter the target job details on the left, then click Generate to craft a tailored letter.
-                  </p>
-
-                  <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-lg text-left">
-                    <div className="p-3.5 rounded-2xl border border-slate-200/70 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/60">
-                      <div className="text-[10px] font-bold text-slate-900 dark:text-white">01 Opening Hook</div>
-                      <div className="text-[11px] text-slate-600 dark:text-zinc-400 mt-0.5">Aligned to role & team.</div>
-                    </div>
-                    <div className="p-3.5 rounded-2xl border border-slate-200/70 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/60">
-                      <div className="text-[10px] font-bold text-slate-900 dark:text-white">02 Real Metrics</div>
-                      <div className="text-[11px] text-slate-600 dark:text-zinc-400 mt-0.5">Career Vault war stories.</div>
-                    </div>
-                    <div className="p-3.5 rounded-2xl border border-slate-200/70 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/60">
-                      <div className="text-[10px] font-bold text-slate-900 dark:text-white">03 1-Click Export</div>
-                      <div className="text-[11px] text-slate-600 dark:text-zinc-400 mt-0.5">PDF, Word, TXT, MD.</div>
-                    </div>
-                  </div>
-                </div>
+              ) : !generating && (
+                <p className="text-sm text-content-secondary">Your cover letter will appear here.</p>
               )}
             </div>
           </div>

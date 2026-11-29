@@ -48,6 +48,7 @@ import type {
 } from '../types'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
+export const signInDestinationKey = 'resumeiq_oidc_destination'
 const browserBindingStorageKey = 'resumeiq_oidc_browser_binding'
 
 export interface AuthenticatedUser {
@@ -266,6 +267,7 @@ export function beginSignIn(nextPath: string): void {
   crypto.getRandomValues(bytes)
   const browserBinding = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
   sessionStorage.setItem(browserBindingStorageKey, browserBinding)
+  sessionStorage.setItem(signInDestinationKey, nextPath)
   const loginPath = `${baseURL.replace(/\/$/, '')}/auth/login?next=${encodeURIComponent(nextPath)}&browser_binding=${encodeURIComponent(browserBinding)}`
   window.location.assign(loginPath)
 }

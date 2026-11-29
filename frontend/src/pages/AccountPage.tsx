@@ -1,13 +1,15 @@
+import SignInPanel from '../components/SignInPanel'
 import { useState } from 'react'
 import { ArrowRight, BarChart3, FileText, Loader2, MessageSquareText, Moon, ShieldCheck, Sun, Trash2, UserRound } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { requestFeedback } from '../components/FeedbackWidget'
 import { useTheme } from '../theme/ThemeContext'
 
 export default function AccountPage() {
-  const { user, status, loading, signIn, deleteAccount } = useAuth()
+  const { user, status, loading, deleteAccount } = useAuth()
   const { theme, setTheme } = useTheme()
+  const location = useLocation()
   const navigate = useNavigate()
   const [confirmed, setConfirmed] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -54,10 +56,8 @@ export default function AccountPage() {
 
   if (!user) {
     return (
-      <section className="mx-auto max-w-lg py-12 text-center">
-        <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Account settings</h1>
-        <p className="mt-3 text-slate-600 dark:text-slate-400">Sign in to manage your private TryResumeIQ data.</p>
-        <button type="button" className="btn-primary mt-7" onClick={() => signIn('/account')}>Sign in</button>
+      <section className="mx-auto w-full max-w-xl">
+        <SignInPanel nextPath={location.pathname + location.search + location.hash} />
         <div className="mt-8 text-left">{appearanceCard}</div>
       </section>
     )
@@ -81,7 +81,7 @@ export default function AccountPage() {
     <section className="mx-auto max-w-3xl py-4">
       <div className="border-b border-slate-200 dark:border-slate-800 pb-5">
         <div className="text-sm font-semibold text-brand-700 dark:text-brand-400">YOUR ACCOUNT</div>
-        <h1 className="mt-1 text-3xl font-bold text-slate-900 dark:text-white">Account settings</h1>
+        <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">Account settings</h1>
         <p className="mt-2 text-slate-600 dark:text-slate-400">Review your profile, private workspace, and data controls.</p>
       </div>
 

@@ -641,7 +641,7 @@ describe('ReportView tabs', () => {
     // Hero action link
     const heroLink = screen.getByRole('link', { name: /Write tailored cover letter/ })
     expect(heroLink).toHaveAttribute('href', '/cover-letter?reportId=rep-test-123')
-    const outreachLink = screen.getByRole('link', { name: /Recruiter outreach kit/ })
+    const outreachLink = screen.getByRole('link', { name: /Recruiter outreach/ })
     expect(outreachLink).toHaveAttribute('href', '/outreach?reportId=rep-test-123')
 
     // Bottom callout section uses accurate neutral copy (never claims "Ready to apply")
@@ -651,7 +651,7 @@ describe('ReportView tabs', () => {
       }),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Ready to apply for/i)).not.toBeInTheDocument()
-    const calloutLink = screen.getByRole('link', { name: /Generate Cover Letter/ })
+    const calloutLink = screen.getByRole('link', { name: /Generate cover letter/ })
     expect(calloutLink).toHaveAttribute('href', '/cover-letter?reportId=rep-test-123')
   })
 
@@ -670,7 +670,7 @@ describe('ReportView tabs', () => {
     // Verify all actions are present
     const editBtn = screen.getByRole('button', { name: /Edit and improve resume/ })
     const coverLetterBtn = screen.getByRole('button', { name: /Write tailored cover letter/ })
-    const outreachBtn = screen.getByRole('button', { name: /Recruiter outreach kit/ })
+    const outreachBtn = screen.getByRole('button', { name: /Recruiter outreach/ })
     const shareBtn = screen.getByRole('button', { name: /Create share link/ })
     const newAnalysisLink = screen.getByRole('link', { name: /New analysis/ })
 
@@ -681,7 +681,7 @@ describe('ReportView tabs', () => {
     expect(newAnalysisLink).toBeInTheDocument()
 
     // Bottom callout sign-in button
-    const calloutSignInBtn = screen.getByRole('button', { name: /Sign in to Generate Cover Letter/ })
+    const calloutSignInBtn = screen.getByRole('button', { name: /Sign in to generate a cover letter/ })
     expect(calloutSignInBtn).toBeInTheDocument()
 
     // Test sign-in triggers: all lock buttons preserve the report page location
@@ -709,7 +709,7 @@ describe('ReportView tabs', () => {
     const panel = within(screen.getByRole('region', { name: 'Share this report' }))
     fireEvent.click(panel.getByRole('button', { name: 'Preview what others see' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Recipient preview' }))
-    expect(dialog.getByRole('heading', { name: "Jane Doe's Candidate Fit Profile" })).toBeVisible()
+    expect(dialog.getByRole('heading', { name: "Jane Doe’s role fit" })).toBeVisible()
     expect(mocks.createReportShareLink).not.toHaveBeenCalled()
     fireEvent.click(dialog.getByRole('button', { name: 'Close preview' }))
     expect(panel.getByRole('button', { name: 'Preview what others see' })).toHaveFocus()
@@ -763,8 +763,8 @@ describe('ReportView tabs', () => {
     expect(shareBtn).toBeInTheDocument()
     expect(newAnalysisLink).toBeInTheDocument()
 
-    // Bottom callout has unlocked Generate Cover Letter link
-    const calloutLink = screen.getByRole('link', { name: /Generate Cover Letter/ })
+    // Bottom callout has unlocked Generate cover letter link
+    const calloutLink = screen.getByRole('link', { name: /Generate cover letter/ })
     expect(calloutLink).toBeInTheDocument()
     expect(calloutLink).toHaveAttribute('href', '/cover-letter')
 
@@ -791,7 +791,7 @@ describe('ReportView tabs', () => {
       </MemoryRouter>,
     )
     expect(screen.queryByRole('link', { name: /Write tailored cover letter/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Generate Cover Letter/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Generate cover letter/ })).not.toBeInTheDocument()
     unmount()
 
     // 2. coverLetterAvailable = false
@@ -802,7 +802,7 @@ describe('ReportView tabs', () => {
       </MemoryRouter>,
     )
     expect(screen.queryByRole('link', { name: /Write tailored cover letter/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Generate Cover Letter/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Generate cover letter/ })).not.toBeInTheDocument()
   })
 
   it('links to /cover-letter without query parameter for unsaved transient reports when signed in', () => {
@@ -820,7 +820,7 @@ describe('ReportView tabs', () => {
     const heroLink = screen.getByRole('link', { name: /Write tailored cover letter/ })
     expect(heroLink).toHaveAttribute('href', '/cover-letter')
 
-    const calloutLink = screen.getByRole('link', { name: /Generate Cover Letter/ })
+    const calloutLink = screen.getByRole('link', { name: /Generate cover letter/ })
     expect(calloutLink).toHaveAttribute('href', '/cover-letter')
   })
 
@@ -1252,11 +1252,11 @@ describe('ReportView shared candidate showcase', () => {
     expect(screen.queryByText('Verified Candidate Profile')).not.toBeInTheDocument()
     expect(screen.queryByText(/Verified matches against/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/verified qualifications/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: "Morgan Showcase's Candidate Fit Profile" })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: "Morgan Showcase’s role fit" })).toBeInTheDocument()
 
-    // Navigation tabs limited to Overview and Strengths & Role Fit
+    // Navigation tabs limited to Overview and Strengths and role fit
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Strengths & Role Fit' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Strengths and role fit' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Improve resume/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Interview prep/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Quality checks/i })).not.toBeInTheDocument()

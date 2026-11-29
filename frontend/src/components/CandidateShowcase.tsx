@@ -8,7 +8,7 @@ import { Pill, ScoreRing, Section, scoreTone } from './ui'
 
 const tabs = [
   { id: 'showcase-overview', label: 'Overview' },
-  { id: 'showcase-strengths', label: 'Strengths & Role Fit' },
+  { id: 'showcase-strengths', label: 'Strengths and role fit' },
 ]
 
 export default function CandidateShowcase({ report, preview = false }: { report: ShowcaseReport; preview?: boolean }) {
@@ -30,7 +30,7 @@ export default function CandidateShowcase({ report, preview = false }: { report:
     <header className="card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
       <div className="min-w-0 break-words">
         <p className="text-xs font-semibold text-brand-700 dark:text-brand-400">Candidate Fit Showcase</p>
-        <h1 className="mt-1 text-2xl font-bold">{result.candidate_name ? result.candidate_name + "'s " : ''}Candidate Fit Profile</h1>
+        <h1 className="mt-1 text-2xl font-bold">{result.candidate_name ? `${result.candidate_name}’s role fit` : 'Role fit'}</h1>
         <p className="journey-copy mt-1">{[result.target_role, result.target_company].filter(Boolean).join(' · ')}</p>
       </div>
       <Link className="btn-outline" to="/">Explore TryResumeIQ</Link>

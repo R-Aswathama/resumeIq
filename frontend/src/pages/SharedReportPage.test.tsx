@@ -119,9 +119,9 @@ describe('SharedReportPage', () => {
         <Route path="/share/:token" element={<SharedReportPage />} />
       </Routes>
     </MemoryRouter>)
-    await screen.findByText("Alex Developer's Candidate Fit Profile")
+    await screen.findByText("Alex Developer’s role fit")
     fireEvent.click(screen.getByText('Second link'))
-    expect(screen.queryByText("Alex Developer's Candidate Fit Profile")).not.toBeInTheDocument()
+    expect(screen.queryByText("Alex Developer’s role fit")).not.toBeInTheDocument()
     expect(screen.getByText('Loading shared report…')).toBeInTheDocument()
     expect(document.title).not.toContain('Alex Developer')
     fireEvent.click(screen.getByText('Third link'))
@@ -144,7 +144,7 @@ describe('SharedReportPage', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Candidate Fit Showcase')).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: "Alex Developer's Candidate Fit Profile" })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: "Alex Developer’s role fit" })).toBeInTheDocument()
     })
 
     // Document title updated
@@ -168,9 +168,9 @@ describe('SharedReportPage', () => {
     ).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Explore TryResumeIQ' })).toHaveLength(2)
 
-    // Navigation items contain only Overview and Strengths & Role Fit
+    // Navigation items contain only Overview and Strengths and role fit
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Strengths & Role Fit' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Strengths and role fit' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Improve resume/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Interview prep/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Quality checks/i })).not.toBeInTheDocument()

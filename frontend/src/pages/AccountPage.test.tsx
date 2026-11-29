@@ -18,7 +18,7 @@ vi.mock('../components/FeedbackWidget', () => feedback)
 
 function renderPage() {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={['/account']}>
       <AccountPage />
     </MemoryRouter>,
   )
@@ -79,7 +79,7 @@ describe('AccountPage', () => {
     expect(screen.getByRole('button', { name: 'Dark' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'System' })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
     expect(auth.signIn).toHaveBeenCalledWith('/account')
   })
 })

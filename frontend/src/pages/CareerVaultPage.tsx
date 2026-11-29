@@ -1,3 +1,4 @@
+import SignInPanel from '../components/SignInPanel'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowRight,
@@ -222,7 +223,7 @@ interface ToastState {
 }
 
 export default function CareerVaultPage() {
-  const { user, loading: authLoading, signIn, status } = useAuth()
+  const { user, loading: authLoading, status } = useAuth()
   const location = useLocation()
 
   const [loading, setLoading] = useState(true)
@@ -629,92 +630,7 @@ export default function CareerVaultPage() {
     )
   }
 
-  if (!user) {
-    return (
-      <div className="mx-auto w-full max-w-6xl py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-6 space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-800 dark:border-brand-800/70 dark:bg-brand-950/40 dark:text-brand-300">
-              <Database className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-              <span>Career Vault Studio</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
-              One Career Vault that turns coding practice and projects into verified resume proof.
-            </h1>
-            <p className="text-base text-slate-600 dark:text-zinc-400 leading-relaxed">
-              Sync public Codeforces, LeetCode, GitHub, CodeChef, AtCoder, HackerRank, HackerEarth, and GeeksforGeeks accounts alongside hackathons and system design labs. Every Resume Analysis and Builder rewrite draws from your real numbers.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => signIn(location.pathname + location.search)}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 transition-colors"
-              >
-                <Lock className="h-4 w-4" aria-hidden="true" />
-                <span>Sign in to open Career Vault</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <Link
-                to="/resume-editor/guest"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 transition-colors"
-              >
-                <span>Build a guest resume first</span>
-              </Link>
-            </div>
-            <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
-              <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              <span>Public handles only. TryResumeIQ never asks for coding platform passwords.</span>
-            </p>
-          </div>
-
-          <div className="lg:col-span-6">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-zinc-800">
-                <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-brand-500" aria-hidden="true" />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                    Career Vault Bullet Rewrite Preview
-                  </span>
-                </div>
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
-                  8 platforms supported
-                </span>
-              </div>
-
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/60">
-                <div className="text-xs font-medium text-slate-500 dark:text-zinc-400 mb-1">Before (generic line)</div>
-                <p className="text-sm text-slate-600 line-through decoration-slate-400 dark:text-zinc-400">
-                  "Practiced DSA on LeetCode and Codeforces and built open-source projects on GitHub."
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-brand-200 bg-brand-50/60 p-4 space-y-2.5 dark:border-brand-800/60 dark:bg-brand-950/25">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-brand-900 dark:text-brand-200">
-                    After (grounded in Career Vault)
-                  </span>
-                  <span className="text-xs font-semibold text-brand-700 dark:text-brand-300">Verified metrics</span>
-                </div>
-                <p className="text-sm font-medium leading-relaxed text-slate-900 dark:text-zinc-100">
-                  "Solved 835+ algorithmic problems across Codeforces (1542 Specialist), LeetCode (1784 rating), AtCoder, and CodeChef (5★); maintained 14 public Go and Python repositories on GitHub."
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {['Codeforces', 'LeetCode', 'AtCoder', 'CodeChef', 'HackerRank', 'GitHub'].map((label) => (
-                    <span
-                      key={label}
-                      className="rounded border border-brand-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                    >
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
+  if (!user) return <SignInPanel nextPath={location.pathname + location.search + location.hash} />
 
   const summary = summarizeVault({ raw_content: rawContent, records, accounts })
   const currentPlatformMeta = PLATFORM_UI_META[selectedPlatform]
@@ -724,7 +640,7 @@ export default function CareerVaultPage() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-content-primary">Career Vault</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-content-primary">Career Vault</h1>
           {!loading && !loadError && <p className="mt-1 text-sm text-content-secondary">
             {summary.hasContent ? summary.label : 'Save achievements and notes to reuse in your resume.'}
           </p>}

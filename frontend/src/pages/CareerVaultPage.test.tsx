@@ -126,8 +126,8 @@ describe('CareerVaultPage', () => {
   it('shows a Career Vault value preview and sign-in action when signed out', () => {
     renderVaultPage()
 
-    expect(screen.getByText(/Career Vault Bullet Rewrite Preview/i)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Sign in to open Career Vault/i }))
+    expect(screen.getByRole('heading', { name: 'Sign in to open Career Vault' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Continue to sign in/i }))
     expect(mocks.signIn).toHaveBeenCalledWith('/vault')
   })
 

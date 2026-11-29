@@ -66,12 +66,12 @@ def oidc_settings(monkeypatch):
 def test_login_transaction_encrypts_flow_and_creates_session(db: Session):
     now = datetime(2026, 7, 18, tzinfo=timezone.utc)
     client = FakeOidcClient()
-    started = begin_login(db, return_path="/reports?tab=recent", now=now, client=client)
+    started = begin_login(db, return_path="/report/example/resume?tab=preview#education", now=now, client=client)
     db.commit()
 
     stored = db.query(AuthLoginTransaction).one()
     assert "fake-code-verifier" not in stored.flow_ciphertext
-    assert stored.return_path == "/reports?tab=recent"
+    assert stored.return_path == "/report/example/resume?tab=preview#education"
 
     state = started.authorization_url.split("state=", 1)[1]
     completed = complete_login(
@@ -84,7 +84,7 @@ def test_login_transaction_encrypts_flow_and_creates_session(db: Session):
     db.commit()
 
     assert completed.user.email == "oidc@example.test"
-    assert completed.return_path == "/reports?tab=recent"
+    assert completed.return_path == "/report/example/resume?tab=preview#education"
     assert completed.session.session_token
     assert db.query(AuthLoginTransaction).one().consumed_at.replace(tzinfo=timezone.utc) == now
 

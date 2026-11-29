@@ -86,7 +86,7 @@ describe('OutreachPage', () => {
     auth.user = null
     renderPage()
 
-    expect(screen.getByRole('heading', { name: 'Sign in for Recruiter Outreach' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sign in for recruiter outreach' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
     expect(mocks.signIn).toHaveBeenCalledWith('/outreach')
   })
@@ -94,7 +94,7 @@ describe('OutreachPage', () => {
   it('renders the header and form controls correctly when signed in', async () => {
     renderPage()
 
-    expect(screen.getByText(/RECRUITER OUTREACH STUDIO/i)).toBeInTheDocument()
+    expect(screen.getByText('Recruiter outreach', { exact: true })).toBeInTheDocument()
     expect(screen.getByText(/Write recruiter outreach/i)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Resume and job' })).toBeInTheDocument()
     expect(screen.getByLabelText('Job posting URL')).toBeInTheDocument()
@@ -113,7 +113,7 @@ describe('OutreachPage', () => {
     })
 
     // Click generate
-    fireEvent.click(screen.getByRole('button', { name: /Generate Recruiter Outreach Suite/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Generate messages/i }))
 
     // Expect API call
     await waitFor(() => {
@@ -171,20 +171,20 @@ describe('OutreachPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Paste text' }))
     const job = 'Build and maintain billing infrastructure for the platform team.'
     fireEvent.change(screen.getByLabelText('Job description'), { target: { value: job } })
-    fireEvent.click(screen.getByRole('button', { name: /Generate Recruiter Outreach Suite/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Generate messages/i }))
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
     fireEvent.change(screen.getByLabelText('LinkedIn connection note'), { target: { value: 'An edited note.' } })
 
-    const switchToLetter = screen.getByRole('link', { name: /Cover Letter Studio/ })
+    const switchToLetter = screen.getByRole('link', { name: /Cover letter/ })
     expect(switchToLetter).toHaveAttribute('href', '/cover-letter?resumeId=second')
     fireEvent.click(switchToLetter)
     expect(screen.getByLabelText('Job description')).toHaveValue(job)
-    fireEvent.click(screen.getByRole('button', { name: /Generate Cover Letter/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Generate cover letter/ }))
     await screen.findByText('Example letter')
     expect(mocks.generateCoverLetter).toHaveBeenCalledWith('second', mockDoc, expect.objectContaining({ jdText: job }))
-    fireEvent.click(screen.getByRole('link', { name: /Recruiter outreach kit/ }))
+    fireEvent.click(screen.getByRole('link', { name: /Recruiter outreach/ }))
     expect(await screen.findByText('An edited note.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: /Cover Letter Studio/ }))
+    fireEvent.click(screen.getByRole('link', { name: /Cover letter/ }))
     expect(screen.getByText('Example letter')).toBeInTheDocument()
     expect(mocks.getManualResumes).toHaveBeenCalledTimes(1)
     expect(mocks.generateOutreach).toHaveBeenCalledTimes(1)
@@ -201,13 +201,13 @@ describe('OutreachPage', () => {
     fireEvent.change(screen.getByLabelText('Job posting URL'), { target: { value: 'https://example.com/job' } })
     const file = new File(['Example'], 'draft.txt')
     fireEvent.change(screen.getByLabelText('Upload resume'), { target: { files: [file] } })
-    fireEvent.click(screen.getByRole('button', { name: /Generate Cover Letter/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Generate cover letter/ }))
     await screen.findByText('Letter from upload')
     fireEvent.click(screen.getByRole('button', { name: /Copy text/ }))
     expect(await screen.findByLabelText('Copy the selected text manually')).toHaveValue('Letter from upload')
-    fireEvent.click(screen.getByRole('link', { name: /Recruiter outreach kit/ }))
+    fireEvent.click(screen.getByRole('link', { name: /Recruiter outreach/ }))
     expect(screen.getByText('draft.txt')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Generate Recruiter Outreach Suite/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Generate messages/i }))
     fireEvent.click(await screen.findByRole('button', { name: /Cold Email/i }))
     fireEvent.click(screen.getByRole('button', { name: /Copy Full Email/i }))
     const fallback: HTMLTextAreaElement = await screen.findByLabelText('Copy the selected text manually')
@@ -224,7 +224,7 @@ describe('OutreachPage', () => {
     await screen.findByRole('option', { name: /Backend Engineer Resume/ })
     expect(screen.getByLabelText('Job posting URL')).toHaveValue('')
     expect(screen.getByText(/Add a job link or paste the description/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Generate Recruiter Outreach Suite/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Generate messages/ })).toBeDisabled()
   })
 
   it('renders smart LinkedIn search helper button', () => {

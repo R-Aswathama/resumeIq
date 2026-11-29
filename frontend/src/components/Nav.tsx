@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ANALYZE_PATH, isFullWorkspaceView, writingTools } from '../routes'
+import { WORKSPACE_PATH, ANALYZE_LABEL, ANALYZE_PATH, isFullWorkspaceView, writingTools } from '../routes'
 import { useAuth } from '../auth/AuthContext'
 import BrandLogo from './BrandLogo'
 import ThemeToggle from './ThemeToggle'
@@ -36,7 +36,7 @@ export default function Nav() {
   }, [menuOpen, toolsOpen])
 
   const onLoginPage = location.pathname === '/login'
-  const nextPath = onLoginPage ? '/' : `${location.pathname}${location.search}`
+  const nextPath = onLoginPage ? '/' : `${location.pathname}${location.search}${location.hash}`
   const dashboardActive = (location.pathname === '/dashboard' && isFullWorkspaceView(location.search))
     || location.pathname === '/resume-editor' || location.pathname === '/reports'
   const vaultActive = location.pathname === '/vault'
@@ -61,11 +61,11 @@ export default function Nav() {
 
   const destinations = [
     {
-      to: user ? '/dashboard?view=all' : '/resume-editor/guest',
+      to: user ? WORKSPACE_PATH : '/resume-editor/guest',
       label: user ? 'Workspace' : 'Create resume',
       active: user ? dashboardActive : location.pathname === '/resume-editor/guest',
     },
-    { to: ANALYZE_PATH, label: 'Analyze Resume', active: analyzeActive },
+    { to: ANALYZE_PATH, label: ANALYZE_LABEL, active: analyzeActive },
     { to: '/vault', label: 'Career Vault', active: vaultActive },
   ]
 

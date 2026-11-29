@@ -1,12 +1,13 @@
 import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ANALYZE_PATH } from '../routes'
+import { signInDestinationKey } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import SignInPanel from '../components/SignInPanel'
 
 function safeNextPath(value: string | null): string {
-  if (!value?.startsWith('/') || value.startsWith('//')) return '/'
-  if (value === '/login' || value.startsWith('/login?')) return '/'
+  if (!value?.startsWith('/') || value.startsWith('//') || value.split(/[?#]/)[0].includes('\\')) return '/'
+  if (/^\/login\/?(?:[?#]|$)/.test(value)) return '/'
   return value
 }
 
@@ -15,8 +16,8 @@ export default function LoginPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const search = new URLSearchParams(location.search)
-  const nextPath = safeNextPath(search.get('next'))
   const signInFailed = search.get('auth_error') === 'sign-in-failed'
+  const nextPath = safeNextPath(search.get('next') ?? (signInFailed ? sessionStorage.getItem(signInDestinationKey) : null))
   const failureReason = search.get('auth_reason')
 
   const failureMessage = failureReason === 'browser_binding_missing'

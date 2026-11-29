@@ -798,7 +798,7 @@ export default function ReportView({
               ) : (
                 <Send className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               )}
-              Recruiter outreach kit
+              Recruiter outreach
             </Link>
           ) : !readOnly ? (
             <button
@@ -815,7 +815,7 @@ export default function ReportView({
               ) : (
                 <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               )}
-              Recruiter outreach kit
+              Recruiter outreach
             </button>
           ) : null}
 
@@ -1569,7 +1569,7 @@ export default function ReportView({
                   ) : (
                     <Mail className="h-4 w-4" aria-hidden="true" />
                   )}
-                  Generate Cover Letter
+                  Generate cover letter
                 </Link>
               ) : (
                 <button
@@ -1587,7 +1587,7 @@ export default function ReportView({
                   ) : (
                     <Lock className="h-4 w-4 opacity-80" aria-hidden="true" />
                   )}
-                  Sign in to Generate Cover Letter
+                  Sign in to generate a cover letter
                 </button>
               )}
             </div>

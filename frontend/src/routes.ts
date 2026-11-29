@@ -1,3 +1,5 @@
+export const WORKSPACE_PATH = '/dashboard?view=all'
+export const ANALYZE_LABEL = 'Analyze resume'
 export const ANALYZE_PATH = '/analyze'
 
 export const writingTools = {

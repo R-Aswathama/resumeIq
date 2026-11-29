@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
 import { FileText, LoaderCircle, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { ANALYZE_LABEL } from '../routes'
 import AnalysisProgress from './AnalysisProgress'
 import { useAuth } from '../auth/AuthContext'
 import type { ManualResumeSummary } from '../types'
@@ -277,7 +278,7 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
                     setResumeMode(mode)
                     setError(null)
                   }}
-                  className={`rounded-md px-2.5 py-1 font-medium transition-colors ${resumeMode === mode
+                  className={`min-h-11 sm:min-h-6 rounded-md px-2.5 py-1 font-medium transition-colors ${resumeMode === mode
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-950 dark:text-white'
                     : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200'}`}>
                   {label}
@@ -430,7 +431,7 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
                 type="button"
                 onClick={() => changeJdMode('text')}
                 aria-pressed={jdMode === 'text'}
-                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                className={`min-h-11 sm:min-h-6 rounded-md px-2.5 py-1 font-medium transition-colors ${
                   jdMode === 'text'
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-950 dark:text-white'
                     : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200'
@@ -442,7 +443,7 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
                 type="button"
                 onClick={() => changeJdMode('url')}
                 aria-pressed={jdMode === 'url'}
-                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                className={`min-h-11 sm:min-h-6 rounded-md px-2.5 py-1 font-medium transition-colors ${
                   jdMode === 'url'
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-950 dark:text-white'
                     : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200'
@@ -542,7 +543,7 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
           ) : error ? (
             <span>Try analysis again</span>
           ) : (
-            <span>Analyze my readiness →</span>
+            <span>{ANALYZE_LABEL}</span>
           )}
         </button>
 

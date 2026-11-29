@@ -2137,6 +2137,17 @@ describe('ResumeEditorPage', () => {
 })
 
 describe('ResumeEditorPage guest mode', () => {
+  it.each(['/resume/example', '/report/example/resume'])('preserves private editor intent for %s', async path => {
+    auth.user = null
+    const destination = path + '?tab=preview#education'
+    renderPage(destination)
+    expect(await screen.findByRole('heading', { name: 'Sign in to open this resume' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
+    expect(auth.signIn).toHaveBeenCalledWith(destination)
+    expect(mocks.getManualResume).not.toHaveBeenCalled()
+    expect(mocks.getResumeDocument).not.toHaveBeenCalled()
+  })
+
   it('lets a guest build and download a resume through the same editor, without signing in', async () => {
     auth.user = null
     mocks.createGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })

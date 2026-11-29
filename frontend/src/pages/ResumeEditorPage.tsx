@@ -1,3 +1,4 @@
+import SignInPanel from '../components/SignInPanel'
 import GuestStartPanel from '../components/ResumeEditor/GuestStartPanel'
 import ExportFormats from '../components/ResumeEditor/ExportFormats'
 import { useResumePreview } from '../components/ResumeEditor/useResumePreview'
@@ -1045,6 +1046,7 @@ export default function ResumeEditorPage({ guestSession }: {
     const backPath = guestMode ? '/' : standalone ? '/resume-editor' : `/report/${id ?? ''}`
     return <StatePanel title="Resume Builder is temporarily unavailable" body="Please try again later."><Link className="btn-primary mt-6" to={backPath}>Go back</Link></StatePanel>
   }
+  if (!guestMode && !user) return <SignInPanel nextPath={location.pathname + location.search + location.hash} heading="Sign in to open this resume" />
   if (guestMode && handoffError) {
     return (
       <StatePanel title="Your draft could not be saved" body="Your draft is still kept in this tab. Retry saving before closing it.">

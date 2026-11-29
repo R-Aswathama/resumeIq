@@ -103,7 +103,7 @@ describe('CoverLetterPage', () => {
     const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345')
     fireEvent.change(jobUrlInput, { target: { value: 'https://careers.example.com/job/dev-123' } })
 
-    const generateBtn = screen.getByRole('button', { name: /Generate Cover Letter/ })
+    const generateBtn = screen.getByRole('button', { name: /Generate cover letter/ })
     expect(generateBtn).not.toBeDisabled()
     fireEvent.click(generateBtn)
 
@@ -138,7 +138,7 @@ describe('CoverLetterPage', () => {
     const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345')
     fireEvent.change(jobUrlInput, { target: { value: 'https://company.com/jobs/1' } })
 
-    fireEvent.click(screen.getByRole('button', { name: /Generate Cover Letter/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Generate cover letter/ }))
 
     expect(await screen.findByRole('heading', { name: 'Your Tailored Cover Letter' })).toBeInTheDocument()
     expect(mocks.importManualResume).toHaveBeenCalledWith(file)
@@ -154,7 +154,7 @@ describe('CoverLetterPage', () => {
 
     const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345')
     fireEvent.change(jobUrlInput, { target: { value: 'https://company.com/jobs/1' } })
-    fireEvent.click(screen.getByRole('button', { name: /Generate Cover Letter/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Generate cover letter/ }))
 
     await screen.findByRole('heading', { name: 'Your Tailored Cover Letter' })
 
@@ -184,7 +184,7 @@ describe('CoverLetterPage', () => {
     // Verify context banner
     expect(await screen.findByText('Backend Engineer at Acme Corp')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to report →' })).toHaveAttribute('href', '/report/rep-123')
-    expect(screen.getByRole('link', { name: /Recruiter outreach kit/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Recruiter outreach/ })).toHaveAttribute(
       'href',
       '/outreach?reportId=rep-123',
     )
@@ -201,7 +201,7 @@ describe('CoverLetterPage', () => {
     expect(jobUrlInput.value).toBe('https://careers.acme.com/job/456')
 
     // Generate cover letter using report resume
-    const generateBtn = screen.getByRole('button', { name: /Generate Cover Letter/ })
+    const generateBtn = screen.getByRole('button', { name: /Generate cover letter/ })
     expect(generateBtn).not.toBeDisabled()
     fireEvent.click(generateBtn)
 
@@ -234,7 +234,7 @@ describe('CoverLetterPage', () => {
     expect(screen.getByText('Analyzed report resume')).toBeInTheDocument()
 
     // Generate button should NOT be disabled even though document is null
-    const generateBtn = screen.getByRole('button', { name: /Generate Cover Letter/ })
+    const generateBtn = screen.getByRole('button', { name: /Generate cover letter/ })
     expect(generateBtn).not.toBeDisabled()
 
     fireEvent.click(generateBtn)
@@ -310,7 +310,7 @@ describe('CoverLetterPage', () => {
     const jobUrlInput = screen.getByPlaceholderText('https://careers.company.com/job/12345')
     fireEvent.change(jobUrlInput, { target: { value: 'https://careers.example.com/job/backend-456' } })
 
-    const generateBtn = screen.getByRole('button', { name: /Generate Cover Letter/ })
+    const generateBtn = screen.getByRole('button', { name: /Generate cover letter/ })
     fireEvent.click(generateBtn)
 
     expect(await screen.findByRole('heading', { name: 'Your Tailored Cover Letter' })).toBeInTheDocument()
@@ -332,7 +332,7 @@ describe('CoverLetterPage', () => {
     fireEvent.click(vaultCheckbox)
     expect(vaultCheckbox).not.toBeChecked()
 
-    const generateBtn = screen.getByRole('button', { name: /Generate Cover Letter/ })
+    const generateBtn = screen.getByRole('button', { name: /Generate cover letter/ })
     fireEvent.click(generateBtn)
 
     expect(await screen.findByRole('heading', { name: 'Your Tailored Cover Letter' })).toBeInTheDocument()

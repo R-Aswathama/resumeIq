@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, BarChart3, CheckCircle2, FileEdit, Loader2, Lock, Mail, ScanSearch, Send, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 
+import { ANALYZE_LABEL, writingTools } from '../routes'
+
 const workspaceBenefits = [
   'Save resumes and readiness reports to your account.',
   'Continue your work from any signed-in session.',
@@ -11,24 +13,24 @@ const workspaceBenefits = [
 
 const screens = {
   analyzer: {
-    label: 'AI Resume Analyzer', icon: ScanSearch, title: 'Sign in to analyze your resume',
+    label: ANALYZE_LABEL, icon: ScanSearch, title: 'Sign in to analyze your resume',
     description: 'Compare your resume against any job description for ATS keyword fit, missing skills, and evidence-backed rewrites grounded in your Career Vault.',
-    benefits: ['Top 3 high-impact fixes paired with exact job-description quotes and before/after diffs.',
-      'Automatic Career Vault matching that surfaces verified metrics missing from your draft.',
+    benefits: ['Review suggested edits and their source excerpts when available.',
+      'Automatic Career Vault matching that surfaces relevant notes from your saved achievements.',
       'One-click accept into the Resume Builder and private report tracking.'],
   },
   letter: {
-    label: 'Cover Letter Studio', icon: Mail, title: 'Sign in to write a cover letter',
+    label: writingTools.coverLetter.label, icon: Mail, title: 'Sign in to write a cover letter',
     description: 'Write a letter for a specific opening using experience from your resume.',
     benefits: ['Start with a saved resume or an analysis report.', 'Edit the draft to emphasize the experience that fits the role.', 'Copy the letter or download it as a PDF or Word document.'],
   },
   outreach: {
-    label: 'Recruiter Outreach Studio', icon: Send, title: 'Sign in for Recruiter Outreach',
+    label: writingTools.outreach.label, icon: Send, title: 'Sign in for recruiter outreach',
     description: 'Draft a LinkedIn note, InMail or email using your resume and the job description.',
     benefits: ['Choose who you’re writing to.', 'Review and edit a message for each channel.', 'Copy your message or open an email draft in Gmail.'],
   },
   editor: {
-    label: 'Resume Builder', icon: FileEdit, title: 'Sign in to improve your resume',
+    label: 'Resume Builder', icon: FileEdit, title: 'Sign in to open this resume',
     description: 'Your drafts and saved versions stay with your account.',
     benefits: ['Save drafts and continue editing later.', 'Review suggested changes for your target role.', 'Download your finished resume as a PDF.'],
   },
@@ -41,6 +43,14 @@ const screens = {
     label: 'Account settings', icon: ShieldCheck, title: 'Sign in to manage your account',
     description: 'Manage your private TryResumeIQ data and account settings.', benefits: workspaceBenefits,
   },
+  vault: {
+    label: 'Career Vault', icon: ShieldCheck, title: 'Sign in to open Career Vault',
+    description: 'Keep your achievements, notes, and coding profiles together.', benefits: workspaceBenefits,
+  },
+  saved: {
+    label: 'Workspace', icon: FileEdit, title: 'Sign in to open your saved work',
+    description: 'Pick up a resume or revisit a job report from your account.', benefits: workspaceBenefits,
+  },
   workspace: {
     label: 'TryResumeIQ', icon: Lock, title: 'Sign in to TryResumeIQ',
     description: 'Access your saved resumes and readiness reports in your private workspace.', benefits: workspaceBenefits,
@@ -48,6 +58,8 @@ const screens = {
 }
 
 function screenFor(path: string): keyof typeof screens {
+  if (path === '/vault') return 'vault'
+  if (path === '/dashboard' || path === '/resume-editor') return 'saved'
   if (path === '/analyze') return 'analyzer'
   if (path === '/cover-letter') return 'letter'
   if (path === '/outreach') return 'outreach'
@@ -64,7 +76,7 @@ function AnalyzerPreview() {
         <div>
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Sample High-Impact Fix</div>
           <h2 className="text-base font-semibold text-slate-900 dark:text-white mt-0.5">
-            Quantify vague bullet with verified Career Vault proof
+            Quantify a bullet using a project note
           </h2>
         </div>
         <div className="text-right shrink-0">
@@ -80,6 +92,7 @@ function AnalyzerPreview() {
         "Familiarity with Redis caching, rate limiting, and distributed systems."
       </div>
 
+      <p className="text-sm text-content-secondary"><strong>Fictional project note</strong> · “I designed a Redis sliding-window rate limiter. In burst tests it handled 12,000 requests per second with p99 latency below 4 ms.”</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3.5">
           <div className="text-xs font-medium text-slate-500 dark:text-zinc-400 mb-1">Current resume line</div>
@@ -111,10 +124,13 @@ const writingExamples = {
   },
 }
 
-export default function SignInPanel({ nextPath, error }: { nextPath: string; error?: string }) {
-  const { signIn } = useAuth()
+export default function SignInPanel({ nextPath, error, heading, disabled = false }: { nextPath: string; error?: string; heading?: string; disabled?: boolean }) {
+  const { signIn, status } = useAuth()
   const [connecting, setConnecting] = useState(false)
-  const kind = screenFor(nextPath.split(/[?#]/, 1)[0])
+  const [destination] = nextPath.split('#')
+  const [pathname, query] = destination.split('?')
+  const path = pathname.replace(/\/+$/, '') || '/'
+  const kind = path === '/dashboard' && new URLSearchParams(query).get('view') === 'reports' ? 'reports' : screenFor(path)
   const { icon: Icon, title, label, description, benefits } = screens[kind]
   const example = kind === 'letter' || kind === 'outreach' ? writingExamples[kind] : null
   const hasPreview = kind === 'analyzer' || Boolean(example)
@@ -125,8 +141,19 @@ export default function SignInPanel({ nextPath, error }: { nextPath: string; err
         <div className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800 dark:border-brand-800/70 dark:bg-brand-950/40 dark:text-brand-300">
           <Icon className="size-3.5" aria-hidden="true" />{label}
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-content-primary sm:text-3xl">{title}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-content-primary sm:text-3xl">{heading ?? title}</h1>
         <p className="mt-2.5 text-sm leading-relaxed text-content-secondary sm:text-base">{description}</p>
+        {error && <p role="alert" className="mt-4 text-sm text-rose-700 dark:text-rose-300">{error}</p>}
+        <button type="button" disabled={disabled || status?.sign_in_available === false || connecting} onClick={() => { setConnecting(true); signIn(nextPath) }}
+          className="btn-primary mt-6 min-h-12 w-full text-sm">
+          {connecting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Lock className="size-4" aria-hidden="true" />}
+          {disabled || status?.sign_in_available === false ? 'Sign-in unavailable' : connecting ? 'Connecting securely…' : 'Continue to sign in'}
+          {!connecting && <ArrowRight className="size-4" aria-hidden="true" />}
+        </button>
+        {hasPreview && <details className="mt-4 text-sm text-content-secondary lg:hidden">
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold">Example output</summary>
+          {example ? <blockquote>{example.text}</blockquote> : <AnalyzerPreview />}
+        </details>}
         <div className="mt-5 rounded-xl border border-border-theme bg-surface-subtle p-4">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-content-secondary">What you get</h2>
           <ul className="mt-3 space-y-2.5">
@@ -135,19 +162,12 @@ export default function SignInPanel({ nextPath, error }: { nextPath: string; err
             </li>)}
           </ul>
         </div>
-        {error && <p role="alert" className="mt-4 text-sm text-rose-700 dark:text-rose-300">{error}</p>}
-        <button type="button" disabled={connecting} onClick={() => { setConnecting(true); signIn(nextPath) }}
-          className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-70">
-          {connecting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Lock className="size-4" aria-hidden="true" />}
-          {connecting ? 'Connecting securely…' : 'Continue to sign in'}
-          {!connecting && <ArrowRight className="size-4" aria-hidden="true" />}
-        </button>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-content-secondary">
           <span>Need a resume? <Link to="/resume-editor/guest" className="font-semibold text-brand-700 underline underline-offset-2 dark:text-brand-400">Build one free from scratch</Link></span>
           <span className="inline-flex items-center gap-1"><ShieldCheck className="size-3.5" aria-hidden="true" /> Private workspace</span>
         </div>
       </section>
-      {hasPreview && <aside aria-label={example?.title ?? 'Sample analysis output preview'} className="min-w-0 space-y-4 rounded-2xl border border-border-theme bg-surface p-6 shadow-xs">
+      {hasPreview && <aside aria-label={example?.title ?? 'Sample analysis output preview'} className="hidden min-w-0 space-y-4 lg:block rounded-2xl border border-border-theme bg-surface p-6 shadow-xs">
         {example ? <>
           <h2 className="border-b border-border-theme pb-3 text-base font-semibold text-content-primary">{example.title}</h2>
           <blockquote className="rounded-lg border border-border-theme bg-surface-subtle p-4 text-sm leading-relaxed text-content-secondary">{example.text}</blockquote>
