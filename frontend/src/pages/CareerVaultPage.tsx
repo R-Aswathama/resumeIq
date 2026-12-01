@@ -952,45 +952,42 @@ export default function CareerVaultPage() {
             )}
           </section>
 
-          <section
-            aria-labelledby="topic-mastery-heading"
-            className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <div>
-              <h2 id="topic-mastery-heading" className="text-base font-semibold text-slate-900 dark:text-white">
-                Topic mastery across platforms
-              </h2>
-              <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-                Aggregated from synced coding handles and tagged Career Vault records.
-              </p>
-            </div>
+          {topicRows.totalCount > 0 && (
+            <section
+              aria-labelledby="topic-mastery-heading"
+              className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-zinc-900"
+            >
+              <div>
+                <h2 id="topic-mastery-heading" className="text-base font-semibold text-slate-900 dark:text-white">
+                  Topic mastery across platforms
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+                  Aggregated from synced coding handles and tagged Career Vault records.
+                </p>
+              </div>
 
-            <div className="space-y-3.5" role="list" aria-label="Topic mastery counts">
-              {topicRows.entries.map(({ topic, count }) => {
-                const pct = topicRows.totalCount > 0 ? Math.max(count > 0 ? 6 : 0, Math.round((count / topicRows.maxCount) * 100)) : 0
-                return (
-                  <div key={topic} role="listitem" className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-700 dark:text-zinc-300">{topic}</span>
-                      <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{count}</span>
+              <div className="space-y-3.5" role="list" aria-label="Topic mastery counts">
+                {topicRows.entries.map(({ topic, count }) => {
+                  const pct = Math.round((count / topicRows.maxCount) * 100)
+                  return (
+                    <div key={topic} role="listitem" className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-slate-700 dark:text-zinc-300">{topic}</span>
+                        <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{count}</span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                        <div
+                          className="h-full rounded-full bg-brand-500 transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
-                      <div
-                        className="h-full rounded-full bg-brand-500 transition-[width] duration-300 ease-out motion-reduce:transition-none"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+                  )
+                })}
+              </div>
 
-            {topicRows.totalCount === 0 && (
-              <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/50 dark:text-zinc-400">
-                Sync a coding handle or tag your Vault records (Graphs, DP, System Design) to visualize topic depth.
-              </p>
-            )}
-          </section>
+            </section>
+          )}
 
         </div>
       </div>

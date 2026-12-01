@@ -94,12 +94,15 @@ describe('OutreachPage', () => {
   it('renders the header and form controls correctly when signed in', async () => {
     renderPage()
 
-    expect(screen.getByText('Recruiter outreach', { exact: true })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Studio navigation' })).toBeInTheDocument()
     expect(screen.getByText(/Write recruiter outreach/i)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Resume and job' })).toBeInTheDocument()
     expect(screen.getByLabelText('Job posting URL')).toBeInTheDocument()
-    expect(screen.getByText(/In-House Recruiter/i)).toBeInTheDocument()
-    expect(screen.getByText(/Hiring Manager/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Message options'))
+    const recipient = screen.getByRole('combobox', { name: 'Recipient' })
+    expect(recipient).toHaveValue('recruiter')
+    fireEvent.change(recipient, { target: { value: 'hiring_manager' } })
+    expect(recipient).toHaveValue('hiring_manager')
   })
 
   it('generates and displays outreach kit with live personalization and character counter', async () => {

@@ -39,10 +39,14 @@ function ScrollToSection() {
     } catch {
       // A literal percent sign is valid in an element ID.
     }
-    const frame = window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      block: 'start',
-    }))
+    const href = window.location.href
+    const frame = window.requestAnimationFrame(() => {
+      if (window.location.href !== href) return
+      document.getElementById(id)?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      })
+    })
     return () => window.cancelAnimationFrame(frame)
   }, [location.hash, location.pathname, location.key])
   return null
@@ -117,7 +121,7 @@ function AppLayout() {
               </div>
             }
           >
-            <ScrollToSection />
+            {(!loading || publicPage) && <ScrollToSection />}
             <Routes>
               <Route
                 path="/"

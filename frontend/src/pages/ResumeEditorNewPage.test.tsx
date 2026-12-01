@@ -84,7 +84,7 @@ describe('ResumeEditorNewPage', () => {
 
   it.each([
     ['upload', 'Upload your current resume'],
-    ['vault', 'Synthesize Tailored Resume from Career Vault'],
+    ['vault', 'Create a resume from Career Vault'],
     ['scratch', 'Start with your name'],
   ])('opens the %s form directly on return and lets the user change methods', async (method, heading) => {
     renderPage('/resume-editor/new?start=' + method)
@@ -147,7 +147,7 @@ describe('ResumeEditorNewPage', () => {
     const urlInput = screen.getByPlaceholderText(/https:\/\/jobs\.lever\.co/)
     fireEvent.change(urlInput, { target: { value: 'https://jobs.lever.co/example/staff-sre' } })
 
-    const generateBtn = screen.getByRole('button', { name: /Generate Tailored Resume/ })
+    const generateBtn = screen.getByRole('button', { name: /Generate tailored resume/ })
     fireEvent.click(generateBtn)
 
     await waitFor(() => {
@@ -192,7 +192,7 @@ describe('ResumeEditorNewPage', () => {
       target: { value: 'Seeking a senior software engineer with strong Go and Kubernetes background.' },
     })
 
-    const generateBtn = screen.getByRole('button', { name: /Generate Tailored Resume/ })
+    const generateBtn = screen.getByRole('button', { name: /Generate tailored resume/ })
     fireEvent.click(generateBtn)
 
     await waitFor(() => {
@@ -244,7 +244,7 @@ describe('ResumeEditorNewPage', () => {
     })
     mocks.createManualResume.mockResolvedValue({ resume_id: 'vault-resume-789' })
 
-    fireEvent.click(screen.getByRole('button', { name: /Generate Tailored Resume/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Generate tailored resume/ }))
 
     await waitFor(() => {
       expect(mocks.generateResumeFromVault).toHaveBeenCalledWith(
@@ -281,14 +281,13 @@ describe('ResumeEditorNewPage', () => {
     const urlInput = screen.getByPlaceholderText(/https:\/\/jobs\.lever\.co/)
     fireEvent.change(urlInput, { target: { value: 'https://jobs.lever.co/example/staff-sre' } })
 
-    const generateBtn = screen.getByRole('button', { name: /Generate Tailored Resume/ })
+    const generateBtn = screen.getByRole('button', { name: /Generate tailored resume/ })
     fireEvent.click(generateBtn)
 
     // Button should now be aria-busy with cursor-wait and loading indicator
     expect(generateBtn).toHaveAttribute('aria-busy', 'true')
     expect(generateBtn).toBeDisabled()
-    expect(await screen.findByRole('progressbar', { name: 'Resume synthesis progress' })).toBeInTheDocument()
-    expect(screen.getAllByText(/Matching achievements from your Career Vault/).length).toBeGreaterThanOrEqual(1)
+    expect(await screen.findByRole('status')).toHaveTextContent('Drafting your resume…')
 
     // Resolve synthesis
     resolveGen({

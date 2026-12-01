@@ -38,7 +38,7 @@ describe('buildShowcaseUrl', () => {
     expect(buildShowcaseUrl('tok_abc')).toBe('http://127.0.0.1:8080/showcase/tok_abc')
   })
 
-  it('uses canonical tryresumeiq.com when running on an Azure Container Apps host', () => {
+  it('keeps staging share links on the issuing Azure Container Apps host', () => {
     Object.defineProperty(window, 'location', {
       configurable: true,
       value: {
@@ -46,7 +46,7 @@ describe('buildShowcaseUrl', () => {
         origin: 'https://resumeiq-test-app.agreeablesky-ef13cc27.eastus.azurecontainerapps.io',
       },
     })
-    expect(buildShowcaseUrl('XWhlgPfWFtArFGr')).toBe('https://tryresumeiq.com/showcase/XWhlgPfWFtArFGr')
+    expect(buildShowcaseUrl('XWhlgPfWFtArFGr')).toBe('https://resumeiq-test-app.agreeablesky-ef13cc27.eastus.azurecontainerapps.io/showcase/XWhlgPfWFtArFGr')
   })
 
   it('respects VITE_PUBLIC_APP_URL when explicitly set', () => {

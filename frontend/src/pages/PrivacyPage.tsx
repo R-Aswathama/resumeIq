@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import {
+  ArrowDown,
   Bot,
   Cookie,
   Database,
@@ -27,7 +28,7 @@ const NAV_ITEMS = [
   ['browser-and-telemetry', 'Cookies and diagnostics'],
   ['providers', 'Who processes your data'],
   ['retention', 'Retention and deletion'],
-  ['choices', 'Your choices'],
+  ['choices', 'Account deletion and other controls'],
 ] as const
 
 function PrivacySection({
@@ -42,10 +43,10 @@ function PrivacySection({
   children: ReactNode
 }) {
   return (
-    <section id={id} className="scroll-mt-24 border-b border-slate-200 py-8 first:pt-0 last:border-0 dark:border-slate-800">
+    <section id={id} tabIndex={-1} aria-labelledby={`${id}-heading`} className="scroll-mt-24 border-b border-slate-200 py-8 first:pt-0 last:border-0 dark:border-slate-800">
       <div className="flex items-center gap-3">
         <Icon className="h-5 w-5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-        <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{title}</h2>
+        <h2 id={`${id}-heading`} className="text-xl font-semibold text-slate-900 dark:text-white">{title}</h2>
       </div>
       <div className="mt-4 grid gap-4 text-sm leading-7 text-slate-600 dark:text-slate-300">{children}</div>
     </section>
@@ -63,41 +64,50 @@ function RetentionRow({ label, value }: { label: string; value: string }) {
 
 function ContentsLinks() {
   return (
-          <ul className="mt-3 grid gap-2 text-sm">
-            {NAV_ITEMS.map(([id, label]) => (
-              <li key={id}><a href={`#${id}`} className="inline-flex min-h-11 items-center lg:min-h-0 text-slate-600 hover:text-brand-700 dark:text-slate-400 dark:hover:text-brand-300">{label}</a></li>
-            ))}
-          </ul>
+    <ul className="mt-2 grid text-sm lg:gap-1">
+      {NAV_ITEMS.map(([id, label]) => (
+        <li key={id}>
+          <a href={`#${id}`} className="inline-flex min-h-11 items-center text-content-secondary hover:text-content-primary hover:underline lg:min-h-8">
+            {label}
+          </a>
+        </li>
+      ))}
+    </ul>
   )
 }
 
 export default function PrivacyPage() {
   return (
-    <article className="mx-auto max-w-5xl py-4">
+    <article className="mx-auto w-full max-w-5xl py-4">
       <header className="max-w-3xl">
-        <div className="text-sm font-semibold text-brand-700 dark:text-brand-400">PRIVACY AT TRYRESUMEIQ</div>
-        <h1 className="mt-3 text-3xl font-bold text-slate-900 sm:text-4xl dark:text-white">Your data, clearly explained.</h1>
-        <p className="mt-4 text-lg leading-8 text-slate-600 dark:text-slate-300">
-          This notice describes what TryResumeIQ processes, what it saves, which services are involved, and the controls available to you.
-        </p>
-        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Last updated {UPDATED_AT}</p>
+        <h1 className="text-3xl font-bold tracking-tight text-content-primary sm:text-4xl">Privacy</h1>
+        <p className="mt-2 text-base text-content-secondary">See what happens to your resume when you build, analyze, or share it.</p>
+        <p className="mt-2 text-sm text-content-muted">Last updated {UPDATED_AT}</p>
       </header>
 
-      <details className="mt-4 border-y border-border-theme lg:hidden"><summary className="min-h-11 cursor-pointer py-3 font-semibold">On this page</summary><ContentsLinks /></details>
-      <section className="mt-4 grid gap-3 border-y border-slate-200 py-6 sm:grid-cols-3 dark:border-slate-800" aria-label="Privacy summary">
-        <div>
-          <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">Guest resume builder</div>
-          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">Build a resume from scratch and download a PDF while signed out. AI import and job analysis require sign-in.</p>
-        </div>
-        <div>
-          <div className="text-sm font-semibold text-brand-700 dark:text-brand-400">Saved work</div>
-          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">Reports and resume drafts are private to your signed-in account.</p>
-        </div>
-        <div>
-          <div className="text-sm font-semibold text-amber-700 dark:text-amber-400">Sharing</div>
-          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">Only an explicit, expiring link makes a report visible to someone else.</p>
-        </div>
-      </section>
+      <nav aria-label="Common privacy questions" className="mt-6 border-y border-border-theme">
+        <ul className="grid divide-y divide-border-theme sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          {[
+            ['guest-reviews', 'Where is my resume saved?', 'Guest drafts stay in this tab. Saved resumes stay in your account.'],
+            ['sharing', 'Who can see my report?', 'Reports are private until you create a share link.'],
+            ['choices', 'How do I delete my data?', 'Open account settings to review and confirm deletion.'],
+          ].map(([id, question, answer]) => (
+            <li key={id}>
+              <a href={`#${id}`} className="group flex h-full items-start justify-between gap-3 px-2 py-3 hover:bg-surface-subtle focus-visible:outline-brand-600 sm:p-4">
+                <div>
+                  <span className="block text-sm font-semibold text-content-primary group-hover:underline">{question}</span>
+                  <span className="mt-1 block text-sm leading-5 text-content-secondary">{answer}</span>
+                </div>
+                <ArrowDown className="mt-0.5 size-4 shrink-0 text-brand-700 dark:text-brand-400" aria-hidden="true" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <details className="border-b border-border-theme lg:hidden">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-content-primary">On this page</summary>
+        <ContentsLinks />
+      </details>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <nav className="hidden self-start lg:block lg:sticky lg:top-24" aria-label="Privacy notice sections">
@@ -108,11 +118,12 @@ export default function PrivacyPage() {
         <div className="min-w-0">
           <PrivacySection id="guest-reviews" title="Guest resume builder" icon={FileText}>
             <p>
-              You can enter your details in the guest editor. TryResumeIQ processes the name you enter to start a draft and sends your current resume to its rendering service when you preview or download a PDF. The guest draft stays outside account history. You can return to it while browsing in this tab. Refreshing or closing the tab clears this in-memory copy.
+              You can build a resume from scratch and download a PDF without signing in. AI import and job analysis require an account. TryResumeIQ processes the name you enter to start a draft and sends your current resume to its rendering service when you preview or download a PDF. The guest draft stays outside account history. You can return to it while browsing in this tab. Refreshing or closing the tab clears this in-memory copy.
             </p>
             <p>
               If you choose an action that requires sign-in, the editor can keep a copy of your draft in this tab so you can continue with it after signing in. A PDF you download stays on your device until you delete it.
             </p>
+            <a href="#accounts" className="w-fit font-semibold text-brand-700 underline underline-offset-2 dark:text-brand-400">See what your account stores</a>
           </PrivacySection>
 
           <PrivacySection id="accounts" title="Accounts and saved work" icon={UserRound}>
@@ -146,6 +157,7 @@ export default function PrivacyPage() {
               <li>Shared reports can show the candidate name, scores, and cited passages from the resume and job description. Review these before sharing.</li>
               <li>Shared reports exclude private resume-builder content, saved drafts, sign-in identity, and account controls.</li>
             </ul>
+            <Link to="/reports" className="w-fit font-semibold text-brand-700 underline underline-offset-2 dark:text-brand-400">Open saved reports</Link>
           </PrivacySection>
 
           <PrivacySection id="feedback" title="Feedback" icon={MessageSquareText}>
@@ -196,21 +208,22 @@ export default function PrivacyPage() {
             </dl>
           </PrivacySection>
 
-          <PrivacySection id="choices" title="Your choices and controls" icon={ShieldCheck}>
+          <PrivacySection id="choices" title="Account deletion and other controls" icon={ShieldCheck}>
+            <p>Deleting your account removes your profile, saved reports, resumes and letters, Career Vault, share links, sessions, and signed-in feedback.</p>
+            <Link to="/account#account-deletion" className="btn-outline w-fit">
+              <Trash2 className="size-4" aria-hidden="true" /> Review account deletion
+            </Link>
+            <p>
+              Backups and diagnostic records expire on their own schedules. <a href="#retention" className="font-semibold text-brand-700 underline underline-offset-2 dark:text-brand-400">See retention periods</a>.
+              Guest feedback is separate from your account. Contact us for help locating or removing it.
+            </p>
             <ul className="list-disc space-y-2 pl-5">
               <li>Use the guest builder to create a resume from scratch without starting a saved analysis.</li>
-              <li>Review every AI suggestion before applying it to a saved resume.</li>
+              <li>Review AI suggestions before applying them to a saved resume.</li>
               <li>Revoke report share links at any time before they expire.</li>
-              <li>Sign out to revoke the current session.</li>
-              <li>Delete your account to remove your account profile, saved reports, saved resumes and letters, Career Vault, share links, sessions, and signed-in feedback.</li>
+              <li>Sign out to revoke your current session.</li>
             </ul>
-            <p>
-              Copies in backups and diagnostic records age out under the retention periods above. Guest feedback is not linked to an account; contact us if you want help locating or removing it.
-            </p>
             <div className="flex flex-wrap gap-3 pt-2">
-              <Link to="/account" className="btn-primary">
-                <Trash2 className="h-4 w-4" aria-hidden="true" /> Manage account data
-              </Link>
               <button type="button" onClick={() => requestFeedback('other', 'privacy')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                 <MessageSquareText className="h-4 w-4" aria-hidden="true" /> Ask a privacy question
               </button>

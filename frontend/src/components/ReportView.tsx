@@ -9,7 +9,7 @@ import { clearTransientReview } from '../transientReview'
 import type { AnalysisResponse, AnalysisResult, ApplicationReadinessStatus, BulletImprovement, EvaluatedSuggestion, ResumeAddition, StructuredResume, VaultRemediation } from '../types'
 import { applyAdditionToResume, applyBulletImprovementToResume } from './ResumeEditor/resumeDraft'
 import { applyVaultAdditionToResume } from './ResumeEditor/vaultUpgradeApply'
-import { Pill, ScoreRing, Section, scoreTone } from './ui'
+import { Pill, ScoreRing, Section } from './ui'
 import RequirementCoverage from './RequirementCoverage'
 import OwnerReportChanges from './OwnerReportChanges'
 import ReportNavigator, { type ReportNavItem } from './ReportNavigator'
@@ -1248,9 +1248,6 @@ export default function ReportView({
               <div className="flex flex-col items-center">
                 <ScoreRing value={result.overall_match} size={140} label="Overall match" />
                 <div className="mt-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Overall match</div>
-                <div className="mt-2">
-                  <Pill tone={scoreTone(result.overall_match)}>Match: {result.overall_match}%</Pill>
-                </div>
               </div>
               <div className="grid gap-4">
                 <AtsScoreGuide

@@ -1,6 +1,5 @@
 import SignInPanel from '../components/SignInPanel'
-import { Database } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import AnalyzeForm from '../components/AnalyzeForm'
 
@@ -24,23 +23,10 @@ export default function AnalyzePage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Analyze your resume
-          </h1>
-          <p className="mt-1 text-sm sm:text-base text-slate-600 dark:text-zinc-400">
-            Match your resume against a job description and pull missing proof directly from your Career Vault.
-          </p>
-        </div>
-        <Link
-          to="/vault"
-          className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors"
-        >
-          <Database className="h-4 w-4 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-          <span>Open Career Vault</span>
-        </Link>
-      </div>
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight text-content-primary sm:text-3xl">Analyze your resume</h1>
+        <p className="mt-1 text-sm text-content-secondary">Compare your experience with a job posting. Saved Career Vault notes are included when available.</p>
+      </header>
 
       <AnalyzeForm key={resumeId} initialResumeId={resumeId} />
     </div>

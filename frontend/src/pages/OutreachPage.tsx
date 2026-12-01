@@ -1,12 +1,11 @@
-import { WORKSPACE_PATH, writingTools } from '../routes'
+import WritingStudioNav from '../components/WritingStudioNav'
 import SignInPanel from '../components/SignInPanel'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   AlertCircle,
-  ArrowLeft,
   Check,
   ChevronDown,
   Copy,
@@ -21,8 +20,6 @@ import {
   Send,
   Sparkles,
   User,
-  UserCheck,
-  Users,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -69,7 +66,7 @@ export default function OutreachPage() {
   const { user, loading: authLoading } = useAuth()
   const location = useLocation()
   const studio = useWritingStudio()
-  const { documentSearch, isReadyToGenerate } = studio
+  const { isReadyToGenerate } = studio
   const [generateError, setGenerateError] = useState<string | null>(null)
   const { copy: handleCopy, copiedKey, manualCopy, dismiss } = useStudioClipboard()
   const [outreachKit, setOutreachKit] = studio.kit
@@ -158,38 +155,16 @@ export default function OutreachPage() {
 
   const personaLabel =
     recipientRole === 'alumni_peer'
-      ? 'Alumni / Peer'
+      ? 'Alumnus or peer'
       : recipientRole === 'hiring_manager'
-      ? 'Hiring Manager'
-      : 'In-House Recruiter'
+      ? 'Hiring manager'
+      : 'In-house recruiter'
 
   return (
     <div className="relative flex-1">
       <div className="w-full py-2 sm:py-3">
         {/* Compact Top Navigation & Breadcrumbs */}
-        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link
-              to={WORKSPACE_PATH}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Workspace
-            </Link>
-            <span className="text-slate-300 dark:text-zinc-700">/</span>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">
-              <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
-              <span>{writingTools.outreach.label}</span>
-            </div>
-          </div>
-          <Link
-            to={`/cover-letter${documentSearch}`}
-            state={studio.linkState}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-zinc-700 bg-rose-50/70 dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-rose-800 dark:text-zinc-200 hover:bg-rose-100 dark:hover:bg-zinc-800 transition-colors"
-          >
-            <Mail className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
-            {writingTools.coverLetter.label} →
-          </Link>
-        </header>
+        <WritingStudioNav otherTool="coverLetter" />
 
         {/* Compact Title Strip */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
@@ -210,73 +185,28 @@ export default function OutreachPage() {
           {/* ======================================================== */}
           <div className="lg:col-span-5 space-y-4">
             <WritingSourcePicker />
-            {/* Recipient persona */}
-            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-surface p-4 sm:p-5  space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  Recipient Persona
-                </span>
-                <a
-                  href={linkedinSearchUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-6 items-center gap-1 text-[11px] font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 transition-colors"
-                >
-                  <span>Find on LinkedIn</span>
-                  <ExternalLink className="h-3 w-3" />
+            <details className="rounded-xl border border-border-theme bg-surface px-4">
+              <summary className="cursor-pointer py-3 text-sm font-semibold text-content-primary">
+                Message options <span className="ml-2 font-normal text-content-secondary">{personaLabel}</span>
+              </summary>
+              <div className="space-y-2 border-t border-border-theme py-3">
+                <label htmlFor="outreach-recipient" className="block text-sm font-semibold text-content-primary">Recipient</label>
+                <select id="outreach-recipient" value={recipientRole} onChange={event => setRecipientRole(event.target.value as typeof recipientRole)}
+                  className="min-h-11 w-full rounded-lg border border-border-theme bg-surface px-3 text-sm text-content-primary">
+                  <option value="recruiter">In-house recruiter</option>
+                  <option value="hiring_manager">Hiring manager</option>
+                  <option value="alumni_peer">Alumnus or peer</option>
+                </select>
+                <a href={linkedinSearchUrl} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 dark:text-brand-400">
+                  Find on LinkedIn <ExternalLink className="size-4" aria-hidden="true" />
                 </a>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {[
-                  { id: 'recruiter', label: 'In-House Recruiter', desc: 'Focuses on YOE & skill match', icon: Users },
-                  { id: 'hiring_manager', label: 'Hiring Manager', desc: 'Focuses on team impact & depth', icon: UserCheck },
-                  { id: 'alumni_peer', label: 'Alumni / Peer', desc: 'Warm, collaborative connection', icon: Sparkles },
-                ].map((p) => {
-                  const isSelected = recipientRole === p.id
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setRecipientRole(p.id as typeof recipientRole)}
-                      className={`flex items-start gap-2.5 p-2.5 rounded-2xl border text-left transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.98] ${
-                        p.id === 'alumni_peer' ? 'sm:col-span-2' : ''
-                      } ${
-                        isSelected
-                          ? 'border-brand-500 bg-brand-50/80 dark:bg-brand-950/50 text-brand-950 dark:text-brand-200 shadow-sm ring-1 ring-brand-500/20'
-                          : 'border-slate-200 dark:border-slate-700/80 bg-white/60 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:border-slate-300'
-                      }`}
-                    >
-                      <p.icon className={`h-4 w-4 shrink-0 mt-0.5 ${isSelected ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400'}`} />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold truncate">{p.label}</div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{p.desc}</div>
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-
-              {/* Career Vault Option */}
-              <div className="border-t border-slate-200/60 dark:border-slate-800/60 pt-3">
-                <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={useVault}
-                    onChange={(e) => setUseVault(e.target.checked)}
-                    className="h-3.5 w-3.5 mt-0.5 rounded border-slate-300 dark:border-slate-700 text-brand-600 focus:ring-brand-500"
-                  />
-                  <div>
-                    <span className="text-[11px] font-semibold leading-tight block text-slate-900 dark:text-white">
-                      Weave in quantified achievements from Career Vault
-                    </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight block mt-0.5">
-                      Pulls validated metrics from your Career Vault notes.
-                    </span>
-                  </div>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-content-primary">
+                  <input type="checkbox" checked={useVault} onChange={event => setUseVault(event.target.checked)} />
+                  Include Career Vault achievements
                 </label>
               </div>
-            </div>
+            </details>
 
             {/* Primary Action Button & Error */}
             <div className="space-y-2">
@@ -287,7 +217,7 @@ export default function OutreachPage() {
               >
                 {generating ? (
                   <>
-                    <RefreshCw className="h-4 w-4 animate-spin" /> Synthesizing high-converting pitch...
+                    <RefreshCw className="h-4 w-4 animate-spin" /> Drafting messages…
                   </>
                 ) : outreachKit ? (
                   <>
@@ -308,11 +238,6 @@ export default function OutreachPage() {
                 </div>
               )}
 
-              {!isReadyToGenerate && !outreachKit && (
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center">
-                  Select a resume and enter target role or job link to activate.
-                </p>
-              )}
             </div>
           </div>
 
@@ -391,7 +316,7 @@ export default function OutreachPage() {
                       <div className="my-2.5 flex items-start gap-2 rounded-xl border border-brand-200/80 dark:border-brand-800/70 bg-brand-50/70 dark:bg-brand-950/30 p-2 text-xs text-brand-900 dark:text-brand-200">
                         <span className="text-sm select-none" aria-hidden="true">🗄️</span>
                         <div className="min-w-0">
-                          <span className="font-semibold text-brand-800 dark:text-brand-300">Vault War Story:</span>
+                          <span className="font-semibold text-brand-800 dark:text-brand-300">From Career Vault</span>
                           <span className="ml-1 text-slate-700 dark:text-slate-300 italic">"{outreachKit.vault_story_used}"</span>
                         </div>
                       </div>

@@ -131,6 +131,40 @@ describe('SharedReportPage', () => {
     expect(document.title).not.toContain('Alex Developer')
   })
 
+  it('leads with a paired requirement and resume excerpt, excluding private and stale evidence', async () => {
+    const passage = {
+      source: 'resume', passage_id: 'resume-1', document_version: 'r1', start: 0, end: 23,
+      line_start: 1, line_end: 1, locator: 'Projects', text: 'Deployed Python services.',
+    }
+    const item = {
+      id: 'job-1', topic: 'Python', importance: 'required', match_status: 'potential_support',
+      requirement: { ...passage, source: 'job_description', document_version: 'jd1', text: 'Build Python services.' },
+      resume_evidence: [{ ...passage, document_version: 'old', text: 'Old version.' }, passage],
+    }
+    mockGetSharedReport.mockResolvedValue({
+      ...mockReport,
+      result: {
+        ...mockReport.result,
+        requirement_evidence: {
+          resume_version: 'r1', job_description_version: 'jd1',
+          requirements: [
+            { ...item, match_status: 'needs_clarification', resume_evidence: [{ ...passage, text: 'Private coaching.' }] },
+            item,
+          ],
+        },
+      },
+    })
+    render(<MemoryRouter initialEntries={['/share/example']}><Routes>
+      <Route path="/share/:token" element={<SharedReportPage />} />
+    </Routes></MemoryRouter>)
+
+    const excerpt = await screen.findByText('Deployed Python services.')
+    expect(screen.getByText('Build Python services.')).toBeVisible()
+    expect(excerpt.compareDocumentPosition(screen.getByText('Overall match')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText('Private coaching.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Old version.')).not.toBeInTheDocument()
+  })
+
   it('renders candidate showcase report and excludes private coaching, rewrites, and interview prep', async () => {
     mockGetSharedReport.mockResolvedValue(mockReport)
     render(
@@ -143,7 +177,6 @@ describe('SharedReportPage', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('Candidate Fit Showcase')).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: "Alex Developer’s role fit" })).toBeInTheDocument()
     })
 
@@ -152,7 +185,7 @@ describe('SharedReportPage', () => {
 
     // Candidate scorecard and strengths are visible
     expect(screen.getByText(/Alex is an exceptional candidate/)).toBeInTheDocument()
-    expect(screen.getByText('Match: 86%')).toBeInTheDocument()
+    expect(screen.getByText('86%')).toBeInTheDocument()
     expect(screen.queryByText('✓ Referral ready')).not.toBeInTheDocument()
     expect(screen.queryByText('Interview risk: Low')).not.toBeInTheDocument()
     expect(screen.getByText('Demonstrated skills')).toBeInTheDocument()
@@ -166,7 +199,7 @@ describe('SharedReportPage', () => {
         name: 'Evaluating Alex Developer for Senior Platform Engineer at Acme Corp?',
       }),
     ).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'Explore TryResumeIQ' })).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'Explore TryResumeIQ' })).toHaveAttribute('href', '/')
 
     // Navigation items contain only Overview and Strengths and role fit
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument()

@@ -40,7 +40,7 @@ describe('AccountPage', () => {
     expect(screen.getByRole('link', { name: /Workspace/ })).toHaveAttribute('href', '/resume-editor')
     expect(screen.getByRole('link', { name: /My reports/ })).toHaveAttribute('href', '/reports')
     expect(screen.getByRole('heading', { name: 'Your private data' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Danger zone' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Delete your account' })).toBeInTheDocument()
   })
 
   it('opens support through the existing feedback flow', () => {

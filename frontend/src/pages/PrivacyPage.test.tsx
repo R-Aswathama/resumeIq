@@ -12,7 +12,7 @@ describe('PrivacyPage', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('heading', { name: 'Your data, clearly explained.' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Privacy' })).toBeInTheDocument()
     expect(screen.getByText('Last updated November 28, 2026')).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Privacy notice sections' })).toBeInTheDocument()
     expect(screen.getByText('Share links expire after 24 hours by default.')).toBeInTheDocument()
@@ -32,8 +32,22 @@ describe('PrivacyPage', () => {
     expect(screen.queryByText(/request status/)).not.toBeInTheDocument()
     expect(screen.queryByText(/response time/)).not.toBeInTheDocument()
     expect(screen.queryByText(/temporary handoffs/)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Manage account data/ })).toHaveAttribute('href', '/account')
+    expect(screen.getByRole('link', { name: 'Review account deletion' })).toHaveAttribute('href', '/account#account-deletion')
     expect(screen.getByText('On this page', { selector: 'summary' })).toBeInTheDocument()
+  })
+
+  it('takes each common question to its answer and links to the relevant controls', () => {
+    render(<MemoryRouter><PrivacyPage /></MemoryRouter>)
+    for (const [question, id] of [
+      [/Where is my resume saved/, 'guest-reviews'],
+      [/Who can see my report/, 'sharing'],
+      [/How do I delete my data/, 'choices'],
+    ] as const) {
+      expect(screen.getByRole('link', { name: question })).toHaveAttribute('href', '#' + id)
+      expect(document.getElementById(id)).toHaveAttribute('aria-labelledby', id + '-heading')
+    }
+    expect(screen.getByRole('link', { name: 'Open saved reports' })).toHaveAttribute('href', '/reports')
+    expect(screen.getByRole('link', { name: 'See retention periods' })).toHaveAttribute('href', '#retention')
   })
 
   it('opens the global feedback contact action', () => {

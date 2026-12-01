@@ -142,7 +142,7 @@ export default function AccountPage() {
               <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <h2 id="private-data-title" className="font-semibold text-slate-900 dark:text-white">Your private data</h2>
             </div>
-            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">Your account can contain saved resumes, readiness reports, share links you create, account-linked feedback, and signed-in sessions. Generated PDFs are not retained.</p>
+            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">Your account can contain saved resumes, readiness reports, share links you create, account-linked feedback, and signed-in sessions. PDF rendering uses a temporary in-memory cache.</p>
           </div>
           <div className="flex flex-wrap gap-3 text-sm font-semibold">
             <Link to="/privacy" className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 px-3.5 py-2 text-brand-700 transition-[background-color,transform] hover:bg-slate-50 active:scale-[0.98] dark:border-slate-800 dark:text-brand-400 dark:hover:bg-slate-800/60">
@@ -155,12 +155,11 @@ export default function AccountPage() {
         </div>
       </section>
 
-      <section className="mt-10 rounded-2xl border border-rose-200/80 bg-rose-50/30 p-5 sm:p-6 dark:border-rose-900/50 dark:bg-rose-950/20" aria-labelledby="danger-zone-title">
+      <section id="account-deletion" tabIndex={-1} className="mt-10 scroll-mt-24 rounded-2xl border border-rose-200/80 bg-rose-50/30 p-5 sm:p-6 dark:border-rose-900/50 dark:bg-rose-950/20" aria-labelledby="danger-zone-title">
         <div className="flex items-center gap-2 text-rose-800 dark:text-rose-400">
           <Trash2 className="h-5 w-5" aria-hidden="true" />
-          <h2 id="danger-zone-title" className="font-semibold">Danger zone</h2>
+          <h2 id="danger-zone-title" className="font-semibold">Delete your account</h2>
         </div>
-        <h3 className="mt-3 font-semibold text-slate-900 dark:text-white">Delete your account and private data</h3>
         <p className="mt-1.5 text-sm text-rose-800/90 dark:text-rose-400/90">This permanently deletes your saved resumes, readiness reports, active share links, account-linked feedback, and signed-in sessions. This cannot be undone.</p>
         <label className="mt-4 flex items-start gap-3 text-sm text-rose-900 dark:text-rose-300 cursor-pointer select-none">
           <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="mt-0.5 rounded border-rose-300 text-rose-600 focus:ring-rose-500" />

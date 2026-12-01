@@ -1,19 +1,16 @@
-import { WORKSPACE_PATH, writingTools } from '../routes'
+import WritingStudioNav from '../components/WritingStudioNav'
 import SignInPanel from '../components/SignInPanel'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   AlertCircle,
-  ArrowLeft,
   Check,
   Copy,
   Download,
   Lightbulb,
-  Mail,
   RefreshCw,
-  Send,
   Sparkles,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
@@ -30,7 +27,7 @@ export default function CoverLetterPage() {
   const { user, loading: authLoading } = useAuth()
   const location = useLocation()
   const studio = useWritingStudio()
-  const { documentSearch, isReadyToGenerate } = studio
+  const { isReadyToGenerate } = studio
   const [generateError, setGenerateError] = useState<string | null>(null)
   const { copy: handleCopy, copiedKey, manualCopy, dismiss } = useStudioClipboard()
   const [generatedLetter, setGeneratedLetter] = studio.letter
@@ -112,36 +109,12 @@ export default function CoverLetterPage() {
     <div className="relative flex-1">
       <div className="w-full py-2 sm:py-3">
         {/* Compact Navigation & Header */}
-        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link
-              to={WORKSPACE_PATH}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Workspace</span>
-            </Link>
-            <span className="text-slate-300 dark:text-zinc-700">/</span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
-              <Sparkles className="h-3 w-3" />
-              {writingTools.coverLetter.label}
-            </span>
-          </div>
-
-          <Link
-            to={`/outreach${documentSearch}`}
-            state={studio.linkState}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors"
-          >
-            <Send className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>{writingTools.outreach.label} →</span>
-          </Link>
-        </header>
+        <WritingStudioNav otherTool="outreach" />
 
         {/* Page Title & Subtitle */}
         <div className="mb-4">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Generate a job-tailored cover letter
+            Write a cover letter
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
             Choose your resume and the job you’re applying to.
@@ -153,57 +126,45 @@ export default function CoverLetterPage() {
           {/* LEFT PANEL: Inputs & Controls (col-span-12 lg:col-span-5) */}
           <div className="lg:col-span-5 space-y-4">
             <WritingSourcePicker />
-            <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
-              {/* Tone & Length */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200/60 dark:border-zinc-800">
-                <div>
-                  <label htmlFor="cover-tone" className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-300 mb-1">Tone</label>
-                  <select
-                    id="cover-tone"
-                    value={tone}
-                    onChange={(event) => setTone(event.target.value as typeof tone)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-zinc-200 focus:border-brand-600 focus:outline-none"
-                  >
-                    <option value="formal">Formal & Professional</option>
-                    <option value="conversational">Modern & Conversational</option>
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="cover-length" className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-300 mb-1">Length</label>
-                  <select
-                    id="cover-length"
-                    value={length}
-                    onChange={(event) => setLength(event.target.value as typeof length)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-zinc-200 focus:border-brand-600 focus:outline-none"
-                  >
-                    <option value="short">Short (3-4 paragraphs)</option>
-                    <option value="medium">Medium (Standard)</option>
-                    <option value="long">Long (Detailed)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Career Vault Story Toggle */}
-              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-3">
-                <label className="flex items-start gap-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    id="cover-page-use-vault"
-                    checked={useVault}
-                    onChange={(event) => setUseVault(event.target.checked)}
-                    className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 dark:border-zinc-700 text-brand-600 focus:ring-brand-600"
-                  />
-                  <div className="grid gap-0.5">
-                    <span className="text-[11px] font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
-                      <span aria-hidden="true">🗄️</span> Weave Career Vault war stories
-                    </span>
-                    <span className="text-[10px] text-slate-600 dark:text-zinc-400 leading-tight">
-                      Cross-reference your Career Vault master notes to cherry-pick authentic achievements matching this role.
-                    </span>
+            <details className="rounded-xl border border-border-theme bg-surface px-4">
+              <summary className="cursor-pointer py-3 text-sm font-semibold text-content-primary">
+                Letter options <span className="ml-2 font-normal capitalize text-content-secondary">{tone} · {length}</span>
+              </summary>
+              <div className="space-y-2 border-t border-border-theme py-3">
+                <div className="grid grid-cols-2 gap-3 ">
+                  <div>
+                    <label htmlFor="cover-tone" className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-300 mb-1">Tone</label>
+                    <select
+                      id="cover-tone"
+                      value={tone}
+                      onChange={(event) => setTone(event.target.value as typeof tone)}
+                      className="min-h-11 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-zinc-200 focus:border-brand-600 focus:outline-none"
+                    >
+                      <option value="formal">Formal</option>
+                      <option value="conversational">Conversational</option>
+                    </select>
                   </div>
+                  <div>
+                    <label htmlFor="cover-length" className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-300 mb-1">Length</label>
+                    <select
+                      id="cover-length"
+                      value={length}
+                      onChange={(event) => setLength(event.target.value as typeof length)}
+                      className="min-h-11 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-zinc-200 focus:border-brand-600 focus:outline-none"
+                    >
+                      <option value="short">Short (3-4 paragraphs)</option>
+                      <option value="medium">Medium (Standard)</option>
+                      <option value="long">Long (Detailed)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-content-primary">
+                  <input type="checkbox" checked={useVault} onChange={event => setUseVault(event.target.checked)} />
+                  Include Career Vault achievements
                 </label>
               </div>
-            </div>
+            </details>
 
             {/* Primary Action Button & Error */}
             <div className="space-y-2">
@@ -252,7 +213,7 @@ export default function CoverLetterPage() {
                     {/* Header with Export Actions */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-zinc-800 pb-3.5 mb-4">
                       <div>
-                        <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Your Tailored Cover Letter</h2>
+                        <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Your cover letter</h2>
                         <p className="text-xs text-slate-500 dark:text-zinc-400">Personalize and review before sending.</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">

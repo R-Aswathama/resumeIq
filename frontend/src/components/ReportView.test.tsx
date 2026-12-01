@@ -1247,7 +1247,6 @@ describe('ReportView shared candidate showcase', () => {
     )
 
     // Header badge and title (no fabricated "Verified" claim)
-    expect(screen.getByText('Candidate Fit Showcase')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Shared fit summary' })).toBeInTheDocument()
     expect(screen.queryByText('Verified Candidate Profile')).not.toBeInTheDocument()
     expect(screen.queryByText(/Verified matches against/i)).not.toBeInTheDocument()

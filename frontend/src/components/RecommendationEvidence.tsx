@@ -198,6 +198,22 @@ export function reviewedRequirements(mapping?: RequirementEvidenceReport | null)
   }))
 }
 
+// Filter before merging equivalent requirements so private gaps cannot contribute a quotation.
+export function sharedRequirements(mapping?: RequirementEvidenceReport | null) {
+  if (!mapping?.resume_version || !Array.isArray(mapping.requirements)) return []
+  return reviewedRequirements({
+    ...mapping,
+    requirements: mapping.requirements
+      .filter(item => item.match_status === 'potential_support')
+      .map(item => ({
+        ...item,
+        resume_evidence: item.resume_evidence.filter(p => p.source === 'resume' && p.passage_id &&
+          p.document_version === mapping.resume_version && isSourceExcerpt(p.source, p.text)),
+      }))
+      .filter(item => item.resume_evidence.length > 0),
+  })
+}
+
 export function RequirementEvidenceView({
   mapping,
   onlySupported = false,
@@ -207,16 +223,7 @@ export function RequirementEvidenceView({
 }) {
   const [filter, setFilter] = useState<'all' | 'not_found' | 'potential_support' | 'needs_clarification'>('all')
 
-  // Filter before merging equivalent requirements so a private gap cannot contribute a quotation.
-  const validRequirements = reviewedRequirements(onlySupported ? {
-    ...mapping,
-    requirements: mapping.requirements.filter(item => item.match_status === 'potential_support')
-      .map(item => ({
-        ...item,
-        resume_evidence: item.resume_evidence.filter(p => p.source === 'resume' && p.document_version === mapping.resume_version),
-      }))
-      .filter(item => item.resume_evidence.length > 0),
-  } : mapping)
+  const validRequirements = onlySupported ? sharedRequirements(mapping) : reviewedRequirements(mapping)
   const baseRequirements = validRequirements
 
   if (onlySupported && baseRequirements.length === 0) {

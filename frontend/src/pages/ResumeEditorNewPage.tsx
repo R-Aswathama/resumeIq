@@ -135,21 +135,16 @@ export default function ResumeEditorNewPage() {
 
     setWorking(true)
     setError(null)
-    setSynthesisStage('Reading target job requirements...')
+    setSynthesisStage('Drafting your resume…')
 
     try {
-      if (jobMode === 'url') {
-        setSynthesisStage('Extracting job details from link...')
-      }
-
-      setSynthesisStage('Matching achievements from your Career Vault...')
       const response = await generateResumeFromVault({
         job_description: jobMode === 'text' ? jobDescription.trim() : null,
         job_url: jobMode === 'url' ? jobUrl.trim() : null,
         vault_text: showCustomVault && customVaultText.trim() ? customVaultText.trim() : null,
       })
 
-      setSynthesisStage('Saving your tailored resume draft...')
+      setSynthesisStage('Saving your draft…')
       const created = await createManualResume(undefined, response.resume)
       if (!created.resume_id) {
         throw new Error('Could not initialize the new resume draft.')
@@ -187,7 +182,7 @@ export default function ResumeEditorNewPage() {
           return
         }
       }
-      setError(caught instanceof Error ? caught.message : 'Could not synthesize resume from Career Vault.')
+      setError(caught instanceof Error ? caught.message : 'Could not create a draft from Career Vault.')
       setWorking(false)
       setSynthesisStage(null)
     }
@@ -310,7 +305,7 @@ export default function ResumeEditorNewPage() {
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <Sparkles className="h-5 w-5 text-brand-600 dark:text-brand-400" />
-                  Synthesize Tailored Resume from Career Vault
+                  Create a resume from Career Vault
                 </h2>
                 <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
                   Build a draft from your saved notes and selected achievements for this job.
@@ -486,70 +481,16 @@ export default function ResumeEditorNewPage() {
             )}
 
             {/* Generation Progress Indicator */}
-            {working && synthesisStage && (
-              <div
-                role="status"
-                aria-live="polite"
-                aria-label="Resume generation progress"
-                className="mt-4 overflow-hidden rounded-xl border border-brand-200 bg-brand-50/80 shadow-sm dark:border-brand-900/60 dark:bg-brand-950/50"
-              >
-                <div className="h-1.5 w-full bg-brand-100 dark:bg-brand-950 overflow-hidden">
-                  <div
-                    role="progressbar"
-                    aria-label="Resume synthesis progress"
-                    className="h-full bg-brand-600 dark:bg-brand-500 transition-all duration-500 ease-out"
-                    style={{
-                      width: synthesisStage.includes('requirements')
-                        ? '25%'
-                        : synthesisStage.includes('experiences')
-                        ? '50%'
-                        : synthesisStage.includes('accomplishments')
-                        ? '75%'
-                        : '90%',
-                    }}
-                  />
-                </div>
-                <div className="flex items-center gap-3 p-3.5">
-                  <Loader2 className="h-4 w-4 animate-spin text-brand-600 dark:text-brand-400 shrink-0" />
-                  <span className="text-xs font-semibold text-brand-800 dark:text-brand-300">
-                    {synthesisStage}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Submit Button */}
-            <div className="mt-5 flex items-center justify-end">
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+              <p role="status" className="text-sm text-content-secondary">{synthesisStage}</p>
               <button
                 type="submit"
-                disabled={working || (jobMode === 'url' && !jobUrl.trim()) || (jobMode === 'text' && !jobDescription.trim())}
+                disabled={working || (jobMode === 'url' ? !jobUrl.trim() : !jobDescription.trim())}
                 aria-busy={working}
-                className={`group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-slate-900 hover:bg-brand-600 px-6 py-2.5 text-sm font-bold text-white shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 ${
-                  working
-                    ? 'cursor-wait opacity-90'
-                    : (jobMode === 'url' && !jobUrl.trim()) || (jobMode === 'text' && !jobDescription.trim())
-                    ? 'cursor-not-allowed opacity-50'
-                    : 'active:scale-[0.98]'
-                }`}
+                className="btn-primary min-h-11 w-full sm:w-auto"
               >
-                {working ? (
-                  <>
-                    <span className="absolute inset-0 bg-white/20 animate-pulse pointer-events-none" aria-hidden="true" />
-                    <span className="absolute bottom-0 left-0 h-1 w-full bg-black/10 dark:bg-white/10 overflow-hidden" aria-hidden="true">
-                      <span className="block h-full w-full bg-white/90 animate-pulse" />
-                    </span>
-                    <Loader2 className="relative z-10 h-4 w-4 animate-spin" />
-                    <span className="relative z-10">{synthesisStage || 'Synthesizing resume...'}</span>
-                  </>
-                ) : (
-                  <>
-                    <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)] pointer-events-none">
-                      <div className="relative h-full w-8 bg-white/25" />
-                    </div>
-                    <Sparkles className="relative z-10 h-4 w-4" />
-                    <span className="relative z-10">Generate Tailored Resume</span>
-                  </>
-                )}
+                {working ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Sparkles className="size-4" aria-hidden="true" />}
+                Generate tailored resume
               </button>
             </div>
           </motion.form>

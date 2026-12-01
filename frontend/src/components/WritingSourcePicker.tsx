@@ -4,7 +4,7 @@ import { useWritingStudio } from '../pages/WritingStudioLayout'
 import { RESUME_FILE_ACCEPT } from '../resumeUpload'
 import JdUrlFallbackBanner from './JdUrlFallbackBanner'
 
-const field = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white'
+const field = 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-brand-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white'
 const action = 'font-semibold text-brand-700 underline underline-offset-2 dark:text-brand-400'
 
 export default function WritingSourcePicker() {
@@ -14,15 +14,14 @@ export default function WritingSourcePicker() {
   useEffect(() => {
     if (studio.urlFallback && jobMode === 'text') jobTextRef.current?.focus()
   }, [studio.urlFallback, jobMode])
-  const jobLabel = [targetRole, targetCompany].filter(Boolean).join(' at ') ||
-    (jobMode === 'url' ? jobValue : jobValue.split('\n')[0].slice(0, 90))
+  const jobLabel = [targetRole, targetCompany].filter(Boolean).join(' at ')
   const selected = reportId ? 'report' : upload ? 'upload' : resumeId ? 'resume:' + resumeId : ''
   const missingResume = resumeId && !studio.resumes.some(r => r.id === resumeId)
   return (
-    <section aria-labelledby="writing-source" className="min-w-0 space-y-4 rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
+    <section aria-labelledby="writing-source" className="min-w-0 space-y-4 rounded-xl border border-border-theme bg-surface p-4 sm:p-5">
       <div>
         <h2 id="writing-source" className="font-bold text-slate-900 dark:text-white">Resume and job</h2>
-        {studio.sourceReady && <p className="mt-1 break-words text-sm text-slate-700 dark:text-zinc-300">
+        {(reportId || upload) && studio.sourceReady && <p className="mt-1 break-words text-sm text-slate-700 dark:text-zinc-300">
           Using <strong>{studio.sourceName}</strong>{jobLabel && <> for <strong>{jobLabel}</strong></>}.
         </p>}
         {reportId && <Link to={`/report/${reportId}`} className={action + ' text-xs'}>Back to report →</Link>}
@@ -53,7 +52,7 @@ export default function WritingSourcePicker() {
           <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs dark:bg-zinc-800">
             {(['url', 'text'] as const).map(mode =>
               <button key={mode} type="button" aria-pressed={mode === jobMode}
-                className="rounded-lg px-3 py-1 font-semibold aria-pressed:bg-white aria-pressed:shadow-sm dark:aria-pressed:bg-zinc-700"
+                className="min-h-11 rounded-lg px-3 py-1 sm:min-h-8 font-semibold aria-pressed:bg-white aria-pressed:shadow-sm dark:aria-pressed:bg-zinc-700"
                 onClick={() => { studio.setJobMode(mode); studio.setUrlFallback(null) }}>
                 {mode === 'url' ? 'Job link' : 'Paste text'}
               </button>)}
@@ -65,7 +64,7 @@ export default function WritingSourcePicker() {
         {jobMode === 'url'
           ? <input id="writing-job" type="url" className={field} placeholder="https://careers.company.com/job/12345" value={studio.jobUrl} onChange={e => studio.setJobUrl(e.target.value)} />
           : <textarea id="writing-job" ref={jobTextRef} rows={5} className={field} placeholder="Paste the full job description or responsibilities..." value={studio.jobText} onChange={e => studio.setJobText(e.target.value)} />}
-        {!jobValue && <p className="text-xs text-slate-600 dark:text-zinc-400">Add a job link or paste the description to generate a draft.</p>}
+        {!jobValue && <p className="text-xs text-content-secondary">Add a job link or paste the description.</p>}
         {jobMode === 'text' && jobValue.length > 0 && jobValue.length < 30 &&
           <p className="text-xs text-slate-600 dark:text-zinc-400">Enter at least 30 characters of the job description.</p>}
       </fieldset>

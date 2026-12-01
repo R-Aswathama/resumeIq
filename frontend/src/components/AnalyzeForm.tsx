@@ -252,14 +252,9 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
 
   return (
     <form onSubmit={onSubmit} noValidate aria-label="Resume readiness analysis" className="grid min-w-0 gap-5">
-      <p className="text-xs text-slate-500 dark:text-zinc-400">
-        Your saved Career Vault records and synced coding stats are checked automatically during analysis.
-      </p>
-
-      {/* Side-by-side 2-column Input Grid */}
-      <fieldset disabled={loading} aria-busy={loading} className="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">
+      <fieldset disabled={loading} aria-busy={loading} className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
         {/* Left Card: Resume */}
-        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 flex flex-col gap-3 min-w-0">
+        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5 flex flex-col gap-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor={resumeMode === 'saved' ? 'analysis-saved-resume' : resumeMode === 'file' ? 'resume-upload' : 'resume-paste-text'}
@@ -335,7 +330,7 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
                 aria-invalid={Boolean(fileError)}
                 aria-describedby={uploadDescription}
                 data-drag-over={dragOver}
-                className={`journey-upload group relative flex-1 min-h-[156px] flex flex-col items-center justify-center rounded-xl border-2 border-dashed py-6 px-4 transition-colors duration-150 ${
+                className={`journey-upload group relative flex-1 min-h-20 sm:min-h-[156px] flex flex-col items-center justify-center rounded-xl border-2 border-dashed py-3 sm:py-6 px-4 transition-colors duration-150 ${
                   dragOver
                     ? 'border-brand-600 bg-brand-50/50 dark:bg-zinc-800/60'
                     : fileError
@@ -390,7 +385,7 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
               <textarea
                 id="resume-paste-text"
                 ref={resumeTextRef}
-                rows={7}
+                rows={4}
                 value={resumeText}
                 onBlur={() => setResumeTouched(true)}
                 onChange={(e) => {
@@ -399,7 +394,7 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
                 }}
                 aria-invalid={resumeTouched && Boolean(pastedResumeError)}
                 placeholder="Paste your current resume text here..."
-                className="flex-1 min-h-[156px] w-full resize-y rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
+                className="flex-1 min-h-24 sm:min-h-[156px] w-full resize-y rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
               />
               <p className="text-xs text-slate-500 dark:text-zinc-400">
                 Paste plain text from your resume, LinkedIn export, or draft bullets.
@@ -414,7 +409,7 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
         </div>
 
         {/* Right Card: Target Job Description */}
-        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 flex flex-col gap-3 min-w-0">
+        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5 flex flex-col gap-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor={jdMode === 'text' ? 'job-description-text' : 'job-description-url'}
@@ -474,9 +469,9 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
             <textarea
               id="job-description-text"
               ref={jdTextRef}
-              rows={7}
-              className="flex-1 min-h-[156px] w-full resize-y rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
-              placeholder="Paste the full job description here (responsibilities, required skills, qualifications)..."
+              rows={4}
+              className="flex-1 min-h-24 sm:min-h-[156px] w-full resize-y rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
+              placeholder="Paste the job description"
               value={jdText}
               aria-describedby={jdTouched && jdError ? 'job-description-help job-description-error' : 'job-description-help'}
               aria-invalid={jdTouched && Boolean(jdError)}
@@ -504,15 +499,12 @@ export default function AnalyzeForm({ initialResumeId = null }: { initialResumeI
                   setError(null)
                 }}
               />
-              <p className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-3 text-xs text-slate-600 dark:text-zinc-400">
-                We extract the public posting text on the server before comparing requirements against your resume and Career Vault.
-              </p>
             </div>
           )}
 
           <p id="job-description-help" className="text-xs text-slate-500 dark:text-zinc-400">
             {jdMode === 'text'
-              ? 'Include the responsibilities and requirements, not just the job title.'
+              ? 'Include the role’s responsibilities and requirements.'
               : 'Use a public job posting. If the link cannot be read, switch to Paste text.'}
           </p>
           {jdTouched && jdError && (
