@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export function useStudioClipboard() {
+  const latestAttempt = useRef(0)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
-  const [manualCopy, setManualCopy] = useState<{ text: string } | null>(null)
+  const [manualCopy, setManualCopy] = useState<{ text: string; key: string } | null>(null)
   useEffect(() => {
     if (!copiedKey) return
     const timer = window.setTimeout(() => setCopiedKey(null), 2000)
@@ -10,16 +11,24 @@ export function useStudioClipboard() {
   }, [copiedKey])
 
   async function copy(text: string, key: string) {
+    const attempt = ++latestAttempt.current
     try {
       await navigator.clipboard.writeText(text)
+      if (attempt !== latestAttempt.current) return
       setManualCopy(null)
       setCopiedKey(key)
     } catch {
+      if (attempt !== latestAttempt.current) return
       setCopiedKey(null)
-      setManualCopy({ text })
+      setManualCopy({ text, key })
     }
   }
-  return { copy, copiedKey, manualCopy, dismiss: () => setManualCopy(null) }
+  const dismiss = useCallback(() => {
+    latestAttempt.current++
+    setManualCopy(null)
+    setCopiedKey(null)
+  }, [])
+  return { copy, copiedKey, manualCopy, dismiss }
 }
 
 export function ManualCopy({ value, dismiss }: { value: { text: string }, dismiss: () => void }) {

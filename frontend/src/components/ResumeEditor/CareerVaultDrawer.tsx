@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Archive, Check, Copy, ExternalLink, Plus, RefreshCw, Search, Sparkles, X } from 'lucide-react'
+import { ManualCopy, useStudioClipboard } from '../StudioClipboard'
 import { getCareerVault } from '../../api/client'
 import type { StructuredResume, VaultRecord } from '../../types'
 import type { EditorTab } from './types'
@@ -107,6 +108,22 @@ function buildInsertTargets(document: StructuredResume, activeTab: EditorTab): V
   return targets
 }
 
+function normalizeNote(text: string) {
+  return text.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+function destinationNotes(document: StructuredResume, target: VaultInsertTarget) {
+  const entryId = target.entryId
+  switch (target.section) {
+    case 'experience': return document.experience?.find(entry => entry.id === entryId)?.bullets
+    case 'projects': return document.projects?.find(entry => entry.id === entryId)?.bullets
+    case 'education': return document.education?.find(entry => entry.id === entryId)?.details
+    case 'achievements': return document.achievements
+    default: return document.custom_sections?.find(section => section.id === target.section)
+      ?.entries.find(entry => entry.id === entryId)?.bullets
+  }
+}
+
 function defaultFilterForTab(activeTab: EditorTab): FilterMode {
   if (activeTab === 'projects') return 'project'
   return 'all'
@@ -129,10 +146,10 @@ export default function CareerVaultDrawer({
   const [loadedOnce, setLoadedOnce] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [filter, setFilter] = useState<FilterMode>(() => defaultFilterForTab(activeTab))
+  const [selectedFilter, setFilter] = useState<FilterMode | null>(null)
   const [selectedTargetIdx, setSelectedTargetIdx] = useState(0)
-  const [insertedId, setInsertedId] = useState<string | null>(null)
-  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const { copy, copiedKey, manualCopy, dismiss } = useStudioClipboard()
+  const copyTrigger = useRef<HTMLButtonElement | null>(null)
 
   const targets = useMemo(() => buildInsertTargets(document, activeTab), [document, activeTab])
   const activeTarget = targets[selectedTargetIdx] ?? targets[0]
@@ -142,13 +159,15 @@ export default function CareerVaultDrawer({
   }, [activeTab, targets.length])
 
   useEffect(() => {
-    if (!open) return
-    setFilter((current) => {
-      // Only auto-switch filter if user hasn't typed a search query
-      if (searchQuery.trim()) return current
-      return defaultFilterForTab(activeTab)
-    })
-  }, [open, activeTab, searchQuery])
+    setFilter(null)
+    dismiss()
+  }, [open, activeTab, dismiss])
+
+  const existingNotes = useMemo(
+    () => new Set(destinationNotes(document, activeTarget)?.map(note => normalizeNote(note.text))),
+    [document, activeTarget],
+  )
+  const summaryText = ' ' + normalizeNote(document.summary ?? '') + ' '
 
   const loadVault = async () => {
     setLoading(true)
@@ -228,10 +247,8 @@ export default function CareerVaultDrawer({
     const fromRaw = extractVaultSnippets(rawContent).filter((s) => !seen.has(s.text.trim().toLowerCase()))
     return [...structured, ...fromRaw]
   }, [rawContent, vaultRecords])
-  const wordCount = useMemo(
-    () => (rawContent.trim() ? rawContent.trim().split(/\s+/).length : 0),
-    [rawContent],
-  )
+  const defaultFilter = defaultFilterForTab(activeTab)
+  const filter = selectedFilter ?? (snippets.some(note => note.category === defaultFilter) ? defaultFilter : 'all')
 
   const filteredSnippets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -251,34 +268,6 @@ export default function CareerVaultDrawer({
     }
     return matches
   }, [snippets, filter, searchQuery])
-
-  // If auto-selected 'project' filter has zero hits while snippets exist, fall back cleanly to 'all'
-  useEffect(() => {
-    if (open && loadedOnce && filter === 'project' && snippets.length > 0 && filteredSnippets.length === 0 && !searchQuery.trim()) {
-      setFilter('all')
-    }
-  }, [open, loadedOnce, filter, snippets.length, filteredSnippets.length, searchQuery])
-
-  const handleInsert = (snippet: VaultSnippet) => {
-    if (!activeTarget) return
-    onInsertSnippet(snippet, activeTarget)
-    setInsertedId(snippet.id)
-    window.setTimeout(() => {
-      setInsertedId((current) => (current === snippet.id ? null : current))
-    }, 1800)
-  }
-
-  const handleCopy = async (snippet: VaultSnippet) => {
-    try {
-      await navigator.clipboard?.writeText(snippet.text)
-      setCopiedId(snippet.id)
-      window.setTimeout(() => {
-        setCopiedId((current) => (current === snippet.id ? null : current))
-      }, 1600)
-    } catch {
-      // Clipboard unavailable in restricted context
-    }
-  }
 
   if (!open) return null
 
@@ -309,14 +298,9 @@ export default function CareerVaultDrawer({
                 <Archive className="h-4 w-4" aria-hidden="true" />
               </span>
               <h2 className="text-base font-bold text-content-primary truncate">Career Vault</h2>
-              {wordCount > 0 && (
-                <span className="rounded-full border border-border-theme bg-surface-subtle px-2 py-0.5 text-[11px] font-medium tabular-nums text-content-muted">
-                  {wordCount} words
-                </span>
-              )}
             </div>
             <p className="mt-1 text-xs text-content-muted">
-              Search saved wins and click Insert to drop facts directly into your draft.
+              Choose a saved note to add to your resume.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -326,7 +310,7 @@ export default function CareerVaultDrawer({
               disabled={loading}
               aria-label="Refresh Career Vault"
               title="Refresh Career Vault"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-theme bg-surface-subtle text-content-secondary hover:bg-surface-hover hover:text-content-primary cursor-pointer disabled:opacity-50"
+              className="inline-flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-border-theme bg-surface-subtle text-content-secondary hover:bg-surface-hover hover:text-content-primary cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
             </button>
@@ -336,7 +320,7 @@ export default function CareerVaultDrawer({
               onClick={onClose}
               aria-label="Close Career Vault drawer"
               title="Close"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-theme bg-surface-subtle text-content-secondary hover:bg-surface-hover hover:text-content-primary cursor-pointer"
+              className="inline-flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-border-theme bg-surface-subtle text-content-secondary hover:bg-surface-hover hover:text-content-primary cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -393,7 +377,7 @@ export default function CareerVaultDrawer({
                 type="button"
                 aria-pressed={filter === option.id}
                 onClick={() => setFilter(option.id)}
-                className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`min-h-11 sm:min-h-0 rounded-md px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                   filter === option.id
                     ? 'bg-brand-600 text-white dark:bg-sky-500 dark:text-slate-950'
                     : 'border border-border-theme bg-surface text-content-secondary hover:bg-surface-hover hover:text-content-primary'
@@ -421,7 +405,7 @@ export default function CareerVaultDrawer({
             <div className="rounded-xl border border-dashed border-border-theme bg-surface-subtle/60 p-5 text-center space-y-2.5">
               <p className="text-sm font-semibold text-content-primary">Your Career Vault is empty</p>
               <p className="text-xs leading-relaxed text-content-muted">
-                Save raw project wins, metrics, and performance review notes in your Vault so you can insert verified facts into any resume.
+                Save a project or achievement to reuse it in your resume.
               </p>
               <button
                 type="button"
@@ -453,8 +437,11 @@ export default function CareerVaultDrawer({
           )}
 
           {filteredSnippets.map((snippet) => {
-            const isInserted = insertedId === snippet.id
-            const isCopied = copiedId === snippet.id
+            const note = normalizeNote(snippet.text)
+            const isInserted = activeTarget.section === 'summary'
+              ? summaryText.includes(' ' + note + ' ')
+              : existingNotes.has(note)
+            const isCopied = copiedKey === snippet.id
             return (
               <article
                 key={snippet.id}
@@ -483,17 +470,18 @@ export default function CareerVaultDrawer({
                 <div className="flex items-center gap-1.5 pt-0.5">
                   <button
                     type="button"
-                    onClick={() => handleInsert(snippet)}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                    disabled={isInserted}
+                    onClick={() => onInsertSnippet(snippet, activeTarget)}
+                    className={`inline-flex min-h-11 sm:min-h-0 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                       isInserted
-                        ? 'bg-emerald-600 text-white'
+                        ? 'bg-surface text-content-muted'
                         : 'bg-brand-600 text-white hover:bg-brand-700 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400'
                     }`}
                   >
                     {isInserted ? (
                       <>
                         <Check className="h-3 w-3" aria-hidden="true" />
-                        <span>Inserted</span>
+                        <span>Already added</span>
                       </>
                     ) : (
                       <>
@@ -504,9 +492,12 @@ export default function CareerVaultDrawer({
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleCopy(snippet)}
-                    aria-label="Copy Vault highlight"
-                    className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2 py-1 text-xs font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary cursor-pointer"
+                    onClick={event => {
+                      copyTrigger.current = event.currentTarget
+                      void copy(snippet.text, snippet.id)
+                    }}
+                    aria-label={isCopied ? 'Copied Vault highlight' : 'Copy Vault highlight'}
+                    className="inline-flex min-h-11 sm:min-h-0 items-center gap-1 rounded-lg border border-border-theme bg-surface px-2 py-1 text-xs font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary cursor-pointer"
                   >
                     {isCopied ? (
                       <>
@@ -521,6 +512,12 @@ export default function CareerVaultDrawer({
                     )}
                   </button>
                 </div>
+                {manualCopy?.key === snippet.id && (
+                  <ManualCopy value={manualCopy} dismiss={() => {
+                    dismiss()
+                    copyTrigger.current?.focus()
+                  }} />
+                )}
               </article>
             )
           })}

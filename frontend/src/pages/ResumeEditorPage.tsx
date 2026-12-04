@@ -46,6 +46,7 @@ import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import CareerVaultDrawer, { type VaultInsertTarget } from '../components/ResumeEditor/CareerVaultDrawer'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import CustomSectionEditor from '../components/ResumeEditor/CustomSectionEditor'
+import BulletReviewDialog from '../components/ResumeEditor/BulletReviewDialog'
 import AiToolsMenu from '../components/ResumeEditor/AiToolsMenu'
 import type { BulletAiRewriteParams } from '../components/ResumeEditor/BulletAiPopover'
 import type { VaultSnippet } from '../components/ResumeEditor/vaultOutline'
@@ -235,6 +236,8 @@ export default function ResumeEditorPage({ guestSession }: {
     } catch {}
     return 'contact'
   })
+  const [bulletReviewOpen, setBulletReviewOpen] = useState(false)
+  const [editedWording, setEditedWording] = useState(new Map<string, string>())
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit')
   const [focusTarget, setFocusTarget] = useState<'edit' | 'preview' | null>(null)
   const editPanelRef = useRef<HTMLDivElement>(null)
@@ -761,7 +764,7 @@ export default function ResumeEditorPage({ guestSession }: {
     ? SECTION_GUIDANCE[activeTab as BuiltInEditorTab | 'sections']
     : CUSTOM_SECTION_GUIDANCE
   const canvasAiHighlights = draft
-    ? buildCanvasAiHighlights(draft, guidance, review, dismissedAiKeys, vaultUpgrade, trimResult)
+    ? buildCanvasAiHighlights(draft, guidance, review, dismissedAiKeys, vaultUpgrade, trimResult, editedWording)
     : null
   const pendingBulletFixes = canvasAiHighlights
     ? Array.from(canvasAiHighlights.byBulletId.values())
@@ -2296,12 +2299,12 @@ export default function ResumeEditorPage({ guestSession }: {
     }
   }
 
-  function handleApplyAllBulletFixes() {
-    if (!draft || pendingBulletFixes.length === 0) return
+  function handleApplyAllBulletFixes(items: CanvasBulletSuggestion[]) {
+    if (!draft || items.length === 0) return
     let current = draft
     let appliedCount = 0
     let appliedTrim = false
-    for (const suggestion of pendingBulletFixes) {
+    for (const suggestion of items) {
       const result = applyCanvasBulletSuggestion(current, suggestion)
       if (result.applied) {
         current = result.updated
@@ -2377,6 +2380,14 @@ export default function ResumeEditorPage({ guestSession }: {
 
   return (
     <div className="editor-workspace min-h-0 flex flex-col gap-3 sm:gap-4">
+      {bulletReviewOpen && <BulletReviewDialog items={pendingBulletFixes} onClose={() => setBulletReviewOpen(false)}
+        onApply={edit => {
+          setEditedWording(current => new Map(current).set(edit.key + edit.bulletId, edit.improvement.improved))
+          handleCanvasApplyBulletSuggestion(edit)
+        }}
+        onBulk={handleApplyAllBulletFixes}
+        onUndo={topUndoEntry?.isAi ? handleUndoDraft : undefined}
+        onAudit={() => { setBulletReviewOpen(false); requireAuthForAction('review', () => openReviewAndUpgrade()) }} />}
       <div role="group" aria-label="Save and download"
         className="sticky top-[calc(4rem+1px)] z-[15] flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border-theme bg-page py-1.5">
         <p
@@ -2482,6 +2493,14 @@ export default function ResumeEditorPage({ guestSession }: {
               </button>
             </div>
           )}
+          <button type="button" className="btn-outline min-h-11 text-sm" onClick={() => {
+            if (pendingBulletFixes.length) setBulletReviewOpen(true)
+            else requireAuthForAction('review', () => openReviewAndUpgrade())
+          }}>
+            Review suggestions{pendingBulletFixes.length > 0 && ` (${pendingBulletFixes.length})`}
+          </button>
+          {!pendingBulletFixes.length && !bulletReviewOpen && Boolean(canvasAiHighlights?.totalActionableCount) &&
+            <button type="button" className="journey-btn-quiet" onClick={handleJumpToNextAiSuggestion}>Review section suggestions</button>}
           {liveJdProgress && (() => {
             const addedCount = liveJdProgress.newlyMatchedKeywords.length
             const hasChanges = liveJdProgress.hasDraftChangesSinceAnalysis
@@ -2565,6 +2584,7 @@ export default function ResumeEditorPage({ guestSession }: {
               <span>Career Vault</span>
             </button>
             <AiToolsMenu
+              reviewInHeader
               onOpenTailoring={() => requireAuthForAction('analyze', () => setTailoringOpen(true))}
               onOpenReview={() => requireAuthForAction('review', () => openReviewAndUpgrade())}
               onOpenCoverLetter={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))}
@@ -2573,34 +2593,6 @@ export default function ResumeEditorPage({ guestSession }: {
               hasSavedCoverLetter={Boolean(status?.cover_letter_available && editor.cover_letter)}
               isAuthenticated={Boolean(user)}
             />
-            {canvasAiHighlights && canvasAiHighlights.totalActionableCount > 0 && (
-              <div
-                role="group"
-                aria-label="Inline AI fixes"
-                className="inline-flex items-center overflow-hidden rounded-lg border border-amber-300/90 dark:border-zinc-700 bg-amber-50 dark:bg-zinc-900"
-              >
-                <button
-                  type="button"
-                  onClick={handleJumpToNextAiSuggestion}
-                  title="Jump to next inline AI suggestion"
-                  className="inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-zinc-100 hover:bg-amber-100 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-amber-600 dark:text-zinc-300" aria-hidden="true" />
-                  <span>Next AI fix ({canvasAiHighlights.totalActionableCount})</span>
-                </button>
-                {pendingBulletFixes.length >= 2 && (
-                  <button
-                    type="button"
-                    onClick={handleApplyAllBulletFixes}
-                    title={`Apply all ${pendingBulletFixes.length} inline bullet rewrites in one click`}
-                    className="inline-flex min-h-8 items-center gap-1 border-l border-amber-300/90 dark:border-zinc-700 bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer"
-                  >
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Apply all ({pendingBulletFixes.length})</span>
-                  </button>
-                )}
-              </div>
-            )}
             {(draftHistory.past.length > 0 || draftHistory.future.length > 0) && (
               <div
                 ref={historyMenuRef}

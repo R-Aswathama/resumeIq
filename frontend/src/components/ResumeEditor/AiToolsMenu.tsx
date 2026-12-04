@@ -12,6 +12,7 @@ export interface AiToolsMenuProps {
   onOpenTailoring: () => void
   onOpenReview: () => void
   onOpenCoverLetter: () => void
+  reviewInHeader?: boolean
   guidanceActive?: boolean
   reviewActive?: boolean
   hasSavedCoverLetter?: boolean
@@ -23,6 +24,7 @@ export default function AiToolsMenu({
   onOpenTailoring,
   onOpenReview,
   onOpenCoverLetter,
+  reviewInHeader = false,
   guidanceActive = false,
   reviewActive = false,
   hasSavedCoverLetter = false,
@@ -92,7 +94,7 @@ export default function AiToolsMenu({
       badge: hasSavedCoverLetter ? 'Saved' : undefined,
       onClick: () => handleAction(onOpenCoverLetter),
     },
-  ]
+  ].filter(item => !reviewInHeader || item.id !== 'review')
 
   const hasAnyActive = guidanceActive || reviewActive || hasSavedCoverLetter
 
@@ -102,7 +104,7 @@ export default function AiToolsMenu({
       <div
         role="group"
         aria-label="AI resume tools"
-        className="hidden xl:inline-flex items-center gap-0.5 rounded-xl border border-slate-200/90 dark:border-zinc-700/80 bg-slate-50/90 dark:bg-zinc-800/60 p-0.5"
+        className={`${reviewInHeader ? 'hidden' : 'hidden xl:inline-flex'} items-center gap-0.5 rounded-xl border border-slate-200/90 dark:border-zinc-700/80 bg-slate-50/90 dark:bg-zinc-800/60 p-0.5`}
       >
         {items.map((item) => {
           const Icon = item.icon
@@ -147,7 +149,7 @@ export default function AiToolsMenu({
       </div>
 
       {/* Compact screens (< xl): single AI Tools dropdown */}
-      <div className="relative xl:hidden">
+      <div className={reviewInHeader ? 'relative' : 'relative xl:hidden'}>
         <button
           type="button"
           disabled={disabled}

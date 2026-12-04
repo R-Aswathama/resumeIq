@@ -555,13 +555,13 @@ describe('ResumeEditorPage', () => {
 
     const tools = await screen.findByRole('group', { name: 'Resume tools' })
     expect(within(tools).getByRole('button', { name: 'Tailor to job' })).toBeInTheDocument()
-    expect(within(tools).getByRole('button', { name: 'Review & upgrade' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Review suggestions' })).toBeInTheDocument()
     expect(within(tools).getByRole('button', { name: 'Cover letter' })).toBeInTheDocument()
 
     const aiToolsBtn = within(tools).getByRole('button', { name: /AI Tools/i })
     fireEvent.click(aiToolsBtn)
 
-    const reviewItem = screen.getByRole('menuitem', { name: /Review & upgrade/i })
+    const reviewItem = screen.getByRole('button', { name: 'Review suggestions' })
     fireEvent.click(reviewItem)
     expect(await screen.findByRole('heading', { name: 'Review & upgrade' })).toBeInTheDocument()
   })
@@ -931,10 +931,10 @@ describe('ResumeEditorPage', () => {
     expect(within(primary).getByRole('button', { name: 'Save to account' })).toBeInTheDocument()
     expect(within(primary).getByRole('button', { name: 'Download PDF' })).toBeInTheDocument()
     expect(within(tools).getByRole('button', { name: 'Career Vault' })).toBeInTheDocument()
-    expect(within(tools).getByRole('button', { name: 'Review & upgrade' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Review suggestions' })).toBeInTheDocument()
     expect(within(tools).getByRole('button', { name: /AI Tools/i })).toBeInTheDocument()
     fireEvent.click(within(tools).getByRole('button', { name: /AI Tools/i }))
-    expect(screen.getByRole('menuitem', { name: /Review & upgrade/i })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /Review & upgrade/i })).not.toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /Tailor to a job/i })).toBeInTheDocument()
   })
 
@@ -2613,22 +2613,22 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     renderPage()
     await screen.findByLabelText('Full name')
 
-    const tools = screen.getByRole('group', { name: 'Resume tools' })
-    fireEvent.click(within(tools).getByRole('button', { name: 'Review & upgrade' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review suggestions' }))
 
     await waitFor(() => expect(mocks.upgradeResumeWithVault).toHaveBeenCalled())
     fireEvent.keyDown(window, { key: 'Escape' })
 
-    // Header pill shows active AI suggestion and jumps directly to the inline card in Experience
-    const jumpPill = await screen.findByRole('button', { name: /Next AI fix \(1\)/i })
-    fireEvent.click(jumpPill)
-
-    const inlineCard = await screen.findByTestId('inline-bullet-suggestion-exp-b-1')
-    expect(within(inlineCard).getByText('Vault metric upgrade')).toBeInTheDocument()
-    fireEvent.click(within(inlineCard).getByRole('button', { name: 'Apply rewrite' }))
-    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue(
-      'Architected Go backend services handling 2M daily requests at 99.98% uptime.',
-    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Review suggestions (1)' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Review suggestions' }))
+    expect(dialog.getByText('Handled 2M daily requests at 99.98% uptime.')).toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: 'Edit wording' }))
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Handled 3M daily requests.' } })
+    expect(dialog.getByRole('note')).toHaveTextContent('Check 3M')
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply edit' }))
+    expect(dialog.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: /^Experience/ }))
+    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue('Handled 3M daily requests.')
   })
 
   it('uses adaptive 2-click flow beside the 2 pages badge: Fit to 1 page first, then AI trim bullets if still 2 pages', async () => {
@@ -2986,10 +2986,11 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     renderPage()
     await screen.findByLabelText('Full name')
 
-    const fixGroup = screen.getByRole('group', { name: 'Inline AI fixes' })
-    expect(within(fixGroup).getByRole('button', { name: 'Next AI fix (2)' })).toBeInTheDocument()
-    fireEvent.click(within(fixGroup).getByRole('button', { name: 'Apply all (2)' }))
-    expect(screen.queryByRole('group', { name: 'Inline AI fixes' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Review suggestions (2)' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Review suggestions' }))
+    fireEvent.click(dialog.getByText('Review all 2 edits'))
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply all (2)' }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
 
     // Switch to Experience tab and verify both bullets updated
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: /^Experience/ }))
@@ -3000,7 +3001,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo AI' }))
     expect(screen.getByLabelText('Experience bullets 1')).toHaveValue('Worked on payment APIs.')
     expect(screen.getByLabelText('Experience bullets 2')).toHaveValue('Helped migrate database tables.')
-    expect(screen.getByRole('button', { name: 'Apply all (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Review suggestions (2)' })).toBeInTheDocument()
   })
 
   it('ignores a Word export that finishes after leaving the document', async () => {

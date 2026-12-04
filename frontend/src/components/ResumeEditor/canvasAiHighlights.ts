@@ -18,6 +18,7 @@ export interface CanvasBulletSuggestion {
   bulletId: string
   improvement: BulletImprovement
   source: 'tailor' | 'review' | 'vault' | 'trim'
+  currentText?: string
   vaultExcerpt?: string
   metricsAdded?: string[]
   linesSaved?: number
@@ -180,6 +181,7 @@ export function buildCanvasAiHighlights(
   dismissedKeys?: ReadonlySet<string>,
   vaultUpgrade?: VaultUpgradeResponse | null,
   trimResult?: TrimBulletsResponse | null,
+  editedWording?: ReadonlyMap<string, string>,
 ): CanvasAiHighlights {
   const byBulletId = new Map<string, CanvasBulletSuggestion>()
   const bySectionId = new Map<string, CanvasSectionHighlights>()
@@ -298,12 +300,13 @@ export function buildCanvasAiHighlights(
       }
     }
 
-    if (matched) {
+    if (matched && editedWording?.get(key + matched.bulletId) !== matched.text) {
       byBulletId.set(matched.bulletId, {
         key,
         section: matched.section,
         entryId: matched.entryId,
         bulletId: matched.bulletId,
+        currentText: matched.text,
         improvement,
         source,
         vaultExcerpt,
