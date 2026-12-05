@@ -79,9 +79,9 @@ def _safe_return_path(value: str | None) -> str:
     if not value:
         return "/"
     parsed = urlsplit(value)
-    if parsed.scheme or parsed.netloc or not parsed.path.startswith("/") or parsed.path.startswith("//"):
+    if parsed.scheme or parsed.netloc or not parsed.path.startswith("/") or parsed.path.startswith("//") or "\\" in parsed.path:
         return "/"
-    return urlunsplit(("", "", parsed.path, parsed.query, ""))
+    return urlunsplit(("", "", parsed.path, parsed.query, parsed.fragment))
 
 
 def _require_config() -> None:

@@ -13,7 +13,7 @@ describe('Footer', () => {
     )
 
     expect(screen.getByRole('navigation', { name: 'Footer product links' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Resume checker' })).toHaveAttribute('href', '/analyze')
+    expect(screen.getByRole('link', { name: 'Analyze resume' })).toHaveAttribute('href', '/analyze')
     expect(screen.getByRole('link', { name: 'Resume builder' })).toHaveAttribute('href', '/resume-editor/guest')
     expect(screen.getByRole('link', { name: 'All tools' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy')

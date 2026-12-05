@@ -1,6 +1,7 @@
 import { ArrowRight, ClipboardCheck, FilePlus2, LayoutTemplate, Mail, ScanSearch, Target } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import { useAuth } from '../auth/AuthContext'
 import ResumeToolExample from './ResumeToolExample'
 import type { ResumeToolId } from './ResumeToolExample'
@@ -38,7 +39,7 @@ export default function ResumeToolkit({ layout = 'grid' }: { layout?: 'grid' | '
     {
       id: 'analyze', show: true, Icon: ScanSearch, title: 'Job-fit analysis',
       body: 'Compare your resume with a real job description for ATS alignment, missing skills, and next steps.',
-      href: '/#analyze', cta: 'Analyze a resume', accountOnly: false,
+      href: ANALYZE_PATH, cta: 'Analyze a resume', accountOnly: false,
     },
     {
       id: 'build', show: editorAvailable, Icon: FilePlus2, title: 'Guided resume builder',

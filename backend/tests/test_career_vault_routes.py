@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
@@ -155,6 +158,96 @@ def test_vault_put_and_get_persistence(client, session_factory):
     get_data = get_response.json()
     assert get_data["raw_content"] == vault_notes
     assert get_data["updated_at"] == put_data["updated_at"]
+
+
+def test_stale_replacement_preserves_saved_notes_and_returns_current_revision(client, session_factory):
+    _, session, csrf = _create_user_with_session(session_factory, "two-editors")
+    client.cookies.set(settings.auth_session_cookie_name, session)
+    headers = _csrf_headers(csrf)
+    original = client.put("/api/vault", json={"raw_content": "Original notes"}, headers=headers).json()
+    first = client.put("/api/vault", json={
+        "raw_content": "First tab edit", "expected_revision": original["revision"],
+    }, headers=headers).json()
+    stale = client.put("/api/vault", json={
+        "raw_content": "Second tab draft", "expected_revision": original["revision"],
+    }, headers=headers)
+    assert stale.status_code == 409
+    assert stale.json()["detail"]["raw_content"] == first["raw_content"]
+    assert stale.json()["detail"]["revision"] == first["revision"]
+    assert client.put("/api/vault", json={"raw_content": "Legacy editor"}, headers=headers).status_code == 409
+    assert client.get("/api/vault").json()["raw_content"] == "First tab edit"
+    merged = client.put("/api/vault", json={
+        "raw_content": "First tab edit and second tab draft", "expected_revision": first["revision"],
+    }, headers=headers)
+    assert merged.status_code == 200
+
+
+def test_document_append_preserves_notes_and_deduplicates_per_owner(client, session_factory):
+    _, session, csrf = _create_user_with_session(session_factory, "document-owner")
+    client.cookies.set(settings.auth_session_cookie_name, session)
+    headers = _csrf_headers(csrf)
+    original = "Existing notes including trailing spaces  "
+    doc = "Imported achievements from the user's prior job."
+    files = {"file": ("resume.txt", doc.encode(), "text/plain")}
+    url = "/api/vault/import-document/append"
+    initial = client.put("/api/vault", json={"raw_content": original}, headers=headers).json()
+    assert client.post(url, files=files).status_code == 403
+    first = client.post(url, files=files, headers=headers)
+    assert first.status_code == 200
+    assert first.json()["already_imported"] is False
+    assert first.json()["raw_content"] == f"{original}\n\n---\n\n## Imported from resume.txt\n\n{doc}"
+    assert client.put("/api/vault", json={
+        "expected_revision": initial["revision"], "raw_content": "Stale edit",
+    }, headers=headers).status_code == 409
+    latest = client.get("/api/vault").json()
+    edited = latest["raw_content"].replace("Imported achievements", "Revised achievements")
+    client.put("/api/vault", json={"expected_revision": latest["revision"], "raw_content": edited}, headers=headers)
+    retry = client.post(url, files=files, headers=headers).json()
+    assert retry["already_imported"] is True
+    assert retry["raw_content"] == edited
+
+    _, other_session, other_csrf = _create_user_with_session(session_factory, "other-document-owner")
+    client.cookies.set(settings.auth_session_cookie_name, other_session)
+    other = client.post(url, files=files, headers=_csrf_headers(other_csrf)).json()
+    assert other["raw_content"] == doc
+    assert other["already_imported"] is False
+
+
+def test_oversized_append_can_be_retried_after_making_space(client, session_factory):
+    _, session, csrf = _create_user_with_session(session_factory, "full-vault")
+    client.cookies.set(settings.auth_session_cookie_name, session)
+    headers = _csrf_headers(csrf)
+    full = client.put("/api/vault", json={"raw_content": "a" * 200_000}, headers=headers).json()
+    files = {"file": ("notes.txt", b"Another achievement from a previous role.", "text/plain")}
+    url = "/api/vault/import-document/append"
+    assert client.post(url, files=files, headers=headers).status_code == 422
+    assert client.get("/api/vault").json()["revision"] == full["revision"]
+    client.put("/api/vault", json={"raw_content": "", "expected_revision": full["revision"]}, headers=headers)
+    retry = client.post(url, files=files, headers=headers)
+    assert retry.status_code == 200
+    assert retry.json()["already_imported"] is False
+
+
+def test_concurrent_first_imports_preserve_each_document_once(session_factory):
+    from app.services.vault_service import append_vault_document, get_user_vault, import_vault_document
+
+    user, _, _ = _create_user_with_session(session_factory, "parallel-imports")
+    start = Barrier(3)
+
+    def append(text):
+        raw = text.encode()
+        document = import_vault_document(filename="notes.txt", file_bytes=raw)
+        with session_factory() as db:
+            start.wait(timeout=10)
+            return append_vault_document(db, user, document, sha256(raw).hexdigest()).already_imported
+
+    first = "Improved release automation for the client team."
+    second = "Built reporting dashboards for the operations team."
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        assert sorted(pool.map(append, [first, second, first])) == [False, False, True]
+    with session_factory() as db:
+        notes = get_user_vault(db, user).raw_content
+        assert notes.count(first) == notes.count(second) == 1
 
 
 def test_vault_user_isolation(client, session_factory):
@@ -342,7 +435,7 @@ def test_vault_generate_resume_empty_vault_error(client, session_factory):
         headers=_csrf_headers(csrf_token),
     )
     assert response.status_code == 400
-    assert "Your Career Vault is empty" in response.json()["detail"]
+    assert "select an achievement" in response.json()["detail"]
 
 
 def test_vault_generate_resume_with_stored_vault_success(client, session_factory):

@@ -1,15 +1,15 @@
 """Owner-only structured resume editor endpoints."""
 from __future__ import annotations
 
-import json
 import logging
 import uuid
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from app.api.resume_access import owned_resume_or_404, require_resume_editor_enabled
 from app.api.routes_reports import _owned_report_or_404
 from app.auth import CurrentAuthContext, require_csrf, require_current_auth_context
 from app.config import settings
@@ -42,7 +42,7 @@ from app.schemas.resume import (
     normalize_workspace_tags,
 )
 from app.ai import AnalysisInput, ProviderContentFilterError, ProviderRateLimitError, ProviderUnavailableError, get_provider
-from app.services.analysis_service import run_analysis, run_cover_letter, run_outreach_kit, run_review
+from app.services.analysis_service import resume_text_for_analysis, run_analysis, run_cover_letter, run_outreach_kit, run_review
 from app.services.jd_parser import JobDescriptionError, get_jd_text, job_description_http_exception
 from app.services.renderer_client import (
     RendererClientError,
@@ -79,11 +79,6 @@ from app.services.user_analytics import (
 
 router = APIRouter(tags=["resume-editor"])
 logger = logging.getLogger("resumeiq.resume-editor")
-
-
-def require_resume_editor_enabled() -> None:
-    if not settings.resume_editor_enabled:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
 
 
 def require_cover_letter_enabled() -> None:
@@ -166,74 +161,40 @@ def _standalone_resume_or_404(db: Session, resume_id: str, user_id: str) -> Resu
     return document
 
 
-def _any_resume_or_404(db: Session, resume_id: str, user_id: str) -> ResumeDocument:
-    """Get any resume (standalone or linked to a report) by ID."""
-    document = (
-        db.query(ResumeDocument)
-        .filter(
-            ResumeDocument.id == resume_id,
-            ResumeDocument.user_id == user_id,
-        )
-        .one_or_none()
-    )
-    if document is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resume not found.")
-    return document
-
-
-def _manual_resume_summary(document: ResumeDocument, resume: StructuredResume) -> ManualResumeSummary:
-    suffix = "'s resume"
-    name_limit = RESUME_DISPLAY_NAME_MAX_LENGTH - len(suffix)
-    candidate_name = resume.contact.full_name if (resume.contact and resume.contact.full_name) else "Candidate"
-    default_name = f"{candidate_name[:name_limit].rstrip()}{suffix}"
-    display_name = document.display_name
-    if not display_name and isinstance(document.source_data, dict):
-        display_name = document.source_data.get("display_name")
-    return ManualResumeSummary(
-        id=document.id,
-        full_name=candidate_name,
-        display_name=display_name or default_name,
-        updated_at=document.updated_at,
-        tags=normalize_workspace_tags(document.tags if isinstance(document.tags, list) else []),
-    )
-
-
 @router.get("/resumes", response_model=list[ManualResumeSummary])
 def list_standalone_resumes(
     _editor_enabled: None = Depends(require_resume_editor_enabled),
     context: CurrentAuthContext = Depends(require_current_auth_context),
     db: Session = Depends(get_db),
+    limit: int | None = Query(default=None, ge=1, le=100),
 ) -> list[ManualResumeSummary]:
-    documents = (
-        db.query(ResumeDocument)
-        .filter(
-            ResumeDocument.user_id == context.user.id,
-            ResumeDocument.analysis_id.is_(None),
+    rows = (
+        db.query(
+            ResumeDocument.id, ResumeDocument.updated_at, ResumeDocument.tags, ResumeDocument.display_name,
+            ResumeDocument.saved_data["contact"]["full_name"].as_string().label("saved_name"),
+            ResumeDocument.source_data["contact"]["full_name"].as_string().label("source_name"),
+            ResumeDocument.source_data["display_name"].as_string().label("legacy_label"),
         )
-        .order_by(ResumeDocument.updated_at.desc())
+        .filter(ResumeDocument.user_id == context.user.id, ResumeDocument.analysis_id.is_(None))
+        .order_by(ResumeDocument.updated_at.desc(), ResumeDocument.id.desc())
+        .limit(limit)
         .all()
     )
-    summaries: list[ManualResumeSummary] = []
-    allowed_fields = set(StructuredResume.model_fields.keys())
-    for document in documents:
-        raw = document.saved_data or document.source_data
-        cleaned = {k: v for k, v in raw.items() if k in allowed_fields} if isinstance(raw, dict) else {}
-        try:
-            resume = StructuredResume.model_validate(cleaned)
-        except (TypeError, ValueError):
-            fallback_name = None
-            if isinstance(raw, dict):
-                contact = raw.get("contact")
-                if isinstance(contact, dict) and contact.get("full_name"):
-                    fallback_name = contact.get("full_name")
-            if not fallback_name and document.display_name:
-                fallback_name = document.display_name
-            try:
-                resume = StructuredResume(contact=ResumeContact(full_name=fallback_name or "Candidate Name"))
-            except Exception:
-                logger.warning("Skipping invalid standalone resume resume_id=%s", document.id)
-                continue
-        summaries.append(_manual_resume_summary(document, resume))
+    summaries = []
+    suffix = "'s resume"
+    name_limit = RESUME_DISPLAY_NAME_MAX_LENGTH - len(suffix)
+    for row in rows:
+        names = (row.saved_name, row.source_name, row.display_name)
+        name = next((value for value in names if isinstance(value, str) and value.strip()), "Candidate Name")
+        legacy_label = row.legacy_label if isinstance(row.legacy_label, str) else None
+        label = row.display_name or legacy_label or f"{name[:name_limit].rstrip()}{suffix}"
+        summaries.append(ManualResumeSummary(
+            id=row.id,
+            full_name=name[:200],
+            display_name=label[:RESUME_DISPLAY_NAME_MAX_LENGTH],
+            updated_at=row.updated_at,
+            tags=normalize_workspace_tags(row.tags if isinstance(row.tags, list) else []),
+        ))
     return summaries
 
 
@@ -407,7 +368,7 @@ def get_standalone_resume(
     context: CurrentAuthContext = Depends(require_current_auth_context),
     db: Session = Depends(get_db),
 ) -> ResumeEditorDocument:
-    document = _any_resume_or_404(db, resume_id, context.user.id)
+    document = owned_resume_or_404(db, resume_id, context.user.id)
     try:
         track_resume_editor_opened(context.user.id, resume_id, "standalone")
     except Exception:  # pragma: no cover - non-fatal telemetry
@@ -429,7 +390,7 @@ def rename_standalone_resume(
 ) -> ResumeDisplayNameResponse:
     """Rename a workspace entry without changing the resume document itself."""
     require_csrf(request, context)
-    document = _any_resume_or_404(db, resume_id, context.user.id)
+    document = owned_resume_or_404(db, resume_id, context.user.id)
     document.display_name = payload.display_name
     db.commit()
     db.refresh(document)
@@ -451,7 +412,7 @@ def update_resume_tags(
 ) -> WorkspaceTagsResponse:
     """Persist user-defined workspace tags on a resume draft."""
     require_csrf(request, context)
-    document = _any_resume_or_404(db, resume_id, context.user.id)
+    document = owned_resume_or_404(db, resume_id, context.user.id)
     document.tags = payload.tags
     db.commit()
     db.refresh(document)
@@ -472,7 +433,7 @@ def put_standalone_resume(
     db: Session = Depends(get_db),
 ) -> ResumeEditorDocument:
     require_csrf(request, context)
-    stored = _any_resume_or_404(db, resume_id, context.user.id)
+    stored = owned_resume_or_404(db, resume_id, context.user.id)
     updated = _save_or_http_error(db, stored, payload)
     try:
         track_resume_saved(context.user.id, resume_id, len(payload.decisions))
@@ -496,7 +457,7 @@ async def get_standalone_resume_job_guidance(
     db: Session = Depends(get_db),
 ) -> AnalysisResult:
     require_csrf(request, context)
-    _any_resume_or_404(db, resume_id, context.user.id)
+    owned_resume_or_404(db, resume_id, context.user.id)
     try:
         job_description = get_jd_text(
             payload.jd_text,
@@ -509,7 +470,7 @@ async def get_standalone_resume_job_guidance(
             else None
         )
         result, _provider = await run_analysis(
-            resume_text=_resume_text_for_analysis(payload.document),
+            resume_text=resume_text_for_analysis(payload.document),
             jd_text=job_description,
             candidate_name=payload.document.contact.full_name,
             vault_text=resolved_vault,
@@ -553,7 +514,7 @@ async def get_standalone_resume_review(
     db: Session = Depends(get_db),
 ) -> ResumeReview:
     require_csrf(request, context)
-    _any_resume_or_404(db, resume_id, context.user.id)
+    owned_resume_or_404(db, resume_id, context.user.id)
     try:
         vault_record = get_user_vault(db, context.user.id)
         resolved_vault = (
@@ -562,7 +523,7 @@ async def get_standalone_resume_review(
             else None
         )
         result, _provider = await run_review(
-            resume_text=_resume_text_for_analysis(payload.document),
+            resume_text=resume_text_for_analysis(payload.document),
             candidate_name=payload.document.contact.full_name,
             vault_text=resolved_vault,
         )
@@ -597,7 +558,7 @@ async def generate_standalone_resume_cover_letter(
     db: Session = Depends(get_db),
 ) -> CoverLetter:
     require_csrf(request, context)
-    _any_resume_or_404(db, resume_id, context.user.id)
+    owned_resume_or_404(db, resume_id, context.user.id)
     try:
         job_description = get_jd_text(
             payload.jd_text,
@@ -615,7 +576,7 @@ async def generate_standalone_resume_cover_letter(
                     resolved_vault = vault_record.raw_content.strip()
 
         result, _provider = await run_cover_letter(
-            resume_text=_resume_text_for_analysis(payload.document),
+            resume_text=resume_text_for_analysis(payload.document),
             jd_text=job_description,
             candidate_name=payload.document.contact.full_name,
             tone=payload.tone,
@@ -655,7 +616,7 @@ async def generate_standalone_resume_outreach_kit(
     db: Session = Depends(get_db),
 ) -> OutreachKit:
     require_csrf(request, context)
-    _any_resume_or_404(db, resume_id, context.user.id)
+    owned_resume_or_404(db, resume_id, context.user.id)
     try:
         job_description = get_jd_text(
             payload.jd_text,
@@ -673,7 +634,7 @@ async def generate_standalone_resume_outreach_kit(
                     resolved_vault = vault_record.raw_content.strip()
 
         result, _provider = await run_outreach_kit(
-            resume_text=_resume_text_for_analysis(payload.document),
+            resume_text=resume_text_for_analysis(payload.document),
             jd_text=job_description,
             candidate_name=payload.document.contact.full_name,
             recipient_role=payload.recipient_role,
@@ -711,43 +672,10 @@ async def save_standalone_resume_cover_letter(
     db: Session = Depends(get_db),
 ) -> CoverLetter:
     require_csrf(request, context)
-    stored = _any_resume_or_404(db, resume_id, context.user.id)
+    stored = owned_resume_or_404(db, resume_id, context.user.id)
     stored.cover_letter = payload.body.strip() or None
     db.commit()
     return CoverLetter(body=stored.cover_letter or "")
-
-
-def _resume_text_for_analysis(document: StructuredResume) -> str:
-    def compact(value):
-        if isinstance(value, dict):
-            result = {
-                key: compact(item)
-                for key, item in value.items()
-                if key not in {"id", "schema_version", "section_order", "section_layout"}
-            }
-            return {key: item for key, item in result.items() if item not in (None, "", [], {})}
-        if isinstance(value, list):
-            return [compact(item) for item in value]
-        return value
-
-    payload = document.model_dump(mode="json")
-    visible_layout = [item for item in document.section_layout if item.visible]
-    visible_built_ins = {
-        item.section_id for item in visible_layout if item.section_type.value != "custom"
-    }
-    for section in ("summary", "education", "experience", "projects", "achievements", "skills"):
-        if section not in visible_built_ins:
-            payload[section] = None if section == "summary" else []
-    visible_custom_ids = {
-        item.section_id for item in visible_layout if item.section_type.value == "custom"
-    }
-    payload["custom_sections"] = [
-        section
-        for section in payload["custom_sections"]
-        if section["id"] in visible_custom_ids
-    ]
-
-    return json.dumps(compact(payload), ensure_ascii=False)
 
 
 @router.post("/resumes/{resume_id}/preview", response_class=Response)
@@ -986,7 +914,7 @@ def link_saved_resume_to_report(
                 "message": "This report already has a resume source.",
             },
         )
-    saved_doc = _any_resume_or_404(db, payload.resume_id, context.user.id)
+    saved_doc = owned_resume_or_404(db, payload.resume_id, context.user.id)
     document = ResumeDocument(
         id=uuid.uuid4().hex,
         analysis_id=report.id,
@@ -1225,6 +1153,7 @@ async def _render_or_http_error(
             presentation=validated.presentation,
         )
     except RendererClientError as exc:
+        logger.warning("pdf_client_failure code=%s status=%d", exc.code, exc.status_code)
         raise HTTPException(
             status_code=exc.status_code,
             detail={"code": exc.code, "message": str(exc)},

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +16,7 @@ from app.config import settings
 from app.database import Base, get_db
 from app.main import app
 from app.models import Analysis, ResumeDocument
+from app.services.resume_document_service import saved_resume_analysis_text
 from app.services.renderer_client import RenderedResumePdf
 from app.services.ratelimit import SlidingWindowRateLimiter
 from app.services.auth_sessions import HostedIdentity, get_or_create_user, issue_session
@@ -556,6 +559,112 @@ def test_owner_can_import_existing_resume(monkeypatch, client, session_factory):
     listed = client.get("/api/resumes")
     assert listed.status_code == 200
     assert listed.json()[0]["id"] == imported.json()["resume_id"]
+
+
+def test_recent_workspace_summaries_are_ordered_limited_and_private(client, session_factory):
+    report_id, token, csrf = _create_owner_data(session_factory, "recent-owner")
+    _, foreign_token, foreign_csrf = _create_owner_data(session_factory, "recent-other")
+    client.cookies.set(settings.auth_session_cookie_name, token)
+    for name in ["First", "Second"]:
+        created = client.post("/api/resumes", json={"full_name": name}, headers=_csrf_headers(csrf))
+        assert created.status_code == 201
+    with session_factory() as db:
+        owner = db.get(Analysis, report_id).user_id
+        db.add(Analysis(id="latest-report", user_id=owner, result={}))
+        db.commit()
+    client.cookies.set(settings.auth_session_cookie_name, foreign_token)
+    assert client.post("/api/resumes", json={"full_name": "Other"}, headers=_csrf_headers(foreign_csrf)).status_code == 201
+    client.cookies.set(settings.auth_session_cookie_name, token)
+    for path in ["/api/resumes", "/api/reports"]:
+        history = client.get(path).json()
+        assert len(history) == 2
+        assert client.get(path, params={"limit": 1}).json() == history[:1]
+        assert client.get(path, params={"limit": 0}).status_code == 422
+    assert client.get("/api/resumes?limit=1").json()[0]["full_name"] == "Second"
+    assert client.get("/api/reports?limit=1").json()[0]["id"] == "latest-report"
+
+
+@pytest.mark.parametrize("slow_input", ["extract_text", "job_url"])
+def test_health_and_save_finish_during_slow_analysis_input(client, session_factory, monkeypatch, slow_input):
+    from app.api import routes_analysis
+    from app.services import jd_parser
+
+    report_id, token, csrf = _create_owner_data(session_factory, "concurrent-input")
+    client.cookies.set(settings.auth_session_cookie_name, token)
+    headers = _csrf_headers(csrf)
+    entered, release = Event(), Event()
+    text = "Build reliable Python services for the engineering team."
+
+    def delayed_input(*args):
+        entered.set()
+        assert release.wait(timeout=10), "analysis input blocked other requests"
+        return text
+
+    if slow_input == "extract_text":
+        monkeypatch.setattr(routes_analysis, "extract_text", delayed_input)
+    else:
+        monkeypatch.setattr(jd_parser, "_fetch_url_text", delayed_input)
+
+    with ThreadPoolExecutor(max_workers=1) as callers:
+        analysis = callers.submit(
+            client.post, "/api/analyze",
+            files={"resume": ("resume.txt", text.encode(), "text/plain")},
+            data={"jd_url": "https://jobs.example.test/role"} if slow_input == "job_url" else {"jd_text": text},
+            headers=headers,
+        )
+        try:
+            assert entered.wait(timeout=5)
+            assert client.get("/api/health").status_code == 200
+            saved = client.put(f"/api/reports/{report_id}/resume", json=_save_payload(), headers=headers)
+            assert saved.status_code == 200, saved.text
+            assert not analysis.done()
+        finally:
+            release.set()
+        result = analysis.result(timeout=10)
+        assert result.status_code == 200, result.text
+        assert result.json()["persisted"] is True
+
+
+def test_analyze_saved_resume_uses_current_owner_draft_and_persists_a_separate_report(client, session_factory):
+    _, token, csrf = _create_owner_data(session_factory, "saved-analysis")
+    client.cookies.set(settings.auth_session_cookie_name, token)
+    headers = _csrf_headers(csrf)
+    created = client.post("/api/resumes", json={"full_name": "Candidate"}, headers=headers)
+    resume_id = created.json()["resume_id"]
+    data = {"resume_id": resume_id, "jd_text": "Build reliable Python services for our engineering team."}
+    assert client.post("/api/analyze", data=data, headers=headers).status_code == 400
+    saved = client.put(f"/api/resumes/{resume_id}", json=_save_payload(), headers=headers)
+    assert saved.status_code == 200
+
+    analyzed = client.post("/api/analyze", data=data, headers=headers)
+    assert analyzed.status_code == 200, analyzed.text
+    report_id = analyzed.json()["id"]
+    with session_factory() as db:
+        record = db.get(Analysis, report_id)
+        draft = db.get(ResumeDocument, resume_id)
+        assert record.user_id == draft.user_id
+        assert _save_payload()["document"]["summary"] in record.resume_text.splitlines()
+        assert draft.version == saved.json()["version"]
+        assert draft.analysis_id is None
+
+
+def test_saved_analysis_rejects_ambiguous_sources_and_unavailable_drafts(client, session_factory, monkeypatch):
+    _, token, csrf = _create_owner_data(session_factory, "reader")
+    _create_owner_data(session_factory, "other")
+    client.cookies.set(settings.auth_session_cookie_name, token)
+    headers = _csrf_headers(csrf)
+    data = {"jd_text": "Build reliable Python services for our engineering team."}
+    assert client.post("/api/analyze", data=data, headers=headers).status_code == 422
+    data["resume_id"] = "resume-other"
+    both = client.post("/api/analyze", data=data, files={"resume": ("test.txt", "test")}, headers=headers)
+    assert both.status_code == 422
+    foreign = client.post("/api/analyze", data=data, headers=headers)
+    assert foreign.status_code == 404
+    data["resume_id"] = "missing"
+    assert client.post("/api/analyze", data=data, headers=headers).json() == foreign.json()
+    monkeypatch.setattr(settings, "resume_editor_enabled", False)
+    data["resume_id"] = "resume-reader"
+    assert client.post("/api/analyze", data=data, headers=headers).status_code == 404
 
 
 def test_standalone_resume_is_owner_only(client, session_factory):
@@ -1226,12 +1335,17 @@ def test_flexible_resume_analysis_text_excludes_layout_metadata():
     hidden_achievement["visible"] = False
     document = routes_resume.StructuredResume.model_validate(payload)
 
-    resume_text = routes_resume._resume_text_for_analysis(document)
+    resume_text = routes_resume.resume_text_for_analysis(document)
 
     assert "section_layout" not in resume_text
     assert "custom-certifications" not in resume_text
     assert "Cloud Certification" in resume_text
     assert "Hidden resume evidence" not in resume_text
+    saved_lines = saved_resume_analysis_text(document).splitlines()
+    assert "Certifications" in saved_lines
+    assert "Cloud Certification" in saved_lines
+    assert "Hidden resume evidence" not in saved_lines
+    assert "custom-certifications" not in saved_lines
 
 
 def test_flexible_preview_resolves_template_families_and_rejects_unavailable_styles(

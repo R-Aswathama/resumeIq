@@ -549,7 +549,7 @@ export default function ResumeDesignRail({
       data-testid="design-icon-rail"
       onMouseEnter={handleRegionMouseEnter}
       onMouseLeave={handleRegionMouseLeave}
-      className="relative flex shrink-0 sm:flex-col border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 select-none"
+      className="relative flex shrink-0 sm:flex-col border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 select-none"
     >
       {/* Screen reader status for rail action buttons (outside role="toolbar") */}
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
@@ -598,8 +598,8 @@ export default function ResumeDesignRail({
                   isOpen
                     ? isPinned
                       ? 'bg-slate-900 text-white dark:bg-white dark:text-zinc-950 shadow-xs'
-                      : 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-slate-800/90 dark:hover:text-white'
+                      : 'bg-slate-100 text-slate-900 dark:bg-zinc-800 dark:text-white'
+                    : 'text-slate-600 dark:text-zinc-300 hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-zinc-800/90 dark:hover:text-white'
                 }`}
               >
                 {renderRailIcon(item.id)}
@@ -609,12 +609,12 @@ export default function ResumeDesignRail({
                 {item.warning ? (
                   <span
                     aria-hidden="true"
-                    className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900"
+                    className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-zinc-900"
                   />
                 ) : item.modified ? (
                   <span
                     aria-hidden="true"
-                    className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-brand-600 dark:bg-sky-400"
+                    className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-brand-600 dark:bg-zinc-700"
                   />
                 ) : null}
               </button>
@@ -627,7 +627,7 @@ export default function ResumeDesignRail({
             <span
               role="separator"
               aria-orientation="horizontal"
-              className="hidden sm:block my-1 w-7 border-t border-slate-200 dark:border-slate-700"
+              className="hidden sm:block my-1 w-7 border-t border-slate-200 dark:border-zinc-700"
             />
             <div role="group" aria-label="Design history" className="flex flex-row sm:flex-col items-center gap-1 sm:mt-auto">
               {onUndo && (
@@ -641,8 +641,8 @@ export default function ResumeDesignRail({
                   onClick={handleUndo}
                   className={`design-rail-btn flex min-h-10 min-w-10 sm:w-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1 text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
                     canUndo
-                      ? 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-slate-800 dark:hover:text-white'
-                      : 'text-slate-400 dark:text-slate-600 opacity-50 cursor-not-allowed'
+                      ? 'text-slate-600 dark:text-zinc-300 hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-zinc-800 dark:hover:text-white'
+                      : 'text-slate-400 dark:text-zinc-600 opacity-50 cursor-not-allowed'
                   }`}
                 >
                   <Undo2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -666,8 +666,8 @@ export default function ResumeDesignRail({
                   onClick={handleRestoreDefaults}
                   className={`design-rail-btn flex min-h-10 min-w-10 sm:w-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1 text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
                     customized
-                      ? 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-slate-800 dark:hover:text-white'
-                      : 'text-slate-400 dark:text-slate-600 opacity-50 cursor-not-allowed'
+                      ? 'text-slate-600 dark:text-zinc-300 hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-zinc-800 dark:hover:text-white'
+                      : 'text-slate-400 dark:text-zinc-600 opacity-50 cursor-not-allowed'
                   }`}
                 >
                   <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -756,7 +756,7 @@ export default function ResumeDesignRail({
               {stylePanelEnabled && (
                 <div className="border-t border-border-theme pt-2.5">
                   <div className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold text-content-muted">
-                    <Sparkles className="h-3 w-3 text-brand-600 dark:text-sky-400" aria-hidden="true" />
+                    <Sparkles className="h-3 w-3 text-brand-600 dark:text-zinc-300" aria-hidden="true" />
                     <span>Quick recipes</span>
                   </div>
                   <div className="grid gap-1">
@@ -859,7 +859,7 @@ export default function ResumeDesignRail({
                     <button
                       type="button"
                       onClick={() => updateStyle('font_size', null)}
-                      className="text-[11px] font-medium text-brand-600 hover:underline dark:text-sky-400"
+                      className="text-[11px] font-medium text-brand-600 hover:underline dark:text-zinc-300"
                     >
                       Default
                     </button>
@@ -1020,7 +1020,7 @@ export default function ResumeDesignRail({
                     <button
                       type="button"
                       onClick={() => updateStyle('margin', null)}
-                      className="text-[11px] font-medium text-brand-600 hover:underline dark:text-sky-400"
+                      className="text-[11px] font-medium text-brand-600 hover:underline dark:text-zinc-300"
                     >
                       Default
                     </button>
@@ -1071,11 +1071,11 @@ export default function ResumeDesignRail({
               <div className="border-t border-border-theme pt-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   {showPageOverflow ? (
-                    <span className="font-semibold text-amber-700 dark:text-amber-300">
+                    <span className="font-semibold text-amber-700 dark:text-zinc-300">
                       Spans {pageCount} pages
                     </span>
                   ) : pageCount === 1 ? (
-                    <span className="font-medium text-emerald-700 dark:text-emerald-300">
+                    <span className="font-medium text-emerald-700 dark:text-zinc-300">
                       Fits on 1 page
                     </span>
                   ) : (
@@ -1096,7 +1096,7 @@ export default function ResumeDesignRail({
                       type="button"
                       disabled
                       aria-busy="true"
-                      className="inline-flex min-h-6 items-center gap-1 rounded-lg border border-amber-300/90 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200 opacity-80"
+                      className="inline-flex min-h-6 items-center gap-1 rounded-lg border border-amber-300/90 dark:border-zinc-700 bg-amber-50/70 dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:text-zinc-100 opacity-80"
                     >
                       <LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                       <span>Checking fit...</span>
@@ -1110,7 +1110,7 @@ export default function ResumeDesignRail({
                         onAiTrimOnePage()
                       }}
                       title="Compact layout is already applied. Trim filler words from long bullets while keeping all metrics"
-                      className="inline-flex min-h-6 items-center gap-1 rounded-lg border border-amber-300/90 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors cursor-pointer disabled:opacity-50"
+                      className="inline-flex min-h-6 items-center gap-1 rounded-lg border border-amber-300/90 dark:border-zinc-700 bg-amber-50/90 dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:text-zinc-100 hover:bg-amber-100 dark:hover:bg-zinc-700 transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {aiTrimLoading ? (
                         <LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />

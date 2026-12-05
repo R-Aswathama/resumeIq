@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StructuredResume } from '../../types'
 import CareerVaultDrawer from './CareerVaultDrawer'
 
@@ -40,6 +40,7 @@ function sampleDoc(): StructuredResume {
 }
 
 describe('CareerVaultDrawer', () => {
+  afterEach(() => vi.unstubAllGlobals())
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -87,6 +88,58 @@ describe('CareerVaultDrawer', () => {
         entryId: 'exp-1',
       }),
     )
+  })
+
+  it('tracks existing notes per destination and preserves an explicitly empty filter', async () => {
+    mocks.getCareerVault.mockResolvedValue({
+      raw_content: '',
+      records: [{ id: 'note-1', title: 'Engineering', bullet: 'Built APIs.', category: 'Experience' }],
+    })
+    const doc = sampleDoc()
+    doc.experience.push({ id: 'exp-2', title: 'Second role', bullets: [] })
+    const insert = vi.fn()
+    render(<CareerVaultDrawer open activeTab="experience" document={doc} onInsertSnippet={insert}
+      onOpenFullVault={vi.fn()} onClose={vi.fn()} />)
+
+    expect(await screen.findByRole('button', { name: 'Already added' })).toBeDisabled()
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Insert' }))
+    expect(insert).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ entryId: 'exp-2' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
+    const search = screen.getByRole('searchbox')
+    fireEvent.change(search, { target: { value: 'API' } })
+    fireEvent.change(search, { target: { value: '' } })
+    expect(screen.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: /Show all/ }))
+    expect(screen.getByText('Built APIs.')).toBeVisible()
+  })
+
+  it.each(['missing', 'denied', 'allowed'])('handles %s clipboard access for the selected note', async mode => {
+    const writeText = vi.fn().mockImplementation(async () => {
+      if (mode === 'denied') throw new Error('Access denied')
+    })
+    vi.stubGlobal('navigator', Object.create(navigator, {
+      clipboard: { value: mode === 'missing' ? undefined : { writeText } },
+    }))
+    const text = 'Built the reporting pipeline.'
+    mocks.getCareerVault.mockResolvedValue({
+      records: [{ id: 'note-1', category: 'Experience', title: 'Engineering', bullet: text }],
+    })
+    render(<CareerVaultDrawer open activeTab="experience" document={sampleDoc()}
+      onInsertSnippet={vi.fn()} onOpenFullVault={vi.fn()} onClose={vi.fn()} />)
+    const button = await screen.findByRole('button', { name: 'Copy Vault highlight' })
+    fireEvent.click(button)
+    if (mode === 'allowed') {
+      expect(await screen.findByRole('button', { name: 'Copied Vault highlight' })).toBe(button)
+      expect(writeText).toHaveBeenCalledWith(text)
+      return
+    }
+    const field = await screen.findByLabelText('Copy the selected text manually') as HTMLTextAreaElement
+    expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(text)
+    expect(field).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(button).toHaveFocus()
   })
 
   it('shows an empty state with CTA when Career Vault has no saved notes', async () => {

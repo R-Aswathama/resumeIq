@@ -1,7 +1,7 @@
 """Unit tests for Blocker-Only Application Readiness Triage (Option A, #88)."""
 from __future__ import annotations
 
-from app.api.routes_reports import _sanitize_for_shared_showcase
+from app.schemas.showcase import ShowcaseResult
 from app.schemas.analysis import AnalysisResult, ApplicationReadiness, VaultRemediation
 from app.services.application_readiness import evaluate_application_readiness
 
@@ -138,5 +138,5 @@ def test_shared_showcase_strips_private_application_readiness():
         ),
         summary="Solid backend fit.",
     )
-    sanitized = _sanitize_for_shared_showcase(result)
-    assert sanitized.application_readiness is None
+    sanitized = ShowcaseResult.from_analysis(result)
+    assert "application_readiness" not in sanitized.model_dump()

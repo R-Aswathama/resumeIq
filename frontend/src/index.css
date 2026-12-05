@@ -4,17 +4,17 @@
 
 :root {
   color-scheme: light;
-  --color-bg-page: #f7f9fa;
+  --color-bg-page: #faf9f7;
   --color-bg-surface: #ffffff;
   --color-bg-surface-elevated: #ffffff;
-  --color-bg-surface-subtle: #ecf0f2;
-  --color-bg-surface-hover: #ecf0f2;
-  --color-border-subtle: #e2e8ec;
-  --color-border-default: #cbd5dc;
-  --color-text-primary: #1f3038;
-  --color-text-secondary: #334852;
-  --color-text-muted: #5a6d77;
-  --color-text-faint: #6c7f8a;
+  --color-bg-surface-subtle: #f5f3ef;
+  --color-bg-surface-hover: #f1f5f9;
+  --color-border-subtle: #e2e8f0;
+  --color-border-default: #cbd5e1;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #334155;
+  --color-text-muted: #64748b;
+  --color-text-faint: #94a3b8;
 }
 
 :root:has(> head > meta[name='color-scheme'][content='dark']),
@@ -41,7 +41,7 @@ body,
 
 html {
   -webkit-tap-highlight-color: transparent;
-  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 code,
@@ -63,7 +63,7 @@ button,
 }
 
 body {
-  @apply bg-page text-content-primary antialiased;
+  @apply bg-page text-content-primary antialiased selection:bg-orange-100 selection:text-orange-900 dark:selection:bg-orange-950/60 dark:selection:text-orange-200;
 }
 
 .dark body {
@@ -348,6 +348,31 @@ body {
     @apply shadow-sm;
   }
 
+  .editor-shell {
+    container: editor-shell / inline-size;
+    /* Leave the final editor controls clear of the fixed Help launcher. */
+    padding-bottom: calc(3.25rem + max(1rem, env(safe-area-inset-bottom)));
+  }
+  /* Only the active two-pane editor needs a bounded work area. */
+  .dark .editor-shell .journey-tab[aria-current='step'] {
+    @apply border-zinc-500 bg-zinc-700 text-white;
+  }
+  .dark .editor-shell .journey-btn-quiet {
+    @apply text-zinc-300 hover:text-white;
+  }
+  .dark .editor-shell .recommendation-quality-notice {
+    @apply border-zinc-700 border-l-zinc-400 bg-zinc-900 text-zinc-200;
+  }
+  .dark .editor-shell .recommendation-quality-notice p {
+    @apply text-zinc-200;
+  }
+
+  @container editor-shell (min-width: 65.25em) {
+    .editor-workspace {
+      flex: none;
+      height: max(32rem, calc(100dvh - 8.75rem - max(1rem, env(safe-area-inset-bottom))));
+    }
+  }
   .editor-workspace {
     container-name: resume-editor;
     container-type: inline-size;
@@ -1173,259 +1198,5 @@ a:hover .brand-mark-animated .brand-r-path {
   .brand-mark-animated .brand-node,
   .brand-mark-animated .brand-apex-ping {
     animation: none !important;
-  }
-}
-
-/* Signed-in Home V5: Career Vault Pedestal AI Brain + 3D Orbit Field */
-.vault-stage-backdrop {
-  --pedestal-top: #f8fbff;
-  --pedestal-side: #dbe7f3;
-  --pedestal-stroke: rgba(2, 132, 199, 0.28);
-  --orbit-stroke: rgba(14, 165, 233, 0.24);
-  background-image: radial-gradient(
-    68% 58% at 50% 28%,
-    rgba(14, 165, 233, 0.12) 0%,
-    rgba(16, 185, 129, 0.045) 48%,
-    rgba(247, 249, 250, 0) 100%
-  );
-}
-
-.dark .vault-stage-backdrop {
-  --pedestal-top: #161d2b;
-  --pedestal-side: #0d121c;
-  --pedestal-stroke: rgba(56, 189, 248, 0.35);
-  --orbit-stroke: rgba(56, 189, 248, 0.28);
-  background-image: radial-gradient(
-    64% 55% at 50% 28%,
-    rgba(56, 189, 248, 0.16) 0%,
-    rgba(16, 185, 129, 0.065) 44%,
-    rgba(9, 9, 11, 0) 100%
-  );
-}
-
-@keyframes vault-brain-hover {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-5px);
-  }
-}
-
-@keyframes vault-brain-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.72;
-  }
-  50% {
-    transform: scale(1.06);
-    opacity: 1;
-  }
-}
-
-@keyframes vault-orbit-dash {
-  from {
-    stroke-dashoffset: 400;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes vault-synapse-flow {
-  from {
-    stroke-dashoffset: 180;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes vault-node-beat {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scale(0.92);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.18);
-  }
-}
-
-.vault-cortex-dot {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.vault-wire-base {
-  fill: none;
-  stroke: rgba(2, 132, 199, 0.2);
-  stroke-width: 1.75;
-  transition: stroke 200ms ease;
-}
-
-.dark .vault-wire-base {
-  stroke: rgba(56, 189, 248, 0.22);
-}
-
-.vault-wire-base[data-empty='true'] {
-  stroke: rgba(217, 119, 6, 0.24);
-}
-
-.dark .vault-wire-base[data-empty='true'] {
-  stroke: rgba(251, 191, 36, 0.24);
-}
-
-.vault-synapse-stream {
-  fill: none;
-  stroke: #0284c7;
-  stroke-width: 2.4;
-  stroke-dasharray: 26 154;
-  stroke-linecap: round;
-  opacity: 0.58;
-  transition: opacity 180ms ease, stroke 180ms ease, stroke-width 180ms ease;
-}
-
-.dark .vault-synapse-stream {
-  stroke: #38bdf8;
-}
-
-.vault-synapse-stream[data-tone='emerald'] {
-  stroke: #059669;
-}
-
-.dark .vault-synapse-stream[data-tone='emerald'] {
-  stroke: #34d399;
-}
-
-.vault-synapse-stream[data-active='true'] {
-  opacity: 1;
-  stroke-width: 3.1;
-  stroke-dasharray: 38 142;
-}
-
-.vault-synapse-stream[data-empty='true'] {
-  stroke: #d97706;
-  opacity: 0.32;
-}
-
-.dark .vault-synapse-stream[data-empty='true'] {
-  stroke: #fbbf24;
-}
-
-.vault-synapse-stream[data-empty='true'][data-active='true'] {
-  opacity: 0.85;
-}
-
-.vault-floating-pod {
-  box-shadow:
-    0 20px 45px -20px rgba(15, 42, 74, 0.16),
-    0 1px 3px rgba(15, 23, 42, 0.05);
-  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, border-color 160ms ease, box-shadow 200ms ease;
-}
-
-.dark .vault-floating-pod {
-  box-shadow:
-    0 24px 52px -20px rgba(0, 0, 0, 0.8),
-    0 0 0 1px rgba(255, 255, 255, 0.06);
-}
-
-.vault-floating-pod:active {
-  transform: scale(0.98);
-}
-
-.vault-floating-pod[data-active='true'] {
-  box-shadow:
-    0 22px 48px -18px rgba(2, 132, 199, 0.24),
-    0 0 0 1px rgba(2, 132, 199, 0.45);
-}
-
-.dark .vault-floating-pod[data-active='true'] {
-  box-shadow:
-    0 22px 48px -18px rgba(56, 189, 248, 0.28),
-    0 0 0 1px rgba(56, 189, 248, 0.45);
-}
-
-.vault-floating-pod[data-tone='emerald'][data-active='true'] {
-  box-shadow:
-    0 22px 48px -18px rgba(5, 150, 105, 0.22),
-    0 0 0 1px rgba(5, 150, 105, 0.45);
-}
-
-.dark .vault-floating-pod[data-tone='emerald'][data-active='true'] {
-  box-shadow:
-    0 22px 48px -18px rgba(52, 211, 153, 0.24),
-    0 0 0 1px rgba(52, 211, 153, 0.45);
-}
-
-.resume-paper-thumb {
-  aspect-ratio: 8.5 / 11;
-  box-shadow:
-    0 14px 32px -16px rgba(15, 23, 42, 0.18),
-    0 1px 3px rgba(15, 23, 42, 0.08);
-  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 180ms ease;
-}
-
-.dark .resume-paper-thumb {
-  box-shadow:
-    0 20px 44px -18px rgba(0, 0, 0, 0.8),
-    0 0 0 1px rgba(255, 255, 255, 0.12);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .vault-brain-float {
-    animation: vault-brain-hover 4.8s ease-in-out infinite;
-  }
-  .vault-brain-aura {
-    animation: vault-brain-pulse 4.2s ease-in-out infinite;
-  }
-  .vault-orbit-flow {
-    stroke-dasharray: 28 372;
-    animation: vault-orbit-dash 6s linear infinite;
-  }
-  .vault-orbit-flow-2 {
-    stroke-dasharray: 22 378;
-    animation: vault-orbit-dash 7.5s linear infinite reverse;
-  }
-  .vault-cortex-dot {
-    animation: vault-node-beat 2.6s ease-in-out infinite;
-  }
-  .vault-synapse-stream {
-    animation: vault-synapse-flow 2.2s linear infinite;
-  }
-  .vault-synapse-stream[data-active='true'] {
-    animation-duration: 1.2s;
-  }
-  .vault-synapse-stream[data-empty='true'] {
-    animation-duration: 4.5s;
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .vault-floating-pod:hover {
-    transform: translateY(-2px);
-  }
-  .resume-paper-card:hover .resume-paper-thumb {
-    transform: translateY(-4px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .vault-synapse-stream {
-    stroke-dasharray: none;
-  }
-  .vault-floating-pod,
-  .resume-paper-thumb {
-    transition: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .vault-floating-pod[data-active='true'] {
-    border-color: Highlight;
-    outline: 1px solid Highlight;
   }
 }

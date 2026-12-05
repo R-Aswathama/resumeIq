@@ -1,9 +1,10 @@
+import { editorHandoffStorage } from '../analysisJdStorage'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
 import type { ResumeEditorDocument, ResumePdfResult, ResumePresentation, StructuredResume } from '../types'
-import ResumeEditorPage from './ResumeEditorPage'
+import ResumeEditorPage, { type GuestEditorSnapshot } from './ResumeEditorPage'
 import { DEFAULT_RESUME_STYLE_OPTIONS } from '../components/ResumeEditor/resumeStyleState'
 import { prepareResumeForPreview } from '../components/ResumeEditor/resumeDraft'
 import { readLocalDraftBackup, saveLocalDraftBackup } from '../components/ResumeEditor/draftRecovery'
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   saveResumeDocument: vi.fn(),
   previewResumePdf: vi.fn(),
   downloadResumePdf: vi.fn(),
+  recordReportReviewEvent: vi.fn(),
   downloadManualResumePdf: vi.fn(),
   getManualResume: vi.fn(),
   getManualResumeJobGuidance: vi.fn(),
@@ -216,7 +218,7 @@ beforeEach(() => {
 describe('ResumeEditorPage', () => {
   it('consumes report guidance from tab-scoped storage once', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
-    window.sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+    editorHandoffStorage('user-1', 'report', 'report-1').setItem('guidance', JSON.stringify({
       ats_score: 82,
       resume_additions: [],
       bullet_improvements: [],
@@ -230,7 +232,7 @@ describe('ResumeEditorPage', () => {
     renderPage()
 
     await waitFor(() => expect(mocks.getResumeDocument).toHaveBeenCalledWith('report-1'))
-    await waitFor(() => expect(window.sessionStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull())
+    await waitFor(() => expect(editorHandoffStorage('user-1', 'report', 'report-1').getItem('guidance')).toBeNull())
     expect(window.localStorage.getItem('resumeEditor_preloadedGuidance')).toBeNull()
   })
 
@@ -520,7 +522,6 @@ describe('ResumeEditorPage', () => {
       mocks.saveManualResume.mockResolvedValue(editor({ resume_id: 'login-resume', version: 2, document: saved }))
       mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'login-resume', version: 2, document: saved }))
       renderPage('/resume-editor/guest')
-      fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
       fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
       fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
       await screen.findByRole('heading', { name: "Jane Doe's resume" })
@@ -554,13 +555,13 @@ describe('ResumeEditorPage', () => {
 
     const tools = await screen.findByRole('group', { name: 'Resume tools' })
     expect(within(tools).getByRole('button', { name: 'Tailor to job' })).toBeInTheDocument()
-    expect(within(tools).getByRole('button', { name: 'Review & upgrade' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Review suggestions' })).toBeInTheDocument()
     expect(within(tools).getByRole('button', { name: 'Cover letter' })).toBeInTheDocument()
 
     const aiToolsBtn = within(tools).getByRole('button', { name: /AI Tools/i })
     fireEvent.click(aiToolsBtn)
 
-    const reviewItem = screen.getByRole('menuitem', { name: /Review & upgrade/i })
+    const reviewItem = screen.getByRole('button', { name: 'Review suggestions' })
     fireEvent.click(reviewItem)
     expect(await screen.findByRole('heading', { name: 'Review & upgrade' })).toBeInTheDocument()
   })
@@ -836,12 +837,12 @@ describe('ResumeEditorPage', () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
 
-    expect(await screen.findByText('Step 1 of 8 · Contact')).toBeInTheDocument()
+    expect(await screen.findByText('Section 1 of 8 · Contact')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Writing tip' }))
     expect(screen.getByText(/details a recruiter can use to identify and contact you/i)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next: Education' }))
 
-    expect(screen.getByText('Step 2 of 8 · Education')).toBeInTheDocument()
+    expect(screen.getByText('Section 2 of 8 · Education')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Writing tip' }))
     expect(screen.getByText(/education is often the strongest starting section/i)).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Contact' })).toBeInTheDocument()
@@ -850,32 +851,26 @@ describe('ResumeEditorPage', () => {
     expect(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: 'Education' })).toHaveAttribute('aria-current', 'step')
   })
 
-  it('navigates bidirectionally with previous, next, progress bar, and central status indicator', async () => {
+  it('shows the selected section when moving forward and back', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor())
     renderPage()
 
-    const progressbar = await screen.findByRole('progressbar', { name: 'Resume completion progress' })
-    expect(progressbar).toHaveAttribute('aria-valuenow', '1')
-    expect(progressbar).toHaveAttribute('aria-valuemax', '8')
-    expect(screen.getByText('13%')).toBeInTheDocument()
-    expect(screen.getByText('Step 1 of 8 · Contact')).toBeInTheDocument()
+    expect(await screen.findByText('Section 1 of 8 · Contact')).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar', { name: 'Resume completion progress' })).not.toBeInTheDocument()
 
     const prevFirst = screen.getByRole('button', { name: 'Previous' })
     expect(prevFirst).toBeDisabled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Next: Education' }))
 
-    expect(progressbar).toHaveAttribute('aria-valuenow', '2')
-    expect(screen.getByText('25%')).toBeInTheDocument()
-    expect(screen.getByText('Step 2 of 8 · Education')).toBeInTheDocument()
+    expect(screen.getByText('Section 2 of 8 · Education')).toBeInTheDocument()
 
     const prevContact = screen.getByRole('button', { name: 'Previous: Contact' })
     expect(prevContact).toBeEnabled()
 
     fireEvent.click(prevContact)
-    expect(progressbar).toHaveAttribute('aria-valuenow', '1')
     expect(screen.getByRole('region', { name: 'Contact details' })).toHaveFocus()
-    expect(screen.getByText('Step 1 of 8 · Contact')).toBeInTheDocument()
+    expect(screen.getByText('Section 1 of 8 · Contact')).toBeInTheDocument()
   })
 
   it('displays section completion checkmarks dynamically when minimum valid data is entered', async () => {
@@ -936,10 +931,10 @@ describe('ResumeEditorPage', () => {
     expect(within(primary).getByRole('button', { name: 'Save to account' })).toBeInTheDocument()
     expect(within(primary).getByRole('button', { name: 'Download PDF' })).toBeInTheDocument()
     expect(within(tools).getByRole('button', { name: 'Career Vault' })).toBeInTheDocument()
-    expect(within(tools).getByRole('button', { name: 'Review & upgrade' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Review suggestions' })).toBeInTheDocument()
     expect(within(tools).getByRole('button', { name: /AI Tools/i })).toBeInTheDocument()
     fireEvent.click(within(tools).getByRole('button', { name: /AI Tools/i }))
-    expect(screen.getByRole('menuitem', { name: /Review & upgrade/i })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /Review & upgrade/i })).not.toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /Tailor to a job/i })).toBeInTheDocument()
   })
 
@@ -1751,7 +1746,7 @@ describe('ResumeEditorPage', () => {
       warning: null,
     })
 
-    sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+    editorHandoffStorage('user-1', 'resume', 'resume-1').setItem('guidance', JSON.stringify({
       candidate_name: 'Jane Doe',
       target_role: 'Backend Engineer',
       resume_score: 72,
@@ -1820,7 +1815,7 @@ describe('ResumeEditorPage', () => {
       expect(lastDoc?.skills?.[0]?.skills).toContain('Kubernetes')
     }, { timeout: 2000 })
 
-    sessionStorage.removeItem('resumeEditor_preloadedGuidance')
+    editorHandoffStorage('user-1', 'resume', 'resume-1').removeItem('guidance')
   })
 
   it('applies typography and accent updates from the right-edge design icon rail while keeping the content editor open', async () => {
@@ -2109,7 +2104,7 @@ describe('ResumeEditorPage', () => {
       proposals: [],
       decisions: [{ proposal_id: 'prop-1', state: 'applied' }],
     })
-    sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+    editorHandoffStorage('user-1', 'resume', 'resume-1').setItem('guidance', JSON.stringify({
       candidate_name: 'Jane Doe',
       target_role: 'Backend Engineer',
       resume_score: 70,
@@ -2137,17 +2132,27 @@ describe('ResumeEditorPage', () => {
     expect(await screen.findByText('ATS fit: 69%')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Re-analyze' })).toBeInTheDocument()
     expect(screen.queryByText(/69% → 74%/)).not.toBeInTheDocument()
-    sessionStorage.removeItem('resumeEditor_preloadedGuidance')
+    editorHandoffStorage('user-1', 'resume', 'resume-1').removeItem('guidance')
   })
 })
 
 describe('ResumeEditorPage guest mode', () => {
+  it.each(['/resume/example', '/report/example/resume'])('preserves private editor intent for %s', async path => {
+    auth.user = null
+    const destination = path + '?tab=preview#education'
+    renderPage(destination)
+    expect(await screen.findByRole('heading', { name: 'Sign in to open this resume' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
+    expect(auth.signIn).toHaveBeenCalledWith(destination)
+    expect(mocks.getManualResume).not.toHaveBeenCalled()
+    expect(mocks.getResumeDocument).not.toHaveBeenCalled()
+  })
+
   it('lets a guest build and download a resume through the same editor, without signing in', async () => {
     auth.user = null
     mocks.createGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
     renderPage('/resume-editor/guest')
 
-    fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
 
@@ -2160,13 +2165,41 @@ describe('ResumeEditorPage guest mode', () => {
     expect(auth.signIn).not.toHaveBeenCalled()
   })
 
+  it('recovers guest edits and section on Back, and allows a fresh start', async () => {
+    auth.user = null
+    mocks.createGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
+    const guestSession = { current: null as GuestEditorSnapshot | null }
+    const router = createMemoryRouter([
+      { path: '/resume-editor/guest', element: <ResumeEditorPage guestSession={guestSession} /> },
+      { path: '/resume-editor', element: <div>Resume list</div> },
+    ], { initialEntries: ['/resume-editor/guest'] })
+    render(<RouterProvider router={router} />)
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
+    await screen.findByRole('heading', { name: "Jane Doe's resume" })
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Edited draft' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Education' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Back to my resumes' }))
+    await screen.findByText('Resume list')
+    await act(() => router.navigate(-1))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue editing' }))
+    expect(screen.getByText('Section 2 of 8 · Education')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous: Contact' }))
+    expect(screen.getByLabelText('Full name')).toHaveValue('Edited draft')
+    expect(mocks.createGuestResume).toHaveBeenCalledTimes(1)
+    expect(mocks.saveManualResume).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('link', { name: 'Back to my resumes' }))
+    await act(() => router.navigate(-1))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start a new resume' }))
+    expect(screen.getByLabelText('Full name')).toHaveValue('')
+  })
+
   it('sends a guest to sign in when choosing an account-only action and preserves the draft', async () => {
     auth.user = null
     window.history.pushState({}, '', '/resume-editor/guest')
     mocks.createGuestResume.mockResolvedValue({ template_version: 'standard-v2', document: document() })
     renderPage('/resume-editor/guest')
 
-    fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }))
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create resume and continue' }))
     expect(await screen.findByRole('heading', { name: "Jane Doe's resume" })).toBeInTheDocument()
@@ -2188,43 +2221,35 @@ describe('ResumeEditorPage guest mode', () => {
     expect(mocks.createGuestResume).not.toHaveBeenCalled()
   })
 
-  it('shows Career Vault card on guest route and routes to sign in when clicked', async () => {
+  it.each([
+    ['Import an existing resume', 'upload'],
+    ['Start from Career Vault', 'vault'],
+  ])('returns to the chosen method after selecting %s', (label, method) => {
     auth.user = null
     renderPage('/resume-editor/guest')
-
-    const vaultCard = screen.getByRole('button', { name: /Generate from Career Vault/ })
-    expect(vaultCard).toBeInTheDocument()
-
-    fireEvent.click(vaultCard)
-    expect(screen.getByText('Sign in to generate with Career Vault')).toBeInTheDocument()
-
-    const signInBtn = screen.getByRole('button', { name: /Sign in to access Career Vault/ })
-    fireEvent.click(signInBtn)
-    expect(auth.signIn).toHaveBeenCalledWith('/resume-editor/new')
-  })
-
-  it('requires sign-in when a guest chooses AI resume import and lets them switch to scratch for free', () => {
-    auth.user = null
-    renderPage('/resume-editor/guest')
-
-    const vaultCard = screen.getByRole('button', { name: /Generate from Career Vault/ })
-    const uploadCard = screen.getByRole('button', { name: /Use an existing resume/ })
-    const scratchCard = screen.getByRole('button', { name: /Start from scratch/ })
-
-    expect(vaultCard).toHaveTextContent('Sign in')
-    expect(uploadCard).toHaveTextContent('Sign in')
-    expect(scratchCard).not.toHaveTextContent('Sign in')
-
-    fireEvent.click(uploadCard)
-    expect(screen.getByText('Sign in to import an existing resume')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: /Sign in to import resume/ }))
-    expect(auth.signIn).toHaveBeenCalledWith('/resume-editor/new')
+    const action = screen.getByRole('button', { name: label })
+    expect(action).toHaveAccessibleDescription('Sign-in required for these options.')
+    fireEvent.click(action)
+    expect(auth.signIn).toHaveBeenCalledWith(`/resume-editor/new?start=${method}`)
+    expect(mocks.createGuestResume).not.toHaveBeenCalled()
     expect(mocks.importGuestResume).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('button', { name: /Start from scratch instead/ }))
-    expect(screen.getByLabelText('Full name')).toBeInTheDocument()
   })
+
+  it('keeps the name when a guest draft cannot be created and allows a retry', async () => {
+    auth.user = null
+    mocks.createGuestResume.mockRejectedValueOnce(new Error('Please try again.'))
+    renderPage('/resume-editor/guest')
+    const input = screen.getByRole('textbox', { name: 'Full name' })
+    const create = screen.getByRole('button', { name: 'Create resume and continue' })
+    expect(create).toBeDisabled()
+    fireEvent.change(input, { target: { value: '  Jane Doe  ' } })
+    fireEvent.click(create)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please try again.')
+    expect(input).toHaveValue('  Jane Doe  ')
+    expect(create).toBeEnabled()
+    expect(mocks.createGuestResume).toHaveBeenCalledWith('Jane Doe')
+  })
+
 })
 
 describe('ResumeEditorPage 1-click applied suggestions from report', () => {
@@ -2248,12 +2273,12 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     const updatedResume = structuredClone(baseResume)
     updatedResume.experience[0].bullets[0].text = 'Owned end-to-end implementation of distributed caching.'
 
-    window.sessionStorage.setItem('resumeEditor_appliedDraft', JSON.stringify({
+    editorHandoffStorage('user-1', 'report', 'report-1').setItem('appliedDraft', JSON.stringify({
       reportId: 'report-1',
       document: updatedResume,
       updatedAt: Date.now(),
     }))
-    window.sessionStorage.setItem('resumeEditor_highlightTarget', JSON.stringify({
+    editorHandoffStorage('user-1', 'report', 'report-1').setItem('highlight', JSON.stringify({
       section: 'experience',
       bulletId: 'bullet-1',
       snippet: 'Owned end-to-end implementation of distributed caching.',
@@ -2281,7 +2306,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
 
     await waitFor(() => {
       expect(mocks.saveResumeDocument).toHaveBeenCalled()
-      expect(window.sessionStorage.getItem('resumeEditor_appliedDraft')).toBeNull()
+      expect(editorHandoffStorage('user-1', 'report', 'report-1').getItem('appliedDraft')).toBeNull()
     })
   })
 
@@ -2383,7 +2408,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
   it('displays the Career Vault gap banner with missing fields and syncs updates back to vault', async () => {
     mocks.getManualResume.mockResolvedValue(editor({ resume_id: 'resume-1' }))
     mocks.previewManualResumePdf.mockResolvedValue({ blob: new Blob(['pdf']), notModified: false, pageCount: 1, warning: null })
-    mocks.getCareerVault.mockResolvedValue({ raw_content: 'Candidate: Jane Doe\nExisting notes', updated_at: '2026-01-01' })
+    mocks.getCareerVault.mockResolvedValue({ revision: 'first', raw_content: 'Candidate: Jane Doe\nExisting notes', updated_at: '2026-01-01' })
     mocks.updateCareerVault.mockResolvedValue({ raw_content: 'Updated', updated_at: '2026-01-01' })
 
     sessionStorage.setItem(
@@ -2409,7 +2434,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
       expect(mocks.getCareerVault).toHaveBeenCalled()
       expect(mocks.updateCareerVault).toHaveBeenCalled()
       expect(mocks.updateCareerVault).toHaveBeenCalledWith(
-        expect.not.stringContaining('### Updated Profile Details')
+        expect.not.stringContaining('### Updated Profile Details'), 'first'
       )
       expect(screen.getByText('Saved to Career Vault!')).toBeInTheDocument()
     })
@@ -2588,22 +2613,22 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     renderPage()
     await screen.findByLabelText('Full name')
 
-    const tools = screen.getByRole('group', { name: 'Resume tools' })
-    fireEvent.click(within(tools).getByRole('button', { name: 'Review & upgrade' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review suggestions' }))
 
     await waitFor(() => expect(mocks.upgradeResumeWithVault).toHaveBeenCalled())
     fireEvent.keyDown(window, { key: 'Escape' })
 
-    // Header pill shows active AI suggestion and jumps directly to the inline card in Experience
-    const jumpPill = await screen.findByRole('button', { name: /Next AI fix \(1\)/i })
-    fireEvent.click(jumpPill)
-
-    const inlineCard = await screen.findByTestId('inline-bullet-suggestion-exp-b-1')
-    expect(within(inlineCard).getByText('Vault metric upgrade')).toBeInTheDocument()
-    fireEvent.click(within(inlineCard).getByRole('button', { name: 'Apply rewrite' }))
-    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue(
-      'Architected Go backend services handling 2M daily requests at 99.98% uptime.',
-    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Review suggestions (1)' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Review suggestions' }))
+    expect(dialog.getByText('Handled 2M daily requests at 99.98% uptime.')).toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: 'Edit wording' }))
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Handled 3M daily requests.' } })
+    expect(dialog.getByRole('note')).toHaveTextContent('Check 3M')
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply edit' }))
+    expect(dialog.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: /^Experience/ }))
+    expect(screen.getByLabelText('Experience bullets 1')).toHaveValue('Handled 3M daily requests.')
   })
 
   it('uses adaptive 2-click flow beside the 2 pages badge: Fit to 1 page first, then AI trim bullets if still 2 pages', async () => {
@@ -2923,7 +2948,7 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
       ],
     }
     mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithTwoBullets }))
-    window.sessionStorage.setItem('resumeEditor_preloadedGuidance', JSON.stringify({
+    editorHandoffStorage('user-1', 'report', 'report-1').setItem('guidance', JSON.stringify({
       candidate_name: 'Jane Doe',
       target_role: 'Backend Engineer',
       resume_score: 70,
@@ -2961,10 +2986,11 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     renderPage()
     await screen.findByLabelText('Full name')
 
-    const fixGroup = screen.getByRole('group', { name: 'Inline AI fixes' })
-    expect(within(fixGroup).getByRole('button', { name: 'Next AI fix (2)' })).toBeInTheDocument()
-    fireEvent.click(within(fixGroup).getByRole('button', { name: 'Apply all (2)' }))
-    expect(screen.queryByRole('group', { name: 'Inline AI fixes' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Review suggestions (2)' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Review suggestions' }))
+    fireEvent.click(dialog.getByText('Review all 2 edits'))
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply all (2)' }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
 
     // Switch to Experience tab and verify both bullets updated
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Resume sections' })).getByRole('button', { name: /^Experience/ }))
@@ -2975,10 +3001,30 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo AI' }))
     expect(screen.getByLabelText('Experience bullets 1')).toHaveValue('Worked on payment APIs.')
     expect(screen.getByLabelText('Experience bullets 2')).toHaveValue('Helped migrate database tables.')
-    expect(screen.getByRole('button', { name: 'Apply all (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Review suggestions (2)' })).toBeInTheDocument()
   })
 
-  it('exports the active resume draft as a formatted Word (.docx) file in 1 click', async () => {
+  it('ignores a Word export that finishes after leaving the document', async () => {
+    const exporter = await import('../components/ResumeEditor/resumeDocx')
+    const pending = deferred<Blob>()
+    const pack = vi.spyOn(exporter, 'resumeDocxBlob').mockReturnValueOnce(pending.promise)
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      mocks.getResumeDocument.mockResolvedValue(editor())
+      const page = renderPage()
+      fireEvent.click(await screen.findByRole('button', { name: 'More export formats' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Download Word (.docx)' }))
+      await waitFor(() => expect(pack).toHaveBeenCalledOnce())
+      page.unmount()
+      await act(async () => pending.resolve(new Blob(['fixture'])))
+      expect(click).not.toHaveBeenCalled()
+    } finally {
+      pack.mockRestore()
+      click.mockRestore()
+    }
+  })
+
+  it('exports the active resume draft as a formatted Word (.docx) file from the export formats disclosure', async () => {
     mocks.getResumeDocument.mockResolvedValue(editor({ display_name: 'Jane Doe Backend' }))
     const createObjectURL = vi.fn(() => 'blob:resume-docx')
     Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
@@ -2987,6 +3033,13 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
     renderPage()
     await screen.findByLabelText('Full name')
 
+    const formats = screen.getByRole('button', { name: 'More export formats' })
+    expect(screen.queryByRole('button', { name: 'Download Word (.docx)' })).not.toBeInTheDocument()
+    fireEvent.click(formats)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Download Word (.docx)' }), { key: 'Escape' })
+    expect(formats).toHaveFocus()
+    expect(formats).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(formats)
     const docxBtn = screen.getByRole('button', { name: 'Download Word (.docx)' })
     fireEvent.click(docxBtn)
 
@@ -3199,8 +3252,8 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
       ],
     }
     mocks.getResumeDocument.mockResolvedValue(editor({ document: docWithProject }))
-    sessionStorage.setItem(
-      'resumeEditor_preloadedGuidance',
+    editorHandoffStorage('user-1', 'report', 'report-1').setItem(
+      'guidance',
       JSON.stringify({
         ats_score: 70,
         strengths: ['Python'],
@@ -3211,8 +3264,8 @@ describe('ResumeEditorPage 1-click applied suggestions from report', () => {
         target_role: 'Backend Engineer',
       }),
     )
-    sessionStorage.setItem(
-      'resumeEditor_highlightTarget',
+    editorHandoffStorage('user-1', 'report', 'report-1').setItem(
+      'highlight',
       JSON.stringify({
         section: 'experience',
         snippet: 'Built internal search indexing pipeline.',

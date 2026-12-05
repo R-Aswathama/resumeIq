@@ -1,11 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as client from '../../api/client'
 import CareerVaultModal from './CareerVaultModal'
 
 describe('CareerVaultModal', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   it('loads and displays existing vault content', async () => {
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: 'Led search indexing pipeline at Microsoft. Scaled to 2.4M queries.',
       updated_at: '2026-10-09T10:00:00Z',
     })
@@ -18,6 +21,7 @@ describe('CareerVaultModal', () => {
 
   it('saves vault content when Save Vault button is clicked', async () => {
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: 'Initial notes',
       updated_at: null,
     })
@@ -35,13 +39,51 @@ describe('CareerVaultModal', () => {
     fireEvent.click(saveButton)
 
     await waitFor(() => {
-      expect(updateSpy).toHaveBeenCalledWith('Updated notes with $120k savings')
+      expect(updateSpy).toHaveBeenCalledWith('Updated notes with $120k savings', 'loaded-revision')
     })
     expect(await screen.findByText(/Vault saved securely!/)).toBeInTheDocument()
   })
 
+  it('preserves the draft through a conflict and saves the reviewed text against the latest revision', async () => {
+    vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      raw_content: 'Original notes', updated_at: null, revision: 'first',
+    })
+    const save = vi.spyOn(client, 'updateCareerVault')
+      .mockRejectedValueOnce(new client.VaultConflictError('Notes saved by the other tab', 'second'))
+      .mockResolvedValueOnce({ raw_content: 'Merged notes', updated_at: null, revision: 'third' })
+    render(<CareerVaultModal open onClose={vi.fn()} />)
+    const draft = await screen.findByDisplayValue('Original notes')
+    fireEvent.change(draft, { target: { value: 'My local draft' } })
+    const button = screen.getByRole('button', { name: 'Save Vault' })
+    fireEvent.click(button)
+    expect(await screen.findByText('Notes saved by the other tab')).toBeInTheDocument()
+    expect(draft).toHaveValue('My local draft')
+    expect(button).toBeDisabled()
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+    expect(save).toHaveBeenCalledTimes(1)
+    fireEvent.change(draft, { target: { value: 'Merged notes' } })
+    fireEvent.click(screen.getByRole('button', { name: /reviewed the saved notes/ }))
+    fireEvent.click(button)
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith('Merged notes', 'second'))
+  })
+
+  it('blocks saving after a failed read and allows the user to retry', async () => {
+    vi.spyOn(client, 'getCareerVault').mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({
+      raw_content: 'Existing notes', updated_at: null, revision: 'first',
+    })
+    const save = vi.spyOn(client, 'updateCareerVault')
+    render(<CareerVaultModal open onClose={vi.fn()} />)
+    const retry = await screen.findByRole('button', { name: 'Retry loading Vault' })
+    expect(screen.getByRole('button', { name: 'Save Vault' })).toBeDisabled()
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+    expect(save).not.toHaveBeenCalled()
+    fireEvent.click(retry)
+    expect(await screen.findByDisplayValue('Existing notes')).toBeInTheDocument()
+  })
+
   it('invokes onUpgradeWithVault when user clicks Upgrade Resume with Vault', async () => {
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: 'Ready vault notes',
       updated_at: null,
     })
@@ -69,6 +111,7 @@ describe('CareerVaultModal', () => {
 
   it('toggles maximize mode when maximize button is clicked', async () => {
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: 'Notes here',
       updated_at: null,
     })
@@ -87,6 +130,7 @@ describe('CareerVaultModal', () => {
 
   it('toggles font family between Sans and Mono', async () => {
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: 'Notes here',
       updated_at: null,
     })
@@ -102,6 +146,7 @@ describe('CareerVaultModal', () => {
 
   it('toggles search and reports match count', async () => {
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: 'Optimized Kubernetes cluster and deployed Kubernetes ingress',
       updated_at: null,
     })
@@ -122,6 +167,7 @@ describe('CareerVaultModal', () => {
 
   it('inserts quick templates into vault content', async () => {
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: 'Existing text',
       updated_at: null,
     })
@@ -143,6 +189,7 @@ describe('CareerVaultModal', () => {
 
   it('saves vault on Cmd+S / Ctrl+S keyboard shortcut', async () => {
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: 'Initial text',
       updated_at: null,
     })
@@ -159,13 +206,14 @@ describe('CareerVaultModal', () => {
     fireEvent.keyDown(window, { key: 's', metaKey: true })
 
     await waitFor(() => {
-      expect(updateSpy).toHaveBeenCalledWith('Modified text')
+      expect(updateSpy).toHaveBeenCalledWith('Modified text', 'loaded-revision')
     })
     expect(await screen.findByText(/Vault saved securely!/)).toBeInTheDocument()
   })
 
   it('closes popup when backdrop is clicked', async () => {
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: 'Notes here',
       updated_at: null,
     })
@@ -192,6 +240,7 @@ Redesigned architecture.
 Mitigated database connection leak.`
 
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: raw,
       updated_at: null,
     })
@@ -211,6 +260,7 @@ Mitigated database connection leak.`
 Details about Cosmos distributed storage.`
 
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: raw,
       updated_at: null,
     })
@@ -233,6 +283,7 @@ Work notes.
 Mitigation notes.`
 
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: raw,
       updated_at: null,
     })
@@ -252,6 +303,7 @@ Mitigation notes.`
 
   it('toggles outline drawer visibility when outline button is clicked', async () => {
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: '## Microsoft\nNotes',
       updated_at: null,
     })
@@ -273,6 +325,7 @@ Mitigation notes.`
 
   it('imports text from an uploaded document and appends it to vault content', async () => {
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: 'Existing initial notes.',
       updated_at: null,
     })
@@ -305,6 +358,7 @@ Mitigation notes.`
 
   it('polishes vault content with AI, reviews comparison, and applies polished notes', async () => {
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: 'Raw messy notes with def foo(): pass and 2.4M queries.',
       updated_at: null,
     })
@@ -343,7 +397,7 @@ Mitigation notes.`
     fireEvent.click(applyBtn)
 
     await waitFor(() => {
-      expect(updateSpy).toHaveBeenCalledWith('## 🏢 Microsoft\n### 🚀 Search Pipeline\n- Scaled queries to 2.4M.')
+      expect(updateSpy).toHaveBeenCalledWith('## 🏢 Microsoft\n### 🚀 Search Pipeline\n- Scaled queries to 2.4M.', 'loaded-revision')
     })
 
     // Dialog should be dismissed and textarea updated
@@ -358,6 +412,7 @@ Mitigation notes.`
     const expectedSaved = `## Acme Cloud\n- ${enrichedBullet}\n- Cut search latency by 45% across 2M daily queries.`
 
     vi.spyOn(client, 'getCareerVault').mockResolvedValue({
+      revision: 'loaded-revision',
       raw_content: raw,
       updated_at: '2026-10-22T20:00:00Z',
     })
@@ -431,7 +486,7 @@ Mitigation notes.`
     expect(preview).toHaveTextContent(enrichedBullet)
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply & save to Vault' }))
-    await waitFor(() => expect(updateSpy).toHaveBeenCalledWith(expectedSaved))
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledWith(expectedSaved, 'loaded-revision'))
     expect(onBulletEnriched).toHaveBeenCalledWith(
       'Improved database query speed across billing endpoints.',
       enrichedBullet,

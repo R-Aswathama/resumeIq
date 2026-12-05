@@ -35,6 +35,7 @@ import {
   polishCareerVault,
   scanVaultWeakMetrics,
   updateCareerVault,
+  VaultConflictError,
 } from '../../api/client'
 import type { VaultMetricScanResponse, VaultPolishResponse, WeakVaultBullet } from '../../types'
 import { extractVaultSnippets, parseVaultOutline, type VaultSection, type VaultSectionCategory } from './vaultOutline'
@@ -144,6 +145,10 @@ export default function CareerVaultModal({
 }: CareerVaultModalProps) {
   const [content, setContent] = useState('')
   const [initialContent, setInitialContent] = useState('')
+  const [revision, setRevision] = useState<string>()
+  const [ready, setReady] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const [conflict, setConflict] = useState<VaultConflictError | null>(null)
   const [lastUpdated, setLastUpdated] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -187,6 +192,9 @@ export default function CareerVaultModal({
   }, [sections, selectedCategory])
 
 
+  const onVaultLoaded = useRef(onVaultUpdated)
+  useEffect(() => { onVaultLoaded.current = onVaultUpdated }, [onVaultUpdated])
+
   useEffect(() => {
     if (!open) {
       autoActionRanRef.current = false
@@ -194,6 +202,11 @@ export default function CareerVaultModal({
     }
     let cancelled = false
     setLoading(true)
+    setReady(false)
+    setConflict(null)
+    setContent('')
+    setInitialContent('')
+    setLastUpdated(null)
     setErrorMessage(null)
     setSavedSuccess(false)
     setSearchQuery('')
@@ -203,12 +216,14 @@ export default function CareerVaultModal({
       .then((vault) => {
         if (cancelled) return
         const raw = vault.raw_content || ''
+        setReady(true)
+        setRevision(vault.revision)
         setContent(raw)
         setInitialContent(raw)
         setLastUpdated(vault.updated_at)
         // If vault is completely empty, expand guidance by default; otherwise keep it collapsed to maximize editor room
         setShowTips(raw.trim().length === 0)
-        onVaultUpdated?.(Boolean(raw && raw.trim().length > 0))
+        onVaultLoaded.current?.(Boolean(raw && raw.trim().length > 0))
         dispatchVaultUpdatedEvent(raw, vault.updated_at ?? null)
 
         if (initialAction === 'metrics' && raw.trim().length > 0 && !autoActionRanRef.current) {
@@ -241,7 +256,7 @@ export default function CareerVaultModal({
     return () => {
       cancelled = true
     }
-  }, [open, initialAction, onVaultUpdated])
+  }, [open, initialAction, loadAttempt])
 
   // Keyboard shortcuts (Cmd+S / Ctrl+S to save, Escape to exit)
   useEffect(() => {
@@ -262,7 +277,7 @@ export default function CareerVaultModal({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, isMaximized, showSearch, content])
+  }, [open, isMaximized, showSearch, content, ready, saving, conflict, revision])
 
   if (!open) return null
 
@@ -275,22 +290,25 @@ export default function CareerVaultModal({
     : 0
 
 
-  async function handleSave(): Promise<boolean> {
+  async function handleSave(nextContent = content): Promise<boolean> {
+    if (!ready || saving || conflict) return false
     setSaving(true)
     setErrorMessage(null)
     setSavedSuccess(false)
 
     try {
-      const updated = await updateCareerVault(content)
-      setInitialContent(content)
+      const updated = await updateCareerVault(nextContent, revision)
+      setRevision(updated.revision)
+      setInitialContent(updated.raw_content)
       setLastUpdated(updated.updated_at)
       setSavedSuccess(true)
       onVaultUpdated?.(Boolean(updated.raw_content && updated.raw_content.trim().length > 0))
-      dispatchVaultUpdatedEvent(updated.raw_content ?? content, updated.updated_at ?? null)
+      dispatchVaultUpdatedEvent(updated.raw_content ?? nextContent, updated.updated_at ?? null)
       setTimeout(() => setSavedSuccess(false), 3000)
       return true
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to save career vault.')
+      if (err instanceof VaultConflictError) setConflict(err)
+      else setErrorMessage(err instanceof Error ? err.message : 'Failed to save career vault.')
       return false
     } finally {
       setSaving(false)
@@ -360,21 +378,7 @@ export default function CareerVaultModal({
     setShowPolishModal(false)
     setPolishing(false)
 
-    setSaving(true)
-    setErrorMessage(null)
-    try {
-      const updated = await updateCareerVault(polished)
-      setInitialContent(polished)
-      setLastUpdated(updated.updated_at)
-      setSavedSuccess(true)
-      onVaultUpdated?.(Boolean(updated.raw_content && updated.raw_content.trim().length > 0))
-      dispatchVaultUpdatedEvent(updated.raw_content ?? polished, updated.updated_at ?? null)
-      setTimeout(() => setSavedSuccess(false), 3000)
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to save polished vault.')
-    } finally {
-      setSaving(false)
-    }
+    await handleSave(polished)
   }
 
   async function handleOpenMetricPrompter() {
@@ -422,24 +426,9 @@ export default function CareerVaultModal({
       : `${content.trim()}\n- ${enrichedText.trim()}`
 
     setContent(nextContent)
-    setSaving(true)
-    setErrorMessage(null)
-    try {
-      const updated = await updateCareerVault(nextContent)
-      setInitialContent(nextContent)
-      setLastUpdated(updated.updated_at)
-      setSavedSuccess(true)
-      onVaultUpdated?.(Boolean(updated.raw_content && updated.raw_content.trim().length > 0))
-      dispatchVaultUpdatedEvent(updated.raw_content ?? nextContent, updated.updated_at ?? null)
-      onBulletEnriched?.(bullet.original, enrichedText.trim())
-      setTimeout(() => setSavedSuccess(false), 3000)
-      return true
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to save enriched bullet to Career Vault.')
-      return false
-    } finally {
-      setSaving(false)
-    }
+    const saved = await handleSave(nextContent)
+    if (saved) onBulletEnriched?.(bullet.original, enrichedText.trim())
+    return saved
   }
 
 
@@ -556,7 +545,7 @@ export default function CareerVaultModal({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              disabled={importing || loading}
+              disabled={importing || !ready}
               aria-busy={importing}
               title="Import document into Career Vault (PDF, DOCX, TXT, MD)"
               className="group relative overflow-hidden px-2.5 py-1.5 rounded-lg border border-border-theme bg-surface-subtle text-xs font-medium text-content-secondary hover:bg-surface-hover hover:text-content-primary active:scale-[0.98] transition flex items-center gap-1.5 disabled:cursor-wait disabled:opacity-50"
@@ -1012,6 +1001,23 @@ export default function CareerVaultModal({
               </div>
             )}
 
+            {conflict && (
+              <section aria-label="Save conflict" className="shrink-0 rounded-lg border border-amber-500/40 bg-surface p-3 text-sm text-content-primary">
+                <p role="alert">Your Vault changed in another tab. Compare the saved notes below with your draft and keep the edits you want.</p>
+                <pre aria-label="Latest saved notes" tabIndex={0} className="my-2 max-h-24 overflow-auto whitespace-pre-wrap break-words rounded bg-surface-subtle p-2 text-xs">
+                  {conflict.savedNotes || 'The saved Vault is empty.'}
+                </pre>
+                <button type="button" className="font-semibold text-brand-700 underline dark:text-brand-300"
+                  onClick={() => {
+                    setInitialContent(conflict.savedNotes)
+                    setRevision(conflict.revision)
+                    setConflict(null)
+                  }}>
+                  I’ve reviewed the saved notes
+                </button>
+              </section>
+            )}
+
             {errorMessage && (
               <div className="shrink-0 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400 flex items-center justify-between">
                 <span>{errorMessage}</span>
@@ -1032,6 +1038,11 @@ export default function CareerVaultModal({
                   <LoaderCircle className="h-6 w-6 animate-spin text-brand-500" />
                   <span className="text-xs">Loading career vault...</span>
                 </div>
+              ) : !ready ? (
+                <button type="button" onClick={() => setLoadAttempt((value) => value + 1)}
+                  className="m-auto rounded p-2 font-semibold text-brand-700 underline dark:text-brand-300">
+                  Retry loading Vault
+                </button>
               ) : (
                 <textarea
                   ref={textareaRef}
@@ -1103,8 +1114,8 @@ Example notes:
 
             <button
               type="button"
-              onClick={handleSave}
-              disabled={saving || loading}
+              onClick={() => void handleSave()}
+              disabled={saving || !ready || Boolean(conflict)}
               aria-busy={saving}
               className={`group relative inline-flex items-center gap-1.5 overflow-hidden rounded-xl border border-brand-500/30 bg-surface px-4 py-2 text-sm font-semibold text-brand-600 dark:text-brand-400 transition focus:outline-none focus:ring-2 focus:ring-brand-500 ${
                 saving
@@ -1139,7 +1150,7 @@ Example notes:
               <button
                 type="button"
                 onClick={handleSaveAndUpgrade}
-                disabled={saving || loading || !content.trim()}
+                disabled={saving || !ready || Boolean(conflict) || !content.trim()}
                 aria-busy={saving}
                 className={`group relative inline-flex items-center gap-1.5 overflow-hidden rounded-xl bg-gradient-to-r from-brand-600 via-sky-600 to-brand-500 px-5 py-2 text-sm font-semibold text-white shadow-sm transition focus:outline-none focus:ring-2 focus:ring-brand-500 ${
                   saving

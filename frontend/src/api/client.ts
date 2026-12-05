@@ -2,6 +2,7 @@ import axios from 'axios'
 import type {
   AnalysisResult,
   AnalysisResponse,
+  ShowcaseReport,
   CompanyProfile,
   CoverLetter,
   CreatedReportShareLink,
@@ -17,6 +18,12 @@ import type {
   ResumeReview,
   StructuredResume,
   CareerVaultResponse,
+  PlatformKey,
+  PlatformSyncRequest,
+  PlatformSyncResponse,
+  VaultRecord,
+  VaultRecordCreateRequest,
+  VaultRecordUpdateRequest,
   InlineBulletRewriteRequest,
   InlineBulletRewriteResponse,
   InlineSummaryDraftRequest,
@@ -41,6 +48,7 @@ import type {
 } from '../types'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
+export const signInDestinationKey = 'resumeiq_oidc_destination'
 const browserBindingStorageKey = 'resumeiq_oidc_browser_binding'
 
 export interface AuthenticatedUser {
@@ -123,8 +131,7 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-export interface AnalyzeParams {
-  resume: File
+export type AnalyzeParams = ({ resume: File; resumeId?: never } | { resumeId: string; resume?: never }) & {
   jdText?: string
   jdUrl?: string
   company?: string
@@ -191,7 +198,8 @@ function buildApiError(err: unknown, fallback: string): ErrorWithJdFallback {
 
 export async function analyze(params: AnalyzeParams): Promise<AnalysisResponse> {
   const form = new FormData()
-  form.append('resume', params.resume)
+  if (params.resume) form.append('resume', params.resume)
+  else form.append('resume_id', params.resumeId)
   if (params.jdText) form.append('jd_text', params.jdText)
   if (params.jdUrl) form.append('jd_url', params.jdUrl)
   if (params.company) form.append('company', params.company)
@@ -202,7 +210,18 @@ export async function analyze(params: AnalyzeParams): Promise<AnalysisResponse> 
     const { data } = await api.post<AnalysisResponse>('/analyze', form)
     return data
   } catch (err) {
-    throw buildApiError(err, 'Analysis failed. Please try again.')
+    const error = buildApiError(err, 'Analysis failed. Please try again.')
+    if (axios.isAxiosError(err) && err.response?.status === 429) {
+      const retry = readResponseHeader(err.response.headers, 'Retry-After')
+      if (retry) {
+        const retryAt = /^\d+$/.test(retry) ? Date.now() + Number(retry) * 1000 : Date.parse(retry)
+        const date = new Date(retryAt)
+        if (retryAt > Date.now() && Number.isFinite(date.getTime())) {
+          error.message += ` Try again after ${date.toLocaleString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit', month: 'short', day: 'numeric' })}.`
+        }
+      }
+    }
+    throw error
   }
 }
 
@@ -215,9 +234,9 @@ export async function getReport(id: string): Promise<AnalysisResponse> {
   }
 }
 
-export async function getSharedReport(token: string): Promise<AnalysisResponse> {
+export async function getSharedReport(token: string): Promise<ShowcaseReport> {
   try {
-    const { data } = await api.get<AnalysisResponse>(`/showcase/${encodeURIComponent(token)}`)
+    const { data } = await api.get<ShowcaseReport>(`/showcase/${encodeURIComponent(token)}`)
     return data
   } catch (err) {
     throw buildApiError(err, 'This shared report is unavailable.')
@@ -248,6 +267,7 @@ export function beginSignIn(nextPath: string): void {
   crypto.getRandomValues(bytes)
   const browserBinding = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
   sessionStorage.setItem(browserBindingStorageKey, browserBinding)
+  sessionStorage.setItem(signInDestinationKey, nextPath)
   const loginPath = `${baseURL.replace(/\/$/, '')}/auth/login?next=${encodeURIComponent(nextPath)}&browser_binding=${encodeURIComponent(browserBinding)}`
   window.location.assign(loginPath)
 }
@@ -277,6 +297,14 @@ export async function submitFeedback(submission: FeedbackSubmission): Promise<Fe
   }
 }
 
+export async function recordReportReviewEvent(reportId: string, event: 'first_review' | 'accepted_edit' | 'pdf_export' | 'docx_export'): Promise<void> {
+  try {
+    await api.post(`/reports/${encodeURIComponent(reportId)}/review-events`, { event })
+  } catch {
+    // A diagnostics failure must never interrupt reviewing or editing a draft.
+  }
+}
+
 export async function submitSuggestionFeedback(
   reportId: string,
   submission: SuggestionFeedbackSubmission,
@@ -289,14 +317,41 @@ export async function submitSuggestionFeedback(
   }
 }
 
-export async function getOwnedReports(): Promise<ReportSummary[]> {
-  try {
-    const { data } = await api.get<ReportSummary[]>('/reports')
-    return data
-  } catch (err) {
-    throw buildApiError(err, 'Could not load your reports.')
+// Share only overlapping reads from the same AuthProvider user object.
+// A fresh login (even to the same account) gets a separate request scope.
+function summaryReader<T>(path: string, errorMessage: string) {
+  let pending = new WeakMap<AuthenticatedUser, Map<number | undefined, Promise<T[]>>>()
+
+  async function fetchList(limit?: number): Promise<T[]> {
+    try {
+      const { data } = await api.get<T[]>(path, { params: { limit } })
+      return data
+    } catch (err) {
+      throw buildApiError(err, errorMessage)
+    }
+  }
+
+  api.interceptors.response.use(response => {
+    // A read started before a successful write may describe the old list.
+    if (response.config.method && !['get', 'head', 'options'].includes(response.config.method)) {
+      pending = new WeakMap()
+    }
+    return response
+  })
+
+  return (limit?: number, owner?: AuthenticatedUser | null): Promise<T[]> => {
+    if (!owner) return fetchList(limit)
+    const requests = pending.get(owner) ?? new Map<number | undefined, Promise<T[]>>()
+    const existing = requests.get(limit)
+    if (existing) return existing
+    pending.set(owner, requests)
+    const request = fetchList(limit).finally(() => requests.delete(limit))
+    requests.set(limit, request)
+    return request
   }
 }
+
+export const getOwnedReports = summaryReader<ReportSummary>('/reports', 'Could not load your reports.')
 
 export async function claimTransientReport(report: AnalysisResponse): Promise<AnalysisResponse> {
   try {
@@ -361,14 +416,7 @@ export async function getResumeDocument(reportId: string): Promise<ResumeEditorD
   }
 }
 
-export async function getManualResumes(): Promise<ManualResumeSummary[]> {
-  try {
-    const { data } = await api.get<ManualResumeSummary[]>('/resumes')
-    return data
-  } catch (err) {
-    throw buildApiError(err, 'Could not load your resumes.')
-  }
-}
+export const getManualResumes = summaryReader<ManualResumeSummary>('/resumes', 'Could not load your resumes.')
 
 export async function renameManualResume(resumeId: string, displayName: string): Promise<Pick<ManualResumeSummary, 'id' | 'display_name' | 'updated_at'>> {
   try {
@@ -737,12 +785,80 @@ export async function getCareerVault(): Promise<CareerVaultResponse> {
   }
 }
 
-export async function updateCareerVault(rawContent: string): Promise<CareerVaultResponse> {
+export class VaultConflictError extends Error {
+  constructor(readonly savedNotes: string, readonly revision: string) {
+    super('Your saved Career Vault notes have changed. Review the latest notes before saving again.')
+  }
+}
+
+export async function updateCareerVault(rawContent: string, expectedRevision: string | undefined): Promise<CareerVaultResponse> {
   try {
-    const { data } = await api.put<CareerVaultResponse>('/vault', { raw_content: rawContent })
+    const { data } = await api.put<CareerVaultResponse>('/vault', { raw_content: rawContent, expected_revision: expectedRevision })
     return data
   } catch (err) {
+    if (axios.isAxiosError(err) && err.response?.status === 409) {
+      const conflict = err.response.data?.detail
+      if (typeof conflict?.raw_content === 'string' && typeof conflict.revision === 'string') {
+        throw new VaultConflictError(conflict.raw_content, conflict.revision)
+      }
+    }
     throw buildApiError(err, 'Could not save Career Vault.')
+  }
+}
+
+export async function createVaultRecord(payload: VaultRecordCreateRequest): Promise<VaultRecord> {
+  try {
+    const { data } = await api.post<VaultRecord>('/vault/records', payload)
+    return data
+  } catch (err) {
+    throw buildApiError(err, 'Could not add Career Vault record.')
+  }
+}
+
+export async function updateVaultRecord(
+  recordId: string,
+  payload: VaultRecordUpdateRequest,
+): Promise<VaultRecord> {
+  try {
+    const { data } = await api.patch<VaultRecord>(`/vault/records/${encodeURIComponent(recordId)}`, payload)
+    return data
+  } catch (err) {
+    throw buildApiError(err, 'Could not update Career Vault record.')
+  }
+}
+
+export async function deleteVaultRecord(recordId: string): Promise<void> {
+  try {
+    await api.delete(`/vault/records/${encodeURIComponent(recordId)}`)
+  } catch (err) {
+    throw buildApiError(err, 'Could not delete Career Vault record.')
+  }
+}
+
+export async function syncVaultPlatform(
+  platform: PlatformKey,
+  payload: PlatformSyncRequest,
+): Promise<PlatformSyncResponse> {
+  try {
+    const { data } = await api.post<PlatformSyncResponse>(`/vault/platforms/${platform}/sync`, payload)
+    return data
+  } catch (err) {
+    throw buildApiError(err, `Could not sync ${platform} profile right now.`)
+  }
+}
+
+export async function disconnectVaultPlatform(
+  platform: PlatformKey,
+  handle?: string,
+): Promise<CareerVaultResponse> {
+  try {
+    const trimmed = handle?.trim()
+    const { data } = await api.delete<CareerVaultResponse>(`/vault/platforms/${platform}`, {
+      params: trimmed ? { handle: trimmed } : undefined,
+    })
+    return data
+  } catch (err) {
+    throw buildApiError(err, `Could not disconnect ${platform} right now.`)
   }
 }
 
@@ -799,11 +915,11 @@ export async function polishCareerVault(rawContent?: string): Promise<VaultPolis
   }
 }
 
-export async function importVaultDocument(file: File): Promise<VaultImportResponse> {
+async function uploadVaultDocument<T>(path: string, file: File): Promise<T> {
   try {
     const formData = new FormData()
     formData.append('file', file)
-    const { data } = await api.post<VaultImportResponse>('/vault/import-document', formData, {
+    const { data } = await api.post<T>(path, formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
@@ -812,6 +928,16 @@ export async function importVaultDocument(file: File): Promise<VaultImportRespon
   } catch (err) {
     throw buildApiError(err, 'Could not import document.')
   }
+}
+
+export function importVaultDocument(file: File) {
+  return uploadVaultDocument<VaultImportResponse>('/vault/import-document', file)
+}
+
+export function appendVaultDocument(file: File) {
+  return uploadVaultDocument<Pick<CareerVaultResponse, 'raw_content' | 'updated_at'> & { already_imported: boolean }>(
+    '/vault/import-document/append', file,
+  )
 }
 
 export async function parseJobUrl(url: string): Promise<ParsedJobDetails> {

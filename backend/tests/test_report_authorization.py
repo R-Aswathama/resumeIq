@@ -529,3 +529,23 @@ def test_get_report_returns_structured_resume_for_owner(monkeypatch, client, ses
     assert data["is_owner"] is True
     assert data["structured_resume"] is not None
     assert data["structured_resume"]["contact"]["full_name"] == "Alex Candidate"
+
+def test_review_events_require_report_ownership_and_a_known_action(client, session_factory, monkeypatch):
+    from app.api import routes_reports
+
+    events = []
+    monkeypatch.setattr(routes_reports, "track_report_review_event", lambda *args: events.append(args))
+    token, csrf = _session_for(session_factory, "review-owner")
+    client.cookies.set(settings.auth_session_cookie_name, token)
+    report_id = _analyze(client, csrf).json()["id"]
+    path = f"/api/reports/{report_id}/review-events"
+    headers = {"Origin": "http://localhost:5173", "X-CSRF-Token": csrf}
+    assert client.post(path, json={"event": "first_review"}).status_code == 403
+    assert client.post(path, json={"event": "arbitrary text"}, headers=headers).status_code == 422
+    for event in ("first_review", "accepted_edit", "pdf_export", "docx_export"):
+        assert client.post(path, json={"event": event}, headers=headers).status_code == 204
+    other, other_csrf = _session_for(session_factory, "review-other")
+    client.cookies.set(settings.auth_session_cookie_name, other)
+    headers["X-CSRF-Token"] = other_csrf
+    assert client.post(path, json={"event": "first_review"}, headers=headers).status_code == 404
+    assert events == [(report_id, event) for event in ("first_review", "accepted_edit", "pdf_export", "docx_export")]

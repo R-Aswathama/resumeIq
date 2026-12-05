@@ -29,9 +29,9 @@ vi.mock('../api/client', () => ({
   generateResumeFromVault: mocks.generateResumeFromVault,
 }))
 
-function renderPage() {
+function renderPage(path = '/resume-editor/new') {
   return render(
-    <MemoryRouter initialEntries={['/resume-editor/new']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/resume-editor/new" element={<ResumeEditorNewPage />} />
         <Route path="/resume/:id" element={<div>Resume editor</div>} />
@@ -75,12 +75,24 @@ describe('ResumeEditorNewPage', () => {
     expect(await screen.findByText('Resume editor')).toBeInTheDocument()
   })
 
-  it('preserves the creation destination through sign-in', () => {
+  it.each(['', '?start=upload', '?start=vault', '?start=scratch'])('carries the method through sign-in for %s', search => {
     auth.user = null
-    renderPage()
-
+    renderPage('/resume-editor/new' + search)
     fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
-    expect(mocks.signIn).toHaveBeenCalledWith('/resume-editor/new')
+    expect(mocks.signIn).toHaveBeenCalledWith('/resume-editor/new' + search)
+  })
+
+  it.each([
+    ['upload', 'Upload your current resume'],
+    ['vault', 'Create a resume from Career Vault'],
+    ['scratch', 'Start with your name'],
+  ])('opens the %s form directly on return and lets the user change methods', async (method, heading) => {
+    renderPage('/resume-editor/new?start=' + method)
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Resume starting method' })).toBeNull()
+    if (method !== 'vault') expect(mocks.getCareerVault).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('link', { name: 'Choose another starting method' }))
+    expect(screen.getByRole('group', { name: 'Resume starting method' })).toBeVisible()
   })
 
   it.each([
@@ -114,6 +126,9 @@ describe('ResumeEditorNewPage', () => {
       achievements: [],
       section_order: ['experience'],
     }
+    mocks.getCareerVault.mockResolvedValue({ raw_content: '', records: [
+      { bullet: 'Reduced p95 latency.', in_resume: true }, { bullet: 'Older work.', in_resume: false },
+    ] })
     mocks.generateResumeFromVault.mockResolvedValue({
       resume: mockResume,
       missing_fields: ['phone'],
@@ -127,18 +142,16 @@ describe('ResumeEditorNewPage', () => {
     // Default method is 'vault'
     await waitFor(() => expect(mocks.getCareerVault).toHaveBeenCalled())
 
-    const roleInput = screen.getByLabelText(/Target role or title/)
-    fireEvent.change(roleInput, { target: { value: 'Staff Platform Engineer' } })
+    expect(screen.queryByLabelText(/Target role or title/)).not.toBeInTheDocument()
 
     const urlInput = screen.getByPlaceholderText(/https:\/\/jobs\.lever\.co/)
     fireEvent.change(urlInput, { target: { value: 'https://jobs.lever.co/example/staff-sre' } })
 
-    const generateBtn = screen.getByRole('button', { name: /Generate Tailored Resume/ })
+    const generateBtn = screen.getByRole('button', { name: /Generate tailored resume/ })
     fireEvent.click(generateBtn)
 
     await waitFor(() => {
       expect(mocks.generateResumeFromVault).toHaveBeenCalledWith({
-        target_role: 'Staff Platform Engineer',
         job_description: null,
         job_url: 'https://jobs.lever.co/example/staff-sre',
         vault_text: null,
@@ -179,12 +192,11 @@ describe('ResumeEditorNewPage', () => {
       target: { value: 'Seeking a senior software engineer with strong Go and Kubernetes background.' },
     })
 
-    const generateBtn = screen.getByRole('button', { name: /Generate Tailored Resume/ })
+    const generateBtn = screen.getByRole('button', { name: /Generate tailored resume/ })
     fireEvent.click(generateBtn)
 
     await waitFor(() => {
       expect(mocks.generateResumeFromVault).toHaveBeenCalledWith({
-        target_role: null,
         job_description: 'Seeking a senior software engineer with strong Go and Kubernetes background.',
         job_url: null,
         vault_text: null,
@@ -232,7 +244,7 @@ describe('ResumeEditorNewPage', () => {
     })
     mocks.createManualResume.mockResolvedValue({ resume_id: 'vault-resume-789' })
 
-    fireEvent.click(screen.getByRole('button', { name: /Generate Tailored Resume/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Generate tailored resume/ }))
 
     await waitFor(() => {
       expect(mocks.generateResumeFromVault).toHaveBeenCalledWith(
@@ -269,14 +281,13 @@ describe('ResumeEditorNewPage', () => {
     const urlInput = screen.getByPlaceholderText(/https:\/\/jobs\.lever\.co/)
     fireEvent.change(urlInput, { target: { value: 'https://jobs.lever.co/example/staff-sre' } })
 
-    const generateBtn = screen.getByRole('button', { name: /Generate Tailored Resume/ })
+    const generateBtn = screen.getByRole('button', { name: /Generate tailored resume/ })
     fireEvent.click(generateBtn)
 
     // Button should now be aria-busy with cursor-wait and loading indicator
     expect(generateBtn).toHaveAttribute('aria-busy', 'true')
     expect(generateBtn).toBeDisabled()
-    expect(await screen.findByRole('progressbar', { name: 'Resume synthesis progress' })).toBeInTheDocument()
-    expect(screen.getAllByText(/Matching achievements from your Career Vault/).length).toBeGreaterThanOrEqual(1)
+    expect(await screen.findByRole('status')).toHaveTextContent('Drafting your resume…')
 
     // Resolve synthesis
     resolveGen({

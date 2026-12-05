@@ -224,6 +224,13 @@ export interface OutreachKit {
   vault_story_used?: string | null
 }
 
+export interface ShowcaseReport {
+  demo: boolean
+  result: Pick<AnalysisResult,
+    'candidate_name' | 'target_role' | 'target_company' | 'level_fit' | 'level_fit_note' |
+    'overall_match' | 'ats_score' | 'summary' | 'strengths' | 'requirement_evidence'>
+}
+
 export interface AnalysisResponse {
   id?: string | null
   created_at: string
@@ -476,9 +483,115 @@ export interface ResumePdfResult {
   etag?: string | null
 }
 
+export type VaultRecordCategory =
+  | 'DSA & Coding'
+  | 'Hackathons'
+  | 'System Design'
+  | 'Projects'
+  | 'Experience'
+  | 'General'
+
+export type PlatformKey =
+  | 'codeforces'
+  | 'leetcode'
+  | 'atcoder'
+  | 'codechef'
+  | 'hackerrank'
+  | 'hackerearth'
+  | 'gfg'
+  | 'github'
+
+export interface VaultRecord {
+  id: string
+  category: VaultRecordCategory
+  title: string
+  source: string
+  metric: string
+  bullet: string
+  tags: string[]
+  verified: boolean
+  in_resume: boolean
+  created_at?: string | null
+}
+
+export interface VaultRecordCreateRequest {
+  category: VaultRecordCategory
+  title: string
+  source: string
+  metric: string
+  bullet: string
+  tags: string[]
+  in_resume?: boolean
+}
+
+export interface VaultRecordUpdateRequest {
+  category?: VaultRecordCategory
+  title?: string
+  source?: string
+  metric?: string
+  bullet?: string
+  tags?: string[]
+  in_resume?: boolean
+}
+
+export interface PlatformProfileStats {
+  account_id?: string
+  platform: PlatformKey
+  name: string
+  handle: string
+  connected: boolean
+  status: string
+  method: string
+  badge: string
+  last_synced_at?: string | null
+  rating?: number | null
+  max_rating?: number | null
+  rank?: string | null
+  solved_count: number
+  easy?: number | null
+  medium?: number | null
+  hard?: number | null
+  contest_rating?: number | null
+  coding_score?: number | null
+  institute_rank?: number | null
+  streak_days?: number | null
+  public_repos?: number | null
+  total_stars?: number | null
+  followers?: number | null
+  top_language?: string | null
+  badges_summary?: string | null
+  profile_url?: string | null
+  topic_counts?: Record<string, number>
+}
+
+export interface PlatformSyncRequest {
+  handle: string
+  allow_resync?: boolean
+  manual_solved_count?: number | null
+  manual_coding_score?: number | null
+  manual_institute_rank?: number | null
+  manual_rating?: number | null
+  manual_stars?: string | null
+}
+
+export interface PlatformSyncResponse {
+  profile: PlatformProfileStats
+  accounts?: PlatformProfileStats[]
+  topic_mastery: Record<string, number>
+  dsa_record?: VaultRecord | null
+  synced_records?: VaultRecord[]
+  synced_live: boolean
+  warning?: string | null
+}
+
 export interface CareerVaultResponse {
+  revision?: string
   raw_content: string
   updated_at: string | null
+  records?: VaultRecord[]
+  accounts?: PlatformProfileStats[]
+  platforms?: Record<string, PlatformProfileStats>
+  topic_mastery?: Record<string, number>
 }
 
 export interface BulletUpgrade {

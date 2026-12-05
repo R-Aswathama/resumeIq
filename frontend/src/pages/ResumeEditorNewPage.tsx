@@ -1,3 +1,4 @@
+import SignInPanel from '../components/SignInPanel'
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
@@ -12,7 +13,11 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { getResumeBuilderStartPath, INVALID_RESUME_START_NOTICE, parseResumeStartIntent, type ResumeStartMethod } from '../resumeBuilderEntry'
+import { summarizeVault } from '../vaultSummary'
+import type { CareerVaultResponse } from '../types'
+import { ANALYZE_PATH } from '../routes'
 import {
   createManualResume,
   generateResumeFromVault,
@@ -25,13 +30,15 @@ import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
 import JdUrlFallbackBanner from '../components/JdUrlFallbackBanner'
 
-type StartMethod = 'vault' | 'upload' | 'scratch'
 type JobInputMode = 'url' | 'text'
 
 export default function ResumeEditorNewPage() {
-  const { user, status, loading, signIn } = useAuth()
+  const { user, status, loading } = useAuth()
   const navigate = useNavigate()
-  const [method, setMethod] = useState<StartMethod | null>('vault')
+  const location = useLocation()
+  const intent = parseResumeStartIntent(location.search)
+  const [selectedMethod, setSelectedMethod] = useState<ResumeStartMethod>('vault')
+  const method = intent.method ?? selectedMethod
   const [fullName, setFullName] = useState('')
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [working, setWorking] = useState(false)
@@ -43,26 +50,20 @@ export default function ResumeEditorNewPage() {
   const [jobUrl, setJobUrl] = useState('')
   const [jobDescription, setJobDescription] = useState('')
   const [urlFallback, setUrlFallback] = useState<JdUrlFallbackInfo | null>(null)
-  const [targetRole, setTargetRole] = useState('')
-  const [vaultText, setVaultText] = useState('')
-  const [vaultLoaded, setVaultLoaded] = useState(false)
-  const [vaultWordCount, setVaultWordCount] = useState(0)
+  const [vault, setVault] = useState<CareerVaultResponse | null>(null)
+  const [vaultFailed, setVaultFailed] = useState(false)
+  const [vaultRefresh, setVaultRefresh] = useState(0)
+  const summary = vault && summarizeVault(vault)
+  const vaultText = vault?.raw_content?.trim() || ''
+  const selectedCount = summary?.selected ?? 0
+  const savedSources = [
+    vaultText && 'saved notes',
+    selectedCount > 0 && `${selectedCount} selected achievement${selectedCount === 1 ? '' : 's'}`,
+  ].filter(Boolean).join(' and ')
   const [showCustomVault, setShowCustomVault] = useState(false)
   const [customVaultText, setCustomVaultText] = useState('')
   const [synthesisStage, setSynthesisStage] = useState<string | null>(null)
   const [vaultModalOpen, setVaultModalOpen] = useState(false)
-
-  function handleVaultUpdated() {
-    getCareerVault()
-      .then((data) => {
-        const content = (data.raw_content || '').trim()
-        setVaultText(content)
-        const words = content ? content.split(/\s+/).filter(Boolean).length : 0
-        setVaultWordCount(words)
-        setVaultLoaded(true)
-      })
-      .catch(() => {})
-  }
 
   useEffect(() => {
     if (!user || fullName) return
@@ -70,20 +71,16 @@ export default function ResumeEditorNewPage() {
   }, [fullName, user])
 
   useEffect(() => {
-    if (user && !vaultLoaded) {
-      getCareerVault()
-        .then((data) => {
-          const content = (data.raw_content || '').trim()
-          setVaultText(content)
-          const words = content ? content.split(/\s+/).filter(Boolean).length : 0
-          setVaultWordCount(words)
-          setVaultLoaded(true)
-        })
-        .catch(() => {
-          setVaultLoaded(true)
-        })
-    }
-  }, [user, vaultLoaded])
+    if (!user || method !== 'vault') return
+    let active = true
+    setVaultFailed(false)
+    getCareerVault().then(data => {
+      if (active) setVault(data)
+    }).catch(() => {
+      if (active) { setVault(null); setVaultFailed(true) }
+    })
+    return () => { active = false }
+  }, [user?.id, method, vaultRefresh])
 
   if (loading) {
     return <div className="grid place-items-center py-24 text-slate-500 dark:text-slate-400">Checking your account...</div>
@@ -92,25 +89,15 @@ export default function ResumeEditorNewPage() {
   if (!status?.resume_editor_available) {
     return (
       <StatePanel title="Resume Builder is temporarily unavailable" body="Please try again later.">
-        <Link to="/" className="btn-primary mt-6">Back to analysis</Link>
+        <Link to={ANALYZE_PATH} className="btn-primary mt-6">Back to analysis</Link>
       </StatePanel>
     )
   }
 
   if (!user) {
-    return (
-      <StatePanel title="Sign in to create a resume" body="Resume drafts are private and saved to your account so you can continue later.">
-        <button type="button" className="btn-primary mt-6" onClick={() => signIn('/resume-editor/new')}>
-          Continue to sign in
-        </button>
-        <p className="mt-4 text-sm text-slate-600 dark:text-slate-400">
-          Just want a quick PDF?{' '}
-          <Link to="/resume-editor/guest" className="font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300">
-            Try it without an account
-          </Link>
-        </p>
-      </StatePanel>
-    )
+    const title = intent.method === 'upload' ? 'Sign in to import an existing resume'
+      : intent.method === 'vault' ? 'Sign in to start from Career Vault' : 'Sign in to create a resume'
+    return <SignInPanel nextPath={location.pathname + location.search + location.hash} heading={title} disabled={!status.sign_in_available} />
   }
 
   async function openCreatedResume(operation: () => ReturnType<typeof createManualResume>) {
@@ -131,9 +118,8 @@ export default function ResumeEditorNewPage() {
     event.preventDefault()
     if (working) return
 
-    const effectiveVault = showCustomVault && customVaultText.trim() ? customVaultText.trim() : vaultText.trim()
-    if (!effectiveVault) {
-      setError('Your Career Vault is empty. Add your achievements or paste your career notes below.')
+    if (showCustomVault ? !customVaultText.trim() : !summary?.canBuild) {
+      setError('Select an achievement in Career Vault or enter career notes for this resume.')
       return
     }
 
@@ -149,22 +135,16 @@ export default function ResumeEditorNewPage() {
 
     setWorking(true)
     setError(null)
-    setSynthesisStage('Reading target job requirements...')
+    setSynthesisStage('Drafting your resume…')
 
     try {
-      if (jobMode === 'url') {
-        setSynthesisStage('Extracting job details from link...')
-      }
-
-      setSynthesisStage('Matching achievements from your Career Vault...')
       const response = await generateResumeFromVault({
-        target_role: targetRole.trim() || null,
         job_description: jobMode === 'text' ? jobDescription.trim() : null,
         job_url: jobMode === 'url' ? jobUrl.trim() : null,
         vault_text: showCustomVault && customVaultText.trim() ? customVaultText.trim() : null,
       })
 
-      setSynthesisStage('Saving your tailored resume draft...')
+      setSynthesisStage('Saving your draft…')
       const created = await createManualResume(undefined, response.resume)
       if (!created.resume_id) {
         throw new Error('Could not initialize the new resume draft.')
@@ -195,9 +175,6 @@ export default function ResumeEditorNewPage() {
         if (fallback) {
           setUrlFallback(fallback)
           setJobMode('text')
-          if (!targetRole.trim() && fallback.role) {
-            setTargetRole(fallback.role)
-          }
           setError(null)
           setWorking(false)
           setSynthesisStage(null)
@@ -205,14 +182,14 @@ export default function ResumeEditorNewPage() {
           return
         }
       }
-      setError(caught instanceof Error ? caught.message : 'Could not synthesize resume from Career Vault.')
+      setError(caught instanceof Error ? caught.message : 'Could not create a draft from Career Vault.')
       setWorking(false)
       setSynthesisStage(null)
     }
   }
 
-  function chooseMethod(nextMethod: StartMethod) {
-    setMethod(nextMethod)
+  function chooseMethod(nextMethod: ResumeStartMethod) {
+    setSelectedMethod(nextMethod)
     setError(null)
   }
 
@@ -237,76 +214,83 @@ export default function ResumeEditorNewPage() {
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         >
           <Link to="/resume-editor" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800 transition-colors dark:text-brand-400 dark:hover:text-brand-300">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My resumes
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Workspace
           </Link>
         </motion.div>
 
-        <motion.header 
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-2 mb-6"
-        >
-          <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-1.5 dark:text-brand-400">CREATE RESUME</div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">Choose how to start</h1>
-          <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
-            Synthesize directly from your Career Vault, upload an existing PDF, or start from scratch.
-          </p>
-        </motion.header>
+        {intent.method ? (
+          <header className="mb-3 mt-2">
+            <h1 className="text-2xl font-bold tracking-tight text-content-primary">Create a resume</h1>
+            <Link to="/resume-editor/new" replace onClick={() => setError(null)} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+              Choose another starting method
+            </Link>
+          </header>
+        ) : (
+          <>
+            <motion.header
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-2 mb-6"
+            >
+              <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-1.5 dark:text-brand-400">CREATE RESUME</div>
+              <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">Choose how to start</h1>
+              <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
+                Synthesize directly from your Career Vault, upload an existing PDF, or start from scratch.
+              </p>
+            </motion.header>
 
-        <motion.div 
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label="Resume starting method"
-        >
-          {/* Card 1: Generate from Career Vault */}
-          <button
-            type="button"
-            aria-pressed={method === 'vault'}
-            onClick={() => chooseMethod('vault')}
-            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out shadow-xs hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 dark:border-zinc-500 dark:bg-zinc-800' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'}`}
-          >
-            <div className="flex items-center justify-between">
-              <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 ${method === 'vault' ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white dark:bg-zinc-800 dark:text-brand-400'}`}>
-                <Sparkles className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <span className="rounded-full bg-slate-900 dark:bg-white px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white dark:text-zinc-950 uppercase">
-                1-Click Tailored
-              </span>
-            </div>
-            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Generate from Career Vault</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">Auto-tailor a complete resume from your vault notes matched to any target job description or link.</span>
-          </button>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label="Resume starting method">
+              {/* Card 1: Generate from Career Vault */}
+              <button
+                type="button"
+                aria-pressed={method === 'vault'}
+                onClick={() => chooseMethod('vault')}
+                className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out shadow-xs hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 dark:border-zinc-500 dark:bg-zinc-800' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'}`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 ${method === 'vault' ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white dark:bg-zinc-800 dark:text-brand-400'}`}>
+                    <Sparkles className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <span className="rounded-full bg-slate-900 dark:bg-white px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white dark:text-zinc-950 uppercase">
+                    1-Click Tailored
+                  </span>
+                </div>
+                <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Generate from Career Vault</span>
+                <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">Auto-tailor a complete resume from your vault notes matched to any target job description or link.</span>
+              </button>
 
-          {/* Card 2: Upload existing */}
-          <button
-            type="button"
-            aria-pressed={method === 'upload'}
-            onClick={() => chooseMethod('upload')}
-            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out shadow-xs hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 dark:border-zinc-500 dark:bg-zinc-800' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'}`}
-          >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 ${method === 'upload' ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white dark:bg-zinc-800 dark:text-brand-400'}`}>
-              <Upload className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Use an existing resume</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">Upload a PDF or DOCX file, then review and update the information before saving.</span>
-          </button>
+              {/* Card 2: Upload existing */}
+              <button
+                type="button"
+                aria-pressed={method === 'upload'}
+                onClick={() => chooseMethod('upload')}
+                className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out shadow-xs hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 dark:border-zinc-500 dark:bg-zinc-800' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'}`}
+              >
+                <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 ${method === 'upload' ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white dark:bg-zinc-800 dark:text-brand-400'}`}>
+                  <Upload className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Use an existing resume</span>
+                <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">Upload a PDF or DOCX file, then review and update the information before saving.</span>
+              </button>
 
-          {/* Card 3: Scratch */}
-          <button
-            type="button"
-            aria-pressed={method === 'scratch'}
-            onClick={() => chooseMethod('scratch')}
-            className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out shadow-xs hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 dark:border-zinc-500 dark:bg-zinc-800' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'}`}
-          >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 ${method === 'scratch' ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white dark:bg-zinc-800 dark:text-brand-400'}`}>
-              <FileText className="h-5 w-5" aria-hidden="true" />
+              {/* Card 3: Scratch */}
+              <button
+                type="button"
+                aria-pressed={method === 'scratch'}
+                onClick={() => chooseMethod('scratch')}
+                className={`group relative min-h-36 overflow-hidden rounded-3xl border p-5 text-left transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out shadow-xs hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 dark:border-zinc-500 dark:bg-zinc-800' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'}`}
+              >
+                <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 ${method === 'scratch' ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-600 group-hover:bg-brand-600 group-hover:text-white dark:bg-zinc-800 dark:text-brand-400'}`}>
+                  <FileText className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Start from scratch</span>
+                <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">Enter your details, work history, and skills one section at a time.</span>
+              </button>
             </div>
-            <span className="mt-4 block text-lg font-bold text-slate-900 dark:text-white">Start from scratch</span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">Enter your details, work history, and skills one section at a time.</span>
-          </button>
-        </motion.div>
+            {intent.invalid && <p className="mt-2 text-sm text-content-secondary">{INVALID_RESUME_START_NOTICE}</p>}
+          </>
+        )}
 
         {/* Method 1: Vault Generator Form */}
         {method === 'vault' && (
@@ -321,42 +305,27 @@ export default function ResumeEditorNewPage() {
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <Sparkles className="h-5 w-5 text-brand-600 dark:text-brand-400" />
-                  Synthesize Tailored Resume from Career Vault
+                  Create a resume from Career Vault
                 </h2>
                 <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
-                  We match verified achievements from your Career Vault directly to the target role requirements.
+                  Build a draft from your saved notes and selected achievements for this job.
                 </p>
               </div>
 
               {/* Career Vault Quick Status */}
               <div className="shrink-0">
-                {vaultWordCount > 0 ? (
+                {summary?.hasContent ? (
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>{vaultWordCount.toLocaleString()} words in Vault</span>
+                    <span>{summary.label}</span>
                   </div>
                 ) : (
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
                     <AlertCircle className="h-3.5 w-3.5" />
-                    <span>Career Vault is empty</span>
+                    <span>{vaultFailed ? 'Vault unavailable' : summary ? 'Career Vault is empty' : 'Loading Career Vault…'}</span>
                   </div>
                 )}
               </div>
-            </div>
-
-            {/* Target Role Field */}
-            <div className="mt-5">
-              <label htmlFor="target-role-input" className="block text-[13px] font-semibold text-slate-700 dark:text-slate-200">
-                Target role or title <span className="text-slate-400 font-normal">(optional)</span>
-              </label>
-              <input
-                id="target-role-input"
-                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white/80 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
-                value={targetRole}
-                onChange={(e) => setTargetRole(e.target.value)}
-                placeholder="E.g. Senior Backend Engineer / Staff Architect"
-                disabled={working}
-              />
             </div>
 
             {/* Target Job Input Mode Switcher */}
@@ -451,9 +420,9 @@ export default function ResumeEditorNewPage() {
             <div className="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="text-xs text-slate-600 dark:text-slate-300">
-                  {vaultWordCount > 0 ? (
+                  {showCustomVault ? 'Using the notes entered below for this resume.' : summary?.canBuild ? (
                     <span>
-                      Using your saved Career Vault notes as grounding source.{' '}
+                      Using {savedSources}.{' '}
                       <button
                         type="button"
                         onClick={() => setVaultModalOpen(true)}
@@ -464,14 +433,8 @@ export default function ResumeEditorNewPage() {
                     </span>
                   ) : (
                     <span className="text-amber-700 dark:text-amber-300 font-medium">
-                      Your Career Vault is empty. Paste your career notes below or{' '}
-                      <button
-                        type="button"
-                        onClick={() => setVaultModalOpen(true)}
-                        className="underline font-semibold cursor-pointer"
-                      >
-                        open Career Vault
-                      </button>.
+                      {vaultFailed ? <button type="button" className="underline" onClick={() => setVaultRefresh(n => n + 1)}>Retry loading Vault</button>
+                        : !summary ? 'Loading saved material…' : <>Select an achievement in <Link className="underline" to="/vault">Career Vault</Link> or paste your notes below.</>}
                     </span>
                   )}
                 </div>
@@ -486,7 +449,7 @@ export default function ResumeEditorNewPage() {
                   }}
                   className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 self-start sm:self-auto"
                 >
-                  {showCustomVault ? 'Use Default Vault' : vaultWordCount > 0 ? 'Tweak notes for this job' : 'Paste notes directly'}
+                  {showCustomVault ? 'Use saved Vault material' : vaultText ? 'Tweak notes for this job' : 'Paste notes directly'}
                 </button>
               </div>
 
@@ -504,7 +467,7 @@ export default function ResumeEditorNewPage() {
                     placeholder="Candidate: Jane Doe&#10;Acme Corp (2021-2024) - Senior Engineer&#10;- Scaled microservices handling 25M daily requests&#10;- Cut p99 latency by 45% using Redis caching"
                   />
                   <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    Notes entered here will only be used for this resume without modifying your permanent Career Vault.
+                    These notes replace the saved notes and selected achievements for this resume only.
                   </p>
                 </div>
               )}
@@ -518,70 +481,16 @@ export default function ResumeEditorNewPage() {
             )}
 
             {/* Generation Progress Indicator */}
-            {working && synthesisStage && (
-              <div
-                role="status"
-                aria-live="polite"
-                aria-label="Resume generation progress"
-                className="mt-4 overflow-hidden rounded-xl border border-brand-200 bg-brand-50/80 shadow-sm dark:border-brand-900/60 dark:bg-brand-950/50"
-              >
-                <div className="h-1.5 w-full bg-brand-100 dark:bg-brand-950 overflow-hidden">
-                  <div
-                    role="progressbar"
-                    aria-label="Resume synthesis progress"
-                    className="h-full bg-brand-600 dark:bg-brand-500 transition-all duration-500 ease-out"
-                    style={{
-                      width: synthesisStage.includes('requirements')
-                        ? '25%'
-                        : synthesisStage.includes('experiences')
-                        ? '50%'
-                        : synthesisStage.includes('accomplishments')
-                        ? '75%'
-                        : '90%',
-                    }}
-                  />
-                </div>
-                <div className="flex items-center gap-3 p-3.5">
-                  <Loader2 className="h-4 w-4 animate-spin text-brand-600 dark:text-brand-400 shrink-0" />
-                  <span className="text-xs font-semibold text-brand-800 dark:text-brand-300">
-                    {synthesisStage}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Submit Button */}
-            <div className="mt-5 flex items-center justify-end">
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+              <p role="status" className="text-sm text-content-secondary">{synthesisStage}</p>
               <button
                 type="submit"
-                disabled={working || (jobMode === 'url' && !jobUrl.trim()) || (jobMode === 'text' && !jobDescription.trim())}
+                disabled={working || (jobMode === 'url' ? !jobUrl.trim() : !jobDescription.trim())}
                 aria-busy={working}
-                className={`group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-slate-900 hover:bg-brand-600 px-6 py-2.5 text-sm font-bold text-white shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 ${
-                  working
-                    ? 'cursor-wait opacity-90'
-                    : (jobMode === 'url' && !jobUrl.trim()) || (jobMode === 'text' && !jobDescription.trim())
-                    ? 'cursor-not-allowed opacity-50'
-                    : 'active:scale-[0.98]'
-                }`}
+                className="btn-primary min-h-11 w-full sm:w-auto"
               >
-                {working ? (
-                  <>
-                    <span className="absolute inset-0 bg-white/20 animate-pulse pointer-events-none" aria-hidden="true" />
-                    <span className="absolute bottom-0 left-0 h-1 w-full bg-black/10 dark:bg-white/10 overflow-hidden" aria-hidden="true">
-                      <span className="block h-full w-full bg-white/90 animate-pulse" />
-                    </span>
-                    <Loader2 className="relative z-10 h-4 w-4 animate-spin" />
-                    <span className="relative z-10">{synthesisStage || 'Synthesizing resume...'}</span>
-                  </>
-                ) : (
-                  <>
-                    <div className="absolute inset-0 flex h-full w-full justify-center [transform:skew(-13deg)_translateX(-100%)] group-hover:duration-1000 group-hover:[transform:skew(-13deg)_translateX(100%)] pointer-events-none">
-                      <div className="relative h-full w-8 bg-white/25" />
-                    </div>
-                    <Sparkles className="relative z-10 h-4 w-4" />
-                    <span className="relative z-10">Generate Tailored Resume</span>
-                  </>
-                )}
+                {working ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Sparkles className="size-4" aria-hidden="true" />}
+                Generate tailored resume
               </button>
             </div>
           </motion.form>
@@ -712,7 +621,7 @@ export default function ResumeEditorNewPage() {
         <CareerVaultModal
           open={vaultModalOpen}
           onClose={() => setVaultModalOpen(false)}
-          onVaultUpdated={handleVaultUpdated}
+          onVaultUpdated={() => setVaultRefresh(n => n + 1)}
         />
       )}
     </div>

@@ -196,6 +196,60 @@ customEvents
 | render timechart
 ```
 
+For analysis timings, the input measurements include worker queue time. The provider and verification timers measure their respective calls. The existing `report_analyzed` event measures elapsed time through report persistence. Each event carries the request correlation ID.
+
+```kusto
+let inputs = traces
+| where message startswith "analysis_inputs_ready ";
+union
+    (inputs | project phase="resume_input", ms=todouble(extract(@"resume_ms=([0-9.]+)", 1, message))),
+    (inputs | project phase="job_input", ms=todouble(extract(@"job_description_ms=([0-9.]+)", 1, message))),
+    (traces | where message startswith "analysis_phase " | project phase=extract(@"phase=(\w+)", 1, message), ms=todouble(extract(@"duration_ms=([0-9.]+)", 1, message))),
+    (traces | where message startswith "user_event event=report_analyzed " | project phase="persisted_total", ms=todouble(extract(@"execution_time_ms=([0-9.]+)", 1, message)))
+| summarize samples=count(), p50_ms=percentile(ms, 50), p95_ms=percentile(ms, 95) by phase
+```
+
+To compare failures by API surface, group request events by route and HTTP status. A 401 from `/api/auth/me` is an expected signed-out response.
+
+```kusto
+traces
+| where message startswith "request " or message startswith "request_failed "
+| extend surface=extract(@" path=([^ ]+)", 1, message),
+         status=iff(message startswith "request_failed ", 500, tolong(extract(@" status=(\d+)", 1, message)))
+| where surface in ("/api/analyze", "/api/auth/status", "/api/auth/me") and status >= 400
+| summarize requests=count() by surface, status
+```
+
+#### PDF rendering
+
+The app emits one `pdf_client_cache` event per render lookup. A client hit avoids the renderer HTTP call. The renderer emits one `pdf_render` event per POST to `/render`, including validation failures and conditional 304 responses. A request that finds the PDF after waiting for the compile slot counts as a renderer hit. Queue time starts immediately before slot acquisition and excludes compilation. Requests that never acquire the slot have no queue sample.
+
+Use the Container Apps console logs to calculate each layer’s hit rate. The denominators differ because only app cache misses reach the renderer.
+
+```kusto
+ContainerAppConsoleLogs_CL
+| where TimeGenerated > ago(24h)
+| where Log_s contains "pdf_client_cache result=" or Log_s contains "pdf_render cache="
+| extend layer=iff(Log_s contains "pdf_client_cache result=", "app", "renderer"),
+         result=extract(@"(?:result|cache)=(hit_after_wait|hit|miss)\b", 1, Log_s)
+| where isnotempty(result)
+| summarize lookups=count(), hits=countif(result in ("hit", "hit_after_wait")) by layer
+| extend hit_pct=round(100.0 * hits / lookups, 1)
+```
+
+This query shows queue p50/p95 for requests that acquired the slot, alongside counts by outcome. HTTP 499 records a client cancellation. `pdf_client_failure` events in the app logs also cover timeouts, unreachable renderers, and invalid responses. Count these separately because a renderer failure can appear in both services.
+
+```kusto
+ContainerAppConsoleLogs_CL
+| where TimeGenerated > ago(24h) and Log_s contains "pdf_render cache="
+| extend queue_ms=todouble(extract(@"queue_ms=([0-9.]+)", 1, Log_s)),
+         status=toint(extract(@"status=(\d+)", 1, Log_s)),
+         failure=extract(@"failure=(\w+)", 1, Log_s)
+| summarize requests=count(), queue_samples=countif(isnotnull(queue_ms)),
+            queue_p50_ms=percentile(queue_ms, 50), queue_p95_ms=percentile(queue_ms, 95)
+            by status, failure
+```
+
 ---
 
 ### Option 2: ELK Stack (Elasticsearch, Logstash, Kibana)

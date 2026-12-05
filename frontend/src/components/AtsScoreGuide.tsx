@@ -124,6 +124,7 @@ export default function AtsScoreGuide({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault()
         closeGuide()
         return
       }

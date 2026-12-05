@@ -9,25 +9,13 @@ const auth = vi.hoisted(() => ({
     sign_in_available: true,
     enforcement_mode: 'observe' as const,
     resume_editor_available: true,
+    cover_letter_available: true,
   },
   loading: false,
   logout: vi.fn(),
 }))
 
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
-vi.mock('../api/client', async () => {
-  const actual = await vi.importActual('../api/client')
-  return {
-    ...actual,
-    getCareerVault: vi.fn().mockResolvedValue({
-      id: 'vault-1',
-      user_id: 'user-1',
-      raw_content: 'Led analytics pipeline optimization.',
-      updated_at: '2026-10-09T10:00:00Z',
-    }),
-  }
-})
-
 function LocationProbe() {
   const location = useLocation()
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>
@@ -44,6 +32,7 @@ function renderNav(path: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  auth.status.cover_letter_available = true
   auth.logout.mockResolvedValue(undefined)
 })
 
@@ -56,21 +45,42 @@ describe('Nav', () => {
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
-  it('uses workspace language after sign-in', () => {
+  it('uses workspace language after sign-in and links to Career Vault page', () => {
     auth.user = { id: 'user-1' }
     renderNav('/resume-editor')
 
-    expect(screen.getAllByRole('link', { name: 'Dashboard' })[0]).toHaveAttribute('aria-current', 'page')
+    expect(screen.getAllByRole('link', { name: 'Workspace' })[0]).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('link', { name: 'My reports' })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Career Vault' })[0]).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Career Vault' })[0]).toHaveAttribute('href', '/vault')
   })
 
-  it('hides outreach navigation when visitor is signed out', () => {
+  it('lets guests discover both writing tools and marks the current studio', () => {
     auth.user = null
     renderNav('/')
+    const trigger = screen.getByRole('button', { name: 'Tools' })
+    fireEvent.click(trigger)
+    expect(screen.getByRole('link', { name: 'Cover letter' })).toHaveAttribute('href', '/cover-letter')
+    fireEvent.click(screen.getByRole('link', { name: 'Recruiter outreach' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/outreach')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(trigger)
+    const current = screen.getByRole('link', { name: 'Recruiter outreach' })
+    expect(current).toHaveAttribute('aria-current', 'page')
+    fireEvent.keyDown(current, { key: 'Escape' })
+    expect(trigger).toHaveFocus()
+  })
 
-    expect(screen.queryByRole('link', { name: 'Outreach' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Recruiter outreach' })).not.toBeInTheDocument()
+  it('carries the selected document across studios without forwarding job text', () => {
+    auth.user = { id: 'owner' }
+    renderNav('/cover-letter?resumeId=draft-1&jdText=private')
+    fireEvent.click(screen.getByRole('button', { name: 'Tools' }))
+    expect(screen.getByRole('link', { name: 'Recruiter outreach' })).toHaveAttribute('href', '/outreach?resumeId=draft-1')
+  })
+
+  it('omits Tools when writing studios are disabled', () => {
+    auth.status.cover_letter_available = false
+    renderNav('/')
+    expect(screen.queryByRole('button', { name: 'Tools' })).not.toBeInTheDocument()
   })
 
   it('replaces a private route with home after sign-out', async () => {
@@ -94,54 +104,51 @@ describe('Nav', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/reports')
   })
 
-  it('keeps 44px touch targets in the mobile account menu', () => {
+  it('opens mobile navigation, closes it with Escape, and restores focus', () => {
     auth.user = { id: 'user-1' }
     renderNav('/reports')
 
-    expect(screen.getByLabelText('Account menu')).toHaveClass('h-11', 'w-11')
+    const trigger = screen.getByRole('button', { name: 'Menu' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
 
-    expect(screen.getAllByRole('button', { name: 'Sign out' })[1]).toHaveClass('min-h-11')
-    expect(screen.getAllByRole('button', { name: 'Career Vault' })[1]).toHaveClass('min-h-11')
-    expect(screen.getAllByRole('link', { name: 'Dashboard' })[1]).toHaveClass('min-h-11')
-    expect(screen.getAllByRole('link', { name: 'Account' })[1]).toHaveClass('min-h-11')
+    const account = screen.getByRole('link', { name: 'Account' })
+    account.focus()
+    fireEvent.keyDown(account, { key: 'Escape' })
+    expect(trigger).toHaveFocus()
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('opens and closes Career Vault modal when Career Vault button is clicked', async () => {
+  it('lets guests open the builder from the menu and closes it after navigation', () => {
+    auth.user = null
+    renderNav('/analyze')
+
+    const trigger = screen.getByRole('button', { name: 'Menu' })
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('link', { name: 'Create resume' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/resume-editor/guest')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?next=%2Fresume-editor%2Fguest')
+  })
+
+  it('navigates to /vault when Career Vault link is clicked', async () => {
     auth.user = { id: 'user-1' }
     renderNav('/reports')
 
-    const vaultBtn = screen.getAllByRole('button', { name: 'Career Vault' })[0]
-    expect(vaultBtn).toBeInTheDocument()
-
-    fireEvent.click(vaultBtn)
-
-    expect(await screen.findByText(/Career Vault: Master History & Brag Sheet/)).toBeInTheDocument()
-
-    const closeBtn = screen.getAllByRole('button', { name: 'Close' })[0]
-    fireEvent.click(closeBtn)
+    const vaultLink = screen.getAllByRole('link', { name: 'Career Vault' })[0]
+    fireEvent.click(vaultLink)
 
     await waitFor(() => {
-      expect(screen.queryByText(/Career Vault: Master History & Brag Sheet/)).not.toBeInTheDocument()
+      expect(screen.getByTestId('location')).toHaveTextContent('/vault')
     })
   })
 
-  it('renders a live status indicator dot on Career Vault button reflecting populated vs empty Vault', async () => {
-    auth.user = { id: 'user-1' }
-    renderNav('/reports')
-
-    const vaultBtn = screen.getAllByRole('button', { name: 'Career Vault' })[0]
-    await waitFor(() => {
-      expect(vaultBtn.querySelector('.bg-emerald-500')).toBeInTheDocument()
-    })
-
-    window.dispatchEvent(
-      new CustomEvent('tryresumeiq:vault-updated', {
-        detail: { raw_content: '', hasContent: false, updated_at: null },
-      }),
-    )
-
-    await waitFor(() => {
-      expect(vaultBtn.querySelector('.bg-amber-500')).toBeInTheDocument()
-    })
+  it('opens the signed-in workspace directly from the brand link', () => {
+    auth.user = { id: 'owner' }
+    renderNav('/dashboard')
+    expect(screen.getByRole('link', { name: 'Workspace' })).toHaveAttribute('href', '/dashboard?view=all')
+    expect(screen.getByRole('link', { name: 'Workspace' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'TryResumeIQ Home' })).toHaveAttribute('href', '/dashboard')
   })
 })

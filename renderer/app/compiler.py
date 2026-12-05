@@ -149,7 +149,8 @@ def render_pdf(
                 command,
                 cwd=workdir,
                 env=environment,
-                capture_output=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
                 check=False,
                 timeout=timeout_seconds,
             )
@@ -159,15 +160,11 @@ def render_pdf(
             raise RendererError("render_timeout", "PDF generation took too long.", 504) from exc
 
         if completed.returncode != 0:
-            err = completed.stderr.decode("utf-8", errors="replace") if completed.stderr else ""
-            out = completed.stdout.decode("utf-8", errors="replace") if completed.stdout else ""
             logger.error(
-                "Tectonic compilation failed returncode=%s correlation_id=%s request_id=%s stderr=%s stdout=%s",
+                "Tectonic compilation failed returncode=%s correlation_id=%s request_id=%s",
                 completed.returncode,
                 get_correlation_id() or "-",
                 get_request_id() or "-",
-                err[:500],
-                out[:500],
             )
             raise RendererError("compile_failed", "The resume could not be rendered.", 422)
 
@@ -219,14 +216,14 @@ async def render_pdf_async(
                 *command,
                 cwd=workdir,
                 env=environment,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
             )
         except FileNotFoundError as exc:
             raise RendererError("renderer_unavailable", "The PDF renderer is unavailable.", 503) from exc
 
         try:
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout_seconds)
+            await asyncio.wait_for(proc.communicate(), timeout=timeout_seconds)
         except asyncio.CancelledError:
             try:
                 proc.kill()
@@ -243,15 +240,11 @@ async def render_pdf_async(
             raise RendererError("render_timeout", "PDF generation took too long.", 504) from exc
 
         if proc.returncode != 0:
-            err = stderr.decode("utf-8", errors="replace") if stderr else ""
-            out = stdout.decode("utf-8", errors="replace") if stdout else ""
             logger.error(
-                "Tectonic async compilation failed returncode=%s correlation_id=%s request_id=%s stderr=%s stdout=%s",
+                "Tectonic async compilation failed returncode=%s correlation_id=%s request_id=%s",
                 proc.returncode,
                 get_correlation_id() or "-",
                 get_request_id() or "-",
-                err[:500],
-                out[:500],
             )
             raise RendererError("compile_failed", "The resume could not be rendered.", 422)
 

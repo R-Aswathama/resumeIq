@@ -1,13 +1,15 @@
+import SignInPanel from '../components/SignInPanel'
 import { useState } from 'react'
 import { ArrowRight, BarChart3, FileText, Loader2, MessageSquareText, Moon, ShieldCheck, Sun, Trash2, UserRound } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { requestFeedback } from '../components/FeedbackWidget'
 import { useTheme } from '../theme/ThemeContext'
 
 export default function AccountPage() {
-  const { user, status, loading, signIn, deleteAccount } = useAuth()
+  const { user, status, loading, deleteAccount } = useAuth()
   const { theme, setTheme } = useTheme()
+  const location = useLocation()
   const navigate = useNavigate()
   const [confirmed, setConfirmed] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -54,10 +56,8 @@ export default function AccountPage() {
 
   if (!user) {
     return (
-      <section className="mx-auto max-w-lg py-12 text-center">
-        <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Account settings</h1>
-        <p className="mt-3 text-slate-600 dark:text-slate-400">Sign in to manage your private TryResumeIQ data.</p>
-        <button type="button" className="btn-primary mt-7" onClick={() => signIn('/account')}>Sign in</button>
+      <section className="mx-auto w-full max-w-xl">
+        <SignInPanel nextPath={location.pathname + location.search + location.hash} />
         <div className="mt-8 text-left">{appearanceCard}</div>
       </section>
     )
@@ -81,7 +81,7 @@ export default function AccountPage() {
     <section className="mx-auto max-w-3xl py-4">
       <div className="border-b border-slate-200 dark:border-slate-800 pb-5">
         <div className="text-sm font-semibold text-brand-700 dark:text-brand-400">YOUR ACCOUNT</div>
-        <h1 className="mt-1 text-3xl font-bold text-slate-900 dark:text-white">Account settings</h1>
+        <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">Account settings</h1>
         <p className="mt-2 text-slate-600 dark:text-slate-400">Review your profile, private workspace, and data controls.</p>
       </div>
 
@@ -113,8 +113,8 @@ export default function AccountPage() {
                 <FileText className="h-5 w-5" aria-hidden="true" />
               </div>
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold text-slate-900 dark:text-white">My resumes</span>
-                <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Continue private drafts and downloads.</span>
+                <span className="block font-semibold text-slate-900 dark:text-white">Workspace</span>
+                <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Open your saved resumes and job reports.</span>
               </span>
               <ArrowRight className="h-4 w-4 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-brand-700 dark:group-hover:text-brand-400" aria-hidden="true" />
             </Link>
@@ -128,7 +128,7 @@ export default function AccountPage() {
             </div>
             <span className="min-w-0 flex-1">
               <span className="block font-semibold text-slate-900 dark:text-white">My reports</span>
-              <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Review analyses and manage sharing.</span>
+              <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Open a report to preview, create or revoke its share links.</span>
             </span>
             <ArrowRight className="h-4 w-4 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-brand-700 dark:group-hover:text-brand-400" aria-hidden="true" />
           </Link>
@@ -142,7 +142,7 @@ export default function AccountPage() {
               <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <h2 id="private-data-title" className="font-semibold text-slate-900 dark:text-white">Your private data</h2>
             </div>
-            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">Your account can contain saved resumes, readiness reports, share links you create, account-linked feedback, and signed-in sessions. Generated PDFs are not retained.</p>
+            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">Your account can contain saved resumes, readiness reports, share links you create, account-linked feedback, and signed-in sessions. PDF rendering uses a temporary in-memory cache.</p>
           </div>
           <div className="flex flex-wrap gap-3 text-sm font-semibold">
             <Link to="/privacy" className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 px-3.5 py-2 text-brand-700 transition-[background-color,transform] hover:bg-slate-50 active:scale-[0.98] dark:border-slate-800 dark:text-brand-400 dark:hover:bg-slate-800/60">
@@ -155,12 +155,11 @@ export default function AccountPage() {
         </div>
       </section>
 
-      <section className="mt-10 rounded-2xl border border-rose-200/80 bg-rose-50/30 p-5 sm:p-6 dark:border-rose-900/50 dark:bg-rose-950/20" aria-labelledby="danger-zone-title">
+      <section id="account-deletion" tabIndex={-1} className="mt-10 scroll-mt-24 rounded-2xl border border-rose-200/80 bg-rose-50/30 p-5 sm:p-6 dark:border-rose-900/50 dark:bg-rose-950/20" aria-labelledby="danger-zone-title">
         <div className="flex items-center gap-2 text-rose-800 dark:text-rose-400">
           <Trash2 className="h-5 w-5" aria-hidden="true" />
-          <h2 id="danger-zone-title" className="font-semibold">Danger zone</h2>
+          <h2 id="danger-zone-title" className="font-semibold">Delete your account</h2>
         </div>
-        <h3 className="mt-3 font-semibold text-slate-900 dark:text-white">Delete your account and private data</h3>
         <p className="mt-1.5 text-sm text-rose-800/90 dark:text-rose-400/90">This permanently deletes your saved resumes, readiness reports, active share links, account-linked feedback, and signed-in sessions. This cannot be undone.</p>
         <label className="mt-4 flex items-start gap-3 text-sm text-rose-900 dark:text-rose-300 cursor-pointer select-none">
           <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="mt-0.5 rounded border-rose-300 text-rose-600 focus:ring-rose-500" />

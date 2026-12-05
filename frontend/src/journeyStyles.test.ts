@@ -62,9 +62,9 @@ function contrast(foreground: string, background: string): number {
 
 describe('Analysis and report visual foundations', () => {
   it('generates the brand shades already referenced by the report', () => {
-    expect(declarations('.border-brand-200')['border-color']).toContain('186 230 253')
-    expect(declarations('.text-brand-800').color).toContain('7 89 133')
-    expect(declarations('.text-brand-900').color).toContain('12 74 110')
+    expect(declarations('.border-brand-200')['border-color']).toContain('254 215 170')
+    expect(declarations('.text-brand-800').color).toContain('124 45 18')
+    expect(declarations('.text-brand-900').color).toContain('92 33 14')
   })
 
   it.each(buttonClasses)('gives %s the shared geometry and keyboard focus', (name) => {
@@ -74,7 +74,7 @@ describe('Analysis and report visual foundations', () => {
     expect(style['font-size']).toBe('0.875rem')
     expect(style['line-height']).toBe('1.25rem')
     const focus = declarations(`.${name}:focus-visible`)
-    expect(focus['--tw-ring-color']).toContain('0 123 167')
+    expect(focus['--tw-ring-color']).toContain('194 65 12')
     expect(focus['--tw-ring-offset-width']).toBe('2px')
     expect(declarations(`.${name}:disabled`).opacity).toBe('0.5')
   })
@@ -83,7 +83,7 @@ describe('Analysis and report visual foundations', () => {
     expect(declarations('.journey-tab')['min-height']).toBe('2.75rem')
     expect(declarations('.journey-tab[aria-selected=true]')).toEqual(declarations('.journey-tab[aria-pressed=true]'))
     expect(declarations('.journey-tab[aria-selected=true]')).toEqual(declarations('.journey-tab[aria-current=step]'))
-    expect(declarations('.journey-tab[aria-selected=true]')['border-color']).toContain('0 123 167')
+    expect(declarations('.journey-tab[aria-selected=true]')['border-color']).toContain('194 65 12')
   })
 
   it('keeps readable field text and explicit invalid/upload states', () => {
@@ -91,7 +91,7 @@ describe('Analysis and report visual foundations', () => {
     expect(declarations('.journey-input')['min-height']).toBe('2.75rem')
     expect(declarations('.journey-input[aria-invalid=true]')['border-color']).toContain('225 29 72')
     expect(declarations('.journey-upload[aria-invalid=true]')['border-color']).toContain('225 29 72')
-    expect(declarations('.journey-upload[data-drag-over=true]')['border-color']).toContain('0 123 167')
+    expect(declarations('.journey-upload[data-drag-over=true]')['border-color']).toContain('194 65 12')
   })
 
   it('meets contrast targets for active controls, body text, field boundaries, and focus', () => {
@@ -117,9 +117,9 @@ describe('Analysis and report visual foundations', () => {
     expect(declarations('.journey-btn-primary', '(prefers-reduced-motion: reduce)')['transition-property']).toBe('none')
     expect(declarations('.journey-input', '(prefers-reduced-motion: reduce)')['transition-property']).toBe('none')
     expect(declarations('.btn-primary')['padding-top']).toBe('0.75rem')
-    expect(declarations('.btn-primary:focus')['--tw-ring-color']).toContain('56 189 248')
+    expect(declarations('.btn-primary:focus')['--tw-ring-color']).toContain('251 146 60')
     expect(declarations('.input')['padding-top']).toBe('0.625rem')
-    expect(declarations('.input:focus')['--tw-ring-color']).toContain('14 165 233')
+    expect(declarations('.input:focus')['--tw-ring-color']).toContain('234 88 12')
   })
 
   it('lets metric pairs reflow using text-relative widths rather than fixed viewport columns', () => {

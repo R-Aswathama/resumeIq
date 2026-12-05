@@ -9,13 +9,144 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 from app.schemas.resume import StructuredResume
 
 
+VaultRecordCategory = Literal[
+    "DSA & Coding",
+    "Hackathons",
+    "System Design",
+    "Projects",
+    "Experience",
+    "General",
+]
+
+PlatformKey = Literal[
+    "codeforces",
+    "leetcode",
+    "atcoder",
+    "codechef",
+    "hackerrank",
+    "hackerearth",
+    "gfg",
+    "github",
+]
+
+
+class VaultRecord(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = Field(..., min_length=1, max_length=64)
+    category: VaultRecordCategory = "Projects"
+    title: str = Field(..., min_length=1, max_length=200)
+    source: str = Field(default="Manual Entry", max_length=120)
+    metric: str = Field(default="", max_length=180)
+    bullet: str = Field(..., min_length=3, max_length=1200)
+    tags: list[str] = Field(default_factory=list, max_length=12)
+    verified: bool = False
+    in_resume: bool = True
+    created_at: datetime | None = None
+
+
+class VaultRecordCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    category: VaultRecordCategory = "Projects"
+    title: str = Field(..., min_length=1, max_length=200)
+    source: str = Field(default="Manual Entry", max_length=120)
+    metric: str = Field(default="", max_length=180)
+    bullet: str = Field(..., min_length=3, max_length=1200)
+    tags: list[str] = Field(default_factory=list, max_length=12)
+    in_resume: bool = True
+
+
+class VaultRecordUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    category: VaultRecordCategory | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    source: str | None = Field(default=None, max_length=120)
+    metric: str | None = Field(default=None, max_length=180)
+    bullet: str | None = Field(default=None, min_length=3, max_length=1200)
+    tags: list[str] | None = Field(default=None, max_length=12)
+    in_resume: bool | None = None
+
+
+class PlatformProfileStats(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    account_id: str = ""
+    platform: PlatformKey
+    name: str
+    handle: str = ""
+    connected: bool = False
+    status: str = "Not connected"
+    method: str = ""
+    badge: str = ""
+    last_synced_at: datetime | None = None
+    rating: int | None = None
+    max_rating: int | None = None
+    rank: str | None = None
+    solved_count: int = 0
+    easy: int | None = None
+    medium: int | None = None
+    hard: int | None = None
+    contest_rating: int | None = None
+    coding_score: int | None = None
+    institute_rank: int | None = None
+    streak_days: int | None = None
+    public_repos: int | None = None
+    total_stars: int | None = None
+    followers: int | None = None
+    top_language: str | None = None
+    badges_summary: str | None = None
+    profile_url: str | None = None
+    topic_counts: dict[str, int] = Field(default_factory=dict)
+
+
+class PlatformSyncRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    handle: str = Field(..., min_length=1, max_length=80)
+    allow_resync: bool = True
+    manual_solved_count: int | None = Field(default=None, ge=0, le=20_000)
+    manual_coding_score: int | None = Field(default=None, ge=0, le=500_000)
+    manual_institute_rank: int | None = Field(default=None, ge=1, le=500_000)
+    manual_rating: int | None = Field(default=None, ge=0, le=6_000)
+    manual_stars: str | None = Field(default=None, max_length=24)
+
+
+class PlatformSyncResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    profile: PlatformProfileStats
+    accounts: list[PlatformProfileStats] = Field(default_factory=list)
+    topic_mastery: dict[str, int] = Field(default_factory=dict)
+    dsa_record: VaultRecord | None = None
+    synced_records: list[VaultRecord] = Field(default_factory=list)
+    synced_live: bool = True
+    warning: str | None = None
+
+
+VAULT_CONTENT_LIMIT = 200_000
+
+
 class CareerVaultResponse(BaseModel):
+    revision: str
     raw_content: str = ""
     updated_at: datetime | None = None
+    records: list[VaultRecord] = Field(default_factory=list)
+    accounts: list[PlatformProfileStats] = Field(default_factory=list)
+    platforms: dict[str, PlatformProfileStats] = Field(default_factory=dict)
+    topic_mastery: dict[str, int] = Field(default_factory=dict)
 
 
 class CareerVaultUpdateRequest(BaseModel):
-    raw_content: str = Field(default="", max_length=200_000)
+    raw_content: str = Field(default="", max_length=VAULT_CONTENT_LIMIT)
+    expected_revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+
+class VaultDocumentAppendResponse(BaseModel):
+    raw_content: str
+    updated_at: datetime | None
+    already_imported: bool
 
 
 class BulletUpgrade(BaseModel):

@@ -1814,27 +1814,27 @@ function SectionSuggestions({
   const guidanceNotes = missingSkills.filter((s) => !isCleanSkill(s))
 
   return (
-    <details className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800/60 dark:bg-amber-950/40 p-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details className="rounded-lg border border-amber-200 bg-amber-50 dark:border-zinc-700 dark:bg-zinc-900 p-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary
-        className="cursor-pointer select-none font-semibold text-amber-900 dark:text-amber-200 hover:text-amber-950 dark:hover:text-amber-100"
+        className="cursor-pointer select-none font-semibold text-amber-900 dark:text-zinc-100 hover:text-amber-950 dark:hover:text-zinc-100"
       >
         <span className="inline-flex items-center gap-2"><Lightbulb className="h-4 w-4" aria-hidden="true" /> {count} suggestion{count === 1 ? '' : 's'} for this section</span>
       </summary>
-      <div className="mt-3 space-y-3 border-t border-amber-200 dark:border-amber-800/60 pt-3">
-        <p className="text-xs leading-5 text-amber-800 dark:text-amber-300">Review these ideas, then apply or edit below when the details are accurate.</p>
+      <div className="mt-3 space-y-3 border-t border-amber-200 dark:border-zinc-700 pt-3">
+        <p className="text-xs leading-5 text-amber-800 dark:text-zinc-300">Review these ideas, then apply or edit below when the details are accurate.</p>
         {placementSuggestions.map((suggestion, idx) => (
-          <div key={`placement-${idx}`} className="rounded-md border border-amber-300 bg-white/70 dark:border-amber-800/60 dark:bg-slate-900/70 p-3 text-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">Bring here from {suggestion.source_section}</p>
-            <p className="mt-2 italic text-amber-900 dark:text-amber-200">“{suggestion.source_text}”</p>
-            <p className="mt-2 text-amber-900 dark:text-amber-200">{suggestion.recommendation}</p>
-            {suggestion.reason && <p className="mt-1 text-amber-800 dark:text-amber-300">{suggestion.reason}</p>}
-            <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">Remove the original from {suggestion.source_section} only after you have recreated it here.</p>
+          <div key={`placement-${idx}`} className="rounded-md border border-amber-300 bg-white/70 dark:border-zinc-700 dark:bg-zinc-900/70 p-3 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-zinc-300">Bring here from {suggestion.source_section}</p>
+            <p className="mt-2 italic text-amber-900 dark:text-zinc-100">“{suggestion.source_text}”</p>
+            <p className="mt-2 text-amber-900 dark:text-zinc-100">{suggestion.recommendation}</p>
+            {suggestion.reason && <p className="mt-1 text-amber-800 dark:text-zinc-300">{suggestion.reason}</p>}
+            <p className="mt-2 text-xs text-amber-700 dark:text-zinc-300">Remove the original from {suggestion.source_section} only after you have recreated it here.</p>
           </div>
         ))}
         {additions.map((suggestion, idx) => (
-          <div key={`addition-${idx}-${suggestion.add}`} className="rounded-md border border-amber-300/70 bg-white/70 dark:border-amber-800/60 dark:bg-slate-900/70 p-3 text-sm">
-            <p className="font-medium text-amber-900 dark:text-amber-200">{suggestion.add}</p>
-            {suggestion.reason && <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">{suggestion.reason}</p>}
+          <div key={`addition-${idx}-${suggestion.add}`} className="rounded-md border border-amber-300/70 bg-white/70 dark:border-zinc-700 dark:bg-zinc-900/70 p-3 text-sm">
+            <p className="font-medium text-amber-900 dark:text-zinc-100">{suggestion.add}</p>
+            {suggestion.reason && <p className="mt-1 text-xs text-amber-800 dark:text-zinc-300">{suggestion.reason}</p>}
           </div>
         ))}
         {bulletImprovements.map((improvement) => {
@@ -1843,17 +1843,17 @@ function SectionSuggestions({
             appliedKeys.has(key) ||
             (documentHasBullet(document, improvement.improved) && !documentHasBullet(document, improvement.original))
           return (
-            <div key={key} className="border-t border-amber-200 dark:border-amber-800/60 pt-3 text-sm">
+            <div key={key} className="border-t border-amber-200 dark:border-zinc-700 pt-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase text-amber-800 dark:text-amber-300">Suggested bullet rewrite</p>
+                <p className="text-xs font-semibold uppercase text-amber-800 dark:text-zinc-300">Suggested bullet rewrite</p>
                 <button
                   type="button"
                   onClick={() => handleApplyBullet(improvement, key)}
                   disabled={isApplied}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all shadow-sm ${
                     isApplied
-                      ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-default'
-                      : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20 active:scale-95'
+                      ? 'bg-emerald-100 dark:bg-zinc-900 text-emerald-800 dark:text-zinc-300 border border-emerald-300 dark:border-zinc-700 cursor-default'
+                      : 'bg-emerald-600 hover:bg-emerald-700 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-white shadow-emerald-600/20 dark:shadow-none active:scale-95'
                   }`}
                 >
                   {isApplied ? (
@@ -1869,15 +1869,15 @@ function SectionSuggestions({
                   )}
                 </button>
               </div>
-              <p className="mt-2 text-amber-800 dark:text-amber-300 line-through decoration-rose-400">{improvement.original}</p>
-              <p className="mt-2 font-medium text-amber-950 dark:text-amber-100">{improvement.improved}</p>
-              {improvement.reason && <p className="mt-1 text-amber-800 dark:text-amber-300">{improvement.reason}</p>}
+              <p className="mt-2 text-amber-800 dark:text-zinc-300 line-through decoration-rose-400 dark:decoration-zinc-500">{improvement.original}</p>
+              <p className="mt-2 font-medium text-amber-950 dark:text-zinc-100">{improvement.improved}</p>
+              {improvement.reason && <p className="mt-1 text-amber-800 dark:text-zinc-300">{improvement.reason}</p>}
             </div>
           )
         })}
         {cleanSkills.length > 0 && (
           <div>
-            <p className="font-medium text-amber-900 dark:text-amber-200">Skills to add if truthful:</p>
+            <p className="font-medium text-amber-900 dark:text-zinc-100">Skills to add if truthful:</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {cleanSkills.map((skill) => {
                 const key = `skill-${skill}`
@@ -1893,8 +1893,8 @@ function SectionSuggestions({
                     title={isApplied ? `${skill} added to skills` : `Click to add ${skill} to skills`}
                     className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-all ${
                       isApplied
-                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 cursor-default'
-                        : 'border-amber-300 bg-white text-amber-900 hover:border-emerald-500 hover:bg-emerald-50/50 hover:text-emerald-900 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200 dark:hover:border-emerald-500 dark:hover:bg-emerald-950/40 active:scale-95'
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 cursor-default'
+                        : 'border-amber-300 bg-white text-amber-900 hover:border-emerald-500 hover:bg-emerald-50/50 hover:text-emerald-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-700 active:scale-95'
                     }`}
                   >
                     {isApplied ? <Check className="h-3 w-3" aria-hidden="true" /> : <Plus className="h-3 w-3" aria-hidden="true" />}
@@ -1907,11 +1907,11 @@ function SectionSuggestions({
         )}
         {guidanceNotes.length > 0 && (
           <div>
-            {cleanSkills.length === 0 && <p className="font-medium text-amber-900 dark:text-amber-200">Skills to add if truthful:</p>}
-            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300 mt-2">Job requirements to verify:</p>
-            <ul className="mt-1 space-y-1.5 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
+            {cleanSkills.length === 0 && <p className="font-medium text-amber-900 dark:text-zinc-100">Skills to add if truthful:</p>}
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-zinc-300 mt-2">Job requirements to verify:</p>
+            <ul className="mt-1 space-y-1.5 text-xs leading-relaxed text-amber-900 dark:text-zinc-100">
               {guidanceNotes.map((note) => (
-                <li key={note} className="rounded-md border border-amber-300/60 bg-white/60 dark:border-amber-800/60 dark:bg-slate-900/60 p-2.5">
+                <li key={note} className="rounded-md border border-amber-300/60 bg-white/60 dark:border-zinc-700 dark:bg-zinc-900/60 p-2.5">
                   • {note}
                 </li>
               ))}
@@ -1920,8 +1920,8 @@ function SectionSuggestions({
         )}
         {missingProjects.length > 0 && (
           <div>
-            <p className="font-medium text-amber-900 dark:text-amber-200">Projects to consider:</p>
-            <ul className="mt-2 grid gap-2 text-sm text-amber-900 dark:text-amber-200">
+            <p className="font-medium text-amber-900 dark:text-zinc-100">Projects to consider:</p>
+            <ul className="mt-2 grid gap-2 text-sm text-amber-900 dark:text-zinc-100">
               {missingProjects.map((project) => <li key={project}>• {project}</li>)}
             </ul>
           </div>
@@ -1976,8 +1976,8 @@ function Field({
           title={isPresent ? 'Clear Present end date' : 'Set end date to Present'}
           className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
             isPresent
-              ? 'bg-brand-600 text-white dark:bg-sky-500 dark:text-slate-950'
-              : 'border border-border-theme bg-surface text-content-muted hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300'
+              ? 'bg-brand-600 text-white dark:bg-zinc-700 dark:text-zinc-950'
+              : 'border border-border-theme bg-surface text-content-muted hover:border-brand-400 hover:text-brand-700 dark:hover:text-zinc-300'
           }`}
         >
           Present
@@ -2087,10 +2087,10 @@ function InlineVaultSectionCards({
         return (
           <div
             key={key}
-            className="rounded-xl border border-brand-200 dark:border-sky-800/70 bg-brand-50/50 dark:bg-sky-950/30 p-3 text-xs space-y-2"
+            className="rounded-xl border border-brand-200 dark:border-zinc-700 bg-brand-50/50 dark:bg-zinc-900 p-3 text-xs space-y-2"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-brand-800 dark:text-sky-200">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-brand-800 dark:text-zinc-100">
                 <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Career Vault highlight · {addition.entry_title}</span>
               </span>
@@ -2138,10 +2138,10 @@ function InlineVaultSectionCards({
         return (
           <div
             key={key}
-            className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/30 p-3 text-xs space-y-1.5"
+            className="rounded-xl border border-amber-200 dark:border-zinc-700 bg-amber-50/60 dark:bg-zinc-900 p-3 text-xs space-y-1.5"
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-200">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-900 dark:text-zinc-100">
                 <Lightbulb className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Metric prompt · {prompt.project_name}</span>
               </span>
@@ -2150,19 +2150,19 @@ function InlineVaultSectionCards({
                   type="button"
                   aria-label={`Dismiss metric prompt for ${prompt.project_name}`}
                   onClick={() => onDismiss(key)}
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-amber-800/70 hover:bg-amber-100 dark:text-amber-300/80 dark:hover:bg-amber-900/50 cursor-pointer"
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-amber-800/70 hover:bg-amber-100 dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
-            <p className="text-amber-950 dark:text-amber-100 leading-relaxed">{prompt.question}</p>
+            <p className="text-amber-950 dark:text-zinc-100 leading-relaxed">{prompt.question}</p>
             {prompt.suggested_metric_types.length > 0 && (
               <div className="flex flex-wrap gap-1 pt-0.5">
                 {prompt.suggested_metric_types.map((metricType) => (
                   <span
                     key={metricType}
-                    className="rounded border border-amber-300/70 dark:border-amber-800 bg-surface px-1.5 py-0.5 text-[10px] font-medium text-content-secondary"
+                    className="rounded border border-amber-300/70 dark:border-zinc-700 bg-surface px-1.5 py-0.5 text-[10px] font-medium text-content-secondary"
                   >
                     {metricType}
                   </span>
@@ -2199,10 +2199,10 @@ function InlineBulletHighlightCard({
       role="region"
       aria-label="Inline AI bullet suggestion"
       data-testid={`inline-bullet-suggestion-${suggestion.bulletId}`}
-      className="mt-2 ml-4.5 rounded-xl border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/30 p-3 text-xs space-y-2"
+      className="mt-2 ml-4.5 rounded-xl border border-amber-300/80 dark:border-zinc-700 bg-amber-50/70 dark:bg-zinc-900 p-3 text-xs space-y-2"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-900/70 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:text-zinc-100">
           <Sparkles className="h-3 w-3" aria-hidden="true" />
           <span>{sourceLabel}</span>
         </span>
@@ -2218,7 +2218,7 @@ function InlineBulletHighlightCard({
         )}
       </div>
 
-      <p className="rounded-lg border border-emerald-200/80 dark:border-emerald-800/60 bg-surface px-2.5 py-2 text-sm font-medium leading-relaxed text-content-primary">
+      <p className="rounded-lg border border-emerald-200/80 dark:border-zinc-700 bg-surface px-2.5 py-2 text-sm font-medium leading-relaxed text-content-primary">
         {suggestion.improvement.improved}
       </p>
 
@@ -2233,7 +2233,7 @@ function InlineBulletHighlightCard({
           {suggestion.metricsAdded.map((metric) => (
             <span
               key={metric}
-              className="rounded border border-emerald-300/70 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300"
+              className="rounded border border-emerald-300/70 dark:border-zinc-700 bg-emerald-50/80 dark:bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-zinc-300"
             >
               {metric}
             </span>
@@ -2389,7 +2389,7 @@ function AchievementsList({
               <div className="flex items-start gap-2.5 min-w-0">
                 <span
                   data-testid="bullet-marker"
-                  className="mt-3.5 flex h-2 w-2 shrink-0 rounded-full bg-slate-500 dark:bg-slate-400 group-focus-within:bg-brand-500 dark:group-focus-within:bg-brand-400 group-focus-within:scale-125 transition-all"
+                  className="mt-3.5 flex h-2 w-2 shrink-0 rounded-full bg-slate-500 dark:bg-zinc-400 group-focus-within:bg-brand-500 dark:group-focus-within:bg-brand-400 group-focus-within:scale-125 transition-all"
                   aria-hidden="true"
                 />
                 <textarea
@@ -2424,9 +2424,9 @@ function AchievementsList({
                   data-testid={`bullet-length-hint-${entry.id}`}
                   className={`mt-1 pl-4.5 text-[11px] font-medium tabular-nums ${
                     lengthHint.tone === 'warn'
-                      ? 'text-amber-700 dark:text-amber-300'
+                      ? 'text-amber-700 dark:text-zinc-300'
                       : lengthHint.tone === 'good'
-                        ? 'text-emerald-700 dark:text-emerald-400'
+                        ? 'text-emerald-700 dark:text-zinc-300'
                         : 'text-content-muted'
                   }`}
                 >
@@ -2593,7 +2593,7 @@ function Entries({
               <button
                 type="button"
                 onClick={onOpenVaultDrawer}
-                className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-medium text-content-secondary hover:border-brand-400 hover:text-brand-700 dark:hover:text-sky-300 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-medium text-content-secondary hover:border-brand-400 hover:text-brand-700 dark:hover:text-zinc-300 cursor-pointer"
               >
                 <Archive className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Browse Career Vault</span>
@@ -2602,7 +2602,7 @@ function Entries({
             <button
               type="button"
               onClick={onAdd}
-              className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-semibold text-brand-600 hover:border-brand-400 hover:text-brand-700 dark:text-sky-400 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-border-theme bg-surface px-2.5 py-1 text-xs font-semibold text-brand-600 hover:border-brand-400 hover:text-brand-700 dark:text-zinc-300 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{addLabel} (first item)</span>
@@ -2679,7 +2679,7 @@ function Entry({
                 }`}
               />
               <span className="min-w-0 flex-1">
-                <span className="journey-subheading block truncate group-hover:text-brand-700 dark:group-hover:text-sky-300 transition-colors">
+                <span className="journey-subheading block truncate group-hover:text-brand-700 dark:group-hover:text-zinc-300 transition-colors">
                   {title}
                 </span>
                 {summaryMeta && (
@@ -2915,7 +2915,7 @@ function BulletEditor({
             data-highlighted={isHighlighted ? 'true' : undefined}
             className={`group grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] items-start transition-all duration-300 rounded-lg p-1 ${
               isHighlighted
-                ? 'ring-2 ring-brand-500/80 dark:ring-sky-400/80 bg-brand-50/60 dark:bg-sky-950/35 shadow-sm shadow-brand-500/15'
+                ? 'ring-2 ring-brand-500/80 dark:ring-zinc-400 bg-brand-50/60 dark:bg-zinc-900 shadow-sm shadow-brand-500/15'
                 : ''
             }`}
           >
@@ -2923,7 +2923,7 @@ function BulletEditor({
               <div className="flex items-start gap-2.5 min-w-0">
                 <span
                   data-testid="bullet-marker"
-                  className="mt-3.5 flex h-2 w-2 shrink-0 rounded-full bg-slate-500 dark:bg-slate-400 group-focus-within:bg-brand-500 dark:group-focus-within:bg-brand-400 group-focus-within:scale-125 transition-all"
+                  className="mt-3.5 flex h-2 w-2 shrink-0 rounded-full bg-slate-500 dark:bg-zinc-400 group-focus-within:bg-brand-500 dark:group-focus-within:bg-brand-400 group-focus-within:scale-125 transition-all"
                   aria-hidden="true"
                 />
                 <textarea
@@ -2970,9 +2970,9 @@ function BulletEditor({
                       data-testid={`bullet-length-hint-${bullet.id}`}
                       className={`tabular-nums ${
                         lengthHint.tone === 'warn'
-                          ? 'text-amber-700 dark:text-amber-300'
+                          ? 'text-amber-700 dark:text-zinc-300'
                           : lengthHint.tone === 'good'
-                            ? 'text-emerald-700 dark:text-emerald-400'
+                            ? 'text-emerald-700 dark:text-zinc-300'
                             : 'text-content-muted'
                       }`}
                     >
@@ -2988,7 +2988,7 @@ function BulletEditor({
                         <span
                           className={
                             coach.tip.tone === 'warn'
-                              ? 'text-amber-700 dark:text-amber-300'
+                              ? 'text-amber-700 dark:text-zinc-300'
                               : 'text-content-muted'
                           }
                         >
@@ -3012,7 +3012,7 @@ function BulletEditor({
                           disabled={rewritingId === bullet.id}
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => void runBulletRewrite(bullet.id, bullet.text, coach.tip!.aiAction!)}
-                          className="inline-flex items-center gap-1 rounded-md border border-brand-200 dark:border-sky-800/70 bg-brand-50/70 dark:bg-sky-950/40 px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 hover:bg-brand-100/80 dark:text-sky-300 dark:hover:bg-sky-900/50 transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-md border border-brand-200 dark:border-zinc-700 bg-brand-50/70 dark:bg-zinc-900 px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 hover:bg-brand-100/80 dark:text-zinc-300 dark:hover:bg-zinc-700 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {rewritingId === bullet.id ? (
                             <LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -3096,10 +3096,10 @@ function BulletEditor({
                   onClick={() => void handleSaveSingleBulletToVault(bullet.id, bullet.text)}
                   className={`journey-btn-quiet !min-h-8 h-8 w-8 px-1.5 no-underline disabled:opacity-45 ${
                     alreadyInVault
-                      ? 'text-emerald-600 dark:text-emerald-400 !opacity-80'
+                      ? 'text-emerald-600 dark:text-zinc-300 !opacity-80'
                       : coach.hasMetric
-                        ? 'text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300'
-                        : 'text-content-muted hover:text-brand-700 dark:hover:text-sky-300'
+                        ? 'text-emerald-700 hover:text-emerald-800 dark:text-zinc-300 dark:hover:text-zinc-300'
+                        : 'text-content-muted hover:text-brand-700 dark:hover:text-zinc-300'
                   }`}
                 >
                   {savingVaultId === bullet.id ? (
@@ -3128,7 +3128,7 @@ function BulletEditor({
           <button
             type="button"
             onClick={handleAddBullet}
-            className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-theme px-3 py-1.5 text-xs font-semibold text-brand-600 hover:border-brand-400 hover:bg-brand-50/60 dark:text-sky-400 dark:hover:border-sky-500/70 dark:hover:bg-sky-950/35 transition-colors cursor-pointer"
+            className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-theme px-3 py-1.5 text-xs font-semibold text-brand-600 hover:border-brand-400 hover:bg-brand-50/60 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Add another bullet</span>
@@ -3140,7 +3140,7 @@ function BulletEditor({
 }
 
 function LinkEditor({ label: linkLabel, links, onChange }: { label: string; links: Array<{ id: string; label: string; url: string }>; onChange: (links: Array<{ id: string; label: string; url: string }>) => void }) {
-  return <div className="grid grid-cols-1 min-w-0 gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-content-secondary">{linkLabel}</span><button type="button" className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400" onClick={() => onChange([...links, { id: id('education-link'), label: '', url: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button></div>{links.map((link, index) => <div key={link.id} className="grid min-w-0 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_auto]"><input aria-label={`${linkLabel} ${index + 1} label`} className={fieldClass} value={link.label} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, label: event.target.value } : item))} /><input aria-label={`${linkLabel} ${index + 1} URL`} type="url" className={fieldClass} value={link.url} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, url: event.target.value } : item))} /><RemoveButton compact label={`Remove ${linkLabel} ${index + 1}`} onClick={() => onChange(links.filter((item) => item.id !== link.id))} /></div>)}</div>
+  return <div className="grid grid-cols-1 min-w-0 gap-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-content-secondary">{linkLabel}</span><button type="button" className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-brand-600 dark:text-zinc-300" onClick={() => onChange([...links, { id: id('education-link'), label: '', url: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add link</button></div>{links.map((link, index) => <div key={link.id} className="grid min-w-0 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_auto]"><input aria-label={`${linkLabel} ${index + 1} label`} className={fieldClass} value={link.label} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, label: event.target.value } : item))} /><input aria-label={`${linkLabel} ${index + 1} URL`} type="url" className={fieldClass} value={link.url} onChange={(event) => onChange(links.map((item) => item.id === link.id ? { ...item, url: event.target.value } : item))} /><RemoveButton compact label={`Remove ${linkLabel} ${index + 1}`} onClick={() => onChange(links.filter((item) => item.id !== link.id))} /></div>)}</div>
 }
 
 function IconButton({ label, disabled = false, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {

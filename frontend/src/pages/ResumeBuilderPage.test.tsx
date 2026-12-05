@@ -44,11 +44,14 @@ describe('ResumeBuilderPage', () => {
     auth.user = signedIn ? { id: 'owner-1' } : null
     auth.status.cover_letter_available = true
     renderPage()
+    const checkLinks = screen.getAllByRole('link', { name: 'Check against a job' })
+    expect(checkLinks).toHaveLength(2)
+    for (const link of checkLinks) expect(link).toHaveAttribute('href', '/analyze')
     const toolkit = screen.getByRole('region', { name: 'Your resume toolkit' })
     expect(toolkit).toHaveAttribute('data-layout', 'grid')
     const accountPath = signedIn ? '/resume-editor' : '/login?next=%2Fresume-editor'
     expect(within(toolkit).getAllByRole('link')).toHaveLength(6)
-    expect(within(toolkit).getByRole('link', { name: 'Analyze a resume' })).toHaveAttribute('href', '/#analyze')
+    expect(within(toolkit).getByRole('link', { name: 'Analyze a resume' })).toHaveAttribute('href', '/analyze')
     for (const name of ['Tailor a resume', 'Review a resume', 'Write a cover letter', 'Browse templates']) {
       expect(within(toolkit).getByRole('link', { name })).toHaveAttribute('href', accountPath)
     }

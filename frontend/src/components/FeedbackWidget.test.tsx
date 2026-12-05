@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import Nav from './Nav'
 import FeedbackWidget, { requestFeedback } from './FeedbackWidget'
 
 const mocks = vi.hoisted(() => ({
@@ -20,6 +21,19 @@ function renderWidget(path = '/reports?sort=recent') {
   )
 }
 
+// jsdom exposes <dialog> but does not implement the native modal methods.
+beforeAll(() => {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.open = false } },
+  })
+})
+
+afterAll(() => {
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
@@ -31,6 +45,18 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('FeedbackWidget', () => {
+  it('opens feedback from Help on a focused screen and returns keyboard focus on Escape', async () => {
+    render(<MemoryRouter initialEntries={['/resume-editor/guest']}>
+      <Nav /><FeedbackWidget />
+    </MemoryRouter>)
+    expect(screen.queryByRole('button', { name: 'Send feedback' })).not.toBeInTheDocument()
+    const help = screen.getByRole('button', { name: 'Help and feedback' })
+    fireEvent.click(help)
+    await waitFor(() => expect(screen.getByLabelText('Your feedback')).toHaveFocus())
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+    await waitFor(() => expect(help).toHaveFocus())
+  })
+
   it('uses privacy-specific language for privacy questions', async () => {
     renderWidget('/privacy')
 
@@ -65,12 +91,12 @@ describe('FeedbackWidget', () => {
     mocks.user = { email: 'member@example.com' }
     renderWidget('/report/private-report-id/resume?tab=skills')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Help and feedback' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Problem' }))
     fireEvent.change(screen.getByLabelText('Your feedback'), {
       target: { value: 'The saved reports page is difficult to scan.' },
     })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Send feedback' })[1])
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send feedback' }))
 
     await waitFor(() => expect(mocks.submitFeedback).toHaveBeenCalledWith({
       category: 'problem',
@@ -81,14 +107,30 @@ describe('FeedbackWidget', () => {
     expect(await screen.findByRole('heading', { name: 'Thanks for the feedback' })).toBeInTheDocument()
   })
 
+  it('keeps a late submission from taking focus in a reopened dialog', async () => {
+    let finish!: () => void
+    mocks.submitFeedback.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
+    renderWidget()
+    const trigger = screen.getByRole('button', { name: 'Help and feedback' })
+    fireEvent.click(trigger)
+    fireEvent.change(screen.getByLabelText('Your feedback'), { target: { value: 'My feedback for this page.' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send feedback' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(trigger).toHaveFocus()
+    fireEvent.click(trigger)
+    await act(() => finish())
+    expect(screen.getByLabelText('Your feedback')).toHaveFocus()
+    expect(screen.queryByText('Thanks for the feedback')).toBeNull()
+  })
+
   it('keeps the draft available when sending fails', async () => {
     mocks.submitFeedback.mockRejectedValueOnce(new Error('Feedback service is unavailable.'))
     renderWidget('/resume/example')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Help and feedback' }))
     const message = screen.getByLabelText('Your feedback')
     fireEvent.change(message, { target: { value: 'Please support another resume layout.' } })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Send feedback' })[1])
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send feedback' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Feedback service is unavailable.')
     expect(message).toHaveValue('Please support another resume layout.')
@@ -111,7 +153,7 @@ describe('FeedbackWidget', () => {
       </MemoryRouter>,
     )
 
-    const trigger = screen.getByRole('button', { name: 'Send feedback' })
+    const trigger = screen.getByRole('button', { name: 'Help and feedback' })
     await waitFor(() => expect(trigger).toHaveClass('hidden'))
 
     analysisBounds = { top: -700, bottom: -100 }

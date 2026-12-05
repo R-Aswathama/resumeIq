@@ -15,6 +15,16 @@ beforeEach(() => {
 afterEach(() => tags.splice(0).forEach((tag) => tag.remove()))
 
 describe('PageMetadata', () => {
+  it('updates the title when switching dashboard views', () => {
+    render(<MemoryRouter initialEntries={['/dashboard']}>
+      <PageMetadata />
+      <Link to="/dashboard?view=all">Browse saved work</Link>
+    </MemoryRouter>)
+    expect(document.title).toBe('Recent work | TryResumeIQ')
+    fireEvent.click(screen.getByRole('link', { name: 'Browse saved work' }))
+    expect(document.title).toBe('Workspace | TryResumeIQ')
+  })
+
   it('updates title, description, and canonical through public navigation without leaking a private URL', () => {
     const { unmount } = render(
       <MemoryRouter>

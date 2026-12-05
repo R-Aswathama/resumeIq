@@ -31,7 +31,7 @@ describe('LoginPage destination intent', () => {
   it('recognizes a saved resume destination', () => {
     renderPage('/login?next=%2Fresume%2Fresume-1%3Ftab%3Dpreview')
 
-    expect(screen.getByRole('heading', { name: 'Sign in to improve your resume' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sign in to open this resume' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
     expect(mocks.signIn).toHaveBeenCalledWith('/resume/resume-1?tab=preview')
   })
@@ -55,9 +55,17 @@ describe('LoginPage destination intent', () => {
   it('recognizes an outreach destination', () => {
     renderPage('/login?next=%2Foutreach')
 
-    expect(screen.getByRole('heading', { name: 'Sign in for Recruiter Outreach' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sign in for recruiter outreach' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
     expect(mocks.signIn).toHaveBeenCalledWith('/outreach')
+  })
+
+  it('recovers the original destination when sign-in fails in this tab', () => {
+    sessionStorage.setItem('resumeiq_oidc_destination', '/resume/example?tab=preview#education')
+    renderPage('/login?auth_error=sign-in-failed&auth_reason=state')
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
+    expect(mocks.signIn).toHaveBeenCalledWith('/resume/example?tab=preview#education')
+    sessionStorage.clear()
   })
 
   it('breaks recursive login return paths', () => {

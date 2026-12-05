@@ -1,5 +1,7 @@
 import asyncio
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -34,6 +36,37 @@ def analyze(upload, *, auth_context=None):
         _rate_limited=None,
         db=Mock(),
     ))
+
+
+def test_cancelled_input_keeps_worker_bound_and_skips_cancelled_queue_entry(monkeypatch):
+    started, release = Event(), Event()
+    skipped = Mock(return_value="cancelled")
+
+    def slow_parse():
+        started.set()
+        assert release.wait(timeout=5)
+        return RESUME_TEXT
+
+    async def exercise():
+        running = asyncio.create_task(routes_analysis._read_analysis_input(slow_parse))
+        try:
+            assert await asyncio.to_thread(started.wait, 5)
+            running.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await running
+            queued = asyncio.create_task(routes_analysis._read_analysis_input(skipped))
+            await asyncio.sleep(0)  # Submit the read while the cancelled task's worker is occupied.
+            queued.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await queued
+        finally:
+            release.set()
+        assert await routes_analysis._read_analysis_input(lambda: JOB_TEXT) == JOB_TEXT
+        skipped.assert_not_called()
+
+    with ThreadPoolExecutor(max_workers=1) as workers:
+        monkeypatch.setattr(routes_analysis, "_input_workers", workers)
+        asyncio.run(exercise())
 
 
 def test_invalid_csrf_is_rejected_before_upload_read_or_analysis(monkeypatch):
@@ -95,6 +128,18 @@ def test_provider_error_does_not_expose_internal_details(monkeypatch, caplog):
     assert marker not in str(caught.value.detail)
     assert marker not in caplog.text
     assert "RuntimeError" in caplog.text
+
+
+def test_provider_and_verification_timers_exclude_input_text(monkeypatch):
+    from app.services import analysis_service
+
+    phase_log = Mock()
+    monkeypatch.setattr(analysis_service.logger, "info", phase_log)
+    monkeypatch.setattr(analysis_service, "perf_counter", Mock(side_effect=[1.0, 1.25, 2.0, 2.125]))
+    asyncio.run(analysis_service.run_analysis_artifacts(resume_text=RESUME_TEXT, jd_text=JOB_TEXT))
+    assert [call.args[1:] for call in phase_log.call_args_list] == [
+        ("provider", 250.0), ("verification", 125.0),
+    ]
 
 
 def test_quality_validation_error_keeps_report_without_logging_candidate_input(monkeypatch, caplog):
@@ -191,6 +236,9 @@ def test_exact_upload_limit_still_allows_signed_in_analysis(monkeypatch):
     from app.schemas import AnalysisResult
 
     monkeypatch.setattr(settings, "max_upload_mb", 1)
+    elapsed_event = Mock()
+    monkeypatch.setattr(routes_analysis, "track_report_analyzed", elapsed_event)
+    monkeypatch.setattr(routes_analysis, "perf_counter", Mock(side_effect=[1.0, 1.25, 1.5, 2.0]))
     result = AnalysisResult.model_validate(mock_analyze(AnalysisInput(resume_text=RESUME_TEXT, jd_text=JOB_TEXT)))
     provider = AsyncMock(return_value=SimpleNamespace(result=result, provider="mock"))
     parser = Mock(return_value=RESUME_TEXT)
@@ -212,6 +260,7 @@ def test_exact_upload_limit_still_allows_signed_in_analysis(monkeypatch):
 
     assert response.status_code == 200
     assert response.json()["persisted"] is True
+    assert elapsed_event.call_args.args[-1] == 1000
     assert len(parser.call_args.args[1]) == 1024 * 1024
     provider.assert_awaited_once()
 
@@ -272,8 +321,8 @@ def test_parser_error_does_not_expose_document_contents(monkeypatch):
 def test_account_ai_errors_do_not_log_private_content(monkeypatch, caplog, handler_name, provider_name):
     marker = "private-account-resume-error-marker"
     monkeypatch.setattr(routes_resume, "require_csrf", Mock())
-    monkeypatch.setattr(routes_resume, "_any_resume_or_404", Mock())
-    monkeypatch.setattr(routes_resume, "_resume_text_for_analysis", Mock(return_value=RESUME_TEXT))
+    monkeypatch.setattr(routes_resume, "owned_resume_or_404", Mock())
+    monkeypatch.setattr(routes_resume, "resume_text_for_analysis", Mock(return_value=RESUME_TEXT))
     monkeypatch.setattr(routes_resume, provider_name, AsyncMock(side_effect=RuntimeError(marker)))
     monkeypatch.setattr(routes_resume.logger, "disabled", False)
     monkeypatch.setattr(routes_resume.logger, "propagate", True)

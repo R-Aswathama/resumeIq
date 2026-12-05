@@ -12,14 +12,17 @@ describe('PrivacyPage', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('heading', { name: 'Your data, clearly explained.' })).toBeInTheDocument()
-    expect(screen.getByText('Last updated August 2, 2026')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Privacy' })).toBeInTheDocument()
+    expect(screen.getByText('Last updated November 28, 2026')).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Privacy notice sections' })).toBeInTheDocument()
     expect(screen.getByText('Share links expire after 24 hours by default.')).toBeInTheDocument()
     expect(screen.getByText(/Diagnostic records are normally retained for up to 30 days/)).toBeInTheDocument()
     expect(screen.getByText(/May remain for up to 7 days after deletion/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Who processes your data' })).toBeInTheDocument()
-    expect(screen.getByText(/Azure OpenAI receives extracted resume and job-description text/)).toBeInTheDocument()
+    expect(screen.getByText(/When the service uses Microsoft Azure OpenAI/)).toBeInTheDocument()
+    expect(screen.getByText(/Job analysis requires sign-in/)).toHaveTextContent('Your account stores the extracted resume text')
+    expect(screen.getByText(/recovery copy of unsaved resume content/)).toHaveTextContent('seven days')
+    expect(screen.getByText(/Signing out or deleting your account clears these job details/)).toBeInTheDocument()
     expect(screen.getByText(/do not use advertising cookies or build advertising profiles/)).toBeInTheDocument()
     expect(screen.queryByText(/one-way digest/)).not.toBeInTheDocument()
     expect(screen.queryByText(/internal user/)).not.toBeInTheDocument()
@@ -29,8 +32,22 @@ describe('PrivacyPage', () => {
     expect(screen.queryByText(/request status/)).not.toBeInTheDocument()
     expect(screen.queryByText(/response time/)).not.toBeInTheDocument()
     expect(screen.queryByText(/temporary handoffs/)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Manage account data/ })).toHaveAttribute('href', '/account')
-    expect(document.title).toBe('Privacy — TryResumeIQ')
+    expect(screen.getByRole('link', { name: 'Review account deletion' })).toHaveAttribute('href', '/account#account-deletion')
+    expect(screen.getByText('On this page', { selector: 'summary' })).toBeInTheDocument()
+  })
+
+  it('takes each common question to its answer and links to the relevant controls', () => {
+    render(<MemoryRouter><PrivacyPage /></MemoryRouter>)
+    for (const [question, id] of [
+      [/Where is my resume saved/, 'guest-reviews'],
+      [/Who can see my report/, 'sharing'],
+      [/How do I delete my data/, 'choices'],
+    ] as const) {
+      expect(screen.getByRole('link', { name: question })).toHaveAttribute('href', '#' + id)
+      expect(document.getElementById(id)).toHaveAttribute('aria-labelledby', id + '-heading')
+    }
+    expect(screen.getByRole('link', { name: 'Open saved reports' })).toHaveAttribute('href', '/reports')
+    expect(screen.getByRole('link', { name: 'See retention periods' })).toHaveAttribute('href', '#retention')
   })
 
   it('opens the global feedback contact action', () => {

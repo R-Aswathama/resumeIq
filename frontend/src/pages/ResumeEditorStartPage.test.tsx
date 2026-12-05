@@ -41,11 +41,11 @@ vi.mock('../api/client', () => ({
   getCareerVault: mocks.getCareerVault,
 }))
 
-function renderPage(initialPath = '/') {
+function renderPage(initialPath = '/', recentOnly = false) {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
-        <Route path="/" element={<ResumeEditorStartPage />} />
+        <Route path="*" element={<ResumeEditorStartPage recentOnly={recentOnly} />} />
         <Route path="/resume-editor/new" element={<div>New resume methods</div>} />
       </Routes>
     </MemoryRouter>,
@@ -83,11 +83,13 @@ describe('ResumeEditorStartPage', () => {
     ])
     renderPage()
 
-    expect(await screen.findByRole('heading', { name: 'My resumes' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Workspace' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Create new resume' })).toHaveAttribute('href', '/resume-editor/new')
     await waitFor(() => expect(screen.getAllByText('Backend Engineer').length).toBeGreaterThanOrEqual(1))
-    expect(screen.getByRole('link', { name: 'Improve resume' })).toHaveAttribute('href', '/report/report-1/resume')
-    expect(screen.getByRole('link', { name: 'View report' })).toHaveAttribute('href', '/report/report-1')
+    expect(screen.getByRole('link', { name: 'Analyze for a job' })).toHaveAttribute('href', '/analyze')
+    expect(screen.getByRole('button', { name: 'Details for Backend Engineer' })).toHaveAttribute('aria-expanded', 'true')
+    expect(await screen.findByRole('link', { name: 'Improve resume' })).toHaveAttribute('href', '/report/report-1/resume')
+    expect(screen.getByRole('link', { name: 'Open report' })).toHaveAttribute('href', '/report/report-1')
   })
 
   it('opens the dedicated new resume flow from the primary action', async () => {
@@ -97,7 +99,7 @@ describe('ResumeEditorStartPage', () => {
     expect(await screen.findByText('New resume methods')).toBeInTheDocument()
   })
 
-  it('lists saved manual resumes and exposes Continue editing in the live inspector', async () => {
+  it('lists saved manual resumes and exposes Edit resume in the live inspector', async () => {
     mocks.getManualResumes.mockResolvedValue([
       {
         id: 'resume-1',
@@ -109,8 +111,9 @@ describe('ResumeEditorStartPage', () => {
     ])
     renderPage()
 
-    await waitFor(() => expect(screen.getAllByText('Backend portfolio resume').length).toBeGreaterThanOrEqual(1))
-    expect(screen.getByRole('link', { name: 'Continue editing' })).toHaveAttribute('href', '/resume/resume-1')
+    expect(await screen.findByRole('button', { name: 'Details for Backend portfolio resume' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'Analyze this saved resume' })).toHaveAttribute('href', '/analyze?resumeId=resume-1')
+    expect(screen.getByRole('link', { name: 'Edit resume' })).toHaveAttribute('href', '/resume/resume-1')
   })
 
   it('renames the selected resume inline without changing its editing link', async () => {
@@ -130,13 +133,14 @@ describe('ResumeEditorStartPage', () => {
     })
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Rename' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Details for / }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
     fireEvent.change(screen.getByLabelText('Resume name'), { target: { value: 'Java backend projects' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
 
     await waitFor(() => expect(mocks.renameManualResume).toHaveBeenCalledWith('resume-1', 'Java backend projects'))
     await waitFor(() => expect(screen.getAllByText('Java backend projects').length).toBeGreaterThanOrEqual(1))
-    expect(screen.getByRole('link', { name: 'Continue editing' })).toHaveAttribute('href', '/resume/resume-1')
+    expect(screen.getByRole('link', { name: 'Edit resume' })).toHaveAttribute('href', '/resume/resume-1')
   })
 
   it.each(['success', 'failure'])('locks rename controls while saving and unlocks them after %s', async (outcome) => {
@@ -166,7 +170,8 @@ describe('ResumeEditorStartPage', () => {
     )
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Rename' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Details for / }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
     fireEvent.change(screen.getByLabelText('Resume name'), { target: { value: 'Java backend projects' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
 
@@ -193,24 +198,48 @@ describe('ResumeEditorStartPage', () => {
 
   it('offers secure sign-in when opened without an account', () => {
     auth.user = null
-    renderPage()
+    renderPage('/dashboard?view=all#saved')
 
-    expect(screen.getByRole('heading', { name: 'Sign in to improve your resume' })).toBeInTheDocument()
-    expect(screen.getByText(/conventional single-column template/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sign in to open your saved work' })).toBeInTheDocument()
     screen.getByRole('button', { name: 'Continue to sign in' }).click()
-    expect(mocks.signIn).toHaveBeenCalledWith('/resume-editor')
+    expect(mocks.signIn).toHaveBeenCalledWith('/dashboard?view=all#saved')
   })
 
-  it('retries after saved work fails to load', async () => {
-    mocks.getOwnedReports.mockRejectedValueOnce(new Error('Saved work unavailable.'))
-    renderPage()
+  it.each([false, true])('keeps drafts usable while reports load, fail and retry (recentOnly=%s)', async recentOnly => {
+    let fail!: (error: Error) => void
+    let recover!: (rows: unknown[]) => void
+    mocks.getOwnedReports
+      .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+      .mockImplementationOnce(() => new Promise(resolve => { recover = resolve }))
+    mocks.getManualResumes.mockResolvedValue([{ id: 'draft', display_name: 'Platform draft', updated_at: '2026-07-19' }])
+    renderPage('/', recentOnly)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Saved work unavailable.')
-    expect(screen.getByRole('link', { name: 'Create new resume' })).toBeInTheDocument()
-    mocks.getOwnedReports.mockResolvedValue([])
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(mocks.getOwnedReports).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    const draft = await screen.findByRole(recentOnly ? 'link' : 'button', { name: /Platform draft/ })
+    if (recentOnly) expect(draft).toHaveAttribute('href', '/resume/draft')
+    expect(screen.getByText('Loading saved reports…')).toBeVisible()
+    await act(() => fail(new Error('Unavailable')))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load saved reports.')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry reports' }))
+    expect(screen.getByText('Loading saved reports…')).toBeVisible()
+    expect(draft).toBeVisible()
+    await act(() => recover([{ id: 'report', target_role: 'Platform engineer', created_at: '2026-07-20' }]))
+    expect(await screen.findByRole(recentOnly ? 'link' : 'button', { name: /Platform engineer/ })).toBeVisible()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(mocks.getOwnedReports).toHaveBeenCalledTimes(2)
+    expect(mocks.getManualResumes).toHaveBeenCalledTimes(1)
+    expect(mocks.getCareerVault).toHaveBeenCalledTimes(recentOnly ? 0 : 1)
+  })
+
+  it('retries resumes independently when both lists fail', async () => {
+    mocks.getManualResumes.mockRejectedValueOnce(new Error('Unavailable'))
+    mocks.getOwnedReports.mockRejectedValueOnce(new Error('Unavailable'))
+    renderPage('/?view=resumes')
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry resumes' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry resumes' })).toBeNull())
+    expect(screen.getByRole('button', { name: 'Retry reports' })).toBeVisible()
+    expect(mocks.getOwnedReports).toHaveBeenCalledTimes(1)
+    expect(mocks.getManualResumes).toHaveBeenCalledTimes(2)
+    expect(mocks.getCareerVault).toHaveBeenCalledTimes(1)
   })
 
   it('opens Career Vault modal from the workspace footer shortcut', async () => {
@@ -293,9 +322,12 @@ describe('ResumeEditorStartPage', () => {
 
     renderPage()
 
+    const details = await screen.findByRole('button', { name: 'Details for Lead Developer Resume' })
+    fireEvent.click(details)
     expect(await screen.findByText('Experienced distributed systems engineer.')).toBeInTheDocument()
     expect(screen.getByText('Architected real-time streaming pipeline processing 100k events/sec.')).toBeInTheDocument()
     expect(screen.getByText('Kubernetes')).toBeInTheDocument()
+    expect(mocks.getManualResume).toHaveBeenCalledExactlyOnceWith('resume-1')
   })
 
   it('allows adding, removing, and filtering by custom workspace tags on resumes and reports', async () => {
@@ -328,7 +360,8 @@ describe('ResumeEditorStartPage', () => {
 
     renderPage()
 
-    // Add a custom tag to the first selected resume
+    fireEvent.click(await screen.findByRole('button', { name: 'Details for Microsoft Purview Resume' }))
+    // Add a custom tag to the selected resume
     const tagInput = await screen.findByLabelText('Add tag')
     fireEvent.change(tagInput, { target: { value: '#Applied' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
@@ -346,6 +379,25 @@ describe('ResumeEditorStartPage', () => {
     // Remove the tag and confirm persistence call
     fireEvent.click(screen.getByRole('button', { name: 'Remove tag applied' }))
     await waitFor(() => expect(mocks.updateResumeTags).toHaveBeenCalledWith('res-1', ['microsoft']))
+  })
+
+  it('lets keyboard users inspect adjacent rows and selects the first remaining search result', async () => {
+    mocks.getOwnedReports.mockResolvedValue([
+      { id: 'r1', target_role: 'Engineer', created_at: '2026-10-10', tags: [] },
+      { id: 'r2', target_role: 'Architect', created_at: '2026-10-09', tags: [] },
+    ])
+    renderPage()
+    const first = await screen.findByRole('button', { name: 'Details for Engineer' })
+    const second = screen.getByRole('button', { name: 'Details for Architect' })
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+    first.focus()
+    fireEvent.keyDown(first, { key: 'ArrowDown' })
+    expect(second).toHaveFocus()
+    expect(second).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'Open report' })).toHaveAttribute('href', '/report/r2')
+    fireEvent.change(screen.getByRole('textbox', { name: /Search resumes/ }), { target: { value: 'Engineer' } })
+    await waitFor(() => expect(first).toHaveAttribute('aria-expanded', 'true'))
+    expect(screen.getByRole('link', { name: 'Open report' })).toHaveAttribute('href', '/report/r1')
   })
 
   it('searches across resumes, reports, companies, and #tags via one unified search bar', async () => {
@@ -385,7 +437,7 @@ describe('ResumeEditorStartPage', () => {
     expect(screen.queryByText('Amazon Infra Resume')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }))
-    expect(screen.getByText('Amazon Infra Resume')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Details for Amazon Infra Resume' })).toBeInTheDocument()
   })
 
   it('shows honest empty states with no fake scores or hardcoded checkmarks', async () => {
@@ -422,7 +474,9 @@ describe('ResumeEditorStartPage', () => {
     })
     renderPage()
 
-    await waitFor(() => expect(screen.getAllByText('84%').length).toBeGreaterThanOrEqual(2))
+    await screen.findByRole('button', { name: 'Details for Platform Engineer' })
+    fireEvent.click(screen.getByRole('button', { name: 'Details for Platform Engineer' }))
+    expect(screen.getAllByText('84%').length).toBeGreaterThanOrEqual(2)
     await waitFor(() => expect(screen.getByText('7 words')).toBeInTheDocument())
   })
 })

@@ -112,6 +112,7 @@ async def render_resume_pdf(
     # Fast path: in-memory cache check before network call (only when using default transport)
     if transport is None:
         cached = get_cached_rendered_pdf(document, template_version, presentation)
+        logger.info("pdf_client_cache result=%s", "hit" if cached is not None else "miss")
         if cached is not None:
             return cached
 
@@ -167,11 +168,10 @@ async def render_resume_pdf(
 
     if response.status_code != 200:
         logger.warning(
-            "Resume renderer returned error status=%s correlation_id=%s request_id=%s response=%s",
+            "Resume renderer returned error status=%s correlation_id=%s request_id=%s",
             response.status_code,
             headers.get("X-Correlation-ID"),
             headers.get("X-Request-ID"),
-            response.text[:500],
         )
         code, message = _safe_renderer_error(response)
         status_code = response.status_code if response.status_code in {413, 422, 504} else 503

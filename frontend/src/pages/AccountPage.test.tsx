@@ -18,7 +18,7 @@ vi.mock('../components/FeedbackWidget', () => feedback)
 
 function renderPage() {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={['/account']}>
       <AccountPage />
     </MemoryRouter>,
   )
@@ -37,10 +37,10 @@ describe('AccountPage', () => {
     expect(screen.getByRole('heading', { name: 'Account profile' })).toBeInTheDocument()
     expect(screen.getByText('Jane Doe')).toBeInTheDocument()
     expect(screen.getByText('jane@example.com')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /My resumes/ })).toHaveAttribute('href', '/resume-editor')
+    expect(screen.getByRole('link', { name: /Workspace/ })).toHaveAttribute('href', '/resume-editor')
     expect(screen.getByRole('link', { name: /My reports/ })).toHaveAttribute('href', '/reports')
     expect(screen.getByRole('heading', { name: 'Your private data' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Danger zone' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Delete your account' })).toBeInTheDocument()
   })
 
   it('opens support through the existing feedback flow', () => {
@@ -79,7 +79,7 @@ describe('AccountPage', () => {
     expect(screen.getByRole('button', { name: 'Dark' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'System' })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
     expect(auth.signIn).toHaveBeenCalledWith('/account')
   })
 })

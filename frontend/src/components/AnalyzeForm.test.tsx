@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AnalysisResponse } from '../types'
+import { getAnalysisJdContext } from '../analysisJdStorage'
 import { MAX_RESUME_BYTES } from '../resumeUpload'
 
 import AnalyzeForm from './AnalyzeForm'
@@ -9,12 +10,13 @@ import AnalyzeForm from './AnalyzeForm'
 const mocks = vi.hoisted(() => ({
   authLoading: false,
   analyze: vi.fn(),
+  getManualResumes: vi.fn(),
   clearTransientReview: vi.fn(),
   saveTransientReview: vi.fn(),
 }))
 
-vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ loading: mocks.authLoading }) }))
-vi.mock('../api/client', () => ({ analyze: mocks.analyze }))
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ loading: mocks.authLoading, status: { resume_editor_available: true }, user: { id: 'user-1' } }) }))
+vi.mock('../api/client', () => ({ analyze: mocks.analyze, getManualResumes: mocks.getManualResumes }))
 vi.mock('../transientReview', () => ({
   clearTransientReview: mocks.clearTransientReview,
   saveTransientReview: mocks.saveTransientReview,
@@ -36,14 +38,14 @@ const report: AnalysisResponse = {
 
 function Destination() {
   const location = useLocation()
-  return <div data-testid="destination">{location.pathname}</div>
+  return <div data-testid="destination" data-has-state={Boolean(location.state)}>{location.pathname}</div>
 }
 
-function renderForm() {
+function renderForm(initialResumeId?: string) {
   return render(
     <MemoryRouter>
       <Routes>
-        <Route path="/" element={<AnalyzeForm />} />
+        <Route path="/" element={<AnalyzeForm initialResumeId={initialResumeId} />} />
         <Route path="/review" element={<Destination />} />
         <Route path="/report/:id" element={<Destination />} />
       </Routes>
@@ -75,7 +77,9 @@ function pendingAnalysis() {
 }
 
 beforeEach(() => {
+  sessionStorage.clear()
   mocks.authLoading = false
+  mocks.getManualResumes.mockReset().mockResolvedValue([])
   mocks.analyze.mockReset()
   mocks.clearTransientReview.mockReset()
   mocks.saveTransientReview.mockReset().mockReturnValue(true)
@@ -90,7 +94,7 @@ describe('AnalyzeForm', () => {
     expect(screen.getByLabelText('Your resume')).toHaveAttribute('type', 'file')
     expect(screen.getByLabelText('Your resume')).toHaveAttribute('accept', '.pdf,.docx,.txt,.md')
     expect(screen.getByLabelText('Job description')).toHaveAttribute('id', 'job-description-text')
-    expect(screen.getByRole('button', { name: 'Analyze my readiness →' })).toHaveAccessibleDescription('Add a resume and job description to continue.')
+    expect(screen.getByRole('button', { name: 'Analyze resume' })).toHaveAccessibleDescription('Add a resume and job description to continue.')
   })
 
   it('updates the associated job-description field when the input method changes', () => {
@@ -105,18 +109,18 @@ describe('AnalyzeForm', () => {
   it('explains which input is missing instead of repeating the initial prompt', () => {
     renderForm()
     chooseResume()
-    const submit = screen.getByRole('button', { name: 'Analyze my readiness →' })
+    const submit = screen.getByRole('button', { name: 'Analyze resume' })
     expect(submit).toHaveAccessibleDescription('Paste the full job description to continue.')
 
     fireEvent.change(screen.getByLabelText('Job description'), { target: { value: jobDescription } })
     expect(submit).toBeEnabled()
-    expect(submit).toHaveAccessibleDescription('Ready to analyze your resume against this job.')
+    expect(submit).toHaveAccessibleDescription(`resume.txt · ${jobDescription}`)
   })
 
   it('asks for a resume when the job description is already present', () => {
     renderForm()
     fireEvent.change(screen.getByLabelText('Job description'), { target: { value: jobDescription } })
-    expect(screen.getByRole('button', { name: 'Analyze my readiness →' })).toHaveAccessibleDescription('Choose a resume file to continue.')
+    expect(screen.getByRole('button', { name: 'Analyze resume' })).toHaveAccessibleDescription('Choose a resume file to continue.')
   })
 
   it('rejects unsupported picker uploads immediately and recovers with a valid replacement', () => {
@@ -147,7 +151,7 @@ describe('AnalyzeForm', () => {
     fireEvent.drop(screen.getByRole('button', { name: 'Choose resume file' }), { dataTransfer: { files: [file] } })
 
     expect(screen.getByRole('alert')).toHaveTextContent(message)
-    expect(screen.getByRole('button', { name: 'Analyze my readiness →' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Analyze resume' })).toBeDisabled()
     expect(mocks.analyze).not.toHaveBeenCalled()
   })
 
@@ -160,7 +164,7 @@ describe('AnalyzeForm', () => {
     expect(screen.getByText('resume.DOCX')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Job description'), { target: { value: jobDescription } })
-    expect(screen.getByRole('button', { name: 'Analyze my readiness →' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Analyze resume' })).toBeEnabled()
   })
 
   it('does not silently choose one file from a multiple-file drop', () => {
@@ -177,14 +181,14 @@ describe('AnalyzeForm', () => {
     fillForm()
     fireEvent.change(screen.getByLabelText('Your resume'), { target: { files: [] } })
     expect(screen.getByText('resume.txt')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Analyze my readiness →' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Analyze resume' })).toBeEnabled()
   })
 
   it('matches the API minimum of 30 trimmed characters and validates after blur', () => {
     renderForm()
     chooseResume()
     const input = screen.getByLabelText('Job description')
-    const submit = screen.getByRole('button', { name: 'Analyze my readiness →' })
+    const submit = screen.getByRole('button', { name: 'Analyze resume' })
     fireEvent.change(input, { target: { value: `  ${'a'.repeat(29)}  ` } })
     expect(submit).toBeDisabled()
     expect(input).toHaveAttribute('aria-invalid', 'false')
@@ -202,7 +206,7 @@ describe('AnalyzeForm', () => {
     renderForm()
     chooseResume()
     fireEvent.change(screen.getByLabelText('Job description'), { target: { value: '\u{1F4BC}'.repeat(15) } })
-    expect(screen.getByRole('button', { name: 'Analyze my readiness →' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Analyze resume' })).toBeDisabled()
   })
 
   it.each(['careers.example.com/job/123', 'ftp://example.com/job/123', 'https://', 'https://[broken'])('rejects invalid job link %s', (url) => {
@@ -215,7 +219,7 @@ describe('AnalyzeForm', () => {
 
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a complete job link starting with http:// or https://.')
-    expect(screen.getByRole('button', { name: 'Analyze my readiness →' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Analyze resume' })).toBeDisabled()
     fireEvent.submit(screen.getByRole('form', { name: 'Resume readiness analysis' }))
     expect(mocks.analyze).not.toHaveBeenCalled()
   })
@@ -229,7 +233,7 @@ describe('AnalyzeForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Paste text' }))
     expect(screen.getByLabelText('Job description')).toHaveValue(jobDescription)
     fireEvent.click(screen.getByRole('button', { name: 'Job link' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze resume' }))
 
     await waitFor(() => expect(mocks.analyze).toHaveBeenCalledWith({
       resume: file, jdText: undefined, jdUrl: 'https://careers.example.com/job/123',
@@ -241,7 +245,7 @@ describe('AnalyzeForm', () => {
     mocks.authLoading = true
     const view = renderForm()
     fillForm()
-    expect(screen.getByRole('button', { name: 'Analyze my readiness →' })).toHaveAccessibleDescription('Checking your account before starting the analysis...')
+    expect(screen.getByRole('button', { name: 'Analyze resume' })).toHaveAccessibleDescription('Checking your account before starting the analysis...')
     fireEvent.submit(screen.getByRole('form', { name: 'Resume readiness analysis' }))
     expect(mocks.analyze).not.toHaveBeenCalled()
     view.unmount()
@@ -283,39 +287,18 @@ describe('AnalyzeForm', () => {
     await act(async () => pending.resolve(report))
   })
 
-  it('shows staged progress milestones, rotating tips, and truthful longer-wait message', async () => {
+  it('reports a longer wait without advancing invented stages', async () => {
     vi.useFakeTimers()
     const pending = pendingAnalysis()
     renderForm()
     fillForm()
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
-
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze resume' }))
     const progress = screen.getByRole('status', { name: 'Analysis progress' })
+    act(() => vi.advanceTimersByTime(16_000))
     expect(progress).toHaveTextContent('Preparing your readiness review')
-    expect(progress).toHaveTextContent('Step 1 of 4')
-    expect(screen.getByText('Extracting resume text & validating credentials')).toBeInTheDocument()
-
-    // Advance to step 2 (3s)
-    act(() => vi.advanceTimersByTime(3500))
-    expect(progress).toHaveTextContent('Step 2 of 4')
-    expect(screen.getByText('Extracting JD requirements & matching core skills')).toBeInTheDocument()
-
-    // Advance to step 3 (8s)
-    act(() => vi.advanceTimersByTime(5000))
-    expect(progress).toHaveTextContent('Step 3 of 4')
-    expect(screen.getByText('Evaluating experience alignment & computing ATS readiness')).toBeInTheDocument()
-
-    // Advance to step 4 (16s)
-    act(() => vi.advanceTimersByTime(8000))
-    expect(progress).toHaveTextContent('Step 4 of 4')
-    expect(screen.getByText('Running claim safety & evidence verification on bullet rewrites')).toBeInTheDocument()
-
-    // Advance past 20s (longer wait reassurance)
-    act(() => vi.advanceTimersByTime(4000))
+    expect(progress).not.toHaveTextContent(/Step|%/)
+    act(() => vi.advanceTimersByTime(4_000))
     expect(progress).toHaveTextContent('Still waiting for your report')
-    expect(progress).toHaveTextContent('you do not need to submit again')
-    expect(progress).toHaveTextContent('Refining suggestions')
-    expect(screen.getByRole('progressbar')).toBeInTheDocument()
 
     await act(async () => pending.resolve(report))
   })
@@ -324,7 +307,7 @@ describe('AnalyzeForm', () => {
     mocks.analyze.mockRejectedValueOnce(new Error('Could not analyze this resume right now. Please try again.')).mockResolvedValueOnce(report)
     renderForm()
     const file = fillForm()
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze resume' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not analyze this resume right now')
     expect(screen.getByRole('alert')).toHaveTextContent('Your resume selection and job description are still here')
@@ -343,7 +326,7 @@ describe('AnalyzeForm', () => {
     const first = pendingAnalysis()
     renderForm()
     fillForm()
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze resume' }))
     act(() => vi.advanceTimersByTime(20_000))
     expect(screen.getByRole('status', { name: 'Analysis progress' })).toHaveTextContent('Still waiting for your report')
     await act(async () => first.reject(new Error('Please try again.')))
@@ -361,7 +344,7 @@ describe('AnalyzeForm', () => {
     pendingAnalysis()
     const view = renderForm()
     fillForm()
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze resume' }))
     expect(vi.getTimerCount()).toBeGreaterThan(0)
     view.unmount()
     expect(vi.getTimerCount()).toBe(0)
@@ -371,11 +354,11 @@ describe('AnalyzeForm', () => {
     mocks.analyze.mockRejectedValue(new Error('Analysis temporarily unavailable.'))
     renderForm()
     fillForm()
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze resume' }))
     await screen.findByRole('alert')
     fireEvent.change(screen.getByLabelText('Job description'), { target: { value: `${jobDescription} Own services.` } })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Analyze my readiness →' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Analyze resume' })).toBeEnabled()
   })
 
   it.each([
@@ -385,13 +368,15 @@ describe('AnalyzeForm', () => {
     mocks.analyze.mockResolvedValue(response)
     renderForm()
     fillForm()
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze resume' }))
 
     expect(await screen.findByTestId('destination')).toHaveTextContent(destination)
     if (saved) {
       expect(mocks.saveTransientReview).toHaveBeenCalledWith(response)
       expect(mocks.clearTransientReview).not.toHaveBeenCalled()
     } else {
+      expect(getAnalysisJdContext('user-1', 'report', response.id)?.jdText).toBe(jobDescription)
+      expect(screen.getByTestId('destination')).toHaveAttribute('data-has-state', 'false')
       expect(mocks.clearTransientReview).toHaveBeenCalledOnce()
       expect(mocks.saveTransientReview).not.toHaveBeenCalled()
     }
@@ -415,7 +400,7 @@ describe('AnalyzeForm', () => {
     fireEvent.change(screen.getByLabelText('Job description'), {
       target: { value: 'https://www.linkedin.com/jobs/view/senior-backend-engineer-at-stripe-4012345678/' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze resume' }))
 
     // Automatically transitions to Paste text with board, company, and role metadata
     const banner = await screen.findByRole('alert', { name: 'Job link switched to paste text' })
@@ -428,7 +413,7 @@ describe('AnalyzeForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Paste from clipboard' }))
     await waitFor(() => expect(screen.getByLabelText('Job description')).toHaveValue(jobDescription))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my readiness →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze resume' }))
     expect(await screen.findByTestId('destination')).toHaveTextContent('/review')
     expect(mocks.analyze).toHaveBeenLastCalledWith({
       resume: file,
@@ -437,5 +422,51 @@ describe('AnalyzeForm', () => {
       company: 'Stripe',
       role: 'Senior Backend Engineer',
     })
+  })
+
+  it('uses the selected workspace draft by ID and retains the draft and job on retry', async () => {
+    mocks.getManualResumes.mockResolvedValue([{ id: 'draft-1', display_name: 'Platform resume' }])
+    mocks.analyze.mockRejectedValueOnce(new Error('Please try again.')).mockResolvedValueOnce(report)
+    renderForm('draft-1')
+    const select = await screen.findByRole('combobox', { name: 'Your resume' })
+    await waitFor(() => expect(select).toHaveValue('draft-1'))
+    fireEvent.change(screen.getByLabelText('Job description'), { target: { value: jobDescription } })
+    const submit = screen.getByRole('button', { name: /Analyze resume/ })
+    expect(submit).toHaveAccessibleDescription(`Platform resume · ${jobDescription}`)
+    fireEvent.click(submit)
+    await screen.findByRole('alert')
+    expect(select).toHaveValue('draft-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Try analysis again' }))
+    expect(await screen.findByTestId('destination')).toHaveTextContent('/review')
+    expect(mocks.analyze.mock.calls.map(call => call[0])).toEqual(Array(2).fill({ resumeId: 'draft-1', jdText: jobDescription }))
+  })
+
+  it('requires an explicit replacement if a linked draft is missing', async () => {
+    mocks.getManualResumes.mockResolvedValue([{ id: 'other', display_name: 'Other resume' }])
+    renderForm('removed-draft')
+    await screen.findByText(/This resume is unavailable/)
+    fireEvent.change(screen.getByLabelText('Job description'), { target: { value: jobDescription } })
+    expect(screen.getByRole('button', { name: /Analyze resume/ })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Your resume'), { target: { value: 'other' } })
+    expect(screen.getByRole('button', { name: /Analyze resume/ })).toBeEnabled()
+  })
+
+  it('submits a pasted resume with the user’s job description', async () => {
+    mocks.analyze.mockResolvedValue(report)
+    renderForm()
+
+    expect(screen.getByLabelText('Job description')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('Job description'), { target: { value: jobDescription } })
+    fireEvent.click(screen.getByRole('button', { name: 'Paste resume' }))
+    fireEvent.change(screen.getByLabelText('Your resume'), {
+      target: { value: 'Arjun Mehta - Backend Engineer with FastAPI, Redis, and PostgreSQL experience.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze resume' }))
+
+    await waitFor(() => expect(mocks.analyze).toHaveBeenCalledTimes(1))
+    const callArg = mocks.analyze.mock.calls[0][0]
+    expect(callArg.resume).toBeInstanceOf(File)
+    expect(callArg.resume.name).toBe('pasted-resume.txt')
+    expect(await screen.findByTestId('destination')).toHaveTextContent('/review')
   })
 })

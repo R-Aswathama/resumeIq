@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight, Check, FileText, GraduationCap, Mail, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import { useAuth } from '../auth/AuthContext'
 import { getResumeBuilderStartPath } from '../resumeBuilderEntry'
 import { RESUME_DESIGN_PRESETS } from './ResumeEditor/resumeDesignPresets'
@@ -148,7 +149,7 @@ export function ResumeBuilderHero({ landing = false }: { landing?: boolean }) {
         </p>
         <div className="mt-7 grid items-start gap-3 sm:flex sm:flex-wrap">
           <BuildResumeAction />
-          <Link to="/#analyze" className="journey-btn-secondary marketing-check-action">Check against a job</Link>
+          <Link to={ANALYZE_PATH} className="journey-btn-secondary marketing-check-action">Check against a job</Link>
         </div>
         <p className="mt-4 max-w-lg text-sm leading-6 text-slate-600">
           No resume or job description needed to build. Free PDF download; sign in to save your work.
@@ -295,7 +296,7 @@ export function ResumeBuilderQuestions() {
     { question: 'Can I build a resume without work experience?', answer: 'Yes. Start with your education, projects, skills, volunteering, or campus activities. Only include experience you actually have; you do not need to fill every section.' },
     { question: 'Do I need a job description?', answer: 'Not to build or edit a resume. A job description is needed for the separate job-specific checker, so its feedback is relevant to that role.' },
     { question: 'Is the PDF download free?', answer: 'Yes. When the builder is available, you can create or import a resume and download the finished PDF without signing in. Sign in to save drafts to your account and use account-only tools.' },
-    { question: 'Is my guest draft saved to an account?', answer: 'No. Guest drafts are temporary browser-tab work, not saved account resumes. Download your PDF before leaving, or sign in to save a draft so you can return to it later.' },
+    { question: 'Is my guest draft saved to an account?', answer: 'No. Guest drafts are temporary browser-tab work, not saved account resumes. Download your PDF before refreshing or closing the tab, or sign in to save a draft so you can return to it later.' },
     { question: 'Will the tool invent experience for me?', answer: 'You control the contents of your resume. Review any suggested changes and only use statements you can support. A job requirement or an AI suggestion is not proof that you have that experience.' },
   ]
   return (

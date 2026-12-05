@@ -1,16 +1,23 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import SignInPanel from '../components/SignInPanel'
+import GuestStartPanel from '../components/ResumeEditor/GuestStartPanel'
+import ExportFormats from '../components/ResumeEditor/ExportFormats'
+import { useResumePreview } from '../components/ResumeEditor/useResumePreview'
+import { useResumeExports } from '../components/ResumeEditor/useResumeExports'
+import { useDraftBackup } from '../components/ResumeEditor/useDraftBackup'
+import {
+  canonicalize, clearPendingEditorHandoff, documentSignature, hasPendingEditorHandoff, pendingHandoffMatches,
+  readPendingEditorDraft, restoreEditorSession, signature,
+} from '../components/ResumeEditor/editorSession'
+import { requestFeedback } from '../components/FeedbackWidget'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion } from 'framer-motion'
-import axios from 'axios'
-import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, FileText, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Trash2, Upload, X } from 'lucide-react'
-import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
+import { AlertCircle, Archive, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, HelpCircle, History, LoaderCircle, Lock, Pencil, Plus, RefreshCw, RotateCcw, RotateCw, Scissors, Sparkles, Target, Trash2, X } from 'lucide-react'
+import { Link, Navigate, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
+import { getResumeBuilderStartPath, parseResumeStartIntent } from '../resumeBuilderEntry'
 import { useAuth } from '../auth/AuthContext'
 import {
   appendToCareerVault,
-  createGuestResume,
   createManualResume,
-  downloadGuestResumePdf,
-  downloadResumePdf,
-  downloadManualResumePdf,
   draftSummaryInline,
   generateCoverLetter,
   getCareerVault,
@@ -19,9 +26,6 @@ import {
   getManualResumeJobGuidance,
   getResumeDocument,
   linkSavedResumeToReport,
-  previewGuestResumePdf,
-  previewManualResumePdf,
-  previewResumePdf,
   renameManualResume,
   reviewManualResume,
   rewriteBulletInline,
@@ -42,11 +46,12 @@ import CareerVaultModal from '../components/ResumeEditor/CareerVaultModal'
 import CareerVaultDrawer, { type VaultInsertTarget } from '../components/ResumeEditor/CareerVaultDrawer'
 import FlexibleSectionsEditor from '../components/ResumeEditor/FlexibleSectionsEditor'
 import CustomSectionEditor from '../components/ResumeEditor/CustomSectionEditor'
+import BulletReviewDialog from '../components/ResumeEditor/BulletReviewDialog'
 import AiToolsMenu from '../components/ResumeEditor/AiToolsMenu'
 import type { BulletAiRewriteParams } from '../components/ResumeEditor/BulletAiPopover'
 import type { VaultSnippet } from '../components/ResumeEditor/vaultOutline'
 import { applyVaultAdditionToResume } from '../components/ResumeEditor/vaultUpgradeApply'
-import { getAnalysisJdContext } from '../analysisJdStorage'
+import { editorHandoffStorage, clearAnalysisJdContext, getAnalysisJdContext, saveAnalysisJdContext } from '../analysisJdStorage'
 import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import {
@@ -60,12 +65,11 @@ import { updateResumeStyle } from '../components/ResumeEditor/resumeStyleState'
 import ResumeSectionEditor, { type HighlightTarget } from '../components/ResumeEditor/ResumeSectionEditor'
 import { getResumeSectionGuidance } from '../components/ResumeEditor/resumeGuidance'
 import type { BuiltInEditorTab, EditorTab } from '../components/ResumeEditor/types'
-import { isSectionComplete, safeLocalFilename } from '../components/ResumeEditor/editorUtils'
+import { isSectionComplete } from '../components/ResumeEditor/editorUtils'
 import { getResumeFileError, RESUME_FILE_ACCEPT } from '../resumeUpload'
 import {
   applyAdditionToResume,
   defaultSectionTitle,
-  prepareResumeForPreview,
   prepareResumeForSubmission,
   synchronizeResumeSectionOrder,
 } from '../components/ResumeEditor/resumeDraft'
@@ -93,15 +97,12 @@ import {
 import {
   clearLocalDraftBackup,
   formatBackupAge,
-  readLocalDraftBackup,
-  saveLocalDraftBackup,
   type LocalDraftBackup,
 } from '../components/ResumeEditor/draftRecovery'
 import type {
   AnalysisResult,
   CoverLetter,
   DuplicateBulletProposal,
-  GuestResumeDocument,
   InlineBulletRewriteResponse,
   InlineSummaryDraftResponse,
   InlineSummaryTone,
@@ -188,13 +189,28 @@ function readStoredSplitRatio(): number {
   return DEFAULT_SPLIT_RATIO
 }
 
-export default function ResumeEditorPage() {
+export interface GuestEditorSnapshot {
+  editor: ResumeEditorDocument
+  draft: StructuredResume
+  decisions: ResumeProposalDecision[]
+  displayName: string
+  section: EditorTab
+}
+
+export default function ResumeEditorPage({ guestSession }: {
+  guestSession?: MutableRefObject<GuestEditorSnapshot | null>
+}) {
+  const [returningDraft, setReturningDraft] = useState(() => guestSession?.current)
   const { id } = useParams<{ id: string }>()
   const standalone = useMatch('/resume/:id') !== null
   const guestMode = useMatch('/resume-editor/guest') !== null
   const navigate = useNavigate()
   const location = useLocation()
   const { user, status, loading: authLoading, signIn } = useAuth()
+  const handoffStorage = useMemo(
+    () => editorHandoffStorage(user?.id, standalone ? 'resume' : 'report', id),
+    [user?.id, standalone, id],
+  )
   const [editor, setEditor] = useState<ResumeEditorDocument | null>(null)
   const [draft, setDraft] = useState<StructuredResume | null>(null)
   const [decisions, setDecisions] = useState<ResumeProposalDecision[]>([])
@@ -202,14 +218,14 @@ export default function ResumeEditorPage() {
   const [previousPresentation, setPreviousPresentation] = useState<ResumePresentation | null>(null)
   const [highlightTarget, setHighlightTarget] = useState<HighlightTarget | null>(() => {
     try {
-      const stored = sessionStorage.getItem('resumeEditor_highlightTarget')
+      const stored = handoffStorage.getItem('highlight')
       if (stored) return JSON.parse(stored)
     } catch {}
     return null
   })
   const [activeTab, setActiveTab] = useState<EditorTab>(() => {
     try {
-      const stored = sessionStorage.getItem('resumeEditor_highlightTarget')
+      const stored = handoffStorage.getItem('highlight')
       if (stored) {
         const parsed = JSON.parse(stored)
         const validTabs: EditorTab[] = ['contact', 'summary', 'experience', 'education', 'projects', 'skills', 'achievements', 'sections']
@@ -220,6 +236,8 @@ export default function ResumeEditorPage() {
     } catch {}
     return 'contact'
   })
+  const [bulletReviewOpen, setBulletReviewOpen] = useState(false)
+  const [editedWording, setEditedWording] = useState(new Map<string, string>())
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit')
   const [focusTarget, setFocusTarget] = useState<'edit' | 'preview' | null>(null)
   const editPanelRef = useRef<HTMLDivElement>(null)
@@ -242,19 +260,15 @@ export default function ResumeEditorPage() {
   const [saveModalOpen, setSaveModalOpen] = useState(false)
   const [saveAsCopy, setSaveAsCopy] = useState(false)
   const [resumeDisplayName, setResumeDisplayName] = useState('')
+  useLayoutEffect(() => {
+    if (guestMode && !user && guestSession && editor && draft) {
+      guestSession.current = { editor, draft, decisions, displayName: resumeDisplayName, section: activeTab }
+    }
+  }, [guestMode, user, guestSession, editor, draft, decisions, resumeDisplayName, activeTab])
   const [saveModalNameDraft, setSaveModalNameDraft] = useState('')
   const [saveModalError, setSaveModalError] = useState<string | null>(null)
   const [inlineRenaming, setInlineRenaming] = useState(false)
   const [inlineNameDraft, setInlineNameDraft] = useState('')
-  const [downloaded, setDownloaded] = useState<'current' | 'earlier' | null>(null)
-  const [downloading, setDownloading] = useState(false)
-  const [downloadingDocx, setDownloadingDocx] = useState(false)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [previewStatus, setPreviewStatus] = useState<'idle' | 'updating' | 'current' | 'error'>('idle')
-  const [previewError, setPreviewError] = useState<string | null>(null)
-  const [pageCount, setPageCount] = useState<1 | 2 | null>(null)
-  const [previewWarning, setPreviewWarning] = useState<string | null>(null)
-  const [previewNonce, setPreviewNonce] = useState(0)
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [sourceLoading, setSourceLoading] = useState(false)
   const [sourceError, setSourceError] = useState<string | null>(null)
@@ -357,7 +371,7 @@ export default function ResumeEditorPage() {
 
       const { updatedContent, addedCount } = integrateMissingIntoVault(currentContent, draft)
       if (addedCount > 0) {
-        await updateCareerVault(updatedContent)
+        await updateCareerVault(updatedContent, vault.revision)
       }
       setVaultSyncSuccess(true)
       setTimeout(() => {
@@ -449,10 +463,10 @@ export default function ResumeEditorPage() {
 
   const editRevision = useRef(0)
   const saveRequest = useRef<symbol | null>(null)
-  const downloadRequest = useRef<symbol | null>(null)
-  const renderedSignatureRef = useRef<string>('')
-  const renderedNonceRef = useRef<number>(-1)
-  const lastEtagRef = useRef<string | null>(null)
+  const { download, downloadDocx, downloaded, downloading, downloadingDocx, clearDownloaded, resetExports, cancelExports } = useResumeExports({
+    draft, decisions, presentation: editor?.presentation, resumeDisplayName, id, guestMode, standalone,
+    signedIn: Boolean(user), editRevision, setError, showDraftIssue,
+  })
   const [handoffError, setHandoffError] = useState<string | null>(null)
   const [handoffAttempt, setHandoffAttempt] = useState(0)
   const guestPromotion = useRef<{
@@ -471,15 +485,9 @@ export default function ResumeEditorPage() {
     setReportJdCleared(false)
     setKeywordBarDismissed(false)
     const navState = location.state as {
-      preservedJdSource?: {
-        jdText?: string
-        jdUrl?: string
-        targetRole?: string | null
-        targetCompany?: string | null
-      } | null
       tailoredCopyNotice?: string | null
     } | null
-    setActiveJdSource(navState?.preservedJdSource ?? null)
+    setActiveJdSource(null)
     if (navState?.tailoredCopyNotice) {
       setVaultBannerNotice(navState.tailoredCopyNotice)
     }
@@ -487,7 +495,7 @@ export default function ResumeEditorPage() {
     const deactivate = () => {
       active = false
       saveRequest.current = null
-      downloadRequest.current = null
+      cancelExports()
     }
     if (guestMode) {
       setLoading(false)
@@ -508,9 +516,7 @@ export default function ResumeEditorPage() {
     setLoadError(null)
     setError(null)
     setSaveStatus('idle')
-    setDownloading(false)
-    setDownloaded(null)
-    lastEtagRef.current = null
+    resetExports()
     const loadDocument = standalone ? getManualResume : getResumeDocument
     loadDocument(id)
       .then((loaded) => {
@@ -521,47 +527,12 @@ export default function ResumeEditorPage() {
         }
         setCoverLetter(loaded.cover_letter ? { body: loaded.cover_letter } : null)
         if (loaded.document) {
-          const synchronized = synchronizeResumeSectionOrder(loaded.document)
-          let initialDoc = synchronized
-          setDraft(synchronized)
-          setDecisions(loaded.decisions)
-          setSavedSignature(signature(synchronized, loaded.decisions, loaded.presentation))
-          try {
-            const pending = readPendingEditorDraft(location.pathname)
-            if (pending) {
-              initialDoc = pending.document
-              setDraft(pending.document)
-              setDecisions(pending.decisions)
-            }
-          } catch (caught) {
-            if (!(caught instanceof SyntaxError || caught instanceof TypeError || caught instanceof DOMException)) throw caught
-            setError('The draft from sign-in could not be restored. Your saved resume is unchanged.')
-            if (!(caught instanceof DOMException)) clearPendingEditorHandoff()
-          }
-          try {
-            const appliedRaw = sessionStorage.getItem('resumeEditor_appliedDraft')
-            if (appliedRaw) {
-              const applied = JSON.parse(appliedRaw)
-              if (applied.document && (!applied.reportId || applied.reportId === id)) {
-                initialDoc = synchronizeResumeSectionOrder(applied.document)
-                setDraft(initialDoc)
-              }
-            }
-          } catch {}
-
-          const scopeId = loaded.resume_id || loaded.report_id || id
-          if (scopeId) {
-            const backup = readLocalDraftBackup(scopeId)
-            if (
-              backup
-              && documentSignature(synchronizeResumeSectionOrder(backup.document)) !== documentSignature(initialDoc)
-            ) {
-              setPendingRecoveryBackup(backup)
-            } else {
-              if (backup) clearLocalDraftBackup(scopeId)
-              setPendingRecoveryBackup(null)
-            }
-          }
+          const session = restoreEditorSession(loaded.document, loaded, id, location.pathname, handoffStorage)
+          setDraft(session.draft)
+          setDecisions(session.decisions)
+          setSavedSignature(session.savedSignature)
+          setPendingRecoveryBackup(session.backup)
+          if (session.error) setError(session.error)
         }
       })
       .catch((caught: Error) => { if (active) setLoadError(caught.message) })
@@ -572,7 +543,7 @@ export default function ResumeEditorPage() {
   useEffect(() => {
     if (editor?.status !== 'source_required' || !user || standalone || guestMode) return
     let active = true
-    getManualResumes()
+    getManualResumes(undefined, user)
       .then((data) => {
         if (!active) return
         setSavedResumes(data)
@@ -708,37 +679,29 @@ export default function ResumeEditorPage() {
     return () => { cancelled = true }
   }, [guestMode, handoffAttempt, location.pathname, navigate, user?.id])
 
-  // A signed-in user who lands directly on the guest route (no draft in progress) belongs on the account creation flow.
-  useEffect(() => {
-    if (guestMode && user && !editor && !hasPendingEditorHandoff(location.pathname)) {
-      navigate('/resume-editor/new', { replace: true })
-    }
-  }, [editor, guestMode, location.pathname, navigate, user])
-
   // Load the one-time guidance handoff from the current browser tab.
   useEffect(() => {
     if (!draft) return
     try {
-      const stored = sessionStorage.getItem('resumeEditor_preloadedGuidance')
+      const stored = handoffStorage.getItem('guidance')
       if (stored) {
         const preloadedGuidance = JSON.parse(stored) as AnalysisResult
         setGuidance(preloadedGuidance)
         setKeywordBarDismissed(false)
         setGuidanceSignature(documentSignature(draft))
         // Don't auto-open modal - suggestions will be shown inline in sections
-        sessionStorage.removeItem('resumeEditor_preloadedGuidance')
+        handoffStorage.removeItem('guidance')
       }
-    } catch (e) {
-      // Silently fail if browser storage is corrupted or not available.
-      console.warn('Could not load pre-loaded guidance:', e)
+    } catch {
+      // Ignore invalid handoffs.
     }
-  }, [draft])
+  }, [draft, handoffStorage])
 
   // Resolve snippet-based ReportView deep links to the exact tab, entry, and bullet once draft loads.
   useEffect(() => {
     if (!draft || !highlightTarget) return
     try {
-      sessionStorage.removeItem('resumeEditor_highlightTarget')
+      handoffStorage.removeItem('highlight')
     } catch {}
     if (highlightTarget.snippet && !highlightTarget.bulletId) {
       const resolved = findBulletLocationBySnippet(draft, highlightTarget.snippet)
@@ -756,77 +719,13 @@ export default function ResumeEditorPage() {
     }
   }, [draft, highlightTarget?.snippet, highlightTarget?.bulletId])
 
-  useEffect(() => {
-    if (!draft || !editor || editor.status !== 'ready') return
-    if (!guestMode && !id) return
-    const previewDocument = prepareResumeForPreview(draft)
-    if (!previewDocument) {
-      setPreviewStatus('idle')
-      setPreviewError(null)
-      return
-    }
-    const currentDraftSignature = signature(draft, decisions, editor.presentation)
-    const isRetry = previewNonce !== renderedNonceRef.current && previewNonce > 0
-    if (!isRetry && currentDraftSignature === renderedSignatureRef.current && previewUrl && previewStatus === 'current') {
-      return
-    }
-    const controller = new AbortController()
-    setPreviewStatus('updating')
-    setPreviewError(null)
-    const delay = isRetry ? 0 : 750
-    const timeout = window.setTimeout(() => {
-      const etag = lastEtagRef.current
-      const request = guestMode
-        ? previewGuestResumePdf(previewDocument, editor.presentation, controller.signal, ...(etag ? [etag] : []))
-        : (standalone ? previewManualResumePdf : previewResumePdf)(
-            id as string,
-            previewDocument,
-            decisions,
-            editor.presentation,
-            controller.signal,
-            ...(etag ? [etag] : []),
-          )
-      request
-        .then((result) => {
-          if (controller.signal.aborted) return
-          renderedSignatureRef.current = currentDraftSignature
-          renderedNonceRef.current = previewNonce
-          if (result.etag) {
-            lastEtagRef.current = result.etag
-          }
-          if (!result.notModified && result.blob) {
-            const nextUrl = URL.createObjectURL(result.blob)
-            setPreviewUrl(nextUrl)
-          }
-          setPageCount(result.pageCount)
-          setPreviewWarning(result.warning ?? null)
-          setPreviewStatus('current')
-        })
-        .catch((caught: unknown) => {
-          if (controller.signal.aborted || axios.isCancel(caught)) return
-          const message = axios.isAxiosError(caught)
-            ? caught.response?.data?.detail?.message ||
-              (typeof caught.response?.data?.detail === 'string' ? caught.response.data.detail : null) ||
-              caught.response?.data?.message ||
-              caught.message
-            : caught instanceof Error
-              ? caught.message
-              : 'Could not update the preview.'
-          setPreviewError(message)
-          setPreviewStatus('error')
-        })
-    }, delay)
-    return () => {
-      window.clearTimeout(timeout)
-      controller.abort()
-    }
-  }, [decisions, draft, editor, guestMode, id, previewNonce, standalone])
-
-  useEffect(() => () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl)
-  }, [previewUrl])
-
-  const currentSignature = draft ? signature(draft, decisions, editor?.presentation) : ''
+  const currentSignature = useMemo(
+    () => draft ? signature(draft, decisions, editor?.presentation) : '',
+    [draft, decisions, editor?.presentation],
+  )
+  const { previewUrl, previewStatus, previewError, pageCount, previewWarning, retryPreview } = useResumePreview({
+    draft, editor, decisions, guestMode, standalone, id, currentDraftSignature: currentSignature,
+  })
   const dirty = guestMode ? Boolean(draft) : Boolean(draft && currentSignature !== savedSignature)
   const flexibleControlsEnabled = true
   const templateGalleryEnabled = Boolean(
@@ -865,26 +764,23 @@ export default function ResumeEditorPage() {
     ? SECTION_GUIDANCE[activeTab as BuiltInEditorTab | 'sections']
     : CUSTOM_SECTION_GUIDANCE
   const canvasAiHighlights = draft
-    ? buildCanvasAiHighlights(draft, guidance, review, dismissedAiKeys, vaultUpgrade, trimResult)
+    ? buildCanvasAiHighlights(draft, guidance, review, dismissedAiKeys, vaultUpgrade, trimResult, editedWording)
     : null
   const pendingBulletFixes = canvasAiHighlights
     ? Array.from(canvasAiHighlights.byBulletId.values())
     : []
-  const storedReportJd = !reportJdCleared ? getAnalysisJdContext(editor?.report_id) : null
+  const storedReportJd = !reportJdCleared ? getAnalysisJdContext(user?.id, standalone ? 'resume' : 'report', guestMode ? null : id) : null
+  const currentJob = activeJdSource ?? storedReportJd
   const activeTargetRole =
     guidance?.target_role?.trim()
-    || activeJdSource?.targetRole?.trim()
-    || storedReportJd?.targetRole?.trim()
+    || currentJob?.targetRole?.trim()
     || null
   const activeTargetCompany =
     guidance?.target_company?.trim()
-    || activeJdSource?.targetCompany?.trim()
+    || currentJob?.targetCompany?.trim()
     || null
-  const activeJobDescription =
-    activeJdSource?.jdText?.trim()
-    || storedReportJd?.jdText?.trim()
-    || null
-  const activeJobUrl = activeJdSource?.jdUrl?.trim() || null
+  const activeJobDescription = currentJob?.jdText?.trim() || null
+  const activeJobUrl = currentJob?.jdUrl?.trim() || null
   const activeTargetLabel = [activeTargetRole, activeTargetCompany].filter(Boolean).join(' · ') || null
   const hasActiveTargetJob = Boolean(activeTargetLabel || activeJobDescription || activeJobUrl)
   const liveKeywords = useMemo(
@@ -933,6 +829,7 @@ export default function ResumeEditorPage() {
   const recoveryScopeId = !guestMode
     ? (editor?.resume_id || editor?.report_id || id || null)
     : null
+  useDraftBackup(recoveryScopeId, draft, editor, pendingRecoveryBackup, dirty, savedSignature)
   const sectionSuggestionCounts = draft && (guidance || review || vaultUpgrade || trimResult)
     ? Object.fromEntries(
         BASE_TABS.map((tab) => [
@@ -951,7 +848,7 @@ export default function ResumeEditorPage() {
   const activeTabIndex = Math.max(0, tabs.findIndex((tab) => tab.id === activeTab))
   const previousTab = activeTabIndex > 0 ? tabs[activeTabIndex - 1] : null
   const nextTab = activeTabIndex < tabs.length - 1 ? tabs[activeTabIndex + 1] : null
-  const progressPercent = tabs.length > 0 ? Math.round(((activeTabIndex + 1) / tabs.length) * 100) : 0
+  const sectionPosition = `Section ${activeTabIndex + 1} of ${tabs.length}`
   const saveMessage = guestMode || !user
     ? 'Not saved to an account'
     : saveStatus === 'saving'
@@ -1093,25 +990,6 @@ export default function ResumeEditorPage() {
     }
   }, [user?.id, guestMode])
 
-  // Crash-safe local draft backup scoped per resume/report while there are unsaved changes
-  useEffect(() => {
-    if (guestMode || !recoveryScopeId || !draft || !editor || editor.status !== 'ready') return
-    if (pendingRecoveryBackup) return
-    if (!dirty) {
-      clearLocalDraftBackup(recoveryScopeId)
-      return
-    }
-    const timeout = window.setTimeout(() => {
-      saveLocalDraftBackup(recoveryScopeId, {
-        savedAt: Date.now(),
-        baseSignature: savedSignature,
-        document: draft,
-        presentation: editor.presentation ?? null,
-      })
-    }, 1200)
-    return () => window.clearTimeout(timeout)
-  }, [dirty, draft, editor, guestMode, pendingRecoveryBackup, recoveryScopeId, savedSignature])
-
   useEffect(() => {
     function handleGlobalEditorKeys(e: KeyboardEvent) {
       const hasMod = e.metaKey || e.ctrlKey
@@ -1171,6 +1049,7 @@ export default function ResumeEditorPage() {
     const backPath = guestMode ? '/' : standalone ? '/resume-editor' : `/report/${id ?? ''}`
     return <StatePanel title="Resume Builder is temporarily unavailable" body="Please try again later."><Link className="btn-primary mt-6" to={backPath}>Go back</Link></StatePanel>
   }
+  if (!guestMode && !user) return <SignInPanel nextPath={location.pathname + location.search + location.hash} heading="Sign in to open this resume" />
   if (guestMode && handoffError) {
     return (
       <StatePanel title="Your draft could not be saved" body="Your draft is still kept in this tab. Retry saving before closing it.">
@@ -1182,8 +1061,39 @@ export default function ResumeEditorPage() {
     )
   }
   if (guestMode && !editor) {
+    const intent = parseResumeStartIntent(location.search)
+    const accountMethod = intent.method === 'upload' || intent.method === 'vault'
+    const accountAvailable = Boolean(status?.sign_in_available && status.resume_editor_available)
+    if (user || (accountMethod && accountAvailable)) {
+      const destination = intent.method ? getResumeBuilderStartPath(true, intent.method) : '/resume-editor/new'
+      return <Navigate replace to={destination} />
+    }
+    if (returningDraft) {
+      return (
+        <StatePanel title="Continue your guest draft" body="Your draft is still available in this tab.">
+          <p className="my-4 break-words font-semibold text-content-primary">
+            {returningDraft.displayName || returningDraft.draft.contact.full_name || 'Your resume'}
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" className="journey-btn-primary" onClick={() => {
+              setEditor(returningDraft.editor)
+              setDraft(returningDraft.draft)
+              setDecisions(returningDraft.decisions)
+              setResumeDisplayName(returningDraft.displayName)
+              setActiveTab(returningDraft.section)
+              setReturningDraft(null)
+            }}>Continue editing</button>
+            <button type="button" className="journey-btn-secondary" onClick={() => setReturningDraft(null)}>
+              Start a new resume
+            </button>
+          </div>
+        </StatePanel>
+      )
+    }
     return (
       <GuestStartPanel
+        invalidStart={intent.invalid}
+        accountAvailable={accountAvailable}
         onReady={(created) => {
           const synchronized = synchronizeResumeSectionOrder(created.document)
           const presentation = created.presentation ?? null
@@ -1205,7 +1115,7 @@ export default function ResumeEditorPage() {
     )
   }
   if (loadError || !editor) {
-    return <StatePanel title="Could not open the resume editor" body={loadError ?? 'This resume may not exist or may belong to another account.'}><Link className="btn-primary mt-6" to="/resume-editor">My resumes</Link></StatePanel>
+    return <StatePanel title="Could not open the resume editor" body={loadError ?? 'This resume may not exist or may belong to another account.'}><Link className="btn-primary mt-6" to="/resume-editor">Workspace</Link></StatePanel>
   }
   if (editor.status === 'source_required' || !draft) {
     return (
@@ -1398,15 +1308,16 @@ export default function ResumeEditorPage() {
         throw new Error('Could not save your tailored copy right now.')
       }
       await Promise.resolve(renameManualResume(created.resume_id, copyName)).catch(() => {})
+      if (saveRequest.current !== request) return
       if (recoveryScopeId) clearLocalDraftBackup(recoveryScopeId)
       setPendingRecoveryBackup(null)
       setSaveStatus('saved')
       const notice = `Saved tailored copy "${copyName}". Your original resume is unchanged.`
       setVaultBannerNotice(notice)
+      if (currentJob) saveAnalysisJdContext(user?.id, 'resume', created.resume_id, currentJob)
       navigate(`/resume/${created.resume_id}`, {
         replace: true,
         state: {
-          preservedJdSource: activeJdSource,
           tailoredCopyNotice: notice,
         },
       })
@@ -1488,7 +1399,7 @@ export default function ResumeEditorPage() {
       if (recoveryScopeId) clearLocalDraftBackup(recoveryScopeId)
       setPendingRecoveryBackup(null)
       setSaveStatus('saved')
-      setDownloaded(null)
+      clearDownloaded()
       if (user && !guestMode && vaultRawContent !== null) {
         const unsynced = findUnsyncedQuantifiedBullets(saved.document, vaultRawContent)
         setPendingVaultSyncBullets(unsynced)
@@ -1502,7 +1413,7 @@ export default function ResumeEditorPage() {
         })
       }
       try {
-        sessionStorage.removeItem('resumeEditor_appliedDraft')
+        handoffStorage.removeItem('appliedDraft')
       } catch {}
     } catch (caught) {
       if (saveRequest.current !== request) return
@@ -1510,74 +1421,6 @@ export default function ResumeEditorPage() {
       setSaveStatus('error')
     } finally {
       if (saveRequest.current === request) saveRequest.current = null
-      clearFlow(flowId)
-    }
-  }
-
-  async function download() {
-    if (!draft || downloadRequest.current) return
-    if (!guestMode && !id) return
-    const prepared = prepareResumeForSubmission(draft)
-    if (!prepared.document) {
-      showDraftIssue(prepared.issue)
-      return
-    }
-    const request = Symbol('download')
-    const revision = editRevision.current
-    downloadRequest.current = request
-    setError(null)
-    setDownloading(true)
-    const flowId = startFlow('export_pdf')
-    try {
-      const result = guestMode
-        ? await downloadGuestResumePdf(prepared.document, editor?.presentation)
-        : await (standalone ? downloadManualResumePdf : downloadResumePdf)(id as string, prepared.document, decisions, editor?.presentation)
-      if (downloadRequest.current !== request) return
-      if (!result.blob) {
-        throw new Error('PDF download payload was empty.')
-      }
-      const url = URL.createObjectURL(result.blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = result.filename ?? safeLocalFilename(resumeDisplayName || prepared.document.contact.full_name)
-      anchor.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 0)
-      setDownloaded(editRevision.current === revision ? 'current' : 'earlier')
-    } catch (caught) {
-      if (downloadRequest.current !== request) return
-      setError(caught instanceof Error ? caught.message : 'Could not download the PDF.')
-    } finally {
-      if (downloadRequest.current === request) {
-        downloadRequest.current = null
-        setDownloading(false)
-      }
-      clearFlow(flowId)
-    }
-  }
-
-  async function downloadDocx() {
-    if (!draft || downloadingDocx) return
-    const prepared = prepareResumeForSubmission(draft)
-    if (!prepared.document) {
-      showDraftIssue(prepared.issue)
-      return
-    }
-    setError(null)
-    setDownloadingDocx(true)
-    const flowId = startFlow('export_docx')
-    try {
-      const { resumeDocxBlob } = await import('../components/ResumeEditor/resumeDocx')
-      const blob = await resumeDocxBlob(prepared.document, editor?.presentation)
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = safeLocalFilename(resumeDisplayName || prepared.document.contact.full_name, 'docx')
-      anchor.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 0)
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not download the Word (.docx) file.')
-    } finally {
-      setDownloadingDocx(false)
       clearFlow(flowId)
     }
   }
@@ -1626,6 +1469,7 @@ export default function ResumeEditorPage() {
   }
 
   function handleClearActiveJob() {
+    clearAnalysisJdContext(user?.id, standalone ? 'resume' : 'report', id)
     setActiveJdSource(null)
     setGuidance(null)
     setReportJdCleared(true)
@@ -1798,7 +1642,7 @@ export default function ResumeEditorPage() {
     setDraft(syncedNext)
     setError(null)
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
-    setDownloaded(null)
+    clearDownloaded()
   }
 
   function selectSection(section: EditorTab) {
@@ -1916,7 +1760,7 @@ export default function ResumeEditorPage() {
     setEditor((current) => current ? { ...current, presentation } : current)
     setError(null)
     setSaveStatus((current) => current === 'saving' ? current : 'idle')
-    setDownloaded(null)
+    clearDownloaded()
   }
 
   function undoDesignChange() {
@@ -2455,12 +2299,12 @@ export default function ResumeEditorPage() {
     }
   }
 
-  function handleApplyAllBulletFixes() {
-    if (!draft || pendingBulletFixes.length === 0) return
+  function handleApplyAllBulletFixes(items: CanvasBulletSuggestion[]) {
+    if (!draft || items.length === 0) return
     let current = draft
     let appliedCount = 0
     let appliedTrim = false
-    for (const suggestion of pendingBulletFixes) {
+    for (const suggestion of items) {
       const result = applyCanvasBulletSuggestion(current, suggestion)
       if (result.applied) {
         current = result.updated
@@ -2535,7 +2379,68 @@ export default function ResumeEditorPage() {
   } : undefined
 
   return (
-    <div className="editor-workspace flex-1 min-h-0 flex flex-col h-full gap-3 sm:gap-4">
+    <div className="editor-workspace min-h-0 flex flex-col gap-3 sm:gap-4">
+      {bulletReviewOpen && <BulletReviewDialog items={pendingBulletFixes} onClose={() => setBulletReviewOpen(false)}
+        onApply={edit => {
+          setEditedWording(current => new Map(current).set(edit.key + edit.bulletId, edit.improvement.improved))
+          handleCanvasApplyBulletSuggestion(edit)
+        }}
+        onBulk={handleApplyAllBulletFixes}
+        onUndo={topUndoEntry?.isAi ? handleUndoDraft : undefined}
+        onAudit={() => { setBulletReviewOpen(false); requireAuthForAction('review', () => openReviewAndUpgrade()) }} />}
+      <div role="group" aria-label="Save and download"
+        className="sticky top-[calc(4rem+1px)] z-[15] flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border-theme bg-page py-1.5">
+        <p
+          role="status"
+          aria-label="Resume save status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="inline-flex items-center gap-1.5 px-1.5 text-xs font-medium text-content-muted"
+        >
+          <span
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+              saveStatus === 'error'
+                ? 'bg-rose-500'
+                : saveStatus === 'saving'
+                  ? 'bg-brand-500 animate-pulse'
+                  : !dirty && !guestMode
+                    ? 'bg-emerald-500'
+                    : 'bg-amber-500'
+            }`}
+          />
+          <span className={saveStatus === 'error' ? 'text-rose-700 dark:text-rose-300' : ''}>
+            {saveMessage}
+          </span>
+        </p>
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
+          <button
+            type="button"
+            onClick={handleOpenSaveModal}
+            disabled={!dirty || saveStatus === 'saving'}
+            className="journey-btn-secondary !min-h-11 !py-1 !px-2.5 text-xs font-medium"
+          >
+            {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
+          </button>
+          <button
+            type="button"
+            onClick={() => void download()}
+            disabled={downloading}
+            aria-busy={downloading}
+            className="journey-btn-primary !min-h-11 !py-1 !px-3 text-xs font-semibold"
+          >
+            {downloading ? (
+              <>
+                <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                Downloading...
+              </>
+            ) : (
+              'Download PDF'
+            )}
+          </button>
+          <ExportFormats downloading={downloadingDocx} onDownload={() => void downloadDocx()} />
+        </div>
+      </div>
       <header className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-border-theme pb-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Link
@@ -2588,29 +2493,14 @@ export default function ResumeEditorPage() {
               </button>
             </div>
           )}
-          <p
-            role="status"
-            aria-label="Resume save status"
-            aria-live="polite"
-            aria-atomic="true"
-            className="inline-flex items-center gap-1.5 px-1.5 text-xs font-medium text-content-muted"
-          >
-            <span
-              aria-hidden="true"
-              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                saveStatus === 'error'
-                  ? 'bg-rose-500'
-                  : saveStatus === 'saving'
-                    ? 'bg-brand-500 animate-pulse'
-                    : !dirty && !guestMode
-                      ? 'bg-emerald-500'
-                      : 'bg-amber-500'
-              }`}
-            />
-            <span className={saveStatus === 'error' ? 'text-rose-700 dark:text-rose-300' : ''}>
-              {saveMessage}
-            </span>
-          </p>
+          <button type="button" className="btn-outline min-h-11 text-sm" onClick={() => {
+            if (pendingBulletFixes.length) setBulletReviewOpen(true)
+            else requireAuthForAction('review', () => openReviewAndUpgrade())
+          }}>
+            Review suggestions{pendingBulletFixes.length > 0 && ` (${pendingBulletFixes.length})`}
+          </button>
+          {!pendingBulletFixes.length && !bulletReviewOpen && Boolean(canvasAiHighlights?.totalActionableCount) &&
+            <button type="button" className="journey-btn-quiet" onClick={handleJumpToNextAiSuggestion}>Review section suggestions</button>}
           {liveJdProgress && (() => {
             const addedCount = liveJdProgress.newlyMatchedKeywords.length
             const hasChanges = liveJdProgress.hasDraftChangesSinceAnalysis
@@ -2621,10 +2511,10 @@ export default function ResumeEditorPage() {
               <div className="inline-flex flex-wrap items-center gap-1.5">
                 <span
                   data-testid="live-ats-score-badge"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 px-2.5 py-0.5 text-xs font-bold tabular-nums text-brand-700 dark:text-brand-300"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 dark:border-zinc-700 bg-brand-50 dark:bg-zinc-900 px-2.5 py-0.5 text-xs font-bold tabular-nums text-brand-700 dark:text-zinc-300"
                   title="Last AI-analyzed ATS alignment score. Re-analyze after edits for an updated AI score."
                 >
-                  <Target className="h-3 w-3 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+                  <Target className="h-3 w-3 text-brand-600 dark:text-zinc-300" aria-hidden="true" />
                   <span>ATS fit: {liveJdProgress.analyzedAtsScore}%</span>
                 </span>
                 {coverageLabel && (
@@ -2632,7 +2522,7 @@ export default function ResumeEditorPage() {
                     data-testid="live-keyword-count-badge"
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
                       addedCount > 0
-                        ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                        ? 'border-emerald-200 dark:border-zinc-700 bg-emerald-50 dark:bg-zinc-900 text-emerald-700 dark:text-zinc-300'
                         : 'border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/80 text-slate-700 dark:text-zinc-300'
                     }`}
                     title={
@@ -2648,7 +2538,7 @@ export default function ResumeEditorPage() {
                   <button
                     type="button"
                     onClick={() => setTailoringOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 dark:border-zinc-700 bg-amber-50 dark:bg-zinc-900 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-zinc-100 hover:bg-amber-100 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
                   >
                     Re-analyze
                   </button>
@@ -2659,7 +2549,7 @@ export default function ResumeEditorPage() {
           {hasActiveTargetJob && (
             <span
               data-testid="active-target-job-chip"
-              className="inline-flex items-center gap-1 rounded-full border border-sky-200 dark:border-sky-800/70 bg-sky-50/90 dark:bg-sky-950/40 pl-2.5 pr-1 py-0.5 text-xs font-medium text-sky-900 dark:text-sky-200 max-w-[16rem]"
+              className="inline-flex items-center gap-1 rounded-full border border-sky-200 dark:border-zinc-700 bg-sky-50/90 dark:bg-zinc-900 pl-2.5 pr-1 py-0.5 text-xs font-medium text-sky-900 dark:text-zinc-100 max-w-[16rem]"
               title={
                 activeTargetLabel
                   ? `Active target job: ${activeTargetLabel} (shared across AI tools)`
@@ -2674,7 +2564,7 @@ export default function ResumeEditorPage() {
                 onClick={handleClearActiveJob}
                 aria-label="Clear target job"
                 title="Clear target job"
-                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-sky-700/80 hover:bg-sky-200/70 hover:text-sky-950 dark:text-sky-300 dark:hover:bg-sky-800/70 cursor-pointer"
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-sky-700/80 hover:bg-sky-200/70 hover:text-sky-950 dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -2690,10 +2580,11 @@ export default function ResumeEditorPage() {
               className="journey-btn-quiet !min-h-8 !py-1 !px-2.5 text-xs no-underline inline-flex items-center gap-1.5 font-medium"
             >
               {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-              <Archive className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+              <Archive className="h-3.5 w-3.5 text-brand-600 dark:text-zinc-300" aria-hidden="true" />
               <span>Career Vault</span>
             </button>
             <AiToolsMenu
+              reviewInHeader
               onOpenTailoring={() => requireAuthForAction('analyze', () => setTailoringOpen(true))}
               onOpenReview={() => requireAuthForAction('review', () => openReviewAndUpgrade())}
               onOpenCoverLetter={() => requireAuthForAction('cover-letter', () => setCoverLetterOpen(true))}
@@ -2702,34 +2593,6 @@ export default function ResumeEditorPage() {
               hasSavedCoverLetter={Boolean(status?.cover_letter_available && editor.cover_letter)}
               isAuthenticated={Boolean(user)}
             />
-            {canvasAiHighlights && canvasAiHighlights.totalActionableCount > 0 && (
-              <div
-                role="group"
-                aria-label="Inline AI fixes"
-                className="inline-flex items-center overflow-hidden rounded-lg border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40"
-              >
-                <button
-                  type="button"
-                  onClick={handleJumpToNextAiSuggestion}
-                  title="Jump to next inline AI suggestion"
-                  className="inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                  <span>Next AI fix ({canvasAiHighlights.totalActionableCount})</span>
-                </button>
-                {pendingBulletFixes.length >= 2 && (
-                  <button
-                    type="button"
-                    onClick={handleApplyAllBulletFixes}
-                    title={`Apply all ${pendingBulletFixes.length} inline bullet rewrites in one click`}
-                    className="inline-flex min-h-8 items-center gap-1 border-l border-amber-300/90 dark:border-amber-700/70 bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer"
-                  >
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Apply all ({pendingBulletFixes.length})</span>
-                  </button>
-                )}
-              </div>
-            )}
             {(draftHistory.past.length > 0 || draftHistory.future.length > 0) && (
               <div
                 ref={historyMenuRef}
@@ -2842,50 +2705,6 @@ export default function ResumeEditorPage() {
             )}
           </div>
 
-          <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
-
-          <div role="group" aria-label="Save and download" className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleOpenSaveModal}
-              disabled={!dirty || saveStatus === 'saving'}
-              className="journey-btn-secondary !min-h-8 !py-1 !px-2.5 text-xs font-medium"
-            >
-              {!user && <Lock className="h-3.5 w-3.5" aria-hidden="true" />} {saveStatus === 'saving' ? 'Saving...' : 'Save to account'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void downloadDocx()}
-              disabled={downloadingDocx}
-              aria-busy={downloadingDocx}
-              aria-label="Download Word (.docx)"
-              title="Download editable Word (.docx) resume"
-              className="journey-btn-secondary !min-h-8 !py-1 !px-2.5 text-xs font-medium inline-flex items-center gap-1"
-            >
-              {downloadingDocx ? (
-                <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-              ) : (
-                <FileText className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-sky-400" aria-hidden="true" />
-              )}
-              <span>{downloadingDocx ? 'Exporting...' : 'DOCX'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void download()}
-              disabled={downloading}
-              aria-busy={downloading}
-              className="journey-btn-primary !min-h-8 !py-1 !px-3 text-xs font-semibold shadow-sm shadow-brand-500/20"
-            >
-              {downloading ? (
-                <>
-                  <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                  Downloading...
-                </>
-              ) : (
-                'Download PDF'
-              )}
-            </button>
-          </div>
         </div>
       </header>
 
@@ -2930,7 +2749,7 @@ export default function ResumeEditorPage() {
         >
           <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
             <span className="inline-flex items-center gap-1.5 font-semibold text-content-primary shrink-0 mr-1">
-              <Target className="h-3.5 w-3.5 text-brand-600 dark:text-sky-400" aria-hidden="true" />
+              <Target className="h-3.5 w-3.5 text-brand-600 dark:text-zinc-300" aria-hidden="true" />
               <span>
                 JD keywords: <span className="tabular-nums">{liveKeywords.matchedCount}/{liveKeywords.totalCount}</span> ({liveKeywords.percent}%)
               </span>
@@ -2940,9 +2759,9 @@ export default function ResumeEditorPage() {
                 <span
                   key={item.keyword}
                   data-keyword-state="matched"
-                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-emerald-200"
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200 dark:border-zinc-700 bg-emerald-50 dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-zinc-100"
                 >
-                  <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-zinc-300" aria-hidden="true" />
                   <span>{item.keyword}</span>
                 </span>
               ) : (
@@ -2952,9 +2771,9 @@ export default function ResumeEditorPage() {
                   data-keyword-state="missing"
                   onClick={() => handleCanvasAddMissingSkill(item.keyword)}
                   title={`Add "${item.keyword}" to Skills`}
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 dark:border-zinc-700 bg-amber-50 dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-zinc-100 hover:bg-amber-100 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
                 >
-                  <Plus className="h-3 w-3 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                  <Plus className="h-3 w-3 shrink-0 text-amber-700 dark:text-zinc-300" aria-hidden="true" />
                   <span>{item.keyword}</span>
                 </button>
               ),
@@ -3272,11 +3091,11 @@ export default function ResumeEditorPage() {
         <div className="flex items-center justify-between gap-3 rounded-xl border border-border-theme bg-surface px-3.5 py-2 text-xs text-content-secondary shadow-xs" role="note">
           <div className="flex items-center gap-2">
             <Lock className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400 shrink-0" aria-hidden="true" />
-            <span>Keep this page open until you save or download your resume. Downloading is free; sign in to save a copy to your account.</span>
+            <span>You can return to this draft while browsing in this tab. Download or save it before refreshing or closing the tab.</span>
           </div>
           <button
             type="button"
-            onClick={() => signIn(location.pathname + location.search)}
+            onClick={handleOpenSaveModal}
             className="shrink-0 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
           >
             Sign in
@@ -3284,7 +3103,9 @@ export default function ResumeEditorPage() {
         </div>
       )}
 
-      {error && <p className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs text-rose-800 dark:text-rose-200" role="alert">{error}</p>}
+      {error && <p className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs text-rose-800 dark:text-rose-200" role="alert">{error}{' '}
+        <button type="button" className="font-semibold underline" onClick={() => requestFeedback('problem')}>Report a problem</button>
+      </p>}
       {downloaded === 'earlier' && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200" role="status">
           <span>An earlier version was downloaded. Download again to include your latest changes.</span>
@@ -3575,7 +3396,7 @@ export default function ResumeEditorPage() {
             pageCount={pageCount}
             warning={previewWarning}
             error={previewError}
-            onRetry={() => setPreviewNonce((value) => value + 1)}
+            onRetry={retryPreview}
             document={draft}
             presentation={editor.presentation}
             canvasActions={canvasActions}
@@ -3855,13 +3676,13 @@ export default function ResumeEditorPage() {
                           <span
                             data-testid={`section-complete-${tab.id}`}
                             aria-hidden="true"
-                            className="inline-flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0"
+                            className="inline-flex items-center justify-center text-emerald-600 dark:text-zinc-300 shrink-0"
                           >
                             <Check className="h-3 w-3 stroke-[2.5]" />
                           </span>
                         )}
                         {suggestionCount > 0 && (
-                          <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">{suggestionCount}</span>
+                          <span aria-hidden="true" className="rounded-full bg-amber-100 dark:bg-zinc-800 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-zinc-100">{suggestionCount}</span>
                         )}
                       </button>
                     )
@@ -3870,7 +3691,7 @@ export default function ResumeEditorPage() {
                     <button
                       type="button"
                       onClick={addCustomSection}
-                      className="journey-tab !min-h-8 !px-2.5 !py-1 !text-xs inline-flex items-center gap-1 text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium whitespace-nowrap cursor-pointer shrink-0"
+                      className="journey-tab !min-h-8 !px-2.5 !py-1 !text-xs inline-flex items-center gap-1 text-brand-600 dark:text-zinc-300 hover:text-brand-700 dark:hover:text-zinc-300 font-medium whitespace-nowrap cursor-pointer shrink-0"
                       title="Add a new custom section"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -3896,19 +3717,9 @@ export default function ResumeEditorPage() {
                   </button>
                 </div>
               </div>
-              <div
-                role="progressbar"
-                aria-valuenow={activeTabIndex + 1}
-                aria-valuemin={1}
-                aria-valuemax={tabs.length}
-                aria-label="Resume completion progress"
-                className="h-0.5 w-full overflow-hidden bg-slate-200/70 dark:bg-slate-800"
-              >
-                <div
-                  className="h-full bg-brand-600 dark:bg-sky-400 transition-all duration-300 ease-out motion-reduce:transition-none"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
+              <p className="border-t border-border-theme px-3 py-1 text-xs font-medium tabular-nums text-content-secondary">
+                {sectionPosition} · {tabs[activeTabIndex]?.label}
+              </p>
             </div>
           </div>
           <div ref={editPanelRef} role="region" aria-label={`${tabs[activeTabIndex]?.label ?? 'Resume'} details`} tabIndex={-1} className="card journey-panel journey-focus-target grid grid-cols-1 min-w-0 scroll-mt-24 gap-4">
@@ -3947,7 +3758,7 @@ export default function ResumeEditorPage() {
                 onClearHighlight={() => {
                   setHighlightTarget(null)
                   try {
-                    sessionStorage.removeItem('resumeEditor_highlightTarget')
+                    handoffStorage.removeItem('highlight')
                   } catch {}
                 }}
               />
@@ -3976,7 +3787,7 @@ export default function ResumeEditorPage() {
                 onClearHighlight={() => {
                   setHighlightTarget(null)
                   try {
-                    sessionStorage.removeItem('resumeEditor_highlightTarget')
+                    handoffStorage.removeItem('highlight')
                   } catch {}
                 }}
               />
@@ -4005,9 +3816,6 @@ export default function ResumeEditorPage() {
 
               <div className="text-[11px] font-medium text-content-muted hidden sm:flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
-                <span>Step {activeTabIndex + 1} of {tabs.length} · {tabs[activeTabIndex]?.label}</span>
-                <span className="font-semibold tabular-nums text-brand-600 dark:text-sky-400">{progressPercent}%</span>
-                <span aria-hidden="true">·</span>
                 <kbd className="rounded border border-border-theme bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-content-secondary">
                   Cmd/Ctrl + [ or ]
                 </kbd>
@@ -4040,244 +3848,6 @@ export default function ResumeEditorPage() {
   )
 }
 
-function pendingHandoffMatches(pathname: string): boolean {
-  const storedPath = sessionStorage.getItem('resumeEditor_pendingPath')
-  return !storedPath || storedPath === pathname
-}
-
-function readPendingEditorDraft(pathname: string) {
-  if (!hasPendingEditorHandoff(pathname)) return null
-  const value = sessionStorage.getItem('resumeEditor_pendingDraft')
-  if (!value) return null
-  const restored = synchronizeResumeSectionOrder(JSON.parse(value) as StructuredResume)
-  prepareResumeForPreview(restored)
-  const decisionsValue = sessionStorage.getItem('resumeEditor_pendingDecisions')
-  const restoredDecisions = decisionsValue ? JSON.parse(decisionsValue) as ResumeProposalDecision[] : []
-  if (!Array.isArray(restoredDecisions)) throw new TypeError('Invalid resume decisions.')
-  return { document: restored, decisions: restoredDecisions }
-}
-
-function hasPendingEditorHandoff(pathname: string): boolean {
-  return pendingHandoffMatches(pathname)
-    && Boolean(sessionStorage.getItem('resumeEditor_pendingAction'))
-    && Boolean(sessionStorage.getItem('resumeEditor_pendingDraft'))
-}
-
-function clearPendingEditorHandoff() {
-  for (const key of ['resumeEditor_pendingDraft', 'resumeEditor_pendingDecisions', 'resumeEditor_pendingAction', 'resumeEditor_pendingPath']) {
-    sessionStorage.removeItem(key)
-  }
-}
-
-function signature(
-  document: StructuredResume,
-  decisions: ResumeProposalDecision[],
-  presentation?: ResumePresentation | null,
-): string {
-  return JSON.stringify(canonicalize({ document, decisions, presentation: presentation ?? null }))
-}
-
-function documentSignature(document: StructuredResume): string {
-  return JSON.stringify(canonicalize(document))
-}
-
-function canonicalize(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonicalize)
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>)
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([key, item]) => [key, canonicalize(item)]),
-    )
-  }
-  return value
-}
-
 function StatePanel({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   return <section className="mx-auto max-w-lg py-16 text-center"><h1 className="text-2xl font-semibold text-slate-900 dark:text-white">{title}</h1><p className="mt-3 text-slate-600 dark:text-slate-300">{body}</p>{children}</section>
-}
-
-function GuestStartPanel({ onReady }: { onReady: (created: GuestResumeDocument) => void }) {
-  const { signIn } = useAuth()
-  const [method, setMethod] = useState<'vault' | 'upload' | 'scratch' | null>(null)
-  const [fullName, setFullName] = useState('')
-  const [working, setWorking] = useState(false)
-  const [startError, setStartError] = useState<string | null>(null)
-
-  async function startFromScratch() {
-    const candidateName = fullName.trim()
-    if (!candidateName || working) return
-    setWorking(true)
-    setStartError(null)
-    try {
-      onReady(await createGuestResume(candidateName))
-    } catch (caught) {
-      setStartError(caught instanceof Error ? caught.message : 'Could not create this resume.')
-    } finally {
-      setWorking(false)
-    }
-  }
-
-  return (
-    <div className="flex-1 flex flex-col justify-center py-4">
-      <section className="mx-auto w-full max-w-5xl">
-        <div>
-          <Link to="/resume-editor" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800 transition-colors dark:text-brand-400 dark:hover:text-brand-300">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My resumes
-          </Link>
-        </div>
-
-        <header className="mt-2 mb-6">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Build and download a resume</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Begin with a guided blank resume and download the finished PDF for free without signing in.
-            Sign in to import an existing file with AI, save drafts, or generate from your Career Vault.
-          </p>
-        </header>
-
-        <div className="grid gap-4 sm:grid-cols-3" role="group" aria-label="Resume starting method">
-          <button
-            type="button"
-            aria-pressed={method === 'vault'}
-            onClick={() => { setMethod('vault'); setStartError(null) }}
-            className={`group min-h-32 rounded-2xl border p-5 text-left transition-colors shadow-xs ${method === 'vault' ? 'border-brand-500 bg-brand-50/80 dark:border-brand-500 dark:bg-brand-950/40' : 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'vault' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
-                <Sparkles className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${method === 'vault' ? 'border-brand-200 bg-white/90 text-brand-700 dark:border-brand-800 dark:bg-slate-900 dark:text-brand-300' : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
-                <Lock className="h-3 w-3" aria-hidden="true" /> Sign in
-              </span>
-            </div>
-            <span className="mt-4 block text-base font-bold text-slate-900 dark:text-white">Generate from Career Vault</span>
-            <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Synthesize a tailored resume directly from your career notes and a job link.</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={method === 'upload'}
-            onClick={() => { setMethod('upload'); setStartError(null) }}
-            className={`group min-h-32 rounded-2xl border p-5 text-left transition-colors shadow-xs ${method === 'upload' ? 'border-brand-500 bg-brand-50/80 dark:border-brand-500 dark:bg-brand-950/40' : 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'upload' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
-                <Upload className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${method === 'upload' ? 'border-brand-200 bg-white/90 text-brand-700 dark:border-brand-800 dark:bg-slate-900 dark:text-brand-300' : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
-                <Lock className="h-3 w-3" aria-hidden="true" /> Sign in
-              </span>
-            </div>
-            <span className="mt-4 block text-base font-bold text-slate-900 dark:text-white">Use an existing resume</span>
-            <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Sign in to import a PDF or DOCX with AI parsing and edit it in your workspace.</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={method === 'scratch'}
-            onClick={() => { setMethod('scratch'); setStartError(null) }}
-            className={`group min-h-32 rounded-2xl border p-5 text-left transition-colors shadow-xs ${method === 'scratch' ? 'border-brand-500 bg-brand-50/80 dark:border-brand-500 dark:bg-brand-950/40' : 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}
-          >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${method === 'scratch' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400'}`}>
-              <FileText className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <span className="mt-4 block text-base font-bold text-slate-900 dark:text-white">Start from scratch</span>
-            <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">Enter your details and experience one section at a time.</span>
-          </button>
-        </div>
-
-        {method === 'vault' && (
-          <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs">
-            <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400 text-xs font-bold uppercase tracking-wider mb-2">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>Career Vault Synthesis</span>
-            </div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Sign in to generate with Career Vault</h2>
-            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">
-              Career Vault securely stores your master career accomplishments and generates 1-click tailored resumes for any job link. Sign in to your account to access your Career Vault.
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => signIn('/resume-editor/new')}
-                className="journey-btn-primary"
-              >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Sign in to access Career Vault</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {method === 'upload' && (
-          <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs">
-            <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400 text-xs font-bold uppercase tracking-wider mb-2">
-              <Lock className="h-4 w-4" aria-hidden="true" />
-              <span>AI Resume Import</span>
-            </div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Sign in to import an existing resume</h2>
-            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">
-              Uploading a PDF or DOCX uses AI parsing to extract your sections accurately and saves your draft to your account. Sign in to import an existing resume, or start from scratch for free without an account.
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => signIn('/resume-editor/new')}
-                className="journey-btn-primary"
-              >
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                <span>Sign in to import resume</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setMethod('scratch'); setStartError(null) }}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-              >
-                <FileText className="h-4 w-4" aria-hidden="true" />
-                <span>Start from scratch instead</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {method === 'scratch' && (
-          <form 
-            className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs" 
-            onSubmit={(event) => { event.preventDefault(); void startFromScratch() }}
-          >
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Start with your name</h2>
-            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">Use the name you want employers to see. You will add the rest one section at a time.</p>
-            <label className="mt-4 block max-w-md">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">Full name</span>
-              <input
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                value={fullName}
-                maxLength={200}
-                autoComplete="name"
-                placeholder="E.g. Jane Doe"
-                required
-                onChange={(event) => setFullName(event.target.value)}
-              />
-            </label>
-            {startError && <p className="mt-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 p-2.5 text-xs font-medium text-rose-700 dark:text-rose-300" role="alert">{startError}</p>}
-            <button
-              type="submit"
-              disabled={!fullName.trim() || working}
-              aria-busy={working}
-              className="journey-btn-primary mt-4"
-            >
-              {working ? (
-                <>
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
-                  <span>Creating resume...</span>
-                </>
-              ) : (
-                <span>Create resume and continue</span>
-              )}
-            </button>
-          </form>
-        )}
-      </section>
-    </div>
-  )
 }

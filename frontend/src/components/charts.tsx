@@ -1,7 +1,4 @@
 import {
-  Cell,
-  Pie,
-  PieChart,
   PolarAngleAxis,
   PolarGrid,
   PolarRadiusAxis,
@@ -36,62 +33,6 @@ export function ScoreRadar({ result }: { result: AnalysisResult }) {
             <Radar dataKey="value" stroke="#007ba7" fill="#007ba7" fillOpacity={0.35} />
           </RadarChart>
         </ResponsiveContainer>
-      </div>
-    </div>
-  )
-}
-
-/** Donut of matched vs missing skills with a big count in the middle. */
-export function SkillsCoverage({ matched, missing }: { matched: number; missing: number }) {
-  const total = matched + missing
-  if (total === 0) {
-    return (
-      <div className="grid h-56 place-items-center text-sm text-slate-500">
-        No skills detected in the job description.
-      </div>
-    )
-  }
-  const data = [
-    { name: 'Matched', value: matched, color: '#007ba7' },
-    { name: 'Missing', value: missing, color: '#e11d48' },
-  ]
-  return (
-    <div className="w-full" role="img" aria-label={`Skills coverage: ${matched} matched and ${missing} missing out of ${total} identified skills.`}>
-      <div aria-hidden="true">
-        <div className="relative h-48 w-full">
-          <ResponsiveContainer>
-            <PieChart>
-              <Pie
-                data={data}
-                dataKey="value"
-                innerRadius="64%"
-                outerRadius="86%"
-                startAngle={90}
-                endAngle={-270}
-                paddingAngle={2}
-                stroke="none"
-              >
-                {data.map((d) => (
-                  <Cell key={d.name} fill={d.color} />
-                ))}
-              </Pie>
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-3xl font-bold text-slate-900 dark:text-white">
-              {matched}/{total}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">skills matched</span>
-          </div>
-        </div>
-        <div className="mt-2 flex items-center justify-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ background: '#007ba7' }} /> Matched {matched}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ background: '#e11d48' }} /> Missing {missing}
-          </span>
-        </div>
       </div>
     </div>
   )
