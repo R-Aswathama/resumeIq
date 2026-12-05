@@ -987,12 +987,6 @@ export default function ReportView({
             </button>
           ) : null}
 
-          {!readOnly && !canManageSharing && user && status?.enforcement_mode === 'disabled' && (
-            <button type="button" onClick={() => void copyText(window.location.href)} className={REPORT_SECONDARY_BTN} title="Legacy shareable link works for 24 hours after the analysis">
-              {copied ? '✓ Copied — expires in 24h' : 'Copy share link'}
-            </button>
-          )}
-
           <Link
             to="/#analyze"
             onClick={() => setActiveAction('new-analysis')}

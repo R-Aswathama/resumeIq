@@ -838,7 +838,7 @@ async def get_resume_document(
             db.refresh(document)
             return editor_document_response(report_id, document)
         except Exception as exc:
-            logger.warning("On-demand resume extraction failed for report %s: %s", report_id, exc)
+            logger.warning("On-demand resume extraction failed category=%s", type(exc).__name__)
 
     return editor_document_response(report_id, None)
 

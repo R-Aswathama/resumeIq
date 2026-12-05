@@ -103,9 +103,8 @@ async def run_vault_upgrade(
     injection_flags = scan_for_injection(vault_text)
     if injection_flags:
         logger.warning(
-            "Ignoring possible prompt-injection content in Career Vault for user_id=%s: %s",
-            user_id,
-            injection_flags[:5],
+            "Ignoring possible prompt-injection content in Career Vault count=%d",
+            len(injection_flags),
         )
 
     llm = provider or get_provider()
@@ -528,9 +527,8 @@ async def run_vault_generate_resume(
     injection_flags = scan_for_injection(content)
     if injection_flags:
         logger.warning(
-            "Ignoring possible prompt-injection content in Career Vault for user_id=%s: %s",
-            user_id,
-            injection_flags[:5],
+            "Ignoring possible prompt-injection content in Career Vault count=%d",
+            len(injection_flags),
         )
 
     llm = provider or get_provider()

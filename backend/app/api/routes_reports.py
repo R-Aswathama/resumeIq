@@ -1,8 +1,4 @@
-"""Private report retrieval plus temporary legacy-report compatibility.
-
-Owned reports are always private. Only unowned reports created before the
-private-by-default cutover can use the short-lived legacy ID lookup path.
-"""
+"""Private report retrieval and owner-authorized report operations."""
 from __future__ import annotations
 
 import logging
@@ -43,7 +39,6 @@ from app.services.analysis_service import (
     run_outreach_kit,
 )
 from app.services.jd_parser import JobDescriptionError, get_jd_text, job_description_http_exception
-from app.services.report_ttl import expiry_cutoff
 from app.services.report_share_links import create_share_link, resolve_active_share_link, revoke_share_link
 from app.services.resume_document_service import new_resume_document_defaults
 from app.services.resume_extraction import normalize_structured_resume
@@ -61,13 +56,8 @@ def require_cover_letter_enabled() -> None:
 
 
 def _owned_report_or_404(db: Session, report_id: str, user_id: str) -> Analysis:
-    row = db.query(Analysis).filter(Analysis.id == report_id).first()
+    row = db.query(Analysis).filter(Analysis.id == report_id, Analysis.user_id == user_id).one_or_none()
     if row is None:
-        raise HTTPException(status_code=404, detail="This report was not found.")
-    if row.user_id is None:
-        row.user_id = user_id
-        db.commit()
-    elif row.user_id != user_id:
         raise HTTPException(status_code=404, detail="This report was not found.")
     return row
 
@@ -78,58 +68,31 @@ def get_report(
     auth_context: CurrentAuthContext | None = Depends(require_user_when_enforced),
     db: Session = Depends(get_db),
 ) -> AnalysisResponse:
-    row = db.query(Analysis).filter(Analysis.id == report_id).one_or_none()
-    if row is None:
-        raise HTTPException(status_code=404, detail="This report was not found or the link has expired.")
-
-    if row.user_id is not None:
-        # A foreign report intentionally looks identical to an unknown report.
-        if auth_context is None or row.user_id != auth_context.user.id:
-            raise HTTPException(status_code=404, detail="This report was not found or the link has expired.")
-    elif settings.auth_enforcement_required:
-        raise HTTPException(status_code=404, detail="This report was not found or the link has expired.")
-    else:
-        # Compare in SQL so SQLite's timezone-naive datetime round-trip does
-        # not change legacy expiry behavior.
-        row = (
-            db.query(Analysis)
-            .filter(
-                Analysis.id == report_id,
-                Analysis.user_id.is_(None),
-                Analysis.created_at >= expiry_cutoff(),
-            )
-            .one_or_none()
-        )
-        if row is None:
-            raise HTTPException(status_code=404, detail="This report was not found or the link has expired.")
-        if auth_context is not None:
-            row.user_id = auth_context.user.id
-            db.commit()
-
-    is_owner = auth_context is not None and row.user_id == auth_context.user.id
+    if auth_context is None:
+        raise HTTPException(status_code=404, detail="This report was not found.")
+    row = _owned_report_or_404(db, report_id, auth_context.user.id)
     structured_resume = None
     proposals = None
-    if is_owner:
-        resume_doc = (
-            db.query(ResumeDocument)
-            .filter(
-                ResumeDocument.analysis_id == row.id,
-                ResumeDocument.user_id == auth_context.user.id,
-            )
-            .one_or_none()
+    resume_doc = (
+        db.query(ResumeDocument)
+        .filter(
+            ResumeDocument.analysis_id == row.id,
+            ResumeDocument.user_id == auth_context.user.id,
         )
-        if resume_doc is not None:
-            raw_data = resume_doc.saved_data or resume_doc.source_data
-            if raw_data:
-                try:
-                    structured_resume = StructuredResume.model_validate(raw_data)
-                except Exception as exc:
-                    logger.warning("Could not validate structured resume for report %s: %s", row.id, exc)
-            if resume_doc.proposals:
-                try:
-                    proposals = [ResumeProposal.model_validate(p) for p in resume_doc.proposals]
-                except Exception:
-                    logger.warning("Could not validate proposals for report %s", row.id)
+        .one_or_none()
+    )
+    if resume_doc is not None:
+        raw_data = resume_doc.saved_data or resume_doc.source_data
+        if raw_data:
+            try:
+                structured_resume = StructuredResume.model_validate(raw_data)
+            except Exception as exc:
+                logger.warning("Could not validate structured resume category=%s", type(exc).__name__)
+        if resume_doc.proposals:
+            try:
+                proposals = [ResumeProposal.model_validate(p) for p in resume_doc.proposals]
+            except Exception:
+                logger.warning("Could not validate proposals for report %s", row.id)
 
     return AnalysisResponse(
         id=row.id,
@@ -137,7 +100,7 @@ def get_report(
         provider=row.provider,
         result=AnalysisResult.model_validate(row.result),
         persisted=True,
-        is_owner=is_owner,
+        is_owner=True,
         structured_resume=structured_resume,
         proposals=proposals,
     )

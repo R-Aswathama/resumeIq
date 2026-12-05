@@ -529,3 +529,19 @@ def test_get_report_returns_structured_resume_for_owner(monkeypatch, client, ses
     assert data["is_owner"] is True
     assert data["structured_resume"] is not None
     assert data["structured_resume"]["contact"]["full_name"] == "Alex Candidate"
+
+
+@pytest.mark.parametrize("mode", ["disabled", "observe", "required"])
+def test_ownerless_reports_remain_inaccessible(monkeypatch, client, session_factory, mode):
+    monkeypatch.setattr(settings, "auth_enforcement_mode", mode)
+    with session_factory() as db:
+        db.add(Analysis(id="legacy-report", result={}, user_id=None))
+        db.commit()
+
+    token, csrf = _session_for(session_factory, "unrelated-user")
+    client.cookies.set(settings.auth_session_cookie_name, token)
+    headers = {"Origin": "http://localhost:5173", "X-CSRF-Token": csrf}
+    assert client.get("/api/reports/legacy-report").status_code == 404
+    assert client.post("/api/reports/legacy-report/share-links", headers=headers).status_code == 404
+    with session_factory() as db:
+        assert db.get(Analysis, "legacy-report").user_id is None

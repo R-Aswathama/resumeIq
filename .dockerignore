@@ -25,3 +25,8 @@ backend/static/
 .idea/
 *.log
 .azure/
+**/uploads/
+**/*.pem
+**/*.key
+**/*.pfx
+**/UsersData.sql

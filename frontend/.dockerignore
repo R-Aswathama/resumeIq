@@ -1,3 +1,13 @@
 node_modules
 dist
 .vite
+**/.env
+**/.env.*
+!**/.env.example
+**/*.db
+**/*.sqlite3
+**/uploads/
+**/*.pem
+**/*.key
+**/*.pfx
+**/UsersData.sql
