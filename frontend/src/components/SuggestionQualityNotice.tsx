@@ -21,7 +21,7 @@ export default function SuggestionQualityNotice({
     <div
       role="note"
       aria-label="Recommendation verification status"
-      className={`rounded-2xl border border-amber-200/90 border-l-4 border-l-amber-500 bg-amber-50/70 p-4 text-sm text-slate-800 shadow-sm dark:border-slate-800 dark:border-l-amber-400 dark:bg-slate-900/95 dark:text-slate-200 ${className}`}
+      className={`recommendation-quality-notice rounded-2xl border border-amber-200/90 border-l-4 border-l-amber-500 bg-amber-50/70 p-4 text-sm text-slate-800 shadow-sm dark:border-slate-800 dark:border-l-amber-400 dark:bg-slate-900/95 dark:text-slate-200 ${className}`}
     >
       <p className="font-semibold text-amber-950 dark:text-amber-300">
         {unverified ? 'Recommendations are unverified' : 'Some recommendations need review'}

@@ -29,7 +29,9 @@ function AppLayout() {
   const { user } = useAuth()
   const location = useLocation()
   const isReportPage = useMatch('/report/:id') !== null
-  const isSharedReportPage = useMatch('/share/:token') !== null || useMatch('/showcase/:token') !== null
+  const shareMatch = useMatch('/share/:token')
+  const showcaseMatch = useMatch('/showcase/:token')
+  const isSharedReportPage = shareMatch !== null || showcaseMatch !== null
   const isReportResumeEditorPage = useMatch('/report/:id/resume') !== null
   const isStandaloneResumeEditorPage = useMatch('/resume/:id') !== null
   const isGuestResumeEditorPage = useMatch('/resume-editor/guest') !== null

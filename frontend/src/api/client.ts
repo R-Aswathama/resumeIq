@@ -2,6 +2,7 @@ import axios from 'axios'
 import type {
   AnalysisResult,
   AnalysisResponse,
+  ShowcaseReport,
   CompanyProfile,
   CoverLetter,
   CreatedReportShareLink,
@@ -215,9 +216,9 @@ export async function getReport(id: string): Promise<AnalysisResponse> {
   }
 }
 
-export async function getSharedReport(token: string): Promise<AnalysisResponse> {
+export async function getSharedReport(token: string): Promise<ShowcaseReport> {
   try {
-    const { data } = await api.get<AnalysisResponse>(`/showcase/${encodeURIComponent(token)}`)
+    const { data } = await api.get<ShowcaseReport>(`/showcase/${encodeURIComponent(token)}`)
     return data
   } catch (err) {
     throw buildApiError(err, 'This shared report is unavailable.')
@@ -274,6 +275,14 @@ export async function submitFeedback(submission: FeedbackSubmission): Promise<Fe
     return data
   } catch (err) {
     throw buildApiError(err, 'Could not send your feedback. Please try again.')
+  }
+}
+
+export async function recordReportReviewEvent(reportId: string, event: 'first_review' | 'accepted_edit' | 'pdf_export' | 'docx_export'): Promise<void> {
+  try {
+    await api.post(`/reports/${encodeURIComponent(reportId)}/review-events`, { event })
+  } catch {
+    // A diagnostics failure must never interrupt reviewing or editing a draft.
   }
 }
 

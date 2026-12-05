@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { QualitySuggestion, RequirementEvidenceReport, SourcePassage, SuggestionEvidence } from '../types'
-import { evidenceCopy, isBogusJobExcerpt } from './reportSuggestions'
+import { evidenceCopy, isBogusJobExcerpt, isSourceExcerpt } from './reportSuggestions'
 import { Section } from './ui'
 
 const SOURCE_LABELS: Record<SuggestionEvidence['source'], string> = {
@@ -41,7 +41,7 @@ const MATCH_LABELS = {
   not_found: MATCH_CONFIG.not_found.label,
 } as const
 
-function passageEvidence(passage: SourcePassage): SuggestionEvidence {
+export function passageEvidence(passage: SourcePassage): SuggestionEvidence {
   return { source: passage.source, locator: passage.locator, excerpt: passage.text, citation: passage }
 }
 
@@ -57,6 +57,9 @@ export function SourceQuotation({ evidence }: { evidence: SuggestionEvidence }) 
     cleanLocator.toLowerCase() === 'job description' ||
     cleanLocator.toLowerCase() === 'resume'
 
+  const copy = evidenceCopy(evidence.source, evidence.excerpt)
+  const Text = isSourceExcerpt(evidence.source, evidence.excerpt) ? 'blockquote' : 'p'
+
   return (
     <div className="min-w-0 border-l-2 border-brand-200 dark:border-brand-800 pl-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -67,9 +70,7 @@ export function SourceQuotation({ evidence }: { evidence: SuggestionEvidence }) 
           </span>
         )}
       </div>
-      <blockquote className="journey-copy mt-1.5 whitespace-pre-wrap">
-        {evidenceCopy(evidence.source, evidence.excerpt)}
-      </blockquote>
+      <Text className="journey-copy mt-1.5 whitespace-pre-wrap">{copy}</Text>
       {citation && (
         <p className="mt-2 break-words text-xs leading-5 text-slate-600 dark:text-slate-400">
           Extracted text {citation.line_start === citation.line_end ? `line ${citation.line_start}` : `lines ${citation.line_start}-${citation.line_end}`}
@@ -128,7 +129,7 @@ export default function RecommendationEvidence({
   )
 }
 
-export function isMeaningfulRequirement(
+function isMeaningfulRequirement(
   item: RequirementEvidenceReport['requirements'][number],
 ): boolean {
   if (
@@ -141,13 +142,14 @@ export function isMeaningfulRequirement(
   return Boolean(item.topic.trim())
 }
 
-export function deduplicateRequirements(
+function deduplicateRequirements(
   requirements: RequirementEvidenceReport['requirements'],
 ): RequirementEvidenceReport['requirements'] {
   const map = new Map<string, RequirementEvidenceReport['requirements'][number]>()
 
   for (const item of requirements) {
-    const key = item.topic.trim().toLowerCase().replace(/\s+/g, ' ')
+    // One topic can occur in separate requirements with different scopes.
+    const key = JSON.stringify([item.topic, item.requirement.text].map((value) => value.trim().toLowerCase().replace(/\s+/g, ' ')))
     const existing = map.get(key)
     if (!existing) {
       map.set(key, item)
@@ -186,6 +188,32 @@ export function deduplicateRequirements(
   return Array.from(map.values())
 }
 
+export function reviewedRequirements(mapping?: RequirementEvidenceReport | null) {
+  if (!Array.isArray(mapping?.requirements)) return []
+  return deduplicateRequirements(mapping.requirements.filter((item) => {
+    const passage = item.requirement
+    return passage?.source === 'job_description' && passage.passage_id && passage.document_version &&
+      passage.document_version === mapping.job_description_version && isSourceExcerpt(passage.source, passage.text) &&
+      Object.prototype.hasOwnProperty.call(MATCH_CONFIG, item.match_status) && isMeaningfulRequirement(item)
+  }))
+}
+
+// Filter before merging equivalent requirements so private gaps cannot contribute a quotation.
+export function sharedRequirements(mapping?: RequirementEvidenceReport | null) {
+  if (!mapping?.resume_version || !Array.isArray(mapping.requirements)) return []
+  return reviewedRequirements({
+    ...mapping,
+    requirements: mapping.requirements
+      .filter(item => item.match_status === 'potential_support')
+      .map(item => ({
+        ...item,
+        resume_evidence: item.resume_evidence.filter(p => p.source === 'resume' && p.passage_id &&
+          p.document_version === mapping.resume_version && isSourceExcerpt(p.source, p.text)),
+      }))
+      .filter(item => item.resume_evidence.length > 0),
+  })
+}
+
 export function RequirementEvidenceView({
   mapping,
   onlySupported = false,
@@ -195,10 +223,8 @@ export function RequirementEvidenceView({
 }) {
   const [filter, setFilter] = useState<'all' | 'not_found' | 'potential_support' | 'needs_clarification'>('all')
 
-  const validRequirements = deduplicateRequirements(mapping.requirements.filter(isMeaningfulRequirement))
-  const baseRequirements = onlySupported
-    ? validRequirements.filter((item) => item.match_status === 'potential_support')
-    : validRequirements
+  const validRequirements = onlySupported ? sharedRequirements(mapping) : reviewedRequirements(mapping)
+  const baseRequirements = validRequirements
 
   if (onlySupported && baseRequirements.length === 0) {
     return null

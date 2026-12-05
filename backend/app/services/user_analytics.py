@@ -389,3 +389,7 @@ def track_suggestion_quality(
 def track_suggestion_feedback(action: str) -> None:
     """Count feedback without recording a report, account, or recommendation contents."""
     logger.info("quality_event event=suggestion_feedback action=%s", action)
+
+
+def track_report_review_event(report_id: str, event: Literal["first_review", "accepted_edit", "pdf_export", "docx_export"]) -> None:
+    logger.info("report_review event=%s report_id=%s", event, report_id)

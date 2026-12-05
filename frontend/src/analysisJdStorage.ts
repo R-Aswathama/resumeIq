@@ -54,3 +54,32 @@ export function clearAnalysisJdContext(reportId?: string | null): void {
     // sessionStorage unavailable
   }
 }
+
+type DocumentKind = 'report' | 'resume'
+type Id = string | null | undefined
+const PREFIX = 'resumeiq_job_context_v2:'
+
+function accountPrefix(userId: string) {
+  return PREFIX + encodeURIComponent(userId) + ':'
+}
+
+function documentKey(userId: Id, kind: DocumentKind, id: Id) {
+  return userId && id ? accountPrefix(userId) + kind + ':' + encodeURIComponent(id) : null
+}
+
+type EditorEntry = 'guidance' | 'highlight' | 'appliedDraft'
+
+export function editorHandoffStorage(userId: Id, kind: DocumentKind, id: Id) {
+  const key = documentKey(userId, kind, id)
+  return {
+    getItem(entry: EditorEntry) {
+      try { return key ? sessionStorage.getItem(key + ':' + entry) : null } catch { return null }
+    },
+    setItem(entry: EditorEntry, value: string) {
+      try { if (key) sessionStorage.setItem(key + ':' + entry, value) } catch { /* Storage may be disabled. */ }
+    },
+    removeItem(entry: EditorEntry) {
+      try { if (key) sessionStorage.removeItem(key + ':' + entry) } catch { /* Storage may be disabled. */ }
+    },
+  }
+}
