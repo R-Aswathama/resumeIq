@@ -2,6 +2,7 @@ import axios from 'axios'
 import type {
   AnalysisResult,
   AnalysisResponse,
+  ShowcaseReport,
   CompanyProfile,
   CoverLetter,
   CreatedReportShareLink,
@@ -123,8 +124,7 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-export interface AnalyzeParams {
-  resume: File
+export type AnalyzeParams = ({ resume: File; resumeId?: never } | { resumeId: string; resume?: never }) & {
   jdText?: string
   jdUrl?: string
   company?: string
@@ -191,7 +191,8 @@ function buildApiError(err: unknown, fallback: string): ErrorWithJdFallback {
 
 export async function analyze(params: AnalyzeParams): Promise<AnalysisResponse> {
   const form = new FormData()
-  form.append('resume', params.resume)
+  if (params.resume) form.append('resume', params.resume)
+  else form.append('resume_id', params.resumeId)
   if (params.jdText) form.append('jd_text', params.jdText)
   if (params.jdUrl) form.append('jd_url', params.jdUrl)
   if (params.company) form.append('company', params.company)
@@ -202,7 +203,18 @@ export async function analyze(params: AnalyzeParams): Promise<AnalysisResponse> 
     const { data } = await api.post<AnalysisResponse>('/analyze', form)
     return data
   } catch (err) {
-    throw buildApiError(err, 'Analysis failed. Please try again.')
+    const error = buildApiError(err, 'Analysis failed. Please try again.')
+    if (axios.isAxiosError(err) && err.response?.status === 429) {
+      const retry = readResponseHeader(err.response.headers, 'Retry-After')
+      if (retry) {
+        const retryAt = /^\d+$/.test(retry) ? Date.now() + Number(retry) * 1000 : Date.parse(retry)
+        const date = new Date(retryAt)
+        if (retryAt > Date.now() && Number.isFinite(date.getTime())) {
+          error.message += ` Try again after ${date.toLocaleString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit', month: 'short', day: 'numeric' })}.`
+        }
+      }
+    }
+    throw error
   }
 }
 
@@ -215,9 +227,9 @@ export async function getReport(id: string): Promise<AnalysisResponse> {
   }
 }
 
-export async function getSharedReport(token: string): Promise<AnalysisResponse> {
+export async function getSharedReport(token: string): Promise<ShowcaseReport> {
   try {
-    const { data } = await api.get<AnalysisResponse>(`/showcase/${encodeURIComponent(token)}`)
+    const { data } = await api.get<ShowcaseReport>(`/showcase/${encodeURIComponent(token)}`)
     return data
   } catch (err) {
     throw buildApiError(err, 'This shared report is unavailable.')
@@ -274,6 +286,14 @@ export async function submitFeedback(submission: FeedbackSubmission): Promise<Fe
     return data
   } catch (err) {
     throw buildApiError(err, 'Could not send your feedback. Please try again.')
+  }
+}
+
+export async function recordReportReviewEvent(reportId: string, event: 'first_review' | 'accepted_edit' | 'pdf_export' | 'docx_export'): Promise<void> {
+  try {
+    await api.post(`/reports/${encodeURIComponent(reportId)}/review-events`, { event })
+  } catch {
+    // A diagnostics failure must never interrupt reviewing or editing a draft.
   }
 }
 

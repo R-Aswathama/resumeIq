@@ -28,8 +28,12 @@ const OutreachPage = lazy(() => import('./pages/OutreachPage'))
 function AppLayout() {
   const { user } = useAuth()
   const location = useLocation()
+  const reportsSearch = new URLSearchParams(location.search)
+  reportsSearch.set('view', 'reports')
   const isReportPage = useMatch('/report/:id') !== null
-  const isSharedReportPage = useMatch('/share/:token') !== null || useMatch('/showcase/:token') !== null
+  const shareMatch = useMatch('/share/:token')
+  const showcaseMatch = useMatch('/showcase/:token')
+  const isSharedReportPage = shareMatch !== null || showcaseMatch !== null
   const isReportResumeEditorPage = useMatch('/report/:id/resume') !== null
   const isStandaloneResumeEditorPage = useMatch('/resume/:id') !== null
   const isGuestResumeEditorPage = useMatch('/resume-editor/guest') !== null
@@ -77,7 +81,7 @@ function AppLayout() {
               <Route path="/analyze" element={<AnalyzePage />} />
               <Route path="/resume-builder" element={<ResumeBuilderPage />} />
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/reports" element={<Navigate to="/dashboard?view=reports" replace />} />
+              <Route path="/reports" element={<Navigate to={{ pathname: "/dashboard", search: reportsSearch.toString(), hash: location.hash }} replace />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/settings" element={<AccountPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />

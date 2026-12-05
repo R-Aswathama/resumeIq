@@ -1,3 +1,4 @@
+import ReportsPage from './ReportsPage'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
@@ -134,7 +135,7 @@ const MAX_VISIBLE_FILTER_PILLS = 8
 export default function ResumeEditorStartPage() {
   const { user, status, loading, signIn } = useAuth()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const initialView = searchParams.get('view')
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -146,11 +147,9 @@ export default function ResumeEditorStartPage() {
 
   // Search, filter & selection state
   const [searchQuery, setSearchQuery] = useState('')
-  const [activeTab, setActiveTab] = useState<'all' | 'resumes' | 'reports'>(
-    initialView === 'reports' ? 'reports' : initialView === 'resumes' ? 'resumes' : 'all',
-  )
-  const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null)
-  const [activeCompanyFilter, setActiveCompanyFilter] = useState<string | null>(null)
+  const activeTab = initialView === 'reports' || initialView === 'resumes' ? initialView : 'all'
+  const activeTagFilter = searchParams.get('tag') || null
+  const activeCompanyFilter = activeTagFilter ? null : searchParams.get('company') || null
   const [showAllFilterPills, setShowAllFilterPills] = useState(false)
   const [sortBy, setSortBy] = useState<'recent' | 'match_desc' | 'name_asc'>('recent')
   const [currentPage, setCurrentPage] = useState(1)
@@ -181,11 +180,18 @@ export default function ResumeEditorStartPage() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
 
   useEffect(() => {
-    const view = searchParams.get('view')
-    if (view === 'reports' || view === 'resumes' || view === 'all') {
-      setActiveTab(view)
-    }
-  }, [searchParams])
+    setCurrentPage(1)
+  }, [activeTab, activeTagFilter, activeCompanyFilter])
+
+  function setFilters(view: 'all' | 'resumes' | 'reports', tag: string | null, company: string | null) {
+    const next = new URLSearchParams(searchParams)
+    next.set('view', view)
+    if (tag) next.set('tag', tag)
+    else next.delete('tag')
+    if (company) next.set('company', company)
+    else next.delete('company')
+    if (next.toString() !== searchParams.toString()) setSearchParams(next)
+  }
 
   function showToast(msg: string) {
     setToastMessage(msg)
@@ -561,7 +567,7 @@ export default function ResumeEditorStartPage() {
     const nextTags = item.tags.filter((t) => t !== tagToRemove)
     if (activeTagFilter === tagToRemove) {
       const stillUsedElsewhere = allItems.some((other) => other.key !== item.key && other.tags.includes(tagToRemove))
-      if (!stillUsedElsewhere) setActiveTagFilter(null)
+      if (!stillUsedElsewhere) setFilters(activeTab, null, null)
     }
     await persistItemTags(item, nextTags)
   }
@@ -623,9 +629,7 @@ export default function ResumeEditorStartPage() {
 
   function resetAllFilters() {
     setSearchQuery('')
-    setActiveTagFilter(null)
-    setActiveCompanyFilter(null)
-    setActiveTab('all')
+    setFilters('all', null, null)
     setCurrentPage(1)
   }
 
@@ -638,6 +642,7 @@ export default function ResumeEditorStartPage() {
   }
 
   if (!status?.resume_editor_available) {
+    if (user) return <ReportsPage key={user.id} />
     return (
       <section className="mx-auto max-w-lg py-16 text-center">
         <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Resume Builder is temporarily unavailable</h1>
@@ -754,8 +759,7 @@ export default function ResumeEditorStartPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setActiveCompanyFilter(null)
-                  setActiveTagFilter((cur) => (cur === tag ? null : tag))
+                  setFilters(activeTab, activeTagFilter === tag ? null : tag, null)
                   setCurrentPage(1)
                 }}
                 className="hover:underline"
@@ -1010,6 +1014,8 @@ export default function ResumeEditorStartPage() {
               <span>Continue editing</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
+
+            <Link to={`/analyze?resumeId=${encodeURIComponent(resume.id)}`} className="journey-btn-quiet">Analyze this saved resume</Link>
 
             <div className="grid grid-cols-4 gap-1.5 text-xs font-medium">
               <button
@@ -1306,7 +1312,7 @@ export default function ResumeEditorStartPage() {
                 role="tab"
                 aria-selected={activeTab === tab.id}
                 onClick={() => {
-                  setActiveTab(tab.id)
+                  setFilters(tab.id, activeTagFilter, activeCompanyFilter)
                   setCurrentPage(1)
                 }}
                 className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors ${
@@ -1325,8 +1331,7 @@ export default function ResumeEditorStartPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setActiveTagFilter(null)
-                  setActiveCompanyFilter(null)
+                  setFilters(activeTab, null, null)
                   setCurrentPage(1)
                 }}
                 aria-pressed={!activeTagFilter && !activeCompanyFilter}
@@ -1351,15 +1356,10 @@ export default function ResumeEditorStartPage() {
                     aria-pressed={isActive}
                     aria-label={pill.label}
                     onClick={() => {
-                      if (pill.type === 'tag') {
-                        setActiveCompanyFilter(null)
-                        setActiveTagFilter((cur) => (cur === pill.value ? null : pill.value))
-                      } else {
-                        setActiveTagFilter(null)
-                        setActiveCompanyFilter((cur) =>
-                          cur?.toLowerCase() === pill.value.toLowerCase() ? null : pill.value,
-                        )
-                      }
+                      setFilters(activeTab,
+                        pill.type === 'tag' && !isActive ? pill.value : null,
+                        pill.type === 'company' && !isActive ? pill.value : null,
+                      )
                       setCurrentPage(1)
                     }}
                     className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors ${

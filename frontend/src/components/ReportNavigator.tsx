@@ -14,6 +14,16 @@ interface SectionGuideMeta {
 }
 
 const SECTION_GUIDE: Record<string, SectionGuideMeta> = {
+  'showcase-overview': {
+    summary: 'The candidate’s scores, summary and demonstrated skills for this role.',
+    whatItShows: ['Overall match, ATS alignment and level fit.'],
+    howToRead: ['Use the strengths tab to inspect supporting excerpts when available.'],
+  },
+  'showcase-strengths': {
+    summary: 'Skills and supporting evidence for this role.',
+    whatItShows: ['Matched skills and available citations from the resume and job description.'],
+    howToRead: ['Open a matched requirement to compare the cited passages.'],
+  },
   overview: {
     summary:
       'A snapshot of your overall role match, ATS alignment, level fit, and top 3 source-backed improvements.',
@@ -28,6 +38,16 @@ const SECTION_GUIDE: Record<string, SectionGuideMeta> = {
       'On the right, check your Overall match ring, level-fit note, and ATS alignment card (75+ is strong, 60-74 is average, below 60 needs work).',
       'Click "How score works" inside the ATS alignment card to see what extracted-text signals are measured and what cannot be inspected.',
     ],
+  },
+  changes: {
+    summary: 'Review the suggested changes for this role before editing your draft.',
+    whatItShows: ['Changes tied to required qualifications and supported by source evidence appear first.', 'Open a change for its rationale, source excerpts, and available draft actions.'],
+    howToRead: ['Check each suggestion against your experience. You can dismiss it or review it in your draft.'],
+  },
+  readiness: {
+    summary: 'Readiness, level fit and evidence coverage for the target role.',
+    whatItShows: ['Overall match & ATS alignment', 'Required qualifications, blockers and available evidence coverage'],
+    howToRead: ['Review the underlying job requirements before deciding which gaps to address.'],
   },
   'fit-and-gaps': {
     summary:
@@ -75,7 +95,9 @@ export default function ReportNavigator({
   items,
   activeId,
   onSelect,
+  ownerOverview = false,
 }: {
+  ownerOverview?: boolean
   items: ReportNavItem[]
   activeId: string
   onSelect: (id: string) => void
@@ -88,7 +110,7 @@ export default function ReportNavigator({
 
   const displayedGuideId = hoveredGuideId ?? pinnedGuideId
   const displayedItem = displayedGuideId ? items.find((item) => item.id === displayedGuideId) : null
-  const displayedGuide = displayedGuideId ? SECTION_GUIDE[displayedGuideId] : null
+  const displayedGuide = displayedGuideId ? SECTION_GUIDE[ownerOverview && displayedGuideId === 'overview' ? 'changes' : displayedGuideId] : null
 
   useEffect(() => {
     if (pendingFocusId.current !== activeId) return
@@ -111,13 +133,8 @@ export default function ReportNavigator({
 
   return (
     <div className="sticky top-16 z-20 w-full min-w-0">
-      <div
-        className="w-full min-w-0 overflow-x-auto rounded-2xl border border-slate-200/90 bg-white/95 p-1.5 shadow-xs backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/95"
-        role="tablist"
-        aria-label="Report sections"
-      >
-        <div className="flex min-w-max items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-1">
+      <div className="flex min-w-0 flex-col items-start gap-1 rounded-xl border border-border-theme bg-surface p-1.5 sm:flex-row sm:items-center">
+        <div role="tablist" aria-label="Report sections" className="flex w-full min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1">
             <span className="mr-2 hidden shrink-0 pl-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 sm:inline">
               Sections
             </span>
@@ -133,7 +150,7 @@ export default function ReportNavigator({
                   aria-selected={isSelected}
                   aria-controls={`report-panel-${item.id}`}
                   tabIndex={isSelected ? 0 : -1}
-                  className={`inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-xl px-3.5 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] ${
+                  className={`inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl px-3.5 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 active:scale-[0.98] ${
                     isSelected
                       ? 'bg-slate-900 font-semibold text-white shadow-xs dark:bg-white dark:text-zinc-950'
                       : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white'
@@ -157,7 +174,7 @@ export default function ReportNavigator({
             onMouseEnter={() => setHoveredGuideId(activeId)}
             onMouseLeave={() => setHoveredGuideId(null)}
             onClick={() => setPinnedGuideId((current) => (current ? null : activeId))}
-            className={`mr-1 inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+            className={`mr-1 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
               displayedGuide
                 ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-zinc-950'
                 : 'border-slate-200/90 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-zinc-800 dark:bg-zinc-800/70 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-white'
@@ -166,7 +183,6 @@ export default function ReportNavigator({
             <Info className={`h-3.5 w-3.5 ${displayedGuide ? '' : 'text-slate-500 dark:text-zinc-400'}`} aria-hidden="true" />
             <span>How to read</span>
           </button>
-        </div>
       </div>
 
       {displayedGuide && displayedItem && (

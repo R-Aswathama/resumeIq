@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api.routes_reports import _owned_report_or_404
 from app.auth import CurrentAuthContext, require_csrf, require_current_auth_context
+from app.api.resume_access import owned_resume_or_404, require_resume_editor_enabled
 from app.config import settings
 from app.database import get_db
 from app.models import ResumeDocument
@@ -79,11 +80,6 @@ from app.services.user_analytics import (
 
 router = APIRouter(tags=["resume-editor"])
 logger = logging.getLogger("resumeiq.resume-editor")
-
-
-def require_resume_editor_enabled() -> None:
-    if not settings.resume_editor_enabled:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
 
 
 def require_cover_letter_enabled() -> None:
@@ -158,21 +154,6 @@ def _standalone_resume_or_404(db: Session, resume_id: str, user_id: str) -> Resu
             ResumeDocument.id == resume_id,
             ResumeDocument.user_id == user_id,
             ResumeDocument.analysis_id.is_(None),
-        )
-        .one_or_none()
-    )
-    if document is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resume not found.")
-    return document
-
-
-def _any_resume_or_404(db: Session, resume_id: str, user_id: str) -> ResumeDocument:
-    """Get any resume (standalone or linked to a report) by ID."""
-    document = (
-        db.query(ResumeDocument)
-        .filter(
-            ResumeDocument.id == resume_id,
-            ResumeDocument.user_id == user_id,
         )
         .one_or_none()
     )
@@ -407,7 +388,7 @@ def get_standalone_resume(
     context: CurrentAuthContext = Depends(require_current_auth_context),
     db: Session = Depends(get_db),
 ) -> ResumeEditorDocument:
-    document = _any_resume_or_404(db, resume_id, context.user.id)
+    document = owned_resume_or_404(db, resume_id, context.user.id)
     try:
         track_resume_editor_opened(context.user.id, resume_id, "standalone")
     except Exception:  # pragma: no cover - non-fatal telemetry
@@ -429,7 +410,7 @@ def rename_standalone_resume(
 ) -> ResumeDisplayNameResponse:
     """Rename a workspace entry without changing the resume document itself."""
     require_csrf(request, context)
-    document = _any_resume_or_404(db, resume_id, context.user.id)
+    document = owned_resume_or_404(db, resume_id, context.user.id)
     document.display_name = payload.display_name
     db.commit()
     db.refresh(document)
@@ -451,7 +432,7 @@ def update_resume_tags(
 ) -> WorkspaceTagsResponse:
     """Persist user-defined workspace tags on a resume draft."""
     require_csrf(request, context)
-    document = _any_resume_or_404(db, resume_id, context.user.id)
+    document = owned_resume_or_404(db, resume_id, context.user.id)
     document.tags = payload.tags
     db.commit()
     db.refresh(document)
@@ -472,7 +453,7 @@ def put_standalone_resume(
     db: Session = Depends(get_db),
 ) -> ResumeEditorDocument:
     require_csrf(request, context)
-    stored = _any_resume_or_404(db, resume_id, context.user.id)
+    stored = owned_resume_or_404(db, resume_id, context.user.id)
     updated = _save_or_http_error(db, stored, payload)
     try:
         track_resume_saved(context.user.id, resume_id, len(payload.decisions))
@@ -496,7 +477,7 @@ async def get_standalone_resume_job_guidance(
     db: Session = Depends(get_db),
 ) -> AnalysisResult:
     require_csrf(request, context)
-    _any_resume_or_404(db, resume_id, context.user.id)
+    owned_resume_or_404(db, resume_id, context.user.id)
     try:
         job_description = get_jd_text(
             payload.jd_text,
@@ -553,7 +534,7 @@ async def get_standalone_resume_review(
     db: Session = Depends(get_db),
 ) -> ResumeReview:
     require_csrf(request, context)
-    _any_resume_or_404(db, resume_id, context.user.id)
+    owned_resume_or_404(db, resume_id, context.user.id)
     try:
         vault_record = get_user_vault(db, context.user.id)
         resolved_vault = (
@@ -597,7 +578,7 @@ async def generate_standalone_resume_cover_letter(
     db: Session = Depends(get_db),
 ) -> CoverLetter:
     require_csrf(request, context)
-    _any_resume_or_404(db, resume_id, context.user.id)
+    owned_resume_or_404(db, resume_id, context.user.id)
     try:
         job_description = get_jd_text(
             payload.jd_text,
@@ -655,7 +636,7 @@ async def generate_standalone_resume_outreach_kit(
     db: Session = Depends(get_db),
 ) -> OutreachKit:
     require_csrf(request, context)
-    _any_resume_or_404(db, resume_id, context.user.id)
+    owned_resume_or_404(db, resume_id, context.user.id)
     try:
         job_description = get_jd_text(
             payload.jd_text,
@@ -711,7 +692,7 @@ async def save_standalone_resume_cover_letter(
     db: Session = Depends(get_db),
 ) -> CoverLetter:
     require_csrf(request, context)
-    stored = _any_resume_or_404(db, resume_id, context.user.id)
+    stored = owned_resume_or_404(db, resume_id, context.user.id)
     stored.cover_letter = payload.body.strip() or None
     db.commit()
     return CoverLetter(body=stored.cover_letter or "")
@@ -986,7 +967,7 @@ def link_saved_resume_to_report(
                 "message": "This report already has a resume source.",
             },
         )
-    saved_doc = _any_resume_or_404(db, payload.resume_id, context.user.id)
+    saved_doc = owned_resume_or_404(db, payload.resume_id, context.user.id)
     document = ResumeDocument(
         id=uuid.uuid4().hex,
         analysis_id=report.id,

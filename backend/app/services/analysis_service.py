@@ -1,7 +1,10 @@
 """Orchestrates a single readiness analysis."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from time import perf_counter
+from typing import Literal
 import json
 import logging
 
@@ -29,6 +32,15 @@ from app.services.vault_remediation import build_vault_remediations
 from app.services.application_readiness import evaluate_application_readiness
 
 logger = logging.getLogger("resumeiq.analysis")
+
+
+@contextmanager
+def _analysis_phase(phase: Literal["provider", "verification"]):
+    started = perf_counter()
+    try:
+        yield
+    finally:
+        logger.info("analysis_phase phase=%s duration_ms=%.3f", phase, (perf_counter() - started) * 1000)
 
 
 @dataclass
@@ -71,13 +83,13 @@ async def run_review(
     """Run a job-agnostic resume quality & structure review (no scores), enriched with Career Vault when present."""
     injection_flags = scan_for_injection(resume_text)
     if injection_flags:
-        logger.warning("Ignoring possible prompt-injection content in review: %s", injection_flags[:5])
+        logger.warning("Ignoring possible prompt-injection content in review count=%d", len(injection_flags))
 
     clean_vault: str | None = None
     if vault_text and vault_text.strip():
         vault_flags = scan_for_injection(vault_text)
         if vault_flags:
-            logger.warning("Ignoring possible prompt-injection content in Career Vault during review: %s", vault_flags[:5])
+            logger.warning("Ignoring possible prompt-injection content in Career Vault during review count=%d", len(vault_flags))
         clean_vault = sanitize_for_prompt(vault_text, max_chars=30_000)
 
     provider = get_provider()
@@ -121,7 +133,7 @@ async def run_cover_letter(
     if vault_text:
         injection_flags += scan_for_injection(vault_text)
     if injection_flags:
-        logger.warning("Ignoring possible prompt-injection content in cover letter: %s", injection_flags[:5])
+        logger.warning("Ignoring possible prompt-injection content in cover letter count=%d", len(injection_flags))
 
     payload = AnalysisInput(
         resume_text=sanitize_for_prompt(resume_text),
@@ -155,7 +167,7 @@ async def run_outreach_kit(
     if vault_text:
         injection_flags += scan_for_injection(vault_text)
     if injection_flags:
-        logger.warning("Ignoring possible prompt-injection content in outreach kit: %s", injection_flags[:5])
+        logger.warning("Ignoring possible prompt-injection content in outreach kit count=%d", len(injection_flags))
 
     payload = AnalysisInput(
         resume_text=sanitize_for_prompt(resume_text),
@@ -234,13 +246,13 @@ async def run_analysis_artifacts(
     # untrusted text so it can't break out of its data section in the prompt.
     injection_flags = scan_for_injection(resume_text) + scan_for_injection(jd_text)
     if injection_flags:
-        logger.warning("Ignoring possible prompt-injection content: %s", injection_flags[:5])
+        logger.warning("Ignoring possible prompt-injection content count=%d", len(injection_flags))
 
     clean_vault: str | None = None
     if vault_text and vault_text.strip():
         vault_flags = scan_for_injection(vault_text)
         if vault_flags:
-            logger.warning("Ignoring possible prompt-injection content in Career Vault during analysis: %s", vault_flags[:5])
+            logger.warning("Ignoring possible prompt-injection content in Career Vault during analysis count=%d", len(vault_flags))
         clean_vault = sanitize_for_prompt(vault_text, max_chars=30_000)
 
     evidence_context = (
@@ -261,7 +273,8 @@ async def run_analysis_artifacts(
 
     # Strict LLM-only when a real AI provider is configured: never silently substitute
     # mock/heuristic guesses on rate-limit or safety-filter errors.
-    raw = await provider.analyze(payload)
+    with _analysis_phase("provider"):
+        raw = await provider.analyze(payload)
     provider_name = provider.name
 
     # Citation text and metadata must always come from the current request's sources.
@@ -278,14 +291,15 @@ async def run_analysis_artifacts(
     # Step 2: Run LLM + deterministic verification BEFORE deriving Vault remediations & blockers
     # so rejected skills/suggestions never leak into downstream cards.
     try:
-        await evaluate_analysis_suggestions(
-            result=result,
-            resume_text=resume_text,
-            jd_text=jd_text,
-            provider=evaluation_provider,
-            analysis_input=payload,
-            provider_citations=raw.get("suggestion_citations"),
-        )
+        with _analysis_phase("verification"):
+            await evaluate_analysis_suggestions(
+                result=result,
+                resume_text=resume_text,
+                jd_text=jd_text,
+                provider=evaluation_provider,
+                analysis_input=payload,
+                provider_citations=raw.get("suggestion_citations"),
+            )
     except Exception as exc:
         logger.warning("Suggestion quality evaluation failed category=%s", type(exc).__name__)
         result.suggestion_quality.status = "unverified"

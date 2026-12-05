@@ -1555,7 +1555,28 @@ async def run_vault_metric_enrich(
     )
 
 
-
-
-
-
+def compose_vault_context(vault: CareerVault | None, *, resume_selected_only: bool = False) -> str:
+    """Combine Markdown vault notes with structured Career Vault records for AI prompts."""
+    if vault is None:
+        return ""
+    raw = (getattr(vault, "raw_content", "") or "").strip()
+    raw_records = getattr(vault, "records_json", None) or []
+    extra_lines: list[str] = []
+    raw_lower = raw.lower()
+    for item in raw_records:
+        if not isinstance(item, dict):
+            continue
+        if resume_selected_only and item.get("in_resume") is False:
+            continue
+        bullet = str(item.get("bullet") or "").strip()
+        if not bullet or bullet.lower() in raw_lower:
+            continue
+        title = str(item.get("title") or "").strip()
+        category = str(item.get("category") or "General").strip()
+        source = str(item.get("source") or "").strip()
+        meta = f"{category}, {source}" if source else category
+        extra_lines.append(f"• {title} ({meta}):\n  - {bullet}")
+    if not extra_lines:
+        return raw
+    structured_block = "## Career Vault Records\n" + "\n".join(extra_lines)
+    return f"{raw}\n\n{structured_block}".strip() if raw else structured_block
