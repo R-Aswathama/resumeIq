@@ -71,13 +71,13 @@ async def run_review(
     """Run a job-agnostic resume quality & structure review (no scores), enriched with Career Vault when present."""
     injection_flags = scan_for_injection(resume_text)
     if injection_flags:
-        logger.warning("Ignoring possible prompt-injection content in review: %s", injection_flags[:5])
+        logger.warning("Ignoring possible prompt-injection content in review count=%d", len(injection_flags))
 
     clean_vault: str | None = None
     if vault_text and vault_text.strip():
         vault_flags = scan_for_injection(vault_text)
         if vault_flags:
-            logger.warning("Ignoring possible prompt-injection content in Career Vault during review: %s", vault_flags[:5])
+            logger.warning("Ignoring possible prompt-injection content in Career Vault during review count=%d", len(vault_flags))
         clean_vault = sanitize_for_prompt(vault_text, max_chars=30_000)
 
     provider = get_provider()
@@ -121,7 +121,7 @@ async def run_cover_letter(
     if vault_text:
         injection_flags += scan_for_injection(vault_text)
     if injection_flags:
-        logger.warning("Ignoring possible prompt-injection content in cover letter: %s", injection_flags[:5])
+        logger.warning("Ignoring possible prompt-injection content in cover letter count=%d", len(injection_flags))
 
     payload = AnalysisInput(
         resume_text=sanitize_for_prompt(resume_text),
@@ -155,7 +155,7 @@ async def run_outreach_kit(
     if vault_text:
         injection_flags += scan_for_injection(vault_text)
     if injection_flags:
-        logger.warning("Ignoring possible prompt-injection content in outreach kit: %s", injection_flags[:5])
+        logger.warning("Ignoring possible prompt-injection content in outreach kit count=%d", len(injection_flags))
 
     payload = AnalysisInput(
         resume_text=sanitize_for_prompt(resume_text),
@@ -234,13 +234,13 @@ async def run_analysis_artifacts(
     # untrusted text so it can't break out of its data section in the prompt.
     injection_flags = scan_for_injection(resume_text) + scan_for_injection(jd_text)
     if injection_flags:
-        logger.warning("Ignoring possible prompt-injection content: %s", injection_flags[:5])
+        logger.warning("Ignoring possible prompt-injection content count=%d", len(injection_flags))
 
     clean_vault: str | None = None
     if vault_text and vault_text.strip():
         vault_flags = scan_for_injection(vault_text)
         if vault_flags:
-            logger.warning("Ignoring possible prompt-injection content in Career Vault during analysis: %s", vault_flags[:5])
+            logger.warning("Ignoring possible prompt-injection content in Career Vault during analysis count=%d", len(vault_flags))
         clean_vault = sanitize_for_prompt(vault_text, max_chars=30_000)
 
     evidence_context = (
