@@ -48,7 +48,7 @@ import AiToolsMenu from '../components/ResumeEditor/AiToolsMenu'
 import type { BulletAiRewriteParams } from '../components/ResumeEditor/BulletAiPopover'
 import type { VaultSnippet } from '../components/ResumeEditor/vaultOutline'
 import { applyVaultAdditionToResume } from '../components/ResumeEditor/vaultUpgradeApply'
-import { getAnalysisJdContext } from '../analysisJdStorage'
+import { clearAnalysisJdContext, getAnalysisJdContext, saveAnalysisJdContext } from '../analysisJdStorage'
 import { resolveJdUrlFallback, type JdUrlFallbackInfo } from '../jobUrlFallback'
 import ResumePreview from '../components/ResumeEditor/ResumePreview'
 import {
@@ -876,21 +876,18 @@ export default function ResumeEditorPage() {
   const pendingBulletFixes = canvasAiHighlights
     ? Array.from(canvasAiHighlights.byBulletId.values())
     : []
-  const storedReportJd = !reportJdCleared ? getAnalysisJdContext(editor?.report_id) : null
+  const storedReportJd = !reportJdCleared ? getAnalysisJdContext(user?.id, standalone ? 'resume' : 'report', guestMode ? null : id) : null
+  const currentJob = activeJdSource ?? storedReportJd
   const activeTargetRole =
     guidance?.target_role?.trim()
-    || activeJdSource?.targetRole?.trim()
-    || storedReportJd?.targetRole?.trim()
+    || currentJob?.targetRole?.trim()
     || null
   const activeTargetCompany =
     guidance?.target_company?.trim()
-    || activeJdSource?.targetCompany?.trim()
+    || currentJob?.targetCompany?.trim()
     || null
-  const activeJobDescription =
-    activeJdSource?.jdText?.trim()
-    || storedReportJd?.jdText?.trim()
-    || null
-  const activeJobUrl = activeJdSource?.jdUrl?.trim() || null
+  const activeJobDescription = currentJob?.jdText?.trim() || null
+  const activeJobUrl = currentJob?.jdUrl?.trim() || null
   const activeTargetLabel = [activeTargetRole, activeTargetCompany].filter(Boolean).join(' · ') || null
   const hasActiveTargetJob = Boolean(activeTargetLabel || activeJobDescription || activeJobUrl)
   const liveKeywords = useMemo(
@@ -1409,10 +1406,11 @@ export default function ResumeEditorPage() {
       setSaveStatus('saved')
       const notice = `Saved tailored copy "${copyName}". Your original resume is unchanged.`
       setVaultBannerNotice(notice)
+      if (currentJob) saveAnalysisJdContext(user?.id, 'resume', created.resume_id, currentJob)
       navigate(`/resume/${created.resume_id}`, {
         replace: true,
         state: {
-          preservedJdSource: activeJdSource,
+          preservedJdSource: currentJob,
           tailoredCopyNotice: notice,
         },
       })
@@ -1636,6 +1634,7 @@ export default function ResumeEditorPage() {
   function handleClearActiveJob() {
     setActiveJdSource(null)
     setGuidance(null)
+    clearAnalysisJdContext(user?.id, standalone ? 'resume' : 'report', id)
     setReportJdCleared(true)
     setKeywordBarDismissed(false)
   }

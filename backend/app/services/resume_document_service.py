@@ -161,6 +161,34 @@ def editor_document_response(
     )
 
 
+def saved_resume_analysis_text(document: StructuredResume) -> str:
+    """Keep each visible field on its own line so report citations can quote the saved draft."""
+    def text_lines(value):
+        if isinstance(value, str) and value.strip():
+            yield value
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                if key != "id":
+                    yield from text_lines(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from text_lines(item)
+
+    payload = document.model_dump(mode="json")
+    custom = {section["id"]: section["entries"] for section in payload["custom_sections"]}
+    sections = []
+    for section in document.section_layout:
+        if not section.visible:
+            continue
+        values = custom.get(section.section_id) if section.section_type.value == "custom" else payload[section.section_id]
+        lines = list(text_lines(values))
+        if lines:
+            sections.append("\n".join([section.title, *lines]).strip())
+    if not sections:
+        raise ResumeSourceRequiredError("Add resume content to your draft before running an analysis.")
+    return "\n\n".join(["\n".join(text_lines(payload["contact"])), *sections])
+
+
 def save_resume_document(
     db: Session,
     document: ResumeDocument | None,

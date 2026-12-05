@@ -36,6 +36,7 @@ describe('PageMetadata', () => {
     expect(document.title).toBe('Free Resume Builder for Students | TryResumeIQ')
     expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute('href', 'https://tryresumeiq.com/resume-builder')
     fireEvent.click(screen.getByRole('link', { name: 'Private report' }))
+    expect(document.title).toBe('Readiness report | TryResumeIQ')
     expect(document.querySelector('link[rel="canonical"]')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Home' }))
     expect(document.querySelector('meta[name="description"]')).toHaveAttribute('content', expect.stringContaining('Build a resume from scratch'))

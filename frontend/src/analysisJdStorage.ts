@@ -1,58 +1,8 @@
 export interface AnalysisJdContext {
-  reportId?: string | null
   jdText?: string
   jdUrl?: string
   targetCompany?: string | null
   targetRole?: string | null
-}
-
-const STORAGE_PREFIX = 'resumeiq_analysis_jd_'
-const LATEST_KEY = 'resumeiq_latest_analysis_jd'
-
-export function saveAnalysisJdContext(context: AnalysisJdContext): boolean {
-  if (typeof window === 'undefined') return false
-  try {
-    const serialized = JSON.stringify(context)
-    window.sessionStorage.setItem(LATEST_KEY, serialized)
-    if (context.reportId) {
-      window.sessionStorage.setItem(`${STORAGE_PREFIX}${context.reportId}`, serialized)
-    }
-    return true
-  } catch {
-    return false
-  }
-}
-
-export function getAnalysisJdContext(reportId?: string | null): AnalysisJdContext | null {
-  if (typeof window === 'undefined') return null
-  try {
-    if (reportId) {
-      const stored = window.sessionStorage.getItem(`${STORAGE_PREFIX}${reportId}`)
-      if (stored) return JSON.parse(stored) as AnalysisJdContext
-    }
-    const latest = window.sessionStorage.getItem(LATEST_KEY)
-    if (latest) {
-      const parsed = JSON.parse(latest) as AnalysisJdContext
-      if (!reportId || !parsed.reportId || parsed.reportId === reportId) {
-        return parsed
-      }
-    }
-    return null
-  } catch {
-    return null
-  }
-}
-
-export function clearAnalysisJdContext(reportId?: string | null): void {
-  if (typeof window === 'undefined') return
-  try {
-    if (reportId) {
-      window.sessionStorage.removeItem(`${STORAGE_PREFIX}${reportId}`)
-    }
-    window.sessionStorage.removeItem(LATEST_KEY)
-  } catch {
-    // sessionStorage unavailable
-  }
 }
 
 type DocumentKind = 'report' | 'resume'
@@ -82,4 +32,55 @@ export function editorHandoffStorage(userId: Id, kind: DocumentKind, id: Id) {
       try { if (key) sessionStorage.removeItem(key + ':' + entry) } catch { /* Storage may be disabled. */ }
     },
   }
+}
+
+export function saveAnalysisJdContext(userId: Id, kind: DocumentKind, id: Id, context: AnalysisJdContext) {
+  const key = documentKey(userId, kind, id)
+  if (!key) return false
+  try {
+    sessionStorage.setItem(key, JSON.stringify(context))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function getAnalysisJdContext(userId: Id, kind: DocumentKind, id: Id): AnalysisJdContext | null {
+  const key = documentKey(userId, kind, id)
+  if (!key) return null
+  try {
+    const raw = sessionStorage.getItem(key)
+    if (!raw) return null
+    const data = JSON.parse(raw)
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+    for (const field of ['jdText', 'jdUrl', 'targetCompany', 'targetRole']) {
+      if (data[field] != null && typeof data[field] !== 'string') return null
+    }
+    return data
+  } catch {
+    return null
+  }
+}
+
+export function clearAnalysisJdContext(userId: Id, kind: DocumentKind, id: Id) {
+  const key = documentKey(userId, kind, id)
+  if (key) {
+    try { sessionStorage.removeItem(key) } catch { /* Storage may be disabled. */ }
+  }
+}
+
+// Legacy entries have no owner. Never assign them to the next account to sign in.
+export function clearOtherAccountsJobContexts(currentUserId: Id) {
+  const keep = currentUserId ? accountPrefix(currentUserId) : null
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const key = sessionStorage.key(i)
+      if (!key) continue
+      if (['resumeEditor_preloadedGuidance', 'resumeEditor_highlightTarget', 'resumeEditor_appliedDraft'].includes(key) ||
+          key === 'resumeiq_latest_analysis_jd' || key.startsWith('resumeiq_analysis_jd_') ||
+          (key.startsWith(PREFIX) && !(keep && key.startsWith(keep)))) {
+        sessionStorage.removeItem(key)
+      }
+    }
+  } catch { /* Storage may be disabled. */ }
 }

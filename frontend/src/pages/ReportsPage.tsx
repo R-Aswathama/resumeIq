@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, BarChart3, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { ANALYZE_PATH } from '../routes'
 import { useAuth } from '../auth/AuthContext'
 import { getOwnedReports } from '../api/client'
 import type { ReportSummary } from '../types'
@@ -75,7 +76,7 @@ export default function ReportsPage() {
             </button>
           ) : (
             <Link
-              to="/"
+              to={ANALYZE_PATH}
               className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-slate-900 hover:bg-brand-600 text-sm font-bold text-white shadow-xs transition-colors duration-150 ease-out active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
               Back to analysis
@@ -97,7 +98,7 @@ export default function ReportsPage() {
           <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-zinc-400">Private readiness reports created from your account.</p>
         </div>
         <Link
-          to="/#analyze"
+          to={ANALYZE_PATH}
           className="inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-brand-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors duration-150 ease-out active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
         >
           New analysis
@@ -123,7 +124,7 @@ export default function ReportsPage() {
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">No reports yet</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-slate-600 dark:text-zinc-400">Analyze a resume against a job description to create your first private report.</p>
           <Link
-            to="/#analyze"
+            to={ANALYZE_PATH}
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-brand-600 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors duration-150 ease-out active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
           >
             Run an analysis →

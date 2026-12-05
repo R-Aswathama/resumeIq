@@ -124,8 +124,7 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-export interface AnalyzeParams {
-  resume: File
+export type AnalyzeParams = ({ resume: File; resumeId?: never } | { resumeId: string; resume?: never }) & {
   jdText?: string
   jdUrl?: string
   company?: string
@@ -192,7 +191,8 @@ function buildApiError(err: unknown, fallback: string): ErrorWithJdFallback {
 
 export async function analyze(params: AnalyzeParams): Promise<AnalysisResponse> {
   const form = new FormData()
-  form.append('resume', params.resume)
+  if (params.resume) form.append('resume', params.resume)
+  else form.append('resume_id', params.resumeId)
   if (params.jdText) form.append('jd_text', params.jdText)
   if (params.jdUrl) form.append('jd_url', params.jdUrl)
   if (params.company) form.append('company', params.company)
@@ -203,7 +203,18 @@ export async function analyze(params: AnalyzeParams): Promise<AnalysisResponse> 
     const { data } = await api.post<AnalysisResponse>('/analyze', form)
     return data
   } catch (err) {
-    throw buildApiError(err, 'Analysis failed. Please try again.')
+    const error = buildApiError(err, 'Analysis failed. Please try again.')
+    if (axios.isAxiosError(err) && err.response?.status === 429) {
+      const retry = readResponseHeader(err.response.headers, 'Retry-After')
+      if (retry) {
+        const retryAt = /^\d+$/.test(retry) ? Date.now() + Number(retry) * 1000 : Date.parse(retry)
+        const date = new Date(retryAt)
+        if (retryAt > Date.now() && Number.isFinite(date.getTime())) {
+          error.message += ` Try again after ${date.toLocaleString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit', month: 'short', day: 'numeric' })}.`
+        }
+      }
+    }
+    throw error
   }
 }
 

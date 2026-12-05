@@ -104,7 +104,7 @@ export default function CoverLetterPage() {
 
   // Prepopulate job details from route state, search params, or storage
   useEffect(() => {
-    const stored = reportId ? getAnalysisJdContext(reportId) : getAnalysisJdContext()
+    const stored = getAnalysisJdContext(user?.id, 'report', reportId)
     const initialUrl = locationState?.jdUrl || searchParams.get('jdUrl') || stored?.jdUrl
     const initialText = locationState?.jdText || searchParams.get('jdText') || stored?.jdText
 
@@ -115,7 +115,7 @@ export default function CoverLetterPage() {
       setJobMode('text')
       setJobText(initialText.trim())
     }
-  }, [locationState, reportId, searchParams])
+  }, [locationState, reportId, searchParams, user?.id])
 
   // Load report resume when reportId is present
   useEffect(() => {

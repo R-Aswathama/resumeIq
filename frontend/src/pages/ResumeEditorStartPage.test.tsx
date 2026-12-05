@@ -54,6 +54,7 @@ function renderPage(initialPath = '/') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  auth.status.resume_editor_available = true
   auth.user = { id: 'user-1' }
   mocks.getManualResumes.mockResolvedValue([])
   mocks.getOwnedReports.mockResolvedValue([])
@@ -70,6 +71,14 @@ beforeEach(() => {
 })
 
 describe('ResumeEditorStartPage', () => {
+  it('opens saved reports when the resume editor is unavailable', async () => {
+    auth.status.resume_editor_available = false
+    mocks.getOwnedReports.mockResolvedValue([{ id: 'report-1', target_role: 'Engineer', created_at: '2026-07-19T00:00:00Z' }])
+    renderPage('/?view=reports')
+    expect(await screen.findByRole('link', { name: 'Open Engineer' })).toHaveAttribute('href', '/report/report-1')
+    expect(mocks.getManualResumes).not.toHaveBeenCalled()
+  })
+
   it('lists owned reports and shows direct report actions in the inspector', async () => {
     mocks.getOwnedReports.mockResolvedValue([
       {
